@@ -1,0 +1,150 @@
+"use client";
+
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import {
+  CreditCard,
+  Briefcase,
+  FolderKanban,
+  Landmark,
+  LayoutDashboard,
+  Megaphone,
+  Menu,
+  ScrollText,
+  Settings,
+  Users,
+} from "lucide-react";
+
+import { BrandLogo } from "@/components/brand/brand-logo";
+import { AppHeaderActions } from "@/components/layout/app-header-actions";
+import { AppSidebar } from "@/components/layout/app-sidebar";
+import { MobileDrawer } from "@/components/layout/mobile-drawer";
+import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { FloatingProjectChat } from "@/features/collaboration/components/floating-project-chat";
+import { AccountWelcomeCelebration } from "@/features/onboarding/components/account-welcome-celebration";
+import { ProductTour } from "@/features/onboarding/components/product-tour";
+import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/locale-provider";
+import { BankPortalShell } from "@/features/financier/components/bank-portal-shell";
+import { PageLoader } from "@/components/ui/spinner";
+
+export default function ProtectedLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  const { user, isLoading, isAuthenticated, logout } = useAuth();
+  const { t } = useI18n();
+  const pathname = usePathname();
+  const router = useRouter();
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileDrawerOpen(false);
+  }, [pathname]);
+
+  const navItems = useMemo(() => {
+    if (user?.role === "bank") {
+      return [{ href: "/financiador", label: t("nav.financier"), icon: Landmark }];
+    }
+    const items = [
+      { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
+      { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
+    ];
+    if (user?.role === "financial") {
+      items.push({ href: "/escritorio", label: t("nav.myOffice"), icon: Briefcase });
+    }
+    if (user?.role === "admin" || user?.role === "financial") {
+      items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark });
+    }
+    items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard });
+    return items;
+  }, [t, user?.role]);
+
+  const adminItems = useMemo(
+    () => [
+      { href: "/admin", label: t("nav.adminConsole"), icon: Settings },
+      { href: "/admin/promocoes", label: t("nav.promotions"), icon: Megaphone },
+      { href: "/admin/utilizadores", label: t("nav.users"), icon: Users },
+      { href: "/admin/escritorios", label: t("nav.offices"), icon: Briefcase },
+      { href: "/admin/access-logs", label: t("nav.accessLogs"), icon: ScrollText },
+      { href: "/admin/instituicoes", label: t("nav.bankInstitutions"), icon: Landmark },
+    ],
+    [t],
+  );
+
+  useEffect(() => {
+    if (!isLoading && !isAuthenticated) {
+      const search = typeof window !== "undefined" ? window.location.search : "";
+      const returnTo = `${pathname}${search}`;
+      router.replace(`/login?redirect=${encodeURIComponent(returnTo)}`);
+    }
+  }, [isLoading, isAuthenticated, pathname, router]);
+
+  useEffect(() => {
+    if (!isLoading && user?.role === "bank" && pathname === "/dashboard") {
+      router.replace("/financiador");
+    }
+  }, [isLoading, user?.role, pathname, router]);
+
+  if (isLoading || !user) {
+    return (
+      <main className="min-h-screen bg-[var(--background)]">
+        <PageLoader message={t("common.loadingSession")} layout="fullscreen" />
+      </main>
+    );
+  }
+
+  const isAdmin = user.role === "admin";
+  const isBankPortal = user.role === "bank";
+
+  if (isBankPortal) {
+    return (
+      <BankPortalShell user={user} onLogout={() => void logout()}>
+        {children}
+        <AccountWelcomeCelebration />
+      </BankPortalShell>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+      <AppSidebar user={user} navItems={navItems} adminItems={adminItems} isAdmin={isAdmin} />
+
+      <MobileDrawer
+        open={mobileDrawerOpen}
+        onClose={() => setMobileDrawerOpen(false)}
+        user={user}
+        navItems={navItems}
+        adminItems={adminItems}
+        isAdmin={isAdmin}
+        onLogout={logout}
+      />
+
+      <div className="relative flex min-h-screen flex-col transition-[padding] duration-300 ease-out lg:pl-[var(--sidebar-width,220px)]">
+        <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4 lg:px-5">
+            <div className="flex items-center gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:bg-zinc-200 transition"
+                aria-label="Abrir menu"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <BrandLogo variant="mark" size="sm" theme="light" href="/dashboard" />
+            </div>
+            <div className="hidden flex-1 lg:block" />
+            <AppHeaderActions user={user} onLogout={logout} />
+          </div>
+        </header>
+
+        <main className="relative flex-1 px-3 py-3 sm:px-4 sm:py-4 lg:px-5 lg:py-5 pb-24 lg:pb-6">{children}</main>
+        <AccountWelcomeCelebration />
+        <ProductTour />
+        {pathname !== "/projects" ? <FloatingProjectChat /> : null}
+
+        <MobileBottomNav user={user} onOpenMenu={() => setMobileDrawerOpen(true)} />
+      </div>
+    </div>
+  );
+}

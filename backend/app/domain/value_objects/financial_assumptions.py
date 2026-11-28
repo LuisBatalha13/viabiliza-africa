@@ -1,0 +1,170 @@
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+
+@dataclass
+class FinancialAssumptions:
+    """Pressupostos financeiros para análise de viabilidade."""
+
+    annual_revenue_year1: Decimal
+    revenue_growth_rate: Decimal = Decimal("8")       # %
+    opex_growth_rate: Decimal = Decimal("5")          # %
+    tax_rate: Decimal = Decimal("25")                 # %
+    inflation_rate: Decimal = Decimal("10")           # %
+    discount_rate: Decimal = Decimal("12")            # %
+    debt_ratio: Decimal = Decimal("40")               # % do investimento
+    interest_rate: Decimal = Decimal("15")            # %
+    equity_amount: Decimal | None = None
+    depreciation_years: int = 5
+    salvage_value_pct: Decimal = Decimal("10")        # % do CAPEX
+    working_capital_pct: Decimal = Decimal("5")     # % da receita
+    capex_total: Decimal | None = None
+    opex_annual: Decimal | None = None
+    amortization_system: str = "price"                # price | sac
+    loan_term_years: int | None = None
+    grace_period_years: int = 0
+    nfm_stock_days: int = 30
+    nfm_receivable_days: int = 15
+    nfm_payable_days: int = 30
+    treasury_reserve_months: float = 1.5
+    operational_drivers: dict | None = None
+    sector: str | None = None
+
+    def to_dict(self) -> dict:
+        data = {
+            "annual_revenue_year1": str(self.annual_revenue_year1),
+            "revenue_growth_rate": str(self.revenue_growth_rate),
+            "opex_growth_rate": str(self.opex_growth_rate),
+            "tax_rate": str(self.tax_rate),
+            "inflation_rate": str(self.inflation_rate),
+            "discount_rate": str(self.discount_rate),
+            "debt_ratio": str(self.debt_ratio),
+            "interest_rate": str(self.interest_rate),
+            "equity_amount": str(self.equity_amount) if self.equity_amount else None,
+            "depreciation_years": self.depreciation_years,
+            "salvage_value_pct": str(self.salvage_value_pct),
+            "working_capital_pct": str(self.working_capital_pct),
+            "capex_total": str(self.capex_total) if self.capex_total else None,
+            "opex_annual": str(self.opex_annual) if self.opex_annual else None,
+            "amortization_system": self.amortization_system,
+            "loan_term_years": self.loan_term_years,
+            "grace_period_years": self.grace_period_years,
+            "nfm_stock_days": self.nfm_stock_days,
+            "nfm_receivable_days": self.nfm_receivable_days,
+            "nfm_payable_days": self.nfm_payable_days,
+            "treasury_reserve_months": self.treasury_reserve_months,
+        }
+        if isinstance(self.operational_drivers, dict) and self.operational_drivers:
+            data["operational_drivers"] = dict(self.operational_drivers)
+        if self.sector:
+            data["sector"] = self.sector
+        return data
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "FinancialAssumptions":
+        def dec(key: str, default: str = "0") -> Decimal:
+            val = data.get(key)
+            return Decimal(str(val)) if val is not None else Decimal(default)
+
+        def opt_int(key: str, default: int) -> int:
+            raw = data.get(key)
+            return int(raw) if raw not in (None, "") else default
+
+        def opt_float(key: str, default: float) -> float:
+            raw = data.get(key)
+            return float(raw) if raw not in (None, "") else default
+
+        eq = data.get("equity_amount")
+        capex = data.get("capex_total")
+        opex = data.get("opex_annual")
+        lt = data.get("loan_term_years")
+        raw_drivers = data.get("operational_drivers")
+        op_drivers = dict(raw_drivers) if isinstance(raw_drivers, dict) and raw_drivers else None
+        raw_sector = data.get("sector")
+        return cls(
+            annual_revenue_year1=dec("annual_revenue_year1"),
+            revenue_growth_rate=dec("revenue_growth_rate", "8"),
+            opex_growth_rate=dec("opex_growth_rate", "5"),
+            tax_rate=dec("tax_rate", "25"),
+            inflation_rate=dec("inflation_rate", "10"),
+            discount_rate=dec("discount_rate", "12"),
+            debt_ratio=dec("debt_ratio", "40"),
+            interest_rate=dec("interest_rate", "15"),
+            equity_amount=Decimal(str(eq)) if eq not in (None, "") else None,
+            depreciation_years=opt_int("depreciation_years", 5),
+            salvage_value_pct=dec("salvage_value_pct", "10"),
+            working_capital_pct=dec("working_capital_pct", "5"),
+            capex_total=Decimal(str(capex)) if capex not in (None, "") else None,
+            opex_annual=Decimal(str(opex)) if opex not in (None, "") else None,
+            amortization_system=str(data.get("amortization_system") or "price").lower(),
+            loan_term_years=int(lt) if lt not in (None, "") else None,
+            grace_period_years=opt_int("grace_period_years", 0),
+            nfm_stock_days=opt_int("nfm_stock_days", 30),
+            nfm_receivable_days=opt_int("nfm_receivable_days", 15),
+            nfm_payable_days=opt_int("nfm_payable_days", 30),
+            treasury_reserve_months=opt_float("treasury_reserve_months", 1.5),
+            operational_drivers=op_drivers,
+            sector=str(raw_sector) if raw_sector else None,
+        )
+
+
+@dataclass
+class CashFlowProjection:
+    """Projeção anual de fluxos de caixa, serviço da dívida e balanço PGC."""
+
+    years: list[int] = field(default_factory=list)
+    revenue: list[float] = field(default_factory=list)
+    opex: list[float] = field(default_factory=list)
+    ebitda: list[float] = field(default_factory=list)
+    depreciation: list[float] = field(default_factory=list)
+    ebit: list[float] = field(default_factory=list)
+    interest: list[float] = field(default_factory=list)
+    ebt: list[float] = field(default_factory=list)
+    tax: list[float] = field(default_factory=list)
+    net_income: list[float] = field(default_factory=list)
+    free_cash_flow: list[float] = field(default_factory=list)       # FCFF (Unlevered Projeto)
+    cumulative_fcf: list[float] = field(default_factory=list)       # FCFF Acumulado
+    fcfe: list[float] = field(default_factory=list)                 # Fluxo do Acionista
+    cfads: list[float] = field(default_factory=list)                # Cash Flow Available for Debt Service
+    debt_principal: list[float] = field(default_factory=list)       # Amortização anual de capital
+    debt_service: list[float] = field(default_factory=list)         # Capital + Juros
+    debt_balance: list[float] = field(default_factory=list)         # Saldo devedor final do período
+    dscr_annual: list[float | None] = field(default_factory=list)   # Rácio CFADS / Serviço da Dívida
+    working_capital: list[float] = field(default_factory=list)      # NFM anual
+    delta_working_capital: list[float] = field(default_factory=list)
+    closing_cash: list[float] = field(default_factory=list)         # Saldo acumulado de tesouraria (líquido de descoberto)
+    balance_sheet: list[dict] = field(default_factory=list)         # Balanço Previsional PGC (Ano 0..N)
+    capex_initial: float = 0.0
+    nfm_initial: float = 0.0
+    global_investment_i0: float = 0.0
+    salvage_terminal: float = 0.0
+
+    def to_dict(self) -> dict:
+        return {
+            "years": self.years,
+            "revenue": self.revenue,
+            "opex": self.opex,
+            "ebitda": self.ebitda,
+            "depreciation": self.depreciation,
+            "ebit": self.ebit,
+            "interest": self.interest,
+            "ebt": self.ebt,
+            "tax": self.tax,
+            "net_income": self.net_income,
+            "free_cash_flow": self.free_cash_flow,
+            "cumulative_fcf": self.cumulative_fcf,
+            "fcfe": self.fcfe,
+            "cfads": self.cfads,
+            "debt_principal": self.debt_principal,
+            "debt_service": self.debt_service,
+            "debt_balance": self.debt_balance,
+            "dscr_annual": self.dscr_annual,
+            "working_capital": self.working_capital,
+            "delta_working_capital": self.delta_working_capital,
+            "closing_cash": self.closing_cash,
+            "balance_sheet": self.balance_sheet,
+            "capex_initial": self.capex_initial,
+            "nfm_initial": self.nfm_initial,
+            "global_investment_i0": self.global_investment_i0,
+            "salvage_terminal": self.salvage_terminal,
+        }

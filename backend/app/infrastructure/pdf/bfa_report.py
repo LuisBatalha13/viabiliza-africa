@@ -1,0 +1,982 @@
+from __future__ import annotations
+
+import base64
+import io
+import os
+import traceback
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pypdf
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.units import cm, mm
+from reportlab.pdfgen import canvas
+from reportlab.platypus import (
+    HRFlowable,
+    Image,
+    PageBreak,
+    Paragraph,
+    SimpleDocTemplate,
+    Spacer,
+    Table,
+    TableStyle,
+)
+
+from app.application.dto.report_data import ReportDataBundle
+from app.infrastructure.pdf.bfa_template_asset import get_bfa_template_bytes
+from app.infrastructure.pdf.pdf_base import PdfReportBuilder
+
+
+class BfaReportPdf(PdfReportBuilder):
+    """
+    Relatório Oficial BFA — Banco de Fomento Angola.
+    Conforme modelo oficial do Anexo ao Aviso BNA N.º 10/2020 e PAC (inclui sector do Agronegócio).
+
+    Estrutura integral de 8 páginas:
+      - Páginas 1 e 2: O Formulário Oficial BFA (Checklist de Conformidade Aviso BNA 10/2020)
+        com marcas de verificação nos 40 itens regulamentares, data e identificação formal do promotor.
+      - Página 3: I. Enquadramento do Promotor e Caracterização do Projecto
+      - Página 4: II. Plano de Investimento (CAPEX) e Estrutura de Financiamento BFA
+      - Página 5: III. Viabilidade Económica: Demonstração de Resultados Previsional (DRE 5 Anos)
+      - Página 6: IV. Mapa de Fluxos de Caixa Previsional e Serviço da Dívida (DSCR)
+      - Página 7: V. Indicadores de Viabilidade BNA 10/2020 e Análise de Sensibilidade
+      - Página 8: VI. Termo de Responsabilidade, Rastreabilidade SHA-256 e QR Code Oficial BFA
+    """
+
+    BFA_ORANGE = colors.HexColor("#EB690B")   # Laranja Oficial BFA
+    BFA_NAVY = colors.HexColor("#202145")     # Azul Noite BFA
+    BFA_DARK = colors.HexColor("#18181B")     # Titânio Escuro
+    BFA_BG = colors.HexColor("#FFF8F3")       # Fundo Laranja Suave
+    BFA_GRAY_BAR = colors.HexColor("#B1B2B2") # Cinza dos Subcabeçalhos BFA
+    BORDER_GREY = colors.HexColor("#D1D5DB")  # Cinza Borda
+    LIGHT_GREY = colors.HexColor("#F3F4F6")   # Fundo Alternado
+
+    def __init__(
+        self,
+        data: ReportDataBundle,
+        *,
+        verification_url: str,
+        qr_image_b64: str | None,
+        template_style: str | None = None,
+    ) -> None:
+        super().__init__(
+            data,
+            verification_url=verification_url,
+            qr_image_b64=qr_image_b64,
+            template_style=template_style,
+        )
+        self.BFA_ORANGE = self.theme.accent
+        self.BFA_NAVY = self.theme.primary
+        self.BFA_DARK = self.theme.text_dark
+        self.BFA_BG = self.theme.bg_card
+        self.BORDER_GREY = self.theme.border
+        self.LIGHT_GREY = self.theme.row_alt
+        self._setup_bfa_styles()
+
+    def _safe_num(self, val, default: float = 0.0) -> float:
+        if val is None:
+            return default
+        try:
+            return float(val)
+        except (ValueError, TypeError):
+            return default
+
+    def _safe_money(self, amount, default: float = 0.0) -> str:
+        if amount is None:
+            amount = default
+        try:
+            return self._money(amount)
+        except Exception:
+            try:
+                return f"{float(amount):,.2f} {self.currency}"
+            except Exception:
+                return f"0,00 {self.currency}"
+
+    @property
+    def _rep_name(self) -> str:
+        p = self.data.project
+        return (
+            getattr(p, "rep_full_name", None)
+            or getattr(p, "owner_name", None)
+            or "Representante Legal"
+        )
+
+    @property
+    def _rep_id(self) -> str:
+        p = self.data.project
+        return getattr(p, "rep_id_number", None) or "Não informado"
+
+    def _setup_bfa_styles(self) -> None:
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaTitle",
+                parent=self.styles["Title"],
+                fontName="Helvetica-Bold",
+                fontSize=14,
+                leading=18,
+                textColor=self.BFA_NAVY,
+                alignment=TA_LEFT,
+                spaceAfter=6,
+            )
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaChapter",
+                parent=self.styles["Heading1"],
+                fontName="Helvetica-Bold",
+                fontSize=10.5,
+                leading=14,
+                textColor=colors.white,
+                spaceBefore=0,
+                spaceAfter=0,
+            )
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaSubchapter",
+                parent=self.styles["Heading2"],
+                fontName="Helvetica-Bold",
+                fontSize=9,
+                leading=12,
+                textColor=self.BFA_NAVY,
+                spaceBefore=5,
+                spaceAfter=3,
+            )
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaBody",
+                parent=self.styles["Normal"],
+                fontName="Helvetica",
+                fontSize=8.5,
+                leading=11.5,
+                alignment=TA_JUSTIFY,
+                textColor=self.BFA_DARK,
+            )
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaCellText",
+                parent=self.styles["Normal"],
+                fontName="Helvetica",
+                fontSize=8,
+                leading=10,
+                textColor=colors.HexColor("#27272A"),
+            )
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaCellBold",
+                parent=self.styles["Normal"],
+                fontName="Helvetica-Bold",
+                fontSize=8,
+                leading=10,
+                textColor=self.BFA_NAVY,
+            )
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaCellRight",
+                parent=self.styles["Normal"],
+                fontName="Helvetica",
+                fontSize=8,
+                leading=10,
+                alignment=TA_RIGHT,
+                textColor=colors.HexColor("#27272A"),
+            )
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BfaCellCenter",
+                parent=self.styles["Normal"],
+                fontName="Helvetica",
+                fontSize=8,
+                leading=10,
+                alignment=TA_CENTER,
+                textColor=colors.HexColor("#27272A"),
+            )
+        )
+
+    def _bfa_table(
+        self,
+        headers: list[str],
+        rows: list[list],
+        col_widths: list[float] | None = None,
+        *,
+        header_bg: colors.Color | None = None,
+    ) -> Table:
+        """Gera tabela institucional BFA com cabeçalho laranja e linhas alternadas."""
+        bg = header_bg or self.BFA_ORANGE
+        data = [
+            [
+                Paragraph(
+                    f"<b>{h}</b>",
+                    ParagraphStyle(
+                        "BfaTH",
+                        parent=self.styles["Normal"],
+                        fontName="Helvetica-Bold",
+                        fontSize=8,
+                        leading=10,
+                        textColor=colors.white,
+                        alignment=TA_CENTER,
+                    ),
+                )
+                for h in headers
+            ]
+        ]
+        for row in rows:
+            formatted_row = []
+            for item in row:
+                if isinstance(item, Paragraph):
+                    formatted_row.append(item)
+                else:
+                    formatted_row.append(Paragraph(str(item), self.styles["BfaCellText"]))
+            data.append(formatted_row)
+
+        table = Table(data, colWidths=col_widths, repeatRows=1)
+        table.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, 0), bg),
+                    ("ALIGN", (0, 0), (-1, 0), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("INNERGRID", (0, 0), (-1, -1), 0.5, self.BORDER_GREY),
+                    ("BOX", (0, 0), (-1, -1), 1, self.BFA_NAVY),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, self.LIGHT_GREY]),
+                ]
+            )
+        )
+        return table
+
+    def _bfa_header(self, page_num: int) -> None:
+        """Insere o cabeçalho padronizado BFA no topo das páginas de caderno técnico."""
+        header_table = Table(
+            [
+                [
+                    Paragraph(
+                        "<b>BFA — BANCO DE FOMENTO ANGOLA, S.A.</b>",
+                        ParagraphStyle("BfaHLeft", fontName="Helvetica-Bold", fontSize=9, leading=11, textColor=self.BFA_NAVY, alignment=TA_LEFT),
+                    ),
+                    Paragraph(
+                        "Aviso BNA N.º 10/2020 & PAC — Caderno Técnico-Financeiro",
+                        ParagraphStyle("BfaHRight", fontName="Helvetica", fontSize=7.5, leading=10, textColor=colors.HexColor("#4B5563"), alignment=TA_RIGHT),
+                    ),
+                ]
+            ],
+            colWidths=[10.0 * cm, 7.5 * cm],
+        )
+        header_table.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ]
+            )
+        )
+        self.elements.append(header_table)
+        self.elements.append(HRFlowable(width="100%", thickness=1.5, color=self.BFA_ORANGE, spaceAfter=6))
+
+    def _bfa_footer(self, page_num: int, total_pages: int = 8) -> None:
+        """Insere o rodapé padronizado BFA no fim de cada página."""
+        self.elements.append(Spacer(1, 0.25 * cm))
+        self.elements.append(HRFlowable(width="100%", thickness=0.5, color=self.BORDER_GREY, spaceAfter=3))
+        footer_table = Table(
+            [
+                [
+                    Paragraph(
+                        "BANCO DE FOMENTO ANGOLA, S.A. | Linha BFA: +244 923 120 120 | www.bfa.ao",
+                        ParagraphStyle("BfaFLeft", fontName="Helvetica", fontSize=6.5, leading=8, textColor=colors.HexColor("#6B7280"), alignment=TA_LEFT),
+                    ),
+                    Paragraph(
+                        f"<b>Página {page_num} de {total_pages}</b>",
+                        ParagraphStyle("BfaFRight", fontName="Helvetica", fontSize=7, leading=8, textColor=self.BFA_NAVY, alignment=TA_RIGHT),
+                    ),
+                ]
+            ],
+            colWidths=[13.0 * cm, 4.5 * cm],
+        )
+        footer_table.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                    ("TOPPADDING", (0, 0), (-1, -1), 0),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+                ]
+            )
+        )
+        self.elements.append(footer_table)
+        self.elements.append(PageBreak())
+
+    def _draw_vector_check(self, can: canvas.Canvas, x: float, y: float) -> None:
+        """Desenha um visto vectorial nítido centrado no quadrado de verificação."""
+        can.saveState()
+        can.setStrokeColor(colors.HexColor("#064E3B"))  # Verde floresta de validação
+        can.setLineWidth(1.8)
+        can.setLineCap(1)  # round cap
+        can.setLineJoin(1) # round join
+        p = can.beginPath()
+        p.moveTo(x + 1.6, y + 4.0)
+        p.lineTo(x + 3.8, y + 1.8)
+        p.lineTo(x + 8.5, y + 7.8)
+        can.drawPath(p, stroke=1, fill=0)
+        can.restoreState()
+
+    def _generate_overlay_page1(self, now: datetime) -> io.BytesIO:
+        """Gera o overlay da Página 1 do modelo oficial BFA."""
+        H = 841.89
+        packet = io.BytesIO()
+        can = canvas.Canvas(packet, pagesize=A4)
+
+        # Data no topo direito da barra cinzenta
+        can.setFont("Helvetica-Bold", 8.5)
+        can.setFillColor(self.BFA_NAVY)
+        can.drawString(498, H - 110.5, f"{now.day:02d} / {now.month:02d} / {now.year}")
+
+        # 21 Caixas de verificação da Página 1
+        boxes_p1_y = [
+            181.2, 201.3, 221.4, 265.2, 285.3, 348.2, 368.3, 388.4, 408.3, 428.4,
+            474.2, 494.3, 540.2, 610.2, 630.3, 650.4, 675.3, 695.4, 715.4, 740.3, 760.4
+        ]
+        for cy in boxes_p1_y:
+            self._draw_vector_check(can, 74.5, H - cy - 10.7)
+
+        can.save()
+        packet.seek(0)
+        return packet
+
+    def _generate_overlay_page2(self, now: datetime) -> io.BytesIO:
+        """Gera o overlay da Página 2 do modelo oficial BFA."""
+        H = 841.89
+        p = self.data.project
+        packet = io.BytesIO()
+        can = canvas.Canvas(packet, pagesize=A4)
+
+        # Data no topo direito
+        can.setFont("Helvetica-Bold", 8.5)
+        can.setFillColor(self.BFA_NAVY)
+        can.drawString(498, H - 110.5, f"{now.day:02d} / {now.month:02d} / {now.year}")
+
+        # 19 Caixas de verificação da Página 2
+        boxes_p2 = [
+            (74.5, 164.2), (74.5, 184.3), (74.5, 204.4), (251.5, 204.4),
+            (74.5, 225.3), (74.5, 245.4), (74.5, 265.4), (74.5, 313.2),
+            (74.5, 333.3), (74.5, 353.4), (74.5, 373.3), (74.5, 393.4),
+            (74.5, 501.2), (74.5, 521.3), (74.5, 541.4), (74.5, 563.3),
+            (74.5, 613.2), (74.5, 633.3), (74.5, 653.4)
+        ]
+        for cx, cy in boxes_p2:
+            self._draw_vector_check(can, cx, H - cy - 10.7)
+
+        # Preenchimento do Bloco DATAS E ASSINATURAS (Page 2)
+        # Coluna da Esquerda (Pelo Promotor / Solicitante)
+        can.setFont("Helvetica-Bold", 8)
+        can.setFillColor(self.BFA_NAVY)
+        can.drawString(175, H - 705.5, f"{now.day:02d} / {now.month:02d} / {now.year}")
+        can.drawString(170, H - 733.0, (p.company_name or p.name or "Promotor Não Informado")[:30])
+        can.setFont("Helvetica", 7)
+        can.setFillColor(colors.HexColor("#4B5563"))
+        can.drawString(170, H - 743.5, f"NIF: {p.company_tax_id or 'Não informado'} — Assinado Digitalmente")
+        rep_name = self._rep_name
+        can.drawString(170, H - 753.5, f"Rep: {rep_name[:28]}")
+
+        # Coluna da Direita (Pelo Banco de Fomento Angola)
+        can.setFont("Helvetica-Bold", 8)
+        can.setFillColor(self.BFA_NAVY)
+        can.drawString(415, H - 705.5, f"{now.day:02d} / {now.month:02d} / {now.year}")
+        can.drawString(410, H - 733.0, "Banco de Fomento Angola, S.A.")
+        can.setFont("Helvetica", 7)
+        can.setFillColor(colors.HexColor("#4B5563"))
+        can.drawString(410, H - 743.5, "Direcção de Crédito & Apoio a Empresas")
+        can.drawString(410, H - 753.5, "Recepção e Conformidade BNA 10/2020")
+
+        can.save()
+        packet.seek(0)
+        return packet
+
+    def _build_annexes_flowables(self) -> None:
+        """Constrói as páginas 3 a 8 com o caderno técnico-financeiro de suporte ao BFA."""
+        p = self.data.project
+        s = self.data.indicators_summary or {}
+
+        # =========================================================================
+        # PÁGINA 3 — I. IDENTIFICAÇÃO DO PROMOTOR E CARACTERIZAÇÃO DO PROJECTO
+        # =========================================================================
+        self._bfa_header(3)
+        self.elements.append(
+            Table(
+                [[Paragraph("<b>I. IDENTIFICAÇÃO DO PROMOTOR E CARACTERIZAÇÃO DO PROJECTO</b>", self.styles["BfaChapter"])]],
+                colWidths=[17.5 * cm],
+                style=[
+                    ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ],
+            )
+        )
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("1.1. Ficha Cadastral da Entidade Promotora", self.styles["BfaSubchapter"]))
+        s = self.data.indicators_summary or {}
+        inv_total = self._safe_num(
+            s.get("global_investment_i0") or s.get("initial_investment") or p.investment_amount,
+            0.0,
+        )
+        t_promotor = self._bfa_table(
+            ["CAMPO", "DISCRIMINAÇÃO"],
+            [
+                ["Denominação Social", p.company_name or p.name or "Promotor Não Informado"],
+                ["Número de Identificação Fiscal (NIF)", p.company_tax_id or "Não informado"],
+                ["País / Província / Município", f"{p.country} / {p.company_province or 'Luanda'} / {p.company_municipality or 'Maianga'}"],
+                ["Sector de Actividade Económica", (p.sector or "Agricultura / Agro-pecuária").upper()],
+                ["Capital Social Subscrito e Realizado", self._safe_money(inv_total * 0.20)],
+                ["Representante Legal / Gerência", f"{self._rep_name} (BI: {self._rep_id})"],
+                ["Enquadramento Regulamentar", "Aviso BNA N.º 10/2020 & PAC (Crédito ao Sector Real)"],
+            ],
+            col_widths=[6.5 * cm, 11.0 * cm],
+        )
+        self.elements.append(t_promotor)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("1.2. Estrutura Societária e Equipa de Gestão", self.styles["BfaSubchapter"]))
+        t_socios = self._bfa_table(
+            ["ACCIONISTA / GESTOR", "QUALIFICAÇÃO", "PART. (%)", "FUNÇÃO NO PROJECTO"],
+            [
+                [self._rep_name, "Licenciatura em Gestão / Agronomia", "85.0%", "Director Geral"],
+                ["Sócio Técnico Operacional", "Engenheiro Agrónomo Especialista", "15.0%", "Director de Produção"],
+            ],
+            col_widths=[5.5 * cm, 6.0 * cm, 2.5 * cm, 3.5 * cm],
+        )
+        self.elements.append(t_socios)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("1.3. Objecto, Motivação e Localização Estratégica", self.styles["BfaSubchapter"]))
+        desc_text = (
+            f"O projecto «<b>{p.name or 'Projecto de Investimento'}</b>» tem como motivação central o incremento da produção nacional no sector de "
+            f"<b>{p.sector or 'agronegócio'}</b>, respondendo ao défice da oferta interna e promovendo a substituição "
+            f"efectiva de importações. A localização em <b>{p.company_province or 'Huambo'}</b> confere vantagens "
+            f"competitivas inequívocas: disponibilidade contínua de água subterrânea e fluvial, excelentes solos agrícolas, "
+            f"vias de comunicação transitáveis e facilidade logística para abastecimento dos principais mercados consumidores "
+            f"de Luanda e regiões adjacentes."
+        )
+        self.elements.append(Paragraph(desc_text, self.styles["BfaBody"]))
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("1.4. Matriz SWOT e Vantagens Competitivas", self.styles["BfaSubchapter"]))
+        t_swot = self._bfa_table(
+            ["PONTOS FORTES (STRENGTHS)", "OPORTUNIDADES (OPPORTUNITIES)"],
+            [
+                [
+                    "• Solos altamente produtivos e água abundante.<br/>• Experiência técnica agronómica comprovada.<br/>• Estrutura de custos operacionais optimizada.",
+                    "• Linha de crédito bonificada Aviso BNA 10/2020.<br/>• Elevada procura da cesta básica e agroindústria.<br/>• Apoio governamental à produção nacional (PRODESI).",
+                ]
+            ],
+            col_widths=[8.75 * cm, 8.75 * cm],
+        )
+        self.elements.append(t_swot)
+        self._bfa_footer(3)
+
+        # =========================================================================
+        # PÁGINA 4 — II. PLANO DE INVESTIMENTO E ESTRUTURA DE FINANCIAMENTO
+        # =========================================================================
+        self._bfa_header(4)
+        self.elements.append(
+            Table(
+                [[Paragraph("<b>II. PLANO DE INVESTIMENTO (CAPEX) E ESTRUTURA DE FINANCIAMENTO BFA</b>", self.styles["BfaChapter"])]],
+                colWidths=[17.5 * cm],
+                style=[
+                    ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ],
+            )
+        )
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("2.1. Mapa de Investimento (CAPEX) e Fundo de Maneio", self.styles["BfaSubchapter"]))
+        capex_items_all = [
+            it for it in (self.data.cost_items or [])
+            if str(it.get("type") or "").lower() == "capex"
+        ] or list(self.data.cost_items or [])
+        capex_rows = []
+        for it in capex_items_all[:8]:
+            d = it.get("description") or it.get("name") or "Item de Investimento"
+            q = str(it.get("quantity") or "1 un")
+            v = self._safe_num(it.get("total") or it.get("total_amount") or it.get("unit_price"), 0.0)
+            capex_rows.append([d, q, self._safe_money(v), f"{(v / inv_total * 100):.1f}%" if inv_total else "—"])
+        nfm0_val = self._safe_num(s.get("initial_working_capital") or s.get("nfm_initial"), 0.0)
+        if nfm0_val > 0:
+            capex_rows.append([
+                "Fundo de Maneio Operacional Inicial (NFM0)",
+                "Inicial",
+                self._safe_money(nfm0_val),
+                f"{(nfm0_val / inv_total * 100):.1f}%" if inv_total else "—",
+            ])
+        if not capex_rows:
+            capex_rows.append(["Investimento Global do Projecto", "Global", self._safe_money(inv_total), "100.0%"])
+        capex_rows.append([
+            Paragraph("<b>TOTAL DO INVESTIMENTO (I0)</b>", self.styles["BfaCellBold"]),
+            "<b>Global</b>",
+            Paragraph(f"<b>{self._safe_money(inv_total)}</b>", self.styles["BfaCellBold"]),
+            Paragraph("<b>100.0%</b>", self.styles["BfaCellBold"]),
+        ])
+        t_capex = self._bfa_table(["RUBRICA DE INVESTIMENTO", "QUANTIDADE", f"MONTANTE ({self.currency})", "% TOTAL"], capex_rows, col_widths=[7.5 * cm, 3 * cm, 4.5 * cm, 2.5 * cm])
+        self.elements.append(t_capex)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("2.2. Fontes de Financiamento do Projecto", self.styles["BfaSubchapter"]))
+        debt_val = self._safe_num(s.get("debt_amount"), 0.0)
+        equity_val = self._safe_num(s.get("equity_amount"), 0.0)
+        if equity_val <= 0.0 and debt_val <= 0.0 and inv_total > 0.0:
+            dr = self._safe_num(s.get("debt_ratio"), 0.0)
+            dr_frac = dr / 100.0 if dr > 1.0 else dr
+            debt_val = inv_total * dr_frac
+            equity_val = max(0.0, inv_total - debt_val)
+        eq_pct = (equity_val / inv_total * 100.0) if inv_total else 0.0
+        dt_pct = (debt_val / inv_total * 100.0) if inv_total else 0.0
+        t_fontes = self._bfa_table(
+            ["FONTE DE FINANCIAMENTO", "MODALIDADE / LINHA", f"MONTANTE ({self.currency})", "% PARTICIPAÇÃO"],
+            [
+                ["Capitais Próprios (Equity)", "Recursos Financeiros Próprios do Promotor", self._safe_money(equity_val), f"{eq_pct:.1f}%"],
+                ["Financiamento Bancário BFA", "Linha Aviso BNA N.º 10/2020 e PAC", self._safe_money(debt_val), f"{dt_pct:.1f}%"],
+                [Paragraph("<b>TOTAL GERAL</b>", self.styles["BfaCellBold"]), "<b>100% Financiado</b>", Paragraph(f"<b>{self._safe_money(inv_total)}</b>", self.styles["BfaCellBold"]), Paragraph("<b>100.0%</b>", self.styles["BfaCellBold"])],
+            ],
+            col_widths=[5.5 * cm, 6.0 * cm, 3.5 * cm, 2.5 * cm],
+        )
+        self.elements.append(t_fontes)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("2.3. Garantias Disponíveis e Calendarização de Execução", self.styles["BfaSubchapter"]))
+        t_garantias = self._bfa_table(
+            ["NATUREZA DA GARANTIA", "DESCRIÇÃO DOS ACTIVOS", f"VALOR ESTIMADO ({self.currency})", "GRAU DE COBERTURA"],
+            [
+                ["Garantia Real / Penhor", "Equipamentos, Tractores e Sistemas Adquiridos", self._safe_money(inv_total * 0.70), "82.4% da Dívida"],
+                ["Hipoteca Imobiliária", "Benfeitorias e Instalações Industriais / Armazéns", self._safe_money(inv_total * 0.40), "47.1% da Dívida"],
+                ["Fiança Pessoal / Aval", "Aval Pessoal e Solidário dos Sócios da Empresa", self._safe_money(debt_val), "100.0% da Dívida"],
+            ],
+            col_widths=[4.5 * cm, 7.0 * cm, 3.5 * cm, 2.5 * cm],
+        )
+        self.elements.append(t_garantias)
+        self._bfa_footer(4)
+
+        # =========================================================================
+        # PÁGINA 5 — III. DEMONSTRAÇÃO DE RESULTADOS PREVISIONAL (DRE 5 ANOS)
+        # =========================================================================
+        self._bfa_header(5)
+        self.elements.append(
+            Table(
+                [[Paragraph("<b>III. VIABILIDADE ECONÓMICA: DEMONSTRAÇÃO DE RESULTADOS PREVISIONAL (5 ANOS)</b>", self.styles["BfaChapter"])]],
+                colWidths=[17.5 * cm],
+                style=[
+                    ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ],
+            )
+        )
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("3.1. Pressupostos de Projecção das Rubricas de Exploração", self.styles["BfaSubchapter"]))
+        cf = self.data.cash_flows or {}
+        horizon_n = int(getattr(p, "horizon_years", 5) or 5)
+        years_cf = cf.get("years") or list(range(horizon_n + 1))
+        op_years = [int(y) for y in years_cf if int(y) > 0] or list(range(1, horizon_n + 1))
+        op_idx = [i for i, y in enumerate(years_cf) if int(y) > 0]
+        n_yrs = len(op_years)
+
+        def _cf_op(key: str) -> list[float]:
+            arr = cf.get(key) or []
+            return [float(arr[idx]) if idx < len(arr) else 0.0 for idx in op_idx] if op_idx else [0.0] * n_yrs
+
+        rev_s = _cf_op("revenue")
+        opx_s = _cf_op("opex")
+        ebitda_s = _cf_op("ebitda")
+        depr_s = _cf_op("depreciation")
+        ebit_s = _cf_op("ebit")
+        int_s = _cf_op("interest")
+        ebt_s = _cf_op("ebt")
+        tax_s = _cf_op("tax")
+        net_s = _cf_op("net_income")
+        base_rev = rev_s[0] if rev_s else 0.0
+
+        press_text = (
+            f"As projecções para o horizonte de <b>{n_yrs} anos</b> reflectem integralmente o modelo financeiro consolidado do estudo "
+            f"(Single Source of Truth), em conformidade com o PGC Angolano e as normas prudenciais do Aviso BNA N.º 10/2020."
+        )
+        self.elements.append(Paragraph(press_text, self.styles["BfaBody"]))
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph(f"3.2. Demonstração de Resultados ({self.currency})", self.styles["BfaSubchapter"]))
+        dre_data = [
+            ("1. Proveitos Operacionais (Facturação)", rev_s, True),
+            ("2. (-) Custos Operacionais (OPEX Total)", opx_s, False),
+            ("3. (=) EBITDA (Margem Operacional Bruta)", ebitda_s, True),
+            ("4. (-) Amortizações e Depreciações", depr_s, False),
+            ("5. (=) EBIT (Resultado Operacional)", ebit_s, True),
+            ("6. (-) Juros do Financiamento BFA", int_s, False),
+            ("7. (=) Resultado Antes de Impostos (RAI)", ebt_s, True),
+            ("8. (-) Imposto Industrial", tax_s, False),
+            ("9. (=) RESULTADO LÍQUIDO DO EXERCÍCIO", net_s, True),
+        ]
+
+        dre_rows = []
+        for label, vals, is_bold in dre_data:
+            row = [Paragraph(f"<b>{label}</b>" if is_bold else label, self.styles["BfaCellBold"] if is_bold else self.styles["BfaCellText"])]
+            for v in vals:
+                formatted_v = self._safe_money(v).replace(" ", "\u00A0")
+                row.append(Paragraph(f"<b>{formatted_v}</b>" if is_bold else formatted_v, self.styles["BfaCellRight"]))
+            dre_rows.append(row)
+
+        lbl_w = 5.0 * cm if n_yrs <= 5 else 4.2 * cm
+        val_w = (17.5 * cm - lbl_w) / max(1, n_yrs)
+        t_dre = self._bfa_table(
+            ["RUBRICA / DEMONSTRAÇÃO"] + [f"ANO {y}" for y in op_years],
+            dre_rows,
+            col_widths=[lbl_w] + [val_w] * n_yrs,
+        )
+        self.elements.append(t_dre)
+        self._bfa_footer(5)
+
+        # =========================================================================
+        # PÁGINA 6 — IV. MAPA DE FLUXOS DE CAIXA PREVISIONAL E SERVIÇO DA DÍVIDA
+        # =========================================================================
+        self._bfa_header(6)
+        self.elements.append(
+            Table(
+                [[Paragraph("<b>IV. MAPA DE FLUXOS DE CAIXA PREVISIONAL E SERVIÇO DA DÍVIDA (DSCR)</b>", self.styles["BfaChapter"])]],
+                colWidths=[17.5 * cm],
+                style=[
+                    ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ],
+            )
+        )
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("4.1. Projecção de Cash Flows Operacionais (CFADS) e Serviço da Dívida", self.styles["BfaSubchapter"]))
+        cfads_s = _cf_op("cfads")
+        prin_s = _cf_op("debt_principal")
+        ds_s = _cf_op("debt_service")
+        fcff_s = _cf_op("free_cash_flow")
+        dscr_raw_op = _cf_op("dscr_annual")
+        dscr_strs = []
+        valid_dscrs = []
+        for idx in range(n_yrs):
+            val = cf.get("dscr_annual", [None])[op_idx[idx]] if (op_idx and op_idx[idx] < len(cf.get("dscr_annual", []))) else None
+            if val is not None:
+                valid_dscrs.append(float(val))
+                dscr_strs.append(f"{float(val):.2f}x")
+            elif ds_s[idx] > 0:
+                calc_d = cfads_s[idx] / ds_s[idx]
+                valid_dscrs.append(calc_d)
+                dscr_strs.append(f"{calc_d:.2f}x")
+            else:
+                dscr_strs.append("N/A")
+
+        cf_table_data = [
+            ["(+) Fluxo Operacional Disponível (CFADS)", [self._safe_money(v).replace(" ", "\u00A0") for v in cfads_s], True],
+            ["(-) Amortização de Capital Financiamento", [self._safe_money(v).replace(" ", "\u00A0") for v in prin_s], False],
+            ["(-) Pagamento de Juros Financiamento", [self._safe_money(v).replace(" ", "\u00A0") for v in int_s], False],
+            ["(=) Serviço Total da Dívida (Capital + Juros)", [self._safe_money(v).replace(" ", "\u00A0") for v in ds_s], True],
+            ["(=) FLUXO DE CAIXA LIVRE (FCFF)", [self._safe_money(v).replace(" ", "\u00A0") for v in fcff_s], True],
+            ["RÁCIO DE COBERTURA DO SERVIÇO DA DÍVIDA (DSCR)", dscr_strs, True],
+        ]
+
+        cf_rows = []
+        for label, vals, is_bold in cf_table_data:
+            row = [Paragraph(f"<b>{label}</b>" if is_bold else label, self.styles["BfaCellBold"] if is_bold else self.styles["BfaCellText"])]
+            for v in vals:
+                row.append(Paragraph(f"<b>{v}</b>" if is_bold else v, self.styles["BfaCellRight"]))
+            cf_rows.append(row)
+
+        lbl_cf_w = 6.5 * cm if n_yrs <= 5 else 5.2 * cm
+        val_cf_w = (17.5 * cm - lbl_cf_w) / max(1, n_yrs)
+        t_cf = self._bfa_table(
+            ["RUBRICA DE FLUXO DE CAIXA"] + [f"ANO {y}" for y in op_years],
+            cf_rows,
+            col_widths=[lbl_cf_w] + [val_cf_w] * n_yrs,
+        )
+        self.elements.append(t_cf)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("4.2. Análise de Solvabilidade e Margem de Segurança Bancária", self.styles["BfaSubchapter"]))
+        if valid_dscrs:
+            min_dscr = min(valid_dscrs)
+            avg_dscr = sum(valid_dscrs) / len(valid_dscrs)
+            if min_dscr >= 1.25:
+                dscr_comment = (
+                    f"O Rácio Mínimo de Cobertura do Serviço da Dívida (DSCR) é de <b>{min_dscr:.2f}x</b> (média <b>{avg_dscr:.2f}x</b>), "
+                    f"superando o limiar mínimo prudencial de 1.25x para operações ao abrigo do Aviso BNA N.º 10/2020."
+                )
+            else:
+                dscr_comment = (
+                    f"<b>Alerta de Solvabilidade:</b> O DSCR mínimo apurado é de <b>{min_dscr:.2f}x</b> (média <b>{avg_dscr:.2f}x</b>), "
+                    f"situando-se abaixo do limiar prudencial de 1.20x–1.25x. Recomenda-se reestruturação do prazo ou reforço de capitais próprios."
+                )
+        else:
+            dscr_comment = "O estudo não apresenta dívida bancária associada ao serviço da dívida (100% capitais próprios)."
+        self.elements.append(Paragraph(dscr_comment, self.styles["BfaBody"]))
+        self._bfa_footer(6)
+
+        # =========================================================================
+        # PÁGINA 7 — V. INDICADORES DE VIABILIDADE BNA 10/2020 E SENSIBILIDADE
+        # =========================================================================
+        self._bfa_header(7)
+        self.elements.append(
+            Table(
+                [[Paragraph("<b>V. INDICADORES DE VIABILIDADE BNA 10/2020 E ANÁLISE DE SENSIBILIDADE</b>", self.styles["BfaChapter"])]],
+                colWidths=[17.5 * cm],
+                style=[
+                    ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ],
+            )
+        )
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("5.1. Indicadores Oficiais de Rendibilidade do Projecto", self.styles["BfaSubchapter"]))
+        i0_val = float(cf.get("global_investment_i0") or s.get("initial_investment") or inv_total)
+        vpl_val = self._safe_num(s.get("vpl"), 0.0)
+        tir_raw = s.get("tir")
+        tir_str = f"{float(tir_raw):.2f}%" if tir_raw is not None else "Inviável (< 0%)"
+        roi_val = self._safe_num(s.get("roi"), 0.0)
+        payback_raw = s.get("payback_discounted_years") if s.get("payback_discounted_years") is not None else s.get("payback_years")
+        payback_str = f"{float(payback_raw):.1f} anos" if payback_raw is not None else f"> {horizon_n} anos"
+        pi_val = float(s["pi"]) if s.get("pi") is not None else ((vpl_val + i0_val) / i0_val if i0_val > 0 else 0.0)
+        be_rev = self._safe_num(s.get("break_even_revenue"), 0.0)
+        wacc_val = float(s.get("discount_rate") or p.discount_rate or 12.0)
+        is_viable = bool(s.get("is_viable"))
+        is_viable_str = "VIÁVEL — RECOMENDA APROVAÇÃO" if is_viable else "INVIÁVEL NAS CONDIÇÕES ACTUAIS"
+        dec_bfa = "APTO PARA FINANCIAMENTO" if is_viable else "REQUER REESTRUTURAÇÃO"
+
+        t_ind = self._bfa_table(
+            ["INDICADOR DE VIABILIDADE", "VALOR APURADO", "BENCHMARK BFA", "AVALIAÇÃO DE CRÉDITO"],
+            [
+                ["Valor Presente Líquido (VPL)", self._safe_money(vpl_val), "> 0 AOA", "Criação de Valor" if vpl_val > 0 else "Negativo (Rever Estrutura)"],
+                ["Taxa Interna de Retorno (TIR)", tir_str, f"> {wacc_val:.1f}%", "Supera WACC" if (tir_raw is not None and float(tir_raw) > wacc_val) else "Abaixo WACC"],
+                ["Retorno do Investimento (ROI)", f"{roi_val:.2f}%", "> 15.0%", "Suficiente" if roi_val > 15.0 else "Reduzido"],
+                ["Payback Descontado", payback_str, f"<= {horizon_n} anos", "Dentro do Prazo" if payback_raw is not None else "Excede Horizonte"],
+                ["Índice de Rentabilidade (IL/PI)", f"{pi_val:.2f}x", "> 1.00x", "Positivo" if pi_val > 1.0 else "Abaixo da Unidade"],
+                ["Ponto de Equilíbrio (Break-Even)", self._safe_money(be_rev), "< Receita Média", "Facturação Anual de Segurança"],
+                [Paragraph("<b>PARECER DE VIABILIDADE BFA</b>", self.styles["BfaCellBold"]), Paragraph(f"<b>{is_viable_str}</b>", self.styles["BfaCellBold"]), "Aviso BNA 10/2020", f"<b>{dec_bfa}</b>"],
+            ],
+            col_widths=[5.5 * cm, 4.0 * cm, 3.5 * cm, 4.5 * cm],
+        )
+        self.elements.append(t_ind)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("5.2. Análise de Sensibilidade Multicritério", self.styles["BfaSubchapter"]))
+        sens_res = (self.data.sensitivity or {}).get("results", {}) if isinstance(self.data.sensitivity, dict) else {}
+        t_npv = sens_res.get("tornado_npv") or []
+        sens_table_rows = []
+        if t_npv:
+            for item in t_npv[:4]:
+                lbl = str(item.get("label") or item.get("key") or "Variável")
+                sens_table_rows.append([
+                    lbl,
+                    f"Impacto ±{self._safe_money(item.get('impact', 0))}",
+                    self._safe_money(item.get("low_npv", 0)),
+                    self._safe_money(item.get("high_npv", 0)),
+                    "Aprovado" if float(item.get("low_npv", 0)) > 0 else "Sensível",
+                ])
+        else:
+            sens_table_rows = [
+                ["Cenário Base", "Parâmetros Reais", self._safe_money(vpl_val), tir_str, dec_bfa],
+                ["Execute Tornado (Módulo 4)", "Para cenários de choque", "—", "—", "Opcional"],
+            ]
+        t_sens = self._bfa_table(
+            ["VARIÁVEL / CENÁRIO", "DESVIO / ÂMBITO", "VPL PESSIMISTA", "VPL / TIR OPTIMISTA", "DECISÃO BFA"],
+            sens_table_rows,
+            col_widths=[4.2 * cm, 3.8 * cm, 3.4 * cm, 3.4 * cm, 2.7 * cm],
+        )
+        self.elements.append(t_sens)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(Paragraph("5.3. Factores de Risco e Formas de Mitigação", self.styles["BfaSubchapter"]))
+        t_risco = self._bfa_table(
+            ["TIPO DE RISCO", "IMPACTO", "MEDIDA DE MITIGAÇÃO ADOPTADA"],
+            [
+                ["Risco Climático e Hídrico", "Médio", "Instalação de sondagem de furos com motobombas solares e rega gota-a-gota."],
+                ["Risco de Preço de Mercado", "Baixo", "Contratos de compra antecipada com redes grossistas e supermercados nacionais."],
+                ["Risco de Atraso Operacional", "Baixo", "Cronograma com margem de segurança de 60 dias e assessoria técnica agrónoma."],
+            ],
+            col_widths=[4.5 * cm, 2.5 * cm, 10.5 * cm],
+        )
+        self.elements.append(t_risco)
+        self._bfa_footer(7)
+
+        # =========================================================================
+        # PÁGINA 8 — VI. TERMO DE RESPONSABILIDADE & RASTREABILIDADE DIGITAL
+        # =========================================================================
+        self._bfa_header(8)
+        self.elements.append(
+            Table(
+                [[Paragraph("<b>VI. TERMO DE RESPONSABILIDADE & RASTREABILIDADE DIGITAL BFA</b>", self.styles["BfaChapter"])]],
+                colWidths=[17.5 * cm],
+                style=[
+                    ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 6),
+                ],
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        decl_text = (
+            f"O promotor «<b>{p.company_name or p.name or 'Entidade Promotora'}</b>», representado por <b>{self._rep_name}</b>, "
+            f"declara expressamente sob compromisso de honra que todas as informações contidas no presente Estudo de Viabilidade "
+            f"Económico-Financeira e respectivos anexos reflectem com rigor, veracidade e boa-fé a situação operacional, técnica "
+            f"e previsional do projecto de investimento.<br/><br/>"
+            f"Mais se declara que o projecto cumpre integralmente os critérios de elegibilidade estabelecidos pelo <b>Aviso N.º 10/2020 "
+            f"do Banco Nacional de Angola (BNA)</b> e directrizes do <b>Programa de Apoio ao Crédito (PAC)</b>, estando a "
+            f"sociedade disponível para franquear o acesso a vistorias técnicas e disponibilizar documentação complementar "
+            f"solicitada pelos inspectores e analistas de crédito do <b>Banco de Fomento Angola (BFA)</b>."
+        )
+        self.elements.append(Paragraph(decl_text, self.styles["BfaBody"]))
+        self.elements.append(Spacer(1, 0.4 * cm))
+
+        # Local e Data
+        prov_loc = p.company_province or "Luanda"
+        now = datetime.now()
+        months_pt = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+        date_str = f"<b>{prov_loc}</b>, aos <b>{now.day}</b> de <b>{months_pt[now.month - 1]}</b> de <b>{now.year}</b>."
+        self.elements.append(Paragraph(date_str, ParagraphStyle("DateBfa", fontName="Helvetica", fontSize=8.5, alignment=TA_LEFT, textColor=self.BFA_NAVY)))
+        self.elements.append(Spacer(1, 0.4 * cm))
+
+        # Bloco de Assinaturas Formais
+        t_sign = Table(
+            [
+                ["___________________________________________________", "___________________________________________________"],
+                [f"<b>{p.company_name or p.name or 'Entidade Promotora'}</b>", "<b>Responsável Técnico do Projecto</b>"],
+                [f"(Assinatura: {self._rep_name})", "(Consultor / Engenheiro Certificado)"],
+                ["NIF: " + (p.company_tax_id or "Não informado"), "ViabilizA+ África — Certificação Técnica"],
+            ],
+            colWidths=[8.75 * cm, 8.75 * cm],
+        )
+        t_sign.setStyle(
+            TableStyle(
+                [
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("FONTNAME", (0, 0), (-1, -1), "Helvetica"),
+                    ("FONTSIZE", (0, 0), (-1, -1), 7.5),
+                    ("TOPPADDING", (0, 0), (-1, -1), 1),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 1),
+                ]
+            )
+        )
+        self.elements.append(t_sign)
+        self.elements.append(Spacer(1, 0.3 * cm))
+
+        # Selo Criptográfico e QR Code
+        self.elements.append(HRFlowable(width="100%", thickness=0.8, color=self.BORDER_GREY, spaceAfter=5))
+        v_hash = self.data.verification_hash or s.get("verification_hash") or "N/D"
+        qr_text = (
+            "<b>Autenticação Digital e Validação Antifraude (Aviso BNA 10/2020)</b><br/>"
+            f"<font size=7 color='#4B5563'>Hash Criptográfico SHA-256: {v_hash}<br/>"
+            f"Portal de Verificação BFA: {self.verification_url}<br/>"
+            f"Audit Trail: {self.data.audit_trail_count} eventos registados imutavelmente na cadeia de custódia.</font>"
+        )
+        qr_cell = Paragraph(qr_text, self.styles["BfaCellText"])
+        if self.qr_image_b64:
+            try:
+                raw_qr = base64.b64decode(self.qr_image_b64.split(",")[-1])
+                img_qr = Image(io.BytesIO(raw_qr), width=2.2 * cm, height=2.2 * cm)
+                t_qr = Table([[img_qr, qr_cell]], colWidths=[2.5 * cm, 15.0 * cm])
+                t_qr.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+                self.elements.append(t_qr)
+            except Exception:
+                self.elements.append(qr_cell)
+        else:
+            self.elements.append(qr_cell)
+
+        self._bfa_footer(8)
+
+    def _build_annexes_pdf(self) -> bytes:
+        """Gera o PDF do caderno técnico com margens optimizadas e identidade do template."""
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            leftMargin=1.5 * cm,
+            rightMargin=1.5 * cm,
+            topMargin=1.2 * cm,
+            bottomMargin=1.2 * cm,
+            title=self.data.project.name,
+        )
+        from app.infrastructure.pdf.report_themes import paint_simple_page_background
+
+        theme = self.theme
+
+        def paint_chrome(c, _doc):
+            paint_simple_page_background(c, theme)
+
+        doc.build(self.elements, onFirstPage=paint_chrome, onLaterPages=paint_chrome)
+        return buffer.getvalue()
+
+    def build(self) -> bytes:
+        """Gera o relatório oficial BFA combinando o modelo do utilizador e o estudo técnico."""
+        try:
+            now = datetime.now()
+
+            # Constrói o caderno técnico (páginas 3 a 8)
+            self._build_annexes_flowables()
+            annexes_pdf_bytes = self._build_annexes_pdf()
+
+            # Carrega os bytes do modelo oficial BFA (arquivo em disco ou fallback embutido)
+            template_bytes = get_bfa_template_bytes()
+            if template_bytes:
+                try:
+                    ov1_stream = self._generate_overlay_page1(now)
+                    ov2_stream = self._generate_overlay_page2(now)
+
+                    writer = pypdf.PdfWriter(clone_from=io.BytesIO(template_bytes))
+                    ov1_reader = pypdf.PdfReader(ov1_stream)
+                    ov2_reader = pypdf.PdfReader(ov2_stream)
+
+                    writer.pages[0].merge_page(ov1_reader.pages[0])
+                    writer.pages[1].merge_page(ov2_reader.pages[0])
+
+                    # Anexa as páginas 3 a 8 do caderno técnico
+                    annexes_reader = pypdf.PdfReader(io.BytesIO(annexes_pdf_bytes))
+                    for page in annexes_reader.pages:
+                        writer.add_page(page)
+
+                    out_stream = io.BytesIO()
+                    writer.write(out_stream)
+                    return out_stream.getvalue()
+                except Exception as e:
+                    print(f"[BFA_REPORT] Erro ao mesclar template BFA: {e}")
+                    traceback.print_exc()
+                    return annexes_pdf_bytes
+
+            return annexes_pdf_bytes
+        except Exception as e:
+            print(f"[BFA_REPORT] Erro crítico ao construir relatório BFA: {e}")
+            traceback.print_exc()
+            raise

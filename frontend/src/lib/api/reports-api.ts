@@ -1,0 +1,81 @@
+import { apiBlob, apiRequest } from "@/lib/api/http-client";
+
+import type { DeliverableFormatOption } from "@/lib/types/project";
+import type {
+  Report,
+  ReportLanguage,
+  ReportTemplateOption,
+  ReportTemplateStyle,
+  ReportType,
+  ReportsListResponse,
+  SendReportEmailResult,
+} from "@/lib/types/reports";
+
+export const reportsApi = {
+  list(projectId: string) {
+    return apiRequest<ReportsListResponse>(`/projects/${projectId}/reports`, "GET");
+  },
+
+  listTemplates() {
+    return apiRequest<{
+      items: ReportTemplateOption[];
+      deliverables?: DeliverableFormatOption[];
+    }>("/reports/templates", "GET");
+  },
+
+  generate(
+    projectId: string,
+    payload: {
+      report_type: ReportType;
+      language?: ReportLanguage;
+      currency?: string;
+      print_optimized?: boolean;
+      template_style?: ReportTemplateStyle;
+      deliverable_format?: DeliverableFormatOption["id"];
+    },
+  ) {
+    return apiRequest<Report>(`/projects/${projectId}/reports`, "POST", payload);
+  },
+
+  get(projectId: string, reportId: string) {
+    return apiRequest<Report>(`/projects/${projectId}/reports/${reportId}`, "GET");
+  },
+
+  download(projectId: string, reportId: string, format: "pdf" | "docx" = "pdf") {
+    const qs = format === "docx" ? "?format=docx" : "";
+    return apiBlob(`/projects/${projectId}/reports/${reportId}/download${qs}`);
+  },
+
+  print(projectId: string, reportId: string) {
+    return apiBlob(`/projects/${projectId}/reports/${reportId}/print`);
+  },
+
+  sendEmail(
+    projectId: string,
+    reportId: string,
+    payload: { to_email: string; subject?: string; message?: string },
+  ) {
+    return apiRequest<SendReportEmailResult>(
+      `/projects/${projectId}/reports/${reportId}/send-email`,
+      "POST",
+      payload,
+    );
+  },
+
+  shareWhatsApp(projectId: string, reportId: string, phone?: string) {
+    return apiRequest<{
+      message?: string;
+      share_url?: string;
+      whatsapp_url?: string;
+      expires_at?: string;
+    }>(`/projects/${projectId}/reports/${reportId}/share-whatsapp`, "POST", { phone });
+  },
+
+  submitToBank(projectId: string, reportId: string, bankCode: "bfa" | "bda") {
+    return apiRequest<{ message: string; reference?: string; status?: string }>(
+      `/projects/${projectId}/reports/${reportId}/submit-bank`,
+      "POST",
+      { bank_code: bankCode },
+    );
+  },
+};

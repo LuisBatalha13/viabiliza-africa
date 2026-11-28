@@ -1,0 +1,32 @@
+import type { NextConfig } from "next";
+
+const backendUrl =
+  process.env.BACKEND_URL ||
+  "https://viabiliza-africa-backend-puce.vercel.app";
+
+const nextConfig: NextConfig = {
+  // Permite aceder ao Next em desenvolvimento via IP da rede (telemóvel / QR / Túnel)
+  devIndicators: false,
+  allowedDevOrigins: [
+    "viabiliza-africa-backend-puce.vercel.app",
+    "viabiliza-africa-rose.vercel.app",
+    "viabiliza-africa-backend.vercel.app",
+    "viabiliza-africa.vercel.app",
+    "viabiliza-africa-demo.loca.lt",
+    "192.168.0.219",
+    "192.168.1.185",
+    "192.168.1.105",
+    "127.0.0.1",
+    "localhost",
+  ],
+  async rewrites() {
+    return [
+      {
+        source: "/api/v1/:path*",
+        destination: `${backendUrl}/api/v1/:path*`,
+      },
+    ];
+  },
+};
+
+export default nextConfig;

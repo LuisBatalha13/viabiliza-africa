@@ -1,0 +1,2 @@
+# Dependências opcionais para scripts CLI de migração direta via PostgreSQL (scripts/)
+psycopg[binary]>=3.2.0

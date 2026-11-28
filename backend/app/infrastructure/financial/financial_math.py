@@ -1,0 +1,172 @@
+"""Funções matemáticas financeiras puras."""
+
+
+def npv(rate: float, cash_flows: list[float]) -> float:
+    if rate <= -1:
+        return 0.0
+    return sum(cf / ((1 + rate) ** t) for t, cf in enumerate(cash_flows))
+
+
+def irr(cash_flows: list[float], guess: float = 0.1) -> float | None:
+    """TIR via método de bissecção com deteção de não-convergência."""
+    if not cash_flows or all(cf >= 0 for cf in cash_flows) or all(cf <= 0 for cf in cash_flows):
+        return None
+    # Se o somatório nominal dos fluxos futuros não cobre o investimento inicial (cf[0] < 0),
+    # não existe TIR positiva real economicamente viável (> 0%).
+    if cash_flows[0] < 0 and sum(cash_flows) < 0:
+        return None
+
+    low, high = -0.99, 10.0
+    npv_low = npv(low, cash_flows)
+    npv_high = npv(high, cash_flows)
+    if npv_low * npv_high > 0:
+        return None
+
+    for _ in range(200):
+        mid = (low + high) / 2
+        value = npv(mid, cash_flows)
+        if abs(value) < 1e-6:
+            return mid * 100
+        if value * npv_low > 0:
+            low = mid
+            npv_low = value
+        else:
+            high = mid
+    result = (low + high) / 2
+    return result * 100 if abs(npv(result, cash_flows)) < 1e4 else None
+
+
+def mirr(cash_flows: list[float], finance_rate: float, reinvest_rate: float) -> float | None:
+    if len(cash_flows) < 2:
+        return None
+    n = len(cash_flows) - 1
+    pos = [cf if cf > 0 else 0 for cf in cash_flows]
+    neg = [abs(cf) if cf < 0 else 0 for cf in cash_flows]
+    pv_neg = sum(neg[t] / ((1 + finance_rate) ** t) for t in range(len(cash_flows)))
+    fv_pos = sum(pos[t] * ((1 + reinvest_rate) ** (n - t)) for t in range(len(cash_flows)))
+    if pv_neg == 0 or fv_pos == 0:
+        return None
+    return ((fv_pos / pv_neg) ** (1 / n) - 1) * 100
+
+
+def payback_period(cash_flows: list[float]) -> float | None:
+    cumulative = 0.0
+    for t, cf in enumerate(cash_flows):
+        prev = cumulative
+        cumulative += cf
+        if cumulative >= 0 and t > 0:
+            if cf == 0:
+                return float(t)
+            fraction = abs(prev) / cf
+            return t - 1 + fraction
+    return None
+
+
+def discounted_payback(rate: float, cash_flows: list[float]) -> float | None:
+    cumulative = 0.0
+    for t, cf in enumerate(cash_flows):
+        dcf = cf / ((1 + rate) ** t)
+        prev = cumulative
+        cumulative += dcf
+        if cumulative >= 0 and t > 0:
+            if dcf == 0:
+                return float(t)
+            return t - 1 + abs(prev) / dcf
+    return None
+
+
+def profitability_index(rate: float, cash_flows: list[float]) -> float | None:
+    """Índice de Lucratividade matematicamente coerente: IL = 1 + VPL / I0 = PV(FCFF_1..N) / I0."""
+    initial = abs(cash_flows[0]) if cash_flows and cash_flows[0] < 0 else 0.0
+    if initial == 0:
+        return None
+    vpl_val = npv(rate, cash_flows)
+    return 1.0 + (vpl_val / initial)
+
+
+def build_amortization_schedule(
+    principal: float,
+    annual_rate: float,
+    term_years: int,
+    *,
+    system: str = "price",
+    grace_years: int = 0,
+) -> list[dict[str, float]]:
+    """Gera tabela bancária de amortização (Sistema Price ou SAC) para t=1..term_years."""
+    if principal <= 0 or term_years <= 0:
+        return [
+            {
+                "year": t,
+                "opening_balance": 0.0,
+                "interest": 0.0,
+                "principal": 0.0,
+                "payment": 0.0,
+                "closing_balance": 0.0,
+            }
+            for t in range(1, max(term_years, 0) + 1)
+        ]
+
+    schedule: list[dict[str, float]] = []
+    balance = float(principal)
+    grace = max(0, min(grace_years, max(0, term_years - 1)))
+    repay_years = max(1, term_years - grace)
+    sys_mode = (system or "price").lower().strip()
+
+    pmt_price = 0.0
+    if sys_mode != "sac":
+        if annual_rate > 0:
+            pmt_price = balance * (annual_rate * ((1 + annual_rate) ** repay_years)) / (((1 + annual_rate) ** repay_years) - 1)
+        else:
+            pmt_price = balance / repay_years
+
+    sac_principal = balance / repay_years
+
+    for t in range(1, term_years + 1):
+        opening = round(balance, 2)
+        interest_r = round(opening * max(0.0, annual_rate), 2)
+        if t <= grace:
+            amort_r = 0.0
+        elif sys_mode == "sac":
+            if t == term_years:
+                amort_r = opening
+            else:
+                amort_r = min(opening, round(sac_principal, 2))
+        else:
+            if t == term_years:
+                amort_r = opening
+            else:
+                amort_r = min(opening, max(0.0, round(pmt_price - interest_r, 2)))
+
+        payment_r = round(amort_r + interest_r, 2)
+        closing_r = max(0.0, round(opening - amort_r, 2))
+        schedule.append(
+            {
+                "year": t,
+                "opening_balance": opening,
+                "interest": interest_r,
+                "principal": amort_r,
+                "payment": payment_r,
+                "closing_balance": closing_r,
+            }
+        )
+        balance = closing_r
+    return schedule
+
+
+def safe_div(a: float, b: float, default: float = 0.0) -> float:
+    return a / b if b != 0 else default
+
+
+def cagr(initial_value: float, final_value: float, periods: float) -> float | None:
+    """Taxa Composta de Crescimento Anual (%): ((Valor Final / Valor Inicial)^(1/n) - 1) * 100."""
+    if initial_value <= 0 or final_value <= 0 or periods <= 0:
+        return None
+    return (((final_value / initial_value) ** (1.0 / periods)) - 1.0) * 100.0
+
+
+def break_even_units(fixed_costs: float, unit_price: float, variable_unit_cost: float) -> float | None:
+    """Ponto de Equilíbrio em Unidades: Custos Fixos / (Preço - Custo Variável)."""
+    margin = unit_price - variable_unit_cost
+    if fixed_costs < 0 or margin <= 0:
+        return None
+    return fixed_costs / margin

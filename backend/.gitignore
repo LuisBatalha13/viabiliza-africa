@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.env
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+storage/reports/
+
+.vercel
+.env*

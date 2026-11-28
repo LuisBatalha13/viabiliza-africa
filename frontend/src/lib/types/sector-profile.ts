@@ -1,0 +1,94 @@
+export type UseCaseStatus = "automated" | "partial" | "planned";
+
+export interface SectorUseCase {
+  code: string;
+  title: string;
+  status: UseCaseStatus;
+  business_rules: string[];
+  outputs: string[];
+}
+
+export interface SectorModuleSummary {
+  code: string;
+  name: string;
+  description: string;
+  priority: string;
+  sectors: string[];
+  kpis: string[];
+  certifications: string[];
+  use_cases: SectorUseCase[];
+}
+
+export interface SectorBenchmark {
+  key: string;
+  label: string;
+  value: number;
+  unit: string;
+}
+
+export interface SectorFieldSpec {
+  key: string;
+  label_pt: string;
+  label_en: string;
+  field_type: "number" | "percentage" | "integer" | "currency";
+  unit: string;
+  default: number;
+  min_value: number;
+  max_value: number | null;
+  required: boolean;
+  help_pt?: string;
+  help_en?: string;
+}
+
+export interface OperationalTemplateSpec {
+  template_id: string;
+  sector: string;
+  sector_tier: "primary" | "secondary" | "tertiary";
+  label_pt: string;
+  label_en: string;
+  supported_sectors: string[];
+  default_horizon_years: number;
+  regulatory_frameworks: string[];
+  operational_fields: SectorFieldSpec[];
+  revenue_formula_pt?: string;
+  revenue_formula_en?: string;
+  opex_formula_pt?: string;
+  opex_formula_en?: string;
+  capex_categories?: string[];
+  opex_categories?: string[];
+}
+
+export interface SectorProfile {
+  project_id: string;
+  project_name: string;
+  sector: string;
+  primary_module: SectorModuleSummary;
+  esg_module: SectorModuleSummary;
+  related_modules: SectorModuleSummary[];
+  catalog: {
+    items_count: number;
+    items: Array<{
+      key: string;
+      item_type: string;
+      category: string;
+      description: string;
+      quantity: string;
+      unit: string;
+    }>;
+    has_more: boolean;
+  };
+  benchmarks: SectorBenchmark[];
+  coverage: {
+    automated: number;
+    partial: number;
+    planned: number;
+    total_use_cases: number;
+    catalog_items: number;
+    benchmarks: number;
+  };
+  business_rules_summary: string[];
+  recommended_certifications: string[];
+  operational_template?: OperationalTemplateSpec;
+  sector_kpis?: import("@/lib/types/project").SectorKpiItem[];
+  manual_architecture?: Record<string, unknown>;
+}
