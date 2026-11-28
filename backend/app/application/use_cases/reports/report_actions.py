@@ -157,6 +157,30 @@ class DownloadReportUseCase:
             raise EntityNotFoundError("Relatório", str(report_id))
 
         fmt = (file_format or "pdf").lower().strip()
+        if fmt == "xlsx":
+            if self._aggregator is None:
+                raise ValidationError("Exportação Excel (.xlsx) não configurada neste servidor")
+            from app.domain.enums.report_type import ReportType
+            from app.infrastructure.excel.bda_excel_exporter import BdaExcelExporter
+
+            if report.report_type != ReportType.BDA:
+                raise ValidationError(
+                    "O formulário Excel oficial neste endpoint está disponível para relatórios BDA; "
+                    "para outros modelos utilize Análise -> Exportar Excel."
+                )
+            bundle = self._aggregator.aggregate(
+                project_id,
+                report_currency=report.currency,
+                report_language=report.language.value,
+            )
+            bundle.verification_hash = report.verification_hash
+            meta = report.metadata if isinstance(report.metadata, dict) else {}
+            bundle.template_style = meta.get("template_style", "classic")
+            bundle.deliverable_format = meta.get("deliverable_format", "feasibility_study")
+            xlsx_bytes = BdaExcelExporter().export(bundle)
+            filename = f"BDA_Formulario_{report.id}.xlsx"
+            return xlsx_bytes, filename, False
+
         if fmt == "docx":
             if self._aggregator is None or self._docx is None:
                 raise ValidationError("Exportação Word (.docx) não configurada neste servidor")

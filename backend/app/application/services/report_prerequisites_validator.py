@@ -87,8 +87,8 @@ class ReportPrerequisitesValidator:
                 pending.append("Aprovar orçamento antes de gerar relatório BFA")
 
         elif report_type == ReportType.BDA:
-            if currency != "USD":
-                pending.append("Formulário BDA requer moeda USD (ou conversão)")
+            if currency not in ("USD", "AOA"):
+                pending.append("Formulário BDA requer moeda AOA (financiamento) ou USD (plano de negócios)")
             if not project.investment_amount or project.investment_amount <= 0:
                 pending.append("Definir montante de investimento no projecto")
             if project.project_horizon_years < 1:

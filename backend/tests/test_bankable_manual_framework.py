@@ -244,6 +244,147 @@ class TestBankableManualFramework(unittest.TestCase):
         self.assertTrue(filename.endswith(".pdf"))
         self.assertIn(report_obj.pdf_storage_path, stored)
 
+    def test_official_bda_evtef_pdf_docx_and_excel_export(self):
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+        import openpyxl
+        from pypdf import PdfReader
+
+        from app.application.use_cases.reports.report_actions import DownloadReportUseCase
+        from app.config import Config
+        from app.domain.entities.report import Report
+        from app.domain.enums.report_language import ReportLanguage
+        from app.domain.exceptions.domain_exceptions import ValidationError
+        from app.infrastructure.docx.report_docx_generator import ReportDocxGenerator
+        from app.infrastructure.excel.bda_excel_exporter import BdaExcelExporter
+        from app.infrastructure.pdf.bda_report import BdaReportPdf
+
+        vhash = "cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66"
+        verify_url = f"https://viabiliza-africa-rose.vercel.app/verify/report/{vhash}"
+        bundle, _, _, _ = _build_bundle(currency="USD", exchange_rate=0.001, verification_hash=vhash)
+
+        # 1. Official BDA EVTEF PDF
+        pdf_bytes = BdaReportPdf(bundle, verification_url=verify_url, qr_image_b64=None).build()
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        self.assertGreaterEqual(len(reader.pages), 6)
+        full_text = " ".join((" ".join((p.extract_text() or "") for p in reader.pages)).split())
+        for required_marker in (
+            "FSC",
+            "CUMPRE >= 10%",
+            "Mapas - EP",
+            "Mapas - CF",
+            "Cash flow Positivo?",
+            "Cumpre Serviço da Dívida?",
+            "Mapas - BP",
+            "Net Debt / EBITDA",
+            "MODELO 501",
+            vhash,
+        ):
+            self.assertIn(required_marker, full_text)
+        # Ensure real positive VAL & CAPEX/BP numbers appear (no silent 0.00 fallback)
+        self.assertIn("20,000.00 USD", full_text)
+        self.assertIn("viabilidade técnica e económico-financeira positiva", full_text)
+
+        # 2. Official BDA DOCX
+        docx_bytes = ReportDocxGenerator().generate(
+            ReportType.BDA,
+            bundle,
+            verification_url=verify_url,
+            qr_image_b64=None,
+        )
+        doc = Document(io.BytesIO(docx_bytes))
+        doc_text = "\n".join(p.text for p in doc.paragraphs)
+        for tbl in doc.tables:
+            for r in tbl.rows:
+                doc_text += "\n" + " ".join(c.text for c in r.cells)
+        self.assertIn("MODELO 501", doc_text)
+        self.assertIn("Net Debt / EBITDA", doc_text)
+
+        # 3. Official BDA Excel (.xlsx) workbook + formulas
+        xlsx_bytes = BdaExcelExporter().export(bundle)
+        wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=False)
+        for sheet_name in (
+            "Inicial",
+            "Instruções",
+            "Checklist 501",
+            "Empresa",
+            "Projecto",
+            "Garantias",
+            "Pl. Financiamento",
+            "Pressupostos",
+            "Analise SWOT",
+            "Mapas - EP",
+            "Mapas - CF",
+            "Mapas - BP",
+            "Indicadores",
+        ):
+            self.assertIn(sheet_name, wb.sheetnames)
+
+        ws_cf = wb["Mapas - CF"]
+        cf_formulas = [str(ws_cf.cell(r, 2).value or "") for r in range(1, ws_cf.max_row + 1)]
+        self.assertTrue(any('"Sim","Não"' in f for f in cf_formulas))
+        ws_fin = wb["Pl. Financiamento"]
+        self.assertIn(">=0.1", str(ws_fin.cell(7, 5).value or ""))
+
+        # 4. DownloadReportUseCase ?format=xlsx on ReportType.BDA vs non-BDA
+        report_id = uuid4()
+        owner_id = uuid4()
+        bda_report = Report(
+            id=report_id,
+            project_id=bundle.project.id,
+            report_type=ReportType.BDA,
+            language=ReportLanguage.PT,
+            currency="USD",
+            title="Relatório BDA",
+            verification_hash=vhash,
+            pdf_storage_path=f"{bundle.project.id}/bda.pdf",
+            file_size_bytes=100,
+            qr_code_data=verify_url,
+            qr_code_image=None,
+            metadata={"template_style": "classic"},
+            generated_by=owner_id,
+            created_at=datetime.now(timezone.utc),
+        )
+        uc = DownloadReportUseCase(
+            context_resolver=SimpleNamespace(
+                resolve=lambda _actor, _pid: SimpleNamespace(actor=SimpleNamespace(), project=bundle.project, is_shared=False)
+            ),
+            report_policy=SimpleNamespace(can_download=lambda *_a, **_kw: True),
+            report_repository=SimpleNamespace(find_by_id=lambda rid: bda_report if rid == report_id else None),
+            aggregator=SimpleNamespace(aggregate=lambda *_a, **_kw: bundle),
+            docx_generator=ReportDocxGenerator(),
+            config=Config(),
+        )
+        dl_bytes, dl_name, _ = uc.execute(
+            actor_id=owner_id,
+            project_id=bundle.project.id,
+            report_id=report_id,
+            file_format="xlsx",
+        )
+        self.assertTrue(dl_name.startswith("BDA_Formulario_"))
+        self.assertTrue(dl_name.endswith(".xlsx"))
+        self.assertGreater(len(dl_bytes), 3000)
+
+        intl_report = Report(
+            id=report_id,
+            project_id=bundle.project.id,
+            report_type=ReportType.INTERNATIONAL,
+            language=ReportLanguage.PT,
+            currency="AOA",
+            title="Internacional",
+            verification_hash=vhash,
+            pdf_storage_path=f"{bundle.project.id}/intl.pdf",
+            file_size_bytes=100,
+            qr_code_data=verify_url,
+            qr_code_image=None,
+            metadata={"template_style": "classic"},
+            generated_by=owner_id,
+            created_at=datetime.now(timezone.utc),
+        )
+        uc._reports = SimpleNamespace(find_by_id=lambda rid: intl_report if rid == report_id else None)
+        with self.assertRaises(ValidationError):
+            uc.execute(actor_id=owner_id, project_id=bundle.project.id, report_id=report_id, file_format="xlsx")
+
 
 if __name__ == "__main__":
     unittest.main()

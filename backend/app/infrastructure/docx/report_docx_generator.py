@@ -323,12 +323,62 @@ class _InstitutionalDocxBuilder:
         self._build_capex_opex()
         self._build_dre()
         self._build_cashflow_and_dscr()
+        if self.report_type == ReportType.BDA:
+            self._build_bda_compliance_section()
         self._build_risk_analysis()
         self._build_budgets_and_certification()
 
         buf = io.BytesIO()
         self.doc.save(buf)
         return buf.getvalue()
+
+    def _build_bda_compliance_section(self) -> None:
+        a = self.data.assumptions or {}
+        cf = self.data.cash_flows or {}
+        s = self.data.indicators_summary or {}
+        total_i0 = self._num(cf.get("global_investment_i0") or s.get("initial_investment") or self.data.project.investment_amount, 0.0)
+        debt_ratio = max(0.0, min(100.0, self._num(a.get("debt_ratio"), 40.0)))
+        eq_ratio = max(0.0, 100.0 - debt_ratio)
+        loan_amt = round(total_i0 * (debt_ratio / 100.0), 2)
+        eq_amt = round(total_i0 - loan_amt, 2)
+        eq_ok = eq_ratio >= 10.0 - 1e-6
+
+        ebitda_arr = cf.get("ebitda") or []
+        ebitda_vals = ebitda_arr[1:] if len(ebitda_arr) > self.data.project.horizon_years else ebitda_arr
+        ebitda_y1 = self._num(ebitda_vals[0], 0.0) if ebitda_vals else 0.0
+        nd_ebitda = f"{(loan_amt / ebitda_y1):.2f}x" if ebitda_y1 > 0 else "—"
+        nd_cp = f"{(loan_amt / eq_amt):.2f}x" if eq_amt > 0 else "—"
+
+        self._add_chapter_banner(
+            "BDA",
+            "Conformidade BDA (EVTEF · FSC · Garantias · Modelo 501)",
+            "Regras Oficiais do Banco de Desenvolvimento de Angola (Recursos Próprios >= 10%, AOA, Bens Novos)",
+        )
+        bda_rows = [
+            [("Financiamento Solicitado ao BDA", True), f"{self._money(loan_amt)} ({debt_ratio:.1f}%)", "Crédito contratado em Kwanzas (AOA)"],
+            [("Recursos Próprios do Promotor", True), f"{self._money(eq_amt)} ({eq_ratio:.1f}%)", "Cumpre (>= 10%)" if eq_ok else "Não Cumpre (< 10%)"],
+            [("Rácio Net Debt / EBITDA (Ano 1)", True), nd_ebitda, "Referência <= 4.00x"],
+            [("Rácio Net Debt / Capitais Próprios", True), nd_cp, "Equilíbrio Financeiro"],
+            [("Elegibilidade de Activos BDA", True), "Bens / Equipamentos Novos", "Exige factura pró-forma (proibido usados)"],
+        ]
+        self._add_styled_table(
+            ["PARÂMETRO REGULAMENTAR BDA", "VALOR APURADO", "CONFORMIDADE / NOTA"],
+            bda_rows,
+            col_widths_cm=[6.2, 5.4, 6.4],
+        )
+
+        self._add_subhead("Checklist Oficial de Documentos BDA (MODELO 501)")
+        chk_rows = [
+            ["I. Candidatura & Análise", "Carta Solicitação + Formulário BDA + EVTEF (8 Capítulos) + Facturas Pró-Forma (Bens Novos)", "Obrigatório / Incluído"],
+            ["I. Candidatura & Análise", "Estatutos (DR), Registo Comercial, NIF, Alvará, Certidões Fiscais AGT & INSS, Acta Sócios", "Anexar Cópia Autenticada"],
+            ["I. Candidatura & Análise", "BI/NIF/Registo Criminal Sócios & Gestores + CVs + Beneficiário Efectivo + Decl. Ambiental DP 117/20", "Anexar ao Dossiê"],
+            ["II. Pré-Desembolso (Pós-Aprovação)", "Alvará Sectorial + Avaliação Independente Garantias + Registo Hipoteca/Penhor + Conta Consignada", "Exigível antes do desembolso"],
+        ]
+        self._add_styled_table(
+            ["FASE MODELO 501", "DOCUMENTOS OFICIAIS EXIGIDOS", "ESTADO"],
+            chk_rows,
+            col_widths_cm=[4.8, 9.4, 3.8],
+        )
 
     def _build_cover(self) -> None:
         p = self.data.project

@@ -80,8 +80,8 @@ def get_report(project_id: UUID, report_id: UUID):
 @require_auth
 def download_report(project_id: UUID, report_id: UUID):
     fmt = (request.args.get("format") or "pdf").lower().strip()
-    if fmt not in ("pdf", "docx"):
-        return jsonify({"error": {"code": "validation_error", "message": "Formato inválido. Use 'pdf' ou 'docx'."}}), 400
+    if fmt not in ("pdf", "docx", "xlsx"):
+        return jsonify({"error": {"code": "validation_error", "message": "Formato inválido. Use 'pdf', 'docx' ou 'xlsx'."}}), 400
     container: Container = reports_bp.container  # type: ignore[attr-defined]
     content, filename, _ = container.download_report_use_case.execute(
         actor_id=g.current_user.id,
@@ -90,11 +90,12 @@ def download_report(project_id: UUID, report_id: UUID):
         inline=False,
         file_format=fmt,
     )
-    mimetype = (
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-        if fmt == "docx"
-        else "application/pdf"
-    )
+    if fmt == "docx":
+        mimetype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    elif fmt == "xlsx":
+        mimetype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    else:
+        mimetype = "application/pdf"
     return send_file(
         BytesIO(content),
         mimetype=mimetype,

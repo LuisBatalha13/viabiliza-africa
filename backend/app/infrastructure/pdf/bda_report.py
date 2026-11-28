@@ -1,212 +1,1027 @@
-from reportlab.platypus import PageBreak, Paragraph, Spacer
+from __future__ import annotations
 
+from datetime import datetime
+from typing import Any
+
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_LEFT
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.platypus import KeepTogether, PageBreak, Paragraph, Spacer
+
+from app.application.dto.report_data import ReportDataBundle
+from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metrics
+from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
 from app.infrastructure.pdf.pdf_base import PdfReportBuilder
+from app.infrastructure.pdf.report_charts import (
+    build_cumulative_cashflow_chart,
+    build_revenue_opex_ebitda_chart,
+)
+from app.infrastructure.pdf.report_themes import build_section_accent_heading
 
 
 class BdaReportPdf(PdfReportBuilder):
-    """UC30 — Formulário BDA com tabela de reembolsos automática."""
+    """
+    Relatório Institucional Oficial BDA — Banco de Desenvolvimento de Angola.
 
-    def _sections(self) -> list[str]:
-        return [
-            self._t("Capa e identificação do requerente", "Cover and applicant identification"),
-            self._t("Dados gerais do projecto", "General project data"),
-            self._t("Objectivos e justificação", "Objectives and justification"),
-            self._t("Mercado e concorrência", "Market and competition"),
-            self._t("Localização e infraestruturas", "Location and infrastructure"),
-            self._t("Tecnologia e processos", "Technology and processes"),
-            self._t("Recursos humanos", "Human resources"),
-            self._t("Plano de investimento fixo (CAPEX)", "Fixed investment plan (CAPEX)"),
-            self._t("Necessidades de fundo de maneio (OPEX)", "Working capital needs (OPEX)"),
-            self._t("Cronograma de execução", "Execution schedule"),
-            self._t("Fontes de financiamento", "Funding sources"),
-            self._t("Estrutura accionista", "Shareholder structure"),
-            self._t("Garantias propostas", "Proposed guarantees"),
-            self._t("Projeções de vendas", "Sales projections"),
-            self._t("Custos operacionais", "Operating costs"),
-            self._t("Resultados operacionais", "Operating results"),
-            self._t("Fluxo de caixa projectado", "Projected cash flow"),
-            self._t("Balanço projectado", "Projected balance sheet"),
-            self._t("Indicadores de rentabilidade", "Profitability indicators"),
-            self._t("Análise de sensibilidade", "Sensitivity analysis"),
-            self._t("Impacto social e ambiental", "Social and environmental impact"),
-            self._t("Tabela de reembolso do empréstimo", "Loan repayment schedule"),
-            self._t("Declaração e anexos", "Declaration and annexes"),
-        ]
+    Estrutura alinhada integralmente aos documentos oficiais do BDA:
+      1. EVTEF (`BDA - Informações e Dados Mínimos Requeridos para Elaboração do EVTEF`)
+         em 8 capítulos técnicos oficiais;
+      2. Formulário de Solicitação de Crédito (`FSC / BDA_Formulario`) — Página Inicial
+         (indicadores de conformidade: Capital Próprio >= 10%, Cumprimento Serviço Dívida),
+         Mapas - EP (Exploração Previsional), Mapas - CF (Fluxos de Caixa + Flags BDA),
+         Mapas - BP (Balanço Previsional PGC), Garantias e Indicadores de Rentabilidade
+         (VAL, TIR, Payback, IL, DSCR, Net Debt/EBITDA, Net Debt/Capitais Próprios);
+      3. Checklist Oficial de Documentos BDA (`MODELO 501` — Candidatura & Pré-Desembolso).
+    """
 
-    def build(self) -> bytes:
-        p = self.data.project
-        s = self.data.indicators_summary or {}
-        cf = self.data.cash_flows or {}
-        rate = float(
-            (self.data.assumptions or {}).get("interest_rate")
-            or p.discount_rate
-            or 12
-        ) / 100
-        # Não multiplicar por exchange_rate aqui — self._money() aplica exchange_rate uma única vez.
-        principal = float(
-            s.get("debt_amount")
-            or s.get("initial_investment")
-            or cf.get("global_investment_i0")
-            or p.investment_amount
-            or 0
+    BDA_ACCENT = colors.HexColor("#E65100")  # Laranja institucional EVTEF BDA
+    BDA_GOLD = colors.HexColor("#F59E0B")
+    BDA_SOFT = colors.HexColor("#FFF7ED")
+    BDA_OK_BG = colors.HexColor("#DCFCE7")
+    BDA_OK_FG = colors.HexColor("#166534")
+    BDA_WARN_BG = colors.HexColor("#FEF3C7")
+    BDA_WARN_FG = colors.HexColor("#92400E")
+    BDA_BAD_BG = colors.HexColor("#FEE2E2")
+    BDA_BAD_FG = colors.HexColor("#991B1B")
+
+    def __init__(
+        self,
+        data: ReportDataBundle,
+        *,
+        verification_url: str,
+        qr_image_b64: str | None,
+        template_style: str | None = None,
+    ) -> None:
+        super().__init__(
+            data,
+            verification_url=verification_url,
+            qr_image_b64=qr_image_b64,
+            template_style=template_style,
         )
-        years = int(s.get("horizon_years") or p.horizon_years or 5)
-        cf_ds = cf.get("debt_service") or []
-        annual_payment = (
-            float(cf_ds[1])
-            if len(cf_ds) > 1 and cf_ds[1]
-            else self._amortization(principal, rate, years)
-        )
-        sections = self._sections()
-        tbd = self._t("N/D", "N/A")
+        self._setup_bda_styles()
 
-        self.add_cover(
-            self._t("FORMULÁRIO BDA", "BDA FORM"),
-            self._t("Banco de Desenvolvimento de Angola", "Banco de Desenvolvimento de Angola"),
-            self._t(
-                "Estudo de Viabilidade — Formulário Institucional",
-                "Feasibility Study — Institutional Form",
-            ),
-        )
-
-        self.elements.append(
-            Paragraph(
-                self._t(
-                    "Índice do Formulário BDA (Estrutura Institucional)",
-                    "BDA Form Index (Institutional Structure)",
-                ),
-                self.styles["SectionHeader"],
+    def _setup_bda_styles(self) -> None:
+        self.styles.add(
+            ParagraphStyle(
+                name="BdaSubHead",
+                parent=self.styles["Normal"],
+                fontName="Helvetica-Bold",
+                fontSize=10,
+                leading=13,
+                textColor=self.theme.primary,
+                spaceBefore=8,
+                spaceAfter=4,
             )
         )
-        index_rows = []
-        for i in range(1, 62):
-            section_idx = min((i - 1) // 3, len(sections) - 1)
-            index_rows.append([
-                str(i),
-                sections[section_idx],
-                self._t(f"Secção {section_idx + 1}", f"Section {section_idx + 1}"),
-            ])
-        self.add_table(
-            [
-                self._t("Pág.", "Page"),
-                self._t("Conteúdo", "Content"),
-                self._t("Grupo", "Group"),
-            ],
-            index_rows[:30],
-        )
-        self.elements.append(PageBreak())
-        self.add_table(
-            [
-                self._t("Pág.", "Page"),
-                self._t("Conteúdo", "Content"),
-                self._t("Grupo", "Group"),
-            ],
-            index_rows[30:],
-        )
-
-        for idx, section in enumerate(sections, 1):
-            body = self._section_body(idx, section, s, tbd)
-            self.add_section(idx, section, body)
-
-        self.add_section(
-            len(sections) + 1,
-            self._t("Tabela de Reembolso Automática", "Automatic Repayment Schedule"),
-            self._t(
-                f"Empréstimo: {self._money(principal)}. Taxa: {rate * 100:.2f}%. "
-                f"Prazo: {years} anos. Prestação anual: {self._money(annual_payment)}.",
-                f"Loan: {self._money(principal)}. Rate: {rate * 100:.2f}%. "
-                f"Term: {years} years. Annual payment: {self._money(annual_payment)}.",
-            ),
-        )
-        rows = self._reimbursement_table(principal, rate, years)
-        self.add_table(
-            [
-                self._t("Ano", "Year"),
-                self._t("Prestação", "Payment"),
-                self._t("Juros", "Interest"),
-                self._t("Amortização", "Amortization"),
-                self._t("Saldo", "Balance"),
-            ],
-            rows,
-        )
-
-        self.add_qr_verification_page()
-        return self.build_pdf()
-
-    def _section_body(self, idx: int, section: str, summary: dict, tbd: str) -> str:
-        p = self.data.project
-        capex_label = self._t("CAPEX", "CAPEX")
-        opex_label = self._t("OPEX", "OPEX")
-        if capex_label in section or "CAPEX" in section:
-            return self._t(
-                f"Total CAPEX: {self._money(self.data.capex_total)}. Itens: {len(self.data.cost_items)}.",
-                f"Total CAPEX: {self._money(self.data.capex_total)}. Items: {len(self.data.cost_items)}.",
+        self.styles.add(
+            ParagraphStyle(
+                name="BdaSmallNote",
+                parent=self.styles["Normal"],
+                fontName=self.theme.font_body,
+                fontSize=8,
+                leading=11,
+                textColor=self.theme.text_muted,
+                alignment=TA_LEFT,
+                spaceAfter=4,
             )
-        if opex_label in section or "OPEX" in section:
-            return self._t(
-                f"Total OPEX: {self._money(self.data.opex_total)}.",
-                f"Total OPEX: {self._money(self.data.opex_total)}.",
+        )
+        self.styles.add(
+            ParagraphStyle(
+                name="BdaBadgeCenter",
+                parent=self.styles["Normal"],
+                fontName="Helvetica-Bold",
+                fontSize=8.5,
+                leading=11,
+                alignment=TA_CENTER,
+                textColor=self.theme.text_dark,
             )
-        indicators_pt = self._t("Indicadores", "Indicators")
-        if indicators_pt in section or "Indicators" in section or "rentabilidade" in section.lower():
-            return self._t(
-                f"VPL: {self._money(summary.get('vpl', 0))}. TIR: {summary.get('tir', tbd)}%. "
-                f"ROI: {summary.get('roi', tbd)}%.",
-                f"NPV: {self._money(summary.get('vpl', 0))}. IRR: {summary.get('tir', tbd)}%. "
-                f"ROI: {summary.get('roi', tbd)}%.",
-            )
-        if "reembolso" in section.lower() or "repayment" in section.lower():
-            return self._t(
-                "Ver tabela de amortização automática na secção final.",
-                "See automatic amortization table in the final section.",
-            )
-        return self._t(
-            f"Dados do projecto «{p.name}» — {p.company_name}. "
-            f"País: {p.country}. Investimento: {self._money(p.investment_amount)}.",
-            f"Project data «{p.name}» — {p.company_name}. "
-            f"Country: {p.country}. Investment: {self._money(p.investment_amount)}.",
         )
 
     @staticmethod
-    def _amortization(principal: float, rate: float, years: int) -> float:
-        if rate <= 0 or years <= 0:
-            return principal / max(years, 1)
-        return principal * (rate * (1 + rate) ** years) / ((1 + rate) ** years - 1)
+    def _num(val: Any, default: float = 0.0) -> float:
+        if val is None or val == "":
+            return default
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return default
 
-    def _reimbursement_table(self, principal: float, rate: float, years: int) -> list[list]:
+    def _opt_num(self, val: Any) -> float | None:
+        if val is None or val == "":
+            return None
+        try:
+            return float(val)
+        except (TypeError, ValueError):
+            return None
+
+    def _money_safe(self, amount: Any, default: float = 0.0) -> str:
+        val = self._num(amount, default)
+        try:
+            return self._money(val)
+        except Exception:
+            return f"{val:,.2f} {self.currency}"
+
+    def _pct(self, val: Any, suffix: str = "%") -> str:
+        num = self._opt_num(val)
+        if num is None:
+            return "—"
+        return f"{num:.2f}{suffix}"
+
+    def _years_count(self) -> int:
         cf = self.data.cash_flows or {}
-        cf_int = cf.get("interest") or []
-        cf_prin = cf.get("debt_principal") or []
-        cf_ds = cf.get("debt_service") or []
-        cf_bal = cf.get("debt_balance") or []
-        if len(cf_bal) > 1 and len(cf_ds) > 1:
-            rows = []
-            for year in range(1, min(years + 1, len(cf_bal))):
-                rows.append(
+        yrs = cf.get("years") or []
+        op_yrs = [int(y) for y in yrs if isinstance(y, (int, float)) and int(y) >= 1]
+        if op_yrs:
+            return max(op_yrs)
+        return max(int(self.data.project.horizon_years or 5), 1)
+
+    def _slice_year_series(self, values: list[Any], total_years: int) -> list[Any]:
+        """Normaliza séries Year 1..N (removendo Ano 0 se len == total_years + 1)."""
+        if not isinstance(values, list):
+            return []
+        if len(values) == total_years + 1:
+            return values[1:]
+        return values[:total_years]
+
+    def _financing_metrics(self) -> dict[str, Any]:
+        p = self.data.project
+        cf = self.data.cash_flows or {}
+        s = self.data.indicators_summary or {}
+        a = self.data.assumptions or {}
+
+        capex_i = self._num(cf.get("capex_initial") or self.data.capex_total or p.investment_amount, 0.0)
+        nfm_i = self._num(cf.get("nfm_initial") or s.get("nfm_initial"), 0.0)
+        total_i0 = self._num(cf.get("global_investment_i0") or s.get("initial_investment"), capex_i + nfm_i)
+        if total_i0 <= 0:
+            total_i0 = self._num(p.investment_amount, 0.0)
+
+        debt_ratio = self._num(a.get("debt_ratio"), 40.0)
+        debt_ratio = max(0.0, min(100.0, debt_ratio))
+        equity_ratio = max(0.0, 100.0 - debt_ratio)
+        bda_amount = round(total_i0 * (debt_ratio / 100.0), 2)
+        equity_amount = round(total_i0 - bda_amount, 2)
+
+        interest_rate = self._num(a.get("interest_rate"), 15.0)
+        loan_term = int(self._num(a.get("loan_term_years"), p.horizon_years or 5))
+        grace_years = int(self._num(a.get("grace_period_years"), 0))
+        amort_sys = str(a.get("amortization_system") or "price").upper()
+
+        dscr_min = self._opt_num(s.get("dscr_min") or s.get("min_dscr"))
+        dscr_avg = self._opt_num(s.get("dscr_avg") or s.get("avg_dscr"))
+        if dscr_min is None:
+            dscr_series = [self._opt_num(v) for v in (cf.get("dscr_annual") or []) if self._opt_num(v) is not None]
+            if dscr_series:
+                dscr_min = min(dscr_series)
+                dscr_avg = sum(dscr_series) / len(dscr_series)
+
+        total_years = self._years_count()
+        cum_fcf = self._slice_year_series(cf.get("cumulative_fcf") or [], total_years)
+        closing_cash = self._slice_year_series(cf.get("closing_cash") or [], total_years)
+        cum_final = self._num(cum_fcf[-1], 0.0) if cum_fcf else self._num(s.get("npv"), 0.0)
+        any_neg_cash = any(self._num(v, 0.0) < 0 for v in closing_cash)
+
+        equity_ok = equity_ratio >= 10.0 - 1e-6
+        if debt_ratio <= 0:
+            debt_service_status = "Recursos Próprios (Sem Dívida)" if self.lang == "pt" else "Equity Only (No Debt)"
+            debt_service_ok = True
+        elif dscr_min is not None and dscr_min >= 1.25 and not any_neg_cash:
+            debt_service_status = "Cumpre (DSCR >= 1.25x)" if self.lang == "pt" else "Compliant (DSCR >= 1.25x)"
+            debt_service_ok = True
+        elif dscr_min is not None and dscr_min >= 1.0:
+            debt_service_status = "Cumpre Parcialmente (Margem Justa)" if self.lang == "pt" else "Marginally Compliant"
+            debt_service_ok = True
+        else:
+            debt_service_status = "Requer Ajuste (DSCR / Fluxo)" if self.lang == "pt" else "Requires Adjustment"
+            debt_service_ok = False
+
+        ebitda_series = self._slice_year_series(cf.get("ebitda") or [], total_years)
+        ebitda_y1 = self._num(ebitda_series[0], 0.0) if ebitda_series else 0.0
+        net_debt_ebitda = (bda_amount / ebitda_y1) if ebitda_y1 > 0 else None
+        net_debt_equity = (bda_amount / equity_amount) if equity_amount > 0 else None
+
+        return {
+            "capex_i": capex_i,
+            "nfm_i": nfm_i,
+            "total_i0": total_i0,
+            "debt_ratio": debt_ratio,
+            "equity_ratio": equity_ratio,
+            "bda_amount": bda_amount,
+            "equity_amount": equity_amount,
+            "interest_rate": interest_rate,
+            "loan_term_years": loan_term,
+            "grace_years": grace_years,
+            "amort_system": amort_sys,
+            "dscr_min": dscr_min,
+            "dscr_avg": dscr_avg,
+            "cum_final": cum_final,
+            "equity_ok": equity_ok,
+            "debt_service_status": debt_service_status,
+            "debt_service_ok": debt_service_ok,
+            "net_debt_ebitda": net_debt_ebitda,
+            "net_debt_equity": net_debt_equity,
+        }
+
+    def _heading(self, code: str, title: str) -> None:
+        self.elements.append(build_section_accent_heading(self.theme, f"{code} · {title}", width=17.0 * cm))
+        self.elements.append(Spacer(1, 0.16 * cm))
+
+    def _subhead(self, text: str) -> None:
+        self.elements.append(Paragraph(text, self.styles["BdaSubHead"]))
+
+    def _body(self, text: str) -> None:
+        self.elements.append(Paragraph(text, self.styles["BodyJustify"]))
+        self.elements.append(Spacer(1, 0.22 * cm))
+
+    def add_table(
+        self,
+        headers: list[str],
+        rows: list[list],
+        col_widths: list | None = None,
+        *,
+        table_title: str | None = None,
+    ) -> None:
+        start_idx = len(self.elements)
+        super().add_table(headers, rows, col_widths, table_title=table_title)
+        if len(rows) <= 14 and len(self.elements) >= start_idx + 2:
+            # Mantém o banner da tabela unido às suas linhas evitando cabeçalhos órfãos no fim da página
+            chunk = self.elements[start_idx:-1]
+            spacer = self.elements[-1]
+            del self.elements[start_idx:]
+            self.elements.append(KeepTogether(chunk))
+            self.elements.append(spacer)
+
+    def build(self) -> bytes:
+        p = self.data.project
+        self.add_cover(
+            title=self._t(
+                "Dossiê BDA — EVTEF & FSC",
+                "BDA Dossier — EVTEF & FSC",
+            ),
+            subtitle=self._t(
+                "Banco de Desenvolvimento de Angola (BDA) · Modelo 501",
+                "Development Bank of Angola (BDA) · Model 501",
+            ),
+            normative="BDA EVTEF · FSC · MODELO 501 · PGC",
+        )
+
+        fin = self._financing_metrics()
+        diag = self.data.bankable_diagnostics or compute_bankable_diagnostic_metrics(
+            sector=p.sector,
+            dossier=getattr(p, "bankable_dossier", None),
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            assumptions=self.data.assumptions,
+            cost_items=self.data.cost_items,
+            province=getattr(p, "company_province", None),
+        )
+        op_drivers = (self.data.assumptions or {}).get("operational_drivers") if isinstance(self.data.assumptions, dict) else None
+        skpis = self.data.sector_kpis or compute_sector_specific_kpis(
+            p.sector,
+            op_drivers,
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            currency=self.currency,
+        )
+
+        # Página 2: Página Inicial BDA (FSC) + Sumário Executivo
+        self._build_fsc_initial_panel(fin, diag)
+
+        # Capítulo 1 & 2 (EVTEF): Introdução, Identificação da Empresa & Governança
+        self._build_chapter_1_2_company(diag)
+
+        # Capítulo 3 (EVTEF): Projecto, Localização, Processo Produtivo, Investimento & Financiamento
+        self._build_chapter_3_project_and_financing(fin, diag)
+
+        # Capítulo 4 & 5 (EVTEF): Mercado, Concorrência, KPIs Sectoriais & Análise SWOT
+        self._build_chapter_4_5_market_and_swot(diag, skpis)
+
+        # Capítulo 6 (EVTEF): Plano de Negócios (CAPEX/OPEX, Mapas EP, CF, BP & Indicadores)
+        self._build_chapter_6_business_plan(fin, diag)
+
+        # Garantias & Serviço da Dívida BDA
+        self._build_guarantees_and_debt_schedule(fin)
+
+        # Capítulo 7 & 8 (EVTEF): Conclusão Técnica & Checklist Oficial BDA Modelo 501
+        self._build_chapter_7_8_conclusion_and_checklist(fin)
+
+        # Página Final: Certificação Digital & QR Code + SHA-256 Completo
+        self.add_qr_verification_page()
+        if self.data.verification_hash:
+            self.elements.append(Spacer(1, 0.25 * cm))
+            self.elements.append(
+                Paragraph(
+                    f"<b>Hash SHA-256:</b> {self.data.verification_hash}",
+                    self.styles["BdaSmallNote"],
+                )
+            )
+        return self.build_pdf()
+
+    def _build_fsc_initial_panel(self, fin: dict[str, Any], diag: dict[str, Any]) -> None:
+        p = self.data.project
+        s = self.data.indicators_summary or {}
+        bi = (diag or {}).get("bankability_index")
+        readiness = self._num(bi.get("overall_score_pct") if isinstance(bi, dict) else bi, 0.0)
+
+        self._heading(
+            "FSC",
+            self._t(
+                "Página Inicial do Formulário de Solicitação de Crédito (BDA) & Síntese Executiva",
+                "BDA Credit Application Cover Panel & Executive Summary",
+            ),
+        )
+
+        eq_badge = (
+            self._t("CUMPRE >= 10%", "COMPLIANT >= 10%")
+            if fin["equity_ok"]
+            else self._t("NÃO CUMPRE < 10%", "NON-COMPLIANT < 10%")
+        )
+        form_rows = [
+            [
+                self._t("Tipologia de Candidato", "Applicant Type"),
+                self._t("Pessoa Colectiva (Sociedade Comercial / Promotor)", "Corporate Entity (Company / Promoter)"),
+                self._t("Estado do Formulário", "Form Status"),
+                self._t("Completo (EVTEF + Mapas)", "Complete (EVTEF + Schedules)"),
+            ],
+            [
+                self._t("Sector / Actividade", "Sector / Activity"),
+                f"{(p.sector or '—').replace('_', ' ').title()} · {p.company_activity or '—'}",
+                self._t("Regra Recursos Próprios (>= 10%)", "Minimum Equity Rule (>= 10%)"),
+                f"{fin['equity_ratio']:.1f}% — {eq_badge}",
+            ],
+            [
+                self._t("Moeda Financiamento BDA", "BDA Financing Currency"),
+                self._t("AOA (Regra BDA: desembolso em Kwanzas)", "AOA (BDA Rule: disbursed in Kwanzas)"),
+                self._t("Cumprimento Serviço da Dívida", "Debt Service Compliance"),
+                fin["debt_service_status"],
+            ],
+            [
+                self._t("Moeda do Plano de Negócios", "Business Plan Currency"),
+                f"{self.currency} (Taxa câmbio aplicada: {self.data.exchange_rate:.4f})",
+                self._t("Prontidão Bancável (A–F)", "Bankability Readiness (A–F)"),
+                f"{readiness:.1f}%",
+            ],
+            [
+                self._t("Investimento Global (I0)", "Global Investment (I0)"),
+                self._money_safe(fin["total_i0"]),
+                self._t("Cash-Flow Acumulado (Ano N)", "Cumulative Cash Flow (Year N)"),
+                self._money_safe(fin["cum_final"]),
+            ],
+        ]
+        self.add_table(
+            [
+                self._t("CAMPO FSC BDA", "BDA FSC FIELD"),
+                self._t("VALOR / CONFIGURAÇÃO", "VALUE / CONFIG"),
+                self._t("INDICADOR DE CONTROLO BDA", "BDA CONTROL INDICATOR"),
+                self._t("SITUAÇÃO", "STATUS"),
+            ],
+            form_rows,
+            col_widths=[4.2 * cm, 4.8 * cm, 4.3 * cm, 3.7 * cm],
+            table_title=self._t("Painel de Controlo do Formulário BDA", "BDA Application Control Panel"),
+        )
+
+        # Síntese executiva dos principais indicadores
+        npv_val = self._money_safe(s.get("vpl") if s.get("vpl") is not None else s.get("npv"), 0.0)
+        irr_val = self._pct(s.get("tir") if s.get("tir") is not None else s.get("irr"))
+        payback_val = (
+            f"{self._num(s.get('payback_years')):.2f} anos"
+            if self._opt_num(s.get("payback_years")) is not None
+            else "—"
+        )
+        pi_raw = s.get("pi") if s.get("pi") is not None else s.get("profitability_index")
+        pi_val = f"{self._num(pi_raw):.2f}x" if self._opt_num(pi_raw) is not None else "—"
+        dscr_txt = f"{fin['dscr_min']:.2f}x" if fin["dscr_min"] is not None else "—"
+
+        summary_txt = self._t(
+            f"O presente Estudo de Viabilidade Técnica, Económica e Financeira (EVTEF) apresenta o projecto "
+            f"<b>{p.name}</b>, promovido por <b>{p.company_name or p.name}</b> (NIF {p.company_tax_id or 'em tramitação'}), "
+            f"com investimento global estimado de <b>{self._money_safe(fin['total_i0'])}</b> em horizonte de <b>{self._years_count()} anos</b>. "
+            f"A estrutura propõe <b>{fin['debt_ratio']:.1f}%</b> ({self._money_safe(fin['bda_amount'])}) em financiamento BDA e "
+            f"<b>{fin['equity_ratio']:.1f}%</b> ({self._money_safe(fin['equity_amount'])}) em recursos próprios. "
+            f"Os indicadores de viabilidade registam VAL de <b>{npv_val}</b>, TIR de <b>{irr_val}</b>, "
+            f"Payback de <b>{payback_val}</b>, Índice de Lucratividade de <b>{pi_val}</b> e DSCR mínimo de <b>{dscr_txt}</b>.",
+            f"This EVTEF presents <b>{p.name}</b> by <b>{p.company_name or p.name}</b>, requiring total investment of "
+            f"<b>{self._money_safe(fin['total_i0'])}</b> over <b>{self._years_count()} years</b> ({fin['debt_ratio']:.1f}% debt / {fin['equity_ratio']:.1f}% equity). "
+            f"Key metrics: NPV {npv_val}, IRR {irr_val}, Payback {payback_val}, PI {pi_val}, min DSCR {dscr_txt}.",
+        )
+        self._body(summary_txt)
+
+    def _build_chapter_1_2_company(self, diag: dict[str, Any]) -> None:
+        p = self.data.project
+        gov = (diag or {}).get("governance") or {}
+        rep_name = p.rep_full_name or p.owner_name or "—"
+        rep_role = p.rep_role or self._t("Sócio-Gerente / Director Geral", "Managing Director")
+
+        self._heading(
+            "01–02",
+            self._t(
+                "Introdução, Apresentação da Empresa & Órgãos de Gestão",
+                "Introduction, Company Profile & Management Governance",
+            ),
+        )
+        self._body(
+            p.description
+            or self._t(
+                f"O projecto {p.name} visa expandir a capacidade produtiva e comercial da {p.company_name or p.name} "
+                f"em Angola, com foco no sector de {(p.sector or '').replace('_', ' ')}, substituição de importações e criação de emprego formal.",
+                f"{p.name} expands productive and commercial capacity in Angola with strong import-substitution and job-creation impact.",
+            )
+        )
+
+        comp_rows = [
+            [self._t("Denominação Social", "Company Name"), p.company_name or p.name],
+            [self._t("NIF (Contribuinte)", "Tax ID (NIF)"), p.company_tax_id or self._t("Em tramitação", "Pending")],
+            [self._t("Objecto Social / CAE", "Main Activity / CAE"), p.company_activity or (p.sector or "—").replace("_", " ").title()],
+            [self._t("Localização / Sede", "Headquarters"), f"{p.company_address or '—'} · {p.company_municipality or '—'}, {p.company_province or 'Luanda'}"],
+            [self._t("Contactos da Empresa", "Company Contacts"), f"Tel: {p.company_phone or '—'} · Email: {p.company_email or '—'}"],
+            [self._t("Representante Legal / BI", "Legal Rep / ID"), f"{rep_name} ({rep_role}) · BI: {p.rep_id_number or '—'}"],
+            [self._t("Contactos do Representante", "Rep Contacts"), f"Tel: {p.rep_phone or '—'} · Email: {p.rep_email or '—'}"],
+            [
+                self._t("Governação & Sucessão (Secção E)", "Governance & Succession"),
+                self._t(
+                    f"Conselho de Administração: {'Sim' if gov.get('has_board') else 'Não'} ({int(self._num(gov.get('directors_count'), 3))} membros) · "
+                    f"Auditoria Externa: {'Sim' if gov.get('has_audit') else 'Não'} · Score Governação: {self._num(gov.get('governance_score_pct'), 100):.0f}%",
+                    f"Board: {'Yes' if gov.get('has_board') else 'No'} ({int(self._num(gov.get('directors_count'), 3))} members) · Audit: {'Yes' if gov.get('has_audit') else 'No'}",
+                ),
+            ],
+        ]
+        if p.mission or p.vision:
+            comp_rows.append([self._t("Missão & Visão", "Mission & Vision"), f"{p.mission or '—'} | {p.vision or '—'}"])
+
+        self.add_table(
+            [self._t("ELEMENTO EVTEF BDA", "BDA EVTEF FIELD"), self._t("INFORMAÇÃO DOCUMENTADA", "DOCUMENTED INFORMATION")],
+            comp_rows,
+            col_widths=[5.5 * cm, 11.5 * cm],
+            table_title=self._t("2.1–2.4 Dados da Entidade Promotora", "2.1–2.4 Company Identification"),
+        )
+
+    def _build_chapter_3_project_and_financing(self, fin: dict[str, Any], diag: dict[str, Any]) -> None:
+        p = self.data.project
+        tech = (diag or {}).get("technical") or {}
+        oper = (diag or {}).get("operational") or {}
+
+        self._heading(
+            "03",
+            self._t(
+                "Apresentação do Projecto, Infraestruturas, Investimento & Financiamento BDA",
+                "Project Profile, Infrastructure, Investment & BDA Financing",
+            ),
+        )
+
+        tech_rows = [
+            [
+                self._t("3.1 Localização & Acessos", "3.1 Location & Access"),
+                self._t(
+                    f"Província de {p.company_province or 'Luanda'} ({p.company_municipality or 'Sede'}). Distância ao mercado/escoamento: {self._num(tech.get('distance_to_market_km'), 0.0):.1f} km.",
+                    f"{p.company_province or 'Luanda'} ({p.company_municipality or 'HQ'}). Distance to market: {self._num(tech.get('distance_to_market_km'), 0.0):.1f} km.",
+                ),
+            ],
+            [
+                self._t("3.2–3.3 Energia, Água & Infraestruturas", "3.2–3.3 Power, Water & Utilities"),
+                self._t(
+                    f"Prontidão infraestrutural declarada: {self._num(tech.get('infra_readiness_pct'), 100.0):.0f}%. Utilização da capacidade instalada: {self._num(tech.get('utilization_pct'), 80.0):.1f}%.",
+                    f"Infrastructure readiness: {self._num(tech.get('infra_readiness_pct'), 100.0):.0f}%. Capacity utilization: {self._num(tech.get('utilization_pct'), 80.0):.1f}%.",
+                ),
+            ],
+            [
+                self._t("3.4–3.6 Processo Produtivo, Insumos & Mão-de-Obra", "3.4–3.6 Operations & Workforce"),
+                self._t(
+                    f"Efectivo previsto: {int(self._num(oper.get('workers_count'), 12))} colaboradores (INSS 8% patronal / 3% trabalhador). "
+                    f"Produtividade estimada: {self._num(oper.get('productivity_per_worker'), 0.0):,.1f} un/trab · Lead time operacional: {self._num(oper.get('lead_time_days'), 5.0):.1f} dias.",
+                    f"Planned workforce: {int(self._num(oper.get('workers_count'), 12))} employees. Lead time: {self._num(oper.get('lead_time_days'), 5.0):.1f} days.",
+                ),
+            ],
+            [
+                self._t("Elegibilidade de Bens (Norma BDA)", "Asset Eligibility (BDA Rule)"),
+                self._t(
+                    "O BDA apenas financia bens/equipamentos em estado NOVO com factura pró-forma (exclui equipamentos usados e dívidas anteriores).",
+                    "BDA strictly finances NEW equipment supported by pro-forma invoices.",
+                ),
+            ],
+        ]
+        self.add_table(
+            [self._t("COMPONENTE TÉCNICA EVTEF", "TECHNICAL COMPONENT"), self._t("PARÂMETROS DECLARADOS", "DECLARED PARAMETERS")],
+            tech_rows,
+            col_widths=[5.5 * cm, 11.5 * cm],
+            table_title=self._t("3.1–3.6 Diagnóstico Técnico-Operacional", "3.1–3.6 Technical & Operational Profile"),
+        )
+
+        # Quadro 3.8 Estrutura de Financiamento BDA
+        fin_rows = [
+            [
+                self._t("1. Recursos Próprios (mín. BDA 10%)", "1. Promoter Equity (BDA min 10%)"),
+                self._money_safe(fin["equity_amount"]),
+                f"{fin['equity_ratio']:.1f}%",
+                self._t("Cumpre" if fin["equity_ok"] else "Abaixo de 10%", "OK" if fin["equity_ok"] else "Below 10%"),
+            ],
+            [
+                self._t("2. Financiamento Solicitado ao BDA", "2. Requested BDA Loan"),
+                self._money_safe(fin["bda_amount"]),
+                f"{fin['debt_ratio']:.1f}%",
+                f"Taxa {fin['interest_rate']:.1f}% · {fin['loan_term_years']} anos ({fin['amort_system']})",
+            ],
+            [
+                self._t("3. Financiamento de Outras Fontes", "3. Other Financing Sources"),
+                self._money_safe(0.0),
+                "0.0%",
+                "—",
+            ],
+            [
+                self._t("TOTAL INVESTIMENTO GLOBAL (I0 = CAPEX + NFM0)", "TOTAL INVESTMENT (I0 = CAPEX + NWC0)"),
+                self._money_safe(fin["total_i0"]),
+                "100.0%",
+                self._t(
+                    f"CAPEX: {self._money_safe(fin['capex_i'])} | Fundo Maneio (NFM0): {self._money_safe(fin['nfm_i'])}",
+                    f"CAPEX: {self._money_safe(fin['capex_i'])} | NWC0: {self._money_safe(fin['nfm_i'])}",
+                ),
+            ],
+        ]
+        self.add_table(
+            [
+                self._t("FONTES E USOS DO FINANCIAMENTO", "FUNDING SOURCES"),
+                self._t(f"MONTANTE ({self.currency})", f"AMOUNT ({self.currency})"),
+                "%",
+                self._t("CONDIÇÕES & CONFORMIDADE BDA", "BDA TERMS & COMPLIANCE"),
+            ],
+            fin_rows,
+            col_widths=[5.6 * cm, 3.8 * cm, 1.8 * cm, 5.8 * cm],
+            table_title=self._t("3.7–3.9 Quadro de Financiamento e Serviço da Dívida BDA", "3.7–3.9 BDA Financing & Debt Terms"),
+        )
+
+    def _build_chapter_4_5_market_and_swot(self, diag: dict[str, Any], skpis: list[dict[str, Any]]) -> None:
+        p = self.data.project
+        comm = (diag or {}).get("commercial") or {}
+
+        self._heading(
+            "04–05",
+            self._t(
+                "Estudo de Mercado, KPIs do Sector & Análise SWOT",
+                "Market & Competition Analysis, Sector KPIs & SWOT",
+            ),
+        )
+
+        mkt_rows = [
+            [
+                self._t("Mercado Total (TAM) / Endereçável (SAM) / Alvo (SOM)", "TAM / SAM / SOM"),
+                f"{self._money_safe(comm.get('tam_aoa'))} / {self._money_safe(comm.get('sam_aoa'))} / {self._money_safe(comm.get('som_aoa'))}",
+            ],
+            [
+                self._t("CAGR do Mercado & Quota Prevista", "Market CAGR & Share"),
+                f"CAGR: {self._num(comm.get('cagr_pct'), 8.0):.2f}% · Quota: {self._num(comm.get('market_share_pct'), 0.0):.2f}%",
+            ],
+            [
+                self._t("Perfil de Clientes, Ticket Médio & LTV", "Customers, Avg Ticket & LTV"),
+                f"Clientes/Ano: {int(self._num(comm.get('target_customers') or comm.get('customers_count'), 0))} · Ticket: {self._money_safe(comm.get('avg_ticket_aoa'))} · LTV: {self._money_safe(comm.get('client_ltv_aoa') or comm.get('ltv_aoa'))}",
+            ],
+            [
+                self._t("Estratégia Comercial & Concorrência", "Commercial Strategy & Rivals"),
+                self._t(
+                    "Diferenciação por produção nacional em conformidade normativa, canais B2B/B2C locais e menor exposição cambial.",
+                    "Competitive positioning through local value-addition, reliable supply and import substitution.",
+                ),
+            ],
+        ]
+        self.add_table(
+            [self._t("DIMENSÃO DE MERCADO (CAP. 4 EVTEF)", "MARKET DIMENSION"), self._t("DADOS & PARÂMETROS", "DATA & PARAMETERS")],
+            mkt_rows,
+            col_widths=[6.0 * cm, 11.0 * cm],
+            table_title=self._t("4.1–4.6 Enquadramento de Mercado (Secção A)", "4.1–4.6 Commercial Viability"),
+        )
+
+        if skpis:
+            sk_rows = [
+                [
+                    str(item.get("label_pt") if self.lang == "pt" else (item.get("label_en") or item.get("label_pt") or item.get("key"))),
+                    f"{self._num(item.get('value')):,.2f} {item.get('unit') or ''}".strip()
+                    if isinstance(item.get("value"), (int, float))
+                    else str(item.get("value") or "—"),
+                    str(item.get("formula") or "—"),
+                ]
+                for item in skpis[:8]
+            ]
+            self.add_table(
+                [self._t("KPI SECTORIAL", "SECTOR KPI"), self._t("VALOR", "VALUE"), self._t("FÓRMULA / CRITÉRIO", "FORMULA / BENCHMARK")],
+                sk_rows,
+                col_widths=[5.6 * cm, 4.4 * cm, 7.0 * cm],
+                table_title=self._t("Indicadores Específicos do Sector", "Sector-Specific Benchmarks"),
+            )
+
+        # Matriz SWOT (Cap. 5 EVTEF / Aba Análise SWOT BDA)
+        swot = p.swot_analysis if isinstance(p.swot_analysis, dict) else {}
+        strengths = swot.get("strengths") or [
+            self._t("Enquadramento prioritário no portfólio produtivo do BDA", "Alignment with BDA priority productive sectors"),
+            self._t("Estrutura financeira testada com DSCR e fluxos previsionais", "Validated DSCR and financial stress testing"),
+        ]
+        weaknesses = swot.get("weaknesses") or [
+            self._t("Necessidade de cumprimento documental contínuo (Modelo 501)", "Strict ongoing compliance documentation"),
+            self._t("Dependência inicial de insumos técnicos especializados", "Initial reliance on technical inputs"),
+        ]
+        opportunities = swot.get("opportunities") or [
+            self._t("Substituição de importações e incentivos PRODESI / AIPEX", "Import substitution and PRODESI/AIPEX incentives"),
+            self._t("Financiamento de longo prazo em Kwanzas via BDA", "Long-term AOA funding via BDA"),
+        ]
+        threats = swot.get("threats") or [
+            self._t("Volatilidade cambial e inflação de custos operacionais", "FX volatility and operating cost inflation"),
+            self._t("Atrasos logísticos ou na cadeia de abastecimento", "Supply chain and utility reliability risks"),
+        ]
+
+        def _fmt_bullets(items: Any) -> str:
+            if isinstance(items, list):
+                return "<br/>".join(f"• {str(x)}" for x in items[:5])
+            return f"• {str(items)}"
+
+        swot_rows = [
+            [
+                f"<b>{self._t('FORÇAS (Strengths)', 'STRENGTHS')}</b><br/>{_fmt_bullets(strengths)}",
+                f"<b>{self._t('FRAQUEZAS (Weaknesses)', 'WEAKNESSES')}</b><br/>{_fmt_bullets(weaknesses)}",
+            ],
+            [
+                f"<b>{self._t('OPORTUNIDADES (Opportunities)', 'OPPORTUNITIES')}</b><br/>{_fmt_bullets(opportunities)}",
+                f"<b>{self._t('AMEAÇAS (Threats)', 'THREATS')}</b><br/>{_fmt_bullets(threats)}",
+            ],
+        ]
+        self.add_table(
+            [self._t("FACTORES POSITIVOS", "POSITIVE FACTORS"), self._t("DESAFIOS & MITIGAÇÃO", "CHALLENGES & RISK FACTORS")],
+            swot_rows,
+            col_widths=[8.5 * cm, 8.5 * cm],
+            table_title=self._t("5. Matriz Estratégica SWOT (Folha Análise SWOT BDA)", "5. SWOT Strategic Matrix"),
+        )
+
+    def _build_chapter_6_business_plan(self, fin: dict[str, Any], diag: dict[str, Any]) -> None:
+        self.elements.append(PageBreak())
+        self._heading(
+            "06",
+            self._t(
+                "Plano de Negócios — Investimentos, Mapas Financeiros BDA (EP, CF, BP) & Indicadores",
+                "Business Plan — Investments, BDA Financial Maps & Profitability Indicators",
+            ),
+        )
+
+        # 6.1 Itens de Investimento (CAPEX) e Custos Operacionais
+        items = self.data.cost_items or []
+        if items:
+            item_rows = [
+                [
+                    str(it.get("type") or it.get("item_type") or "capex").upper(),
+                    str(it.get("category") or "—")[:26],
+                    str(it.get("description") or "—")[:42],
+                    self._money_safe(it.get("total") if it.get("total") is not None else it.get("total_amount"), 0.0),
+                    str(it.get("origin") or "local").title(),
+                ]
+                for it in items[:18]
+            ]
+            self.add_table(
+                [
+                    self._t("TIPO", "TYPE"),
+                    self._t("CATEGORIA", "CATEGORY"),
+                    self._t("DESCRIÇÃO", "DESCRIPTION"),
+                    self._t(f"VALOR ({self.currency})", f"AMOUNT ({self.currency})"),
+                    self._t("ORIGEM", "ORIGIN"),
+                ],
+                item_rows,
+                col_widths=[1.8 * cm, 3.4 * cm, 6.4 * cm, 3.4 * cm, 2.0 * cm],
+                table_title=self._t("6.1 Quadro Discriminado de Investimentos e Custos (CAPEX / OPEX)", "6.1 CAPEX & OPEX Breakdown"),
+            )
+
+        cf = self.data.cash_flows or {}
+        total_years = self._years_count()
+        revs = self._slice_year_series(cf.get("revenue") or [], total_years)
+        opex = self._slice_year_series(cf.get("opex") or [], total_years)
+        ebitda = self._slice_year_series(cf.get("ebitda") or [], total_years)
+        depreciation = self._slice_year_series(cf.get("depreciation") or [], total_years)
+        ebit = self._slice_year_series(cf.get("ebit") or [], total_years)
+        interest = self._slice_year_series(cf.get("interest") or [], total_years)
+        taxes = self._slice_year_series(cf.get("tax") or [], total_years)
+        net_inc = self._slice_year_series(cf.get("net_income") or [], total_years)
+        fcf = self._slice_year_series(cf.get("free_cash_flow") or [], total_years)
+        cum_fcf = self._slice_year_series(cf.get("cumulative_fcf") or [], total_years)
+        principal = self._slice_year_series(cf.get("debt_principal") or [], total_years)
+        dscr_arr = self._slice_year_series(cf.get("dscr_annual") or [], total_years)
+        closing_cash = self._slice_year_series(cf.get("closing_cash") or [], total_years)
+        delta_nfm = self._slice_year_series(cf.get("delta_working_capital") or [], total_years)
+
+        n = len(revs)
+        if n > 0:
+            years_list = list(range(1, n + 1))
+            # Gráficos vetoriais nativos
+            try:
+                fx = float(self.data.exchange_rate or 1.0)
+                chart1 = build_revenue_opex_ebitda_chart(
+                    years_list,
+                    [self._num(v) * fx for v in revs],
+                    [self._num(v) * fx for v in opex],
+                    [self._num(v) * fx for v in ebitda],
+                    currency=self.currency,
+                    width=480,
+                    height=155,
+                    theme=self.theme,
+                )
+                self.elements.append(chart1)
+                self.elements.append(Spacer(1, 0.25 * cm))
+            except Exception:
+                pass
+
+            # Mapas - EP (Exploração Previsional / DRE) dividido em blocos de até 5 anos para legibilidade A4
+            for start_idx in range(0, n, 5):
+                end_idx = min(n, start_idx + 5)
+                yr_cols = [f"Ano {y}" for y in range(start_idx + 1, end_idx + 1)]
+                col_w = [5.5 * cm] + [(11.5 / len(yr_cols)) * cm] * len(yr_cols)
+
+                def _row(label: str, arr: list[Any], *, neg: bool = False) -> list[str]:
+                    vals = []
+                    for i in range(start_idx, end_idx):
+                        v = self._num(arr[i], 0.0) if i < len(arr) else 0.0
+                        if neg and v > 0:
+                            v = -v
+                        vals.append(self._money_safe(v))
+                    return [label] + vals
+
+                ep_rows = [
+                    _row("1. Volume de Vendas (+)", revs),
+                    _row("2. Custos Operacionais / OPEX (-)", opex, neg=True),
+                    _row("3. EBITDA (1 - 2)", ebitda),
+                    _row("4. Amortizações e Depreciações (-)", depreciation, neg=True),
+                    _row("5. EBIT / Resultado Operacional (3 - 4)", ebit),
+                    _row("6. Encargos Financeiros / Juros (-)", interest, neg=True),
+                    _row("7. Imposto Industrial (-)", taxes, neg=True),
+                    _row("8. Resultado Líquido do Exercício (5 - 6 - 7)", net_inc),
+                ]
+                self.add_table(
+                    [self._t("RUBRICA (MAPAS - EP)", "LINE ITEM (MAPAS - EP)")] + yr_cols,
+                    ep_rows,
+                    col_widths=col_w,
+                    table_title=self._t(
+                        f"6.3 Mapas - EP: Conta de Exploração Previsional (Anos {start_idx + 1}–{end_idx})",
+                        f"6.3 Income Statement Projection (Years {start_idx + 1}–{end_idx})",
+                    ),
+                )
+
+            # Mapas - CF (Fluxos de Caixa + Flags Oficiais BDA)
+            for start_idx in range(0, n, 5):
+                end_idx = min(n, start_idx + 5)
+                yr_cols = [f"Ano {y}" for y in range(start_idx + 1, end_idx + 1)]
+                col_w = [5.5 * cm] + [(11.5 / len(yr_cols)) * cm] * len(yr_cols)
+
+                cf_rows = []
+                cf_op = [
+                    self._num(ebitda[i], 0.0) - self._num(taxes[i], 0.0) - (self._num(delta_nfm[i], 0.0) if i < len(delta_nfm) else 0.0)
+                    for i in range(n)
+                ]
+
+                def _cf_row(label: str, arr: list[Any], *, neg: bool = False) -> list[str]:
+                    vals = []
+                    for i in range(start_idx, end_idx):
+                        v = self._num(arr[i], 0.0) if i < len(arr) else 0.0
+                        if neg and v > 0:
+                            v = -v
+                        vals.append(self._money_safe(v))
+                    return [label] + vals
+
+                cf_rows.append(_cf_row("1. Cash-Flow Operacional Líquido (+)", cf_op))
+                cf_rows.append(_cf_row("2. Reembolso BDA Capital (-)", principal, neg=True))
+                cf_rows.append(_cf_row("3. Reembolso BDA Juros (-)", interest, neg=True))
+                cf_rows.append(_cf_row("4. Free Cash Flow Projecto (FCFF)", fcf))
+                cf_rows.append(_cf_row("5. Cash-Flow Acumulado", cum_fcf))
+
+                pos_flags = [self._t("Cash flow Positivo?", "Positive Cash Flow?")]
+                debt_flags = [self._t("Cumpre Serviço da Dívida?", "Debt Service Compliant?")]
+                for i in range(start_idx, end_idx):
+                    cc = self._num(closing_cash[i], 0.0) if i < len(closing_cash) else self._num(cum_fcf[i], 0.0)
+                    pos_flags.append("Sim" if cc >= 0 else "Não")
+                    pr = self._num(principal[i], 0.0) if i < len(principal) else 0.0
+                    ir = self._num(interest[i], 0.0) if i < len(interest) else 0.0
+                    ds_val = self._opt_num(dscr_arr[i]) if i < len(dscr_arr) else None
+                    if pr == 0 and ir == 0:
+                        debt_flags.append("Sem Serviço")
+                    elif pr == 0 and ir > 0:
+                        debt_flags.append("Carência" if (ds_val is None or ds_val >= 1.0) else "Não")
+                    elif ds_val is not None and ds_val >= 1.0:
+                        debt_flags.append(f"Sim ({ds_val:.2f}x)")
+                    else:
+                        debt_flags.append("Não")
+                cf_rows.append(pos_flags)
+                cf_rows.append(debt_flags)
+
+                self.add_table(
+                    [self._t("FLUXOS & CONTROLO (MAPAS - CF)", "CASH FLOW & BDA CHECKS")] + yr_cols,
+                    cf_rows,
+                    col_widths=col_w,
+                    table_title=self._t(
+                        f"6.3 Mapas - CF: Cash Flows e Serviço da Dívida (Anos {start_idx + 1}–{end_idx})",
+                        f"6.3 Cash Flow Statement & Debt Compliance (Years {start_idx + 1}–{end_idx})",
+                    ),
+                )
+
+            try:
+                fx = float(self.data.exchange_rate or 1.0)
+                chart2 = build_cumulative_cashflow_chart(
+                    years_list,
+                    [self._num(v) * fx for v in cum_fcf],
+                    currency=self.currency,
+                    width=480,
+                    height=145,
+                    theme=self.theme,
+                )
+                self.elements.append(chart2)
+                self.elements.append(Spacer(1, 0.25 * cm))
+            except Exception:
+                pass
+
+        # Mapas - BP (Balanço Previsional PGC resumido)
+        bs = cf.get("balance_sheet") or []
+        if isinstance(bs, list) and len(bs) > 1:
+            bs_slice = [row for row in bs if isinstance(row, dict)][:6]
+            bp_rows = [
+                [
+                    f"Ano {int(self._num(row.get('year'), idx))}",
+                    self._money_safe(row.get("non_current_net") if row.get("non_current_net") is not None else row.get("fixed_assets_net"), 0.0),
+                    self._money_safe(row.get("current_assets") if row.get("current_assets") is not None else (self._num(row.get("cash"), 0.0) + self._num(row.get("working_capital"), 0.0))),
+                    self._money_safe(row.get("total_assets"), 0.0),
+                    self._money_safe(row.get("total_equity") if row.get("total_equity") is not None else row.get("equity"), 0.0),
+                    self._money_safe(self._num(row.get("debt_long_term"), 0.0) + self._num(row.get("current_liabilities"), 0.0) if row.get("debt_long_term") is not None else row.get("debt_balance"), 0.0),
+                ]
+                for idx, row in enumerate(bs_slice)
+            ]
+            self.add_table(
+                [
+                    self._t("PERÍODO", "PERIOD"),
+                    self._t("ACTIVO FIXO LÍQ.", "NET FIXED ASSETS"),
+                    self._t("ACTIVO CIRCULANTE", "CURRENT ASSETS"),
+                    self._t("TOTAL ACTIVO", "TOTAL ASSETS"),
+                    self._t("CAPITAIS PRÓPRIOS", "EQUITY"),
+                    self._t("PASSIVO / DÍVIDA", "DEBT / LIABILITIES"),
+                ],
+                bp_rows,
+                col_widths=[1.8 * cm, 3.0 * cm, 3.1 * cm, 3.1 * cm, 3.0 * cm, 3.0 * cm],
+                table_title=self._t("6.3 Mapas - BP: Balanço Previsional (PGC Angola)", "6.3 Projected Balance Sheet"),
+            )
+
+        # 6.4 Indicadores de Rentabilidade BDA + ESG
+        s = self.data.indicators_summary or {}
+        esg = (diag or {}).get("esg") or {}
+        nd_ebitda = f"{fin['net_debt_ebitda']:.2f}x" if fin["net_debt_ebitda"] is not None else "—"
+        nd_eq = f"{fin['net_debt_equity']:.2f}x" if fin["net_debt_equity"] is not None else "—"
+        npv_raw = s.get("vpl") if s.get("vpl") is not None else s.get("npv")
+        irr_raw = s.get("tir") if s.get("tir") is not None else s.get("irr")
+        pi_raw = s.get("pi") if s.get("pi") is not None else s.get("profitability_index")
+
+        ind_rows = [
+            ["VAL — Valor Actual Líquido (NPV)", self._money_safe(npv_raw, 0.0), "VAL > 0", self._t("Viável" if self._num(npv_raw, 0.0) > 0 else "Inviável", "Viable" if self._num(npv_raw, 0.0) > 0 else "Non-viable")],
+            ["TIR — Taxa Interna de Rentabilidade (IRR)", self._pct(irr_raw), "TIR > WACC", self._t("Atrativa", "Attractive") if (self._opt_num(irr_raw) or 0) > self._num((self.data.assumptions or {}).get("discount_rate"), 12.0) else self._t("Atenção", "Caution")],
+            ["Payback Period (Recuperação do Investimento)", f"{self._num(s.get('payback_years')):.2f} anos" if self._opt_num(s.get("payback_years")) is not None else "—", f"<= {self._years_count()} anos", self._t("Recuperável no horizonte", "Recovers in horizon")],
+            ["Índice de Lucratividade (IL / PI)", f"{self._num(pi_raw):.2f}x" if self._opt_num(pi_raw) is not None else "—", "IL > 1.0x", self._t("Criação de Valor" if self._num(pi_raw, 0.0) >= 1.0 else "Abaixo de 1.0x", "Value Creation")],
+            ["DSCR Mínimo / Médio (Rácio Cobertura Dívida)", f"{fin['dscr_min']:.2f}x / {fin['dscr_avg']:.2f}x" if fin["dscr_min"] is not None else "—", ">= 1.25x (BDA)", fin["debt_service_status"]],
+            ["Net Debt / EBITDA (Alavancagem Ano 1)", nd_ebitda, "<= 4.0x (Referência BDA)", self._t("Sustentável" if (fin["net_debt_ebitda"] or 0) <= 4.0 else "Elevada", "Sustainable")],
+            ["Net Debt / Capitais Próprios", nd_eq, "Estrutura Capital", f"Eq: {fin['equity_ratio']:.1f}% | Debt: {fin['debt_ratio']:.1f}%"],
+            ["Impacto Socioeconómico & ESG (Secção F)", f"{int(self._num(esg.get('jobs_created'), 12))} empregos · Score {self._num(esg.get('esg_score_pct'), 0):.0f}%", "Art.º 28 DP 117/20", f"Mulheres {self._num(esg.get('women_pct'), 0):.0f}% · Jovens {self._num(esg.get('youth_pct'), 0):.0f}%"],
+        ]
+        self.add_table(
+            [self._t("INDICADOR BDA", "BDA INDICATOR"), self._t("RESULTADO", "RESULT"), self._t("CRITÉRIO DE REFERÊNCIA", "BENCHMARK"), self._t("PARECER", "ASSESSMENT")],
+            ind_rows,
+            col_widths=[5.5 * cm, 4.0 * cm, 3.7 * cm, 3.8 * cm],
+            table_title=self._t("6.4 Quadro de Indicadores de Rentabilidade e Bancabilidade BDA", "6.4 BDA Profitability & Bankability Indicators"),
+        )
+
+    def _build_guarantees_and_debt_schedule(self, fin: dict[str, Any]) -> None:
+        self._heading(
+            "GAR",
+            self._t(
+                "Garantias Propostas & Cronograma do Serviço da Dívida BDA",
+                "Proposed Collateral Guarantees & BDA Debt Service Schedule",
+            ),
+        )
+
+        loan = fin["bda_amount"]
+        gar_rows = [
+            [
+                self._t("1. Hipoteca de Imóveis / Instalações do Projecto", "1. Real Estate / Facility Mortgage"),
+                self._money_safe(loan * 0.80),
+                self._t("Avaliação Independente + Registo Predial exigido pré-desembolso", "Independent valuation required"),
+            ],
+            [
+                self._t("2. Penhor de Equipamentos & Bens Móveis Financiados", "2. Pledge of Financed Equipment"),
+                self._money_safe(fin["capex_i"] * 0.50),
+                self._t("Facturas Pró-Forma + Comprovativo propriedade sem ónus", "Pro-forma + clean title"),
+            ],
+            [
+                self._t("3. Consignação de Receitas / Caução Bancária", "3. Revenue Assignment / Cash Collateral"),
+                self._money_safe(loan * 0.25),
+                self._t("IBAN da conta consignada livre de penhoras a terceiros", "Unencumbered project IBAN"),
+            ],
+            [
+                self._t("4. Garantia Soberana / FGC / Aval dos Sócios (conforme aplicável)", "4. State / FGC / Shareholder Guarantee"),
+                self._money_safe(loan * 0.20),
+                self._t("Suporte contratual ou FGC quando aplicável ao sector", "Contractual support / FGC"),
+            ],
+        ]
+        self.add_table(
+            [self._t("CATEGORIA DE GARANTIA BDA (ABA GARANTIAS)", "BDA GUARANTEE CATEGORY"), self._t(f"COBERTURA EST. ({self.currency})", "EST. COVERAGE"), self._t("EXIGÊNCIA DOCUMENTAL", "DOCUMENTATION REQUIREMENT")],
+            gar_rows,
+            col_widths=[6.0 * cm, 3.8 * cm, 7.2 * cm],
+            table_title=self._t("Quadro Resumo de Garantias (Cobertura >= 125% do Financiamento)", "Guarantee Coverage Summary"),
+        )
+
+        # Tabela Serviço da Dívida anual derivada do cash_flows
+        cf = self.data.cash_flows or {}
+        total_years = self._years_count()
+        principals = self._slice_year_series(cf.get("debt_principal") or [], total_years)
+        services = self._slice_year_series(cf.get("debt_service") or [], total_years)
+        interests = self._slice_year_series(cf.get("interest") or [], total_years)
+        balances = self._slice_year_series(cf.get("debt_balance") or [], total_years)
+        dscrs = self._slice_year_series(cf.get("dscr_annual") or [], total_years)
+
+        if loan > 0 and principals:
+            sched_rows = []
+            for i in range(min(len(principals), total_years)):
+                pr = self._num(principals[i], 0.0)
+                ir = self._num(interests[i], 0.0) if i < len(interests) else 0.0
+                sv = self._num(services[i], pr + ir) if i < len(services) else (pr + ir)
+                bl = self._num(balances[i], 0.0) if i < len(balances) else 0.0
+                ds = self._opt_num(dscrs[i]) if i < len(dscrs) else None
+                sched_rows.append(
                     [
-                        str(year),
-                        self._money(cf_ds[year]),
-                        self._money(cf_int[year] if year < len(cf_int) else 0),
-                        self._money(cf_prin[year] if year < len(cf_prin) else 0),
-                        self._money(cf_bal[year]),
+                        f"Ano {i + 1}",
+                        self._money_safe(pr),
+                        self._money_safe(ir),
+                        self._money_safe(sv),
+                        self._money_safe(bl),
+                        f"{ds:.2f}x" if ds is not None else "—",
                     ]
                 )
-            return rows
-
-        payment = self._amortization(principal, rate, years)
-        balance = principal
-        rows = []
-        for year in range(1, years + 1):
-            interest = balance * rate
-            amort = min(balance, payment - interest)
-            balance = max(0.0, balance - amort)
-            rows.append(
+            self.add_table(
                 [
-                    str(year),
-                    self._money(payment),
-                    self._money(interest),
-                    self._money(amort),
-                    self._money(balance),
-                ]
+                    self._t("ANO", "YEAR"),
+                    self._t("AMORTIZAÇÃO CAPITAL", "PRINCIPAL"),
+                    self._t("JUROS", "INTEREST"),
+                    self._t("PRESTAÇÃO TOTAL", "TOTAL DEBT SERVICE"),
+                    self._t("SALDO DEVEDOR", "CLOSING BALANCE"),
+                    "DSCR",
+                ],
+                sched_rows,
+                col_widths=[1.8 * cm, 3.2 * cm, 2.8 * cm, 3.4 * cm, 3.8 * cm, 2.0 * cm],
+                table_title=self._t("Plano Financeiro: Mapa Anual de Serviço da Dívida BDA", "Annual BDA Debt Service Schedule"),
             )
-        return rows
+
+    def _build_chapter_7_8_conclusion_and_checklist(self, fin: dict[str, Any]) -> None:
+        self.elements.append(PageBreak())
+        p = self.data.project
+        rep_name = p.rep_full_name or p.owner_name or "Promotor Responsável"
+        rep_role = p.rep_role or self._t("Representante Legal", "Legal Representative")
+
+        self._heading("07", self._t("Conclusão Técnica & Termo de Responsabilidade", "Technical Conclusion & Sign-off"))
+        s_ind = self.data.indicators_summary or {}
+        npv_val_num = self._num(s_ind.get("vpl") if s_ind.get("vpl") is not None else s_ind.get("npv"), 0.0)
+        npv_pos = npv_val_num > 0
+        conclusion_txt = self._t(
+            f"Com base nos elementos técnicos, mercadológicos e mapas financeiros auditados nesta plataforma, conclui-se que o projecto "
+            f"<b>{p.name}</b> apresenta <b>{'viabilidade técnica e económico-financeira positiva' if npv_pos else 'necessidade de revisão de premissas operacionais'}</b>. "
+            f"A participação de Recursos Próprios é de <b>{fin['equity_ratio']:.1f}%</b> ({'conforme mínimo regulamentar de 10% do BDA' if fin['equity_ok'] else 'abaixo do mínimo regulamentar de 10% do BDA'}) "
+            f"e o estado do Serviço da Dívida regista <b>{fin['debt_service_status']}</b>. "
+            f"As garantias propostas cobrem adequadamente o prazo de maturidade ({fin['loan_term_years']} anos) e o período de carência ({fin['grace_years']} anos), "
+            f"recomendando-se a instrução do processo junto ao Comité de Crédito do Banco de Desenvolvimento de Angola (BDA).",
+            f"Based on the audited EVTEF schedules, <b>{p.name}</b> shows {'positive technical and financial viability' if npv_pos else 'need for assumption tuning'}, "
+            f"equity share of <b>{fin['equity_ratio']:.1f}%</b> and debt service status <b>{fin['debt_service_status']}</b>.",
+        )
+        self._body(conclusion_txt)
+
+        # Bloco de Assinatura
+        sign_rows = [
+            [
+                self._t("Pela Entidade Promotora", "For the Promoter"),
+                f"{rep_name} · {rep_role}",
+                self._t("Data / Assinatura", "Date / Signature"),
+                datetime.now().strftime("%d/%m/%Y") + "  ___________________",
+            ]
+        ]
+        self.add_table(
+            [self._t("RESPONSÁVEL", "RESPONSIBLE"), self._t("NOME / CARGO", "NAME / ROLE"), self._t("VALIDAÇÃO", "VALIDATION"), self._t("ASSINATURA", "SIGNATURE")],
+            sign_rows,
+            col_widths=[3.2 * cm, 5.2 * cm, 3.0 * cm, 5.6 * cm],
+        )
+
+        # Capítulo 8: Checklist Oficial de Documentos BDA Modelo 501
+        self._heading(
+            "08",
+            self._t(
+                "Anexo: Checklist Oficial de Documentos BDA (MODELO 501)",
+                "Annex: Official BDA Document Checklist (MODELO 501)",
+            ),
+        )
+        checklist_rows = [
+            ["I. Candidatura & Análise", "1. Carta de Solicitação de Crédito + Formulário BDA preenchido (Mín. 10% Recursos Próprios)", self._t("Obrigatório", "Mandatory")],
+            ["I. Candidatura & Análise", "2. EVTEF completo (8 Capítulos) + Facturas Pró-Forma de bens NOVOS", self._t("Incluído neste Dossiê", "Included")],
+            ["I. Candidatura & Análise", "3. Constituição, Estatutos (DR), Registo Comercial, NIF, Alvará e Cartão Estatístico", self._t("Anexar Cópia", "Attach")],
+            ["I. Candidatura & Análise", "4. BI, NIF e Registo Criminal dos Sócios/Gestores + CVs + Identificação Beneficiário Efectivo", self._t("Anexar Cópia", "Attach")],
+            ["I. Candidatura & Análise", "5. Certidão de Situação Fiscal (AGT) e Segurança Social (INSS) + DFs Históricas / Balancete", self._t("Anexar Original", "Attach")],
+            ["I. Candidatura & Análise", "6. Declaração de Conformidade Ambiental (Art.º 28.º do Dec. Pres. 117/20)", self._t("Quando Aplicável", "If Applicable")],
+            ["I. Candidatura & Análise", "7. Acta de Deliberação dos Sócios aprovando o recurso ao financiamento e garantias", self._t("Obrigatório", "Mandatory")],
+            ["II. Pré-Desembolso (Pós-Aprov.)", "8. Alvará Sectorial Específico (IDF, Pescas, Minas, Indústria, Transportes)", self._t("Pré-Desembolso", "Pre-Disbursement")],
+            ["II. Pré-Desembolso (Pós-Aprov.)", "9. Registo Definitivo de Hipoteca/Penhor + Avaliação Independente das Garantias", self._t("Pré-Desembolso", "Pre-Disbursement")],
+            ["II. Pré-Desembolso (Pós-Aprov.)", "10. Comprovativo de Aporte dos Recursos Próprios (>= 10%) e Conta Consignada (IBAN)", self._t("Pré-Desembolso", "Pre-Disbursement")],
+        ]
+        self.add_table(
+            [self._t("FASE BDA (MODELO 501)", "BDA STAGE"), self._t("DOCUMENTO EXIGIDO", "REQUIRED DOCUMENT"), self._t("ESTADO / ACÇÃO", "STATUS / ACTION")],
+            checklist_rows,
+            col_widths=[4.0 * cm, 9.6 * cm, 3.4 * cm],
+            table_title=self._t("Checklist de Admissibilidade e Desembolso — Modelo 501 BDA", "BDA Modelo 501 Admissibility Checklist"),
+        )

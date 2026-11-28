@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
   Download,
+  FileSpreadsheet,
   FileText,
   Mail,
   MessageCircle,
@@ -345,7 +346,7 @@ export function ReportsTab({ project }: { project: Project }) {
     }
   }
 
-  async function handleDownload(reportId: string, format: "pdf" | "docx" = "pdf") {
+  async function handleDownload(reportId: string, format: "pdf" | "docx" | "xlsx" = "pdf") {
     try {
       const { blob, filename } = await reportsApi.download(project.id, reportId, format);
       const url = URL.createObjectURL(blob);
@@ -531,6 +532,17 @@ export function ReportsTab({ project }: { project: Project }) {
                         <FileText className="h-4 w-4 text-sky-700" />
                         <span className="ml-1 text-[11px] font-semibold text-sky-800">Word</span>
                       </Button>
+                      {report.report_type === "bda" && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleDownload(report.id, "xlsx")}
+                          title={locale === "en" ? "Download Official BDA Excel (.xlsx)" : "Descarregar Formulário Excel BDA (.xlsx)"}
+                        >
+                          <FileSpreadsheet className="h-4 w-4 text-amber-600" />
+                          <span className="ml-1 text-[11px] font-semibold text-amber-700">Excel BDA</span>
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"
@@ -740,8 +752,8 @@ export function ReportsTab({ project }: { project: Project }) {
             {reportType === "bda" && (
               <p className="leading-relaxed">
                 {locale === "en"
-                  ? "Requires: Currency in USD, Investment amount, Project horizon (min. 1 year), and Cost items."
-                  : "Requer: Moeda em USD, Montante de investimento definido, Horizonte de projecto (mín. 1 ano) e Itens de custo."}
+                  ? "Requires: Currency in USD (Business Plan) or AOA (BDA Loan), Investment amount, Project horizon (min. 1 year), and Cost items (includes official EVTEF PDF, Word & BDA Excel Form)."
+                  : "Requer: Moeda em USD (Plano de Negócios) ou AOA (Financiamento BDA), Montante de investimento, Horizonte (mín. 1 ano) e Itens de custo (inclui EVTEF PDF oficial, Word e Formulário Excel BDA)."}
               </p>
             )}
             {reportType === "fada" && (

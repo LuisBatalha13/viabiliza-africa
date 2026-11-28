@@ -41,8 +41,8 @@ export const reportsApi = {
     return apiRequest<Report>(`/projects/${projectId}/reports/${reportId}`, "GET");
   },
 
-  download(projectId: string, reportId: string, format: "pdf" | "docx" = "pdf") {
-    const qs = format === "docx" ? "?format=docx" : "";
+  download(projectId: string, reportId: string, format: "pdf" | "docx" | "xlsx" = "pdf") {
+    const qs = format === "docx" ? "?format=docx" : format === "xlsx" ? "?format=xlsx" : "";
     return apiBlob(`/projects/${projectId}/reports/${reportId}/download${qs}`);
   },
 
