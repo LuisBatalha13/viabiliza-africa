@@ -31,11 +31,18 @@ from app.application.dto.report_data import ReportDataBundle
 from app.domain.enums.project_sector import ProjectSector
 from app.infrastructure.pdf.pdf_base import PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
+    _fmt_compact,
+    build_angola_location_map,
     build_capex_donut_chart,
     build_cumulative_cashflow_chart,
+    build_economic_impact_chart,
+    build_esg_bankability_bars_chart,
+    build_implementation_gantt_chart,
     build_monte_carlo_histogram_chart,
     build_revenue_opex_ebitda_chart,
+    build_sector_technical_diagram,
     build_tornado_sensitivity_chart,
+    build_value_chain_infographic,
 )
 from app.infrastructure.pdf.report_themes import (
     ReportTheme,
@@ -237,6 +244,20 @@ class InternationalReportPdf(PdfReportBuilder):
             cash_flows=self.data.cash_flows,
             indicators_summary=self.data.indicators_summary,
             currency=self.currency,
+        )
+
+    @property
+    def _economic_impact(self) -> dict:
+        from app.domain.catalog.economic_context import compute_economic_impact_metrics
+
+        return compute_economic_impact_metrics(
+            sector=self.data.project.sector,
+            product_name=self.data.project.company_activity or self.data.project.name,
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            cost_items=self.data.cost_items,
+            bankable_diagnostics=self._bankable_diag,
+            exchange_rate=float(self.data.exchange_rate or 1.0),
         )
 
     @property
@@ -758,7 +779,29 @@ class InternationalReportPdf(PdfReportBuilder):
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
             ]))
             self.elements.append(_wrap_left(kpi_split))
-            self.elements.append(Spacer(1, 1.4 * cm))
+            self.elements.append(Spacer(1, 0.32 * cm))
+
+            eco = self._economic_impact
+            cf_cov = self.data.cash_flows or {}
+            ebitda_arr = cf_cov.get("ebitda") or []
+            ebitda_tot = sum(self._safe_num(x) for x in ebitda_arr[1:]) if len(ebitda_arr) > 1 else 0.0
+            revs_arr = cf_cov.get("revenue") or []
+            rev_y1 = self._safe_num(revs_arr[1]) if len(revs_arr) > 1 else self._safe_num((self.data.assumptions or {}).get("annual_revenue_year1"))
+            dscr_min_c = s.get("dscr_min")
+            fx_cov = float(self.data.exchange_rate or 1.0)
+            infographic_split = build_value_chain_infographic(
+                i0_label=f"{_fmt_compact(float(i0_amt) * fx_cov)} {self.currency}",
+                rev_y1_label=f"{_fmt_compact(float(rev_y1) * fx_cov)} {self.currency}",
+                ebitda_total_label=f"{_fmt_compact(float(ebitda_tot) * fx_cov)} {self.currency}",
+                vab_total_label=f"{_fmt_compact(self._safe_num(eco.get('vab_total')) * fx_cov)} {self.currency}",
+                dscr_label=f"{float(dscr_min_c):.2f}x" if dscr_min_c is not None else "N/A",
+                jobs_total=int(eco.get("total_jobs") or 12),
+                width=345,
+                height=66,
+                theme=t,
+            )
+            self.elements.append(_wrap_left(infographic_split))
+            self.elements.append(Spacer(1, 0.45 * cm))
 
             foot_split = Table(
                 [[
@@ -878,7 +921,29 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(self._kpi_strip_4(kpi_cover))
         else:
             _place(self._kpi_strip_4(kpi_cover))
-        self.elements.append(Spacer(1, 1.0 * cm))
+        self.elements.append(Spacer(1, 0.32 * cm))
+
+        eco_c = self._economic_impact
+        cf_c2 = self.data.cash_flows or {}
+        ebitda_c2 = cf_c2.get("ebitda") or []
+        ebitda_tot2 = sum(self._safe_num(x) for x in ebitda_c2[1:]) if len(ebitda_c2) > 1 else 0.0
+        revs_c2 = cf_c2.get("revenue") or []
+        rev_y1_2 = self._safe_num(revs_c2[1]) if len(revs_c2) > 1 else self._safe_num((self.data.assumptions or {}).get("annual_revenue_year1"))
+        dscr_min_c2 = s.get("dscr_min")
+        fx_cov2 = float(self.data.exchange_rate or 1.0)
+        infographic_full = build_value_chain_infographic(
+            i0_label=f"{_fmt_compact(float(i0_amt) * fx_cov2)} {self.currency}",
+            rev_y1_label=f"{_fmt_compact(float(rev_y1_2) * fx_cov2)} {self.currency}",
+            ebitda_total_label=f"{_fmt_compact(float(ebitda_tot2) * fx_cov2)} {self.currency}",
+            vab_total_label=f"{_fmt_compact(self._safe_num(eco_c.get('vab_total')) * fx_cov2)} {self.currency}",
+            dscr_label=f"{float(dscr_min_c2):.2f}x" if dscr_min_c2 is not None else "N/A",
+            jobs_total=int(eco_c.get("total_jobs") or 12),
+            width=int(cov_w / cm * 28.35),
+            height=66,
+            theme=t,
+        )
+        _place(infographic_full)
+        self.elements.append(Spacer(1, 0.45 * cm))
 
         bottom_table = Table(
             [
@@ -912,16 +977,17 @@ class InternationalReportPdf(PdfReportBuilder):
         # Tabela do Índice Geral (13 Capítulos Padronizados do Manual Bancável)
         h = self._horizon
         toc_items = [
-            ("1. Resumo Executivo & Painel de Viabilidade", "Síntese executiva, KPIs FCFF (VAL, TIR, Payback) e parecer do comité", "Pág. 3"),
+            ("1. Resumo Executivo & Dashboard de Viabilidade", "Síntese executiva, KPIs FCFF (VAL, TIR, Payback), infográfico e parecer", "Pág. 3"),
             ("2. Perfil do Projecto & Viabilidade Comercial (TAM/SAM/SOM · CAGR)", "Caracterização societária, clientes, LTV, quota de mercado e KPIs do sector", "Pág. 4"),
-            ("3. Viabilidade Técnica, Operacional & Matriz Estratégica SWOT", "Localização, capacidade instalada/utilizada, produtividade, RH e PRODESI", "Pág. 5"),
-            ("4. Viabilidade Financeira: CAPEX Global (I<sub>0</sub> = CAPEX + NFM<sub>0</sub>) & RH INSS", "Terreno, Infraestrutura, Equipamentos, Software, Licenças, Capital Circulante & INSS", "Pág. 6"),
-            (f"5. Viabilidade Financeira: Demonstração de Resultados Previsional (DRE {h}A)", "Receitas, OPEX fixo/variável, EBITDA, amortizações e lucro líquido", "Pág. 7"),
-            ("6. Estrutura de Financiamento, Fluxos FCFF/FCFE & DSCR (> 1.25x)", "Tabela bancária Price/SAC, CFADS e rácio de cobertura da dívida", "Pág. 8"),
-            (f"7. Avaliação Económica: Balanço PGC ({h} Anos) & Painel Gráfico", "Equilíbrio patrimonial PGC Angolano, gráficos operacionais e composição CAPEX", "Pág. 9"),
-            ("8. Riscos, Cenários SADC, Governação Corporativa & ESG (IFC)", "Conservador/Base/Optimista, Tornado, Monte Carlo, Governação & métricas ESG", "Pág. 10"),
-            ("9. Recomendação Final, Orçamentos & Auditoria V2.0", "Deliberação IFC/AfDB/BDA, cotações vinculadas e trilha SHA-256", "Pág. 11"),
-            ("10. Anexos: Termo de Responsabilidade & Certificação Digital QR", "Declaração de honra, assinaturas formais e QR Code de validação", "Pág. 12"),
+            ("2B. Ambiente Económico (Internacional, Produto Mundial, Nacional) & VAB", "Contexto macroeconómico, VAB gerado, impacto social e substituição de importações", "Pág. 5"),
+            ("3. Localização (Mapa), Cronograma Gantt, Arquitectura Técnica & SWOT", "Mapa vectorial de Angola, Gantt de implantação, processo técnico e SWOT", "Pág. 6–7"),
+            ("4. Viabilidade Financeira: CAPEX Global (I<sub>0</sub> = CAPEX + NFM<sub>0</sub>) & RH INSS", "Terreno, Infraestrutura, Equipamentos, Software, Licenças, Capital Circulante & INSS", "Pág. 8"),
+            (f"5. Viabilidade Financeira: Demonstração de Resultados Previsional (DRE {h}A)", "Receitas, OPEX fixo/variável, EBITDA, amortizações e lucro líquido", "Pág. 9"),
+            ("6. Estrutura de Financiamento, Fluxos FCFF/FCFE & DSCR (> 1.25x)", "Tabela bancária Price/SAC, CFADS e rácio de cobertura da dívida", "Pág. 10"),
+            (f"7. Avaliação Económica: Balanço PGC ({h} Anos) & Painel Gráfico", "Equilíbrio patrimonial PGC Angolano, gráficos operacionais e composição CAPEX", "Pág. 11"),
+            ("8. Riscos, Cenários SADC, Governação Corporativa & ESG Visual (IFC)", "Tornado, Monte Carlo, barras de prontidão A–F e métricas quantitativas ESG", "Pág. 12"),
+            ("9. Recomendação Final, Orçamentos & Auditoria V2.0", "Deliberação IFC/AfDB/BDA, cotações vinculadas e trilha SHA-256", "Pág. 13"),
+            ("10. Anexos: Termo de Responsabilidade & Certificação Digital QR", "Declaração de honra, assinaturas formais e QR Code de validação", "Pág. 14"),
         ]
         toc_rows = []
         for idx_sec, (sec, desc, page) in enumerate(toc_items, 1):
@@ -1183,6 +1249,136 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
+    # PÁGINA 4B: 2B. AMBIENTE ECONÓMICO, VAB & SUBSTITUIÇÃO DE IMPORTAÇÕES (IFC)
+    # -------------------------------------------------------------------------
+    def _build_page4b_economic_environment_and_vab(self) -> None:
+        eco = self._economic_impact
+        fx = float(self.data.exchange_rate or 1.0)
+        horizon = int(eco.get("horizon_years") or 5)
+
+        self.elements.append(
+            self._banner_header(
+                "2B",
+                "AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL) & VAB",
+                f"Contexto do Produto ({eco['product_focus']}), Valor Acrescentado Bruto e Substituição de Importações",
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        # 2B.1 Ambiente Económico Contextualizado ao Produto
+        self.elements.append(
+            Paragraph(
+                "<b>2B.1. Ambiente Económico — Economia Internacional, Produto Mundial & Economia Nacional</b>",
+                self.styles["ExecH2"],
+            )
+        )
+        macro_rows = [
+            ["ECONOMIA INTERNACIONAL", Paragraph(str(eco["international_economy_pt"]), self.styles["ExecCell"])],
+            [f"PRODUTO MUNDIAL\n({eco['product_focus'][:26]})", Paragraph(str(eco["world_product_pt"]), self.styles["ExecCell"])],
+            ["ECONOMIA NACIONAL\n(Angola · PRODESI · SADC)", Paragraph(str(eco["national_economy_pt"]), self.styles["ExecCell"])],
+        ]
+        t_macro = self._exec_table(
+            ["ESFERA MACROECONÓMICA", "ANÁLISE CONTEXTUALIZADA AO PRODUTO / SECTOR EM ESTUDO"],
+            macro_rows,
+            col_widths=[4.8 * cm, 13.2 * cm],
+        )
+        self.elements.append(t_macro)
+        self.elements.append(Spacer(1, 0.3 * cm))
+
+        # 2B.2 Valor Acrescentado Bruto (VAB), Impacto Económico-Social & Substituição de Importações
+        self.elements.append(
+            Paragraph(
+                "<b>2B.2. Valor Acrescentado Bruto (VAB), Impacto Económico-Social & Substituição de Importações</b>",
+                self.styles["ExecH2"],
+            )
+        )
+        impact_rows = [
+            [
+                "VAB — Ano 1 / Média Anual",
+                f"{self._safe_money(eco.get('vab_year1', 0.0))} / {self._safe_money(eco.get('vab_avg_year', 0.0))}",
+                f"Rácio VAB / Receita: {float(eco.get('vab_over_rev_pct', 0.0)):.1f}% · VAB / Investimento (I0): {float(eco.get('vab_over_i0', 0.0)):.2f}x",
+            ],
+            [
+                f"VAB Acumulado ({horizon} Anos)",
+                f"<b>{self._safe_money(eco.get('vab_total', 0.0))}</b>",
+                "Riqueza nova líquida gerada na economia nacional (Salários + EBITDA + Impostos)",
+            ],
+            [
+                "Emprego Directo & Indirecto",
+                f"{int(eco.get('direct_jobs', 0))} dir. + {int(eco.get('indirect_jobs', 0))} indir. = <b>{int(eco.get('total_jobs', 0))} postos</b>",
+                f"Multiplicador sectorial {float(eco.get('jobs_multiplier', 1.5)):.1f}x · Inclusão: {float(eco.get('women_pct', 0.0)):.0f}% mulheres · {float(eco.get('youth_pct', 0.0)):.0f}% jovens",
+            ],
+            [
+                "Massa Salarial & INSS (8% + 3%)",
+                self._safe_money(eco.get("payroll_total", 0.0)),
+                f"INSS Patronal (8%): {self._safe_money(eco.get('inss_patronal_total', 0.0))} · INSS Trab. (3%): {self._safe_money(eco.get('inss_trabalhador_total', 0.0))}",
+            ],
+            [
+                "Contribuição Fiscal & Parafiscal",
+                self._safe_money(eco.get("fiscal_contribution_total", 0.0)),
+                f"Imposto Industrial ({self._safe_money(eco.get('corp_tax_total', 0.0))}) + Segurança Social acumulada",
+            ],
+            [
+                "Substituição de Importações (Bruta)",
+                f"{self._safe_money(eco.get('gross_import_substitution', 0.0))} ({float(eco.get('import_subst_ratio_pct', 0.0)):.0f}%)",
+                f"Conteúdo Local no CAPEX: {float(eco.get('local_capex_pct', 0.0)):.0f}% · Insumos importados: {self._safe_money(eco.get('total_imported_outflows', 0.0))}",
+            ],
+            [
+                "Poupança Líquida de Divisas (FX)",
+                f"<b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b>",
+                f"Retenção cambial líquida de {float(eco.get('fx_savings_pct', 0.0)):.1f}% alinhada ao PRODESI & BNA",
+            ],
+        ]
+        t_impact = self._exec_table(
+            ["INDICADOR DE IMPACTO ECONÓMICO-SOCIAL", "VALOR APURADO", "DECOMPOSIÇÃO & ALINHAMENTO IFC / BNA"],
+            impact_rows,
+            col_widths=[5.6 * cm, 5.0 * cm, 7.4 * cm],
+        )
+        self.elements.append(t_impact)
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        eco_chart = build_economic_impact_chart(
+            vab_total=float(eco.get("vab_total", 0.0)) * fx,
+            payroll_total=float(eco.get("payroll_total", 0.0)) * fx,
+            fiscal_total=float(eco.get("fiscal_contribution_total", 0.0)) * fx,
+            net_fx_savings=float(eco.get("net_fx_savings", 0.0)) * fx,
+            currency=self.currency,
+            width=252,
+            height=148,
+            theme=self.theme,
+        )
+        callout_text = (
+            f"<b>Parecer Socioeconómico (IFC / PRODESI)</b><br/><br/>"
+            f"O projecto gera um VAB acumulado de <b>{self._safe_money(eco.get('vab_total', 0.0))}</b> "
+            f"({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% das receitas) e sustenta "
+            f"<b>{int(eco.get('total_jobs', 0))}</b> empregos directos e indirectos.<br/><br/>"
+            f"A substituição activa de importações produz uma poupança líquida de divisas de "
+            f"<b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b> ao longo dos {horizon} anos, "
+            f"reforçando a resiliência da balança de pagamentos e o mérito para financiamento bonificado."
+        )
+        t_eco_strip = Table(
+            [[eco_chart, Paragraph(callout_text, self.styles["ExecCell"])]],
+            colWidths=[9.2 * cm, 8.8 * cm],
+        )
+        t_eco_strip.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("BACKGROUND", (1, 0), (1, 0), self.CARD_BG),
+                    ("BOX", (1, 0), (1, 0), 0.75, self.BORDER_COLOR),
+                    ("TOPPADDING", (1, 0), (1, 0), 8),
+                    ("BOTTOMPADDING", (1, 0), (1, 0), 8),
+                    ("LEFTPADDING", (0, 0), (0, 0), 0),
+                    ("RIGHTPADDING", (0, 0), (0, 0), 6),
+                    ("LEFTPADDING", (1, 0), (1, 0), 10),
+                    ("RIGHTPADDING", (1, 0), (1, 0), 10),
+                ]
+            )
+        )
+        self.elements.append(t_eco_strip)
+        self.elements.append(PageBreak())
+
+    # -------------------------------------------------------------------------
     # PÁGINA 5: III. DIAGNÓSTICO ESTRATÉGICO (SWOT) & POLÍTICAS DE FOMENTO
     # -------------------------------------------------------------------------
     def _build_page5_strategic_swot_regulatory(self) -> None:
@@ -1280,13 +1476,77 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[4.5 * cm, 4.5 * cm, 6.5 * cm, 2.5 * cm],
         )
         self.elements.append(t_reg)
-        self.elements.append(Spacer(1, 0.3 * cm))
+        self.elements.append(PageBreak())
 
-        # 3.4 Viabilidade Técnica (B) & Viabilidade Operacional (C)
+        # Sub-página 5B: Mapa de Localização, Cronograma Visual Gantt, Arquitectura Técnica & 3.4 Viabilidade
         diag = self._bankable_diag
         tech = diag.get("technical") or {}
         oper = diag.get("operational") or {}
-        self.elements.append(Paragraph("<b>3.4. Viabilidade Técnica (Capacidade & Logística) e Viabilidade Operacional (Produtividade)</b>", self.styles["ExecH2"]))
+        eco = self._economic_impact
+        assump = self.data.assumptions or {}
+        horizon_yrs = int(eco.get("horizon_years") or (assump.get("horizon_years") if isinstance(assump, dict) else 5) or 5)
+        grace_yrs = int((assump.get("grace_years") if isinstance(assump, dict) else 1) or 1)
+
+        self.elements.append(
+            self._banner_header(
+                "III-B",
+                "LOCALIZAÇÃO (MAPA), CRONOGRAMA VISUAL GANTT & ARQUITECTURA TÉCNICA",
+                "Mapa de Localização do Investimento em Angola, Cronograma de Execução e Fluxograma Técnico Sectorial",
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        map_chart = build_angola_location_map(
+            province=getattr(p, "company_province", None),
+            municipality=getattr(p, "company_municipality", None),
+            latitude=getattr(p, "company_latitude", None),
+            longitude=getattr(p, "company_longitude", None),
+            distance_km=float(tech.get("distance_to_market_km", 0.0)),
+            infra_pct=float(tech.get("infra_readiness_pct", 100.0)),
+            width=250,
+            height=162,
+            theme=self.theme,
+        )
+        gantt_chart = build_implementation_gantt_chart(
+            horizon_years=horizon_yrs,
+            grace_years=grace_yrs,
+            width=250,
+            height=162,
+            theme=self.theme,
+        )
+        t_geo_sched = Table([[map_chart, gantt_chart]], colWidths=[9.0 * cm, 9.0 * cm])
+        t_geo_sched.setStyle(
+            TableStyle(
+                [
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ]
+            )
+        )
+        self.elements.append(t_geo_sched)
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        self.elements.append(
+            Paragraph(
+                "<b>3.4. Arquitectura Técnica Operacional (Fluxo de Engenharia & Capacidade)</b>",
+                self.styles["ExecH2"],
+            )
+        )
+        sec_diagram = build_sector_technical_diagram(
+            sector_label=str(eco.get("sector_label_pt") or p.sector or "Operação"),
+            sector_code=str(p.sector or "other"),
+            capacity_pct=float(tech.get("utilization_pct", 70.0)),
+            workers_count=int(oper.get("workers_count", 12)),
+            width=510,
+            height=84,
+            theme=self.theme,
+        )
+        self.elements.append(sec_diagram)
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        # 3.5 Viabilidade Técnica (B) & Viabilidade Operacional (C)
+        self.elements.append(Paragraph("<b>3.5. Viabilidade Técnica (Capacidade & Logística) e Viabilidade Operacional (Produtividade)</b>", self.styles["ExecH2"]))
         tech_op_rows = [
             [
                 "Localização & Infraestruturas (B)",
@@ -1840,12 +2100,12 @@ class InternationalReportPdf(PdfReportBuilder):
         base_npv_raw = sens_results.get("base_npv") if sens_results.get("base_npv") is not None else self._safe_num(s.get("vpl"), 0.0)
         base_npv = float(base_npv_raw) * fx_chart
         npv_dist_scaled = [float(v) * fx_chart for v in npv_dist]
-        chart4 = build_tornado_sensitivity_chart(tornado_npv, base_npv, currency=self.currency, width=250, height=138, theme=self.theme)
-        chart5 = build_monte_carlo_histogram_chart(npv_dist_scaled, prob_pct, currency=self.currency, width=250, height=138, theme=self.theme)
+        chart4 = build_tornado_sensitivity_chart(tornado_npv, base_npv, currency=self.currency, width=250, height=126, theme=self.theme)
+        chart5 = build_monte_carlo_histogram_chart(npv_dist_scaled, prob_pct, currency=self.currency, width=250, height=126, theme=self.theme)
         risk_charts = Table([[chart4, chart5]], colWidths=[9.0 * cm, 9.0 * cm])
         risk_charts.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
         self.elements.append(risk_charts)
-        self.elements.append(Spacer(1, 0.25 * cm))
+        self.elements.append(Spacer(1, 0.2 * cm))
 
         # 8.2 Enquadramento Ambiental, Social e Governação (ESG Quantitativo IFC + Angola/SADC)
         self.elements.append(Paragraph("<b>8.2. Governação Corporativa (E), Métricas ESG (F) & Premissas Angola/SADC</b>", self.styles["ExecH2"]))
@@ -1866,6 +2126,17 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[4.8 * cm, 6.2 * cm, 7.0 * cm],
         )
         self.elements.append(t_esg)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        b_idx = diag.get("bankability_index") or {}
+        esg_bars = build_esg_bankability_bars_chart(
+            pillars=b_idx.get("pillar_scores") or {},
+            overall_score=float(b_idx.get("overall_score_pct", 0.0)),
+            width=510,
+            height=104,
+            theme=self.theme,
+        )
+        self.elements.append(esg_bars)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -2062,6 +2333,7 @@ class InternationalReportPdf(PdfReportBuilder):
         self._build_page2_toc_master_sheet()
         self._build_page3_executive_summary_and_kpis()
         self._build_page4_business_and_market()
+        self._build_page4b_economic_environment_and_vab()
         self._build_page5_strategic_swot_regulatory()
         self._build_page6_capex_opex_financing()
         self._build_page7_income_statement_dre()

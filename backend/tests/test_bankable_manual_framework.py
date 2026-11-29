@@ -385,6 +385,55 @@ class TestBankableManualFramework(unittest.TestCase):
         with self.assertRaises(ValidationError):
             uc.execute(actor_id=owner_id, project_id=bundle.project.id, report_id=report_id, file_format="xlsx")
 
+    def test_ifc_economic_environment_vab_and_5_visual_blocks(self):
+        from app.domain.catalog.economic_context import compute_economic_impact_metrics
+
+        vhash = "cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66"
+        bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        bundle.project.company_latitude = "-8.8383"
+        bundle.project.company_longitude = "13.2344"
+
+        eco = compute_economic_impact_metrics(
+            sector=bundle.project.sector,
+            product_name=bundle.project.company_activity or bundle.project.name,
+            cash_flows=bundle.cash_flows,
+            indicators_summary=bundle.indicators_summary,
+            cost_items=bundle.cost_items,
+            bankable_diagnostics=bundle.bankable_diagnostics,
+        )
+        self.assertGreater(eco["vab_year1"], 0)
+        self.assertGreater(eco["vab_total"], eco["vab_year1"])
+        self.assertGreater(eco["indirect_jobs"], 0)
+        self.assertEqual(eco["total_jobs"], eco["direct_jobs"] + eco["indirect_jobs"])
+        self.assertGreater(eco["fiscal_contribution_total"], 0)
+        self.assertGreater(eco["gross_import_substitution"], 0)
+        self.assertGreater(eco["net_fx_savings"], 0)
+        self.assertIn("Angola", eco["national_economy_pt"])
+
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+        for style in ("classic", "modern"):
+            pdf_bytes = InternationalReportPdf(
+                bundle, verification_url=verify_url, qr_image_b64=None, template_style=style
+            ).build()
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            self.assertGreaterEqual(len(reader.pages), 12)
+            pdf_text = "\n".join((p.extract_text() or "") for p in reader.pages)
+            for marker in (
+                "INFOGRÁFICO IFC",
+                "AMBIENTE ECONÓMICO",
+                "ECONOMIA INTERNACIONAL",
+                "PRODUTO MUNDIAL",
+                "ECONOMIA NACIONAL",
+                "Valor Acrescentado Bruto (VAB)",
+                "Substituição de Importações",
+                "Poupança Líquida de Divisas (FX)",
+                "Mapa de Localização",
+                "Cronograma Visual",
+                "Arquitectura Técnica",
+                "Painel Visual ESG",
+            ):
+                self.assertIn(marker, pdf_text, f"Marker '{marker}' ausente no tema {style}")
+
 
 if __name__ == "__main__":
     unittest.main()

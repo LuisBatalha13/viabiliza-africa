@@ -88,6 +88,8 @@ class ReportDataAggregator:
                 company_municipality=getattr(project, "company_municipality", None),
                 company_address=getattr(project, "company_address", None),
                 company_activity=getattr(project, "company_activity", None),
+                company_latitude=getattr(project, "company_latitude", None),
+                company_longitude=getattr(project, "company_longitude", None),
                 company_phone=getattr(project, "company_phone", None),
                 company_email=getattr(project, "company_email", None),
                 rep_full_name=getattr(project, "rep_full_name", None),

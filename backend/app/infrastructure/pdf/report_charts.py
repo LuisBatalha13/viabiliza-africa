@@ -357,3 +357,359 @@ def build_monte_carlo_histogram_chart(
     d.add(String(px0, py0 - 11, _fmt_compact(vmin), fontName="Helvetica", fontSize=6.0, fillColor=c["muted"], textAnchor="start"))
     d.add(String(px0 + pw, py0 - 11, _fmt_compact(vmax), fontName="Helvetica", fontSize=6.0, fillColor=c["muted"], textAnchor="end"))
     return d
+
+
+# Coordenadas aproximadas (lon, lat) das capitais provinciais de Angola
+_ANGOLA_PROVINCE_LONLAT: dict[str, tuple[float, float]] = {
+    "cabinda": (12.20, -5.55),
+    "zaire": (14.24, -6.27),
+    "uige": (15.06, -7.61),
+    "bengo": (13.66, -8.58),
+    "luanda": (13.23, -8.84),
+    "cuanza norte": (14.91, -9.30),
+    "kwanza norte": (14.91, -9.30),
+    "cuanza sul": (13.84, -11.21),
+    "kwanza sul": (13.84, -11.21),
+    "malanje": (16.34, -9.54),
+    "malange": (16.34, -9.54),
+    "lunda norte": (20.82, -7.36),
+    "lunda sul": (20.39, -9.66),
+    "benguela": (13.41, -12.58),
+    "huambo": (15.74, -12.78),
+    "bie": (16.95, -12.38),
+    "bié": (16.95, -12.38),
+    "moxico": (19.91, -11.78),
+    "namibe": (12.15, -15.20),
+    "huila": (13.50, -14.92),
+    "huíla": (13.50, -14.92),
+    "cunene": (15.73, -17.07),
+    "cuando cubango": (17.69, -14.66),
+    "kuando kubango": (17.69, -14.66),
+}
+
+# Polígono simplificado real do território de Angola (lon, lat)
+_ANGOLA_MAIN_POLY: list[tuple[float, float]] = [
+    (12.35, -6.05), (14.20, -5.85), (16.60, -5.88), (17.30, -8.05),
+    (20.10, -6.85), (21.85, -7.30), (22.30, -10.90), (24.05, -10.90),
+    (24.05, -13.00), (22.00, -13.10), (22.00, -16.10), (23.40, -17.65),
+    (18.00, -17.40), (14.00, -17.40), (11.75, -17.25), (11.82, -15.10),
+    (12.55, -13.30), (13.40, -12.50), (13.75, -11.10), (13.15, -8.85),
+    (12.30, -6.10),
+]
+_ANGOLA_CABINDA_POLY: list[tuple[float, float]] = [
+    (12.05, -5.05), (12.70, -4.40), (13.02, -5.00), (12.40, -5.75), (12.08, -5.45),
+]
+
+
+def build_value_chain_infographic(
+    *,
+    i0_label: str,
+    rev_y1_label: str,
+    ebitda_total_label: str,
+    vab_total_label: str,
+    dscr_label: str,
+    jobs_total: int,
+    width: float = 345,
+    height: float = 68,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Infográfico IFC horizontal da cadeia de criação de valor do projecto."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(8, height - 12, "INFOGRÁFICO IFC · CADEIA DE CRIAÇÃO DE VALOR DO PROJECTO", fontName="Helvetica-Bold", fontSize=6.8, fillColor=c["primary"]))
+
+    cards = [
+        ("1. INVESTIMENTO I0", i0_label, "CAPEX + NFM0", c["primary"]),
+        ("2. RECEITA ANO 1", rev_y1_label, "Arranque Operacional", c["secondary"]),
+        ("3. EBITDA HORIZ.", ebitda_total_label, "Geração Operacional", c["accent"]),
+        ("4. VAB NACIONAL", vab_total_label, f"{jobs_total} Empregos Totais", c["primary"]),
+        ("5. COBERTURA DSCR", dscr_label, "Bancabilidade IFC", c["accent"]),
+    ]
+    gap = 7.0
+    pad_x = 7.0
+    card_w = (width - 2 * pad_x - 4 * gap) / 5.0
+    card_h = height - 22.0
+    y0 = 5.0
+
+    for idx, (title, val, sub, col) in enumerate(cards):
+        cx = pad_x + idx * (card_w + gap)
+        d.add(Rect(cx, y0, card_w, card_h, fillColor=colors.white, strokeColor=c["grid"], strokeWidth=0.6, rx=3, ry=3))
+        d.add(Rect(cx, y0 + card_h - 3.5, card_w, 3.5, fillColor=col, strokeColor=col, strokeWidth=0))
+        d.add(String(cx + card_w / 2, y0 + card_h - 11.5, title[:18], fontName="Helvetica-Bold", fontSize=5.2, fillColor=c["muted"], textAnchor="middle"))
+        d.add(String(cx + card_w / 2, y0 + card_h - 23.5, str(val)[:14], fontName="Helvetica-Bold", fontSize=7.0, fillColor=c["primary"], textAnchor="middle"))
+        d.add(String(cx + card_w / 2, y0 + 5.0, str(sub)[:20], fontName="Helvetica", fontSize=5.0, fillColor=c["muted"], textAnchor="middle"))
+        if idx < len(cards) - 1:
+            ax = cx + card_w + 1.5
+            ay = y0 + card_h / 2.0
+            d.add(Polygon([ax, ay + 3, ax + 4.2, ay, ax, ay - 3], fillColor=c["accent"], strokeColor=None))
+    return d
+
+
+def build_angola_location_map(
+    *,
+    province: str | None,
+    municipality: str | None,
+    latitude: str | None = None,
+    longitude: str | None = None,
+    distance_km: float = 0.0,
+    infra_pct: float = 100.0,
+    width: float = 250,
+    height: float = 165,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Mapa vectorial de localização do investimento em Angola e corredores logísticos."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, "Mapa de Localização do Investimento (Angola)", fontName="Helvetica-Bold", fontSize=8.2, fillColor=c["primary"]))
+
+    # Caixa de enquadramento cartográfico à esquerda
+    mx0, my0, mw, mh = 10, 12, 130, height - 34
+    d.add(Rect(mx0, my0, mw, mh, fillColor=colors.HexColor("#EFF6FF"), strokeColor=c["grid"], strokeWidth=0.6, rx=3, ry=3))
+
+    lon_min, lon_max = 10.8, 24.6
+    lat_min, lat_max = -18.5, -4.1
+
+    def _xy(lon: float, lat: float) -> tuple[float, float]:
+        x = mx0 + 4 + ((lon - lon_min) / (lon_max - lon_min)) * (mw - 8)
+        y = my0 + 4 + ((lat - lat_min) / (lat_max - lat_min)) * (mh - 8)
+        return x, y
+
+    main_pts: list[float] = []
+    for lo, la in _ANGOLA_MAIN_POLY:
+        x, y = _xy(lo, la)
+        main_pts.extend([x, y])
+    d.add(Polygon(main_pts, fillColor=colors.HexColor("#E2E8F0"), strokeColor=c["primary"], strokeWidth=0.9))
+
+    cab_pts: list[float] = []
+    for lo, la in _ANGOLA_CABINDA_POLY:
+        x, y = _xy(lo, la)
+        cab_pts.extend([x, y])
+    d.add(Polygon(cab_pts, fillColor=colors.HexColor("#E2E8F0"), strokeColor=c["primary"], strokeWidth=0.8))
+
+    # Corredor do Lobito (linha logística tracejada Benguela -> Huambo -> Moxico)
+    for (p1, p2) in [("benguela", "huambo"), ("huambo", "moxico"), ("luanda", "malanje")]:
+        x1, y1 = _xy(*_ANGOLA_PROVINCE_LONLAT[p1])
+        x2, y2 = _xy(*_ANGOLA_PROVINCE_LONLAT[p2])
+        d.add(Line(x1, y1, x2, y2, strokeColor=c["secondary"], strokeWidth=0.9, strokeDashArray=[2, 2]))
+
+    # Ponto exacto do projecto
+    prov_clean = (province or "Luanda").strip().lower()
+    target_lon, target_lat = _ANGOLA_PROVINCE_LONLAT.get(prov_clean, (13.23, -8.84))
+    try:
+        if latitude and longitude:
+            lat_f, lon_f = float(latitude), float(longitude)
+            if -20.0 <= lat_f <= -3.5 and 10.5 <= lon_f <= 25.0:
+                target_lat, target_lon = lat_f, lon_f
+    except (TypeError, ValueError):
+        pass
+
+    px, py = _xy(target_lon, target_lat)
+
+    # Outras cidades de referência (desloca o rótulo se sobrepuser o marcador do projecto)
+    for cname, coords in (("Luanda", (13.23, -8.84)), ("Lobito", (13.55, -12.36)), ("Lubango", (13.50, -14.92))):
+        cx, cy = _xy(*coords)
+        d.add(Circle(cx, cy, 1.8, fillColor=c["muted"], strokeColor=colors.white, strokeWidth=0.4))
+        near_pin = abs(px - cx) < 7.0 and abs(py - cy) < 7.0
+        lbl_x = cx + (9.5 if near_pin else 3.5)
+        d.add(String(lbl_x, cy - 2, cname, fontName="Helvetica", fontSize=5.2, fillColor=c["muted"]))
+
+    d.add(Circle(px, py, 7.5, fillColor=c["accent_soft"], strokeColor=c["accent"], strokeWidth=0.7))
+    d.add(Circle(px, py, 3.6, fillColor=c["danger"], strokeColor=colors.white, strokeWidth=0.8))
+    d.add(String(mx0 + 5, my0 + 5, "OCEANO ATLÂNTICO", fontName="Helvetica", fontSize=4.8, fillColor=colors.HexColor("#3B82F6")))
+
+    # Painel de coordenadas e logística à direita
+    rx = mx0 + mw + 8
+    d.add(String(rx, height - 34, "LOCALIZAÇÃO DO ACTIVO", fontName="Helvetica-Bold", fontSize=6.6, fillColor=c["accent"]))
+    d.add(String(rx, height - 45, f"Província: {(province or 'Luanda')[:16]}", fontName="Helvetica-Bold", fontSize=6.8, fillColor=c["primary"]))
+    d.add(String(rx, height - 55, f"Município: {(municipality or 'Sede')[:16]}", fontName="Helvetica", fontSize=6.4, fillColor=c["muted"]))
+    d.add(String(rx, height - 67, f"Lat/Lon: {target_lat:.2f}, {target_lon:.2f}", fontName="Helvetica", fontSize=6.0, fillColor=c["muted"]))
+    d.add(Line(rx, height - 74, width - 10, height - 74, strokeColor=c["grid"], strokeWidth=0.6))
+    d.add(String(rx, height - 86, "LOGÍSTICA & PRONTIDÃO", fontName="Helvetica-Bold", fontSize=6.6, fillColor=c["accent"]))
+    d.add(String(rx, height - 97, f"Dist. Mercado: {distance_km:.1f} km", fontName="Helvetica", fontSize=6.4, fillColor=c["primary"]))
+    d.add(String(rx, height - 107, f"Infraestrutura: {infra_pct:.0f}%", fontName="Helvetica", fontSize=6.4, fillColor=c["primary"]))
+    d.add(Circle(rx + 3, 28, 2.8, fillColor=c["danger"], strokeColor=colors.white, strokeWidth=0.5))
+    d.add(String(rx + 9, 25.5, "Sítio do Projecto", fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    d.add(Line(rx, 17, rx + 9, 17, strokeColor=c["secondary"], strokeWidth=1.0, strokeDashArray=[2, 2]))
+    d.add(String(rx + 12, 15, "Corredores SADC", fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    return d
+
+
+def build_implementation_gantt_chart(
+    *,
+    horizon_years: int = 5,
+    grace_years: int = 1,
+    width: float = 250,
+    height: float = 165,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Cronograma Visual (Gantt) das fases de implantação e operação do projecto."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, "Cronograma Visual de Implantação (Meses 1–24+)", fontName="Helvetica-Bold", fontSize=8.0, fillColor=c["primary"]))
+
+    # Escala em meses até 24 meses (ou 18 meses se horizonte curto)
+    total_months = 24
+    phases = [
+        ("1. Licenciamento", 0, 4, c["primary"], "M1–M4"),
+        ("2. Obras Civis", 2, 9, c["secondary"], "M3–M9"),
+        ("3. Aquisição CAPEX", 3, 11, c["primary"], "M4–M11"),
+        ("4. Testes & Equipa", 8, 14, c["accent"], "M9–M14"),
+        ("5. Operação Plena", max(11, min(14, 12)), 24, c["accent"], f"M12–A{horizon_years}"),
+    ]
+
+    px0, py0, pw, ph = 86, 22, width - 98, height - 46
+    for m in (0, 6, 12, 18, 24):
+        xm = px0 + (m / total_months) * pw
+        d.add(Line(xm, py0, xm, py0 + ph, strokeColor=c["grid"], strokeWidth=0.5))
+        lbl_m = f"M{m}" if m > 0 else "M1"
+        d.add(String(xm, py0 - 10, lbl_m, fontName="Helvetica", fontSize=6.0, fillColor=c["muted"], textAnchor="middle"))
+
+    row_h = ph / len(phases)
+    bar_h = min(13.0, row_h * 0.56)
+    for idx, (label, m_start, m_end, col, tag) in enumerate(phases):
+        cy = py0 + ph - (idx + 0.5) * row_h
+        d.add(String(px0 - 4, cy - 2.2, label[:22], fontName="Helvetica", fontSize=5.8, fillColor=c["primary"], textAnchor="end"))
+        bx = px0 + (m_start / total_months) * pw
+        bw = max(6.0, ((m_end - m_start) / total_months) * pw)
+        d.add(Rect(bx, cy - bar_h / 2.0, bw, bar_h, fillColor=col, strokeColor=colors.white, strokeWidth=0.5, rx=2, ry=2))
+        if bw > 22:
+            d.add(String(bx + bw / 2.0, cy - 2.2, tag, fontName="Helvetica-Bold", fontSize=5.4, fillColor=colors.white, textAnchor="middle"))
+
+    grace_note = f"Carência: {grace_years} ano(s) · Maturidade: {horizon_years} anos"
+    d.add(String(10, 6, grace_note, fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    return d
+
+
+def build_sector_technical_diagram(
+    *,
+    sector_label: str,
+    sector_code: str,
+    capacity_pct: float = 80.0,
+    workers_count: int = 12,
+    width: float = 510,
+    height: float = 86,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Ilustração técnica esquemática (engenharia de processo) adaptada ao sector."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 14, f"Arquitectura Técnica & Fluxo Operacional — {sector_label}", fontName="Helvetica-Bold", fontSize=8.0, fillColor=c["primary"]))
+
+    sc = (sector_code or "").lower()
+    if sc in ("agriculture", "agroindustry", "livestock", "fisheries"):
+        stages = [
+            ("1. INSUMOS & ORIGEM", "Matéria-Prima / Sementes", "Aprovisionamento Sustentável"),
+            ("2. UNIDADE PRODUTIVA", f"Equipamentos · {capacity_pct:.0f}% Cap.", f"Equipa: {workers_count} colaboradores"),
+            ("3. CONTROLO & FRIO", "Normas AGT / Qualidade IFC", "Rastreabilidade & Embalagem"),
+            ("4. MERCADO & SUBSTITUIÇÃO", "Escoamento Nacional / SADC", "Redução de Importações"),
+        ]
+    elif sc == "energy":
+        stages = [
+            ("1. CAPTAÇÃO / RECURSO", "Irradiação Solar / Rede Base", "Estudo Técnico de Recurso"),
+            ("2. CONVERSÃO & INVERSORES", f"Capacidade {capacity_pct:.0f}%", f"O&M: {workers_count} técnicos"),
+            ("3. ARMAZENAMENTO / BESS", "Estabilização de Carga", "Redução Diesel / CO2"),
+            ("4. FORNECIMENTO PPA", "Clientes Industriais / Rede", "Receita Previsível USD/AOA"),
+        ]
+    else:
+        stages = [
+            ("1. FORNECIMENTO & CAPEX", "Activos Novos / Facturas Pró-Forma", "Conteúdo Local + Importado"),
+            ("2. OPERAÇÃO CORE", f"Utilização {capacity_pct:.0f}%", f"Efectivo: {workers_count} prof. (INSS)"),
+            ("3. QUALIDADE & ESG", "Auditoria & Segurança HSE", "Normas IFC / BNA 10/2020"),
+            ("4. ENTREGA & RECEITA", "Contratos B2B / B2C Angola", "Substituição de Importações"),
+        ]
+
+    gap = 12.0
+    pad_x = 10.0
+    bw = (width - 2 * pad_x - 3 * gap) / 4.0
+    bh = height - 26.0
+    y0 = 6.0
+    for idx, (s_title, s_mid, s_bot) in enumerate(stages):
+        bx = pad_x + idx * (bw + gap)
+        col = c["primary"] if idx % 2 == 0 else c["accent"]
+        d.add(Rect(bx, y0, bw, bh, fillColor=colors.white, strokeColor=c["grid"], strokeWidth=0.6, rx=3, ry=3))
+        d.add(Rect(bx, y0 + bh - 14, bw, 14, fillColor=col, strokeColor=col, strokeWidth=0))
+        d.add(String(bx + bw / 2, y0 + bh - 10, s_title, fontName="Helvetica-Bold", fontSize=5.8, fillColor=colors.white, textAnchor="middle"))
+        d.add(String(bx + bw / 2, y0 + 25, s_mid[:28], fontName="Helvetica-Bold", fontSize=6.4, fillColor=c["primary"], textAnchor="middle"))
+        d.add(String(bx + bw / 2, y0 + 11, s_bot[:30], fontName="Helvetica", fontSize=5.6, fillColor=c["muted"], textAnchor="middle"))
+        if idx < 3:
+            ax = bx + bw + 2.5
+            ay = y0 + bh / 2.0
+            d.add(Polygon([ax, ay + 4, ax + 6.5, ay, ax, ay - 4], fillColor=c["secondary"], strokeColor=None))
+    return d
+
+
+def build_economic_impact_chart(
+    *,
+    vab_total: float,
+    payroll_total: float,
+    fiscal_total: float,
+    net_fx_savings: float,
+    currency: str = "AOA",
+    width: float = 250,
+    height: float = 155,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico comparativo do Impacto Económico: VAB, Massa Salarial, Impostos e Divisas."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Impacto Macroeconómico Acumulado ({currency})", fontName="Helvetica-Bold", fontSize=8.0, fillColor=c["primary"]))
+
+    items = [
+        ("VAB Gerado", max(0.0, vab_total), c["primary"]),
+        ("Poupança Divisas", max(0.0, net_fx_savings), c["accent"]),
+        ("Massa Salarial", max(0.0, payroll_total), c["secondary"]),
+        ("Contrib. Fiscal", max(0.0, fiscal_total), c["muted"]),
+    ]
+    vmax = max([v for _, v, _ in items] + [1.0])
+    px0, py0, pw, ph = 72, 16, width - 115, height - 38
+    row_h = ph / len(items)
+    bh = min(14.0, row_h * 0.58)
+    for idx, (lbl, val, col) in enumerate(items):
+        cy = py0 + ph - (idx + 0.5) * row_h
+        d.add(String(px0 - 4, cy - 2.2, lbl, fontName="Helvetica", fontSize=6.2, fillColor=c["primary"], textAnchor="end"))
+        w = max(2.0, (val / vmax) * pw)
+        d.add(Rect(px0, cy - bh / 2.0, w, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=2, ry=2))
+        d.add(String(px0 + w + 4, cy - 2.2, _fmt_compact(val), fontName="Helvetica-Bold", fontSize=6.2, fillColor=c["primary"]))
+    return d
+
+
+def build_esg_bankability_bars_chart(
+    *,
+    pillars: dict[str, float],
+    overall_score: float,
+    width: float = 510,
+    height: float = 112,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Painel visual em barras dos pilares ESG e Prontidão Bancável (0–100%)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Painel Visual ESG & Prontidão Bancável (A–F) — Índice Global: {overall_score:.1f}%", fontName="Helvetica-Bold", fontSize=8.0, fillColor=c["primary"]))
+
+    bars = [
+        ("A. Viab. Comercial", float(pillars.get("commercial", 0.0))),
+        ("B. Viab. Técnica", float(pillars.get("technical", 0.0))),
+        ("C. Operacional", float(pillars.get("operational", 0.0))),
+        ("D. Financeira / DSCR", float(pillars.get("financial", 0.0))),
+        ("E. Governação (G)", float(pillars.get("governance", 0.0))),
+        ("F. Ambiental & Social (E+S)", float(pillars.get("esg", 0.0))),
+    ]
+    px0, py0, pw, ph = 115, 10, width - 165, height - 30
+    row_h = ph / len(bars)
+    bh = min(9.5, row_h * 0.6)
+    for idx, (lbl, val) in enumerate(bars):
+        cy = py0 + ph - (idx + 0.5) * row_h
+        pct = max(0.0, min(100.0, val))
+        col = c["accent"] if pct >= 80.0 else (c["secondary"] if pct >= 60.0 else c["danger"])
+        d.add(String(px0 - 5, cy - 2.2, lbl, fontName="Helvetica", fontSize=6.3, fillColor=c["primary"], textAnchor="end"))
+        d.add(Rect(px0, cy - bh / 2.0, pw, bh, fillColor=colors.white, strokeColor=c["grid"], strokeWidth=0.5, rx=2, ry=2))
+        if pct > 0:
+            d.add(Rect(px0, cy - bh / 2.0, (pct / 100.0) * pw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=2, ry=2))
+        d.add(String(px0 + pw + 6, cy - 2.2, f"{pct:.0f}%", fontName="Helvetica-Bold", fontSize=6.5, fillColor=c["primary"]))
+    return d

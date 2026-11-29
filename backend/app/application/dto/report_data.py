@@ -22,6 +22,8 @@ class ReportProjectData:
     company_municipality: str | None = None
     company_address: str | None = None
     company_activity: str | None = None
+    company_latitude: str | None = None
+    company_longitude: str | None = None
     company_phone: str | None = None
     company_email: str | None = None
     rep_full_name: str | None = None
