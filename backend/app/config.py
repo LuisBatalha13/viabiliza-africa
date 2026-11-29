@@ -22,7 +22,7 @@ def resolve_frontend_base_url() -> str:
     raw = (os.getenv("FRONTEND_BASE_URL") or "auto").strip()
     if not raw or raw.lower() == "auto":
         if os.getenv("VERCEL"):
-            return "https://viabiliza-africa.vercel.app"
+            return "https://app.viabiliza-africa.com"
         return f"http://{detect_lan_ip()}:3000"
     return raw.rstrip("/")
 
@@ -194,10 +194,11 @@ class Config:
         frontend = self.FRONTEND_BASE_URL.rstrip("/")
         if frontend and frontend not in parsed:
             parsed.append(frontend)
-        # Garante localhost mesmo quando FRONTEND_BASE_URL é o IP LAN
-        for extra in ("http://localhost:3000", "http://127.0.0.1:3000"):
-            if extra not in parsed:
-                parsed.append(extra)
+        # Garante localhost apenas fora de produção (evita CORS permissivo em produção)
+        if self.FLASK_ENV.lower() != "production":
+            for extra in ("http://localhost:3000", "http://127.0.0.1:3000"):
+                if extra not in parsed:
+                    parsed.append(extra)
         object.__setattr__(self, "CORS_ORIGINS", parsed)
 
     def validate(self) -> None:

@@ -365,9 +365,9 @@ function getPeakHour(items: { created_at: string }[]): number | null {
 export function exportAuditCsv(
   items: AuditTrailEntry[],
   resolveActor: (id?: string | null) => string,
-  locale: string,
+  _locale?: string,
 ): void {
-  const en = locale === "en";
+  void _locale;
   const header = ["id", "created_at", "action", "entity_type", "entity_id", "actor", "project_id"].join(",");
   const rows = items.map((e) =>
     [

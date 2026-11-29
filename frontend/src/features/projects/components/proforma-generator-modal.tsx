@@ -108,7 +108,7 @@ export function ProformaGeneratorModal({
   const [clientNif] = useState(defaultNif || "");
   const [supplierName, setSupplierName] = useState("AngoEquip Máquinas & Equipamentos Industriais, Lda");
   const [supplierNif] = useState("5418002931");
-  const [isTaxExempt, setIsTaxExempt] = useState(true);
+  const isTaxExempt = true;
 
   const [loading, setLoading] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);

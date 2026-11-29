@@ -42,44 +42,6 @@ import type {
 import type { CompanyNifLookup, Project } from "@/lib/types/project";
 import type { MySubscriptionResponse } from "@/lib/types/subscription";
 
-const SOURCE_CHANNEL_LABEL: Record<string, string> = {
-  manual: "Manual",
-  excel: "Excel",
-  scraping: "Scraping",
-};
-
-const MARKETPLACE_LABEL: Record<string, string> = {
-  jumia: "Jumia Angola",
-  jiji: "Jiji Angola",
-  kikolo: "Kikolo Online",
-  socia: "Socia.ao",
-  praca_digital: "Praça Digital",
-  facebook_marketplace: "Facebook Marketplace",
-  referencia_sectorial: "Referência setorial",
-};
-
-function formatCostItemSource(item: CostItem): string {
-  if (item.source_label?.trim()) return item.source_label;
-
-  const meta = (item.metadata ?? {}) as Record<string, unknown>;
-  if (typeof meta.source_display === "string" && meta.source_display.trim()) {
-    return meta.source_display.trim();
-  }
-
-  const priceSource = meta.price_source ?? meta.scraping_source;
-  if (typeof priceSource === "string" && priceSource.trim()) {
-    const code = priceSource.trim();
-    return MARKETPLACE_LABEL[code] ?? code.replace(/_/g, " ");
-  }
-
-  // Auto-ingestão / scraping: preferir nome do fornecedor ao canal genérico
-  if (item.supplier_name?.trim() && (meta.auto_ingestion || item.source === "scraping")) {
-    return item.supplier_name.trim();
-  }
-
-  return SOURCE_CHANNEL_LABEL[item.source] ?? item.source;
-}
-
 function formatMoney(
   amount: string | number | undefined,
   currency = "AOA",

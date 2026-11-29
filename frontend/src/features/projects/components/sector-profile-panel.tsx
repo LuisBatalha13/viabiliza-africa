@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Layers, Leaf, Sparkles } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { projectsApi } from "@/lib/api/projects-api";

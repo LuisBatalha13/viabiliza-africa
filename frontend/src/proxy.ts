@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedPaths = ["/dashboard", "/admin", "/projects", "/conta", "/financiador"];
+const protectedPaths = ["/dashboard", "/admin", "/projects", "/conta", "/financiador", "/escritorio"];
 
 interface AccessTokenClaims {
   sub?: string;
@@ -126,5 +126,7 @@ export const config = {
     "/conta/:path*",
     "/financiador",
     "/financiador/:path*",
+    "/escritorio",
+    "/escritorio/:path*",
   ],
 };

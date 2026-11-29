@@ -33,7 +33,7 @@ def _resolve_frontend_base(config: Config | None) -> str:
         base = getattr(config, "FRONTEND_BASE_URL", None)
         if isinstance(base, str) and base.strip():
             return base.strip().rstrip("/")
-    return "https://viabiliza-africa-rose.vercel.app"
+    return "https://app.viabiliza-africa.com"
 
 
 def _read_or_regenerate_pdf(

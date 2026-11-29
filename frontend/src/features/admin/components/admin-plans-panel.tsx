@@ -34,7 +34,7 @@ function planTier(plan: AdminPlan): string {
 }
 
 export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Props) {
-  const { locale, formatMoney } = useI18n();
+  const { locale } = useI18n();
   const en = locale === "en";
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AdminPlan | null>(null);

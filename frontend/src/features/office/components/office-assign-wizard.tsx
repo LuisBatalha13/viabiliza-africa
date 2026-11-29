@@ -72,8 +72,10 @@ export function OfficeAssignWizard({
   const [perProject, setPerProject] = useState(false);
   const [perProjectCaps, setPerProjectCaps] = useState<Record<string, Record<string, boolean>>>({});
 
+  const memberId = member?.id;
+
   useEffect(() => {
-    if (!open || !member) return;
+    if (!open || !memberId) return;
     setStep(1);
     const ids = initialProjectIds?.length ? [...initialProjectIds] : [];
     setSelectedIds(ids);
@@ -84,7 +86,7 @@ export function OfficeAssignWizard({
 
     if (ids.length === 0) return;
 
-    void officeApi.memberAccess(member.id).then((access) => {
+    void officeApi.memberAccess(memberId).then((access) => {
       if (!access.items.length) return;
       const capMap: Record<string, Record<string, boolean>> = {};
       for (const item of access.items) {
@@ -100,7 +102,7 @@ export function OfficeAssignWizard({
         setCapabilities({ ...access.items[0].effective_capabilities });
       }
     });
-  }, [open, member?.id, initialProjectIds]);
+  }, [open, memberId, initialProjectIds]);
 
   const selectedProjects = useMemo(
     () => projects.filter((p) => selectedIds.includes(p.id)),

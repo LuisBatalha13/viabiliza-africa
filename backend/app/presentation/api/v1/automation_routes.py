@@ -73,9 +73,10 @@ def download_company_proforma_pdf():
     html = body.get("html")
     container: Container = automation_bp.container  # type: ignore[attr-defined]
 
+    proforma_data = None
     if not html:
         # Se não enviou HTML, gera directamente a partir dos parâmetros
-        proforma = container.generate_proforma_invoice_use_case.execute(
+        proforma_data = container.generate_proforma_invoice_use_case.execute(
             sector=body.get("sector") or "agricultura",
             target_budget=body.get("target_budget"),
             client_name=body.get("client_name"),
@@ -86,14 +87,16 @@ def download_company_proforma_pdf():
             custom_items=body.get("custom_items"),
             tax_exempt=body.get("tax_exempt", True),
         )
-        html = proforma["html"]
-        filename = f"Factura_ProForma_{proforma['invoice_number'].replace('/', '_')}.pdf"
+        html = proforma_data["html"]
+        filename = f"Factura_ProForma_{proforma_data['invoice_number'].replace('/', '_')}.pdf"
     else:
         num = body.get("invoice_number", "FP-2026")
         filename = f"Factura_ProForma_{str(num).replace('/', '_')}.pdf"
 
     try:
-        pdf_bytes = container.generate_proforma_invoice_use_case.render_pdf(html)
+        pdf_bytes = container.generate_proforma_invoice_use_case.render_pdf(
+            html, proforma_data=proforma_data
+        )
     except Exception as exc:
         return jsonify({"error": {"code": "pdf_render_error", "message": str(exc)}}), 500
 

@@ -277,3 +277,53 @@ class TestApiSecurityAndRoutes(unittest.TestCase):
                     terms_accepted=True,
                 )
             )
+
+    def test_production_cors_excludes_localhost_and_uses_official_domain(self):
+        import os
+
+        with patch.dict(
+            os.environ,
+            {
+                "FLASK_ENV": "production",
+                "CORS_ORIGINS": "https://app.viabiliza-africa.com",
+                "FRONTEND_BASE_URL": "auto",
+                "VERCEL": "1",
+            },
+            clear=False,
+        ):
+            cfg = Config(
+                SECRET_KEY="a" * 64,
+                JWT_SECRET_KEY="b" * 64,
+                FLASK_ENV="production",
+                DEBUG=False,
+                SUPABASE_URL="https://example.supabase.co",
+                SUPABASE_SERVICE_ROLE_KEY="key",
+            )
+        self.assertEqual(cfg.FRONTEND_BASE_URL, "https://app.viabiliza-africa.com")
+        self.assertNotIn("http://localhost:3000", cfg.CORS_ORIGINS)
+        self.assertNotIn("http://127.0.0.1:3000", cfg.CORS_ORIGINS)
+        self.assertIn("https://app.viabiliza-africa.com", cfg.CORS_ORIGINS)
+
+    def test_proforma_reportlab_fallback_renders_structured_pdf(self):
+        import io
+        from pypdf import PdfReader
+        from app.application.services.proforma_generator_service import ProformaGeneratorService
+        from app.application.use_cases.projects.generate_proforma_invoice import GenerateProformaInvoiceUseCase
+
+        uc = GenerateProformaInvoiceUseCase(ProformaGeneratorService())
+        proforma = uc.execute(
+            sector="agricultura",
+            target_budget=50_000_000,
+            client_name="Agro Teste Lda",
+            client_tax_id="5400112233",
+        )
+        with patch("app.application.use_cases.projects.generate_proforma_invoice.html_to_pdf", side_effect=RuntimeError("no chrome")):
+            pdf_struct = uc.render_pdf(proforma["html"], proforma_data=proforma)
+            pdf_html_only = uc.render_pdf(proforma["html"])
+
+        for pdf_bytes in (pdf_struct, pdf_html_only):
+            self.assertTrue(pdf_bytes.startswith(b"%PDF-"))
+            text = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+            self.assertIn("FACTURA", text.upper())
+            self.assertIn("Agro Teste Lda", text)
+            self.assertIn("TOTAL GERAL", text.upper())

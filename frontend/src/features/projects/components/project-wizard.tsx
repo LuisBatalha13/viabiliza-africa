@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useForm, type Resolver, type FieldErrors } from "react-hook-form";
+import { useForm, useWatch, type Resolver, type FieldErrors } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
@@ -282,9 +282,13 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
     mode: "onTouched",
   });
 
-  const province = form.watch("company_province");
-  const selectedBankCode = form.watch("bank_code") || "";
-  const bankBranchRaw = form.watch("bank_branch") || "";
+  const w = useWatch({ control: form.control });
+  const province = w.company_province;
+  const selectedBankCode = w.bank_code || "";
+  const bankBranchRaw = w.bank_branch || "";
+  const watchedHorizonYears = w.project_horizon_years;
+  const watchedDiscountRate = w.discount_rate;
+  const watchedSector = w.sector;
   const branchesRequestRef = useRef(0);
 
   useEffect(() => {
@@ -666,12 +670,10 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
   }
 
   const lastStepIndex = WIZARD_STEPS.length - 1;
-  const stepRef = useRef(step);
-  stepRef.current = step;
 
   const onValidSubmit = async (values: WizardValues) => {
     // Só cria/actualiza no passo final (Dados bancários), nunca ao avançar
-    if (stepRef.current !== lastStepIndex) {
+    if (step !== lastStepIndex) {
       return;
     }
 
@@ -766,24 +768,25 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
 
     // Identificar em qual passo o campo pertence e navegar até lá
     const targetStep = STEP_FIELDS.findIndex((fields) => fields.includes(firstKey));
-    if (targetStep !== -1 && targetStep !== stepRef.current) {
+    if (targetStep !== -1 && targetStep !== step) {
       setStep(targetStep);
       toast.info(`A redirecionar para o Passo ${targetStep + 1} para correcção.`);
     }
   };
 
-  const submitProject = form.handleSubmit(onValidSubmit, onInvalidSubmit);
-
+  function submitProject() {
+    void form.handleSubmit(onValidSubmit, onInvalidSubmit)();
+  }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (stepRef.current !== lastStepIndex) return;
-    void submitProject();
+    if (step !== lastStepIndex) return;
+    submitProject();
   }
 
   function handleFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
     if (event.key !== "Enter") return;
-    if (stepRef.current === lastStepIndex) return;
+    if (step === lastStepIndex) return;
     const target = event.target as HTMLElement;
     if (target.tagName === "TEXTAREA") return;
     // Impede Enter de submeter o formulário nos passos intermédios
@@ -849,7 +852,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                     label="Número do BI *"
                     placeholder="Ex: 006151112LA041"
                     maxLength={14}
-                    value={form.watch("rep_id_number")}
+                    value={w.rep_id_number || ""}
                     onChange={(e) => {
                       form.setValue("rep_id_number", formatBiInput(e.target.value), {
                         shouldValidate: true,
@@ -881,7 +884,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                 </div>
                 <PhoneInput
                   label="Contacto telefónico *"
-                  value={form.watch("rep_phone")}
+                  value={w.rep_phone || ""}
                   onValueChange={(raw) => {
                     form.setValue("rep_phone", raw, { shouldValidate: true });
                     setPhoneOperator(null);
@@ -1127,15 +1130,19 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                     <Input
                       label="NIF da empresa"
                       placeholder="Ex: 5000450030"
-                      {...form.register("company_tax_id", {
-                        onChange: (e) => {
-                          const val = (e.target.value ?? "").replace(/\s+/g, "");
-                          if (val.length === 10 && val !== lastSearchedNif.current) {
-                            lastSearchedNif.current = val;
-                            void handleLookupNif(val);
-                          }
-                        },
-                      })}
+                      value={w.company_tax_id || ""}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        form.setValue("company_tax_id", raw, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                        const val = raw.replace(/\s+/g, "");
+                        if (val.length === 10 && val !== lastSearchedNif.current) {
+                          lastSearchedNif.current = val;
+                          void handleLookupNif(val);
+                        }
+                      }}
                       onBlur={(e) => {
                         const val = (e.target.value ?? "").replace(/\s+/g, "");
                         if (val.length >= 8 && val !== lastSearchedNif.current) {
@@ -1209,17 +1216,17 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                     error={form.formState.errors.company_name?.message}
                   />
                 </div>
-                {form.watch("company_activity") ? (
+                {w.company_activity ? (
                   <div className="md:col-span-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
                     <span className="font-medium text-zinc-700">Actividade (AGT): </span>
-                    {form.watch("company_activity")}
+                    {w.company_activity}
                   </div>
                 ) : null}
                 <SearchableSelect
                   label="Província *"
                   placeholder="Seleccionar província..."
                   searchPlaceholder="Pesquisar província..."
-                  value={form.watch("company_province")}
+                  value={w.company_province || ""}
                   onChange={(value) => {
                     form.setValue("company_province", value, { shouldValidate: true });
                     form.setValue("company_municipality", "");
@@ -1240,7 +1247,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                         : "Seleccione primeiro a província"
                   }
                   searchPlaceholder="Pesquisar município..."
-                  value={form.watch("company_municipality")}
+                  value={w.company_municipality || ""}
                   onChange={(value) => {
                     form.setValue("company_municipality", value, { shouldValidate: true });
                     form.setValue("geocode_verified", false);
@@ -1264,12 +1271,12 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                     variant="outline"
                     loading={geocoding}
                     onClick={() => void handleGeocode()}
-                    disabled={!province || !form.watch("company_municipality")}
+                    disabled={!province || !w.company_municipality}
                   >
                     <MapPin className="h-4 w-4" />
                     Validar localização
                   </Button>
-                  {form.watch("geocode_verified") ? (
+                  {w.geocode_verified ? (
                     <Badge className="gap-1 bg-emerald-100 text-emerald-800">
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Geocodificação confirmada
@@ -1281,7 +1288,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                 ) : null}
                 <PhoneInput
                   label="Telefone da empresa"
-                  value={form.watch("company_phone") || ""}
+                  value={w.company_phone || ""}
                   onValueChange={(raw) =>
                     form.setValue("company_phone", raw, { shouldValidate: true })
                   }
@@ -1327,7 +1334,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                   label="Sector *"
                   placeholder="Seleccionar sector..."
                   searchPlaceholder="Pesquisar sector..."
-                  value={form.watch("sector")}
+                  value={w.sector || ""}
                   onChange={(value) => {
                     form.setValue("sector", value, { shouldValidate: true });
                     const bank = form.getValues("bank_code");
@@ -1338,14 +1345,14 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                 />
                 <SearchableSelect
                   label="País *"
-                  value={form.watch("country")}
+                  value={w.country || ""}
                   onChange={(value) => form.setValue("country", value, { shouldValidate: true })}
                   options={toSelectOptions(metadata.countries)}
                   error={form.formState.errors.country?.message}
                 />
                 <SearchableSelect
                   label="Moeda *"
-                  value={form.watch("currency")}
+                  value={w.currency || ""}
                   onChange={(value) => form.setValue("currency", value, { shouldValidate: true })}
                   options={toSelectOptions(metadata.currencies)}
                   error={form.formState.errors.currency?.message}
@@ -1353,7 +1360,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                 <MoneyInput
                   label="Investimento total *"
                   placeholder="Ex: 1.500.000"
-                  value={form.watch("investment_amount")}
+                  value={w.investment_amount || ""}
                   onValueChange={(raw) =>
                     form.setValue("investment_amount", raw, { shouldValidate: true, shouldDirty: true })
                   }
@@ -1369,7 +1376,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] text-zinc-500">Padrão Angola/SADC:</span>
                     {(metadata.standard_horizons ?? [5, 10, 15]).map((yr) => {
-                      const active = Number(form.watch("project_horizon_years")) === yr;
+                      const active = Number(watchedHorizonYears) === yr;
                       return (
                         <button
                           key={yr}
@@ -1454,7 +1461,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                   label="Tipo de financiamento"
                   placeholder="Seleccionar tipo..."
                   searchPlaceholder="Pesquisar..."
-                  value={form.watch("financing_type") || ""}
+                  value={w.financing_type || ""}
                   onChange={(value) => form.setValue("financing_type", value)}
                   options={toSelectOptions(metadata.financing_types ?? [])}
                 />
@@ -1469,7 +1476,7 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="text-[11px] text-zinc-500">WACC Privado (12%–18%):</span>
                     {[12, 14, 16, 18].map((rate) => {
-                      const active = Number(form.watch("discount_rate")) === rate;
+                      const active = Number(watchedDiscountRate) === rate;
                       return (
                         <button
                           key={rate}
@@ -1499,8 +1506,8 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                   max={360}
                   placeholder="Opcional (1–360)"
                   value={
-                    Number.isFinite(form.watch("loan_term_months"))
-                      ? String(form.watch("loan_term_months"))
+                    Number.isFinite(w.loan_term_months)
+                      ? String(w.loan_term_months)
                       : ""
                   }
                   onChange={(event) => {
@@ -1560,16 +1567,16 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
                     <p className="font-semibold">Resumo antes de criar</p>
                     <ul className="mt-2 space-y-1 text-emerald-800/90">
                       <li>
-                        <strong>Empresa:</strong> {form.watch("company_name") || "—"}
+                        <strong>Empresa:</strong> {w.company_name || "—"}
                       </li>
                       <li>
-                        <strong>Projecto:</strong> {form.watch("name") || "—"} ·{" "}
-                        {metadata.sectors.find((s) => s.value === form.watch("sector"))?.label ??
+                        <strong>Projecto:</strong> {w.name || "—"} ·{" "}
+                        {metadata.sectors.find((s) => s.value === watchedSector)?.label ??
                           "—"}
                       </li>
                       <li>
-                        <strong>Investimento:</strong> {form.watch("investment_amount") || "—"}{" "}
-                        {form.watch("currency")}
+                        <strong>Investimento:</strong> {w.investment_amount || "—"}{" "}
+                        {w.currency}
                       </li>
                     </ul>
                   </div>

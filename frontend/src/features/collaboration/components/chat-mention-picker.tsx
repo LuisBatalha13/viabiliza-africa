@@ -1,6 +1,6 @@
 "use client";
 
-import { AtSign, Crown, User, Users } from "lucide-react";
+import { Crown, User, Users } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import type { ProjectChatMember } from "@/lib/chat/project-members";

@@ -2,12 +2,14 @@ import type { NextConfig } from "next";
 
 const backendUrl =
   process.env.BACKEND_URL ||
-  "https://viabiliza-africa-backend-puce.vercel.app";
+  "https://api.viabiliza-africa.com";
 
 const nextConfig: NextConfig = {
   // Permite aceder ao Next em desenvolvimento via IP da rede (telemóvel / QR / Túnel)
   devIndicators: false,
   allowedDevOrigins: [
+    "app.viabiliza-africa.com",
+    "api.viabiliza-africa.com",
     "viabiliza-africa-backend-puce.vercel.app",
     "viabiliza-africa-rose.vercel.app",
     "viabiliza-africa-backend.vercel.app",

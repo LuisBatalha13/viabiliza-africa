@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -40,6 +40,7 @@ export function RegisterBankUserModal({
     resolver: zodResolver(schema),
     defaultValues: { email: "", password: "", full_name: "", bank_code: "bfa" },
   });
+  const selectedBankCode = useWatch({ control: form.control, name: "bank_code" });
 
   const onSubmit = form.handleSubmit(async (values) => {
     setSubmitting(true);
@@ -67,7 +68,7 @@ export function RegisterBankUserModal({
       <form onSubmit={onSubmit} className="space-y-4">
         <BankInstitutionSelect
           label={t("adminBank.institution")}
-          value={form.watch("bank_code")}
+          value={selectedBankCode}
           onChange={(code) => form.setValue("bank_code", code as FormValues["bank_code"], { shouldValidate: true })}
         />
         <Input

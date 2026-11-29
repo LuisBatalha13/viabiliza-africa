@@ -21,10 +21,12 @@ export function useApprovalStatusPoll(
   const router = useRouter();
   const handled = useRef(false);
   const redirectOnApprove = options?.redirectOnApprove !== false;
+  const enabled = options?.enabled;
+  const onApproved = options?.onApproved;
 
   useEffect(() => {
     const normalized = email?.trim().toLowerCase();
-    if (!normalized || options?.enabled === false) return;
+    if (!normalized || enabled === false) return;
 
     let cancelled = false;
 
@@ -34,7 +36,7 @@ export function useApprovalStatusPoll(
         const status = await authApi.registrationStatus(normalized);
         if (status.can_sign_in && status.status === "active") {
           handled.current = true;
-          options?.onApproved?.();
+          onApproved?.();
           toast.success(t("auth.pendingApprovedLive"));
           if (redirectOnApprove) {
             router.replace(
@@ -53,5 +55,5 @@ export function useApprovalStatusPoll(
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [email, options?.enabled, options?.onApproved, redirectOnApprove, router, t]);
+  }, [email, enabled, onApproved, redirectOnApprove, router, t]);
 }

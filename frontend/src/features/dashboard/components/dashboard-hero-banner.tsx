@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { ArrowUpRight, Plus, Sparkles } from "lucide-react";
 
 import { DashboardActionButton } from "@/features/dashboard/components/dashboard-action-button";

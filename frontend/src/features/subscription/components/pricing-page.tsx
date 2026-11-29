@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
   Check,
-  Loader2,
   Mail,
   Megaphone,
   Shield,
