@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-const protectedPaths = ["/dashboard", "/admin", "/projects", "/conta", "/financiador", "/escritorio"];
+const protectedPaths = ["/dashboard", "/admin", "/projects", "/conta", "/financiador", "/escritorio", "/importacoes"];
 
 interface AccessTokenClaims {
   sub?: string;
@@ -92,6 +92,7 @@ export async function proxy(request: NextRequest) {
   if (role === "bank" && isAuthenticated) {
     const allowed =
       pathname.startsWith("/financiador") ||
+      pathname.startsWith("/importacoes") ||
       pathname === "/login" ||
       pathname.startsWith("/login");
     if (!allowed) {
@@ -128,5 +129,7 @@ export const config = {
     "/financiador/:path*",
     "/escritorio",
     "/escritorio/:path*",
+    "/importacoes",
+    "/importacoes/:path*",
   ],
 };
