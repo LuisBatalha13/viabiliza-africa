@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
 from reportlab.graphics.shapes import Circle, Drawing, Line, Polygon, Rect, String, Wedge
@@ -717,4 +718,288 @@ def build_esg_bankability_bars_chart(
         if pct > 0:
             d.add(Rect(px0, cy - bh / 2.0, (pct / 100.0) * pw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=2, ry=2))
         d.add(String(px0 + pw + 6, cy - 2.2, f"{pct:.0f}%", fontName="Helvetica-Bold", fontSize=6.5, fillColor=c["primary"]))
+    return d
+
+
+def build_bankability_radar_chart(
+    *,
+    pillars: dict[str, float],
+    overall_score: float,
+    width: float = 250,
+    height: float = 170,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico Radar Minimalista (6 Pilares A–F vs Meta Bancável 75%)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Radar Bancável IFC (A–F) · Índice {overall_score:.1f}%", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    axes = [
+        ("Comercial", float(pillars.get("commercial", 0.0))),
+        ("Técnica", float(pillars.get("technical", 0.0))),
+        ("Operacional", float(pillars.get("operational", 0.0))),
+        ("Financeira", float(pillars.get("financial", 0.0))),
+        ("Governação", float(pillars.get("governance", 0.0))),
+        ("ESG (E+S)", float(pillars.get("esg", 0.0))),
+    ]
+    cx, cy = width * 0.50, height * 0.44
+    r_max = min(width, height) * 0.30
+    n = len(axes)
+
+    # Anéis concêntricos minimalistas (33%, 66%, 100%)
+    for frac in (0.33, 0.66, 1.0):
+        pts: list[float] = []
+        for i in range(n):
+            ang = math.pi / 2.0 - (2.0 * math.pi * i) / n
+            pts.extend([cx + r_max * frac * math.cos(ang), cy + r_max * frac * math.sin(ang)])
+        d.add(Polygon(pts, fillColor=None, strokeColor=c["grid"], strokeWidth=0.55))
+
+    # Meta bancável 75% (tracejada)
+    meta_pts: list[float] = []
+    for i in range(n):
+        ang = math.pi / 2.0 - (2.0 * math.pi * i) / n
+        meta_pts.extend([cx + r_max * 0.75 * math.cos(ang), cy + r_max * 0.75 * math.sin(ang)])
+    d.add(Polygon(meta_pts, fillColor=None, strokeColor=c["secondary"], strokeWidth=0.75, strokeDashArray=[2, 2]))
+
+    # Eixos e rótulos
+    val_pts: list[float] = []
+    for i, (lbl, val) in enumerate(axes):
+        ang = math.pi / 2.0 - (2.0 * math.pi * i) / n
+        ax_x = cx + r_max * math.cos(ang)
+        ax_y = cy + r_max * math.sin(ang)
+        d.add(Line(cx, cy, ax_x, ax_y, strokeColor=c["grid"], strokeWidth=0.5))
+
+        lx = cx + (r_max + 18) * math.cos(ang)
+        ly = cy + (r_max + 12) * math.sin(ang)
+        anchor = "middle"
+        if math.cos(ang) > 0.3:
+            anchor = "start"
+            lx = cx + (r_max + 6) * math.cos(ang)
+        elif math.cos(ang) < -0.3:
+            anchor = "end"
+            lx = cx + (r_max + 6) * math.cos(ang)
+        pct = max(0.0, min(100.0, val))
+        d.add(String(lx, ly, f"{lbl} ({pct:.0f}%)", fontName="Helvetica", fontSize=5.8, fillColor=c["primary"], textAnchor=anchor))
+        val_pts.extend([cx + r_max * (pct / 100.0) * math.cos(ang), cy + r_max * (pct / 100.0) * math.sin(ang)])
+
+    fill_col = colors.Color(c["accent"].red, c["accent"].green, c["accent"].blue, alpha=0.22)
+    d.add(Polygon(val_pts, fillColor=fill_col, strokeColor=c["accent"], strokeWidth=1.4))
+    for i in range(0, len(val_pts), 2):
+        d.add(Circle(val_pts[i], val_pts[i + 1], 2.0, fillColor=c["accent"], strokeColor=colors.white, strokeWidth=0.5))
+
+    d.add(String(10, 6, "— Projecto   -- Meta Bancável IFC (75%)", fontName="Helvetica", fontSize=5.6, fillColor=c["muted"]))
+    return d
+
+
+def build_breakeven_chart(
+    *,
+    annual_rev_avg: float,
+    fixed_cost_avg: float,
+    variable_cost_avg: float,
+    breakeven_rev: float,
+    currency: str = "AOA",
+    width: float = 250,
+    height: float = 165,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico Linear Minimalista de Ponto de Equilíbrio (Break-Even)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Análise Ponto de Equilíbrio ({currency})", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    px0, py0, pw, ph = 40, 24, width - 56, height - 48
+    max_rev = max(annual_rev_avg * 1.25, breakeven_rev * 1.35, fixed_cost_avg * 2.0, 1.0)
+    var_ratio = min(0.85, max(0.10, (variable_cost_avg / annual_rev_avg) if annual_rev_avg > 0 else 0.45))
+
+    def x_map(q: float) -> float:
+        return px0 + (q / 1.25) * pw
+
+    def y_map(v: float) -> float:
+        return py0 + min(1.0, max(0.0, v / max_rev)) * ph
+
+    for i in range(4):
+        frac = i / 3.0
+        yp = py0 + frac * ph
+        d.add(Line(px0, yp, px0 + pw, yp, strokeColor=c["grid"], strokeWidth=0.45))
+        d.add(String(px0 - 4, yp - 2, _fmt_compact(frac * max_rev), fontName="Helvetica", fontSize=5.8, fillColor=c["muted"], textAnchor="end"))
+
+    # Custos fixos (horizontal tracejada)
+    y_fc = y_map(fixed_cost_avg)
+    d.add(Line(px0, y_fc, px0 + pw, y_fc, strokeColor=c["muted_light"], strokeWidth=0.9, strokeDashArray=[3, 2]))
+
+    # Linha de Custo Total (0 -> 125% capacidade)
+    rev_at_top = annual_rev_avg * 1.25 if annual_rev_avg > 0 else max_rev
+    ct_top = fixed_cost_avg + rev_at_top * var_ratio
+    d.add(Line(x_map(0.0), y_fc, x_map(1.25), y_map(ct_top), strokeColor=c["danger"], strokeWidth=1.3))
+
+    # Linha de Receita Total
+    d.add(Line(x_map(0.0), y_map(0.0), x_map(1.25), y_map(rev_at_top), strokeColor=c["accent"], strokeWidth=1.5))
+
+    # Ponto BEP
+    bep_ratio = (breakeven_rev / annual_rev_avg) if annual_rev_avg > 0 else 0.6
+    bep_ratio_clamped = min(1.20, max(0.05, bep_ratio))
+    bx = x_map(bep_ratio_clamped)
+    by = y_map(breakeven_rev)
+    d.add(Line(bx, py0, bx, by, strokeColor=c["secondary"], strokeWidth=0.7, strokeDashArray=[2, 2]))
+    d.add(Circle(bx, by, 3.0, fillColor=c["secondary"], strokeColor=colors.white, strokeWidth=0.6))
+    d.add(String(min(px0 + pw - 22, bx + 4), min(py0 + ph - 8, by + 5), f"BEP {_fmt_compact(breakeven_rev)}", fontName="Helvetica-Bold", fontSize=5.8, fillColor=c["primary"]))
+
+    d.add(String(px0, py0 - 10, "0%", fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    d.add(String(x_map(1.0), py0 - 10, "100% Cap.", fontName="Helvetica-Bold", fontSize=5.8, fillColor=c["primary"], textAnchor="middle"))
+    d.add(String(10, 6, "Receita (Verde) vs Custo Total (Vermelho)", fontName="Helvetica", fontSize=5.5, fillColor=c["muted"]))
+    return d
+
+
+def build_debt_service_dscr_chart(
+    *,
+    years: list[int],
+    principal: list[float],
+    interest: list[float],
+    cfads: list[float],
+    dscr: list[float | None],
+    currency: str = "AOA",
+    width: float = 510,
+    height: float = 152,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico Minimalista Serviço da Dívida (Principal + Juros) vs CFADS & DSCR."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Cobertura Bancária: Serviço da Dívida vs CFADS & Rácio DSCR ({currency})", fontName="Helvetica-Bold", fontSize=8.0, fillColor=c["primary"]))
+
+    n = min(len(years), len(principal), len(interest), len(cfads))
+    if n <= 0:
+        d.add(String(width / 2 - 45, height / 2, "Sem serviço de dívida", fontName="Helvetica", fontSize=8, fillColor=c["muted"]))
+        return d
+
+    px0, py0, pw, ph = 46, 24, width - 70, height - 48
+    vmax = max(
+        max((principal[i] + interest[i]) for i in range(n)),
+        max(cfads[:n]),
+        1.0,
+    )
+    for i in range(4):
+        frac = i / 3.0
+        yp = py0 + frac * ph
+        d.add(Line(px0, yp, px0 + pw, yp, strokeColor=c["grid"], strokeWidth=0.45))
+        d.add(String(px0 - 4, yp - 2, _fmt_compact(frac * vmax), fontName="Helvetica", fontSize=6.0, fillColor=c["muted"], textAnchor="end"))
+
+    group_w = pw / n
+    bw = max(6.0, min(20.0, group_w * 0.48))
+    cfads_pts: list[tuple[float, float]] = []
+
+    for i in range(n):
+        cx = px0 + (i + 0.5) * group_w
+        p_h = max(0.0, (principal[i] / vmax) * ph)
+        int_h = max(0.0, (interest[i] / vmax) * ph)
+        if p_h > 0:
+            d.add(Rect(cx - bw / 2.0, py0, bw, p_h, fillColor=c["primary"], strokeColor=c["primary"], strokeWidth=0))
+        if int_h > 0:
+            d.add(Rect(cx - bw / 2.0, py0 + p_h, bw, int_h, fillColor=c["secondary"], strokeColor=c["secondary"], strokeWidth=0))
+        cf_y = py0 + max(0.0, min(1.0, cfads[i] / vmax)) * ph
+        cfads_pts.append((cx, cf_y))
+        d.add(String(cx, py0 - 10, f"Ano {years[i]}", fontName="Helvetica", fontSize=6.2, fillColor=c["primary"], textAnchor="middle"))
+        if i < len(dscr) and dscr[i] is not None:
+            d_col = c["accent"] if float(dscr[i]) >= 1.2 else c["danger"]
+            d.add(String(cx, min(py0 + ph - 4, cf_y + 5), f"{float(dscr[i]):.2f}x", fontName="Helvetica-Bold", fontSize=5.8, fillColor=d_col, textAnchor="middle"))
+
+    for i in range(len(cfads_pts) - 1):
+        d.add(Line(cfads_pts[i][0], cfads_pts[i][1], cfads_pts[i + 1][0], cfads_pts[i + 1][1], strokeColor=c["accent"], strokeWidth=1.5))
+    for cx, cy_pt in cfads_pts:
+        d.add(Circle(cx, cy_pt, 2.2, fillColor=c["accent"], strokeColor=colors.white, strokeWidth=0.5))
+
+    d.add(String(width - 195, height - 14.5, "■ Capital  ■ Juros  ● CFADS (Linha)", fontName="Helvetica", fontSize=6.0, fillColor=c["muted"]))
+    return d
+
+
+def build_vab_waterfall_chart(
+    *,
+    revenue_total: float,
+    intermediate_costs: float,
+    payroll_total: float,
+    fiscal_total: float,
+    ebitda_residual: float,
+    currency: str = "AOA",
+    width: float = 250,
+    height: float = 165,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico Ponte/Waterfall Minimalista da Formação do Valor Acrescentado Bruto (VAB)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Ponte de Criação de VAB ({currency})", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    vmax = max(revenue_total, 1.0)
+    px0, py0, pw, ph = 38, 24, width - 50, height - 48
+    for i in range(4):
+        frac = i / 3.0
+        yp = py0 + frac * ph
+        d.add(Line(px0, yp, px0 + pw, yp, strokeColor=c["grid"], strokeWidth=0.45))
+        d.add(String(px0 - 3, yp - 2, _fmt_compact(frac * vmax), fontName="Helvetica", fontSize=5.5, fillColor=c["muted"], textAnchor="end"))
+
+    vab_val = max(0.0, revenue_total - intermediate_costs)
+    bars = [
+        ("Receita", 0.0, revenue_total, c["primary"]),
+        ("-Insumos", vab_val, revenue_total, c["danger"]),
+        ("VAB Total", 0.0, vab_val, c["accent"]),
+        ("Salários", 0.0, min(vab_val, payroll_total), c["secondary"]),
+        ("Estado", min(vab_val, payroll_total), min(vab_val, payroll_total + fiscal_total), c["muted"]),
+    ]
+    slot_w = pw / len(bars)
+    bw = min(22.0, slot_w * 0.62)
+    for idx, (lbl, low, high, col) in enumerate(bars):
+        cx = px0 + (idx + 0.5) * slot_w
+        y_l = py0 + max(0.0, min(1.0, low / vmax)) * ph
+        y_h = py0 + max(0.0, min(1.0, high / vmax)) * ph
+        bh = max(1.5, abs(y_h - y_l))
+        d.add(Rect(cx - bw / 2.0, min(y_l, y_h), bw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(String(cx, py0 - 10, lbl, fontName="Helvetica", fontSize=5.6, fillColor=c["primary"], textAnchor="middle"))
+        d.add(String(cx, min(py0 + ph - 2, max(y_l, y_h) + 3), _fmt_compact(high - low), fontName="Helvetica-Bold", fontSize=5.3, fillColor=c["primary"], textAnchor="middle"))
+    return d
+
+
+def build_opex_composition_chart(
+    *,
+    cost_items: list[dict],
+    currency: str = "AOA",
+    fx_rate: float = 1.0,
+    width: float = 250,
+    height: float = 165,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Barras Horizontais Minimalistas das Top Categorias de Custo (CAPEX + OPEX)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Top Categorias de Custo ({currency})", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    totals: dict[str, float] = {}
+    for it in cost_items or []:
+        cat = str(it.get("category") or "Operacional").strip()[:20]
+        try:
+            amt = float(it.get("total") or it.get("total_amount") or 0.0) * fx_rate
+        except (TypeError, ValueError):
+            amt = 0.0
+        totals[cat] = totals.get(cat, 0.0) + max(0.0, amt)
+
+    top = sorted(totals.items(), key=lambda kv: kv[1], reverse=True)[:5]
+    if not top:
+        top = [("Matéria-Prima", 45.0), ("Mão-de-Obra", 25.0), ("Energia/Util.", 15.0), ("Logística", 10.0), ("Manutenção", 5.0)]
+
+    vmax = max(v for _, v in top) or 1.0
+    px0, py0, pw, ph = 78, 12, width - 118, height - 34
+    row_h = ph / len(top)
+    bh = min(11.0, row_h * 0.56)
+    palette = c["palette"]
+    for idx, (lbl, val) in enumerate(top):
+        cy = py0 + ph - (idx + 0.5) * row_h
+        col = palette[idx % len(palette)]
+        d.add(String(px0 - 4, cy - 2.2, lbl[:15], fontName="Helvetica", fontSize=5.8, fillColor=c["primary"], textAnchor="end"))
+        w = max(2.0, (val / vmax) * pw)
+        d.add(Rect(px0, cy - bh / 2.0, w, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(String(px0 + w + 4, cy - 2.2, _fmt_compact(val), fontName="Helvetica-Bold", fontSize=5.8, fillColor=c["primary"]))
     return d

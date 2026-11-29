@@ -416,8 +416,9 @@ def draw_page_chrome(
     company_name: str,
     footer_brand: str = "VIABILIZA+ ÁFRICA",
     left_doc_label: str = "ESTUDO DE VIABILIDADE",
+    page_footnotes: list[str] | None = None,
 ) -> None:
-    """Desenha fundo (sob o conteúdo), barra lateral, cabeçalho com badge de página e rodapé."""
+    """Desenha fundo (sob o conteúdo), barra lateral, cabeçalho com badge de página e rodapé com citações."""
     W, H = A4
     margin_x = 1.5 * cm
 
@@ -453,18 +454,29 @@ def draw_page_chrome(
     c.setLineWidth(0.75)
     c.line(margin_x, H - 1.18 * cm, W - margin_x, H - 1.18 * cm)
 
+    if page_footnotes:
+        c.setStrokeColor(theme.border_light)
+        c.setLineWidth(0.5)
+        c.line(margin_x, 1.88 * cm, margin_x + 4.2 * cm, 1.88 * cm)
+        c.setFont("Helvetica", 5.8)
+        c.setFillColor(theme.text_muted)
+        fy = 1.66 * cm
+        for note in page_footnotes[:3]:
+            c.drawString(margin_x, fy, note[:125])
+            fy -= 0.22 * cm
+
     c.setStrokeColor(theme.border_light)
     c.setLineWidth(0.6)
-    c.line(margin_x, 1.15 * cm, W - margin_x, 1.15 * cm)
+    c.line(margin_x, 1.05 * cm, W - margin_x, 1.05 * cm)
 
     c.setFont("Helvetica", 7.2)
     c.setFillColor(theme.text_muted)
     footer_left = f"{header_title[:48]} — {company_name[:34]}" if company_name else header_title[:75]
-    c.drawString(margin_x, 0.78 * cm, footer_left)
+    c.drawString(margin_x, 0.72 * cm, footer_left)
 
     c.setFont("Helvetica-Bold", 7.2)
     c.setFillColor(theme.primary)
-    c.drawRightString(W - margin_x, 0.78 * cm, f"{footer_brand} · Pág. {page_number}/{page_count}")
+    c.drawRightString(W - margin_x, 0.72 * cm, f"{footer_brand} · Pág. {page_number}/{page_count}")
 
     c.restoreState()
 

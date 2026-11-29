@@ -42,6 +42,12 @@ class _ThemedNumberedCanvas(canvas.Canvas):
         self.currency: str = "AOA"
         self.normative_label: str = "PGC ANGOLA · IFC"
         self.left_doc_label: str = "VIABILIZA+ ÁFRICA · RELATO OFICIAL"
+        self.footnotes_by_page: dict[int, list[str]] = {}
+
+    def add_page_footnote(self, text: str) -> None:
+        notes = self.footnotes_by_page.setdefault(self._pageNumber, [])
+        if text not in notes:
+            notes.append(text)
 
     def showPage(self):
         self._saved_page_states.append(dict(self.__dict__))
@@ -75,6 +81,7 @@ class _ThemedNumberedCanvas(canvas.Canvas):
             company_name=self.company_name or "",
             footer_brand=f"VIABILIZA+ · {self.theme.key.upper()}",
             left_doc_label=self.left_doc_label,
+            page_footnotes=self.footnotes_by_page.get(self._pageNumber),
         )
 
 

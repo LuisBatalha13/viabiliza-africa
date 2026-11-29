@@ -16,6 +16,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm, mm
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
+    Flowable,
     HRFlowable,
     Image,
     KeepTogether,
@@ -33,15 +34,20 @@ from app.infrastructure.pdf.pdf_base import PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
     _fmt_compact,
     build_angola_location_map,
+    build_bankability_radar_chart,
+    build_breakeven_chart,
     build_capex_donut_chart,
     build_cumulative_cashflow_chart,
+    build_debt_service_dscr_chart,
     build_economic_impact_chart,
     build_esg_bankability_bars_chart,
     build_implementation_gantt_chart,
     build_monte_carlo_histogram_chart,
+    build_opex_composition_chart,
     build_revenue_opex_ebitda_chart,
     build_sector_technical_diagram,
     build_tornado_sensitivity_chart,
+    build_vab_waterfall_chart,
     build_value_chain_infographic,
 )
 from app.infrastructure.pdf.report_themes import (
@@ -55,8 +61,23 @@ from app.infrastructure.pdf.report_themes import (
 )
 
 
+class _FootnoteAnchor(Flowable):
+    """Regista citações de rodapé dinamicamente na página exacta em que é desenhado."""
+
+    def __init__(self, citation: str) -> None:
+        super().__init__()
+        self._citation = citation
+        self.width = 0
+        self.height = 0
+
+    def draw(self) -> None:
+        add_fn = getattr(self.canv, "add_page_footnote", None)
+        if callable(add_fn):
+            add_fn(self._citation)
+
+
 class InternationalNumberedCanvas(canvas.Canvas):
-    """Canvas com paginação dinâmica, barra lateral e cabeçalhos temáticos."""
+    """Canvas com paginação dinâmica, barra lateral, cabeçalhos temáticos e notas de rodapé."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -66,6 +87,12 @@ class InternationalNumberedCanvas(canvas.Canvas):
         self.company_tax_id = None
         self.currency = "AOA"
         self.theme: ReportTheme = get_report_theme("classic")
+        self.footnotes_by_page: dict[int, list[str]] = {}
+
+    def add_page_footnote(self, text: str) -> None:
+        notes = self.footnotes_by_page.setdefault(self._pageNumber, [])
+        if text not in notes:
+            notes.append(text)
 
     def showPage(self):
         self._saved_page_states.append(dict(self.__dict__))
@@ -105,6 +132,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
             company_name=self.company_name or "",
             footer_brand=f"VIABILIZA+ ÁFRICA · {self.theme.key.upper()}",
             left_doc_label=doc_lbl,
+            page_footnotes=None if getattr(self, "teaser_mode", False) else self.footnotes_by_page.get(self._pageNumber),
         )
 
 
@@ -191,6 +219,66 @@ class InternationalReportPdf(PdfReportBuilder):
     def _safe_money_nowrap(self, amount, default: float = 0.0) -> str:
         """Formata valor monetário com espaço inquebrável para manter valor e moeda (AOA) na mesma linha e tamanho."""
         return self._safe_money(amount, default=default).replace(" ", "\u00A0")
+
+    def _footnote(self, citation: str) -> None:
+        """Insere marcador invisível que regista a citação no rodapé exacto da página actual."""
+        if not self.summary_2p and citation:
+            self.elements.append(_FootnoteAnchor(citation))
+
+    def _resolve_photo_path(self, kind: str = "sector") -> Path | None:
+        photos_dir = Path(__file__).resolve().parent / "assets" / "photos"
+        sec = (self.data.project.sector or "other").strip().lower()
+        if kind == "infra":
+            candidate = photos_dir / "sector_infrastructure.jpg"
+        elif kind == "esg":
+            candidate = photos_dir / "sector_esg_corporate.jpg"
+        elif sec in {"agriculture", "agroindustry", "livestock", "fisheries"}:
+            candidate = photos_dir / "sector_agriculture.jpg"
+        elif sec in {"manufacturing", "energy", "mining"}:
+            candidate = photos_dir / "sector_industry.jpg"
+        elif sec in {"construction", "transport", "real_estate"}:
+            candidate = photos_dir / "sector_infrastructure.jpg"
+        else:
+            candidate = photos_dir / "sector_esg_corporate.jpg"
+        return candidate if candidate.exists() else None
+
+    def _photo_plate_card(
+        self,
+        *,
+        kind: str,
+        title: str,
+        caption: str,
+        width: float = 18.0 * cm,
+        img_h: float = 4.9 * cm,
+    ):
+        """Prancha fotográfica editorial em alta resolução (300 DPI) estilo IFC / Banco Mundial."""
+        path = self._resolve_photo_path(kind)
+        if path is None:
+            return Spacer(1, 0.1 * cm)
+        img_w = width - 0.35 * cm
+        img = Image(str(path), width=img_w, height=img_h)
+        cap_p = Paragraph(
+            f"<b>{title}</b><br/><font size='6.8' color='{self.theme.text_muted_hex}'>{caption} · <i>Fonte: Acervo Fotográfico Editorial ViabilizA+ África (300 DPI)</i></font>",
+            self.styles["ExecCell"],
+        )
+        t_plate = Table([[img], [cap_p]], colWidths=[width])
+        t_plate.setStyle(
+            TableStyle(
+                [
+                    ("ALIGN", (0, 0), (-1, 0), "CENTER"),
+                    ("BACKGROUND", (0, 0), (-1, -1), self.CARD_BG),
+                    ("BOX", (0, 0), (-1, -1), 0.75, self.BORDER_COLOR),
+                    ("LINEABOVE", (0, 1), (-1, 1), 1.6, self.EMERALD),
+                    ("TOPPADDING", (0, 0), (-1, 0), 3),
+                    ("BOTTOMPADDING", (0, 0), (-1, 0), 3),
+                    ("TOPPADDING", (0, 1), (-1, 1), 5),
+                    ("BOTTOMPADDING", (0, 1), (-1, 1), 5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 4),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+                ]
+            )
+        )
+        return KeepTogether(t_plate)
 
     @property
     def _rep_name(self) -> str:
@@ -997,22 +1085,24 @@ class InternationalReportPdf(PdfReportBuilder):
         # Tabela do Índice Geral (13 Capítulos Padronizados do Manual Bancável)
         h = self._horizon
         toc_items = [
-            ("1. Resumo Executivo & Dashboard de Viabilidade", "Síntese executiva, KPIs FCFF (VAL, TIR, Payback), infográfico e parecer", "Pág. 3"),
-            ("2. Perfil do Projecto & Viabilidade Comercial (TAM/SAM/SOM · CAGR)", "Caracterização societária, clientes, LTV, quota de mercado e KPIs do sector", "Pág. 4"),
-            ("2B. Ambiente Económico (Internacional, Produto Mundial, Nacional) & VAB", "Contexto macroeconómico, VAB gerado, impacto social e substituição de importações", "Pág. 5"),
-            ("3. Localização (Mapa), Cronograma Gantt, Arquitectura Técnica & SWOT", "Mapa vectorial de Angola, Gantt de implantação, processo técnico e SWOT", "Pág. 6–7"),
-            ("4. Viabilidade Financeira: CAPEX Global (I<sub>0</sub> = CAPEX + NFM<sub>0</sub>) & RH INSS", "Terreno, Infraestrutura, Equipamentos, Software, Licenças, Capital Circulante & INSS", "Pág. 8"),
-            (f"5. Viabilidade Financeira: Demonstração de Resultados Previsional (DRE {h}A)", "Receitas, OPEX fixo/variável, EBITDA, amortizações e lucro líquido", "Pág. 9"),
-            ("6. Estrutura de Financiamento, Fluxos FCFF/FCFE & DSCR (> 1.25x)", "Tabela bancária Price/SAC, CFADS e rácio de cobertura da dívida", "Pág. 10"),
-            (f"7. Avaliação Económica: Balanço PGC ({h} Anos) & Painel Gráfico", "Equilíbrio patrimonial PGC Angolano, gráficos operacionais e composição CAPEX", "Pág. 11"),
-            ("8. Riscos, Cenários SADC, Governação Corporativa & ESG Visual (IFC)", "Tornado, Monte Carlo, barras de prontidão A–F e métricas quantitativas ESG", "Pág. 12"),
-            ("9. Fundos de Investimento: Valuation Equity, MOIC, Cap Table & Exit", "EV DCF, múltiplos EV/EBITDA, diluição accionista e cenários de saída", "Pág. 13"),
-            ("10. Anexo A: Cronograma Detalhado de Amortização da Dívida Bancária", "Serviço anual da dívida (capital, juros, escudo fiscal, saldo devedor e DSCR)", "Pág. 14"),
-            ("11. Anexo B: Matriz de Riscos & Plano de Mitigação Ambiental (IFC PS1–PS8)", "Mapeamento de riscos críticos e conformidade aos 8 Padrões IFC", "Pág. 15–16"),
-            ("12. Anexo C: Sensibilidade Bivariada (VPL/TIR) & Posicionamento Competitivo", "Grelha bidimensional Receita × OPEX e análise competitiva Porter/PRODESI", "Pág. 17–18"),
-            ("13. Anexo D: Inventário Analítico de CAPEX, OPEX & Origem Cambial", "Discriminação item-a-item de cotações e exposição cambial local/importada", "Pág. 19"),
-            ("14. Orçamentos Rastreáveis & Auditoria Criptográfica V2.0", "Cotações vinculadas ao CAPEX e registo automático de conformidade", "Pág. 20"),
-            ("15. Termo de Responsabilidade & Certificação Digital SHA-256 / QR Code", "Declaração de honra, assinaturas formais e QR Code de verificação pública", "Pág. 21"),
+            ("1. Resumo Executivo & Dashboard de Viabilidade", "Síntese executiva em tabela, KPIs FCFF (VAL, TIR, Payback) e parecer", "Pág. 3"),
+            ("2. Perfil Sectorial (Foto HD), Mercado & Benchmarking (TAM/SAM/SOM)", "Prancha fotográfica sectorial, modelo comercial e KPIs de mercado", "Pág. 4–5"),
+            ("2B. Ambiente Económico (Internacional · Mundial · Nacional) & VAB", "Gráfico Ponte Waterfall de VAB, impacto social e Radar INE", "Pág. 6"),
+            ("3. Localização (Mapa), Infraestrutura (Foto HD), Gantt & SWOT", "Mapa vectorial de Angola, foto logística, Gantt e matriz SWOT", "Pág. 7–8"),
+            ("4. Viabilidade Financeira: CAPEX Global (I<sub>0</sub>) & Recursos Humanos INSS", "Terreno, Equipamentos, Capital Circulante e encargos sociais", "Pág. 9"),
+            (f"5. Viabilidade Financeira: DRE Previsional ({h}A) & Break-Even", "Demonstração de Resultados e gráfico linear de Ponto de Equilíbrio", "Pág. 10"),
+            ("6. Estrutura de Financiamento, Fluxos FCFF/FCFE & DSCR (> 1.25x)", "Tabela bancária Price/SAC, CFADS e rácio de cobertura", "Pág. 11"),
+            (f"7. Balanço Previsional PGC ({h}A) & Painel Gráfico Minimalista", "Equilíbrio patrimonial PGC Angolano, evolução operacional e Payback", "Pág. 12"),
+            ("7B. Rácios Financeiros, Liquidez, Solvência & Rentabilidade", "Liquidez geral, autonomia financeira, ROA, ROE e leitura bancária", "Pág. 13"),
+            ("8. Riscos, Monte Carlo, Governação & ESG (Foto HD + Radar A–F)", "Tornado, histograma, prancha fotográfica ESG e Radar Bancável", "Pág. 14–15"),
+            ("9. Fundos de Investimento: Valuation Equity, MOIC, Cap Table & Exit", "EV DCF, múltiplos EV/EBITDA, diluição accionista e cenários de saída", "Pág. 16"),
+            ("10. Anexo A: Amortização da Dívida & Gráfico Capital vs CFADS", "Serviço anual da dívida, escudo fiscal e gráfico minimalista DSCR", "Pág. 17"),
+            ("11. Anexo B: Matriz de Riscos & Padrões IFC PS1–PS8", "Mapeamento de riscos críticos e conformidade aos 8 Padrões IFC", "Pág. 18–19"),
+            ("12. Anexo C: Sensibilidade Bivariada (VPL/TIR) & Concorrência", "Grelha bidimensional Receita × OPEX e análise Porter/PRODESI", "Pág. 20–21"),
+            ("13. Anexo D: Inventário CAPEX/OPEX & Top Categorias de Custo", "Discriminação de cotações, conteúdo local e barras de custo", "Pág. 22"),
+            ("14. Orçamentos Rastreáveis & Auditoria Criptográfica V2.0", "Cotações vinculadas ao CAPEX e registo automático de conformidade", "Pág. 23"),
+            ("15. Termo de Responsabilidade & Certificação Digital SHA-256 / QR Code", "Declaração de honra, assinaturas formais e QR Code público", "Pág. 24"),
+            ("16. Referências Bibliográficas, Fontes Estatísticas & Quadro Normativo", "Índice consolidado das citações de rodapé [1]–[8] (IFC, BNA, INE, PGC)", "Pág. 25"),
         ]
         toc_rows = []
         for idx_sec, (sec, desc, page) in enumerate(toc_items, 1):
@@ -1091,18 +1181,19 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(self._banner_header("I", "SUMÁRIO EXECUTIVO & PAINEL DE VIABILIDADE", "Síntese Estratégica, Racional de Negócio e Indicadores-Chave de Desempenho (FCFF / WACC)"))
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        # Texto Executivo
-        desc_text = (
-            f"O presente Estudo de Viabilidade Económico-Financeira foi elaborado para estruturar e fundamentar o projecto "
-            f"de investimento «<b>{p.name}</b>», promovido pela sociedade comercial «<b>{p.company_name or p.name}</b>», com sede e "
-            f"operações localizadas na Província de <b>{p.company_province or 'Luanda'}</b>, Município de <b>{p.company_municipality or 'Luanda'}</b>.<br/><br/>"
-            f"O projecto requer um investimento global (I<sub>0</sub>) estimado em <b>{self._safe_money(i0_amt)}</b> "
-            f"(composto por CAPEX de <b>{self._safe_money(capex_amt)}</b> e Necessidade de Fundo de Maneio Inicial de <b>{self._safe_money(nfm0_amt)}</b>), "
-            f"no sector de <b>{self._sector_pt}</b> ao longo de um horizonte previsional de <b>{horizon} anos</b>. "
-            f"A modelação financeira baseia-se exclusivamente nos fluxos operacionais livres do projecto (FCFF), actualizados à taxa WACC de <b>{wacc_val:.2f}%</b>, "
-            f"em estrita observância das normas IFC, do Plano Geral de Contabilidade (PGC) Angolano e do Aviso BNA N.º 10/2020."
+        # Síntese Executiva em Tabela + Texto Estruturado (com citações [1] e [2])
+        self._footnote("[1] IFC / World Bank Group — Project Finance & Bankability Appraisal Standards (Washington, D.C.).")
+        self._footnote("[2] Banco Nacional de Angola (BNA) — Aviso N.º 10/2020 sobre Concessão de Crédito ao Sector Real.")
+        exec_summary_tbl = self._exec_table(
+            ["COMPONENTE DO ESTUDO", "PARAMETRIZAÇÃO ESTRUTURAL", "ENQUADRAMENTO NORMATIVO [1][2]"],
+            [
+                ["Projecto & Promotor", f"<b>{p.name}</b> ({p.company_name or p.name})", f"{p.company_province or 'Luanda'} / {p.company_municipality or 'Sede'} · Sector {self._sector_pt}"],
+                ["Investimento Global (I<sub>0</sub>)", f"<b>{self._safe_money(i0_amt)}</b>", f"CAPEX {self._safe_money(capex_amt)} + NFM<sub>0</sub> {self._safe_money(nfm0_amt)}"],
+                ["Base Metodológica & Horizonte", f"Fluxos Livres FCFF a {horizon} Anos (WACC {wacc_val:.2f}%)", "Normas IFC [1] · PGC Angola · Aviso BNA N.º 10/2020 [2]"],
+            ],
+            col_widths=[4.4 * cm, 6.2 * cm, 7.4 * cm],
         )
-        self.elements.append(Paragraph(desc_text, self.styles["ExecBody"]))
+        self.elements.append(exec_summary_tbl)
         self.elements.append(Spacer(1, 0.3 * cm))
 
         # Painel de 8 Indicadores Chave (100% reais, coerentes com Fase 2)
@@ -1185,17 +1276,31 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(self._banner_header("II", "CARACTERIZAÇÃO DO NEGÓCIO & ANÁLISE DE MERCADO", "Enquadramento Operacional, Proposta de Valor e Diagnóstico da Procura e Concorrência"))
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph("<b>2.1. Natureza do Negócio, Objecto e Modelo Operacional</b>", self.styles["ExecH2"]))
-        b_desc = (
-            f"A entidade «<b>{p.company_name or p.name}</b>» opera no segmento de <b>{self._sector_pt}</b>, "
-            f"dedicando-se ao fornecimento de produtos e serviços essenciais para a cadeia de valor regional e nacional em Angola. "
-            f"A empresa assenta o seu modelo de negócio na oferta de soluções com elevado padrão de qualidade técnica, substituição "
-            f"eficiente de importações e resposta à crescente procura dos mercados urbanos e industriais.<br/><br/>"
-            f"A localização estratégica na Província de <b>{p.company_province or 'Luanda'}</b> permite beneficiar de excelentes "
-            f"vias de escoamento rodoviário, proximidade aos grandes eixos de consumo e infra-estruturas logísticas de apoio ao negócio."
+        self.elements.append(Paragraph("<b>2.1. Enquadramento Visual & Modelo Operacional do Negócio [3]</b>", self.styles["ExecH2"]))
+        self._footnote("[3] INE Angola — Estatísticas Económicas, Censos Empresariais e Contas Nacionais Trimestrais.")
+        self._footnote("[6] Ministério da Economia e Planeamento — PRODESI (Programa de Apoio à Produção Nacional).")
+        self.elements.append(
+            self._photo_plate_card(
+                kind="sector",
+                title=f"Prancha Fotográfica Sectorial — {self._sector_pt} ({p.company_province or 'Angola'})",
+                caption=f"Representação operacional de referência para unidades do sector {self._sector_pt} em território angolano.",
+                img_h=4.9 * cm,
+            )
         )
-        self.elements.append(Paragraph(b_desc, self.styles["ExecBody"]))
-        self.elements.append(Spacer(1, 0.3 * cm))
+        self.elements.append(Spacer(1, 0.25 * cm))
+        biz_model_rows = [
+            ["Proposta de Valor & Foco", f"{p.company_activity or p.name}", "Substituição activa de importações [6] e abastecimento B2B/B2C regular"],
+            ["Localização & Escoamento", f"{p.company_province or 'Luanda'} / {p.company_municipality or 'Sede'}", "Ligação directa aos corredores logísticos regionais e centros de consumo"],
+            ["Padrão de Qualidade & Fomento", "Certificação PGC / INSS / AGT", "Elegível a compras públicas PRODESI [6] e crédito bonificado BNA 10/2020 [2]"],
+        ]
+        self.elements.append(
+            self._exec_table(
+                ["PILAR DO MODELO DE NEGÓCIO", "ESPECIFICAÇÃO NO PROJECTO", "VANTAGEM COMPETITIVA / MERCADO [3][6]"],
+                biz_model_rows,
+                col_widths=[4.4 * cm, 6.2 * cm, 7.4 * cm],
+            )
+        )
+        self.elements.append(Spacer(1, 0.28 * cm))
 
         self.elements.append(Paragraph("<b>2.2. Portfólio de Produtos / Serviços e Matriz de Facturação</b>", self.styles["ExecH2"]))
         prod_rows = [
@@ -1372,45 +1477,56 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_impact)
         self.elements.append(Spacer(1, 0.25 * cm))
 
+        self._footnote("[3] INE Angola — Folha de Informação Rápida do Comércio Externo & Contas Nacionais.")
+        self._footnote("[6] Ministério da Economia e Planeamento — PRODESI & Lei do Investimento Privado AIPEX [7].")
         eco_chart = build_economic_impact_chart(
             vab_total=float(eco.get("vab_total", 0.0)) * fx,
             payroll_total=float(eco.get("payroll_total", 0.0)) * fx,
             fiscal_total=float(eco.get("fiscal_contribution_total", 0.0)) * fx,
             net_fx_savings=float(eco.get("net_fx_savings", 0.0)) * fx,
             currency=self.currency,
-            width=252,
+            width=250,
             height=148,
             theme=self.theme,
         )
-        callout_text = (
-            f"<b>Parecer Socioeconómico (IFC / PRODESI)</b><br/><br/>"
-            f"O projecto gera um VAB acumulado de <b>{self._safe_money(eco.get('vab_total', 0.0))}</b> "
-            f"({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% das receitas) e sustenta "
-            f"<b>{int(eco.get('total_jobs', 0))}</b> empregos directos e indirectos.<br/><br/>"
-            f"A substituição activa de importações produz uma poupança líquida de divisas de "
-            f"<b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b> ao longo dos {horizon} anos, "
-            f"reforçando a resiliência da balança de pagamentos e o mérito para financiamento bonificado."
+        cf_2b = self.data.cash_flows or {}
+        rev_sum_2b = sum(self._safe_num(x) for x in (cf_2b.get("revenue") or [])[1:]) * fx
+        vab_val_2b = float(eco.get("vab_total", 0.0)) * fx
+        interm_2b = max(0.0, rev_sum_2b - vab_val_2b)
+        vab_waterfall = build_vab_waterfall_chart(
+            revenue_total=rev_sum_2b if rev_sum_2b > 0 else max(vab_val_2b * 1.6, 1.0),
+            intermediate_costs=interm_2b,
+            payroll_total=float(eco.get("payroll_total", 0.0)) * fx,
+            fiscal_total=float(eco.get("fiscal_contribution_total", 0.0)) * fx,
+            ebitda_residual=max(0.0, vab_val_2b - float(eco.get("payroll_total", 0.0)) * fx),
+            currency=self.currency,
+            width=250,
+            height=148,
+            theme=self.theme,
         )
         t_eco_strip = Table(
-            [[eco_chart, Paragraph(callout_text, self.styles["ExecCell"])]],
-            colWidths=[9.2 * cm, 8.8 * cm],
+            [[eco_chart, vab_waterfall]],
+            colWidths=[9.0 * cm, 9.0 * cm],
         )
         t_eco_strip.setStyle(
             TableStyle(
                 [
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("BACKGROUND", (1, 0), (1, 0), self.CARD_BG),
-                    ("BOX", (1, 0), (1, 0), 0.75, self.BORDER_COLOR),
-                    ("TOPPADDING", (1, 0), (1, 0), 8),
-                    ("BOTTOMPADDING", (1, 0), (1, 0), 8),
-                    ("LEFTPADDING", (0, 0), (0, 0), 0),
-                    ("RIGHTPADDING", (0, 0), (0, 0), 6),
-                    ("LEFTPADDING", (1, 0), (1, 0), 10),
-                    ("RIGHTPADDING", (1, 0), (1, 0), 10),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                 ]
             )
         )
         self.elements.append(t_eco_strip)
+        self.elements.append(Spacer(1, 0.2 * cm))
+        self.elements.append(
+            Paragraph(
+                f"<b>Síntese Macroeconómica [3][6]:</b> O projecto gera VAB acumulado de <b>{self._safe_money(eco.get('vab_total', 0.0))}</b> "
+                f"({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% das receitas), cria <b>{int(eco.get('total_jobs', 0))} empregos</b> "
+                f"e assegura poupança líquida de divisas de <b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b>.",
+                self.styles["ExecBody"],
+            )
+        )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -1578,6 +1694,16 @@ class InternationalReportPdf(PdfReportBuilder):
             theme=self.theme,
         )
         self.elements.append(sec_diagram)
+        self.elements.append(Spacer(1, 0.25 * cm))
+        self._footnote("[5] IFC — Performance Standards PS5 & PS6 (Land Acquisition, Infrastructure & Biodiversity).")
+        self.elements.append(
+            self._photo_plate_card(
+                kind="infra",
+                title=f"Infraestrutura Regional, Acessos & Corredor Logístico ({p.company_province or 'Angola'})",
+                caption="Enquadramento logístico e portuário/rodoviário de suporte ao escoamento produtivo [5].",
+                img_h=4.3 * cm,
+            )
+        )
         self.elements.append(Spacer(1, 0.25 * cm))
 
         # 3.5 Viabilidade Técnica (B) & Viabilidade Operacional (C)
@@ -1843,31 +1969,59 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_dre)
         self.elements.append(Spacer(1, 0.35 * cm))
 
-        # Síntese Analítica DRE baseada nos resultados reais
-        self.elements.append(Paragraph("<b>Síntese Analítica dos Resultados Previsionais</b>", self.styles["ExecH2"]))
+        # Síntese Analítica DRE + Gráfico Minimalista de Break-Even
+        self._footnote("[4] Plano Geral de Contabilidade (PGC) Angolano — Decreto n.º 82/01 & Código do Imposto Industrial.")
+        self.elements.append(Paragraph("<b>5.2. Análise de Rentabilidade & Gráfico Linear de Ponto de Equilíbrio (Break-Even) [4]</b>", self.styles["ExecH2"]))
         total_ebitda = sum(ebitda)
         total_net = sum(net_inc)
+        s_dre = self.data.indicators_summary or {}
+        fx_dre = float(self.data.exchange_rate or 1.0)
+        avg_rev_d = (sum(rev) / max(1, len(rev))) * fx_dre
+        avg_opx_d = (sum(opx) / max(1, len(opx))) * fx_dre
+        be_rev_d = self._safe_num(s_dre.get("break_even_revenue"), avg_opx_d * 0.7) * fx_dre
+        bep_chart = build_breakeven_chart(
+            annual_rev_avg=avg_rev_d,
+            fixed_cost_avg=avg_opx_d * 0.45,
+            variable_cost_avg=avg_opx_d * 0.55,
+            breakeven_rev=be_rev_d,
+            currency=self.currency,
+            width=250,
+            height=148,
+            theme=self.theme,
+        )
         if total_ebitda <= 0:
             dre_notes = (
-                f"<b>Alerta Operacional:</b> Ao longo dos {n_yrs} exercícios analisados, o EBITDA acumulado cifra-se em "
-                f"<b>{self._safe_money(total_ebitda)}</b> e o Resultado Líquido acumulado em <b>{self._safe_money(total_net)}</b>. "
-                f"As receitas operacionais correntes são insuficientes para cobrir o OPEX projectado, gerando prejuízo recorrente "
-                f"que impede a autossustentabilidade financeira na configuração actual."
+                f"<b>Alerta Operacional [4]:</b> EBITDA acumulado de <b>{self._safe_money(total_ebitda)}</b> "
+                f"e Resultado Líquido de <b>{self._safe_money(total_net)}</b>. Receitas insuficientes face ao OPEX projectado."
             )
         elif total_net <= 0:
             dre_notes = (
-                f"<b>Equilíbrio Parcial:</b> O projecto apresenta margem EBITDA acumulada positiva de "
-                f"<b>{self._safe_money(total_ebitda)}</b>, porém o peso das amortizações e encargos financeiros resulta num Resultado "
-                f"Líquido acumulado negativo de <b>{self._safe_money(total_net)}</b>. Recomenda-se alongamento de prazos ou optimização tributária/financeira."
+                f"<b>Equilíbrio Parcial [4]:</b> EBITDA acumulado positivo de <b>{self._safe_money(total_ebitda)}</b>, "
+                f"mas encargos/amortizações levam a Resultado Líquido acumulado de <b>{self._safe_money(total_net)}</b>."
             )
         else:
             dre_notes = (
-                f"<b>Desempenho Sustentável:</b> Ao longo do horizonte de {n_yrs} anos, a operação gera um EBITDA acumulado de "
-                f"<b>{self._safe_money(total_ebitda)}</b> e um Resultado Líquido acumulado de <b>{self._safe_money(total_net)}</b> "
-                f"(margem líquida de {(net_inc[-1] / rev[-1] * 100.0 if rev[-1] else 0.0):.1f}% no Ano {op_years[-1]}), assegurando "
-                f"cobertura fiscal e acumulação contínua de reservas nos capitais próprios."
+                f"<b>Desempenho Sustentável [4]:</b> EBITDA acumulado de <b>{self._safe_money(total_ebitda)}</b> e "
+                f"Resultado Líquido de <b>{self._safe_money(total_net)}</b> (margem líquida de {(net_inc[-1] / rev[-1] * 100.0 if rev[-1] else 0.0):.1f}% no Ano {op_years[-1]}).<br/><br/>"
+                f"<b>Cobertura Break-Even:</b> Ponto de equilíbrio médio de <b>{self._safe_money(self._safe_num(s_dre.get('break_even_revenue'), 0.0))}</b>/ano."
             )
-        self.elements.append(Paragraph(dre_notes, self.styles["ExecBody"]))
+        t_dre_viz = Table([[bep_chart, Paragraph(dre_notes, self.styles["ExecCell"])]], colWidths=[9.1 * cm, 8.9 * cm])
+        t_dre_viz.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("BACKGROUND", (1, 0), (1, 0), self.CARD_BG),
+                    ("BOX", (1, 0), (1, 0), 0.75, self.BORDER_COLOR),
+                    ("TOPPADDING", (1, 0), (1, 0), 8),
+                    ("BOTTOMPADDING", (1, 0), (1, 0), 8),
+                    ("LEFTPADDING", (0, 0), (0, 0), 0),
+                    ("RIGHTPADDING", (0, 0), (0, 0), 6),
+                    ("LEFTPADDING", (1, 0), (1, 0), 10),
+                    ("RIGHTPADDING", (1, 0), (1, 0), 10),
+                ]
+            )
+        )
+        self.elements.append(t_dre_viz)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -2076,6 +2230,97 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
+    # PÁGINA 8C: VII-B. RÁCIOS FINANCEIROS, LIQUIDEZ, SOLVÊNCIA & RENTABILIDADE
+    # -------------------------------------------------------------------------
+    def _build_page8c_financial_ratios_and_liquidity(self) -> None:
+        cf = self.data.cash_flows or {}
+        bs_list = cf.get("balance_sheet") or []
+        years = cf.get("years") or list(range(self._horizon + 1))
+        op_idx = [i for i, y in enumerate(years) if int(y) > 0]
+        op_years = [int(years[i]) for i in op_idx]
+        if not op_years:
+            op_years = list(range(1, self._horizon + 1))
+            op_idx = list(range(1, self._horizon + 1))
+
+        self._footnote("[4] Plano Geral de Contabilidade (PGC Angola) & Normas Internacionais IAS/IFRS.")
+        self._footnote("[2] Banco Nacional de Angola (BNA) — Critérios Prudenciais de Solvabilidade & Liquidez.")
+        self.elements.append(
+            self._banner_header(
+                "VII-B",
+                "RÁCIOS FINANCEIROS: LIQUIDEZ, SOLVÊNCIA & RENTABILIDADE",
+                "Diagnóstico Multianual da Capacidade de Pagamento, Autonomia Financeira, ROA e ROE [4]",
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        bs_by_yr = {int(b.get("year", idx)): b for idx, b in enumerate(bs_list)}
+        rev_arr = cf.get("revenue") or []
+        ebitda_arr = cf.get("ebitda") or []
+        net_arr = cf.get("net_income") or []
+
+        liq_row = ["Liquidez Geral (AC / PC)"]
+        aut_row = ["Autonomia Financeira (CP / Ativo)"]
+        solv_row = ["Solvabilidade (CP / Passivo Total)"]
+        roa_row = ["ROA — Rentabilidade do Ativo"]
+        roe_row = ["ROE — Rentabilidade Cap. Próprio"]
+        m_eb_row = ["Margem EBITDA (%)"]
+        m_nl_row = ["Margem Líquida (%)"]
+
+        for idx, yr in zip(op_idx, op_years):
+            b = bs_by_yr.get(yr, {})
+            inv = self._safe_num(b.get("inventory"))
+            rec = self._safe_num(b.get("receivables"))
+            cash = self._safe_num(b.get("cash"))
+            ac = inv + rec + cash
+            pc = self._safe_num(b.get("current_liabilities"))
+            dlt = self._safe_num(b.get("debt_long_term"))
+            tot_a = self._safe_num(b.get("total_assets"))
+            cp = self._safe_num(b.get("share_capital")) + self._safe_num(b.get("retained_earnings")) + self._safe_num(b.get("net_income_yr"))
+            passivo = pc + dlt
+
+            rev_y = self._safe_num(rev_arr[idx] if idx < len(rev_arr) else 0.0)
+            eb_y = self._safe_num(ebitda_arr[idx] if idx < len(ebitda_arr) else 0.0)
+            ni_y = self._safe_num(net_arr[idx] if idx < len(net_arr) else b.get("net_income_yr", 0.0))
+
+            liq_row.append(f"{(ac / pc):.2f}x" if pc > 0 else "> 3.00x")
+            aut_row.append(f"{(cp / tot_a * 100.0):.1f}%" if tot_a > 0 else "N/A")
+            solv_row.append(f"{(cp / passivo):.2f}x" if passivo > 0 else "Sem Dívida")
+            roa_row.append(f"{(ni_y / tot_a * 100.0):.1f}%" if tot_a > 0 else "N/A")
+            roe_row.append(f"{(ni_y / cp * 100.0):.1f}%" if cp > 0 else "N/A")
+            m_eb_row.append(f"{(eb_y / rev_y * 100.0):.1f}%" if rev_y > 0 else "0.0%")
+            m_nl_row.append(f"{(ni_y / rev_y * 100.0):.1f}%" if rev_y > 0 else "0.0%")
+
+        n_op = len(op_years)
+        lbl_r = 4.6 * cm if n_op <= 5 else 3.7 * cm
+        val_r = (18.0 * cm - lbl_r) / max(1, n_op)
+        self.elements.append(Paragraph("<b>7.3. Quadro Multianual de Indicadores Económico-Financeiros (PGC / IFRS)</b>", self.styles["ExecH2"]))
+        self.elements.append(
+            self._exec_table(
+                ["RÁCIO FINANCEIRO"] + [f"ANO {y}" for y in op_years],
+                [liq_row, aut_row, solv_row, roa_row, roe_row, m_eb_row, m_nl_row],
+                col_widths=[lbl_r] + [val_r] * n_op,
+                h_pad=1.2,
+            )
+        )
+        self.elements.append(Spacer(1, 0.35 * cm))
+
+        self.elements.append(Paragraph("<b>7.4. Grelha de Leitura Bancária & Covenants Prudenciais [2]</b>", self.styles["ExecH2"]))
+        bench_r_rows = [
+            ["Liquidez Geral", ">= 1,20x", "Garante cobertura de obrigações correntes com fornecedores e Estado."],
+            ["Autonomia Financeira", ">= 30,0%", "Demonstra solidez do aporte dos sócios face ao passivo total bancário."],
+            ["Solvabilidade Geral", ">= 0,60x", "Capacidade do património líquido suportar eventuais choques de tesouraria."],
+            ["ROE (Retorno Capital Próprio)", "> WACC / Inflação", "Remuneração competitiva para fundos de private equity e promotores."],
+        ]
+        self.elements.append(
+            self._exec_table(
+                ["INDICADOR", "REFERÊNCIA BANCÁRIA", "INTERPRETAÇÃO NO COMITÉ DE CRÉDITO"],
+                bench_r_rows,
+                col_widths=[4.4 * cm, 3.4 * cm, 10.2 * cm],
+            )
+        )
+        self.elements.append(PageBreak())
+
+    # -------------------------------------------------------------------------
     # PÁGINA 9: VIII. ANÁLISE DE RISCO, SENSIBILIDADE, MONTE CARLO & ESG (IFC)
     # -------------------------------------------------------------------------
     def _build_page9_risk_sensitivity_monte_carlo(self) -> None:
@@ -2163,6 +2408,7 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_esg)
         self.elements.append(Spacer(1, 0.2 * cm))
 
+        self._footnote("[5] IFC — Performance Standards on Environmental & Social Sustainability (PS1–PS8).")
         b_idx = diag.get("bankability_index") or {}
         esg_bars = build_esg_bankability_bars_chart(
             pillars=b_idx.get("pillar_scores") or {},
@@ -2172,6 +2418,46 @@ class InternationalReportPdf(PdfReportBuilder):
             theme=self.theme,
         )
         self.elements.append(esg_bars)
+        self.elements.append(PageBreak())
+
+        # Sub-página VIII-B: Prancha Fotográfica ESG & Radar Bancável (A–F)
+        self.elements.append(
+            self._banner_header(
+                "VIII-B",
+                "SUSTENTABILIDADE ESG, CAPITAL HUMANO & GOVERNAÇÃO CORPORATIVA",
+                "Evidência Editorial de Inclusão Social, Radar Bancável (A–F) e Segurança Operacional [5]",
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+        self.elements.append(
+            self._photo_plate_card(
+                kind="esg",
+                title="Governação Corporativa, Talento Qualificado & Práticas Sustentáveis (ESG)",
+                caption=f"Alinhamento aos Padrões de Desempenho IFC PS1–PS4, segurança laboral e inclusão de género/juventude ({int(esg_d.get('jobs_created', 12))} postos) [5].",
+                img_h=5.2 * cm,
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+        radar_chart = build_bankability_radar_chart(
+            pillars=b_idx.get("pillar_scores") or {},
+            overall_score=float(b_idx.get("overall_score_pct", 0.0)),
+            width=248,
+            height=165,
+            theme=self.theme,
+        )
+        esg_commit_tbl = self._exec_table(
+            ["PILAR ESG / IFC", "COMPROMISSO QUANTIFICADO"],
+            [
+                ["Ambiental (E)", f"{float(esg_d.get('renewable_energy_pct', 0)):.0f}% renovável · {float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3/ano"],
+                ["Social (S)", f"{float(esg_d.get('women_pct', 0)):.0f}% mulheres · {float(esg_d.get('youth_pct', 0)):.0f}% jovens · INSS"],
+                ["Governação (G)", f"{int(gov_d.get('directors_count', 3))} adm. · Ética {'Activa' if esg_d.get('has_ethics_code') else 'Planeada'}"],
+                ["Auditoria", "Relatório Anual ESMS · Monitorização BNA/IFC"],
+            ],
+            col_widths=[2.8 * cm, 6.0 * cm],
+        )
+        esg_lower = Table([[radar_chart, esg_commit_tbl]], colWidths=[9.0 * cm, 9.0 * cm])
+        esg_lower.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
+        self.elements.append(esg_lower)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -2341,7 +2627,23 @@ class InternationalReportPdf(PdfReportBuilder):
             h_pad=1.5,
         )
         self.elements.append(t_sched)
-        self.elements.append(Spacer(1, 0.3 * cm))
+        self.elements.append(Spacer(1, 0.25 * cm))
+        self._footnote("[2] Banco Nacional de Angola (BNA) — Aviso N.º 10/2020 & Cálculo Financeiro Price/SAC.")
+        fx_d = float(self.data.exchange_rate or 1.0)
+        cfads_arr_d = cf.get("cfads") or []
+        d_chart = build_debt_service_dscr_chart(
+            years=[int(years[i]) for i in op_idx],
+            principal=[self._safe_num(pr_arr[i] if i < len(pr_arr) else 0.0) * fx_d for i in op_idx],
+            interest=[self._safe_num(in_arr[i] if i < len(in_arr) else 0.0) * fx_d for i in op_idx],
+            cfads=[self._safe_num(cfads_arr_d[i] if i < len(cfads_arr_d) else 0.0) * fx_d for i in op_idx],
+            dscr=[dscr_arr[i] if i < len(dscr_arr) else None for i in op_idx],
+            currency=self.currency,
+            width=508,
+            height=145,
+            theme=self.theme,
+        )
+        self.elements.append(d_chart)
+        self.elements.append(Spacer(1, 0.2 * cm))
 
         cov_note = (
             f"<b>10.1. Notas de Serviço da Dívida & Covenants Bancários (BNA / DFI):</b> "
@@ -2566,17 +2868,43 @@ class InternationalReportPdf(PdfReportBuilder):
         tot_listed = local_sum + imp_sum
         loc_pct = (local_sum / tot_listed * 100.0) if tot_listed > 0 else 100.0
         imp_pct = 100.0 - loc_pct
-        self.elements.append(
-            Paragraph(
-                (
-                    f"<b>13.2. Síntese de Conteúdo Local vs Exposição Cambial (PRODESI):</b> "
-                    f"Dos itens discriminados (total <b>{self._safe_money(tot_listed)}</b>), "
-                    f"<b>{self._safe_money(local_sum)} ({loc_pct:.1f}%)</b> correspondem a fornecimento nacional "
-                    f"e <b>{self._safe_money(imp_sum)} ({imp_pct:.1f}%)</b> a componente importada."
-                ),
-                self.styles["ExecBody"],
+        self._footnote("[6] PRODESI — Decreto Presidencial N.º 169/18 (Conteúdo Local & Substituição de Importações).")
+        self._footnote("[7] AGT — Pauta Aduaneira dos Direitos de Importação e Exportação da República de Angola.")
+        fx_c = float(self.data.exchange_rate or 1.0)
+        top_cost_chart = build_opex_composition_chart(
+            cost_items=sorted_items,
+            currency=self.currency,
+            fx_rate=fx_c,
+            width=250,
+            height=140,
+            theme=self.theme,
+        )
+        cost_summary_box = Paragraph(
+            (
+                f"<b>13.2. Conteúdo Local vs Exposição Cambial [6][7]</b><br/><br/>"
+                f"Total discriminado: <b>{self._safe_money(tot_listed)}</b>.<br/>"
+                f"• Fornecimento Nacional: <b>{self._safe_money(local_sum)} ({loc_pct:.1f}%)</b>.<br/>"
+                f"• Componente Importada: <b>{self._safe_money(imp_sum)} ({imp_pct:.1f}%)</b>."
+            ),
+            self.styles["ExecCell"],
+        )
+        t_cost_pair = Table([[top_cost_chart, cost_summary_box]], colWidths=[9.1 * cm, 8.9 * cm])
+        t_cost_pair.setStyle(
+            TableStyle(
+                [
+                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                    ("BACKGROUND", (1, 0), (1, 0), self.CARD_BG),
+                    ("BOX", (1, 0), (1, 0), 0.75, self.BORDER_COLOR),
+                    ("TOPPADDING", (1, 0), (1, 0), 8),
+                    ("BOTTOMPADDING", (1, 0), (1, 0), 8),
+                    ("LEFTPADDING", (0, 0), (0, 0), 0),
+                    ("RIGHTPADDING", (0, 0), (0, 0), 6),
+                    ("LEFTPADDING", (1, 0), (1, 0), 10),
+                    ("RIGHTPADDING", (1, 0), (1, 0), 10),
+                ]
             )
         )
+        self.elements.append(t_cost_pair)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -2905,12 +3233,53 @@ class InternationalReportPdf(PdfReportBuilder):
             )
         )
         self.elements.append(t_qr_box)
+        self.elements.append(PageBreak())
+
+    # -------------------------------------------------------------------------
+    # CAPÍTULO XVI: REFERÊNCIAS BIBLIOGRÁFICAS, FONTES & QUADRO NORMATIVO
+    # -------------------------------------------------------------------------
+    def _build_page12_references_bibliography(self) -> None:
+        self.elements.append(
+            self._banner_header(
+                "XVI",
+                "REFERÊNCIAS BIBLIOGRÁFICAS, FONTES ESTATÍSTICAS & QUADRO NORMATIVO",
+                "Compêndio Auditável das Citações de Rodapé [1]–[8] Utilizadas ao Longo do Estudo",
+            )
+        )
+        self.elements.append(Spacer(1, 0.3 * cm))
+
+        bib_rows = [
+            ["[1]", "International Finance Corporation (IFC) / World Bank", "Project Finance & Bankability Appraisal Guidelines · Washington D.C.", "Metodologia de fluxos FCFF, DSCR > 1.25x e estruturação de dossiês bancáveis."],
+            ["[2]", "Banco Nacional de Angola (BNA)", "Aviso N.º 10/2020 · Crédito ao Sector Real & Estabilidade Cambial", "Condições prudenciais de crédito, taxas bonificadas e rácio DSCR >= 1.20x."],
+            ["[3]", "Instituto Nacional de Estatística (INE Angola)", "Folha de Informação Rápida do Comércio Externo & Contas Nacionais", "Séries de importação (ICS, ITI), IPC, PIB sectorial e divisão administrativa."],
+            ["[4]", "República de Angola — PGC / Finanças", "Decreto N.º 82/01 (Plano Geral de Contabilidade) & Código Imposto Industrial", "Estrutura da DRE, Balanço Previsional, depreciações e tributação (25% / INSS)."],
+            ["[5]", "IFC Sustainability Framework", "Performance Standards on Environmental & Social Sustainability (PS1–PS8)", "Matriz ambiental, segurança laboral, eficiência energética e governação ESG."],
+            ["[6]", "Ministério da Economia e Planeamento (PRODESI)", "Decreto Presidencial N.º 169/18 — Apoio à Produção Nacional", "Critérios de conteúdo local, compras públicas e substituição de importações."],
+            ["[7]", "Administração Geral Tributária (AGT) & AIPEX", "Pauta Aduaneira (SH/HS) & Lei do Investimento Privado N.º 10/18", "Validação de NIF, enquadramento aduaneiro e incentivos fiscais ao investimento."],
+            ["[8]", "INSS & Lei Geral do Trabalho", "Lei N.º 12/23 & Regime Contributivo Segurança Social (8% + 3%)", "Dimensionamento de encargos patronais (8%) e retenções dos trabalhadores (3%)."],
+        ]
+        self.elements.append(
+            self._exec_table(
+                ["REF.", "ENTIDADE / AUTORIDADE", "PUBLICAÇÃO / DIPLOMA LEGAL", "ÂMBITO DE APLICAÇÃO NESTE ESTUDO"],
+                bib_rows,
+                col_widths=[1.1 * cm, 4.4 * cm, 5.8 * cm, 6.7 * cm],
+            )
+        )
+        self.elements.append(Spacer(1, 0.35 * cm))
+        self.elements.append(
+            Paragraph(
+                "<b>Nota Metodológica Final:</b> Todas as tabelas, gráficos vectoriais minimalistas e pranchas fotográficas deste documento "
+                "são gerados em regime Single Source of Truth (SSoT) pela plataforma ViabilizA+ África, assegurando correspondência directa entre "
+                "os mapas previsionais, os orçamentos auditados e as referências normativas acima listadas.",
+                self.styles["ExecBody"],
+            )
+        )
 
     # -------------------------------------------------------------------------
     # CONSTRUÇÃO FINAL DO DOCUMENTO
     # -------------------------------------------------------------------------
     def build(self) -> bytes:
-        """Gera o relatório geral institucional completo (11 páginas enquadradas)."""
+        """Gera o relatório geral institucional completo (20–50 páginas enquadradas)."""
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
             buffer,
@@ -2918,7 +3287,7 @@ class InternationalReportPdf(PdfReportBuilder):
             leftMargin=1.5 * cm,
             rightMargin=1.5 * cm,
             topMargin=1.4 * cm,
-            bottomMargin=1.4 * cm,
+            bottomMargin=2.15 * cm,
             title=f"Estudo de Viabilidade — {self.data.project.name}",
             author="ViabilizA+ África",
         )
@@ -2936,6 +3305,7 @@ class InternationalReportPdf(PdfReportBuilder):
             self._build_page7_income_statement_dre()
             self._build_page8_cash_flows_and_dscr()
             self._build_page8b_balance_sheet_and_charts()
+            self._build_page8c_financial_ratios_and_liquidity()
             self._build_page9_risk_sensitivity_monte_carlo()
             self._build_page9b_equity_valuation_and_funds()
             self._build_page9c_debt_amortization_schedule()
@@ -2944,6 +3314,7 @@ class InternationalReportPdf(PdfReportBuilder):
             self._build_page9f_detailed_cost_inventory()
             self._build_page10_budgets_and_audit()
             self._build_page11_honor_declaration_and_certification()
+            self._build_page12_references_bibliography()
 
         def make_canvas(*args, **kwargs):
             c = InternationalNumberedCanvas(*args, **kwargs)
