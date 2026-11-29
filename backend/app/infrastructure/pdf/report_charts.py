@@ -690,7 +690,12 @@ def build_esg_bankability_bars_chart(
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
     d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(10, height - 15, f"Painel Visual ESG & Prontidão Bancável (A–F) — Índice Global: {overall_score:.1f}%", fontName="Helvetica-Bold", fontSize=8.0, fillColor=c["primary"]))
+    title_txt = (
+        f"ESG & Prontidão (A–F): {overall_score:.1f}%"
+        if width < 340
+        else f"Painel Visual ESG & Prontidão Bancável (A–F) — Índice Global: {overall_score:.1f}%"
+    )
+    d.add(String(10, height - 15, title_txt, fontName="Helvetica-Bold", fontSize=7.8 if width < 340 else 8.0, fillColor=c["primary"]))
 
     bars = [
         ("A. Viab. Comercial", float(pillars.get("commercial", 0.0))),

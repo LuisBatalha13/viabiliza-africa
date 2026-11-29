@@ -9,6 +9,7 @@ import {
   Mail,
   MessageCircle,
   Plus,
+  Presentation,
   Printer,
   Send,
 } from "lucide-react";
@@ -241,6 +242,14 @@ export function ReportsTab({ project }: { project: Project }) {
       badge_en: "IFC / AfDB / BDA / BADEA DOSSIER",
       audience_pt: "Bancos de desenvolvimento multilateral",
     },
+    {
+      id: "executive_summary_2p",
+      label_pt: "Resumo Executivo (2 Páginas · Teaser)",
+      label_en: "Executive Summary (2-Page Teaser)",
+      badge_pt: "RESUMO EXECUTIVO · TEASER (2 PÁGINAS)",
+      badge_en: "EXECUTIVE SUMMARY · 2-PAGE TEASER",
+      audience_pt: "Triagem rápida para bancos e investidores",
+    },
   ]);
   const [templateStyle, setTemplateStyle] = useState<ReportTemplateStyle>("classic");
   const [templateOptions, setTemplateOptions] =
@@ -346,7 +355,10 @@ export function ReportsTab({ project }: { project: Project }) {
     }
   }
 
-  async function handleDownload(reportId: string, format: "pdf" | "docx" | "xlsx" = "pdf") {
+  async function handleDownload(
+    reportId: string,
+    format: "pdf" | "docx" | "xlsx" | "pptx" | "teaser_pdf" = "pdf",
+  ) {
     try {
       const { blob, filename } = await reportsApi.download(project.id, reportId, format);
       const url = URL.createObjectURL(blob);
@@ -526,11 +538,29 @@ export function ReportsTab({ project }: { project: Project }) {
                       <Button
                         variant="outline"
                         size="sm"
+                        onClick={() => void handleDownload(report.id, "teaser_pdf")}
+                        title={locale === "en" ? "2-Page Executive Summary PDF" : "Resumo Executivo (2 Páginas PDF)"}
+                      >
+                        <FileText className="h-4 w-4 text-emerald-700" />
+                        <span className="ml-1 text-[11px] font-semibold text-emerald-800">2 Págs</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => void handleDownload(report.id, "docx")}
                         title={`${t("common.download")} Word (.docx)`}
                       >
                         <FileText className="h-4 w-4 text-sky-700" />
                         <span className="ml-1 text-[11px] font-semibold text-sky-800">Word</span>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleDownload(report.id, "pptx")}
+                        title={locale === "en" ? "Investor Pitch Deck (.pptx)" : "PowerPoint Investidores (.pptx)"}
+                      >
+                        <Presentation className="h-4 w-4 text-orange-600" />
+                        <span className="ml-1 text-[11px] font-semibold text-orange-700">PPTX</span>
                       </Button>
                       {report.report_type === "bda" && (
                         <Button

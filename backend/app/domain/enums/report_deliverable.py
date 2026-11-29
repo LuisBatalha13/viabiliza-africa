@@ -13,6 +13,7 @@ class ReportDeliverable(str, Enum):
     PPP_PROJECT = "ppp_project"
     PROJECT_FINANCE = "project_finance"
     IFC_AFDB_BDA_DOSSIER = "ifc_afdb_bda_dossier"
+    EXECUTIVE_SUMMARY_2P = "executive_summary_2p"
 
     @classmethod
     def values(cls) -> list[str]:
@@ -90,5 +91,13 @@ _META: dict[ReportDeliverable, dict[str, str]] = {
         "badge_pt": "DOSSIÊ BANCÁVEL PADRÃO DFI · IFC / AfDB / BAD / BADEA / BDA",
         "badge_en": "DFI BANKABLE DOSSIER · IFC / AfDB / BAD / BADEA / BDA",
         "audience_pt": "IFC, Banco Mundial, AfDB / BAD, BADEA, FADA, BDA & Fundos Internacionais",
+    },
+    ReportDeliverable.EXECUTIVE_SUMMARY_2P: {
+        "id": "executive_summary_2p",
+        "label_pt": "Resumo Executivo (2 Páginas · Teaser)",
+        "label_en": "Executive Summary (2-Page Teaser)",
+        "badge_pt": "RESUMO EXECUTIVO · TEASER DE DECISÃO BANCÁRIA & INVESTIDORES (2 PÁGINAS)",
+        "badge_en": "EXECUTIVE SUMMARY · BANK & INVESTOR DECISION TEASER (2 PAGES)",
+        "audience_pt": "Comités Executivos, Banqueiros & Investidores em Triagem Rápida",
     },
 }

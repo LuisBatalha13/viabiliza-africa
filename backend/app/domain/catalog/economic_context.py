@@ -98,6 +98,13 @@ def _sector_profile(sector: str) -> dict[str, Any]:
     return SECTOR_ECONOMIC_PROFILES["services"]
 
 
+def _f(v: Any, default: float = 0.0) -> float:
+    try:
+        return float(v) if v is not None else default
+    except (TypeError, ValueError):
+        return default
+
+
 def compute_economic_impact_metrics(
     *,
     sector: str,
@@ -115,12 +122,6 @@ def compute_economic_impact_metrics(
     oper = diag.get("operational") or {}
     esg = diag.get("esg") or {}
     prof = _sector_profile(sector)
-
-    def _f(v: Any, default: float = 0.0) -> float:
-        try:
-            return float(v) if v is not None else default
-        except (TypeError, ValueError):
-            return default
 
     yrs = cf.get("years") or []
     horizon = max([int(y) for y in yrs if isinstance(y, (int, float)) and int(y) >= 1] or [5])
@@ -235,5 +236,171 @@ def compute_economic_impact_metrics(
         "total_imported_outflows": total_imported_outflows,
         "net_fx_savings": net_fx_savings,
         "fx_savings_pct": round(fx_savings_pct, 1),
+        "exchange_rate_applied": exchange_rate,
+    }
+
+
+def _compute_irr_bisection(cfs: list[float]) -> float | None:
+    """Calcula TIR (%) determinística por bissecção segura quando há mudança de sinal."""
+    if not cfs or len(cfs) < 2:
+        return None
+    has_pos = any(x > 0 for x in cfs)
+    has_neg = any(x < 0 for x in cfs)
+    if not (has_pos and has_neg):
+        return None
+
+    def _npv(r: float) -> float:
+        return sum(val / ((1.0 + r) ** t) for t, val in enumerate(cfs))
+
+    low, high = -0.95, 5.0
+    f_low, f_high = _npv(low), _npv(high)
+    if f_low * f_high > 0:
+        return None
+    for _ in range(80):
+        mid = 0.5 * (low + high)
+        f_mid = _npv(mid)
+        if abs(f_mid) < 1e-6:
+            return round(mid * 100.0, 2)
+        if f_low * f_mid <= 0:
+            high, f_high = mid, f_mid
+        else:
+            low, f_low = mid, f_mid
+    return round(0.5 * (low + high) * 100.0, 2)
+
+
+def compute_equity_valuation_metrics(
+    *,
+    cash_flows: dict[str, Any] | None,
+    indicators_summary: dict[str, Any] | None,
+    assumptions: dict[str, Any] | None = None,
+    exchange_rate: float = 1.0,
+) -> dict[str, Any]:
+    """Avaliação Equity / Private Equity (EV DCF, múltiplos EV/EBITDA, MOIC, Cap Table e Exit)."""
+    cf = cash_flows or {}
+    s = indicators_summary or {}
+    assump = assumptions or {}
+
+    years = cf.get("years") or []
+    op_idx = [i for i, y in enumerate(years) if int(y) > 0]
+    horizon = len(op_idx) or int(_f(assump.get("horizon_years"), 5))
+
+    ebitda_arr = [_f(cf.get("ebitda")[i]) for i in op_idx] if cf.get("ebitda") else []
+    ebitda_avg = sum(ebitda_arr) / len(ebitda_arr) if ebitda_arr else 0.0
+    ebitda_final = ebitda_arr[-1] if ebitda_arr else ebitda_avg
+
+    fcff_arr = cf.get("free_cash_flow") or cf.get("fcff") or cf.get("fcf") or []
+    fcfe_arr = cf.get("fcfe") or []
+    fcfe_op = [_f(fcfe_arr[i]) for i in op_idx] if len(fcfe_arr) > max(op_idx or [0]) else []
+    fcfe_total_op = sum(fcfe_op)
+
+    i0 = _f(cf.get("global_investment_i0") or s.get("initial_investment"), 0.0)
+    debt_pct = _f(s.get("debt_ratio") or assump.get("debt_ratio"), 0.0)
+    equity_ratio_pct = max(0.0, min(100.0, 100.0 - debt_pct))
+    equity_invested = _f(
+        cf.get("equity_amount") or s.get("equity_investment"),
+        i0 * (equity_ratio_pct / 100.0),
+    )
+    if equity_invested <= 0 and i0 > 0:
+        equity_invested = i0 * max(0.1, equity_ratio_pct / 100.0)
+    debt_initial = max(0.0, i0 - equity_invested)
+
+    vpl = _f(s.get("vpl"), 0.0)
+    dcf_ev = max(0.0, vpl + i0)
+
+    bs = cf.get("balance_sheet") or []
+    last_bs = bs[-1] if isinstance(bs, list) and bs else {}
+    debt_end = _f(last_bs.get("debt_long_term"), 0.0)
+    cash_end = _f(last_bs.get("cash"), 0.0)
+    net_debt_end = debt_end - cash_end
+
+    # Tabela de múltiplos EV/EBITDA estabilizados na saída (Ano N)
+    multiples = []
+    for mult in (4.0, 5.0, 6.0, 7.0):
+        ev_mult = round(ebitda_final * mult, 2)
+        eq_exit = round(max(0.0, ev_mult - debt_end + cash_end), 2)
+        total_cash_return = fcfe_total_op + eq_exit
+        moic = round(total_cash_return / equity_invested, 2) if equity_invested > 0 else 0.0
+        cash_on_cash_pct = round(((moic - 1.0) / max(1, horizon)) * 100.0, 1) if moic > 0 else 0.0
+        multiples.append(
+            {
+                "multiple": mult,
+                "enterprise_value": ev_mult,
+                "equity_value_exit": eq_exit,
+                "total_cash_to_equity": round(total_cash_return, 2),
+                "moic": moic,
+                "avg_annual_return_pct": cash_on_cash_pct,
+            }
+        )
+
+    base_case = multiples[1]  # 5.0x EV/EBITDA padrão mercados emergentes / SADC
+    # IRR do accionista considerando venda no horizonte a 5.0x EV/EBITDA
+    fcfe_exit_stream = [_f(v) for v in fcfe_arr[: (horizon + 1)]] if fcfe_arr else []
+    if len(fcfe_exit_stream) >= 2:
+        fcfe_exit_stream[-1] += base_case["equity_value_exit"]
+    irr_equity_with_exit = _compute_irr_bisection(fcfe_exit_stream)
+    irr_equity_pure = _compute_irr_bisection([_f(v) for v in fcfe_arr[: (horizon + 1)]]) if fcfe_arr else None
+
+    # Cap Table Pro-Forma (Referência para entrada de Fundo / Parceiro Estratégico em 30% do Equity)
+    promoter_eq_pct = 70.0
+    fund_eq_pct = 30.0
+    cap_table = [
+        {
+            "stakeholder": "Promotor Principal / Sócios Fundadores",
+            "instrument": "Acções Ordinárias (Classe A)",
+            "share_pct": promoter_eq_pct,
+            "capital_amount": round(equity_invested * (promoter_eq_pct / 100.0), 2),
+            "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (promoter_eq_pct / 100.0), 2),
+        },
+        {
+            "stakeholder": "Fundo de Investimento / Parceiro Estratégico (Pro-Forma)",
+            "instrument": "Capital Preferencial / Participação Minoritária",
+            "share_pct": fund_eq_pct,
+            "capital_amount": round(equity_invested * (fund_eq_pct / 100.0), 2),
+            "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (fund_eq_pct / 100.0), 2),
+        },
+    ]
+
+    exit_options = [
+        {
+            "strategy": "Venda Estratégica (Fusão e Aquisição / Regional SADC)",
+            "target_year": f"Ano {horizon}",
+            "valuation_basis": f"5.0x–6.0x EV/EBITDA ({horizon}º exercício)",
+            "estimated_moic": f"{base_case['moic']:.2f}x – {multiples[2]['moic']:.2f}x",
+        },
+        {
+            "strategy": "Recompra pelos Promotores (Management Buyout — MBO)",
+            "target_year": f"Ano {max(3, horizon - 1)}",
+            "valuation_basis": "4.0x–5.0x EV/EBITDA via caixa acumulado",
+            "estimated_moic": f"{multiples[0]['moic']:.2f}x – {base_case['moic']:.2f}x",
+        },
+        {
+            "strategy": "Recapitalização & Distribuição Contínua de Dividendos",
+            "target_year": f"Ano {max(3, horizon - 2)}–{horizon}",
+            "valuation_basis": "Cash Yield FCFE recorrente após amortização parcial",
+            "estimated_moic": f"{(fcfe_total_op / equity_invested if equity_invested > 0 else 0.0):.2f}x (Dividendos puros)",
+        },
+    ]
+
+    return {
+        "horizon_years": horizon,
+        "i0": round(i0, 2),
+        "equity_invested": round(equity_invested, 2),
+        "debt_initial": round(debt_initial, 2),
+        "equity_ratio_pct": round(equity_ratio_pct, 1),
+        "dcf_enterprise_value": round(dcf_ev, 2),
+        "dcf_equity_value": round(max(0.0, dcf_ev - debt_initial), 2),
+        "ebitda_avg": round(ebitda_avg, 2),
+        "ebitda_final": round(ebitda_final, 2),
+        "net_debt_end": round(net_debt_end, 2),
+        "fcfe_total_operational": round(fcfe_total_op, 2),
+        "base_multiple": 5.0,
+        "base_ev_5x": base_case["enterprise_value"],
+        "base_equity_exit_5x": base_case["equity_value_exit"],
+        "base_moic_5x": base_case["moic"],
+        "irr_equity_pure_pct": irr_equity_pure,
+        "irr_equity_with_exit_pct": irr_equity_with_exit,
+        "multiples_table": multiples,
+        "cap_table": cap_table,
+        "exit_options": exit_options,
         "exchange_rate_applied": exchange_rate,
     }

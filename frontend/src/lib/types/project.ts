@@ -245,7 +245,8 @@ export interface DeliverableFormatOption {
     | "bank_financing"
     | "ppp_project"
     | "project_finance"
-    | "ifc_afdb_bda_dossier";
+    | "ifc_afdb_bda_dossier"
+    | "executive_summary_2p";
   label_pt: string;
   label_en: string;
   badge_pt: string;

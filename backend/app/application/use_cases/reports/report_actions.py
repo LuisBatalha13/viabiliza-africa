@@ -204,6 +204,57 @@ class DownloadReportUseCase:
             filename = f"relatorio_{report.report_type.value}_{report.id}.docx"
             return docx_bytes, filename, False
 
+        if fmt == "pptx":
+            if self._aggregator is None:
+                raise ValidationError("Exportação PowerPoint (.pptx) não configurada neste servidor")
+            from app.infrastructure.pptx.pitch_deck_generator import PitchDeckPptxGenerator
+
+            bundle = self._aggregator.aggregate(
+                project_id,
+                report_currency=report.currency,
+                report_language=report.language.value,
+            )
+            bundle.verification_hash = report.verification_hash
+            meta = report.metadata if isinstance(report.metadata, dict) else {}
+            bundle.template_style = meta.get("template_style", "modern")
+            bundle.deliverable_format = meta.get("deliverable_format", "investment_memo")
+            base_url = _resolve_frontend_base(self._config)
+            verify_url = f"{base_url}/verify/report/{report.verification_hash}"
+            pptx_bytes = PitchDeckPptxGenerator().generate(
+                bundle,
+                verification_url=verify_url,
+                qr_image_b64=report.qr_code_image,
+                template_style=bundle.template_style,
+            )
+            filename = f"pitch_deck_{report.project_id}_{report.id}.pptx"
+            return pptx_bytes, filename, False
+
+        if fmt == "teaser_pdf":
+            if self._aggregator is None:
+                raise ValidationError("Resumo Executivo 2 Páginas não configurado neste servidor")
+            from app.infrastructure.pdf.international_report import InternationalReportPdf
+
+            bundle = self._aggregator.aggregate(
+                project_id,
+                report_currency=report.currency,
+                report_language=report.language.value,
+            )
+            bundle.verification_hash = report.verification_hash
+            meta = report.metadata if isinstance(report.metadata, dict) else {}
+            bundle.template_style = meta.get("template_style", "classic")
+            bundle.deliverable_format = "executive_summary_2p"
+            base_url = _resolve_frontend_base(self._config)
+            verify_url = f"{base_url}/verify/report/{report.verification_hash}"
+            teaser_bytes = InternationalReportPdf(
+                bundle,
+                verification_url=verify_url,
+                qr_image_b64=report.qr_code_image,
+                template_style=bundle.template_style,
+                summary_2p=True,
+            ).build()
+            filename = f"resumo_executivo_2p_{report.id}.pdf"
+            return teaser_bytes, filename, False
+
         content = _read_or_regenerate_pdf(
             reports=self._reports,
             report=report,

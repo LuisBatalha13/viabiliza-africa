@@ -416,7 +416,8 @@ class TestBankableManualFramework(unittest.TestCase):
                 bundle, verification_url=verify_url, qr_image_b64=None, template_style=style
             ).build()
             reader = PdfReader(io.BytesIO(pdf_bytes))
-            self.assertGreaterEqual(len(reader.pages), 12)
+            self.assertGreaterEqual(len(reader.pages), 20)
+            self.assertLessEqual(len(reader.pages), 40)
             pdf_text = "\n".join((p.extract_text() or "") for p in reader.pages)
             for marker in (
                 "INFOGRÁFICO IFC",
@@ -433,6 +434,112 @@ class TestBankableManualFramework(unittest.TestCase):
                 "Painel Visual ESG",
             ):
                 self.assertIn(marker, pdf_text, f"Marker '{marker}' ausente no tema {style}")
+
+    def test_20plus_pages_equity_valuation_2page_teaser_and_pptx_pitch_deck(self):
+        from datetime import datetime, timezone
+        from types import SimpleNamespace
+        from pptx import Presentation
+        from app.application.use_cases.reports.report_actions import DownloadReportUseCase
+        from app.config import Config
+        from app.domain.catalog.economic_context import compute_equity_valuation_metrics
+        from app.domain.entities.report import Report
+        from app.domain.enums.report_language import ReportLanguage
+        from app.infrastructure.docx.report_docx_generator import ReportDocxGenerator
+        from app.infrastructure.pptx.pitch_deck_generator import PitchDeckPptxGenerator
+
+        vhash = "dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11bb22cc33dd44ee55ff66aa11"
+        bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        bundle.deliverable_format = ReportDeliverable.INVESTMENT_MEMO.value
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+
+        # 1. Equity Valuation / MOIC / Cap Table / Exit SSoT
+        eq = compute_equity_valuation_metrics(
+            cash_flows=bundle.cash_flows,
+            indicators_summary=bundle.indicators_summary,
+            assumptions=bundle.assumptions,
+        )
+        self.assertGreater(eq["dcf_enterprise_value"], 0)
+        self.assertGreater(eq["base_moic_5x"], 1.0)
+        self.assertEqual(len(eq["multiples_table"]), 4)
+        self.assertEqual(len(eq["cap_table"]), 2)
+        self.assertEqual(len(eq["exit_options"]), 3)
+
+        # 2. PDF completo 20+ páginas com anexos e secção de Fundos
+        full_pdf = InternationalReportPdf(
+            bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern"
+        ).build()
+        full_reader = PdfReader(io.BytesIO(full_pdf))
+        self.assertGreaterEqual(len(full_reader.pages), 20)
+        full_txt = "\n".join((pg.extract_text() or "") for pg in full_reader.pages)
+        for marker in (
+            "EQUITY VALUATION, MOIC, CAP TABLE",
+            "ANEXO A: CRONOGRAMA DETALHADO DE AMORTIZAÇÃO",
+            "ANEXO B: MATRIZ DETALHADA DE RISCOS",
+            "IFC PS1",
+            "ANEXO C: SENSIBILIDADE BIVARIADA",
+            "ANEXO D: INVENTÁRIO ANALÍTICO DE CAPEX",
+        ):
+            self.assertIn(marker, full_txt)
+
+        # 3. Resumo Executivo de 2 Páginas autónomo
+        teaser_pdf = InternationalReportPdf(
+            bundle, verification_url=verify_url, qr_image_b64=None, template_style="classic", summary_2p=True
+        ).build()
+        teaser_reader = PdfReader(io.BytesIO(teaser_pdf))
+        self.assertEqual(len(teaser_reader.pages), 2)
+        teaser_txt = "\n".join((pg.extract_text() or "") for pg in teaser_reader.pages)
+        self.assertIn("RESUMO EXECUTIVO (2 PÁGINAS)", teaser_txt)
+        self.assertIn("MOIC Base", teaser_txt)
+
+        # 4. Pitch Deck PowerPoint (.pptx) com 12 slides
+        pptx_bytes = PitchDeckPptxGenerator().generate(
+            bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern"
+        )
+        prs = Presentation(io.BytesIO(pptx_bytes))
+        self.assertEqual(len(prs.slides), 12)
+        slide_texts = "\n".join(
+            shape.text
+            for slide in prs.slides
+            for shape in slide.shapes
+            if getattr(shape, "has_text_frame", False)
+        )
+        self.assertIn("PITCH DECK INVESTIDORES", slide_texts)
+        self.assertIn("EQUITY VALUATION", slide_texts)
+
+        # 5. DownloadReportUseCase ?format=pptx e ?format=teaser_pdf
+        rid = uuid4()
+        uid = uuid4()
+        rep = Report(
+            id=rid,
+            project_id=bundle.project.id,
+            report_type=ReportType.INTERNATIONAL,
+            language=ReportLanguage.PT,
+            currency="AOA",
+            title="Investment Memo",
+            verification_hash=vhash,
+            pdf_storage_path=f"{bundle.project.id}/memo.pdf",
+            file_size_bytes=100,
+            qr_code_data=verify_url,
+            qr_code_image=None,
+            metadata={"template_style": "modern", "deliverable_format": ReportDeliverable.INVESTMENT_MEMO.value},
+            generated_by=uid,
+            created_at=datetime.now(timezone.utc),
+        )
+        uc = DownloadReportUseCase(
+            context_resolver=SimpleNamespace(resolve=lambda _a, _p: SimpleNamespace(actor=SimpleNamespace(), project=bundle.project, is_shared=False)),
+            report_policy=SimpleNamespace(can_download=lambda *_a, **_kw: True),
+            report_repository=SimpleNamespace(find_by_id=lambda r: rep if r == rid else None),
+            aggregator=SimpleNamespace(aggregate=lambda *_a, **_kw: bundle),
+            docx_generator=ReportDocxGenerator(),
+            config=Config(),
+        )
+        pptx_dl, pptx_name, _ = uc.execute(actor_id=uid, project_id=bundle.project.id, report_id=rid, file_format="pptx")
+        self.assertTrue(pptx_name.endswith(".pptx"))
+        self.assertEqual(len(Presentation(io.BytesIO(pptx_dl)).slides), 12)
+
+        t_dl, t_name, _ = uc.execute(actor_id=uid, project_id=bundle.project.id, report_id=rid, file_format="teaser_pdf")
+        self.assertTrue(t_name.endswith(".pdf"))
+        self.assertEqual(len(PdfReader(io.BytesIO(t_dl)).pages), 2)
 
 
 if __name__ == "__main__":
