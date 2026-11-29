@@ -60,6 +60,9 @@ class Project:
     aipex_incentives: list | None = None
     bankable_dossier: dict | None = None
     strategic_generated_at: datetime | None = None
+    matched_import_categories: list[str] | None = None
+    commodity_tags: list[str] | None = None
+    hs_code: str | None = None
 
     @property
     def is_deleted(self) -> bool:

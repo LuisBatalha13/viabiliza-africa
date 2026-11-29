@@ -364,10 +364,19 @@ class PitchDeckPptxGenerator:
         # ── SLIDE 4: AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL)
         s4 = prs.slides.add_slide(blank)
         _header_footer(s4, "04", "AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL)", f"Enquadramento Macroeconómico Contextualizado ao Produto: {eco['product_focus']}")
+        ine_ctx = getattr(data, "ine_import_context", None) or {}
+        ine_cat = ine_ctx.get("primary_category") if isinstance(ine_ctx, dict) else None
+        national_eco_text = eco["national_economy_pt"]
+        if isinstance(ine_cat, dict):
+            national_eco_text += (
+                f"\n\nRadar INE ({ine_cat.get('latest_period', '')}): "
+                f"{ine_cat.get('name_pt', '')} representa {float(ine_cat.get('ics_pct', 0)):.1f}% das importações "
+                f"(+{float(ine_cat.get('yoy_growth_pct', 0)):.1f}% homólogo) com lacuna IMI de {float(ine_cat.get('imi_pct', 0)):.1f}%."
+            )
         eco_cards = [
             ("ECONOMIA INTERNACIONAL", "Macro & Capital DFI", eco["international_economy_pt"], c_primary),
             ("PRODUTO MUNDIAL", eco["product_focus"][:28], eco["world_product_pt"], c_sec),
-            ("ECONOMIA NACIONAL (ANGOLA)", "PDN · PRODESI · SADC", eco["national_economy_pt"], c_accent),
+            ("ECONOMIA NACIONAL (ANGOLA)", "PDN · PRODESI · SADC", national_eco_text, c_accent),
         ]
         for idx, (et, es, eb, ecol) in enumerate(eco_cards):
             x = 0.55 + idx * 4.15

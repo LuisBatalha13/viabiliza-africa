@@ -108,6 +108,9 @@ class IProjectRepository(ABC):
         loan_term_months: int | None = None,
         bank_branch: str | None = None,
         bankable_dossier: dict | None = None,
+        matched_import_categories: list[str] | None = None,
+        commodity_tags: list[str] | None = None,
+        hs_code: str | None = None,
     ) -> Project:
         ...
 
@@ -150,6 +153,9 @@ class IProjectRepository(ABC):
         loan_term_months: int | None = None,
         bank_branch: str | None = None,
         bankable_dossier: dict | None = None,
+        matched_import_categories: list[str] | None = None,
+        commodity_tags: list[str] | None = None,
+        hs_code: str | None = None,
     ) -> Project:
         ...
 

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   FileText,
   FolderKanban,
+  Globe2,
   Landmark,
   LayoutDashboard,
   Receipt,
@@ -24,6 +25,7 @@ const LINKS = [
   { href: "/financiador/documentos", labelKey: "bankPortal.navDocuments", icon: FileText },
   { href: "/financiador/actividade", labelKey: "bankPortal.navActivity", icon: Activity },
   { href: "/financiador/relatorios", labelKey: "bankPortal.navReports", icon: Landmark },
+  { href: "/importacoes", labelKey: "nav.imports", icon: Globe2 },
 ] as const;
 
 export function BankPortalNav({ className }: { className?: string }) {

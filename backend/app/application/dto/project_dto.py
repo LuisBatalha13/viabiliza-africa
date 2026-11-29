@@ -42,6 +42,9 @@ class CreateProjectInput:
     loan_term_months: int | None = None
     bank_branch: str | None = None
     bankable_dossier: dict | None = None
+    matched_import_categories: list[str] | None = None
+    commodity_tags: list[str] | None = None
+    hs_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -83,6 +86,9 @@ class UpdateProjectInput:
     loan_term_months: int | None = None
     bank_branch: str | None = None
     bankable_dossier: dict | None = None
+    matched_import_categories: list[str] | None = None
+    commodity_tags: list[str] | None = None
+    hs_code: str | None = None
 
 
 @dataclass(frozen=True)
@@ -185,6 +191,9 @@ class ProjectOutput:
     loan_term_months: int | None = None
     bank_branch: str | None = None
     bankable_dossier: dict | None = None
+    matched_import_categories: list[str] | None = None
+    commodity_tags: list[str] | None = None
+    hs_code: str | None = None
     # Saldo automático: investimento inicial − saídas (cost items)
     spent_total: str = "0"
     remaining_balance: str = "0"
@@ -196,8 +205,10 @@ class ProjectOutput:
     swot_analysis: dict | None = None
     risk_register: list | None = None
     aipex_incentives: list | None = None
-    bankable_dossier: dict | None = None
     strategic_generated_at: datetime | None = None
+    matched_import_categories: list[str] | None = None
+    commodity_tags: list[str] | None = None
+    hs_code: str | None = None
     my_access: dict | None = None
 
 

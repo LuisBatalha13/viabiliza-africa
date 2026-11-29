@@ -119,6 +119,9 @@ class CreateProjectSchema(Schema):
     loan_term_months = fields.Integer(allow_none=True, validate=validate.Range(min=1, max=360))
     bank_branch = fields.String(allow_none=True, validate=validate.Length(max=150))
     bankable_dossier = fields.Dict(allow_none=True)
+    matched_import_categories = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
+    commodity_tags = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
+    hs_code = fields.String(allow_none=True, validate=validate.Length(max=16))
 
     @pre_load
     def _clean_optional_blanks(self, data, **kwargs):
@@ -189,6 +192,9 @@ class UpdateProjectSchema(Schema):
     loan_term_months = fields.Integer(allow_none=True, validate=validate.Range(min=1, max=360))
     bank_branch = fields.String(allow_none=True, validate=validate.Length(max=150))
     bankable_dossier = fields.Dict(allow_none=True)
+    matched_import_categories = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
+    commodity_tags = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
+    hs_code = fields.String(allow_none=True, validate=validate.Length(max=16))
 
     @pre_load
     def _clean_optional_blanks(self, data, **kwargs):

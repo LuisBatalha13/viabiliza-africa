@@ -50,6 +50,7 @@ export const en: Messages = {
     myOffice: "My office",
     offices: "Offices",
     bankInstitutions: "Financing institutions",
+    imports: "Import radar",
     expand: "Expand menu",
     collapse: "Collapse menu",
   },

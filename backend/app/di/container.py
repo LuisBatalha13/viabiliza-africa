@@ -127,6 +127,17 @@ from app.application.use_cases.financier.billing_integration_use_cases import (
     SyncBillingViaApiKeyUseCase,
     SyncProjectBillingIntegrationUseCase,
 )
+from app.application.use_cases.imports.import_module_use_cases import (
+    BulkImportStatisticsFileUseCase,
+    EvaluateImportAlertsUseCase,
+    GetImportDashboardUseCase,
+    GetProjectImportContextUseCase,
+    ImportIntelligenceLoader,
+    ListImportStatisticsUseCase,
+    ManageImportAlertRuleUseCase,
+    UpdateImportAlertStatusUseCase,
+    UpsertImportStatisticUseCase,
+)
 from app.application.use_cases.subscriptions.public_plans import (
     GetMySubscriptionUseCase,
     ListPublicPlansUseCase,
@@ -262,6 +273,7 @@ from app.domain.repositories.analysis_repository import (
 )
 from app.domain.repositories.audit_trail_repository import IAuditTrailRepository
 from app.domain.repositories.budget_repository import IBudgetRepository
+from app.domain.repositories.import_repository import IImportRepository
 from app.domain.repositories.notification_repository import INotificationRepository
 from app.domain.repositories.collaboration_repository import (
     IChatMessageRepository,
@@ -319,6 +331,7 @@ from app.infrastructure.supabase.admin_config_repository import (
 from app.infrastructure.supabase.platform_settings_repository import (
     SupabasePlatformSettingsRepository,
 )
+from app.infrastructure.supabase.import_repository import SupabaseImportRepository
 from app.infrastructure.supabase.access_log_repository import SupabaseAccessLogRepository
 from app.infrastructure.supabase.analysis_repository import (
     SupabaseFinancialAnalysisRepository,
@@ -614,6 +627,17 @@ class Container:
     get_subscription_fiscal_export_use_case: GetSubscriptionFiscalDocumentExportUseCase
     issue_subscription_fiscal_document_use_case: IssueSubscriptionFiscalDocumentUseCase
 
+    # Módulo Independente de Inteligência de Importações (INE/AGT)
+    import_repository: IImportRepository
+    get_import_dashboard_use_case: GetImportDashboardUseCase
+    list_import_statistics_use_case: ListImportStatisticsUseCase
+    upsert_import_statistic_use_case: UpsertImportStatisticUseCase
+    bulk_import_statistics_file_use_case: BulkImportStatisticsFileUseCase
+    evaluate_import_alerts_use_case: EvaluateImportAlertsUseCase
+    update_import_alert_status_use_case: UpdateImportAlertStatusUseCase
+    manage_import_alert_rule_use_case: ManageImportAlertRuleUseCase
+    get_project_import_context_use_case: GetProjectImportContextUseCase
+
 
 def _create_trello_provider(config: Config):
     """Inicializa Trello apenas se credenciais e dependência requests existirem."""
@@ -706,6 +730,17 @@ def build_container(config: Config | None = None) -> Container:
     payment_repository = SupabaseSubscriptionPaymentRepository(supabase)
     account_erp_billing_repository = SupabaseAccountErpBillingRepository(supabase)
     platform_settings_repository = SupabasePlatformSettingsRepository(supabase)
+    import_repository = SupabaseImportRepository(supabase)
+    import_intelligence_loader = ImportIntelligenceLoader(
+        import_repository,
+        project_repository,
+        assumptions_repository,
+        cost_item_repository,
+    )
+    get_project_import_context_use_case = GetProjectImportContextUseCase(
+        import_repository,
+        import_intelligence_loader,
+    )
     commercial_pricing_service = CommercialPricingService(platform_settings_repository)
     appy_pay_client = AppyPayClient(config)
 
@@ -771,6 +806,7 @@ def build_container(config: Config | None = None) -> Container:
         audit_trail_repository,
         kanban_task_repository,
         assumptions_repository,
+        get_project_import_context_use_case,
     )
     study_integrity_validator = StudyIntegrityValidator()
     report_prerequisites_validator = ReportPrerequisitesValidator(
@@ -1703,4 +1739,34 @@ def build_container(config: Config | None = None) -> Container:
             financier_portfolio_loader,
             billing_integration_repository,
         ),
+        import_repository=import_repository,
+        get_import_dashboard_use_case=GetImportDashboardUseCase(
+            user_repository,
+            import_repository,
+            import_intelligence_loader,
+        ),
+        list_import_statistics_use_case=ListImportStatisticsUseCase(import_repository),
+        upsert_import_statistic_use_case=UpsertImportStatisticUseCase(
+            user_repository,
+            import_repository,
+        ),
+        bulk_import_statistics_file_use_case=BulkImportStatisticsFileUseCase(
+            user_repository,
+            import_repository,
+        ),
+        evaluate_import_alerts_use_case=EvaluateImportAlertsUseCase(
+            user_repository,
+            import_repository,
+            import_intelligence_loader,
+            notification_service,
+        ),
+        update_import_alert_status_use_case=UpdateImportAlertStatusUseCase(
+            user_repository,
+            import_repository,
+        ),
+        manage_import_alert_rule_use_case=ManageImportAlertRuleUseCase(
+            user_repository,
+            import_repository,
+        ),
+        get_project_import_context_use_case=get_project_import_context_use_case,
     )

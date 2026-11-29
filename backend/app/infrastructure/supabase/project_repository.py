@@ -227,6 +227,9 @@ class SupabaseProjectRepository(IProjectRepository):
         loan_term_months: int | None = None,
         bank_branch: str | None = None,
         bankable_dossier: dict | None = None,
+        matched_import_categories: list[str] | None = None,
+        commodity_tags: list[str] | None = None,
+        hs_code: str | None = None,
     ) -> Project:
         payload = {
             "owner_id": str(owner_id),
@@ -246,6 +249,9 @@ class SupabaseProjectRepository(IProjectRepository):
             "bank_rate_label": bank_rate_label,
             "bank_rate_source_url": bank_rate_source_url,
             "bankable_dossier": bankable_dossier if isinstance(bankable_dossier, dict) else {},
+            "matched_import_categories": matched_import_categories or [],
+            "commodity_tags": commodity_tags or [],
+            "hs_code": hs_code,
             **_extended_payload(
                 rep_full_name=rep_full_name,
                 rep_email=rep_email,
@@ -312,6 +318,9 @@ class SupabaseProjectRepository(IProjectRepository):
         loan_term_months: int | None = None,
         bank_branch: str | None = None,
         bankable_dossier: dict | None = None,
+        matched_import_categories: list[str] | None = None,
+        commodity_tags: list[str] | None = None,
+        hs_code: str | None = None,
     ) -> Project:
         payload: dict = {}
         if name is not None:
@@ -344,6 +353,12 @@ class SupabaseProjectRepository(IProjectRepository):
             payload["bank_rate_source_url"] = bank_rate_source_url
         if bankable_dossier is not None:
             payload["bankable_dossier"] = bankable_dossier
+        if matched_import_categories is not None:
+            payload["matched_import_categories"] = matched_import_categories
+        if commodity_tags is not None:
+            payload["commodity_tags"] = commodity_tags
+        if hs_code is not None:
+            payload["hs_code"] = hs_code
         payload.update(
             _extended_payload(
                 rep_full_name=rep_full_name,

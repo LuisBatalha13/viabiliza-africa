@@ -48,6 +48,7 @@ export const pt = {
     myOffice: "Meu escritório",
     offices: "Escritórios",
     bankInstitutions: "Instituições financiadoras",
+    imports: "Radar de importações",
     expand: "Expandir menu",
     collapse: "Recolher menu",
   },

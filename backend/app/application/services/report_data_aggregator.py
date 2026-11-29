@@ -38,6 +38,7 @@ class ReportDataAggregator:
         audit_trail_repository: IAuditTrailRepository,
         task_repository: IKanbanTaskRepository,
         assumptions_repository: IFinancialAssumptionsRepository | None = None,
+        import_context_use_case=None,
     ) -> None:
         self._projects = project_repository
         self._users = user_repository
@@ -50,6 +51,7 @@ class ReportDataAggregator:
         self._audit = audit_trail_repository
         self._tasks = task_repository
         self._assumptions = assumptions_repository
+        self._import_context = import_context_use_case
 
     def aggregate(
         self,
@@ -224,6 +226,12 @@ class ReportDataAggregator:
             indicators_summary=bundle.indicators_summary,
             currency=report_currency,
         )
+
+        if self._import_context is not None:
+            try:
+                bundle.ine_import_context = self._import_context.execute_for_project(project)
+            except Exception:
+                bundle.ine_import_context = {}
 
         return bundle
 

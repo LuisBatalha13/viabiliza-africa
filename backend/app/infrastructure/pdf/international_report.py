@@ -1354,6 +1354,16 @@ class InternationalReportPdf(PdfReportBuilder):
                 f"Retenção cambial líquida de {float(eco.get('fx_savings_pct', 0.0)):.1f}% alinhada ao PRODESI & BNA",
             ],
         ]
+        ine_ctx = getattr(self.data, "ine_import_context", None) or {}
+        ine_cat = ine_ctx.get("primary_category") if isinstance(ine_ctx, dict) else None
+        if isinstance(ine_cat, dict):
+            impact_rows.append(
+                [
+                    f"Radar INE ({ine_cat.get('latest_period', 'Actual')}) · {ine_cat.get('name_pt', '')[:28]}",
+                    f"IMI <b>{float(ine_cat.get('imi_pct', 0)):.1f}%</b> · YoY {float(ine_cat.get('yoy_growth_pct', 0)):+.1f}%",
+                    f"Peso Import. Nacional (ICS): {float(ine_cat.get('ics_pct', 0)):.1f}% · SCR Líquido actual: {float(ine_cat.get('scr_net_pct', 0)):.1f}%",
+                ]
+            )
         t_impact = self._exec_table(
             ["INDICADOR DE IMPACTO ECONÓMICO-SOCIAL", "VALOR APURADO", "DECOMPOSIÇÃO & ALINHAMENTO IFC / BNA"],
             impact_rows,

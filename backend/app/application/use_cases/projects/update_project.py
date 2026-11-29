@@ -21,6 +21,7 @@ from app.domain.repositories.cost_item_repository import ICostItemRepository
 from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.repositories.user_repository import IUserRepository
 from app.domain.catalog.angola_admin_divisions import is_valid_municipality, is_valid_province
+from app.domain.catalog.import_taxonomy import classify_project_import_alignment
 from app.infrastructure.geocoding.location_geocoder import LocationGeocoder
 
 
@@ -95,6 +96,23 @@ class UpdateProjectUseCase:
                 geocode_verified = geo.verified
                 geocode_source = geo.source
 
+        classification = classify_project_import_alignment(
+            sector=(sector.value if sector else project.sector.value),
+            name=(input_data.name.strip() if input_data.name else project.name),
+            description=(input_data.description if input_data.description is not None else project.description),
+            company_activity=(input_data.company_activity if input_data.company_activity is not None else project.company_activity),
+            explicit_categories=(
+                input_data.matched_import_categories
+                if input_data.matched_import_categories is not None
+                else getattr(project, "matched_import_categories", None)
+            ),
+            explicit_commodities=(
+                input_data.commodity_tags
+                if input_data.commodity_tags is not None
+                else getattr(project, "commodity_tags", None)
+            ),
+        )
+
         updated = self._projects.update(
             input_data.project_id,
             name=input_data.name.strip() if input_data.name else None,
@@ -130,6 +148,9 @@ class UpdateProjectUseCase:
             loan_term_months=input_data.loan_term_months,
             bank_branch=input_data.bank_branch.strip() if input_data.bank_branch else None,
             bankable_dossier=input_data.bankable_dossier,
+            matched_import_categories=classification["matched_import_categories"],
+            commodity_tags=classification["commodity_tags"],
+            hs_code=input_data.hs_code,
         )
 
         self._access_logs.create(

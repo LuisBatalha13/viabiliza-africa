@@ -82,6 +82,9 @@ def map_project_row(row: dict) -> Project:
             if row.get("strategic_generated_at")
             else None
         ),
+        matched_import_categories=list(row.get("matched_import_categories") or []),
+        commodity_tags=list(row.get("commodity_tags") or []),
+        hs_code=row.get("hs_code"),
     )
 
 

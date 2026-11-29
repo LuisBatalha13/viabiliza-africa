@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   Briefcase,
@@ -346,6 +347,39 @@ export function OverviewTab({
       </Card>
 
       <SectorProfilePanel projectId={project.id} />
+
+      <Card variant="panel">
+        <CardHeader
+          eyebrow="Radar INE / PRODESI"
+          title="Enquadramento de Substituição de Importações"
+          description="Classificação automática do projecto face às categorias oficiais de importação e cadeias agroindustriais."
+          action={
+            <Link
+              href="/importacoes"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
+            >
+              <Globe2 className="h-3.5 w-3.5" />
+              Abrir Radar de Importações
+            </Link>
+          }
+        />
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {(project.matched_import_categories ?? []).length > 0 ? (
+            (project.matched_import_categories ?? []).map((cat) => (
+              <Badge key={cat} variant={cat === "not_applicable" ? "default" : "info"}>
+                {cat === "not_applicable" ? "Serviços (Não aplicável a importações)" : `INE: ${cat}`}
+              </Badge>
+            ))
+          ) : (
+            <Badge variant="default">Classificação automática pendente de atualização</Badge>
+          )}
+          {(project.commodity_tags ?? []).map((tag) => (
+            <Badge key={tag} variant="success">
+              Cadeia: {tag.replace(/_/g, " ")}
+            </Badge>
+          ))}
+        </div>
+      </Card>
 
       {canEdit ? (
         <Card variant="panel">

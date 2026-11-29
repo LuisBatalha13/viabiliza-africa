@@ -6,6 +6,7 @@ import {
   CreditCard,
   Briefcase,
   FolderKanban,
+  Globe2,
   Landmark,
   LayoutDashboard,
   Megaphone,
@@ -48,6 +49,7 @@ export default function ProtectedLayout({
     const items = [
       { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
       { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
+      { href: "/importacoes", label: t("nav.imports"), icon: Globe2 },
     ];
     if (user?.role === "financial") {
       items.push({ href: "/escritorio", label: t("nav.myOffice"), icon: Briefcase });

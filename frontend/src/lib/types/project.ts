@@ -118,6 +118,12 @@ export interface Project {
 
   spent_total?: string;
 
+  matched_import_categories?: string[];
+
+  commodity_tags?: string[];
+
+  hs_code?: string | null;
+
   /** Saldo disponível = investimento − saídas */
 
   remaining_balance?: string;

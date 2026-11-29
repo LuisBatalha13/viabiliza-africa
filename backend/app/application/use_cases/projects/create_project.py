@@ -10,6 +10,7 @@ from app.domain.catalog.angola_admin_divisions import (
     is_valid_municipality,
     is_valid_province,
 )
+from app.domain.catalog.import_taxonomy import classify_project_import_alignment
 from app.domain.enums.access_action import AccessAction
 from app.domain.enums.country import Country
 from app.domain.enums.currency import Currency
@@ -94,6 +95,15 @@ class CreateProjectUseCase:
                 geocode_verified = geo.verified
                 geocode_source = geo.source
 
+        classification = classify_project_import_alignment(
+            sector=input_data.sector,
+            name=input_data.name,
+            description=input_data.description,
+            company_activity=input_data.company_activity,
+            explicit_categories=input_data.matched_import_categories,
+            explicit_commodities=input_data.commodity_tags,
+        )
+
         project = self._projects.create(
             owner_id=actor.id,
             name=input_data.name.strip(),
@@ -128,6 +138,10 @@ class CreateProjectUseCase:
             financing_type=input_data.financing_type,
             loan_term_months=input_data.loan_term_months,
             bank_branch=input_data.bank_branch.strip() if input_data.bank_branch else None,
+            bankable_dossier=input_data.bankable_dossier,
+            matched_import_categories=classification["matched_import_categories"],
+            commodity_tags=classification["commodity_tags"],
+            hs_code=input_data.hs_code,
         )
 
         if self._strategic_insights:

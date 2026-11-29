@@ -136,6 +136,9 @@ def to_project_output(
         aipex_incentives=project.aipex_incentives or [],
         bankable_dossier=project.bankable_dossier or {},
         strategic_generated_at=project.strategic_generated_at,
+        matched_import_categories=list(getattr(project, "matched_import_categories", None) or []),
+        commodity_tags=list(getattr(project, "commodity_tags", None) or []),
+        hs_code=getattr(project, "hs_code", None),
         my_access=my_access,
     )
 

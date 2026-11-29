@@ -191,10 +191,16 @@ function toSelectOptions(items: MetadataOption[]) {
 
 interface ProjectWizardProps {
   project?: Project;
+  prefill?: {
+    sector?: string;
+    province?: string;
+    commodity?: string;
+    importCategory?: string;
+  };
   onSuccess?: (project: Project) => void;
 }
 
-export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
+export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProps) {
   const router = useRouter();
   const { user } = useAuth();
   const [step, setStep] = useState(0);
@@ -253,10 +259,12 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
       rep_role: project?.rep_role ?? "",
       company_tax_id: project?.company_tax_id ?? "",
       company_name: project?.company_name ?? "",
-      company_province: project?.company_province ?? "",
+      company_province: project?.company_province ?? prefill?.province ?? "",
       company_municipality: project?.company_municipality ?? "",
       company_address: project?.company_address ?? "",
-      company_activity: project?.company_activity ?? "",
+      company_activity:
+        project?.company_activity ??
+        (prefill?.commodity ? `Processamento / Substituição de importações (${prefill.commodity})` : ""),
       company_phone: project?.company_phone ?? "",
       company_email: project?.company_email ?? "",
       company_website: project?.company_website ?? "",
@@ -264,9 +272,13 @@ export function ProjectWizard({ project, onSuccess }: ProjectWizardProps) {
       company_longitude: project?.company_longitude ?? "",
       geocode_verified: project?.geocode_verified ?? false,
       geocode_source: project?.geocode_source ?? "",
-      name: project?.name ?? "",
+      name:
+        project?.name ??
+        (prefill?.commodity
+          ? `Unidade de Industrialização (${prefill.commodity.replace(/_/g, " ")})`
+          : ""),
       description: project?.description ?? "",
-      sector: project?.sector ?? "",
+      sector: project?.sector ?? prefill?.sector ?? "",
       country: project?.country ?? "AO",
       currency: project?.currency ?? "AOA",
       investment_amount: project?.investment_amount ?? "",

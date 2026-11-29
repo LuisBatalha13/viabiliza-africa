@@ -210,6 +210,9 @@ def create_project():
             loan_term_months=data.get("loan_term_months"),
             bank_branch=data.get("bank_branch"),
             bankable_dossier=data.get("bankable_dossier"),
+            matched_import_categories=data.get("matched_import_categories"),
+            commodity_tags=data.get("commodity_tags"),
+            hs_code=data.get("hs_code"),
             **_client_meta(),
         )
     )
@@ -311,6 +314,9 @@ def update_project(project_id: UUID):
             loan_term_months=data.get("loan_term_months"),
             bank_branch=data.get("bank_branch"),
             bankable_dossier=data.get("bankable_dossier"),
+            matched_import_categories=data.get("matched_import_categories"),
+            commodity_tags=data.get("commodity_tags"),
+            hs_code=data.get("hs_code"),
             **_client_meta(),
         )
     )

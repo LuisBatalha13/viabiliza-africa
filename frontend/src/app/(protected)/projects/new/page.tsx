@@ -1,9 +1,20 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+"use client";
 
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
+import { ArrowLeft, Globe2 } from "lucide-react";
+
+import { PageLoader } from "@/components/ui/spinner";
 import { ProjectWizard } from "@/features/projects/components/project-wizard";
 
-export default function NewProjectPage() {
+function NewProjectContent() {
+  const sp = useSearchParams();
+  const sector = sp.get("sector") || undefined;
+  const province = sp.get("province") || undefined;
+  const commodity = sp.get("commodity") || undefined;
+  const importCategory = sp.get("import_category") || undefined;
+
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex items-center gap-3">
@@ -21,7 +32,34 @@ export default function NewProjectPage() {
         </div>
       </div>
 
-      <ProjectWizard />
+      {(sector || province || commodity || importCategory) ? (
+        <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 px-4 py-2.5 text-xs text-teal-900">
+          <Globe2 className="h-4 w-4 text-teal-700 shrink-0" />
+          <span>
+            Pré-preenchido a partir do <strong>Radar de Importações</strong>
+            {commodity ? ` · Cadeia: ${commodity}` : ""}
+            {province ? ` · Província: ${province}` : ""}
+            {importCategory ? ` · Categoria INE: ${importCategory}` : ""}
+          </span>
+        </div>
+      ) : null}
+
+      <ProjectWizard
+        prefill={{
+          sector,
+          province,
+          commodity,
+          importCategory,
+        }}
+      />
     </div>
+  );
+}
+
+export default function NewProjectPage() {
+  return (
+    <Suspense fallback={<PageLoader layout="section" />}>
+      <NewProjectContent />
+    </Suspense>
   );
 }
