@@ -16,6 +16,11 @@ from app.infrastructure.supabase.ingestion_mappers import (
 from app.infrastructure.supabase.response_helpers import get_rows, get_single_row
 
 
+def _is_unique_violation(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return "23505" in msg or "duplicate key" in msg or "unique constraint" in msg
+
+
 class SupabaseBudgetRepository(IBudgetRepository):
     BUDGETS = "budgets"
     BUDGET_ITEMS = "budget_items"
@@ -76,20 +81,33 @@ class SupabaseBudgetRepository(IBudgetRepository):
         created_by: UUID,
         items: list[dict],
     ) -> Budget:
-        payload = {
-            "project_id": str(project_id),
-            "budget_number": budget_number,
-            "title": title,
-            "total_amount": str(total_amount),
-            "currency": currency,
-            "verification_hash": verification_hash,
-            "qr_code_data": qr_code_data,
-            "qr_code_image": qr_code_image,
-            "created_by": str(created_by),
-            "status": BudgetStatus.DRAFT.value,
-        }
-        response = self._client.table(self.BUDGETS).insert(payload).execute()
-        rows = get_rows(response)
+        candidate_num = budget_number
+        rows = []
+        for attempt in range(4):
+            payload = {
+                "project_id": str(project_id),
+                "budget_number": candidate_num,
+                "title": f"Orçamento {candidate_num}" if title == f"Orçamento {budget_number}" else title,
+                "total_amount": str(total_amount),
+                "currency": currency,
+                "verification_hash": verification_hash,
+                "qr_code_data": qr_code_data,
+                "qr_code_image": qr_code_image,
+                "created_by": str(created_by),
+                "status": BudgetStatus.DRAFT.value,
+            }
+            try:
+                response = self._client.table(self.BUDGETS).insert(payload).execute()
+                rows = get_rows(response)
+                break
+            except Exception as exc:
+                if _is_unique_violation(exc) and "budget_number" in str(exc).lower() and attempt < 3:
+                    year = datetime.now(timezone.utc).year
+                    base_next = self.next_budget_number()
+                    suffix_num = int(base_next.split("-")[-1]) + attempt
+                    candidate_num = f"ORC-{year}-{suffix_num:04d}"
+                    continue
+                raise
         if not rows:
             raise RuntimeError("Falha ao criar orçamento")
         budget = map_budget(rows[0])
@@ -141,24 +159,37 @@ class SupabaseBudgetRepository(IBudgetRepository):
         qr_code_data: str | None = None,
         qr_code_image: str | None = None,
     ) -> ProformaInvoice:
-        payload = {
-            "budget_id": str(budget_id),
-            "project_id": str(project_id),
-            "invoice_number": invoice_number,
-            "client_name": client_name,
-            "client_tax_id": client_tax_id,
-            "total_amount": str(total_amount),
-            "currency": currency,
-            "verification_hash": verification_hash,
-            "notes": notes,
-            "created_by": str(created_by),
-        }
-        if qr_code_data is not None:
-            payload["qr_code_data"] = qr_code_data
-        if qr_code_image is not None:
-            payload["qr_code_image"] = qr_code_image
-        response = self._client.table(self.PROFORMA).insert(payload).execute()
-        rows = get_rows(response)
+        candidate_inv = invoice_number
+        rows = []
+        for attempt in range(4):
+            payload = {
+                "budget_id": str(budget_id),
+                "project_id": str(project_id),
+                "invoice_number": candidate_inv,
+                "client_name": client_name,
+                "client_tax_id": client_tax_id,
+                "total_amount": str(total_amount),
+                "currency": currency,
+                "verification_hash": verification_hash,
+                "notes": notes,
+                "created_by": str(created_by),
+            }
+            if qr_code_data is not None:
+                payload["qr_code_data"] = qr_code_data
+            if qr_code_image is not None:
+                payload["qr_code_image"] = qr_code_image
+            try:
+                response = self._client.table(self.PROFORMA).insert(payload).execute()
+                rows = get_rows(response)
+                break
+            except Exception as exc:
+                if _is_unique_violation(exc) and "invoice_number" in str(exc).lower() and attempt < 3:
+                    year = datetime.now(timezone.utc).year
+                    base_next = self.next_invoice_number()
+                    suffix_num = int(base_next.split("-")[-1]) + attempt
+                    candidate_inv = f"PF-{year}-{suffix_num:05d}"
+                    continue
+                raise
         if not rows:
             raise RuntimeError("Falha ao criar fatura proforma")
         return map_proforma(rows[0])
@@ -184,46 +215,33 @@ class SupabaseBudgetRepository(IBudgetRepository):
         )
         return [map_proforma(r) for r in get_rows(response)]
 
-    def next_budget_number(self) -> str:
-        year = datetime.now(timezone.utc).year
+    def _next_sequential_code(self, table_name: str, column_name: str, prefix: str, pad: int) -> str:
         response = (
-            self._client.table(self.BUDGETS)
-            .select("budget_number")
-            .like("budget_number", f"ORC-{year}-%")
-            .order("created_at", desc=True)
-            .limit(1)
+            self._client.table(table_name)
+            .select(column_name)
+            .like(column_name, f"{prefix}%")
+            .limit(2000)
             .execute()
         )
         rows = get_rows(response)
-        if not rows:
-            return f"ORC-{year}-0001"
-        last = rows[0]["budget_number"].split("-")[-1]
-        try:
-            seq = int(last) + 1
-        except ValueError:
-            seq = 1
-        return f"ORC-{year}-{seq:04d}"
+        max_seq = 0
+        for row in rows:
+            raw = str(row.get(column_name) or "")
+            if not raw.startswith(prefix):
+                continue
+            suffix = raw[len(prefix):].split("-")[0]
+            if suffix.isdigit():
+                max_seq = max(max_seq, int(suffix))
+        return f"{prefix}{(max_seq + 1):0{pad}d}"
+
+    def next_budget_number(self) -> str:
+        year = datetime.now(timezone.utc).year
+        return self._next_sequential_code(self.BUDGETS, "budget_number", f"ORC-{year}-", 4)
 
     def next_invoice_number(self) -> str:
         """UC17 — Formato PF-{YYYY}-{XXXXX}."""
         year = datetime.now(timezone.utc).year
-        response = (
-            self._client.table(self.PROFORMA)
-            .select("invoice_number")
-            .like("invoice_number", f"PF-{year}-%")
-            .order("issued_at", desc=True)
-            .limit(1)
-            .execute()
-        )
-        rows = get_rows(response)
-        if not rows:
-            return f"PF-{year}-00001"
-        last = rows[0]["invoice_number"].split("-")[-1]
-        try:
-            seq = int(last) + 1
-        except ValueError:
-            seq = 1
-        return f"PF-{year}-{seq:05d}"
+        return self._next_sequential_code(self.PROFORMA, "invoice_number", f"PF-{year}-", 5)
 
     def delete_by_project(self, project_id: UUID) -> int:
         """Apaga proformas e orçamentos do projecto para libertar cost_items."""

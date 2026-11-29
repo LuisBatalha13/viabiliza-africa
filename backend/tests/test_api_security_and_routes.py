@@ -327,3 +327,80 @@ class TestApiSecurityAndRoutes(unittest.TestCase):
             self.assertIn("FACTURA", text.upper())
             self.assertIn("Agro Teste Lda", text)
             self.assertIn("TOTAL GERAL", text.upper())
+
+    def test_budget_number_uses_max_sequence_and_retries_unique_collision(self):
+        from datetime import datetime, timezone
+        from decimal import Decimal
+        from uuid import uuid4
+        from app.infrastructure.supabase.budget_repository import SupabaseBudgetRepository
+
+        year = datetime.now(timezone.utc).year
+        existing_rows = [
+            {"budget_number": f"ORC-{year}-0001"},
+            {"budget_number": f"ORC-{year}-0010"},
+            {"budget_number": f"ORC-{year}-0002"},
+        ]
+        attempts = {"count": 0}
+
+        class _Query:
+            def __init__(self, table_name: str):
+                self._table = table_name
+                self._payload = None
+                self._is_insert = False
+
+            def select(self, *_a):
+                return self
+
+            def like(self, *_a):
+                return self
+
+            def limit(self, *_a):
+                return self
+
+            def insert(self, payload):
+                self._payload = payload
+                self._is_insert = True
+                return self
+
+            def execute(self):
+                if self._is_insert:
+                    attempts["count"] += 1
+                    if attempts["count"] == 1:
+                        raise Exception('duplicate key value violates unique constraint "budgets_budget_number_key"')
+                    row = {
+                        "id": str(uuid4()),
+                        "project_id": self._payload["project_id"],
+                        "budget_number": self._payload["budget_number"],
+                        "title": self._payload["title"],
+                        "total_amount": self._payload["total_amount"],
+                        "currency": self._payload["currency"],
+                        "verification_hash": self._payload["verification_hash"],
+                        "qr_code_data": self._payload["qr_code_data"],
+                        "qr_code_image": self._payload["qr_code_image"],
+                        "status": "draft",
+                        "created_by": self._payload["created_by"],
+                        "approved_by": None,
+                        "approved_at": None,
+                        "created_at": datetime.now(timezone.utc).isoformat(),
+                    }
+                    return SimpleNamespace(data=[row])
+                return SimpleNamespace(data=existing_rows)
+
+        repo = SupabaseBudgetRepository(SimpleNamespace(table=lambda name: _Query(name)))
+        nxt = repo.next_budget_number()
+        self.assertEqual(nxt, f"ORC-{year}-0011")
+
+        created = repo.create_budget(
+            project_id=uuid4(),
+            budget_number=nxt,
+            title=f"Orçamento {nxt}",
+            total_amount=Decimal("1000.00"),
+            currency="AOA",
+            verification_hash="h" * 64,
+            qr_code_data="https://app.viabiliza-africa.com/verify/budget/h",
+            qr_code_image="",
+            created_by=uuid4(),
+            items=[],
+        )
+        self.assertEqual(attempts["count"], 2)
+        self.assertEqual(created.budget_number, f"ORC-{year}-0011")

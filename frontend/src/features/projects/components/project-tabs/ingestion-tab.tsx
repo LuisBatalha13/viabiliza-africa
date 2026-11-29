@@ -162,6 +162,8 @@ export function IngestionTab({
   const [proformas, setProformas] = useState<ProformaInvoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [generatingBudget, setGeneratingBudget] = useState(false);
+  const [approvingBudgetId, setApprovingBudgetId] = useState<string | null>(null);
   const [scraping, setScraping] = useState(false);
   const [addModal, setAddModal] = useState(false);
   const [lookingUpNif, setLookingUpNif] = useState(false);
@@ -414,22 +416,32 @@ export function IngestionTab({
       toast.error(t("ingestion.needItemsBudget"));
       return;
     }
+    setGeneratingBudget(true);
     try {
       await ingestionApi.generateBudget(project.id);
       toast.success(t("ingestion.budgetGenerated"));
-      void load();
+      setSection("documents");
+      await load();
+      onProjectUpdated?.();
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t("ingestion.budgetError"));
+    } finally {
+      setGeneratingBudget(false);
     }
   }
 
   async function handleApprove(budgetId: string) {
+    setApprovingBudgetId(budgetId);
     try {
       await ingestionApi.approveBudget(project.id, budgetId);
       toast.success(t("ingestion.budgetApproved"));
-      void load();
+      setSection("documents");
+      await load();
+      onProjectUpdated?.();
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t("ingestion.approveError"));
+    } finally {
+      setApprovingBudgetId(null);
     }
   }
 
@@ -652,7 +664,12 @@ export function IngestionTab({
             e.target.value = "";
           }}
         />
-        <Button variant="secondary" size="sm" onClick={() => void handleGenerateBudget()}>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={generatingBudget}
+          onClick={() => void handleGenerateBudget()}
+        >
           <FileSpreadsheet className="h-4 w-4" /> {locale === "en" ? "Generate budget" : "Gerar orçamento"}
         </Button>
         <Button
@@ -681,9 +698,43 @@ export function IngestionTab({
     </ProjectCallout>
   );
 
+  const pendingBudget = budgets.find((b) => b.status === "draft") ?? budgets.find((b) => b.status !== "approved") ?? null;
+
   return (
     <div className="space-y-3">
       {toolbar}
+
+      {canEdit && pendingBudget ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm">
+          <div className="min-w-0">
+            <p className="font-semibold text-amber-950">
+              {locale === "en"
+                ? `Traceable budget pending approval: ${pendingBudget.budget_number || pendingBudget.title}`
+                : `Orçamento rastreável pendente de aprovação: ${pendingBudget.budget_number || pendingBudget.title}`}
+            </p>
+            <p className="text-xs text-amber-800">
+              {formatMoney(pendingBudget.total_amount, pendingBudget.currency || project.currency, intlLocale)} ·{" "}
+              {locale === "en"
+                ? "Approve to unlock institutional reports and proforma invoice."
+                : "Aprove para desbloquear relatórios institucionais e fatura pró-forma."}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              loading={approvingBudgetId === pendingBudget.id}
+              onClick={() => void handleApprove(pendingBudget.id)}
+            >
+              {locale === "en" ? "Approve budget" : "Aprovar orçamento"}
+            </Button>
+            {section !== "documents" ? (
+              <Button size="sm" variant="outline" onClick={() => setSection("documents")}>
+                {locale === "en" ? "View in Documents" : "Ver em Documentos"}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
 
       {canEdit && !autoIngestionAllowed ? (
         <ProjectCallout variant="warning" title={locale === "en" ? "Plan limitation" : "Limitação do plano"}>
@@ -956,7 +1007,11 @@ export function IngestionTab({
                         </Button>
                       ) : null}
                       {canEdit && budget.status !== "approved" ? (
-                        <Button size="sm" onClick={() => void handleApprove(budget.id)}>
+                        <Button
+                          size="sm"
+                          loading={approvingBudgetId === budget.id}
+                          onClick={() => void handleApprove(budget.id)}
+                        >
                           {locale === "en" ? "Approve" : "Aprovar"}
                         </Button>
                       ) : null}
