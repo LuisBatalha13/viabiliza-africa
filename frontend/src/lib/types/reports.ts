@@ -1,4 +1,4 @@
-export type ReportType = "international" | "bfa" | "bda" | "fada";
+export type ReportType = "international" | "academic" | "bfa" | "bda" | "fada";
 export type ReportLanguage = "pt" | "en";
 export type ReportTemplateStyle =
   | "classic"

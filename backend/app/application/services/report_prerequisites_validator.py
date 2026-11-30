@@ -71,6 +71,11 @@ class ReportPrerequisitesValidator:
                 pending.append("Executar simulação Monte Carlo (tab Análise)")
             if not has_traceable:
                 pending.append("Gerar orçamento rastreável com QR Code (tab Ingestão)")
+        elif report_type == ReportType.ACADEMIC:
+            if not items:
+                pending.append("Adicionar itens de custo (tab Ingestão)")
+            if not analyses:
+                pending.append("Calcular indicadores financeiros (tab Análise)")
 
         elif report_type == ReportType.BFA:
             if not project.company_tax_id:

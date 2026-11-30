@@ -123,6 +123,7 @@ class SubscriptionService:
             return
         feature_map = {
             ReportType.INTERNATIONAL: "reports_international",
+            ReportType.ACADEMIC: "reports_international",
             ReportType.BFA: "reports_bfa",
             ReportType.BDA: "reports_bda",
             ReportType.FADA: "reports_fada",

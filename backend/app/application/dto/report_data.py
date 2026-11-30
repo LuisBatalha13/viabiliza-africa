@@ -70,3 +70,4 @@ class ReportDataBundle:
     bankable_diagnostics: dict = field(default_factory=dict)
     sector_kpis: list[dict] = field(default_factory=list)
     ine_import_context: dict = field(default_factory=dict)
+    include_teacher_guide: bool = True

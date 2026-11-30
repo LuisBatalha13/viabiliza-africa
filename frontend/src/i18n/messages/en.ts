@@ -701,6 +701,7 @@ export const en: Messages = {
     noPermissionEmail: "Only financial analyst (owner) or administrator can send emails",
     types: {
       international: "General (Full Model)",
+      academic: "Academic & University (Didactic)",
       bfa: "BFA",
       bda: "BDA",
       fada: "FADA (Agricultural Development)",

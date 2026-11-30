@@ -71,6 +71,7 @@ class GenerateReportUseCase:
         print_optimized: bool = False,
         template_style: str = "classic",
         deliverable_format: str = "feasibility_study",
+        include_teacher_guide: bool = True,
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_generate(ctx.actor, ctx.project, is_shared=ctx.is_shared):
@@ -98,6 +99,7 @@ class GenerateReportUseCase:
         )
         data.template_style = tpl.value
         data.deliverable_format = ReportDeliverable.resolve(deliverable_format).value
+        data.include_teacher_guide = bool(include_teacher_guide)
 
         if not data.indicators and rtype not in (ReportType.BDA, ReportType.FADA):
             raise ValidationError(
@@ -151,11 +153,13 @@ class GenerateReportUseCase:
             qr_code_data=qr.data,
             qr_code_image=qr.image_base64,
             metadata={
-                "sections": 10 if rtype == ReportType.INTERNATIONAL else None,
+                "sections": 10 if rtype in (ReportType.INTERNATIONAL, ReportType.ACADEMIC) else None,
                 "print_optimized": print_optimized,
                 "indicators_count": len(data.indicators),
                 "template_style": tpl.value,
                 "template_label": tpl.label(language),
+                "deliverable_format": data.deliverable_format,
+                "include_teacher_guide": bool(include_teacher_guide),
             },
             generated_by=actor_id,
         )

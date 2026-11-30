@@ -12,6 +12,7 @@ from app.config import Config
 from app.domain.enums.audit_action import AuditAction
 from app.domain.enums.audit_entity_type import AuditEntityType
 from app.domain.enums.bank_code import BankCode
+from app.domain.enums.report_type import ReportType
 from app.domain.exceptions.domain_exceptions import (
     AuthorizationError,
     EntityNotFoundError,
@@ -65,6 +66,7 @@ def _read_or_regenerate_pdf(
     bundle.verification_hash = report.verification_hash
     bundle.template_style = meta.get("template_style", "classic")
     bundle.deliverable_format = meta.get("deliverable_format", "feasibility_study")
+    bundle.include_teacher_guide = bool(meta.get("include_teacher_guide", True))
     verify_url = f"{_resolve_frontend_base(config)}/verify/report/{report.verification_hash}"
 
     pdf_bytes = pdf_generator.generate(
@@ -160,7 +162,6 @@ class DownloadReportUseCase:
         if fmt == "xlsx":
             if self._aggregator is None:
                 raise ValidationError("Exportação Excel (.xlsx) não configurada neste servidor")
-            from app.domain.enums.report_type import ReportType
             from app.infrastructure.excel.bda_excel_exporter import BdaExcelExporter
 
             if report.report_type != ReportType.BDA:
@@ -192,8 +193,10 @@ class DownloadReportUseCase:
             bundle.verification_hash = report.verification_hash
             base_url = _resolve_frontend_base(self._config)
             verify_url = f"{base_url}/verify/report/{report.verification_hash}"
-            bundle.template_style = (report.metadata or {}).get("template_style", "classic")
-            bundle.deliverable_format = (report.metadata or {}).get("deliverable_format", "feasibility_study")
+            meta = report.metadata if isinstance(report.metadata, dict) else {}
+            bundle.template_style = meta.get("template_style", "classic")
+            bundle.deliverable_format = meta.get("deliverable_format", "feasibility_study")
+            bundle.include_teacher_guide = bool(meta.get("include_teacher_guide", True))
             docx_bytes = self._docx.generate(
                 report.report_type,
                 bundle,
@@ -218,6 +221,8 @@ class DownloadReportUseCase:
             meta = report.metadata if isinstance(report.metadata, dict) else {}
             bundle.template_style = meta.get("template_style", "modern")
             bundle.deliverable_format = meta.get("deliverable_format", "investment_memo")
+            bundle.include_teacher_guide = bool(meta.get("include_teacher_guide", True))
+            lecture_mode = report.report_type == ReportType.ACADEMIC
             base_url = _resolve_frontend_base(self._config)
             verify_url = f"{base_url}/verify/report/{report.verification_hash}"
             pptx_bytes = PitchDeckPptxGenerator().generate(
@@ -225,8 +230,10 @@ class DownloadReportUseCase:
                 verification_url=verify_url,
                 qr_image_b64=report.qr_code_image,
                 template_style=bundle.template_style,
+                lecture_mode=lecture_mode,
             )
-            filename = f"pitch_deck_{report.project_id}_{report.id}.pptx"
+            prefix = "aula_didactica" if lecture_mode else "pitch_deck"
+            filename = f"{prefix}_{report.project_id}_{report.id}.pptx"
             return pptx_bytes, filename, False
 
         if fmt == "teaser_pdf":

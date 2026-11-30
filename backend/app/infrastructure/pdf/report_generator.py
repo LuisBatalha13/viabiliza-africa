@@ -1,5 +1,6 @@
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.enums.report_type import ReportType
+from app.infrastructure.pdf.academic_report import AcademicReportPdf
 from app.infrastructure.pdf.bda_report import BdaReportPdf
 from app.infrastructure.pdf.bfa_report import BfaReportPdf
 from app.infrastructure.pdf.fada_report import FadaReportPdf
@@ -29,6 +30,8 @@ class ReportPdfGenerator:
         }
         if report_type == ReportType.INTERNATIONAL:
             return InternationalReportPdf(**kwargs).build()
+        if report_type == ReportType.ACADEMIC:
+            return AcademicReportPdf(**kwargs).build()
         if report_type == ReportType.BFA:
             return BfaReportPdf(**kwargs).build()
         if report_type == ReportType.BDA:

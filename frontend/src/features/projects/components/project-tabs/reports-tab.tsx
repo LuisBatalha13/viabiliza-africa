@@ -143,8 +143,8 @@ function TemplateMiniCover({ colors }: { colors: ReportTemplateOption["colors"] 
 
 function reportTypeAllowed(type: ReportType, cap: PlanCapabilities | null, isAdmin: boolean): boolean {
   if (isAdmin) return true;
-  if (!cap) return type === "international" || type === "fada";
-  if (type === "international") return cap.reports_international;
+  if (!cap) return type === "international" || type === "academic" || type === "fada";
+  if (type === "international" || type === "academic") return cap.reports_international;
   if (type === "bfa") return cap.reports_bfa;
   if (type === "bda") return cap.reports_bda;
   if (type === "fada") return cap.reports_bfa || cap.reports_bda || cap.reports_international;
@@ -163,6 +163,7 @@ export function ReportsTab({ project }: { project: Project }) {
   const reportTypes = useMemo((): { value: ReportType; label: string }[] => {
     const all: { value: ReportType; label: string }[] = [
       { value: "international", label: t("reports.types.international") },
+      { value: "academic", label: t("reports.types.academic") },
       { value: "bfa", label: t("reports.types.bfa") },
       { value: "bda", label: t("reports.types.bda") },
       { value: "fada", label: t("reports.types.fada") },
@@ -256,6 +257,7 @@ export function ReportsTab({ project }: { project: Project }) {
     useState<ReportTemplateOption[]>(DEFAULT_TEMPLATE_OPTIONS);
   const [language, setLanguage] = useState(locale);
   const [reportCurrency, setReportCurrency] = useState(displayCurrency);
+  const [includeTeacherGuide, setIncludeTeacherGuide] = useState(true);
   const [whatsappPhone, setWhatsappPhone] = useState("");
   const [bankCode, setBankCode] = useState<"bfa" | "bda">("bfa");
 
@@ -342,6 +344,7 @@ export function ReportsTab({ project }: { project: Project }) {
         currency: reportCurrency,
         template_style: templateStyle,
         deliverable_format: deliverableFormat,
+        include_teacher_guide: includeTeacherGuide,
       });
       toast.success(t("reports.generateSuccess"));
       setGenerateModal(false);
@@ -557,10 +560,24 @@ export function ReportsTab({ project }: { project: Project }) {
                         variant="outline"
                         size="sm"
                         onClick={() => void handleDownload(report.id, "pptx")}
-                        title={locale === "en" ? "Investor Pitch Deck (.pptx)" : "PowerPoint Investidores (.pptx)"}
+                        title={
+                          report.report_type === "academic"
+                            ? locale === "en"
+                              ? "University Lecture Slides (.pptx)"
+                              : "Slides Didácticos de Aula (.pptx)"
+                            : locale === "en"
+                              ? "Investor Pitch Deck (.pptx)"
+                              : "PowerPoint Investidores (.pptx)"
+                        }
                       >
                         <Presentation className="h-4 w-4 text-orange-600" />
-                        <span className="ml-1 text-[11px] font-semibold text-orange-700">PPTX</span>
+                        <span className="ml-1 text-[11px] font-semibold text-orange-700">
+                          {report.report_type === "academic"
+                            ? locale === "en"
+                              ? "Lecture"
+                              : "Slides Aula"
+                            : "PPTX"}
+                        </span>
                       </Button>
                       {report.report_type === "bda" && (
                         <Button
@@ -772,6 +789,13 @@ export function ReportsTab({ project }: { project: Project }) {
                   : "Requer: Itens de custo (tab Ingestão), Indicadores calculados (tab Análise), Simulação Monte Carlo (tab Análise) e Orçamento rastreável com QR Code."}
               </p>
             )}
+            {reportType === "academic" && (
+              <p className="leading-relaxed">
+                {locale === "en"
+                  ? "Requires: Cost items (Ingestion tab) and Financial indicators calculated (Analysis tab). Generates Didactic PDF, editable Word (.docx) with worked formulas, and 12-slide Lecture Deck (.pptx)."
+                  : "Requer: Itens de custo (tab Ingestão) e Indicadores financeiros calculados (tab Análise). Gera PDF Didáctico, Word (.docx) com memória de cálculo passo-a-passo e Slides de Aula (.pptx)."}
+              </p>
+            )}
             {reportType === "bfa" && (
               <p className="leading-relaxed">
                 {locale === "en"
@@ -841,6 +865,28 @@ export function ReportsTab({ project }: { project: Project }) {
             <option value="EUR">EUR</option>
             <option value="AOA">AOA</option>
           </Select>
+          {reportType === "academic" && (
+            <label className="flex items-start gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-950 sm:col-span-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={includeTeacherGuide}
+                onChange={(e) => setIncludeTeacherGuide(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-700 focus:ring-indigo-600"
+              />
+              <span>
+                <span className="block font-semibold">
+                  {locale === "en"
+                    ? "Include Teacher Solution Key & Pedagogical Notes"
+                    : "Incluir Gabarito & Guia Pedagógico do Docente (Módulo Docente)"}
+                </span>
+                <span className="mt-0.5 block text-[11px] text-indigo-800">
+                  {locale === "en"
+                    ? "When unchecked, generates the Student Case Study Edition (PDF, Word & Lecture Slides) without revealing exam solutions."
+                    : "Desmarque para distribuir a Edição do Estudante (PDF, Word e Slides de Aula) sem revelar as respostas comentadas das 6 questões."}
+                </span>
+              </span>
+            </label>
+          )}
         </div>
       </Modal>
 

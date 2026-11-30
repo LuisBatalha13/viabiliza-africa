@@ -52,6 +52,7 @@ def generate_report(project_id: UUID):
         print_optimized=data.get("print_optimized", False),
         template_style=data.get("template_style", "classic"),
         deliverable_format=data.get("deliverable_format", "feasibility_study"),
+        include_teacher_guide=data.get("include_teacher_guide", True),
     )
     return jsonify(to_dict(result)), 201
 

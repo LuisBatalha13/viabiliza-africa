@@ -701,6 +701,7 @@ export const pt = {
     noPermissionEmail: "Apenas analista financeiro (dono) ou administrador podem enviar emails",
     types: {
       international: "Geral (Modelo Completo)",
+      academic: "Académico & Universitário (Didáctico)",
       bfa: "BFA",
       bda: "BDA",
       fada: "FADA (Desenvolvimento Agrário)",

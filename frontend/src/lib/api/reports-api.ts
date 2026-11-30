@@ -32,6 +32,7 @@ export const reportsApi = {
       print_optimized?: boolean;
       template_style?: ReportTemplateStyle;
       deliverable_format?: DeliverableFormatOption["id"];
+      include_teacher_guide?: boolean;
     },
   ) {
     return apiRequest<Report>(`/projects/${projectId}/reports`, "POST", payload);

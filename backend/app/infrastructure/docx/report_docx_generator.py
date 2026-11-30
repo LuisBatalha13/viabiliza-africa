@@ -326,6 +326,8 @@ class _InstitutionalDocxBuilder:
         if self.report_type == ReportType.BDA:
             self._build_bda_compliance_section()
         self._build_risk_analysis()
+        if self.report_type == ReportType.ACADEMIC:
+            self._build_academic_pedagogy_section()
         self._build_budgets_and_certification()
 
         buf = io.BytesIO()
@@ -944,3 +946,119 @@ class _InstitutionalDocxBuilder:
         )
         vr.font.size = Pt(8.5)
         vr.font.color.rgb = self.text_muted_rgb
+
+    def _build_academic_pedagogy_section(self) -> None:
+        from app.domain.catalog.academic_didactic import build_academic_pedagogical_pack
+
+        include_guide = bool(getattr(self.data, "include_teacher_guide", True))
+        pack = build_academic_pedagogical_pack(self.data, include_teacher_guide=include_guide)
+
+        # PED-I: Memória de Cálculo & Tabela de Actualização
+        self._add_chapter_banner(
+            "PED-I",
+            "Memória de Cálculo Passo-a-Passo & Tabela de Actualização",
+            f"Caixa Aberta Académica · WACC {pack['wacc_pct']:.2f}% · Verificação Algébrica VAL & DSCR",
+        )
+        formula_rows = [
+            [
+                (f["topic"], True),
+                f["formula"],
+                f["substitution"],
+                f["pedagogical_note"],
+            ]
+            for f in pack["formulas_walkthrough"]
+        ]
+        self._add_styled_table(
+            ["INDICADOR", "FÓRMULA GERAL", "SUBSTITUIÇÃO REAL DO CASO", "ALERTA PEDAGÓGICO"],
+            formula_rows,
+            col_widths_cm=[3.5, 4.0, 5.2, 5.3],
+            font_pt=8.0,
+        )
+
+        self._add_subhead("Prova Matemática Anual — Fluxo Livre (FCFF) e Factor de Actualização (1 + WACC)^-t")
+        sched_rows = []
+        for row in pack["discounting_schedule"]:
+            sched_rows.append(
+                [
+                    (f"Ano {row['year']}", True),
+                    self._money(row["fcff"]),
+                    f"{row['discount_factor']:.4f}",
+                    self._money(row["pv"]),
+                    (self._money(row["cum_pv"]), row["cum_pv"] >= 0),
+                    row["formula_note"],
+                ]
+            )
+        self._add_styled_table(
+            ["EXERCÍCIO", "FCFF", "FACTOR (1+r)^-t", "VA", "VA ACUMULADO", "MEMÓRIA DE CÁLCULO"],
+            sched_rows,
+            col_widths_cm=[2.0, 3.3, 2.5, 3.3, 3.4, 3.5],
+            right_align_cols={1, 2, 3, 4},
+            font_pt=8.0,
+        )
+
+        # PED-II: Conceitos-Chave & Glossário Bilingue
+        self._add_chapter_banner(
+            "PED-II",
+            "Conceitos-Chave de Aula & Glossário Técnico Bilingue (PT / EN)",
+            "Fundamentação Metodológica para Discussão em Seminário Universitário",
+        )
+        for callout in pack["didactic_callouts"]:
+            self._add_subhead(callout["title"])
+            self._add_body(callout["body"])
+
+        self._add_subhead("Glossário Técnico Bilingue (Português / Inglês)")
+        gloss_rows = [[(g[0], True), g[1], g[2]] for g in pack["glossary"]]
+        self._add_styled_table(
+            ["SIGLA / TERMO", "TERMINOLOGIA INGLESA", "DEFINIÇÃO DIDÁCTICA"],
+            gloss_rows,
+            col_widths_cm=[3.4, 4.8, 9.8],
+            font_pt=8.0,
+        )
+
+        # PED-III: Guião de Caso de Estudo & Gabarito
+        self._add_chapter_banner(
+            "PED-III",
+            "Caso de Estudo Universitário & Questões de Seminário / Exame",
+            "6 Questões Práticas Baseadas nos Números Reais do Projecto"
+            + (" · Inclui Gabarito do Docente" if include_guide else " · Edição do Estudante (Sem Gabarito)"),
+        )
+        q_rows = [
+            [(f"Q{q['num']}", True), q["question"], q["objective"]]
+            for q in pack["case_study_questions"]
+        ]
+        self._add_styled_table(
+            ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO DE APRENDIZAGEM"],
+            q_rows,
+            col_widths_cm=[1.1, 11.4, 5.5],
+            center_align_cols={0},
+            font_pt=8.2,
+        )
+
+        if include_guide:
+            self._add_subhead("MÓDULO DO DOCENTE — Gabarito Comentado & Notas de Correcção")
+            g_rows = [
+                [(f"Q{q['num']}", True), q["teacher_answer"]]
+                for q in pack["case_study_questions"]
+            ]
+            self._add_styled_table(
+                ["#", "SOLUÇÃO REFERÊNCIA & PARÂMETROS DE AVALIAÇÃO"],
+                g_rows,
+                col_widths_cm=[1.2, 16.8],
+                center_align_cols={0},
+                font_pt=8.2,
+            )
+
+        # REF: Bibliografia Académica & Normativa
+        self._add_chapter_banner(
+            "REF",
+            "Bibliografia Académica & Referencial Normativo (Angola / IFC)",
+            "Fontes Clássicas de Finanças Corporativas e Regulamentação Bancária Aplicada",
+        )
+        bib_rows = [[(b[0], True), b[1], b[2], b[3]] for b in pack["bibliography"]]
+        self._add_styled_table(
+            ["REF", "AUTOR(ES) / INSTITUIÇÃO", "OBRA / DIPLOMA LEGAL", "APLICAÇÃO NO CASO"],
+            bib_rows,
+            col_widths_cm=[1.1, 4.6, 5.8, 6.5],
+            center_align_cols={0},
+            font_pt=8.0,
+        )

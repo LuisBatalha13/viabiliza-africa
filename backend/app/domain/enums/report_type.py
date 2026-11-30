@@ -3,6 +3,7 @@ from enum import Enum
 
 class ReportType(str, Enum):
     INTERNATIONAL = "international"
+    ACADEMIC = "academic"
     BFA = "bfa"
     BDA = "bda"
     FADA = "fada"
@@ -18,6 +19,7 @@ class ReportType(str, Enum):
     def label(self) -> str:
         return {
             ReportType.INTERNATIONAL: "Relatório Geral (Modelo Completo)",
+            ReportType.ACADEMIC: "Relatório Académico & Universitário (Didáctico)",
             ReportType.BFA: "Relatório BFA (Aviso BNA 10/2020)",
             ReportType.BDA: "Formulário BDA",
             ReportType.FADA: "Relatório Oficial FADA (Desenvolvimento Agrário)",

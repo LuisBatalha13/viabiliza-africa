@@ -14,6 +14,7 @@ class GenerateReportSchema(Schema):
     print_optimized = fields.Boolean(load_default=False)
     template_style = fields.String(load_default="classic", validate=validate.OneOf(ReportTemplate.values()))
     deliverable_format = fields.String(load_default="feasibility_study", validate=validate.OneOf(ReportDeliverable.values()))
+    include_teacher_guide = fields.Boolean(load_default=True)
 
 
 class SendReportEmailSchema(Schema):
