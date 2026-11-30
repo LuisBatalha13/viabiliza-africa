@@ -516,14 +516,30 @@ class PitchDeckPptxGenerator:
             _card(ls9, 6.75, 1.25, 2.9, 1.55, "TOTAL JOBS" if is_en else "EMPREGOS TOTAIS", f"{eco['total_jobs']} Jobs" if is_en else f"{eco['total_jobs']} Postos", f"{eco['direct_jobs']} Dir. + {eco['indirect_jobs']} Indir.")
             _card(ls9, 9.85, 1.25, 2.9, 1.55, "FISCAL CONTRIBUTION" if is_en else "CONTRIBUIÇÃO FISCAL", _compact(eco["fiscal_contribution_total"]), "CIT + Social Security" if is_en else "Imposto Ind. + Seg. Social")
             f_vab = pack["formulas_walkthrough"][5]
+            ls9_rows = [
+                ["Gross Value Added (GVA)" if is_en else "Valor Acrescentado Bruto (VAB)", f_vab["substitution"]],
+                ["Sovereign CRP & Nominal/Real", pack["didactic_callouts"][2]["body"]],
+                ["Key Takeaway" if is_en else "Nota Crítica", f_vab["pedagogical_note"]],
+            ]
+            from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
+            ppp_ctx_ac = extract_ppp_cba_context(
+                indicators_summary=s,
+                cash_flows=cf,
+                assumptions=data.assumptions,
+                sector=p.sector,
+                promoter_type=getattr(p, "promoter_type", None),
+            )
+            if ppp_ctx_ac:
+                eirr_ac = f"{ppp_ctx_ac['eirr']:.1f}%" if ppp_ctx_ac.get("eirr") is not None else "N/A"
+                vfm_ac = f"{ppp_ctx_ac['vfm_savings_pct']:+.1f}%" if ppp_ctx_ac.get("vfm_savings_pct") is not None else "N/A"
+                ls9_rows.append([
+                    "Economic CBA & PPP (AfDB)" if is_en else "CBA Económico-Social & PPP",
+                    f"ENPV {_compact(ppp_ctx_ac.get('enpv') or 0)} · EIRR {eirr_ac} · BCR {float(ppp_ctx_ac.get('bcr') or 0):.2f}x · VfM {vfm_ac} · EPC {ppp_ctx_ac['construction_years']}y",
+                ])
             _table(
                 ls9, 0.55, 3.05, 12.22, 3.65,
                 ["MACROECONOMIC CONCEPT" if is_en else "CONCEITO MACROECONÓMICO", "EVIDENCE & CLASSROOM INTERPRETATION" if is_en else "EVIDÊNCIA & INTERPRETAÇÃO EM AULA"],
-                [
-                    ["Gross Value Added (GVA)" if is_en else "Valor Acrescentado Bruto (VAB)", f_vab["substitution"]],
-                    ["Sovereign CRP & Nominal/Real", pack["didactic_callouts"][2]["body"]],
-                    ["Key Takeaway" if is_en else "Nota Crítica", f_vab["pedagogical_note"]],
-                ],
+                ls9_rows,
                 [3.8, 8.42],
             )
 
@@ -850,6 +866,14 @@ class PitchDeckPptxGenerator:
         _card(s9, 6.75, 1.25, 2.9, 1.55, "CONTRIBUIÇÃO FISCAL", _compact(eco["fiscal_contribution_total"]), "Imposto Industrial + INSS")
         _card(s9, 9.85, 1.25, 2.9, 1.55, "POUPANÇA DIVISAS (FX)", _compact(eco["net_fx_savings"]), f"Retenção líquida {eco['fx_savings_pct']:.1f}%")
 
+        from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
+        ppp_ctx = extract_ppp_cba_context(
+            indicators_summary=s,
+            cash_flows=cf,
+            assumptions=data.assumptions,
+            sector=p.sector,
+            promoter_type=getattr(p, "promoter_type", None),
+        )
         cd9 = CategoryChartData()
         cd9.categories = ["VAB Gerado", "Poupança Divisas", "Contribuição Fiscal", "Massa Salarial"]
         cd9.add_series(
@@ -861,8 +885,28 @@ class PitchDeckPptxGenerator:
                 round(_num(eco["payroll_total"]) * fx, 2),
             ],
         )
-        ch9_shape = s9.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.55), Inches(3.05), Inches(12.22), Inches(3.85), cd9)
+        ch9_h = 3.05 if ppp_ctx else 3.85
+        ch9_shape = s9.shapes.add_chart(XL_CHART_TYPE.BAR_CLUSTERED, Inches(0.55), Inches(3.0), Inches(12.22), Inches(ch9_h), cd9)
         ch9_shape.chart.has_legend = False
+        if ppp_ctx:
+            eirr_s9 = f"{ppp_ctx['eirr']:.1f}%" if ppp_ctx.get("eirr") is not None else "N/A"
+            vfm_s9 = f"{ppp_ctx['vfm_savings_pct']:+.1f}% vs PSC" if ppp_ctx.get("vfm_savings_pct") is not None else "N/A"
+            _table(
+                s9,
+                0.55,
+                6.15,
+                12.22,
+                0.82,
+                ["ENPV (VAL SOCIAL 10%)", "EIRR (TIR ECON.)", "RÁCIO BCR", "VfM vs PSC", "SUBVENÇÃO VGF / EPC"],
+                [[
+                    _compact(ppp_ctx.get("enpv") or 0.0),
+                    eirr_s9,
+                    f"{float(ppp_ctx.get('bcr') or 0.0):.2f}x",
+                    vfm_s9,
+                    f"{_compact(ppp_ctx['vgf_grant_amount'])} · {int(ppp_ctx['construction_years'])}a",
+                ]],
+                [2.6, 2.1, 1.8, 2.3, 3.42],
+            )
 
         # ── SLIDE 10: EQUITY VALUATION, MOIC, CAP TABLE & EXIT (FUNDOS) ──
         s10 = prs.slides.add_slide(blank)

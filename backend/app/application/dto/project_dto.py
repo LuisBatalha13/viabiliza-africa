@@ -118,6 +118,17 @@ class ShareProjectInput:
 
 
 @dataclass(frozen=True)
+class BulkShareProjectInput:
+    actor_id: UUID
+    project_id: UUID
+    emails: list[str]
+    permission: str = "view"
+    job_title: str | None = None
+    ip_address: str | None = None
+    user_agent: str | None = None
+
+
+@dataclass(frozen=True)
 class ShareProjectResult:
     share: "ProjectShareOutput | None" = None
     pending_invite: bool = False

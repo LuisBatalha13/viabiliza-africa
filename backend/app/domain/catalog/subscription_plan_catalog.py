@@ -107,7 +107,7 @@ SUBSCRIPTION_PLAN_CATALOG: list[dict] = [
         ),
         "currency": "AOA",
         "max_projects": None,
-        "max_users": 50,
+        "max_users": 250,
         "max_monte_carlo_iterations": 50000,
         "display_order": 4,
         "features": _features("academia_institutional", support_sla="Prioritário"),

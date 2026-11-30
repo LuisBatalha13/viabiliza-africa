@@ -5,6 +5,7 @@ from flask import Blueprint, g, jsonify, request
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.application.dto.project_dto import (
+    BulkShareProjectInput,
     CreateProjectInput,
     ListProjectsInput,
     RemoveProjectShareInput,
@@ -26,6 +27,7 @@ from app.domain.enums.user_role import UserRole
 from app.infrastructure.geocoding.location_geocoder import LocationGeocoder
 from app.presentation.decorators.rbac import require_auth, require_roles
 from app.presentation.schemas.project_schemas import (
+    BulkShareProjectSchema,
     CreateProjectSchema,
     GeocodeLocationSchema,
     ShareProjectSchema,
@@ -486,6 +488,29 @@ def share_project(project_id: UUID):
         )
     )
     return jsonify(to_dict(result)), 201
+
+
+@projects_bp.post("/<uuid:project_id>/shares/bulk")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def bulk_share_project(project_id: UUID):
+    """UC11B — Partilha em lote para turmas académicas ou comités PPP."""
+    try:
+        data = BulkShareProjectSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _validation_error(exc)
+
+    container: Container = projects_bp.container  # type: ignore[attr-defined]
+    result = container.bulk_share_project_use_case.execute(
+        BulkShareProjectInput(
+            actor_id=g.current_user.id,
+            project_id=project_id,
+            emails=data["emails"],
+            permission=data.get("permission", "view"),
+            job_title=data.get("job_title"),
+            **_client_meta(),
+        )
+    )
+    return jsonify(to_dict(result)), 200
 
 
 @projects_bp.get("/<uuid:project_id>/shares")

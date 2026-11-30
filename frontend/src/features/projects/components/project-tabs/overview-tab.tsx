@@ -16,6 +16,7 @@ import {
   Trash2,
   User,
   UserPlus,
+  Users,
   Wallet,
 } from "lucide-react";
 
@@ -25,6 +26,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
+import { BulkShareModal } from "@/features/projects/components/bulk-share-modal";
 import { ProjectInfoTile } from "@/features/projects/components/project-info-tile";
 import { ProjectWizard } from "@/features/projects/components/project-wizard";
 import { SectorProfilePanel } from "@/features/projects/components/sector-profile-panel";
@@ -54,6 +56,7 @@ export function OverviewTab({
   const [shares, setShares] = useState<ProjectShare[]>([]);
   const [banks, setBanks] = useState<MetadataOption[]>([]);
   const [shareModal, setShareModal] = useState(false);
+  const [bulkShareModal, setBulkShareModal] = useState(false);
   const [shareEmail, setShareEmail] = useState("");
   const [sharePermission, setSharePermission] = useState("view");
   const [sharing, setSharing] = useState(false);
@@ -392,10 +395,16 @@ export function OverviewTab({
                 : `${shares.length} ${locale === "en" ? "member(s)" : "membro(s)"}`
             }
             action={
-              <Button size="sm" onClick={() => setShareModal(true)}>
-                <UserPlus className="h-4 w-4" />
-                {t("overview.share")}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" onClick={() => setBulkShareModal(true)}>
+                  <Users className="h-4 w-4" />
+                  {locale === "en" ? "Batch Share" : "Partilha em Lote"}
+                </Button>
+                <Button size="sm" onClick={() => setShareModal(true)}>
+                  <UserPlus className="h-4 w-4" />
+                  {t("overview.share")}
+                </Button>
+              </div>
             }
           />
           {shares.length === 0 ? (
@@ -463,6 +472,15 @@ export function OverviewTab({
           </Button>
         </div>
       </Modal>
+      <BulkShareModal
+        open={bulkShareModal}
+        onClose={() => setBulkShareModal(false)}
+        projectId={project.id}
+        onShared={async () => {
+          const updated = await projectsApi.listShares(project.id);
+          setShares(updated.items);
+        }}
+      />
     </div>
   );
 }

@@ -54,6 +54,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "plan_tier": "internal",
             "erp_billing_integration": False,
             "erp_auto_fiscal_invoice": False,
+            "academic_cohort_sharing": False,
+            "public_ppp_cba": False,
         }
     if code == "starter":
         return {
@@ -72,6 +74,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "popular": True,
             "erp_billing_integration": True,
             "erp_auto_fiscal_invoice": False,
+            "academic_cohort_sharing": False,
+            "public_ppp_cba": False,
         }
     if code == "business":
         return {
@@ -90,6 +94,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "popular": False,
             "erp_billing_integration": True,
             "erp_auto_fiscal_invoice": True,
+            "academic_cohort_sharing": False,
+            "public_ppp_cba": True,
         }
     if code == "enterprise":
         return {
@@ -110,6 +116,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "popular": False,
             "erp_billing_integration": True,
             "erp_auto_fiscal_invoice": True,
+            "academic_cohort_sharing": True,
+            "public_ppp_cba": True,
         }
     if code == "academia_institutional":
         return {
@@ -129,6 +137,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "popular": False,
             "erp_billing_integration": True,
             "erp_auto_fiscal_invoice": True,
+            "academic_cohort_sharing": True,
+            "public_ppp_cba": True,
         }
     if code == "government":
         return {
@@ -149,5 +159,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "popular": False,
             "erp_billing_integration": True,
             "erp_auto_fiscal_invoice": True,
+            "academic_cohort_sharing": True,
+            "public_ppp_cba": True,
         }
     raise KeyError(f"Plano desconhecido: {code}")

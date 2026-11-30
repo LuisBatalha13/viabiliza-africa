@@ -21,6 +21,7 @@ import { PageLoader } from "@/components/ui/spinner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
+import { BulkShareModal } from "@/features/projects/components/bulk-share-modal";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
 import { ApiError } from "@/lib/api/http-client";
 import { collaborationApi } from "@/lib/api/collaboration-api";
@@ -54,6 +55,7 @@ export function CollaborationTab({ project }: { project: Project }) {
   const [newMessage, setNewMessage] = useState("");
   const [dragOver, setDragOver] = useState<TaskStatus | null>(null);
   const [depModal, setDepModal] = useState(false);
+  const [bulkShareModal, setBulkShareModal] = useState(false);
   const [predId, setPredId] = useState("");
   const [succId, setSuccId] = useState("");
   const lastMsgId = useRef<string | null>(null);
@@ -213,10 +215,18 @@ export function CollaborationTab({ project }: { project: Project }) {
             title={t("projectTabs.collaboration")}
             description={`${totalTasks} ${en ? "tasks" : "tarefas"}`}
             action={
-              <Button size="sm" variant="outline" onClick={() => setDepModal(true)}>
-                <GitBranch className="h-3.5 w-3.5" />
-                {en ? "Dependencies" : "Dependências"}
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {(user?.role === "admin" || project.is_owner) ? (
+                  <Button size="sm" variant="outline" onClick={() => setBulkShareModal(true)}>
+                    <Users className="h-3.5 w-3.5" />
+                    {en ? "Batch Share (Class/PPP)" : "Partilha em Lote"}
+                  </Button>
+                ) : null}
+                <Button size="sm" variant="outline" onClick={() => setDepModal(true)}>
+                  <GitBranch className="h-3.5 w-3.5" />
+                  {en ? "Dependencies" : "Dependências"}
+                </Button>
+              </div>
             }
           />
           <div className="mb-4 flex gap-2">
@@ -399,6 +409,12 @@ export function CollaborationTab({ project }: { project: Project }) {
           </select>
         </div>
       </Modal>
+      <BulkShareModal
+        open={bulkShareModal}
+        onClose={() => setBulkShareModal(false)}
+        projectId={project.id}
+        onShared={() => void load()}
+      />
     </div>
   );
 }

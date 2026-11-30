@@ -257,3 +257,16 @@ class ShareProjectSchema(Schema):
     job_title = fields.String(allow_none=True, validate=validate.Length(max=100))
     office_member_id = fields.UUID(allow_none=True)
     capabilities = fields.Dict(keys=fields.String(), values=fields.Boolean(), allow_none=True)
+
+
+class BulkShareProjectSchema(Schema):
+    emails = fields.List(
+        fields.Email(),
+        required=True,
+        validate=validate.Length(min=1, max=250),
+    )
+    permission = fields.String(
+        load_default="view",
+        validate=validate.OneOf(SharePermission.values()),
+    )
+    job_title = fields.String(allow_none=True, validate=validate.Length(max=100))

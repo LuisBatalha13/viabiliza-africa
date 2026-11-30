@@ -222,6 +222,7 @@ from app.application.use_cases.projects.automation import (
     ValidateAngolaPhoneUseCase,
 )
 from app.application.use_cases.projects.share_project import (
+    BulkShareProjectUseCase,
     ListProjectSharesUseCase,
     RemoveProjectShareUseCase,
     ShareProjectUseCase,
@@ -470,6 +471,7 @@ class Container:
     update_project_use_case: UpdateProjectUseCase
     delete_project_use_case: DeleteProjectUseCase
     share_project_use_case: ShareProjectUseCase
+    bulk_share_project_use_case: BulkShareProjectUseCase
     list_project_shares_use_case: ListProjectSharesUseCase
     remove_project_share_use_case: RemoveProjectShareUseCase
     lookup_company_by_nif_use_case: LookupCompanyByNifUseCase
@@ -1045,6 +1047,21 @@ def build_container(config: Config | None = None) -> Container:
             registration_policy_service,
             subscription_service,
             notification_service,
+        ),
+        bulk_share_project_use_case=BulkShareProjectUseCase(
+            user_repository,
+            project_repository,
+            project_access_policy,
+            ShareProjectUseCase(
+                user_repository,
+                project_repository,
+                project_share_repository,
+                access_log_repository,
+                project_access_policy,
+                registration_policy_service,
+                subscription_service,
+                notification_service,
+            ),
         ),
         list_project_shares_use_case=ListProjectSharesUseCase(
             user_repository, project_repository, project_share_repository, project_access_policy

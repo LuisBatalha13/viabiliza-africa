@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from app.application.dto.project_dto import (
+    BulkShareProjectInput,
     ProjectShareOutput,
     RemoveProjectShareInput,
     ShareProjectInput,
@@ -237,3 +238,99 @@ class RemoveProjectShareUseCase:
         )
 
         return {"message": "Partilha removida com sucesso"}
+
+
+class BulkShareProjectUseCase:
+    """UC11B — Partilha em lote para turmas universitárias ou comités técnicos PPP."""
+
+    MAX_BATCH_SIZE = 250
+
+    def __init__(
+        self,
+        user_repository: IUserRepository,
+        project_repository: IProjectRepository,
+        access_policy: ProjectAccessPolicy,
+        single_share_use_case: ShareProjectUseCase,
+    ) -> None:
+        self._users = user_repository
+        self._projects = project_repository
+        self._policy = access_policy
+        self._single_share = single_share_use_case
+
+    def execute(self, input_data: BulkShareProjectInput) -> dict:
+        actor = self._users.find_by_id(input_data.actor_id)
+        if actor is None:
+            raise EntityNotFoundError("Utilizador", str(input_data.actor_id))
+
+        project = self._projects.find_by_id(input_data.project_id)
+        if project is None:
+            raise EntityNotFoundError("Projeto", str(input_data.project_id))
+
+        if not self._policy.can_share(actor, project):
+            raise AuthorizationError("Não tem permissão para partilhar este projeto")
+
+        if not SharePermission.is_valid(input_data.permission):
+            raise ValidationError(
+                f"Permissão inválida. Valores: {', '.join(SharePermission.values())}"
+            )
+
+        unique_emails: list[str] = []
+        seen: set[str] = set()
+        for raw in input_data.emails:
+            norm = (raw or "").strip().lower()
+            if not norm or norm in seen:
+                continue
+            seen.add(norm)
+            unique_emails.append(norm)
+
+        if not unique_emails:
+            raise ValidationError("Indique pelo menos um endereço de e-mail válido.")
+        if len(unique_emails) > self.MAX_BATCH_SIZE:
+            raise ValidationError(
+                f"Limite máximo de {self.MAX_BATCH_SIZE} destinatários por lote."
+            )
+
+        shared: list[ProjectShareOutput] = []
+        pending_invites: list[dict] = []
+        skipped: list[dict] = []
+        errors: list[dict] = []
+
+        for email in unique_emails:
+            try:
+                res = self._single_share.execute(
+                    ShareProjectInput(
+                        actor_id=input_data.actor_id,
+                        project_id=input_data.project_id,
+                        user_email=email,
+                        permission=input_data.permission,
+                        job_title=input_data.job_title,
+                        ip_address=input_data.ip_address,
+                        user_agent=input_data.user_agent,
+                    )
+                )
+                if isinstance(res, ShareProjectResult) and res.pending_invite:
+                    pending_invites.append(
+                        {
+                            "email": email,
+                            "message": res.message,
+                            "expires_at": res.expires_at,
+                        }
+                    )
+                else:
+                    shared.append(res)  # type: ignore[arg-type]
+            except ConflictError as exc:
+                skipped.append({"email": email, "reason": str(exc)})
+            except ValidationError as exc:
+                errors.append({"email": email, "error": str(exc)})
+
+        return {
+            "total_requested": len(unique_emails),
+            "shared_count": len(shared),
+            "pending_invites_count": len(pending_invites),
+            "skipped_count": len(skipped),
+            "error_count": len(errors),
+            "shared": shared,
+            "pending_invites": pending_invites,
+            "skipped": skipped,
+            "errors": errors,
+        }

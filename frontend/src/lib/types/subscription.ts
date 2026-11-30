@@ -137,6 +137,8 @@ export interface PlanCapabilities {
   priority_support: boolean;
   erp_billing_integration?: boolean;
   erp_auto_fiscal_invoice?: boolean;
+  academic_cohort_sharing?: boolean;
+  public_ppp_cba?: boolean;
 }
 
 export interface MySubscriptionResponse {

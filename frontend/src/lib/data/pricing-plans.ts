@@ -145,7 +145,7 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
       emoji: "🏛️",
       scraping: true,
       max_projects: null,
-      max_users: 50,
+      max_users: 250,
       max_monte_carlo_iterations: 50000,
       support_sla: "Prioritário",
       contact_only: true,
@@ -300,6 +300,6 @@ export const COMPARISON_ROWS = [
   { label: "Relatório BDA", starter: "✓", business: "✓", enterprise: "✓", academia: "✓", governo: "✓" },
   { label: "Análise ESG", starter: "Básica", business: "Avançada", enterprise: "Avançada", academia: "Avançada", governo: "Avançada" },
   { label: "API e integrações", starter: "—", business: "✓", enterprise: "✓", academia: "✓", governo: "✓" },
-  { label: "Utilizadores", starter: "1", business: "5", enterprise: "Ilimitado", academia: "50", governo: "Ilimitado" },
+  { label: "Utilizadores", starter: "1", business: "5", enterprise: "Ilimitado", academia: "250", governo: "Ilimitado" },
   { label: "Suporte", starter: "Email (48h)", business: "24h", enterprise: "4h", academia: "Prioritário", governo: "24/7" },
 ];

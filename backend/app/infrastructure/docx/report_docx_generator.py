@@ -835,6 +835,7 @@ class _InstitutionalDocxBuilder:
 
     def _build_bankable_manual_summary(self) -> None:
         from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metrics
+        from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
         from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
         from app.domain.enums.report_deliverable import ReportDeliverable
 
@@ -890,6 +891,36 @@ class _InstitutionalDocxBuilder:
                 for item in skpis
             ]
             self._add_styled_table(["KPI SECTORIAL", "VALOR", "FÓRMULA / CRITÉRIO"], sk_rows, col_widths_cm=[5.5, 5.0, 7.5])
+
+        ppp_ctx = extract_ppp_cba_context(
+            indicators_summary=self.data.indicators_summary,
+            cash_flows=self.data.cash_flows,
+            assumptions=self.data.assumptions,
+            sector=self.data.project.sector,
+            promoter_type=getattr(self.data.project, "promoter_type", None),
+        )
+        if ppp_ctx:
+            self._add_subhead("Análise Custo-Benefício Económico-Social (CBA) & Estrutura PPP")
+            eirr_txt = f"{ppp_ctx['eirr']:.2f}%" if ppp_ctx.get("eirr") is not None else "N/A"
+            vfm_txt = (
+                f"{ppp_ctx['vfm_savings_pct']:+.2f}% vs PSC"
+                if ppp_ctx.get("vfm_savings_pct") is not None
+                else "N/A (Não PPP)"
+            )
+            cba_rows = [
+                ["Tipologia do Promotor", ppp_ctx["promoter_label_pt"], "Enquadramento Institucional"],
+                ["ENPV (VAL Social 10%)", self._money(ppp_ctx.get("enpv") or 0.0), "AfDB / Banco Mundial: > 0"],
+                ["EIRR & Rácio BCR", f"{eirr_txt} · {float(ppp_ctx.get('bcr') or 0.0):.2f}x", "EIRR >= 10,0% · BCR >= 1,00x"],
+                ["Value for Money (VfM)", vfm_txt, "Eficiência PPP vs Comparador PSC"],
+                ["Subvenção VGF / Cap. Priv. Líq.", f"{self._money(ppp_ctx['vgf_grant_amount'])} / {self._money(ppp_ctx['net_private_investment'])}", "Viability Gap Funding + Invest. Líquido"],
+                ["Faseamento Construção (EPC)", f"{int(ppp_ctx['construction_years'])} Ano(s)", "Período de carência até operação"],
+            ]
+            self._add_styled_table(
+                ["INDICADOR ECONÓMICO / PPP", "VALOR APURADO", "CRITÉRIO AfDB / BANCO MUNDIAL"],
+                cba_rows,
+                col_widths_cm=[5.8, 5.2, 7.0],
+                font_pt=8.5,
+            )
 
     def _build_budgets_and_certification(self) -> None:
         self._build_bankable_manual_summary()

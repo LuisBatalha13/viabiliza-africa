@@ -183,6 +183,30 @@ export function AnalysisTab({ project }: { project: Project }) {
   const indicatorCount = latest
     ? (latest.indicators_count ?? getIndicatorItems(latest.indicators).length)
     : 0;
+  const pppCbaSummary = useMemo(() => {
+    const s = latest?.indicators?.summary ?? {};
+    const isPpp = Boolean(
+      s.is_public_ppp ||
+        project.promoter_type === "government_public" ||
+        project.promoter_type === "ppp_concession",
+    );
+    const constrYrs = Number(s.construction_years ?? 0);
+    const vgf = Number(s.vgf_grant_amount ?? 0);
+    const hasVfm = s.vfm_savings_pct !== undefined && s.vfm_savings_pct !== null;
+    if (!isPpp && constrYrs <= 0 && vgf <= 0 && !hasVfm) return null;
+    return {
+      enpv: typeof s.enpv === "number" ? s.enpv : null,
+      eirr: typeof s.eirr === "number" ? s.eirr : null,
+      bcr: typeof s.bcr === "number" ? s.bcr : null,
+      vfm: typeof s.vfm_savings_pct === "number" ? s.vfm_savings_pct : null,
+      vgf,
+      netPrivate:
+        typeof s.net_private_investment === "number"
+          ? s.net_private_investment
+          : Math.max(0, Number(s.initial_investment ?? 0) - vgf),
+      constructionYears: constrYrs,
+    };
+  }, [latest, project.promoter_type]);
 
   const sections: ProjectSection[] = useMemo(
     () => [
@@ -355,6 +379,78 @@ export function AnalysisTab({ project }: { project: Project }) {
                   </article>
                 ))}
               </div>
+
+              {pppCbaSummary ? (
+                <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
+                        {locale === "en"
+                          ? "Public Infrastructure · PPP & Social CBA"
+                          : "Infraestruturas Públicas · PPP & Análise Custo-Benefício (CBA)"}
+                      </p>
+                      <p className="text-xs text-zinc-600">
+                        {locale === "en"
+                          ? "AfDB / World Bank economic appraisal (10% social rate), Value for Money vs PSC, and VGF phasing"
+                          : "Avaliação económica AfDB / Banco Mundial (taxa social 10%), VfM vs PSC, subvenção VGF e faseamento EPC"}
+                      </p>
+                    </div>
+                    <Badge variant="success">
+                      {pppCbaSummary.constructionYears > 0
+                        ? `${pppCbaSummary.constructionYears} ${locale === "en" ? "yr EPC" : "ano(s) EPC"}`
+                        : "CBA Social 10%"}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        ENPV (VAL Social)
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {formatIndicatorValue(pppCbaSummary.enpv, project.currency, intlLocale)}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        EIRR (TIR Económica)
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {formatIndicatorValue(pppCbaSummary.eirr, "%", intlLocale)}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        {locale === "en" ? "BCR Ratio" : "Rácio BCR"}
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {formatNumber(pppCbaSummary.bcr, "x", intlLocale)}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        Value for Money (VfM)
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {pppCbaSummary.vfm !== null
+                          ? `${formatNumber(pppCbaSummary.vfm, "%", intlLocale)} vs PSC`
+                          : "—"}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        {locale === "en" ? "VGF Grant / Net Private" : "Subvenção VGF / Cap. Líquido"}
+                      </p>
+                      <p className="mt-1 text-sm font-bold tabular-nums text-zinc-900">
+                        {formatIndicatorValue(pppCbaSummary.vgf, project.currency, intlLocale)}
+                      </p>
+                      <p className="text-[10px] text-zinc-500">
+                        {locale === "en" ? "Private:" : "Privado:"}{" "}
+                        {formatIndicatorValue(pppCbaSummary.netPrivate, project.currency, intlLocale)}
+                      </p>
+                    </article>
+                  </div>
+                </div>
+              ) : null}
 
               <div className="grid gap-4 lg:grid-cols-2">
                 {Object.entries(groupedIndicators).map(([category, items]) => (

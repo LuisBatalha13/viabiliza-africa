@@ -29,6 +29,7 @@ from reportlab.platypus import (
 )
 
 from app.application.dto.report_data import ReportDataBundle
+from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
 from app.domain.enums.project_sector import ProjectSector
 from app.infrastructure.pdf.pdf_base import PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
@@ -1477,6 +1478,67 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_impact)
         self.elements.append(Spacer(1, 0.25 * cm))
 
+        ppp_ctx = extract_ppp_cba_context(
+            indicators_summary=self.data.indicators_summary,
+            cash_flows=self.data.cash_flows,
+            assumptions=self.data.assumptions,
+            sector=getattr(self.data.project, "sector", None),
+            promoter_type=getattr(self.data.project, "promoter_type", None),
+        )
+        if ppp_ctx:
+            self.elements.append(
+                Paragraph(
+                    "<b>2B.3. Avaliação Económico-Social (CBA) & Estrutura PPP / Infraestruturas</b>",
+                    self.styles["ExecH2"],
+                )
+            )
+            eirr_str = f"{ppp_ctx['eirr']:.2f}%" if ppp_ctx.get("eirr") is not None else "N/A"
+            vfm_str = (
+                f"{ppp_ctx['vfm_savings_pct']:+.2f}% vs PSC"
+                if ppp_ctx.get("vfm_savings_pct") is not None
+                else "N/A (Não PPP)"
+            )
+            cba_rows = [
+                [
+                    "Tipologia Institucional do Promotor",
+                    f"<b>{ppp_ctx['promoter_label_pt']}</b>",
+                    "Enquadramento legal (Lei PPP / Contratação Pública / Privado)",
+                ],
+                [
+                    "ENPV — VAL Económico-Social (Taxa Social 10%)",
+                    f"<b>{self._safe_money(ppp_ctx.get('enpv') or 0.0)}</b>",
+                    "Inclui externalidades económicas & receita fiscal sombra (AfDB/BM) > 0",
+                ],
+                [
+                    "EIRR — TIR Económica & Rácio BCR",
+                    f"<b>{eirr_str}</b> · BCR <b>{float(ppp_ctx.get('bcr') or 0.0):.2f}x</b>",
+                    "Critério Banco Mundial / AfDB: EIRR >= 10,0% e BCR >= 1,00x",
+                ],
+                [
+                    "Value for Money (VfM vs Comparador PSC)",
+                    f"<b>{vfm_str}</b>",
+                    "Poupança económica da entrega PPP face à execução pública tradicional",
+                ],
+                [
+                    "Subvenção Pública (VGF) & Cap. Privado Líquido",
+                    f"{self._safe_money(ppp_ctx['vgf_grant_amount'])} / {self._safe_money(ppp_ctx['net_private_investment'])}",
+                    "Viability Gap Funding (Fundo Perdido) + investimento líquido privado",
+                ],
+                [
+                    "Faseamento de Construção (Período EPC)",
+                    f"<b>{int(ppp_ctx['construction_years'])} Ano(s)</b>",
+                    "Desembolso faseado de CAPEX com carência operacional até conclusão",
+                ],
+            ]
+            t_cba = self._exec_table(
+                ["ANÁLISE CUSTO-BENEFÍCIO (CBA / PPP)", "VALOR APURADO", "CRITÉRIO AfDB / BANCO MUNDIAL"],
+                cba_rows,
+                col_widths=[5.8 * cm, 4.8 * cm, 7.4 * cm],
+            )
+            self.elements.append(t_cba)
+            self.elements.append(Spacer(1, 0.25 * cm))
+            self._footnote("[8] Banco Africano de Desenvolvimento (AfDB) & World Bank PPP Reference Guide — Economic CBA.")
+
         self._footnote("[3] INE Angola — Folha de Informação Rápida do Comércio Externo & Contas Nacionais.")
         self._footnote("[6] Ministério da Economia e Planeamento — PRODESI & Lei do Investimento Privado AIPEX [7].")
         eco_chart = build_economic_impact_chart(
@@ -2140,6 +2202,23 @@ class InternationalReportPdf(PdfReportBuilder):
         else:
             dscr_comment = "<b>Financiamento Bancário Nulo:</b> O projecto é integralmente financiado por capitais próprios (0% dívida bancária)."
         self.elements.append(Paragraph(dscr_comment, self.styles["ExecBody"]))
+        ppp_cf_ctx = extract_ppp_cba_context(
+            indicators_summary=self.data.indicators_summary,
+            cash_flows=self.data.cash_flows,
+            assumptions=self.data.assumptions,
+            sector=getattr(self.data.project, "sector", None),
+            promoter_type=getattr(self.data.project, "promoter_type", None),
+        )
+        if ppp_cf_ctx and (ppp_cf_ctx["construction_years"] > 0 or ppp_cf_ctx["vgf_grant_amount"] > 0):
+            self.elements.append(Spacer(1, 0.15 * cm))
+            self.elements.append(
+                Paragraph(
+                    f"<b>Estrutura EPC & Mitigação VGF [8]:</b> O cronograma financeiro contempla <b>{int(ppp_cf_ctx['construction_years'])} ano(s) de construção/carência</b> "
+                    f"e subvenção pública VGF de <b>{self._safe_money(ppp_cf_ctx['vgf_grant_amount'])}</b>, reduzindo o investimento privado líquido para "
+                    f"<b>{self._safe_money(ppp_cf_ctx['net_private_investment'])}</b> e protegendo o DSCR durante o ramp-up.",
+                    self.styles["ExecBody"],
+                )
+            )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------

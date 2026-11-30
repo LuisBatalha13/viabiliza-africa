@@ -28,6 +28,18 @@ export function resetProjectsApiCaches() {
   metadataRequest = null;
 }
 
+export interface BulkShareResult {
+  total_requested: number;
+  shared_count: number;
+  pending_invites_count: number;
+  skipped_count: number;
+  error_count: number;
+  shared: ProjectShare[];
+  pending_invites: Array<{ email: string; message?: string; expires_at?: string }>;
+  skipped: Array<{ email: string; reason: string }>;
+  errors: Array<{ email: string; error: string }>;
+}
+
 export const projectsApi = {
   metadata() {
     if (!metadataRequest) {
@@ -115,6 +127,14 @@ export const projectsApi = {
     >(`/projects/${id}/shares`, "POST", {
       user_email: userEmail,
       permission,
+    });
+  },
+
+  bulkShare(id: string, emails: string[], permission = "view", jobTitle?: string) {
+    return apiRequest<BulkShareResult>(`/projects/${id}/shares/bulk`, "POST", {
+      emails,
+      permission,
+      ...(jobTitle ? { job_title: jobTitle } : {}),
     });
   },
 
