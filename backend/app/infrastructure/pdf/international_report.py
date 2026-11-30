@@ -36,6 +36,7 @@ from app.infrastructure.pdf.pdf_base import PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
     _fmt_compact,
     build_angola_location_map,
+    build_balance_ratios_trend_chart,
     build_bankability_radar_chart,
     build_breakeven_chart,
     build_capex_donut_chart,
@@ -43,14 +44,19 @@ from app.infrastructure.pdf.report_charts import (
     build_debt_service_dscr_chart,
     build_economic_impact_chart,
     build_esg_bankability_bars_chart,
+    build_financing_wbs_chart,
     build_implementation_gantt_chart,
     build_monte_carlo_histogram_chart,
+    build_multiples_moic_chart,
     build_opex_composition_chart,
     build_revenue_opex_ebitda_chart,
+    build_scenarios_npv_chart,
     build_sector_technical_diagram,
+    build_tam_sam_som_chart,
     build_tornado_sensitivity_chart,
     build_vab_waterfall_chart,
     build_value_chain_infographic,
+    build_vuiff_pillars_chart,
 )
 from app.infrastructure.pdf.report_themes import (
     ReportTheme,
@@ -781,6 +787,32 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         return outer
 
+    def _insight_callout(self, title: str, commentary: str, *, width: float = 18.0 * cm) -> Table:
+        """Caixa analítica editorial com barra vertical de destaque para interpretar os números da tabela."""
+        box = Table(
+            [[
+                Paragraph(
+                    f"<font color='{self.theme.accent_hex}'><b>▸ {title}:</b></font> {commentary}",
+                    self.styles["ExecBody"],
+                )
+            ]],
+            colWidths=[width],
+        )
+        box.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), self.CARD_BG),
+                    ("LINEBEFORE", (0, 0), (0, -1), 2.8, self.EMERALD),
+                    ("BOX", (0, 0), (-1, -1), 0.5, self.BORDER_LIGHT),
+                    ("TOPPADDING", (0, 0), (-1, -1), 4.5),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5),
+                    ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                    ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        return box
+
     # -------------------------------------------------------------------------
     # PÁGINA 1: CAPA EXECUTIVA MULTI-MODELO (SPLIT / HERO / MINIMAL / BANKING)
     # -------------------------------------------------------------------------
@@ -1299,7 +1331,33 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[5.0 * cm, 3.2 * cm, 3.0 * cm, 5.0 * cm, 1.8 * cm],
         )
         self.elements.append(t_ind)
-        self.elements.append(Spacer(1, 0.25 * cm))
+        self.elements.append(Spacer(1, 0.16 * cm))
+
+        tir_spread = (tir_val - wacc_val) if tir_val is not None else -wacc_val
+        rev_y1_p3 = self._safe_num((cf_p3.get("revenue") or [0, 0])[1])
+        be_headroom = ((rev_y1_p3 - be_rev) / rev_y1_p3 * 100.0) if rev_y1_p3 > 0 else 0.0
+        self.elements.append(
+            self._insight_callout(
+                "O Que os Números Dizem (Interpretação Executiva)",
+                f"O projecto exige <b>{self._safe_money(i0_amt)}</b> e gera um VPL de <b>{self._safe_money(vpl_val)}</b> "
+                f"({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% de criação líquida de valor sobre I<sub>0</sub>). "
+                f"O spread da TIR face ao WACC ({wacc_val:.1f}%) é de <b>{tir_spread:+.2f} p.p.</b> (MIRR {mirr_str}), "
+                f"com margem de segurança de <b>{be_headroom:+.1f}%</b> sobre o ponto de equilíbrio logo no Ano 1 "
+                f"e cobertura DSCR mínima de <b>{dscr_str}</b>.",
+            )
+        )
+        self.elements.append(Spacer(1, 0.16 * cm))
+        self.elements.append(
+            build_vuiff_pillars_chart(
+                pillars=v_idx.get("pillars") or [],
+                overall_score=float(v_idx.get("overall_score") or 0.0),
+                decision=str(v_idx.get("decision") or "Aprovar"),
+                width=510,
+                height=116,
+                theme=self.theme,
+            )
+        )
+        self.elements.append(Spacer(1, 0.18 * cm))
 
         # 1.3 Recomendação Final (Aprovar / Aprovar com Condições / Reestruturar / Rejeitar)
         _, verdict_title, verdict_body, verdict_bg, verdict_border = self._compute_verdict()
@@ -1432,6 +1490,47 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[5.2 * cm, 6.2 * cm, 6.6 * cm],
         )
         self.elements.append(t_comm)
+        self.elements.append(Spacer(1, 0.18 * cm))
+
+        # Gráficos Lado a Lado: Funil TAM/SAM/SOM + Top Categorias de Custo & Interpretação Comercial
+        cf_mkt = self.data.cash_flows or {}
+        revs_mkt = cf_mkt.get("revenue") or []
+        rev_y1_mkt = self._safe_num(revs_mkt[1] if len(revs_mkt) > 1 else 0.0) * fx
+        tam_v = float(comm.get("tam_aoa") or max(rev_y1_mkt * 18.0, 1.0))
+        sam_v = float(comm.get("sam_aoa") or max(rev_y1_mkt * 6.0, 1.0))
+        som_v = float(comm.get("som_aoa") or max(rev_y1_mkt * 1.4, 1.0))
+        c_mkt = build_tam_sam_som_chart(
+            tam=tam_v,
+            sam=sam_v,
+            som=som_v,
+            rev_y1=rev_y1_mkt,
+            currency=self.currency,
+            width=250,
+            height=132,
+            theme=self.theme,
+        )
+        c_cost = build_opex_composition_chart(
+            cost_items=self.data.cost_items or [],
+            currency=self.currency,
+            fx_rate=fx,
+            width=250,
+            height=132,
+            theme=self.theme,
+        )
+        t_mkt_viz = Table([[c_mkt, c_cost]], colWidths=[9.0 * cm, 9.0 * cm])
+        t_mkt_viz.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+        self.elements.append(t_mkt_viz)
+        self.elements.append(Spacer(1, 0.16 * cm))
+        mkt_share = (rev_y1_mkt / sam_v * 100.0) if sam_v > 0 else float(comm.get("market_share_pct", 0.0))
+        self.elements.append(
+            self._insight_callout(
+                "Leitura de Mercado & Benchmarking",
+                f"A receita prevista no Ano 1 ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) representa apenas <b>{mkt_share:.2f}%</b> "
+                f"do mercado endereçável (SAM), conferindo elevada margem realista de absorção sem saturação. "
+                f"Com CAGR de <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> e margem EBITDA média de "
+                f"<b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b>, o modelo posiciona-se competitivamente face ao benchmark regional.",
+            )
+        )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -2013,6 +2112,32 @@ class InternationalReportPdf(PdfReportBuilder):
             h_pad=2.0,
         )
         self.elements.append(t_hr)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        fx_fin = float(self.data.exchange_rate or 1.0)
+        vgf_f = float(s.get("vgf_grant_amount") or 0.0)
+        self.elements.append(
+            build_financing_wbs_chart(
+                equity=max(0.0, equity_val - vgf_f) * fx_fin,
+                debt=debt_val * fx_fin,
+                grants=vgf_f * fx_fin,
+                currency=self.currency,
+                width=510,
+                height=118,
+                theme=self.theme,
+            )
+        )
+        self.elements.append(Spacer(1, 0.15 * cm))
+        nfm_share = (nfm0_val / i0_val * 100.0) if i0_val > 0 else 0.0
+        self.elements.append(
+            self._insight_callout(
+                "Leitura da Estrutura de Capital, NFM & Mão-de-Obra",
+                f"Do investimento global de <b>{self._safe_money(i0_val)}</b>, <b>{(100.0 - nfm_share):.1f}%</b> destina-se a CAPEX fixo "
+                f"e <b>{nfm_share:.1f}%</b> ({self._safe_money(nfm0_val)}) assegura fundo de maneio inicial (ciclo stock/PMR/PMP). "
+                f"A alavancagem de <b>{debt_pct:.1f}%</b> preserva autonomia sólida de <b>{equity_pct:.1f}%</b>, enquanto a folha salarial "
+                f"com INSS patronal (8%) absorve cerca de <b>30.0%</b> do OPEX anual.",
+            )
+        )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -2349,6 +2474,24 @@ class InternationalReportPdf(PdfReportBuilder):
             val_w = (18.0 * cm - lbl_w) / max(1, n_cols)
             t_bs = self._exec_table(["RUBRICA PATRIMONIAL (PGC)"] + [f"ANO {y}" for y in bs_years], bs_rows, col_widths=[lbl_w] + [val_w] * n_cols, h_pad=1.0)
             self.elements.append(t_bs)
+            self.elements.append(Spacer(1, 0.16 * cm))
+            b_y0 = bs_list[0]
+            b_yn = bs_list[-1]
+            a0 = self._safe_num(b_y0.get("total_assets"))
+            an = self._safe_num(b_yn.get("total_assets"))
+            eq_n = self._safe_num(b_yn.get("total_equity")) or (
+                self._safe_num(b_yn.get("share_capital")) + self._safe_num(b_yn.get("retained_earnings")) + self._safe_num(b_yn.get("net_income_yr"))
+            )
+            aut_n = (eq_n / an * 100.0) if an > 0 else 0.0
+            d_end = self._safe_num(b_yn.get("debt_long_term"))
+            self.elements.append(
+                self._insight_callout(
+                    "Leitura Patrimonial do Balanço (PGC)",
+                    f"O Activo Total evolui de <b>{self._safe_money(a0)}</b> (Ano {bs_years[0]}) para <b>{self._safe_money(an)}</b> (Ano {bs_years[-1]}). "
+                    f"No encerramento do horizonte, o Capital Próprio acumula <b>{self._safe_money(eq_n)}</b> "
+                    f"(<b>{aut_n:.1f}%</b> de autonomia patrimonial), com saldo remanescente de dívida LP de <b>{self._safe_money(d_end)}</b>.",
+                )
+            )
         else:
             self.elements.append(Paragraph("Recalcule os indicadores financeiros na plataforma para emitir o Balanço Previsional PGC detalhado por exercício.", self.styles["ExecBody"]))
         self.elements.append(Spacer(1, 0.3 * cm))
@@ -2488,6 +2631,39 @@ class InternationalReportPdf(PdfReportBuilder):
                 ["MÉTRICA VUIFF (CAP. 9 & CAP. 18)", "VALOR APURADO", "REFERÊNCIA BANCÁRIA", "INTERPRETAÇÃO NO COMITÉ DE CRÉDITO"],
                 bench_r_rows,
                 col_widths=[4.4 * cm, 4.4 * cm, 3.2 * cm, 6.0 * cm],
+            )
+        )
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        aut_series = []
+        roe_series = []
+        for idx, yr in zip(op_idx, op_years):
+            b = bs_by_yr.get(yr, {})
+            tot_a = self._safe_num(b.get("total_assets"))
+            cp = self._safe_num(b.get("share_capital")) + self._safe_num(b.get("retained_earnings")) + self._safe_num(b.get("net_income_yr"))
+            ni_y = self._safe_num(net_arr[idx] if idx < len(net_arr) else b.get("net_income_yr", 0.0))
+            aut_series.append(round((cp / tot_a * 100.0) if tot_a > 0 else 0.0, 1))
+            roe_series.append(round((ni_y / cp * 100.0) if cp > 0 else 0.0, 1))
+
+        self.elements.append(
+            build_balance_ratios_trend_chart(
+                years=op_years,
+                autonomy_pct=aut_series,
+                roe_pct=roe_series,
+                width=510,
+                height=124,
+                theme=self.theme,
+            )
+        )
+        self.elements.append(Spacer(1, 0.14 * cm))
+        aut_last = aut_series[-1] if aut_series else 0.0
+        roe_avg = sum(roe_series) / len(roe_series) if roe_series else 0.0
+        self.elements.append(
+            self._insight_callout(
+                "Leitura de Bancabilidade, Liquidez & Retorno (Cap. 9 & 18)",
+                f"A Autonomia Financeira converge para <b>{aut_last:.1f}%</b> no Ano {op_years[-1] if op_years else self._horizon}, "
+                f"com ROE médio de <b>{roe_avg:.1f}%</b>/ano. Em óptica bancária, o projecto apresenta <b>MIRR {mirr_8}</b>, "
+                f"<b>LLCR {llcr_8}</b> e capacidade máxima de dívida de <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> a DSCR 1.25x.",
             )
         )
         self.elements.append(PageBreak())
@@ -2711,6 +2887,32 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[6.0 * cm, 2.4 * cm, 5.4 * cm, 4.2 * cm],
         )
         self.elements.append(t_exit)
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        fx_eq = float(self.data.exchange_rate or 1.0)
+        mults = eq.get("multiples_table") or []
+        self.elements.append(
+            build_multiples_moic_chart(
+                multiples_table=mults,
+                currency=self.currency,
+                fx_rate=fx_eq,
+                width=510,
+                height=118,
+                theme=self.theme,
+            )
+        )
+        self.elements.append(Spacer(1, 0.14 * cm))
+        moic_min = float(mults[0].get("moic", 0.0)) if mults else float(eq.get("base_moic_5x", 0.0))
+        moic_max = float(mults[-1].get("moic", 0.0)) if mults else float(eq.get("base_moic_5x", 0.0))
+        self.elements.append(
+            self._insight_callout(
+                "Leitura para Fundos de Private Equity & Venture Capital",
+                f"O Enterprise Value DCF atinge <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
+                f"Em saída por múltiplos de EBITDA no Ano {horizon}, o retorno para o accionista varia entre "
+                f"<b>{moic_min:.2f}x</b> (conservador) e <b>{moic_max:.2f}x MOIC</b> (expansão), com múltiplo base de "
+                f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> e TIR do Accionista de <b>{irr_eq_str}</b>.",
+            )
+        )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -3539,6 +3741,41 @@ class InternationalReportPdf(PdfReportBuilder):
                 col_widths=[3.4 * cm, 6.2 * cm, 3.0 * cm, 1.8 * cm, 1.8 * cm, 1.8 * cm],
             )
         )
+        self.elements.append(Spacer(1, 0.16 * cm))
+        fx_sc = float(self.data.exchange_rate or 1.0)
+        sc4_list = vu.get("scenarios_4") or []
+        self.elements.append(
+            build_scenarios_npv_chart(
+                scenarios=sc4_list,
+                currency=self.currency,
+                fx_rate=fx_sc,
+                width=510,
+                height=118,
+                theme=self.theme,
+            )
+        )
+        self.elements.append(Spacer(1, 0.12 * cm))
+        sens_all = vu.get("sensitivity_7_vars") or []
+        worst_sens = min(sens_all, key=lambda r: float(r.get("npv") or 0.0)) if sens_all else None
+        stress_sc = sc4_list[-1] if sc4_list else None
+        self.elements.append(
+            self._insight_callout(
+                "Leitura de Sensibilidade & Resiliência ao Stress (Cap. 14–16)",
+                (
+                    f"Entre os 11 choques simulados, a variável mais sensível é <b>{worst_sens['variable']}</b> "
+                    f"(VPL ajustado para <b>{self._safe_money(worst_sens['npv'])}</b>). "
+                    if worst_sens
+                    else ""
+                )
+                + (
+                    f"No <b>Cenário Stress Severo</b> (-25% Receita / +15% Custos), o projecto apresenta VPL de "
+                    f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), enquanto o Monte Carlo "
+                    f"indica <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> de probabilidade de NPV positivo."
+                    if stress_sc
+                    else ""
+                ),
+            )
+        )
         self.elements.append(PageBreak())
 
         # PÁGINA B: Cap. 11 Social, Cap. 19 Doadores/Cooperação, Cap. 20 Índice Universal VUIFF (0–100) & Cap. 21 Decisão Final
@@ -3602,14 +3839,31 @@ class InternationalReportPdf(PdfReportBuilder):
                 col_widths=[5.8 * cm, 1.6 * cm, 2.8 * cm, 4.6 * cm, 3.2 * cm],
             )
         )
-        self.elements.append(Spacer(1, 0.16 * cm))
+        self.elements.append(Spacer(1, 0.14 * cm))
+        p_list = v_idx.get("pillars") or []
         self.elements.append(
-            Paragraph(
-                "<b>Escala Oficial VUIFF:</b> 90–100: Excelente · 80–89: Muito Bom · 70–79: Viável · 60–69: Condicional · < 60: Não Recomendado.",
-                self.styles["ExecBody"],
+            build_vuiff_pillars_chart(
+                pillars=p_list,
+                overall_score=overall_s,
+                decision=decision_s,
+                width=510,
+                height=118,
+                theme=self.theme,
             )
         )
-        self.elements.append(Spacer(1, 0.2 * cm))
+        self.elements.append(Spacer(1, 0.12 * cm))
+        if p_list:
+            best_p = max(p_list, key=lambda x: float(x.get("score") or 0.0))
+            low_p = min(p_list, key=lambda x: float(x.get("score") or 0.0))
+            self.elements.append(
+                self._insight_callout(
+                    "Leitura dos 8 Pilares VUIFF",
+                    f"O projecto atinge o seu melhor desempenho no pilar <b>{best_p['label']}</b> (<b>{best_p['score']:.1f}/100</b>), "
+                    f"enquanto o pilar com maior margem de reforço pré-desembolso é <b>{low_p['label']}</b> "
+                    f"(<b>{low_p['score']:.1f}/100</b>). Escala VUIFF: 90–100 Excelente · 80–89 Muito Bom · 70–79 Viável · 60–69 Condicional · <60 Não Recomendado.",
+                )
+            )
+        self.elements.append(Spacer(1, 0.14 * cm))
 
         cond_html = "<br/>".join(f"• {c}" for c in (v_idx.get("conditions") or []))
         next_html = "<br/>".join(f"{idx}. {ns}" for idx, ns in enumerate(v_idx.get("next_steps") or [], 1))

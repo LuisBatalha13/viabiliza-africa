@@ -116,10 +116,14 @@ class TestVuiffV1Framework(unittest.TestCase):
             "LLCR",
             "MIRR",
             "ICR",
+            "O Que os Números Dizem",
+            "Leitura de Mercado & Benchmarking",
+            "Leitura Patrimonial do Balanço",
+            "Leitura de Sensibilidade & Resiliência",
         ):
             self.assertIn(marker, pdf_txt, f"Marker '{marker}' not found in VUIFF PDF")
 
-        # DOCX VUIFF v1.0
+        # DOCX VUIFF v1.0 com interpretações numéricas e gráficos PNG embutidos
         docx_bytes = ReportDocxGenerator().generate(
             ReportType.INTERNATIONAL, bundle, verification_url=verify_url, qr_image_b64=None
         )
@@ -131,6 +135,8 @@ class TestVuiffV1Framework(unittest.TestCase):
         self.assertIn("VUIFF v1.0", doc_txt)
         self.assertIn("LLCR", doc_txt)
         self.assertIn("Cenário Stress", doc_txt)
+        self.assertIn("Leitura Analítica da DRE Previsional", doc_txt)
+        self.assertGreaterEqual(len(doc.inline_shapes), 3)
 
         # PPTX VUIFF v1.0 (12 slides)
         pptx_bytes = PitchDeckPptxGenerator().generate(

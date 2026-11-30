@@ -315,6 +315,44 @@ class _InstitutionalDocxBuilder:
         sp.paragraph_format.space_before = Pt(0)
         sp.paragraph_format.space_after = Pt(4)
 
+    def _add_insight_box(self, title: str, commentary: str) -> None:
+        tbl = self.doc.add_table(rows=1, cols=1)
+        tbl.alignment = WD_TABLE_ALIGNMENT.CENTER
+        tbl.columns[0].width = Cm(18.0)
+        cell = tbl.cell(0, 0)
+        cell.width = Cm(18.0)
+        self._set_cell_bg(cell, self.row_alt_hex)
+        self._set_cell_margins(cell, top=85, bottom=85, left=120, right=120)
+        self._set_table_borders(tbl, color=self.accent_hex)
+        p = cell.paragraphs[0]
+        p.paragraph_format.space_before = Pt(0)
+        p.paragraph_format.space_after = Pt(0)
+        r1 = p.add_run(f"▸ {title}: ")
+        r1.bold = True
+        r1.font.size = Pt(8.8)
+        r1.font.color.rgb = self.accent_rgb
+        r2 = p.add_run(commentary)
+        r2.font.size = Pt(8.6)
+        r2.font.color.rgb = self.text_dark_rgb
+        sp = self.doc.add_paragraph()
+        sp.paragraph_format.space_after = Pt(4)
+
+    def _add_chart_image(self, png_bytes: bytes, caption: str = "") -> None:
+        p = self.doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_after = Pt(2)
+        run = p.add_run()
+        run.add_picture(io.BytesIO(png_bytes), width=Cm(17.4))
+        if caption:
+            cp = self.doc.add_paragraph()
+            cp.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            cp.paragraph_format.space_after = Pt(6)
+            cr = cp.add_run(caption)
+            cr.italic = True
+            cr.font.size = Pt(7.8)
+            cr.font.color.rgb = self.text_muted_rgb
+
     def build(self) -> bytes:
         self._configure_page()
         self._build_cover()
@@ -720,6 +758,29 @@ class _InstitutionalDocxBuilder:
             right_align_cols=set(range(1, len(years) + 1)),
             font_pt=7.5 if len(years) <= 5 else 7.0,
         )
+        from app.infrastructure.docx.docx_charts import render_dre_chart_png
+
+        tot_rev = sum(rev)
+        tot_eb = sum(ebitda)
+        tot_ni = sum(net)
+        m_eb_avg = (tot_eb / tot_rev * 100.0) if tot_rev > 0 else 0.0
+        m_ni_last = (net[-1] / rev[-1] * 100.0) if rev and rev[-1] else 0.0
+        self._add_insight_box(
+            "Leitura Analítica da DRE Previsional",
+            f"Ao longo dos {len(years)} exercícios, o projecto acumula {self._money(tot_rev)} de receitas e "
+            f"{self._money(tot_eb)} de EBITDA (margem média de {m_eb_avg:.1f}%), gerando Lucro Líquido acumulado de "
+            f"{self._money(tot_ni)} (margem líquida de {m_ni_last:.1f}% no Ano {years[-1]}).",
+        )
+        dre_png = render_dre_chart_png(
+            years=[int(y) for y in years],
+            revenue=[v * float(self.data.exchange_rate or 1.0) for v in rev],
+            opex=[v * float(self.data.exchange_rate or 1.0) for v in opx],
+            ebitda=[v * float(self.data.exchange_rate or 1.0) for v in ebitda],
+            currency=self.currency,
+            primary_hex=self.primary_hex,
+            accent_hex=self.accent_hex,
+        )
+        self._add_chart_image(dre_png, "Gráfico 1 — Evolução anual de Receita, OPEX e EBITDA.")
 
     def _build_cashflow_and_dscr(self) -> None:
         cf = self.data.cash_flows or {}
@@ -765,6 +826,24 @@ class _InstitutionalDocxBuilder:
             right_align_cols=set(range(1, n_cols + 1)),
             font_pt=7.0 if n_cols <= 6 else 6.0,
         )
+        from app.infrastructure.docx.docx_charts import render_cashflow_dscr_png
+
+        valid_d = [float(x) for x in dscr_raw if x is not None]
+        d_txt = f"DSCR mínimo de {min(valid_d):.2f}x (média {sum(valid_d)/len(valid_d):.2f}x)" if valid_d else "sem encargos de dívida"
+        self._add_insight_box(
+            "Leitura da Tesouraria (FCFF / CFADS / DSCR)",
+            f"O saldo acumulado de FCFF encerra em {self._money(cum[-1] if cum else 0.0)}, com {d_txt} face ao serviço da dívida.",
+        )
+        cf_png = render_cashflow_dscr_png(
+            years=[int(y) for y in years],
+            fcf=[v * float(self.data.exchange_rate or 1.0) for v in fcf],
+            cumulative=[v * float(self.data.exchange_rate or 1.0) for v in cum],
+            dscr_vals=[float(dscr_raw[i]) if (i < len(dscr_raw) and dscr_raw[i] is not None) else None for i in range(n_cols)],
+            currency=self.currency,
+            primary_hex=self.primary_hex,
+            accent_hex=self.accent_hex,
+        )
+        self._add_chart_image(cf_png, "Gráfico 2 — Fluxo de Caixa Livre (FCFF) anual e curva acumulada de Payback.")
 
         # Balanço Previsional PGC
         bs_list = cf.get("balance_sheet") or []
@@ -996,6 +1075,25 @@ class _InstitutionalDocxBuilder:
         ]
         idx_rows.append([("SCORE UNIVERSAL VUIFF TOTAL", True), "100%", f"{v_idx['overall_score']:.1f} / 100", f"{v_idx['rating']} · {v_idx['decision']}"])
         self._add_styled_table(["PILAR VUIFF", "PESO", "NOTA", "CONTRIBUIÇÃO / DECISÃO"], idx_rows, col_widths_cm=[6.2, 2.2, 3.4, 6.2], font_pt=8.5)
+        from app.infrastructure.docx.docx_charts import render_vuiff_pillars_png
+
+        p_list = v_idx["pillars"]
+        if p_list:
+            best_p = max(p_list, key=lambda x: float(x.get("score") or 0.0))
+            low_p = min(p_list, key=lambda x: float(x.get("score") or 0.0))
+            self._add_insight_box(
+                "Interpretação do Score VUIFF v1.0",
+                f"Pontuação consolidada de {v_idx['overall_score']:.1f}/100 ({v_idx['rating']} — {v_idx['decision']}). "
+                f"Destaque máximo em {best_p['label']} ({best_p['score']:.1f}/100) e maior espaço de mitigação em {low_p['label']} ({low_p['score']:.1f}/100).",
+            )
+            vuiff_png = render_vuiff_pillars_png(
+                pillars=p_list,
+                overall_score=float(v_idx["overall_score"]),
+                decision=str(v_idx["decision"]),
+                primary_hex=self.primary_hex,
+                accent_hex=self.accent_hex,
+            )
+            self._add_chart_image(vuiff_png, "Gráfico 3 — Desempenho ponderado nos 8 Pilares Universais VUIFF v1.0.")
 
     def _build_budgets_and_certification(self) -> None:
         self._build_bankable_manual_summary()

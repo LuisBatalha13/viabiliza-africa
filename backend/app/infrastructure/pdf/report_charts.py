@@ -1003,3 +1003,294 @@ def build_opex_composition_chart(
         d.add(Rect(px0, cy - bh / 2.0, w, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
         d.add(String(px0 + w + 4, cy - 2.2, _fmt_compact(val), fontName="Helvetica-Bold", fontSize=5.8, fillColor=c["primary"]))
     return d
+
+
+def build_vuiff_pillars_chart(
+    *,
+    pillars: list[dict],
+    overall_score: float,
+    decision: str = "Aprovar",
+    width: float = 510,
+    height: float = 142,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico horizontal dos 8 Pilares VUIFF v1.0 (0–100) com limiares de aprovação."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(
+        String(
+            12,
+            height - 15,
+            f"Perfil Analítico VUIFF v1.0 (8 Pilares) · Score: {overall_score:.1f}/100 — {decision}",
+            fontName="Helvetica-Bold",
+            fontSize=8.0,
+            fillColor=c["primary"],
+        )
+    )
+
+    items = pillars or []
+    if not items:
+        return d
+
+    px0, py0, pw, ph = 142, 16, width - 196, height - 36
+    # Linhas de referência 60 (Condicional), 70 (Viável), 80 (Muito Bom)
+    for thresh, t_col, t_lbl in [(60, c["danger"], "60"), (70, c["secondary"], "70"), (80, c["accent"], "80")]:
+        tx = px0 + (thresh / 100.0) * pw
+        d.add(Line(tx, py0 - 2, tx, py0 + ph, strokeColor=t_col, strokeWidth=0.6, strokeDashArray=[2, 2]))
+        d.add(String(tx, py0 - 10, f"{t_lbl}", fontName="Helvetica-Bold", fontSize=5.5, fillColor=t_col, textAnchor="middle"))
+
+    row_h = ph / len(items)
+    bh = min(9.5, row_h * 0.60)
+    for idx, pr in enumerate(items):
+        sc = max(0.0, min(100.0, float(pr.get("score") or 0.0)))
+        wt = int(pr.get("weight_pct") or 10)
+        lbl = f"{str(pr.get('label') or '')[:22]} ({wt}%)"
+        cy = py0 + ph - (idx + 0.5) * row_h
+        col = c["accent"] if sc >= 75.0 else (c["secondary"] if sc >= 60.0 else c["danger"])
+        d.add(String(px0 - 6, cy - 2.3, lbl, fontName="Helvetica", fontSize=6.2, fillColor=c["primary"], textAnchor="end"))
+        d.add(Rect(px0, cy - bh / 2.0, pw, bh, fillColor=c["grid"], strokeColor=c["grid"], strokeWidth=0, rx=1.5, ry=1.5))
+        bw = max(2.0, (sc / 100.0) * pw)
+        d.add(Rect(px0, cy - bh / 2.0, bw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(String(px0 + pw + 6, cy - 2.3, f"{sc:.1f}", fontName="Helvetica-Bold", fontSize=6.5, fillColor=c["primary"]))
+    return d
+
+
+def build_tam_sam_som_chart(
+    *,
+    tam: float,
+    sam: float,
+    som: float,
+    rev_y1: float,
+    currency: str = "AOA",
+    width: float = 250,
+    height: float = 142,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico funil TAM -> SAM -> SOM -> Captura Ano 1 para Análise de Mercado."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(10, height - 15, f"Dimensão de Mercado & Captura ({currency})", fontName="Helvetica-Bold", fontSize=7.6, fillColor=c["primary"]))
+
+    # Escala logarítmica/normalizada suave para manter proporção legível entre TAM e Ano 1
+    rows = [
+        ("TAM (Total)", max(0.0, tam), c["primary"]),
+        ("SAM (Útil)", max(0.0, sam), c["muted"]),
+        ("SOM (Alvo)", max(0.0, som), c["secondary"]),
+        ("Receita Ano 1", max(0.0, rev_y1), c["accent"]),
+    ]
+    vmax = max((v for _, v, _ in rows), default=1.0) or 1.0
+    px0, py0, pw, ph = 66, 14, width - 114, height - 36
+    row_h = ph / len(rows)
+    bh = min(13.0, row_h * 0.58)
+    for idx, (lbl, val, col) in enumerate(rows):
+        cy = py0 + ph - (idx + 0.5) * row_h
+        d.add(String(px0 - 4, cy - 2.3, lbl, fontName="Helvetica", fontSize=6.0, fillColor=c["primary"], textAnchor="end"))
+        frac = math.sqrt(val / vmax) if val > 0 else 0.03
+        w = max(3.0, min(pw, frac * pw))
+        d.add(Rect(px0, cy - bh / 2.0, w, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=2, ry=2))
+        d.add(String(px0 + w + 4, cy - 2.3, _fmt_compact(val), fontName="Helvetica-Bold", fontSize=6.0, fillColor=c["primary"]))
+    return d
+
+
+def build_financing_wbs_chart(
+    *,
+    equity: float,
+    debt: float,
+    grants: float,
+    wbs_pcts: list[tuple[str, float]] | None = None,
+    currency: str = "AOA",
+    width: float = 510,
+    height: float = 122,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico duplo: Composição de Fontes de Financiamento + Alocação WBS de Implantação."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, f"Estrutura de Financiamento ({currency}) & Desembolso WBS", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    # Painel esquerdo: Barra empilhada de Fontes (0..100%)
+    tot = max(1.0, equity + debt + grants)
+    lx, ly, lw, lh = 14, height - 48, 222, 16
+    segs = [
+        ("Cap. Próprio", equity, c["accent"]),
+        ("Dívida", debt, c["primary"]),
+        ("Subvenção/VGF", grants, c["secondary"]),
+    ]
+    cur_x = lx
+    for lbl, val, col in segs:
+        if val > 0:
+            sw = (val / tot) * lw
+            d.add(Rect(cur_x, ly, sw, lh, fillColor=col, strokeColor=colors.white, strokeWidth=0.6))
+            if sw >= 34:
+                d.add(String(cur_x + sw / 2.0, ly + 5, f"{(val / tot) * 100:.0f}%", fontName="Helvetica-Bold", fontSize=6.5, fillColor=colors.white, textAnchor="middle"))
+            cur_x += sw
+
+    leg_y = ly - 15
+    for idx, (lbl, val, col) in enumerate(segs):
+        d.add(Rect(lx, leg_y - idx * 14, 7, 7, fillColor=col, strokeColor=col))
+        d.add(String(lx + 11, leg_y - idx * 14 + 1, f"{lbl}: {_fmt_compact(val)} ({(val / tot) * 100:.1f}%)", fontName="Helvetica", fontSize=6.2, fillColor=c["primary"]))
+
+    # Divisória central
+    d.add(Line(248, 12, 248, height - 22, strokeColor=c["grid"], strokeWidth=0.75))
+
+    # Painel direito: Alocação WBS (4 fases M1-M12)
+    phases = wbs_pcts or [("WBS 1 Eng./Lic.", 8.0), ("WBS 2 Obras Civis", 35.0), ("WBS 3 Equip./Tech", 42.0), ("WBS 4 Capital Giro", 15.0)]
+    rx0, ry0, rpw, rph = 328, 16, width - 358, height - 38
+    rh = rph / len(phases)
+    rbh = min(10.0, rh * 0.56)
+    pal = c["palette"]
+    for idx, (plbl, ppct) in enumerate(phases):
+        cy = ry0 + rph - (idx + 0.5) * rh
+        col = pal[idx % len(pal)]
+        d.add(String(rx0 - 5, cy - 2.3, plbl[:17], fontName="Helvetica", fontSize=6.0, fillColor=c["primary"], textAnchor="end"))
+        d.add(Rect(rx0, cy - rbh / 2.0, rpw, rbh, fillColor=c["grid"], strokeColor=c["grid"], strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(Rect(rx0, cy - rbh / 2.0, max(2.0, (ppct / 50.0) * rpw), rbh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(String(rx0 + min(rpw, (ppct / 50.0) * rpw) + 4, cy - 2.3, f"{ppct:.0f}%", fontName="Helvetica-Bold", fontSize=6.0, fillColor=c["primary"]))
+    return d
+
+
+def build_scenarios_npv_chart(
+    *,
+    scenarios: list[dict],
+    currency: str = "AOA",
+    fx_rate: float = 1.0,
+    width: float = 510,
+    height: float = 136,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico de barras comparativo de VPL (NPV) e TIR nos 4 Cenários IFC (incluindo Stress)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, f"Comparativo de VPL (NPV) nos 4 Cenários IFC ({currency})", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    if not scenarios:
+        return d
+    vals = [float(sc.get("npv") or 0.0) * fx_rate for sc in scenarios]
+    vmax = max([abs(v) for v in vals] + [1.0])
+    has_neg = any(v < 0 for v in vals)
+    px0, py0, pw, ph = 56, 22, width - 74, height - 48
+    zero_y = py0 + (ph * 0.42 if has_neg else 2.0)
+
+    d.add(Line(px0, zero_y, px0 + pw, zero_y, strokeColor=c["muted"], strokeWidth=0.7))
+    slot_w = pw / len(scenarios)
+    bw = min(46.0, slot_w * 0.55)
+    up_h = (py0 + ph) - zero_y
+    dn_h = max(12.0, zero_y - py0)
+
+    for idx, sc in enumerate(scenarios):
+        v = float(sc.get("npv") or 0.0) * fx_rate
+        irr = sc.get("irr")
+        cx = px0 + (idx + 0.5) * slot_w
+        if v >= 0:
+            bh = max(2.0, (v / vmax) * up_h)
+            col = c["accent"] if "Optimista" in sc.get("name", "") else (c["primary"] if "Base" in sc.get("name", "") else c["secondary"])
+            d.add(Rect(cx - bw / 2.0, zero_y, bw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=2, ry=2))
+            lbl_y = min(py0 + ph + 2, zero_y + bh + 3)
+        else:
+            bh = max(2.0, (abs(v) / vmax) * dn_h)
+            col = c["danger"]
+            d.add(Rect(cx - bw / 2.0, zero_y - bh, bw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=2, ry=2))
+            lbl_y = max(py0 - 8, zero_y - bh - 9)
+
+        irr_s = f"TIR {float(irr):.1f}%" if irr is not None else "TIR <0%"
+        d.add(String(cx, lbl_y, f"{_fmt_compact(v)} ({irr_s})", fontName="Helvetica-Bold", fontSize=5.8, fillColor=c["primary"], textAnchor="middle"))
+        short_nm = str(sc.get("name") or "").replace("Cenário ", "")[:18]
+        d.add(String(cx, 8, short_nm, fontName="Helvetica-Bold", fontSize=6.2, fillColor=c["primary"], textAnchor="middle"))
+    return d
+
+
+def build_balance_ratios_trend_chart(
+    *,
+    years: list[int],
+    autonomy_pct: list[float],
+    roe_pct: list[float],
+    width: float = 510,
+    height: float = 128,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico evolutivo de Autonomia Financeira (%) vs ROE (%) ao longo do horizonte."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, "Tendência Multianual: Autonomia Financeira (%) vs ROE (%)", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    # Legenda
+    d.add(Rect(width - 175, height - 15, 7, 7, fillColor=c["primary"], strokeColor=c["primary"]))
+    d.add(String(width - 164, height - 14, "Autonomia", fontName="Helvetica", fontSize=6.0, fillColor=c["primary"]))
+    d.add(Circle(width - 92, height - 11.5, 3.0, fillColor=c["accent"], strokeColor=c["accent"]))
+    d.add(String(width - 85, height - 14, "ROE (%)", fontName="Helvetica", fontSize=6.0, fillColor=c["primary"]))
+
+    n = max(1, len(years))
+    vmax = max(autonomy_pct + roe_pct + [40.0])
+    vmin = min(autonomy_pct + roe_pct + [0.0])
+    span = max(1.0, vmax - vmin)
+    px0, py0, pw, ph = 38, 22, width - 54, height - 48
+
+    for i in range(4):
+        yp = py0 + (i / 3.0) * ph
+        d.add(Line(px0, yp, px0 + pw, yp, strokeColor=c["grid"], strokeWidth=0.45))
+        d.add(String(px0 - 4, yp - 2, f"{vmin + (i / 3.0) * span:.0f}%", fontName="Helvetica", fontSize=5.5, fillColor=c["muted"], textAnchor="end"))
+
+    slot = pw / n
+    bw = min(18.0, slot * 0.45)
+    pts_roe: list[tuple[float, float]] = []
+    for i, yr in enumerate(years):
+        cx = px0 + (i + 0.5) * slot
+        a_v = autonomy_pct[i] if i < len(autonomy_pct) else 0.0
+        r_v = roe_pct[i] if i < len(roe_pct) else 0.0
+        y_a = py0 + ((a_v - vmin) / span) * ph
+        y_z = py0 + ((0.0 - vmin) / span) * ph
+        bh = max(1.5, abs(y_a - y_z))
+        d.add(Rect(cx - bw / 2.0, min(y_a, y_z), bw, bh, fillColor=c["primary"], strokeColor=c["primary"], strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(String(cx, 8, f"Ano {yr}", fontName="Helvetica", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
+        pts_roe.append((cx, py0 + ((r_v - vmin) / span) * ph))
+
+    for i in range(1, len(pts_roe)):
+        d.add(Line(pts_roe[i - 1][0], pts_roe[i - 1][1], pts_roe[i][0], pts_roe[i][1], strokeColor=c["accent"], strokeWidth=1.8))
+    for i, (px, py) in enumerate(pts_roe):
+        d.add(Circle(px, py, 3.0, fillColor=c["accent"], strokeColor=colors.white, strokeWidth=0.6))
+        d.add(String(px, min(py0 + ph - 2, py + 5), f"{roe_pct[i]:.0f}%", fontName="Helvetica-Bold", fontSize=5.5, fillColor=c["accent"], textAnchor="middle"))
+    return d
+
+
+def build_multiples_moic_chart(
+    *,
+    multiples_table: list[dict],
+    currency: str = "AOA",
+    fx_rate: float = 1.0,
+    width: float = 510,
+    height: float = 122,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico EV / Equity Value de Saída & MOIC por Múltiplo EBITDA para Fundos."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, f"Valuation de Saída por Múltiplo EV/EBITDA ({currency}) & MOIC", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    if not multiples_table:
+        return d
+    evs = [float(m.get("enterprise_value") or 0.0) * fx_rate for m in multiples_table]
+    eqs = [float(m.get("equity_value_exit") or 0.0) * fx_rate for m in multiples_table]
+    vmax = max(evs + eqs + [1.0])
+    px0, py0, pw, ph = 52, 22, width - 68, height - 46
+    for i in range(3):
+        yp = py0 + (i / 2.0) * ph
+        d.add(Line(px0, yp, px0 + pw, yp, strokeColor=c["grid"], strokeWidth=0.45))
+        d.add(String(px0 - 4, yp - 2, _fmt_compact((i / 2.0) * vmax), fontName="Helvetica", fontSize=5.5, fillColor=c["muted"], textAnchor="end"))
+
+    slot = pw / len(multiples_table)
+    bw = min(22.0, slot * 0.28)
+    for idx, m in enumerate(multiples_table):
+        cx = px0 + (idx + 0.5) * slot
+        h1 = max(2.0, (evs[idx] / vmax) * ph)
+        h2 = max(2.0, (eqs[idx] / vmax) * ph)
+        d.add(Rect(cx - bw - 1.5, py0, bw, h1, fillColor=c["primary"], strokeColor=c["primary"], strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(Rect(cx + 1.5, py0, bw, h2, fillColor=c["accent"], strokeColor=c["accent"], strokeWidth=0, rx=1.5, ry=1.5))
+        d.add(String(cx, py0 + max(h1, h2) + 3, f"MOIC {float(m.get('moic') or 0):.2f}x", fontName="Helvetica-Bold", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
+        d.add(String(cx, 8, f"{float(m.get('multiple') or 0):.1f}x EBITDA", fontName="Helvetica-Bold", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
+    return d
