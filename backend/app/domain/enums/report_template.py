@@ -20,35 +20,35 @@ class ReportTemplate(str, Enum):
 
     def label(self, lang: str = "pt") -> str:
         labels_pt = {
-            "classic": "Clássico Editorial (Terracota & Marfim)",
-            "modern": "Moderno Executivo (Azul Noite & Esmeralda)",
-            "minimal": "Minimalista Suíço (Carvão & Papel Puro)",
-            "executive": "Executive Banking (Azul Real & Ouro)",
-            "corporate": "Corporativo Agro & ESG (Verde Floresta)",
+            "classic": "Clássico Editorial (Chevron Foto)",
+            "modern": "Moderno Executivo (Diagonal)",
+            "minimal": "Minimalista & Campus / Clínicas",
+            "executive": "Executive Banking & Infraestruturas",
+            "corporate": "Corporativo Agro, Energia & ESG",
         }
         labels_en = {
-            "classic": "Editorial Classic (Terracotta & Ivory)",
-            "modern": "Modern Executive (Midnight Navy & Emerald)",
-            "minimal": "Swiss Minimalist (Charcoal & Pure Paper)",
-            "executive": "Executive Banking (Royal Navy & Gold)",
-            "corporate": "Corporate ESG & Agro (Forest Green)",
+            "classic": "Editorial Classic (Chevron Photo)",
+            "modern": "Modern Executive (Diagonal)",
+            "minimal": "Swiss Minimalist & Campus",
+            "executive": "Executive Banking & Infra",
+            "corporate": "Corporate Agro, Energy & ESG",
         }
         return (labels_en if lang == "en" else labels_pt)[self.value]
 
     def description(self, lang: str = "pt") -> str:
         desc_pt = {
-            "classic": "Capa assimétrica split, tipografia serifada, barra lateral mogno, filete verde e tabelas contabilísticas PGC.",
-            "modern": "Layout contemporâneo de alta densidade, cabeçalhos esmeralda, painéis KPI e gráficos de alto contraste.",
-            "minimal": "Design suíço limpo com foco tipográfico, linhas finas horizontais e máxima respiração visual.",
-            "executive": "Estética de banca privada com faixa imperial, acentos dourados e molduras solenes para conselhos e investidores.",
-            "corporate": "Identidade verde floresta e âmbar projectada para agronegócio, indústria e pareceres ESG / FADA.",
+            "classic": "Recorte lateral chevron em ângulo com foto do sector tonalizada, emblema hexagonal e quadros PGC.",
+            "modern": "Canto geométrico superior, triângulos de destaque e fotografia sectorial diagonal na base.",
+            "minimal": "Design suíço com quadro fotográfico arquitectónico no topo direito (ideal Academia & Saúde).",
+            "executive": "Lombada azul imperial dourada e faixa panorâmica fotográfica de infraestrutura na base.",
+            "corporate": "Chevron verde floresta & âmbar com fotografia sectorial de agronegócio, energia ou ESG.",
         }
         desc_en = {
-            "classic": "Asymmetric split cover, editorial serif headings, mahogany sidebar, olive accent rule, and PGC-style tables.",
-            "modern": "Contemporary high-clarity layout with midnight/emerald headers, KPI cards, and vibrant analytical charts.",
-            "minimal": "Clean Swiss typographic layout with hairline dividers, open tables, and generous white space.",
-            "executive": "Private banking aesthetic with imperial navy spine, aged gold highlights, and board-grade framing.",
-            "corporate": "Deep forest green and amber visual identity tailored for agribusiness, industrial, and ESG submissions.",
+            "classic": "Angled chevron right split with sector-tinted photography, hexagonal crest & PGC tables.",
+            "modern": "Upper geometric corner, accent triangles & diagonal bottom-right sector photography.",
+            "minimal": "Clean Swiss typographic layout with top-right framed sector photo (ideal Academy & Health).",
+            "executive": "Imperial navy spine with aged gold trim & bottom panoramic sector infrastructure strip.",
+            "corporate": "Deep forest green & amber chevron cut featuring agribusiness, energy or ESG photography.",
         }
         return (desc_en if lang == "en" else desc_pt)[self.value]
 

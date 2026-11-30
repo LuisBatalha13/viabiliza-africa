@@ -40,6 +40,9 @@ class _ThemedNumberedCanvas(canvas.Canvas):
         self.company_name: str = ""
         self.company_tax_id: str | None = None
         self.currency: str = "AOA"
+        self.sector: str | None = None
+        self.promoter_type: str | None = None
+        self.report_kind: str | None = None
         self.normative_label: str = "PGC ANGOLA · IFC"
         self.left_doc_label: str = "VIABILIZA+ ÁFRICA · RELATO OFICIAL"
         self.footnotes_by_page: dict[int, list[str]] = {}
@@ -70,6 +73,9 @@ class _ThemedNumberedCanvas(canvas.Canvas):
                 year_label=str(datetime.now().year),
                 currency=self.currency,
                 normative_label=self.normative_label,
+                sector=self.sector,
+                promoter_type=self.promoter_type,
+                report_kind=self.report_kind,
             )
             return
         draw_page_chrome(
@@ -363,6 +369,8 @@ class PdfReportBuilder:
             c.company_name = p.company_name or ""
             c.company_tax_id = p.company_tax_id
             c.currency = self.currency
+            c.sector = p.sector
+            c.promoter_type = getattr(p, "promoter_type", None)
             c.normative_label = self._cover_normative
             return c
 

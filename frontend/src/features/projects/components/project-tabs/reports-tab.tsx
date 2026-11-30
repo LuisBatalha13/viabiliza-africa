@@ -46,42 +46,42 @@ type ActionModal = "whatsapp" | "bank" | null;
 const DEFAULT_TEMPLATE_OPTIONS: ReportTemplateOption[] = [
   {
     id: "classic",
-    label_pt: "Clássico Editorial",
-    label_en: "Editorial Classic",
-    description_pt: "Capa split marfim & terracota, selo circular, barra lateral e quadros PGC.",
-    description_en: "Ivory & terracotta split cover, circular crest, left accent bar & PGC tables.",
+    label_pt: "Clássico Editorial (Chevron Foto)",
+    label_en: "Editorial Classic (Chevron Photo)",
+    description_pt: "Recorte lateral chevron em ângulo com foto do sector tonalizada e emblema hexagonal.",
+    description_en: "Angled chevron right split with sector-tinted photography & hexagonal crest.",
     colors: { primary: "#4D2011", secondary: "#9A3412", accent: "#2F6B3B", surface: "#FAF7F2", cover_layout: "split_right" },
   },
   {
     id: "modern",
-    label_pt: "Moderno Executivo",
-    label_en: "Modern Executive",
-    description_pt: "Azul noite & esmeralda com cabeçalho hero, KPIs em cartões e gráficos vibrantes.",
-    description_en: "Midnight navy & emerald hero banner, KPI strips and high-contrast visuals.",
+    label_pt: "Moderno Executivo (Diagonal)",
+    label_en: "Modern Executive (Diagonal)",
+    description_pt: "Canto geométrico superior, triângulos de destaque e foto sectorial diagonal na base.",
+    description_en: "Upper geometric corner, accent triangles & diagonal bottom-right sector photo.",
     colors: { primary: "#0A2540", secondary: "#0F2942", accent: "#0D9488", surface: "#F8FAFC", cover_layout: "hero_banner" },
   },
   {
     id: "minimal",
-    label_pt: "Minimalista Suíço",
-    label_en: "Swiss Minimalist",
-    description_pt: "Carvão & papel puro com linhas horizontais subtis e respiro tipográfico limpo.",
-    description_en: "Charcoal & pure paper with hairline rules and generous editorial whitespace.",
+    label_pt: "Minimalista & Campus / Clínicas",
+    label_en: "Swiss Minimalist & Campus",
+    description_pt: "Papel puro suíço com quadro fotográfico arquitectónico no topo direito (ideal Academia/Saúde).",
+    description_en: "Pure Swiss layout with top-right framed sector photo inset (ideal Academy/Health).",
     colors: { primary: "#18181B", secondary: "#3F3F46", accent: "#0F766E", surface: "#FFFFFF", cover_layout: "swiss_minimal" },
   },
   {
     id: "executive",
-    label_pt: "Executive Banking",
-    label_en: "Executive Banking",
-    description_pt: "Lombada azul imperial com filete dourado e estética de banca privada.",
-    description_en: "Imperial navy spine with aged gold highlights for boards and credit committees.",
+    label_pt: "Executive Banking & Infraestruturas",
+    label_en: "Executive Banking & Infra",
+    description_pt: "Lombada azul imperial dourada e faixa panorâmica fotográfica de infraestrutura na base.",
+    description_en: "Imperial navy spine with gold trim & bottom panoramic sector infrastructure strip.",
     colors: { primary: "#0F172A", secondary: "#1E3A8A", accent: "#B48A3E", surface: "#FCFBF7", cover_layout: "split_left" },
   },
   {
     id: "corporate",
-    label_pt: "Corporativo Agro & ESG",
-    label_en: "Corporate Agro & ESG",
-    description_pt: "Verde floresta profundo & âmbar adaptado ao agronegócio e finanças sustentáveis.",
-    description_en: "Forest green & amber tailored for agribusiness, industrial & ESG filings.",
+    label_pt: "Corporativo Agro, Energia & ESG",
+    label_en: "Corporate Agro, Energy & ESG",
+    description_pt: "Chevron verde floresta & âmbar com fotografia sectorial de agronegócio, energia ou ESG.",
+    description_en: "Forest green & amber chevron cut featuring agribusiness, energy or ESG photography.",
     colors: { primary: "#064E3B", secondary: "#047857", accent: "#D97706", surface: "#F4FBF7", cover_layout: "split_right" },
   },
 ];
@@ -94,9 +94,15 @@ function TemplateMiniCover({ colors }: { colors: ReportTemplateOption["colors"] 
     >
       {colors.cover_layout === "split_right" ? (
         <>
-          <div className="absolute inset-y-0 right-0 w-3.5" style={{ backgroundColor: colors.primary }}>
+          <div
+            className="absolute inset-y-0 right-0 w-4.5"
+            style={{
+              backgroundColor: colors.primary,
+              clipPath: "polygon(28% 0%, 100% 0%, 100% 100%, 28% 100%, 0% 50%)",
+            }}
+          >
             <div
-              className="mx-auto mt-5 h-2.5 w-2.5 rounded-full border"
+              className="mx-auto mt-5 h-2 w-2 rounded-full border"
               style={{ backgroundColor: colors.surface, borderColor: colors.accent }}
             />
           </div>
@@ -108,33 +114,49 @@ function TemplateMiniCover({ colors }: { colors: ReportTemplateOption["colors"] 
         </>
       ) : colors.cover_layout === "split_left" ? (
         <>
-          <div className="absolute inset-y-0 left-0 w-2.5" style={{ backgroundColor: colors.primary }} />
-          <div className="absolute inset-y-0 left-2.5 w-0.5" style={{ backgroundColor: colors.accent }} />
-          <div className="p-1.5 pl-4">
+          <div className="absolute inset-y-0 left-0 w-2" style={{ backgroundColor: colors.primary }} />
+          <div className="absolute inset-y-0 left-2 w-0.5" style={{ backgroundColor: colors.accent }} />
+          <div
+            className="absolute inset-x-0 bottom-0 left-2 h-3.5 opacity-90"
+            style={{
+              backgroundColor: colors.secondary,
+              clipPath: "polygon(0 28%, 100% 0, 100% 100%, 0% 100%)",
+            }}
+          />
+          <div className="p-1.5 pl-3">
             <div className="mt-1 h-1.5 w-5 rounded-xs" style={{ backgroundColor: colors.primary }} />
             <div className="mt-1 h-1 w-4 rounded-xs opacity-60" style={{ backgroundColor: colors.secondary }} />
-            <div className="mt-3 h-3 w-5 rounded-xs border border-zinc-300 bg-white/80" />
           </div>
         </>
       ) : colors.cover_layout === "hero_banner" ? (
         <>
-          <div className="h-3.5 w-full" style={{ backgroundColor: colors.primary }} />
-          <div className="h-0.5 w-full" style={{ backgroundColor: colors.accent }} />
-          <div className="p-1.5">
-            <div className="h-1.5 w-6 rounded-xs" style={{ backgroundColor: colors.primary }} />
-            <div className="mt-1.5 grid grid-cols-2 gap-0.5">
-              <div className="h-2.5 rounded-xs border border-zinc-200 bg-white" />
-              <div className="h-2.5 rounded-xs border border-zinc-200 bg-white" />
-            </div>
+          <div
+            className="absolute left-0 top-0 h-5 w-5 bg-zinc-300"
+            style={{ clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
+          />
+          <div
+            className="absolute left-3 top-1 h-1.5 w-1.5"
+            style={{ backgroundColor: colors.accent, clipPath: "polygon(0 0, 100% 0, 0 100%)" }}
+          />
+          <div
+            className="absolute bottom-0 right-0 h-5 w-6"
+            style={{ backgroundColor: colors.primary, clipPath: "polygon(100% 0, 0 100%, 100% 100%)" }}
+          />
+          <div className="p-1.5 pt-4">
+            <div className="h-1.5 w-5 rounded-xs" style={{ backgroundColor: colors.primary }} />
+            <div className="mt-1 h-1 w-4 rounded-xs" style={{ backgroundColor: colors.accent }} />
           </div>
         </>
       ) : (
-        <div className="p-1.5">
-          <div className="h-0.5 w-4" style={{ backgroundColor: colors.primary }} />
-          <div className="mt-2 h-1.5 w-6 rounded-xs" style={{ backgroundColor: colors.primary }} />
-          <div className="mt-1 h-0.5 w-full bg-zinc-200" />
-          <div className="mt-1.5 h-0.5 w-full bg-zinc-200" />
-          <div className="mt-1.5 h-0.5 w-5" style={{ backgroundColor: colors.accent }} />
+        <div className="relative h-full w-full p-1.5">
+          <div className="h-0.5 w-3" style={{ backgroundColor: colors.primary }} />
+          <div
+            className="absolute right-1 top-1 h-4 w-3.5 border"
+            style={{ backgroundColor: colors.secondary, borderColor: colors.accent }}
+          />
+          <div className="mt-2 h-1.5 w-4 rounded-xs" style={{ backgroundColor: colors.primary }} />
+          <div className="mt-3 h-0.5 w-full bg-zinc-200" />
+          <div className="mt-1 h-0.5 w-6" style={{ backgroundColor: colors.accent }} />
         </div>
       )}
     </div>

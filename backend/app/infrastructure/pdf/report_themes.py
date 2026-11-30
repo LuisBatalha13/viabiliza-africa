@@ -315,9 +315,20 @@ def draw_themed_cover_background(
     currency: str,
     normative_label: str,
     brand_title: str = "VIABILIZA+ ÁFRICA",
+    sector: str | None = None,
+    promoter_type: str | None = None,
+    report_kind: str | None = None,
 ) -> None:
-    """Desenha fundo e arquitetura gráfica da Página 1 (Capa) por trás dos elementos da página."""
+    """Desenha capa arquitectónica personalizada com fotografia sectorial mascarada geometricamente."""
+    from app.infrastructure.pdf.sector_photos import (
+        COVER_TAG_BY_CONTEXT,
+        draw_clipped_sector_photo,
+        draw_hex_company_emblem,
+        resolve_sector_photo_path,
+    )
+
     W, H = A4
+    photo_path = resolve_sector_photo_path(sector, report_kind=report_kind)
 
     def _paint() -> None:
         c.saveState()
@@ -325,81 +336,196 @@ def draw_themed_cover_background(
             c.setFillColor(theme.bg_page)
             c.rect(0, 0, W, H, fill=1, stroke=0)
 
-        nif_text = f"NIF {company_tax_id}" if company_tax_id else "ANGOLA · SADC"
+        nif_text = f"NIF {company_tax_id}" if company_tax_id else "ÁFRICA · SADC"
+        ctx_key = report_kind if report_kind in COVER_TAG_BY_CONTEXT else (promoter_type or "")
+        ctx_badge = COVER_TAG_BY_CONTEXT.get(ctx_key, ("ESTUDO VUIFF v1.0", "VUIFF v1.0 STUDY"))[0]
 
         if theme.cover_layout == "split_right":
-            panel_w = 5.4 * cm
-            panel_x = W - panel_w
-            c.setFillColor(theme.primary)
-            c.rect(panel_x, 0, panel_w, H, fill=1, stroke=0)
-            c.setStrokeColor(colors.Color(1, 1, 1, alpha=0.07))
-            c.setLineWidth(0.8)
-            c.line(panel_x, H * 0.72, W, H * 0.84)
-            c.line(panel_x, H * 0.22, W, H * 0.34)
+            # Exemplo 1: Chevron Lateral Direito com Fotografia Sectorial Tonalizada + Chanfro Arquitectónico
+            chevron_x_top = 14.35 * cm
+            chevron_x_tip = 13.45 * cm
+            draw_clipped_sector_photo(
+                c,
+                photo_path=photo_path,
+                polygon_pts=[
+                    (chevron_x_top, H),
+                    (W, H),
+                    (W, 0),
+                    (chevron_x_top, 0),
+                    (chevron_x_tip, H * 0.50),
+                ],
+                bbox=(chevron_x_tip, 0, W - chevron_x_tip, H),
+                fallback_fill=theme.primary,
+                tint_hex=theme.accent_hex if theme.key == "corporate" else theme.accent_secondary_hex if theme.key != "classic" else "#D97706",
+                tint_strength=0.44,
+                border_bevel_color=colors.HexColor("#CBD5E1"),
+                border_bevel_pts=[(chevron_x_top, H), (chevron_x_tip, H * 0.50), (chevron_x_top, 0)],
+                border_width=7.5,
+            )
 
-            c.setFillColor(colors.Color(1, 1, 1, alpha=0.72))
+            # Película escura subtil no topo/base do chevron para leitura nítida sobre a foto
+            pill_x = 15.0 * cm
+            pill_w = W - pill_x - 0.55 * cm
+            c.setFillColor(colors.Color(theme.primary.red, theme.primary.green, theme.primary.blue, alpha=0.82))
+            c.roundRect(pill_x, H - 3.35 * cm, pill_w, 2.35 * cm, 6, fill=1, stroke=0)
+            c.roundRect(pill_x, 1.05 * cm, pill_w, 2.35 * cm, 6, fill=1, stroke=0)
+
+            draw_hex_company_emblem(
+                c,
+                cx=pill_x + pill_w - 0.72 * cm,
+                cy=H - 1.95 * cm,
+                radius=0.45 * cm,
+                outer_color=theme.accent_secondary,
+                inner_color=colors.white,
+            )
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.80))
+            c.setFont("Helvetica-Bold", 7.0)
+            c.drawString(pill_x + 0.35 * cm, H - 1.55 * cm, "EXERCÍCIO")
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 19)
+            c.drawString(pill_x + 0.35 * cm, H - 2.35 * cm, year_label)
+            c.setFont("Helvetica-Bold", 6.8)
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.92))
+            c.drawString(pill_x + 0.35 * cm, H - 2.95 * cm, nif_text[:20])
+
+            # Cartão inferior de normas & contexto sobre a foto
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.95))
+            c.setFont("Helvetica-Bold", 6.5)
+            c.drawString(pill_x + 0.35 * cm, 2.95 * cm, ctx_badge[:26])
+            c.setFont("Helvetica", 6.6)
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.85))
+            c.drawString(pill_x + 0.35 * cm, 2.40 * cm, normative_label[:28])
+            c.setFillColor(theme.accent_secondary)
+            c.rect(pill_x + 0.35 * cm, 2.00 * cm, 1.4 * cm, 2.0, fill=1, stroke=0)
+            c.setFillColor(colors.white)
             c.setFont("Helvetica-Bold", 7.5)
-            c.drawString(panel_x + 0.75 * cm, H - 1.6 * cm, "EXERCÍCIO")
-            c.setFillColor(colors.white)
-            c.setFont("Helvetica-Bold", 20)
-            c.drawString(panel_x + 0.75 * cm, H - 2.35 * cm, year_label)
-            c.setFillColor(theme.accent_secondary)
-            c.rect(panel_x + 0.75 * cm, H - 2.65 * cm, 1.3 * cm, 2.5, fill=1, stroke=0)
-
-            med_y = H * 0.50
-            draw_cover_medallion(c, panel_x + panel_w / 2.0, med_y, theme, radius=1.45 * cm)
-            c.setFillColor(colors.Color(1, 1, 1, alpha=0.88))
-            c.setFont("Helvetica-Bold", 8.0)
-            c.drawCentredString(panel_x + panel_w / 2.0, med_y - 2.25 * cm, nif_text)
-
-            c.setStrokeColor(colors.Color(1, 1, 1, alpha=0.22))
-            c.setLineWidth(0.6)
-            c.line(panel_x + 0.75 * cm, 2.9 * cm, W - 0.75 * cm, 2.9 * cm)
-            c.setFillColor(colors.Color(1, 1, 1, alpha=0.9))
-            c.setFont("Helvetica-Bold", 7.2)
-            c.drawString(panel_x + 0.75 * cm, 2.4 * cm, "NORMAS & ENQUADRAMENTO")
-            c.setFont("Helvetica", 7.0)
-            c.setFillColor(colors.Color(1, 1, 1, alpha=0.78))
-            c.drawString(panel_x + 0.75 * cm, 1.95 * cm, normative_label[:34])
-            c.setFillColor(theme.accent_secondary)
-            c.circle(panel_x + 0.85 * cm, 1.48 * cm, 2.2, fill=1, stroke=0)
-            c.setFillColor(colors.white)
-            c.setFont("Helvetica-Bold", 7.2)
-            c.drawString(panel_x + 1.15 * cm, 1.40 * cm, f"Moeda: {currency}")
+            c.drawString(pill_x + 0.35 * cm, 1.40 * cm, f"Moeda: {currency}")
 
         elif theme.cover_layout == "split_left":
-            spine_w = 2.6 * cm
+            # Lombada Imperial + Faixa Panorâmica Fotográfica Diagonal na Base
+            spine_w = 2.45 * cm
             c.setFillColor(theme.primary)
             c.rect(0, 0, spine_w, H, fill=1, stroke=0)
             c.setFillColor(theme.accent)
             c.rect(spine_w, 0, 3.0, H, fill=1, stroke=0)
-            draw_cover_medallion(c, spine_w / 2.0, H - 3.0 * cm, theme, radius=0.95 * cm)
+
+            draw_hex_company_emblem(
+                c,
+                cx=spine_w / 2.0,
+                cy=H - 2.55 * cm,
+                radius=0.68 * cm,
+                outer_color=theme.accent,
+                inner_color=colors.white,
+            )
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 7.5)
+            c.drawCentredString(spine_w / 2.0, H - 3.75 * cm, year_label)
+            c.setFillColor(theme.accent)
+            c.drawCentredString(spine_w / 2.0, 2.0 * cm, currency)
+
+            # Fotografia panorâmica sectorial na base direita com corte diagonal dourado
+            draw_clipped_sector_photo(
+                c,
+                photo_path=photo_path,
+                polygon_pts=[(spine_w + 3.0, 0), (W, 0), (W, 4.7 * cm), (spine_w + 3.0, 3.1 * cm)],
+                bbox=(spine_w + 3.0, 0, W - spine_w - 3.0, 4.7 * cm),
+                fallback_fill=theme.primary_dark,
+                tint_hex=theme.primary_dark_hex,
+                tint_strength=0.38,
+                border_bevel_color=theme.accent,
+                border_bevel_pts=[(spine_w + 3.0, 3.1 * cm), (W, 4.7 * cm)],
+                border_width=3.5,
+            )
+            # Tag discreto no rodapé sobre a foto
+            c.setFillColor(colors.Color(theme.primary.red, theme.primary.green, theme.primary.blue, alpha=0.78))
+            c.rect(spine_w + 3.0, 0, W - spine_w - 3.0, 0.95 * cm, fill=1, stroke=0)
             c.setFillColor(colors.white)
             c.setFont("Helvetica-Bold", 7.0)
-            c.drawCentredString(spine_w / 2.0, H - 4.4 * cm, year_label)
-            c.setFillColor(theme.accent)
-            c.drawCentredString(spine_w / 2.0, 1.8 * cm, currency)
+            c.drawString(spine_w + 0.7 * cm, 0.38 * cm, f"{brand_title} · {ctx_badge} · {normative_label}")
+            c.drawRightString(W - 0.8 * cm, 0.38 * cm, f"{nif_text} · {currency}")
 
         elif theme.cover_layout == "swiss_minimal":
+            # Minimalista Suíço / Campus & Clínicas: Quadro Fotográfico Editorial no Canto Superior Direito
             c.setFillColor(theme.primary)
-            c.rect(1.5 * cm, H - 1.15 * cm, 2.0 * cm, 2.5, fill=1, stroke=0)
+            c.rect(1.5 * cm, H - 1.05 * cm, 2.4 * cm, 2.6, fill=1, stroke=0)
+
+            ph_w, ph_h = 5.4 * cm, 6.2 * cm
+            ph_x = W - 1.5 * cm - ph_w
+            ph_y = H - 1.45 * cm - ph_h
+            # Sombra geométrica deslocada (Swiss offset frame)
+            c.setFillColor(theme.accent)
+            c.rect(ph_x + 0.18 * cm, ph_y - 0.18 * cm, ph_w, ph_h, fill=1, stroke=0)
+            draw_clipped_sector_photo(
+                c,
+                photo_path=photo_path,
+                polygon_pts=[(ph_x, ph_y), (ph_x + ph_w, ph_y), (ph_x + ph_w, ph_y + ph_h), (ph_x, ph_y + ph_h)],
+                bbox=(ph_x, ph_y, ph_w, ph_h),
+                fallback_fill=theme.primary_dark,
+                tint_hex=theme.accent_hex,
+                tint_strength=0.18,
+                border_bevel_color=theme.primary,
+                border_bevel_pts=[(ph_x, ph_y), (ph_x + ph_w, ph_y), (ph_x + ph_w, ph_y + ph_h), (ph_x, ph_y + ph_h), (ph_x, ph_y)],
+                border_width=1.2,
+            )
             c.setFillColor(theme.border_light)
             c.rect(1.5 * cm, 1.3 * cm, W - 3.0 * cm, 0.75, fill=1, stroke=0)
 
-        else:  # hero_banner
-            c.setFillColor(theme.primary)
-            c.rect(0, H - 2.35 * cm, W, 2.35 * cm, fill=1, stroke=0)
+        else:  # hero_banner — Exemplo 2: Diagonal Dinâmica Superior-Esquerda + Fotografia Triangular Inferior-Direita
+            # Canto cinzento-ardósia superior esquerdo com triângulo geométrico e hexágono corporativo
+            c.setFillColor(colors.HexColor("#D8DCE2"))
+            p_tl = c.beginPath()
+            p_tl.moveTo(0, H)
+            p_tl.lineTo(6.4 * cm, H)
+            p_tl.lineTo(0, H - 5.2 * cm)
+            p_tl.close()
+            c.drawPath(p_tl, stroke=0, fill=1)
+
+            # Quadro branco subtil e triângulo geométrico superior (exacto ao Exemplo 2)
+            tri_top = c.beginPath()
+            tri_top.moveTo(5.3 * cm, H - 1.45 * cm)
+            tri_top.lineTo(7.1 * cm, H - 1.45 * cm)
+            tri_top.lineTo(5.3 * cm, H - 3.25 * cm)
+            tri_top.close()
             c.setFillColor(theme.accent)
-            c.rect(0, H - 2.48 * cm, W, 0.13 * cm, fill=1, stroke=0)
-            c.setFillColor(colors.white)
-            c.setFont("Helvetica-Bold", 11)
-            c.drawString(1.5 * cm, H - 1.2 * cm, brand_title)
-            c.setFont("Helvetica", 7.8)
-            c.setFillColor(colors.Color(1, 1, 1, alpha=0.82))
-            c.drawString(1.5 * cm, H - 1.75 * cm, f"{normative_label} · {nif_text}")
-            c.setFillColor(theme.accent_secondary)
-            c.setFont("Helvetica-Bold", 14)
-            c.drawRightString(W - 1.5 * cm, H - 1.35 * cm, f"{year_label} · {currency}")
+            c.drawPath(tri_top, stroke=0, fill=1)
+
+            draw_hex_company_emblem(
+                c,
+                cx=1.95 * cm,
+                cy=H - 1.65 * cm,
+                radius=0.52 * cm,
+                outer_color=theme.accent,
+                inner_color=theme.primary,
+            )
+
+            # Fotografia sectorial diagonal no canto inferior direito + chanfro prateado + triângulo de destaque
+            diag_x_bot = 10.6 * cm
+            diag_y_top = 8.4 * cm
+            draw_clipped_sector_photo(
+                c,
+                photo_path=photo_path,
+                polygon_pts=[(diag_x_bot, 0), (W, 0), (W, diag_y_top)],
+                bbox=(diag_x_bot, 0, W - diag_x_bot, diag_y_top),
+                fallback_fill=theme.primary,
+                tint_hex=theme.accent_hex,
+                tint_strength=0.46,
+                border_bevel_color=colors.HexColor("#CBD5E1"),
+                border_bevel_pts=[(diag_x_bot - 0.35 * cm, 0), (W, diag_y_top + 0.35 * cm)],
+                border_width=7.5,
+            )
+
+            # Moldura branca L-invertida e triângulo inferior (exacto ao Exemplo 2)
+            tri_bot = c.beginPath()
+            tri_bot.moveTo(11.65 * cm, 2.25 * cm)
+            tri_bot.lineTo(13.45 * cm, 2.25 * cm)
+            tri_bot.lineTo(13.45 * cm, 4.05 * cm)
+            tri_bot.close()
+            c.setFillColor(theme.accent)
+            c.drawPath(tri_bot, stroke=0, fill=1)
+
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.92))
+            c.setFont("Helvetica-Bold", 7.0)
+            c.drawRightString(W - 0.65 * cm, 0.55 * cm, f"{year_label} · {currency} · {ctx_badge[:22]}")
 
         c.restoreState()
 

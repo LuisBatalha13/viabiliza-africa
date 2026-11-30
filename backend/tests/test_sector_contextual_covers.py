@@ -1,0 +1,82 @@
+"""Testes das capas personalizadas contextualizadas por tipo de projecto e sector."""
+
+from __future__ import annotations
+
+import io
+import unittest
+
+from pypdf import PdfReader
+
+from app.domain.enums.project_sector import ProjectSector
+from app.domain.enums.report_template import ReportTemplate
+from app.infrastructure.pdf.academic_report import AcademicReportPdf
+from app.infrastructure.pdf.bda_report import BdaReportPdf
+from app.infrastructure.pdf.international_report import InternationalReportPdf
+from app.infrastructure.pdf.sector_photos import (
+    SECTOR_PHOTO_FILE,
+    resolve_sector_photo_path,
+)
+from tests.test_phase2_excel_pdf_ssot import _build_bundle
+
+
+class TestSectorContextualCovers(unittest.TestCase):
+    def test_all_21_project_sectors_have_existing_cover_photography(self):
+        for sec in ProjectSector.values():
+            self.assertIn(sec, SECTOR_PHOTO_FILE)
+            photo = resolve_sector_photo_path(sec)
+            self.assertIsNotNone(photo, f"Sector {sec} returned None photo")
+            self.assertTrue(photo.exists(), f"Photo for sector {sec} does not exist: {photo}")
+
+    def test_all_cover_layouts_embed_contextual_sector_images_across_project_types(self):
+        cases = [
+            ("classic", "energy", "private_corporate"),
+            ("modern", "technology", "startup_innovation"),
+            ("executive", "ports_maritime", "ppp_concession"),
+            ("corporate", "agriculture", "sme_expansion"),
+            ("minimal", "health", "private_corporate"),
+            ("classic", "airports", "government_public"),
+            ("modern", "mining", "private_corporate"),
+            ("executive", "tourism", "private_corporate"),
+        ]
+        vhash = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+
+        for tpl, sector, promoter_type in cases:
+            bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+            bundle.project.sector = sector
+            bundle.project.promoter_type = promoter_type
+
+            pdf_bytes = InternationalReportPdf(
+                bundle,
+                verification_url=verify_url,
+                qr_image_b64=None,
+                template_style=tpl,
+            ).build()
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            self.assertGreaterEqual(len(reader.pages), 20)
+            # Página 1 deve conter imagem fotográfica incorporada (XObject /Image)
+            p1_images = getattr(reader.pages[0], "images", [])
+            self.assertGreaterEqual(len(p1_images), 1, f"Cover page missing embedded photo for tpl={tpl}, sec={sector}")
+
+        # Edição Académica (Universidade) + Edição BDA também embutem capa fotográfica contextual
+        acad_bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        acad_bundle.project.sector = "education"
+        acad_pdf = AcademicReportPdf(
+            acad_bundle, verification_url=verify_url, qr_image_b64=None, template_style="minimal"
+        ).build()
+        acad_reader = PdfReader(io.BytesIO(acad_pdf))
+        self.assertGreaterEqual(len(acad_reader.pages[0].images), 1)
+
+        bda_bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        bda_bundle.project.sector = "agroindustry"
+        bda_pdf = BdaReportPdf(
+            bda_bundle, verification_url=verify_url, qr_image_b64=None, template_style="classic"
+        ).build()
+        bda_reader = PdfReader(io.BytesIO(bda_pdf))
+        self.assertGreaterEqual(len(bda_reader.pages[0].images), 1)
+
+        self.assertEqual(len(ReportTemplate.values()), 5)
+
+
+if __name__ == "__main__":
+    unittest.main()

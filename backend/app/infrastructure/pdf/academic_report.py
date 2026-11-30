@@ -428,6 +428,9 @@ class AcademicReportPdf(InternationalReportPdf):
             c.company_name = self.data.project.company_name or ""
             c.company_tax_id = self.data.project.company_tax_id
             c.currency = self.currency
+            c.sector = self.data.project.sector
+            c.promoter_type = getattr(self.data.project, "promoter_type", None)
+            c.report_kind = "academic"
             c.teaser_mode = False
             return c
 

@@ -88,6 +88,9 @@ class InternationalNumberedCanvas(canvas.Canvas):
         self.company_name = ""
         self.company_tax_id = None
         self.currency = "AOA"
+        self.sector = "other"
+        self.promoter_type = "private_corporate"
+        self.report_kind = "international"
         self.theme: ReportTheme = get_report_theme("classic")
         self.footnotes_by_page: dict[int, list[str]] = {}
 
@@ -116,7 +119,10 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 company_tax_id=self.company_tax_id,
                 year_label=str(datetime.now().year),
                 currency=self.currency,
-                normative_label="IFC · PGC ANGOLA · BNA 10/2020",
+                normative_label="IFC · PGC · BNA 10/2020",
+                sector=getattr(self, "sector", None),
+                promoter_type=getattr(self, "promoter_type", None),
+                report_kind=getattr(self, "report_kind", None),
             )
             return
 
@@ -228,21 +234,13 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(_FootnoteAnchor(citation))
 
     def _resolve_photo_path(self, kind: str = "sector") -> Path | None:
-        photos_dir = Path(__file__).resolve().parent / "assets" / "photos"
-        sec = (self.data.project.sector or "other").strip().lower()
-        if kind == "infra":
-            candidate = photos_dir / "sector_infrastructure.jpg"
-        elif kind == "esg":
-            candidate = photos_dir / "sector_esg_corporate.jpg"
-        elif sec in {"agriculture", "agroindustry", "livestock", "fisheries"}:
-            candidate = photos_dir / "sector_agriculture.jpg"
-        elif sec in {"manufacturing", "energy", "mining"}:
-            candidate = photos_dir / "sector_industry.jpg"
-        elif sec in {"construction", "transport", "real_estate"}:
-            candidate = photos_dir / "sector_infrastructure.jpg"
-        else:
-            candidate = photos_dir / "sector_esg_corporate.jpg"
-        return candidate if candidate.exists() else None
+        from app.infrastructure.pdf.sector_photos import resolve_sector_photo_path
+
+        return resolve_sector_photo_path(
+            self.data.project.sector,
+            kind=kind,
+            report_kind=getattr(self, "_report_kind", None),
+        )
 
     def _photo_plate_card(
         self,
@@ -954,9 +952,10 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(PageBreak())
             return
 
-        # Layouts alternativos: hero_banner (Moderno), swiss_minimal (Minimalista), split_left (Executive Banking)
+        # Layouts alternativos: hero_banner (Diagonal Fotográfica), swiss_minimal (Quadro Editorial), split_left (Panorâmica Banking)
         indent_left = 1.6 * cm if t.cover_layout == "split_left" else 0.0
         cov_w = 18.0 * cm - indent_left
+        top_cov_w = 11.4 * cm if t.cover_layout == "swiss_minimal" else cov_w
 
         def _place(flowable):
             if indent_left <= 0:
@@ -966,19 +965,27 @@ class InternationalReportPdf(PdfReportBuilder):
                 w.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
                 self.elements.append(w)
 
+        def _place_top(flowable):
+            if t.cover_layout == "swiss_minimal":
+                wt = Table([[flowable]], colWidths=[top_cov_w], hAlign="LEFT")
+                wt.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+                self.elements.append(wt)
+            else:
+                _place(flowable)
+
         if t.cover_layout == "hero_banner":
-            self.elements.append(Spacer(1, 1.55 * cm))
+            self.elements.append(Spacer(1, 2.35 * cm))
         else:
-            self.elements.append(Spacer(1, 0.4 * cm))
+            self.elements.append(Spacer(1, 0.35 * cm))
 
         top_bar = Table(
             [
                 [
-                    Paragraph(f"<b>VIABILIZA+ AFRICA · VUIFF v1.0</b> ({t.key.upper()})", ParagraphStyle("TBLeft", fontName="Helvetica-Bold", fontSize=8, leading=10, textColor=self.EMERALD_DARK)),
-                    Paragraph("UNIVERSAL INVESTMENT FEASIBILITY FRAMEWORK · IFC / BM / AfDB / UNIDO", ParagraphStyle("TBRight", fontName="Helvetica", fontSize=7.0, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
+                    Paragraph(f"<b>VIABILIZA+ AFRICA · VUIFF v1.0</b> ({t.key.upper()})", ParagraphStyle("TBLeft", fontName="Helvetica-Bold", fontSize=7.8, leading=10, textColor=self.EMERALD_DARK)),
+                    Paragraph("UNIVERSAL INVESTMENT FEASIBILITY FRAMEWORK · IFC / BM / AfDB", ParagraphStyle("TBRight", fontName="Helvetica", fontSize=6.8, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
                 ]
             ],
-            colWidths=[cov_w * 0.45, cov_w * 0.55],
+            colWidths=[top_cov_w * 0.48, top_cov_w * 0.52],
         )
         top_bar.setStyle(
             TableStyle(
@@ -989,12 +996,12 @@ class InternationalReportPdf(PdfReportBuilder):
                 ]
             )
         )
-        _place(top_bar)
-        self.elements.append(Spacer(1, 0.7 * cm))
+        _place_top(top_bar)
+        self.elements.append(Spacer(1, 0.45 * cm))
 
         badge = Table(
-            [[Paragraph(f"<b>{self._deliverable_meta['badge_pt']} · VUIFF v1.0 (SCORE {vuiff_score:.1f}/100 · {vuiff_decision.upper()})</b>", ParagraphStyle("BText", fontName="Helvetica-Bold", fontSize=7.8, leading=11, textColor=colors.white, alignment=TA_CENTER))]],
-            colWidths=[min(14.8 * cm, cov_w)],
+            [[Paragraph(f"<b>{self._deliverable_meta['badge_pt']} · VUIFF v1.0 (SCORE {vuiff_score:.1f}/100 · {vuiff_decision.upper()})</b>", ParagraphStyle("BText", fontName="Helvetica-Bold", fontSize=7.4, leading=10.5, textColor=colors.white, alignment=TA_CENTER))]],
+            colWidths=[min(13.8 * cm, top_cov_w)],
         )
         badge.setStyle(
             TableStyle(
@@ -1008,14 +1015,14 @@ class InternationalReportPdf(PdfReportBuilder):
                 ]
             )
         )
-        _place(badge)
-        self.elements.append(Spacer(1, 0.35 * cm))
+        _place_top(badge)
+        self.elements.append(Spacer(1, 0.25 * cm))
 
-        _place(Paragraph(p.name, self.styles["DocMainTitle"]))
+        _place_top(Paragraph(p.name, self.styles["DocMainTitle"]))
         sub_desc = f"Relatório Viabiliza+Africa (VUIFF v1.0) · Setor de {self._sector_pt.upper()} — {p.country}"
-        _place(Paragraph(sub_desc, self.styles["DocSubtitle"]))
-        _place(Paragraph(f"<i>\"{vuiff_motto}\"</i>", ParagraphStyle("CovMotto", fontName="Helvetica-Oblique", fontSize=7.5, leading=10, textColor=self.TEXT_MUTED)))
-        self.elements.append(Spacer(1, 0.35 * cm))
+        _place_top(Paragraph(sub_desc, self.styles["DocSubtitle"]))
+        _place_top(Paragraph(f"<i>\"{vuiff_motto}\"</i>", ParagraphStyle("CovMotto", fontName="Helvetica-Oblique", fontSize=7.2, leading=9.5, textColor=self.TEXT_MUTED)))
+        self.elements.append(Spacer(1, 0.35 * cm if t.cover_layout != "swiss_minimal" else 1.25 * cm))
 
         info_data = [
             [Paragraph("<b>Promotor</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} (NIF: {p.company_tax_id or '—'})", self.styles["ExecCell"])],
@@ -1048,7 +1055,7 @@ class InternationalReportPdf(PdfReportBuilder):
             ])
         t_cover_info.setStyle(TableStyle(cov_tbl_style))
         _place(t_cover_info)
-        self.elements.append(Spacer(1, 0.7 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
         kpi_cover = [
             ("VALOR ACTUAL LÍQUIDO (VAL)", self._safe_money(vpl_val), f"Taxa WACC: {float(s.get('discount_rate') or p.discount_rate or 12.0):.1f}%"),
@@ -1060,7 +1067,7 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(self._kpi_strip_4(kpi_cover))
         else:
             _place(self._kpi_strip_4(kpi_cover))
-        self.elements.append(Spacer(1, 0.32 * cm))
+        self.elements.append(Spacer(1, 0.24 * cm))
 
         eco_c = self._economic_impact
         cf_c2 = self.data.cash_flows or {}
@@ -1070,6 +1077,7 @@ class InternationalReportPdf(PdfReportBuilder):
         rev_y1_2 = self._safe_num(revs_c2[1]) if len(revs_c2) > 1 else self._safe_num((self.data.assumptions or {}).get("annual_revenue_year1"))
         dscr_min_c2 = s.get("dscr_min")
         fx_cov2 = float(self.data.exchange_rate or 1.0)
+        info_w = 10.2 * cm if t.cover_layout == "hero_banner" else cov_w
         infographic_full = build_value_chain_infographic(
             i0_label=f"{_fmt_compact(float(i0_amt) * fx_cov2)} {self.currency}",
             rev_y1_label=f"{_fmt_compact(float(rev_y1_2) * fx_cov2)} {self.currency}",
@@ -1077,21 +1085,27 @@ class InternationalReportPdf(PdfReportBuilder):
             vab_total_label=f"{_fmt_compact(self._safe_num(eco_c.get('vab_total')) * fx_cov2)} {self.currency}",
             dscr_label=f"{float(dscr_min_c2):.2f}x" if dscr_min_c2 is not None else "N/A",
             jobs_total=int(eco_c.get("total_jobs") or 12),
-            width=int(cov_w / cm * 28.35),
-            height=66,
+            width=int(info_w / cm * 28.35),
+            height=54 if t.cover_layout == "split_left" else 60,
             theme=t,
         )
-        _place(infographic_full)
-        self.elements.append(Spacer(1, 0.45 * cm))
+        if t.cover_layout == "hero_banner":
+            w_inf = Table([[infographic_full]], colWidths=[info_w], hAlign="LEFT")
+            w_inf.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+            self.elements.append(w_inf)
+        else:
+            _place(infographic_full)
+        self.elements.append(Spacer(1, 0.25 * cm))
 
+        bot_w = 8.9 * cm if t.cover_layout == "hero_banner" else cov_w
         bottom_table = Table(
             [
                 [
-                    Paragraph(f"Local e Data de Emissão: {date_cover_str}", ParagraphStyle("CovDate", fontName="Helvetica", fontSize=7.5, leading=10, textColor=self.NAVY)),
-                    Paragraph("Certificação Digital ViabilizA+ África · Inviolabilidade SHA-256", ParagraphStyle("CovCert", fontName="Helvetica", fontSize=7.5, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
+                    Paragraph(f"Local e Data: {date_cover_str}", ParagraphStyle("CovDate", fontName="Helvetica", fontSize=7.2, leading=9.5, textColor=self.NAVY)),
+                    Paragraph("Certificação Digital · SHA-256", ParagraphStyle("CovCert", fontName="Helvetica", fontSize=7.0, leading=9.5, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
                 ]
             ],
-            colWidths=[cov_w * 0.56, cov_w * 0.44],
+            colWidths=[bot_w * 0.62, bot_w * 0.38],
         )
         bottom_table.setStyle(
             TableStyle(
@@ -1102,7 +1116,12 @@ class InternationalReportPdf(PdfReportBuilder):
                 ]
             )
         )
-        _place(bottom_table)
+        if t.cover_layout == "hero_banner":
+            wb = Table([[bottom_table]], colWidths=[bot_w], hAlign="LEFT")
+            wb.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
+            self.elements.append(wb)
+        else:
+            _place(bottom_table)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -3711,6 +3730,9 @@ class InternationalReportPdf(PdfReportBuilder):
             c.company_name = self.data.project.company_name or ""
             c.company_tax_id = self.data.project.company_tax_id
             c.currency = self.currency
+            c.sector = self.data.project.sector
+            c.promoter_type = getattr(self.data.project, "promoter_type", None)
+            c.report_kind = getattr(self, "_report_kind", "international")
             c.teaser_mode = self.summary_2p
             return c
 
