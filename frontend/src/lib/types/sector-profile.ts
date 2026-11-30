@@ -58,9 +58,30 @@ export interface OperationalTemplateSpec {
   opex_categories?: string[];
 }
 
+export interface SadcCountrySectorClassification {
+  country: string;
+  country_name_pt: string;
+  sector: string;
+  is_sadc: boolean;
+  agency_name: string;
+  agency_url: string;
+  default_currency: string;
+  tags: string[];
+  is_promoted: boolean;
+  is_structural_need: boolean;
+  is_dual_priority: boolean;
+  promoted_niches_pt: string[];
+  deficit_niches_pt: string[];
+  incentive_guidance_pt: string;
+  structural_guidance_pt: string;
+  advisory_summary_pt: string;
+}
+
 export interface SectorProfile {
   project_id: string;
   project_name: string;
+  country?: string;
+  sadc_classification?: SadcCountrySectorClassification;
   sector: string;
   primary_module: SectorModuleSummary;
   esg_module: SectorModuleSummary;

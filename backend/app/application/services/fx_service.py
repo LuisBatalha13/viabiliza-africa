@@ -31,6 +31,14 @@ UNITS_PER_USD: dict[str, float] = {
     "UGX": 3690.0,
     "ZMW": 26.8,
     "CDF": 2840.0,
+    "ZWG": 25.6,
+    "MGA": 4560.0,
+    "MWK": 1735.0,
+    "MUR": 46.2,
+    "SZL": 18.2,
+    "LSL": 18.2,
+    "SCR": 13.7,
+    "KMF": 452.5,
 }
 
 # Compatibilidade com leituras diretas de FX_RATES existentes

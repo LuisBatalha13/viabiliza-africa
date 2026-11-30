@@ -112,6 +112,10 @@ def get_metadata():
             ),
             "standard_horizons": [5, 10, 15],
             "discount_rate_range": [12, 18],
+            "sadc_intelligence": __import__(
+                "app.domain.catalog.sadc_sector_intelligence",
+                fromlist=["build_sadc_metadata_payload"],
+            ).build_sadc_metadata_payload(),
         }
     ), 200
 

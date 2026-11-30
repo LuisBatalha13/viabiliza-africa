@@ -81,6 +81,52 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
         </div>
 
         <div className="space-y-5 p-5">
+          {profile.sadc_classification ? (
+            <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
+                    {locale === "en"
+                      ? `SADC / African Agency Matrix · ${profile.sadc_classification.agency_name}`
+                      : `Matriz SADC / África · Agência ${profile.sadc_classification.agency_name}`}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-zinc-700">
+                    {profile.sadc_classification.advisory_summary_pt}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {profile.sadc_classification.is_promoted ? (
+                    <Badge variant="success">PROMOVIDO_COM_INCENTIVOS</Badge>
+                  ) : null}
+                  {profile.sadc_classification.is_structural_need ? (
+                    <Badge variant="warning">NECESSIDADE_ESTRUTURAL</Badge>
+                  ) : null}
+                </div>
+              </div>
+              {profile.sadc_classification.promoted_niches_pt.length > 0 ||
+              profile.sadc_classification.deficit_niches_pt.length > 0 ? (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {profile.sadc_classification.promoted_niches_pt.map((niche) => (
+                    <span
+                      key={`p-${niche}`}
+                      className="rounded-md bg-emerald-100/80 px-2 py-0.5 text-[11px] font-medium text-emerald-900"
+                    >
+                      Incentivo: {niche}
+                    </span>
+                  ))}
+                  {profile.sadc_classification.deficit_niches_pt.map((niche) => (
+                    <span
+                      key={`d-${niche}`}
+                      className="rounded-md bg-amber-100/80 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                    >
+                      Défice: {niche}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="grid gap-3 sm:grid-cols-3">
             <CoverageStat label={t("sectorProfile.automated")} value={coverage.automated} tone="emerald" />
             <CoverageStat label={t("sectorProfile.partial")} value={coverage.partial} tone="amber" />

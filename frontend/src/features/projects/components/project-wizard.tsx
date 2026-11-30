@@ -214,6 +214,39 @@ function toSelectOptions(items: MetadataOption[]) {
   return items.map((item) => ({ value: item.value, label: item.label }));
 }
 
+const DEFAULT_CURRENCY_BY_COUNTRY: Record<string, string> = {
+  AO: "AOA",
+  ZA: "ZAR",
+  NG: "NGN",
+  KE: "KES",
+  GH: "GHS",
+  MZ: "MZN",
+  TZ: "TZS",
+  SN: "XOF",
+  CI: "XOF",
+  CM: "XAF",
+  GA: "XAF",
+  EG: "EGP",
+  MA: "MAD",
+  ET: "ETB",
+  BW: "BWP",
+  NA: "NAD",
+  RW: "RWF",
+  UG: "UGX",
+  ZM: "ZMW",
+  CD: "CDF",
+  ZW: "ZWG",
+  MG: "MGA",
+  MW: "MWK",
+  MU: "MUR",
+  SZ: "SZL",
+  LS: "LSL",
+  SC: "SCR",
+  KM: "KMF",
+};
+
+type SadcSectorFilter = "all" | "PROMOVIDO_COM_INCENTIVOS" | "NECESSIDADE_ESTRUTURAL" | "DUAL";
+
 interface ProjectWizardProps {
   project?: Project;
   prefill?: {
@@ -243,6 +276,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const [validatingBi, setValidatingBi] = useState(false);
   const [biVerified, setBiVerified] = useState(!!project?.rep_id_number);
   const [phoneOperator, setPhoneOperator] = useState<string | null>(null);
+  const [sectorFilter, setSectorFilter] = useState<SadcSectorFilter>("all");
   const [rateInfo, setRateInfo] = useState<string | null>(
     project?.bank_rate_label
       ? `${project.bank_rate_label}${project.bank_rate_source_url ? ` · ${project.bank_rate_source_url}` : ""}`
@@ -880,30 +914,10 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   onChange={(value) => {
                     const upper = value.toUpperCase();
                     form.setValue("country", upper, { shouldValidate: true });
-                    const defaultCcyByCountry: Record<string, string> = {
-                      AO: "AOA",
-                      ZA: "ZAR",
-                      NG: "NGN",
-                      KE: "KES",
-                      GH: "GHS",
-                      MZ: "MZN",
-                      TZ: "TZS",
-                      SN: "XOF",
-                      CI: "XOF",
-                      CM: "XAF",
-                      GA: "XAF",
-                      EG: "EGP",
-                      MA: "MAD",
-                      ET: "ETB",
-                      BW: "BWP",
-                      NA: "NAD",
-                      RW: "RWF",
-                      UG: "UGX",
-                      ZM: "ZMW",
-                      CD: "CDF",
-                    };
-                    if (!project && defaultCcyByCountry[upper]) {
-                      form.setValue("currency", defaultCcyByCountry[upper], { shouldValidate: true });
+                    if (!project && DEFAULT_CURRENCY_BY_COUNTRY[upper]) {
+                      form.setValue("currency", DEFAULT_CURRENCY_BY_COUNTRY[upper], {
+                        shouldValidate: true,
+                      });
                     }
                     if (upper !== "AO") {
                       form.setValue("company_province", "", { shouldValidate: false });
@@ -1487,23 +1501,112 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     error={form.formState.errors.name?.message}
                   />
                 </div>
-                <SearchableSelect
-                  label="Sector *"
-                  placeholder="Seleccionar sector..."
-                  searchPlaceholder="Pesquisar sector..."
-                  value={w.sector || ""}
-                  onChange={(value) => {
-                    form.setValue("sector", value, { shouldValidate: true });
-                    const bank = form.getValues("bank_code");
-                    if (bank) void handleBankChange(bank);
-                  }}
-                  options={toSelectOptions(metadata.sectors)}
-                  error={form.formState.errors.sector?.message}
-                />
+                <div className="space-y-2 md:col-span-2">
+                  {(() => {
+                    const activeCountry = (w.country || "AO").toUpperCase();
+                    const sadcIntel = metadata.sadc_intelligence;
+                    const countryMatrix = sadcIntel?.country_sector_matrix?.[activeCountry] ?? {};
+                    const agencyInfo = sadcIntel?.agencies?.[activeCountry];
+                    const hasMatrix = Object.keys(countryMatrix).length > 0;
+                    const filteredSectors = metadata.sectors.filter((sec) => {
+                      if (sectorFilter === "all" || !hasMatrix) return true;
+                      const info = countryMatrix[sec.value];
+                      if (!info) return false;
+                      if (sectorFilter === "DUAL") return info.tags.length === 2;
+                      return info.tags.includes(sectorFilter);
+                    });
+                    const selectedSectorInfo = w.sector ? countryMatrix[w.sector] : undefined;
+
+                    return (
+                      <>
+                        {hasMatrix ? (
+                          <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-teal-100 bg-teal-50/50 px-3 py-2">
+                            <span className="mr-1 text-[11px] font-semibold text-teal-900">
+                              Filtro SADC ({agencyInfo?.agency_name ?? activeCountry}):
+                            </span>
+                            {(
+                              [
+                                { id: "all", label: "Todos" },
+                                { id: "PROMOVIDO_COM_INCENTIVOS", label: "Promovido c/ Incentivos" },
+                                { id: "NECESSIDADE_ESTRUTURAL", label: "Défice Estrutural" },
+                                { id: "DUAL", label: "Dupla Prioridade" },
+                              ] as const
+                            ).map((chip) => (
+                              <button
+                                key={chip.id}
+                                type="button"
+                                onClick={() => setSectorFilter(chip.id)}
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                                  sectorFilter === chip.id
+                                    ? "bg-teal-700 text-white shadow-sm"
+                                    : "bg-white text-zinc-700 ring-1 ring-zinc-200 hover:bg-teal-50"
+                                }`}
+                              >
+                                {chip.label}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+
+                        <SearchableSelect
+                          label="Sector *"
+                          placeholder="Seleccionar sector..."
+                          searchPlaceholder="Pesquisar sector..."
+                          value={w.sector || ""}
+                          onChange={(value) => {
+                            form.setValue("sector", value, { shouldValidate: true });
+                            const bank = form.getValues("bank_code");
+                            if (bank) void handleBankChange(bank);
+                          }}
+                          options={toSelectOptions(
+                            filteredSectors.length > 0 ? filteredSectors : metadata.sectors,
+                          )}
+                          error={form.formState.errors.sector?.message}
+                        />
+
+                        {agencyInfo && selectedSectorInfo ? (
+                          <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 text-xs">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-semibold text-zinc-900">
+                                {agencyInfo.country_name_pt} · Agência {agencyInfo.agency_name}
+                              </span>
+                              <div className="flex flex-wrap gap-1.5">
+                                {selectedSectorInfo.tags.includes("PROMOVIDO_COM_INCENTIVOS") ? (
+                                  <Badge variant="success">PROMOVIDO_COM_INCENTIVOS</Badge>
+                                ) : null}
+                                {selectedSectorInfo.tags.includes("NECESSIDADE_ESTRUTURAL") ? (
+                                  <Badge variant="warning">NECESSIDADE_ESTRUTURAL</Badge>
+                                ) : null}
+                              </div>
+                            </div>
+                            {selectedSectorInfo.promoted_note_pt ? (
+                              <p className="mt-1 text-zinc-700">
+                                <strong>Incentivos / Foco IDE:</strong> {selectedSectorInfo.promoted_note_pt}
+                              </p>
+                            ) : null}
+                            {selectedSectorInfo.deficit_note_pt ? (
+                              <p className="mt-0.5 text-zinc-700">
+                                <strong>Procura / Défice Estrutural:</strong> {selectedSectorInfo.deficit_note_pt}
+                              </p>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </>
+                    );
+                  })()}
+                </div>
                 <SearchableSelect
                   label="País *"
                   value={w.country || ""}
-                  onChange={(value) => form.setValue("country", value, { shouldValidate: true })}
+                  onChange={(value) => {
+                    const upper = value.toUpperCase();
+                    form.setValue("country", upper, { shouldValidate: true });
+                    if (!project && DEFAULT_CURRENCY_BY_COUNTRY[upper]) {
+                      form.setValue("currency", DEFAULT_CURRENCY_BY_COUNTRY[upper], {
+                        shouldValidate: true,
+                      });
+                    }
+                  }}
                   options={toSelectOptions(metadata.countries)}
                   error={form.formState.errors.country?.message}
                 />

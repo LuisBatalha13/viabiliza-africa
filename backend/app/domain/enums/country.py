@@ -24,6 +24,14 @@ class Country(str, Enum):
     NAMIBIA = "NA"
     CONGO_DRC = "CD"
     GABON = "GA"
+    ZIMBABWE = "ZW"
+    MADAGASCAR = "MG"
+    MALAWI = "MW"
+    MAURITIUS = "MU"
+    ESWATINI = "SZ"
+    LESOTHO = "LS"
+    SEYCHELLES = "SC"
+    COMOROS = "KM"
 
     @classmethod
     def values(cls) -> list[str]:
@@ -56,5 +64,13 @@ class Country(str, Enum):
             Country.NAMIBIA: "Namíbia",
             Country.CONGO_DRC: "Rep. Dem. do Congo",
             Country.GABON: "Gabão",
+            Country.ZIMBABWE: "Zimbabué",
+            Country.MADAGASCAR: "Madagáscar",
+            Country.MALAWI: "Malawi",
+            Country.MAURITIUS: "Maurício",
+            Country.ESWATINI: "Eswatini",
+            Country.LESOTHO: "Lesoto",
+            Country.SEYCHELLES: "Seicheles",
+            Country.COMOROS: "Comores",
         }
         return labels.get(self, self.value)

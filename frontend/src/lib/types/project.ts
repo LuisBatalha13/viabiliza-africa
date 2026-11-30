@@ -301,6 +301,39 @@ export interface ProjectMetadata {
 
   discount_rate_range?: number[];
 
+  sadc_intelligence?: {
+    agencies: Record<
+      string,
+      {
+        country: string;
+        country_name_pt: string;
+        agency_name: string;
+        agency_url: string;
+        default_currency: string;
+        is_sadc: boolean;
+      }
+    >;
+    country_sector_matrix: Record<
+      string,
+      Record<
+        string,
+        {
+          tags: string[];
+          promoted_niches_pt: string[];
+          deficit_niches_pt: string[];
+          promoted_note_pt: string;
+          deficit_note_pt: string;
+        }
+      >
+    >;
+    classification_tags?: Array<{
+      code: string;
+      label_pt: string;
+      label_en: string;
+      description_pt: string;
+    }>;
+  };
+
 }
 
 

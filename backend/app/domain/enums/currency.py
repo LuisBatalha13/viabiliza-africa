@@ -24,6 +24,14 @@ class Currency(str, Enum):
     UGX = "UGX"
     ZMW = "ZMW"
     CDF = "CDF"
+    ZWG = "ZWG"
+    MGA = "MGA"
+    MWK = "MWK"
+    MUR = "MUR"
+    SZL = "SZL"
+    LSL = "LSL"
+    SCR = "SCR"
+    KMF = "KMF"
 
     @classmethod
     def values(cls) -> list[str]:

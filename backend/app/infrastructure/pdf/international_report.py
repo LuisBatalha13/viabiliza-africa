@@ -30,6 +30,7 @@ from reportlab.platypus import (
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
+from app.domain.catalog.sadc_sector_intelligence import classify_country_sector
 from app.domain.enums.project_sector import ProjectSector
 from app.infrastructure.pdf.pdf_base import PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
@@ -1403,10 +1404,23 @@ class InternationalReportPdf(PdfReportBuilder):
                 self.styles["ExecH2"],
             )
         )
+        sadc_cls = classify_country_sector(
+            getattr(self.data.project, "country", "AO"),
+            getattr(self.data.project, "sector", "other"),
+        )
+        nat_text = (
+            str(eco["national_economy_pt"])
+            if str(getattr(self.data.project, "country", "AO")).upper() == "AO"
+            else f"{sadc_cls['country_name_pt']} ({sadc_cls['agency_name']}): {sadc_cls['advisory_summary_pt']}"
+        )
         macro_rows = [
             ["ECONOMIA INTERNACIONAL", Paragraph(str(eco["international_economy_pt"]), self.styles["ExecCell"])],
             [f"PRODUTO MUNDIAL\n({eco['product_focus'][:26]})", Paragraph(str(eco["world_product_pt"]), self.styles["ExecCell"])],
-            ["ECONOMIA NACIONAL\n(Angola · PRODESI · SADC)", Paragraph(str(eco["national_economy_pt"]), self.styles["ExecCell"])],
+            [f"ECONOMIA NACIONAL\n({sadc_cls['country_name_pt']} · {sadc_cls['agency_name']})", Paragraph(nat_text, self.styles["ExecCell"])],
+            [
+                f"PRIORIDADE SADC / IDE\n({', '.join(sadc_cls['tags']) or 'REGIME GERAL'})",
+                Paragraph(str(sadc_cls["advisory_summary_pt"]), self.styles["ExecCell"]),
+            ],
         ]
         t_macro = self._exec_table(
             ["ESFERA MACROECONÓMICA", "ANÁLISE CONTEXTUALIZADA AO PRODUTO / SECTOR EM ESTUDO"],
