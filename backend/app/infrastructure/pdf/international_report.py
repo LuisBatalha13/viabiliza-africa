@@ -182,6 +182,7 @@ class InternationalReportPdf(PdfReportBuilder):
         qr_image_b64: str | None,
         template_style: str | None = None,
         summary_2p: bool = False,
+        institutional_model: str | None = None,
     ) -> None:
         super().__init__(
             data,
@@ -189,6 +190,7 @@ class InternationalReportPdf(PdfReportBuilder):
             qr_image_b64=qr_image_b64,
             template_style=template_style,
         )
+        self.institutional_model = (institutional_model or "").strip().lower() or None
         self.summary_2p = bool(summary_2p) or (
             str(getattr(data, "deliverable_format", "") or "").strip().lower() == "executive_summary_2p"
         )
@@ -392,6 +394,25 @@ class InternationalReportPdf(PdfReportBuilder):
                 ine_import_context=self.data.ine_import_context,
             )
         return self._vuiff_cache
+
+    @property
+    def _inst_dossier(self) -> dict:
+        if not self.institutional_model:
+            return {}
+        if not hasattr(self, "_inst_dossier_cache"):
+            from app.domain.catalog.institutional_models import compute_institutional_dossier
+
+            self._inst_dossier_cache = compute_institutional_dossier(
+                model_code=self.institutional_model,
+                project=self.data.project,
+                assumptions=self.data.assumptions,
+                indicators_summary=self.data.indicators_summary,
+                cash_flows=self.data.cash_flows,
+                vuiff_data=self._vuiff,
+                economic_impact=self._economic_impact,
+                equity_valuation=self._equity_valuation,
+            )
+        return self._inst_dossier_cache
 
     @property
     def _capex_val(self) -> float:
@@ -843,12 +864,20 @@ class InternationalReportPdf(PdfReportBuilder):
         months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
         date_cover_str = f"<b>{prov}</b>, aos <b>{now.day:02d}</b> de <b>{months[now.month - 1]}</b> de <b>{now.year}</b>"
         vuiff_idx = self._vuiff.get("vuiff_index") or {}
-        vuiff_score = float(vuiff_idx.get("overall_score", 0.0))
-        vuiff_rating = str(vuiff_idx.get("rating", "Viável"))
-        vuiff_decision = str(vuiff_idx.get("decision", verdict_badge))
+        inst_d = self._inst_dossier
+        inst_spec = inst_d.get("spec") if inst_d else None
+        vuiff_score = float(inst_d.get("institutional_score") if inst_d else vuiff_idx.get("overall_score", 0.0))
+        vuiff_rating = str(inst_d.get("rating") if inst_d else vuiff_idx.get("rating", "Viável"))
+        vuiff_decision = str(inst_d.get("decision") if inst_d else vuiff_idx.get("decision", verdict_badge))
+        cover_top_eye = inst_spec["cover_badge_pt"] if inst_spec else "RELATÓRIO VIABILIZA+AFRICA · VUIFF v1.0"
+        cover_pill = f"{inst_spec['short_name'].upper()} {vuiff_score:.0f}/100" if inst_spec else f"VUIFF {vuiff_score:.0f}/100"
         promoter_lbl = p.company_name or p.owner_name or p.name
-        investors_lbl = f"Promotores ({promoter_lbl}) · Bancos / DFIs / Fundos (IFC, AfDB, BDA)"
-        vuiff_motto = "Um único modelo para decidir investimentos públicos, privados, PPPs, startups, infraestruturas, fundos de investimento e projetos de desenvolvimento."
+        investors_lbl = f"Promotores ({promoter_lbl}) · {inst_spec['best_use_pt'] if inst_spec else 'Bancos / DFIs / Fundos (IFC, AfDB, BDA)'}"
+        vuiff_motto = (
+            f"Foco {inst_spec['short_name']}: {inst_spec['focus_pt']} · Risco: {inst_spec['risk_level']} · ESG: {inst_spec['esg_level']} · Stakeholder: {inst_spec['stakeholder_level']}"
+            if inst_spec
+            else "Um único modelo para decidir investimentos públicos, privados, PPPs, startups, infraestruturas, fundos de investimento e projetos de desenvolvimento."
+        )
 
         if t.cover_layout == "split_right":
             # Layout Assimétrico Clássico / Corporativo (inspirado directamente no PDF Contabiliza)
@@ -861,8 +890,8 @@ class InternationalReportPdf(PdfReportBuilder):
 
             top_split = Table(
                 [[
-                    Paragraph(f"<font color='{t.accent_secondary_hex}'>●</font> <b>RELATÓRIO VIABILIZA+AFRICA · VUIFF v1.0</b>", ParagraphStyle("SpEye", fontName="Helvetica-Bold", fontSize=7.0, leading=9.5, textColor=t.text_muted)),
-                    Paragraph(f"<font color='{t.accent_secondary_hex}'><b>VUIFF {vuiff_score:.0f}/100</b></font>", ParagraphStyle("SpPill", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, alignment=TA_CENTER)),
+                    Paragraph(f"<font color='{t.accent_secondary_hex}'>●</font> <b>{cover_top_eye}</b>", ParagraphStyle("SpEye", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, textColor=t.text_muted)),
+                    Paragraph(f"<font color='{t.accent_secondary_hex}'><b>{cover_pill}</b></font>", ParagraphStyle("SpPill", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, alignment=TA_CENTER)),
                 ]],
                 colWidths=[8.4 * cm, 3.8 * cm],
             )
@@ -1013,11 +1042,11 @@ class InternationalReportPdf(PdfReportBuilder):
         top_bar = Table(
             [
                 [
-                    Paragraph(f"<b>VIABILIZA+ AFRICA · VUIFF v1.0</b> ({t.key.upper()})", ParagraphStyle("TBLeft", fontName="Helvetica-Bold", fontSize=7.8, leading=10, textColor=self.EMERALD_DARK)),
-                    Paragraph("UNIVERSAL INVESTMENT FEASIBILITY FRAMEWORK · IFC / BM / AfDB", ParagraphStyle("TBRight", fontName="Helvetica", fontSize=6.8, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
+                    Paragraph(f"<b>{cover_top_eye}</b> ({t.key.upper()})", ParagraphStyle("TBLeft", fontName="Helvetica-Bold", fontSize=7.4, leading=10, textColor=self.EMERALD_DARK)),
+                    Paragraph(inst_spec["normative_footer"] if inst_spec else "UNIVERSAL INVESTMENT FEASIBILITY FRAMEWORK · IFC / BM / AfDB", ParagraphStyle("TBRight", fontName="Helvetica", fontSize=6.8, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
                 ]
             ],
-            colWidths=[top_cov_w * 0.48, top_cov_w * 0.52],
+            colWidths=[top_cov_w * 0.54, top_cov_w * 0.46],
         )
         top_bar.setStyle(
             TableStyle(
@@ -1032,8 +1061,8 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.45 * cm))
 
         badge = Table(
-            [[Paragraph(f"<b>{self._deliverable_meta['badge_pt']} · VUIFF v1.0 (SCORE {vuiff_score:.1f}/100 · {vuiff_decision.upper()})</b>", ParagraphStyle("BText", fontName="Helvetica-Bold", fontSize=7.4, leading=10.5, textColor=colors.white, alignment=TA_CENTER))]],
-            colWidths=[min(13.8 * cm, top_cov_w)],
+            [[Paragraph(f"<b>{inst_spec['name_pt'].upper() if inst_spec else self._deliverable_meta['badge_pt']} · SCORE {vuiff_score:.1f}/100 ({vuiff_decision.upper()})</b>", ParagraphStyle("BText", fontName="Helvetica-Bold", fontSize=7.2, leading=10.5, textColor=colors.white, alignment=TA_CENTER))]],
+            colWidths=[min(14.5 * cm, top_cov_w)],
         )
         badge.setStyle(
             TableStyle(
@@ -3895,6 +3924,64 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
+    # SECÇÃO DEDICADA DO MODELO INSTITUCIONAL (WORLD BANK / IFC / AfDB / ADB / UNIDO / MIT)
+    # -------------------------------------------------------------------------
+    def _build_institutional_model_focus_section(self) -> None:
+        inst = self._inst_dossier
+        if not inst:
+            return
+        spec = inst["spec"]
+        self.elements.append(
+            self._banner_header(
+                spec["short_name"].upper(),
+                inst["section_title"],
+                f"Metodologia Dedicada {spec['name_pt']} · Risco: {spec['risk_level']} · ESG: {spec['esg_level']} · Stakeholder: {spec['stakeholder_level']}",
+            )
+        )
+        self.elements.append(Spacer(1, 0.22 * cm))
+
+        self.elements.append(
+            self._kpi_strip_4(
+                [
+                    (f"SCORE {spec['short_name'].upper()}", f"{inst['institutional_score']:.1f} / 100", f"Classificação: {inst['rating']}"),
+                    ("DECISÃO INSTITUCIONAL", inst["decision"].upper(), f"Foco: {spec['focus_pt']}"),
+                    ("EXIGÊNCIA RISCO / ESG", f"{spec['risk_level']} / {spec['esg_level']}", f"Stakeholder: {spec['stakeholder_level']}"),
+                    ("MELHOR ENQUADRAMENTO", spec["short_name"], spec["best_use_pt"][:34]),
+                ]
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        self.elements.append(Paragraph(f"<b>Matriz Especializada — {spec['name_pt']}</b>", self.styles["ExecH2"]))
+        t_inst = self._exec_table(
+            inst["table_headers"],
+            inst["table_rows"],
+            col_widths=[4.2 * cm, 4.4 * cm, 4.2 * cm, 5.2 * cm],
+        )
+        self.elements.append(t_inst)
+        self.elements.append(Spacer(1, 0.18 * cm))
+
+        self.elements.append(
+            self._insight_callout(
+                f"O Que os Números Dizem ({spec['short_name']})",
+                inst["commentary"],
+            )
+        )
+        self.elements.append(Spacer(1, 0.2 * cm))
+
+        self.elements.append(
+            build_vuiff_pillars_chart(
+                pillars=inst["pillars"],
+                overall_score=float(inst["institutional_score"]),
+                decision=f"{spec['short_name']} · {inst['decision']}",
+                width=510,
+                height=130,
+                theme=self.theme,
+            )
+        )
+        self.elements.append(PageBreak())
+
+    # -------------------------------------------------------------------------
     # CAPÍTULO XVI: REFERÊNCIAS BIBLIOGRÁFICAS, FONTES & QUADRO NORMATIVO
     # -------------------------------------------------------------------------
     def _build_page12_references_bibliography(self) -> None:
@@ -3957,6 +4044,8 @@ class InternationalReportPdf(PdfReportBuilder):
             self._build_page1_cover()
             self._build_page2_toc_master_sheet()
             self._build_page3_executive_summary_and_kpis()
+            if self.institutional_model:
+                self._build_institutional_model_focus_section()
             self._build_page4_business_and_market()
             self._build_page4b_economic_environment_and_vab()
             self._build_page5_strategic_swot_regulatory()
@@ -3986,7 +4075,7 @@ class InternationalReportPdf(PdfReportBuilder):
             c.currency = self.currency
             c.sector = self.data.project.sector
             c.promoter_type = getattr(self.data.project, "promoter_type", None)
-            c.report_kind = getattr(self, "_report_kind", "international")
+            c.report_kind = self.institutional_model or getattr(self, "_report_kind", "international")
             c.teaser_mode = self.summary_2p
             return c
 

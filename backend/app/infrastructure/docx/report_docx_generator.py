@@ -364,7 +364,7 @@ class _InstitutionalDocxBuilder:
         if self.report_type == ReportType.BDA:
             self._build_bda_compliance_section()
         self._build_risk_analysis()
-        if self.report_type == ReportType.INTERNATIONAL:
+        if self.report_type == ReportType.INTERNATIONAL or self.report_type.is_institutional_model():
             self._build_vuiff_framework_sections()
         if self.report_type == ReportType.ACADEMIC:
             self._build_academic_pedagogy_section()
@@ -1094,6 +1094,52 @@ class _InstitutionalDocxBuilder:
                 accent_hex=self.accent_hex,
             )
             self._add_chart_image(vuiff_png, "Gráfico 3 — Desempenho ponderado nos 8 Pilares Universais VUIFF v1.0.")
+
+        if self.report_type.is_institutional_model():
+            from app.domain.catalog.economic_context import (
+                compute_economic_impact_metrics,
+                compute_equity_valuation_metrics,
+            )
+            from app.domain.catalog.institutional_models import compute_institutional_dossier
+
+            eco_doc = compute_economic_impact_metrics(
+                sector=self.data.project.sector,
+                product_name=getattr(self.data.project, "company_activity", None) or self.data.project.name,
+                cash_flows=self.data.cash_flows,
+                indicators_summary=self.data.indicators_summary,
+                cost_items=self.data.cost_items,
+                bankable_diagnostics=self.data.bankable_diagnostics,
+                exchange_rate=float(self.data.exchange_rate or 1.0),
+            )
+            eq_doc = compute_equity_valuation_metrics(
+                cash_flows=self.data.cash_flows,
+                indicators_summary=self.data.indicators_summary,
+                assumptions=self.data.assumptions,
+                exchange_rate=float(self.data.exchange_rate or 1.0),
+            )
+            inst_doc = compute_institutional_dossier(
+                model_code=self.report_type.value,
+                project=self.data.project,
+                assumptions=self.data.assumptions,
+                indicators_summary=self.data.indicators_summary,
+                cash_flows=self.data.cash_flows,
+                vuiff_data=vu,
+                economic_impact=eco_doc,
+                equity_valuation=eq_doc,
+            )
+            if inst_doc:
+                sp_inst = inst_doc["spec"]
+                self._add_subhead(inst_doc["section_title"])
+                self._add_styled_table(
+                    inst_doc["table_headers"],
+                    inst_doc["table_rows"],
+                    col_widths_cm=[4.2, 4.4, 4.2, 5.2],
+                    font_pt=8.2,
+                )
+                self._add_insight_box(
+                    f"Análise Especializada — {sp_inst['short_name']} (Score {inst_doc['institutional_score']:.1f}/100 · {inst_doc['decision']})",
+                    inst_doc["commentary"].replace("<b>", "").replace("</b>", ""),
+                )
 
     def _build_budgets_and_certification(self) -> None:
         self._build_bankable_manual_summary()

@@ -30,6 +30,8 @@ class ReportPdfGenerator:
         }
         if report_type == ReportType.INTERNATIONAL:
             return InternationalReportPdf(**kwargs).build()
+        if report_type.is_institutional_model():
+            return InternationalReportPdf(**kwargs, institutional_model=report_type.value).build()
         if report_type == ReportType.ACADEMIC:
             return AcademicReportPdf(**kwargs).build()
         if report_type == ReportType.BFA:

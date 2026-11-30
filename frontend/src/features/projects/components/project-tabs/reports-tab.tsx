@@ -163,10 +163,85 @@ function TemplateMiniCover({ colors }: { colors: ReportTemplateOption["colors"] 
   );
 }
 
+const INSTITUTIONAL_META: Partial<
+  Record<
+    ReportType,
+    { focus_pt: string; focus_en: string; risk: string; esg: string; stakeholder: string; use_pt: string; use_en: string }
+  >
+> = {
+  world_bank: {
+    focus_pt: "PPP e infraestruturas (VfM, VGF, Riscos PPP & ESF)",
+    focus_en: "PPP & infrastructure (VfM, VGF, PPP Risk & ESF)",
+    risk: "Alto",
+    esg: "Alto",
+    stakeholder: "Alto",
+    use_pt: "Projectos públicos e concessões",
+    use_en: "Public projects & concessions",
+  },
+  ifc: {
+    focus_pt: "Private Equity / Project Finance (PS1–PS8, DSCR/LLCR & MOIC)",
+    focus_en: "Private Equity / Project Finance (PS1–PS8, DSCR/LLCR & MOIC)",
+    risk: "Alto",
+    esg: "Muito Alto",
+    stakeholder: "Médio",
+    use_pt: "Projectos privados e banca DFI",
+    use_en: "Private projects & DFI debt",
+  },
+  afdb: {
+    focus_pt: "Desenvolvimento África (High 5s, ADOA, Agenda 2063 & SADC)",
+    focus_en: "Africa Development (High 5s, ADOA, Agenda 2063 & SADC)",
+    risk: "Alto",
+    esg: "Médio",
+    stakeholder: "Alto",
+    use_pt: "Projectos públicos África & corredores",
+    use_en: "African public projects & corridors",
+  },
+  adb: {
+    focus_pt: "Análise Económica (Shadow Pricing SCF/SWRF, ENPV/EIRR & O&M)",
+    focus_en: "Economic Analysis (Shadow Pricing SCF/SWRF, ENPV/EIRR & O&M)",
+    risk: "Alto",
+    esg: "Médio",
+    stakeholder: "Médio",
+    use_pt: "Infraestruturas económicas",
+    use_en: "Economic infrastructure",
+  },
+  unido: {
+    focus_pt: "Projectos industriais (COMFAR, Ramp-up, OEE & Break-Even)",
+    focus_en: "Industrial projects (COMFAR, Ramp-up, OEE & Break-Even)",
+    risk: "Médio",
+    esg: "Médio",
+    stakeholder: "Baixo",
+    use_pt: "Indústria e PMEs",
+    use_en: "Industry & SMEs",
+  },
+  mit: {
+    focus_pt: "Avaliação académica (Opções Reais, CAPM, MIRR & Monte Carlo)",
+    focus_en: "Academic appraisal (Real Options, CAPM, MIRR & Monte Carlo)",
+    risk: "Alto",
+    esg: "Médio",
+    stakeholder: "Médio",
+    use_pt: "Ensino, MBA e modelagem avançada",
+    use_en: "University teaching & modelling",
+  },
+};
+
+const INSTITUTIONAL_TYPES: ReportType[] = [
+  "world_bank",
+  "ifc",
+  "afdb",
+  "adb",
+  "unido",
+  "mit",
+];
+
 function reportTypeAllowed(type: ReportType, cap: PlanCapabilities | null, isAdmin: boolean): boolean {
   if (isAdmin) return true;
-  if (!cap) return type === "international" || type === "academic" || type === "fada";
-  if (type === "international" || type === "academic") return cap.reports_international;
+  const isIntlFamily =
+    type === "international" ||
+    type === "academic" ||
+    INSTITUTIONAL_TYPES.includes(type);
+  if (!cap) return isIntlFamily || type === "fada";
+  if (isIntlFamily) return cap.reports_international;
   if (type === "bfa") return cap.reports_bfa;
   if (type === "bda") return cap.reports_bda;
   if (type === "fada") return cap.reports_bfa || cap.reports_bda || cap.reports_international;
@@ -185,6 +260,12 @@ export function ReportsTab({ project }: { project: Project }) {
   const reportTypes = useMemo((): { value: ReportType; label: string }[] => {
     const all: { value: ReportType; label: string }[] = [
       { value: "international", label: t("reports.types.international") },
+      { value: "world_bank", label: t("reports.types.world_bank") },
+      { value: "ifc", label: t("reports.types.ifc") },
+      { value: "afdb", label: t("reports.types.afdb") },
+      { value: "adb", label: t("reports.types.adb") },
+      { value: "unido", label: t("reports.types.unido") },
+      { value: "mit", label: t("reports.types.mit") },
       { value: "academic", label: t("reports.types.academic") },
       { value: "bfa", label: t("reports.types.bfa") },
       { value: "bda", label: t("reports.types.bda") },
@@ -846,6 +927,33 @@ export function ReportsTab({ project }: { project: Project }) {
                   : "Requer: Moeda em USD (Plano de Negócios) ou AOA (Financiamento BDA), Montante de investimento, Horizonte (mín. 1 ano) e Itens de custo (inclui EVTEF PDF oficial, Word e Formulário Excel BDA)."}
               </p>
             )}
+            {INSTITUTIONAL_META[reportType] ? (
+              <div className="space-y-1 leading-relaxed">
+                <p>
+                  <strong>{locale === "en" ? "Focus:" : "Foco Institucional:"}</strong>{" "}
+                  {locale === "en"
+                    ? INSTITUTIONAL_META[reportType]!.focus_en
+                    : INSTITUTIONAL_META[reportType]!.focus_pt}
+                </p>
+                <p>
+                  <strong>{locale === "en" ? "Profile:" : "Perfil:"}</strong>{" "}
+                  {locale === "en" ? "Risk" : "Risco"}: <b>{INSTITUTIONAL_META[reportType]!.risk}</b> · ESG:{" "}
+                  <b>{INSTITUTIONAL_META[reportType]!.esg}</b> · Stakeholder:{" "}
+                  <b>{INSTITUTIONAL_META[reportType]!.stakeholder}</b> ·{" "}
+                  {locale === "en" ? "Best for:" : "Melhor Uso:"}{" "}
+                  <b>
+                    {locale === "en"
+                      ? INSTITUTIONAL_META[reportType]!.use_en
+                      : INSTITUTIONAL_META[reportType]!.use_pt}
+                  </b>
+                </p>
+                <p className="text-[11px] text-teal-800">
+                  {locale === "en"
+                    ? "Requires: Cost items (Ingestion) and Financial indicators (Analysis). Exports PDF, editable Word (.docx) & 12-slide Deck (.pptx)."
+                    : "Requer: Itens de custo (tab Ingestão) e Indicadores financeiros calculados (tab Análise). Gera PDF especializado, Word (.docx) e Slides (.pptx)."}
+                </p>
+              </div>
+            ) : null}
             {reportType === "fada" && (
               <p className="leading-relaxed">
                 {locale === "en"

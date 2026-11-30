@@ -124,6 +124,12 @@ class SubscriptionService:
         feature_map = {
             ReportType.INTERNATIONAL: "reports_international",
             ReportType.ACADEMIC: "reports_international",
+            ReportType.WORLD_BANK: "reports_international",
+            ReportType.IFC: "reports_international",
+            ReportType.AFDB: "reports_international",
+            ReportType.ADB: "reports_international",
+            ReportType.UNIDO: "reports_international",
+            ReportType.MIT: "reports_international",
             ReportType.BFA: "reports_bfa",
             ReportType.BDA: "reports_bda",
             ReportType.FADA: "reports_fada",

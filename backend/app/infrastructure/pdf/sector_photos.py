@@ -38,6 +38,12 @@ SECTOR_PHOTO_FILE: dict[str, str] = {
 
 COVER_TAG_BY_CONTEXT: dict[str, tuple[str, str]] = {
     "academic": ("EDIÇÃO ACADÉMICA & UNIVERSITÁRIA", "ACADEMIC & UNIVERSITY EDITION"),
+    "world_bank": ("BANCO MUNDIAL · PPP & INFRAESTRUTURAS", "WORLD BANK · PPP & INFRASTRUCTURE"),
+    "ifc": ("IFC · PROJECT FINANCE & PRIVATE EQUITY", "IFC · PROJECT FINANCE & PRIVATE EQUITY"),
+    "afdb": ("AfDB · DESENVOLVIMENTO ÁFRICA (HIGH 5s)", "AfDB · AFRICAN DEVELOPMENT (HIGH 5s)"),
+    "adb": ("ADB · ANÁLISE ECONÓMICA & SHADOW PRICING", "ADB · ECONOMIC CBA & SHADOW PRICING"),
+    "unido": ("UNIDO · COMFAR INDUSTRIAL & PME", "UNIDO · COMFAR INDUSTRIAL & SME"),
+    "mit": ("MIT · MODELAGEM & OPÇÕES REAIS", "MIT · QUANTITATIVE & REAL OPTIONS"),
     "fada": ("DESENVOLVIMENTO AGRÁRIO (FADA)", "AGRARIAN DEVELOPMENT (FADA)"),
     "bda": ("DOSSIÊ OFICIAL BDA · EVTEF", "OFFICIAL BDA DOSSIER · EVTEF"),
     "bfa": ("CRÉDITO AO SECTOR REAL (BFA / BNA 10/20)", "REAL SECTOR CREDIT (BFA / BNA 10/20)"),
@@ -62,8 +68,12 @@ def resolve_sector_photo_path(sector: str | None, *, kind: str | None = None, re
     sec = (sector or "other").strip().lower()
     if report_kind == "fada" and sec in ("other", "services"):
         sec = "agriculture"
-    elif report_kind == "academic" and sec in ("other", "services"):
+    elif report_kind in ("academic", "mit") and sec in ("other", "services"):
         sec = "education"
+    elif report_kind == "unido" and sec in ("other", "services"):
+        sec = "agroindustry"
+    elif report_kind in ("world_bank", "adb", "afdb") and sec in ("other", "services"):
+        sec = "construction"
 
     filename = SECTOR_PHOTO_FILE.get(sec, "sector_esg_corporate.jpg")
     candidate = PHOTOS_DIR / filename

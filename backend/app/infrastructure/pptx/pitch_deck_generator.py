@@ -56,6 +56,7 @@ class PitchDeckPptxGenerator:
         qr_image_b64: str | None = None,
         template_style: str | None = None,
         lecture_mode: bool = False,
+        institutional_model: str | None = None,
     ) -> bytes:
         style = template_style or getattr(data, "template_style", "modern") or "modern"
         theme: ReportTheme = get_report_theme(style)
@@ -122,6 +123,22 @@ class PitchDeckPptxGenerator:
             equity_valuation=eq,
             monte_carlo=data.monte_carlo,
             ine_import_context=getattr(data, "ine_import_context", None),
+        )
+        from app.domain.catalog.institutional_models import compute_institutional_dossier
+
+        inst_info = (
+            compute_institutional_dossier(
+                model_code=institutional_model,
+                project=p,
+                assumptions=assump,
+                indicators_summary=s,
+                cash_flows=cf,
+                vuiff_data=vuiff,
+                economic_impact=eco,
+                equity_valuation=eq,
+            )
+            if institutional_model
+            else {}
         )
         vu_idx = vuiff["vuiff_index"]
         vu_bnk = vuiff["banking"]
@@ -659,7 +676,11 @@ class PitchDeckPptxGenerator:
         badge_box.line.fill.background()
         btf = badge_box.text_frame
         bp = btf.paragraphs[0]
-        bp.text = f"  PITCH DECK INVESTIDORES  ·  VUIFF v1.0 ({vu_idx['overall_score']:.1f}/100 · {vu_idx['decision'].upper()})"
+        if inst_info:
+            sp_p = inst_info["spec"]
+            bp.text = f"  PITCH DECK {sp_p['short_name'].upper()}  ·  {sp_p['focus_pt'].upper()} ({inst_info['institutional_score']:.1f}/100 · {inst_info['decision'].upper()})"
+        else:
+            bp.text = f"  PITCH DECK INVESTIDORES  ·  VUIFF v1.0 ({vu_idx['overall_score']:.1f}/100 · {vu_idx['decision'].upper()})"
         bp.font.bold = True
         bp.font.size = Pt(11)
         bp.font.color.rgb = c_white

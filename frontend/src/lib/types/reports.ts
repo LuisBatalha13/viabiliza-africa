@@ -1,4 +1,15 @@
-export type ReportType = "international" | "academic" | "bfa" | "bda" | "fada";
+export type ReportType =
+  | "international"
+  | "academic"
+  | "world_bank"
+  | "ifc"
+  | "afdb"
+  | "adb"
+  | "unido"
+  | "mit"
+  | "bfa"
+  | "bda"
+  | "fada";
 export type ReportLanguage = "pt" | "en";
 export type ReportTemplateStyle =
   | "classic"

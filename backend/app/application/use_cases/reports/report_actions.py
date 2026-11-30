@@ -239,6 +239,7 @@ class DownloadReportUseCase:
             bundle.deliverable_format = meta.get("deliverable_format", "investment_memo")
             bundle.include_teacher_guide = bool(meta.get("include_teacher_guide", True))
             lecture_mode = report.report_type == ReportType.ACADEMIC
+            inst_code = report.report_type.value if report.report_type.is_institutional_model() else None
             base_url = _resolve_frontend_base(self._config)
             verify_url = f"{base_url}/verify/report/{report.verification_hash}"
             pptx_bytes = PitchDeckPptxGenerator().generate(
@@ -247,6 +248,7 @@ class DownloadReportUseCase:
                 qr_image_b64=report.qr_code_image,
                 template_style=bundle.template_style,
                 lecture_mode=lecture_mode,
+                institutional_model=inst_code,
             )
             prefix = "aula_didactica" if lecture_mode else "pitch_deck"
             filename = f"{prefix}_{report.project_id}_{report.id}.pptx"
@@ -274,6 +276,7 @@ class DownloadReportUseCase:
                 qr_image_b64=report.qr_code_image,
                 template_style=bundle.template_style,
                 summary_2p=True,
+                institutional_model=report.report_type.value if report.report_type.is_institutional_model() else None,
             ).build()
             filename = f"resumo_executivo_2p_{report.id}.pdf"
             return teaser_bytes, filename, False
