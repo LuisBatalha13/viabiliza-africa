@@ -1294,3 +1294,202 @@ def build_multiples_moic_chart(
         d.add(String(cx, py0 + max(h1, h2) + 3, f"MOIC {float(m.get('moic') or 0):.2f}x", fontName="Helvetica-Bold", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
         d.add(String(cx, 8, f"{float(m.get('multiple') or 0):.1f}x EBITDA", fontName="Helvetica-Bold", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
     return d
+
+
+def build_unido_comfar_flow_diagram(
+    *,
+    fixed_assets: float,
+    pre_prod: float,
+    nfm0: float,
+    i0_total: float,
+    rev_y1: float,
+    opx_y1: float,
+    vab_total: float,
+    jobs_total: int,
+    local_pct: float,
+    currency: str = "AOA",
+    width: float = 510,
+    height: float = 128,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Diagrama Visual UNIDO COMFAR (Fluxo de Informação Financeira & 3Es: Economia, Ambiente, Emprego)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, f"Diagrama de Fluxo Financeiro UNIDO COMFAR & 3Es ({currency})", fontName="Helvetica-Bold", fontSize=8.0, fillColor=c["primary"]))
+
+    boxes = [
+        ("1. PACOTE INICIAL I0", [f"Fixos: {_fmt_compact(fixed_assets)}", f"Pré-Op: {_fmt_compact(pre_prod)}", f"NFM0: {_fmt_compact(nfm0)}", f"Total: {_fmt_compact(i0_total)}"], c["primary"]),
+        ("2. PRODUÇÃO & VENDAS", [f"Rec. A1: {_fmt_compact(rev_y1)}", f"Local: {local_pct:.0f}%", f"FX Imp.: {100 - local_pct:.0f}%", "Ramp-up 65%→95%"], c["secondary"]),
+        ("3. CUSTO INDUSTRIAL", [f"OPEX A1: {_fmt_compact(opx_y1)}", "COGS + Overheads", "Manutenção & OEE", "Ponto Equilíbrio"], c["muted"]),
+        ("4. RESULTADOS & 3Es", [f"VAB: {_fmt_compact(vab_total)}", f"Empregos: {jobs_total}", "Ambiente: ESMS/EIA", "VPL · TIR · Payback"], c["accent"]),
+    ]
+    bw = 108.0
+    bh = 74.0
+    gap = (width - 28.0 - 4.0 * bw) / 3.0
+    y0 = 26.0
+    for idx, (hdr, lines, col) in enumerate(boxes):
+        bx = 14.0 + idx * (bw + gap)
+        d.add(Rect(bx, y0, bw, bh, fillColor=colors.white, strokeColor=col, strokeWidth=1.0, rx=3, ry=3))
+        d.add(Rect(bx, y0 + bh - 16, bw, 16, fillColor=col, strokeColor=col, strokeWidth=0, rx=2, ry=2))
+        d.add(String(bx + bw / 2.0, y0 + bh - 11, hdr, fontName="Helvetica-Bold", fontSize=6.2, fillColor=colors.white, textAnchor="middle"))
+        for li, txt in enumerate(lines):
+            d.add(String(bx + 6, y0 + bh - 28 - li * 12, txt, fontName="Helvetica" if li < 3 else "Helvetica-Bold", fontSize=6.0, fillColor=c["primary"]))
+        if idx < 3:
+            ax1 = bx + bw + 2
+            ax2 = bx + bw + gap - 2
+            ay = y0 + bh / 2.0
+            d.add(Line(ax1, ay, ax2, ay, strokeColor=c["accent"], strokeWidth=1.4))
+            d.add(Polygon([ax2, ay, ax2 - 4, ay + 3, ax2 - 4, ay - 3], fillColor=c["accent"], strokeColor=c["accent"], strokeWidth=0))
+
+    d.add(String(14, 9, "3Es UNIDO: Economia Competitiva (VAB/VPL) · Ambiente Sustentável (PS1–PS8) · Emprego Produtivo", fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    return d
+
+
+def build_unido_rampup_oee_chart(
+    *,
+    rampup_points: list[dict],
+    currency: str = "AOA",
+    fx_rate: float = 1.0,
+    width: float = 510,
+    height: float = 136,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico UNIDO COMFAR: Ramp-Up de Capacidade (%), OEE (%) e Receita vs Break-Even."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, f"UNIDO COMFAR: Curva de Ramp-Up (Capacidade & OEE %) vs Receita & BEP ({currency})", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    pts = rampup_points[:10]
+    if not pts:
+        return d
+
+    px0, py0, pw, ph = 40, 24, width - 58, height - 48
+    for i in range(4):
+        yp = py0 + (i / 3.0) * ph
+        d.add(Line(px0, yp, px0 + pw, yp, strokeColor=c["grid"], strokeWidth=0.45))
+        d.add(String(px0 - 4, yp - 2, f"{int(i / 3.0 * 100)}%", fontName="Helvetica", fontSize=5.8, fillColor=c["muted"], textAnchor="end"))
+
+    max_rev = max([float(p.get("revenue") or 0.0) * fx_rate for p in pts] + [float(pts[0].get("breakeven") or 1.0) * fx_rate * 1.15, 1.0])
+    slot = pw / len(pts)
+    bw = min(14.0, slot * 0.28)
+    rev_line: list[tuple[float, float]] = []
+
+    for idx, pt in enumerate(pts):
+        cx = px0 + (idx + 0.5) * slot
+        cap = max(0.0, min(100.0, float(pt.get("capacity_pct") or 0.0)))
+        oee = max(0.0, min(100.0, float(pt.get("oee_pct") or 0.0)))
+        h_cap = max(2.0, (cap / 100.0) * ph)
+        h_oee = max(2.0, (oee / 100.0) * ph)
+        d.add(Rect(cx - bw - 1.0, py0, bw, h_cap, fillColor=c["primary"], strokeColor=c["primary"], strokeWidth=0, rx=1.2, ry=1.2))
+        d.add(Rect(cx + 1.0, py0, bw, h_oee, fillColor=c["accent"], strokeColor=c["accent"], strokeWidth=0, rx=1.2, ry=1.2))
+        d.add(String(cx, py0 - 10, f"A{pt['year']}", fontName="Helvetica", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
+        ry = py0 + min(1.0, max(0.0, (float(pt.get("revenue") or 0.0) * fx_rate) / max_rev)) * ph
+        rev_line.append((cx, ry))
+
+    bep_y = py0 + min(1.0, max(0.0, (float(pts[0].get("breakeven") or 0.0) * fx_rate) / max_rev)) * ph
+    d.add(Line(px0, bep_y, px0 + pw, bep_y, strokeColor=c["danger"], strokeWidth=0.9, strokeDashArray=[3, 2]))
+    for i in range(1, len(rev_line)):
+        d.add(Line(rev_line[i - 1][0], rev_line[i - 1][1], rev_line[i][0], rev_line[i][1], strokeColor=c["secondary"], strokeWidth=1.5))
+    for idx, (rx, ry) in enumerate(rev_line):
+        d.add(Circle(rx, ry, 2.3, fillColor=c["secondary"], strokeColor=colors.white, strokeWidth=0.5))
+        if idx == 0 or idx == len(rev_line) - 1:
+            d.add(String(rx, min(py0 + ph - 3, ry + 4), _fmt_compact(float(pts[idx]["revenue"]) * fx_rate), fontName="Helvetica-Bold", fontSize=5.5, fillColor=c["secondary"], textAnchor="middle"))
+
+    d.add(String(width - 240, 6, "■ Capacidade %  ■ OEE %  ● Receita  -- BEP", fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    return d
+
+
+def build_unido_cpm_network_chart(
+    *,
+    width: float = 510,
+    height: float = 108,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Diagrama de Rede CPM (Caminho Crítico UNIDO Módulo 3) — Precedências & Folgas."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, "Rede PERT/CPM UNIDO — Caminho Crítico (205 Dias · Folga Zero em A→B→C→E→F)", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    # Nós (id, título, tempo, pos_x, pos_y, critico)
+    nodes = [
+        ("A", "Estudos/EIA (30d)", 20, 52, True),
+        ("B", "Terreno (45d)", 114, 62, True),
+        ("C", "Obra Civil (60d)", 208, 62, True),
+        ("D", "Equip. FX (75d · +30d)", 208, 22, False),
+        ("E", "Montagem (40d)", 318, 52, True),
+        ("F", "Comiss. (30d)", 414, 52, True),
+    ]
+    nw, nh = 84, 24
+    coords = {nid: (x, y) for nid, _, x, y, _ in nodes}
+    edges = [("A", "B", True), ("B", "C", True), ("A", "D", False), ("C", "E", True), ("D", "E", False), ("E", "F", True)]
+    for u, v, crit in edges:
+        x1, y1 = coords[u]
+        x2, y2 = coords[v]
+        col = c["danger"] if crit else c["muted_light"]
+        d.add(Line(x1 + nw, y1 + nh / 2.0, x2, y2 + nh / 2.0, strokeColor=col, strokeWidth=1.5 if crit else 0.9, strokeDashArray=None if crit else [3, 2]))
+
+    for nid, lbl, x, y, crit in nodes:
+        col = c["primary"] if crit else c["muted"]
+        fill = colors.white
+        d.add(Rect(x, y, nw, nh, fillColor=fill, strokeColor=c["danger"] if crit else col, strokeWidth=1.2 if crit else 0.8, rx=2.5, ry=2.5))
+        d.add(Rect(x, y, 16, nh, fillColor=c["danger"] if crit else col, strokeColor=col, strokeWidth=0))
+        d.add(String(x + 8, y + 8, nid, fontName="Helvetica-Bold", fontSize=7.2, fillColor=colors.white, textAnchor="middle"))
+        d.add(String(x + 20, y + 8, lbl[:17], fontName="Helvetica-Bold" if crit else "Helvetica", fontSize=5.8, fillColor=c["primary"]))
+
+    d.add(String(12, 7, "Linha Vermelha: Caminho Crítico (Slack = 0 dias)   -- Tracejado: Folga de 30 dias na importação de máquinas (D)", fontName="Helvetica", fontSize=5.6, fillColor=c["muted"]))
+    return d
+
+
+def build_wacc_stress_chart(
+    *,
+    wacc_rates_pct: list[float],
+    npvs: list[float],
+    base_wacc_pct: float,
+    currency: str = "AOA",
+    fx_rate: float = 1.0,
+    width: float = 510,
+    height: float = 126,
+    theme: ReportTheme | None = None,
+) -> Drawing:
+    """Gráfico de Stress da Taxa de Desconto (WACC) vs VPL resultante (Switching Value)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
+    d.add(String(12, height - 15, f"Sensibilidade do VPL à Taxa de Actualização WACC ({currency})", fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+
+    n = min(len(wacc_rates_pct), len(npvs))
+    if n <= 0:
+        return d
+
+    vals = [float(v) * fx_rate for v in npvs[:n]]
+    vmax = max([abs(v) for v in vals] + [1.0])
+    has_neg = any(v < 0 for v in vals)
+    px0, py0, pw, ph = 52, 22, width - 70, height - 46
+    zero_y = py0 + (ph * 0.40 if has_neg else 2.0)
+    d.add(Line(px0, zero_y, px0 + pw, zero_y, strokeColor=c["muted"], strokeWidth=0.8))
+
+    slot = pw / n
+    bw = min(34.0, slot * 0.56)
+    up_h = (py0 + ph) - zero_y
+    dn_h = max(10.0, zero_y - py0)
+    for i in range(n):
+        cx = px0 + (i + 0.5) * slot
+        v = vals[i]
+        is_base = abs(wacc_rates_pct[i] - base_wacc_pct) < 0.05
+        if v >= 0:
+            bh = max(2.0, (v / vmax) * up_h)
+            col = c["primary"] if is_base else c["accent"]
+            d.add(Rect(cx - bw / 2.0, zero_y, bw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
+            ly = min(py0 + ph + 1, zero_y + bh + 3)
+        else:
+            bh = max(2.0, (abs(v) / vmax) * dn_h)
+            col = c["danger"]
+            d.add(Rect(cx - bw / 2.0, zero_y - bh, bw, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
+            ly = max(py0 - 8, zero_y - bh - 8)
+        d.add(String(cx, ly, _fmt_compact(v), fontName="Helvetica-Bold" if is_base else "Helvetica", fontSize=5.8, fillColor=c["primary"], textAnchor="middle"))
+        tag = f"{wacc_rates_pct[i]:.1f}%*" if is_base else f"{wacc_rates_pct[i]:.1f}%"
+        d.add(String(cx, 8, tag, fontName="Helvetica-Bold" if is_base else "Helvetica", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
+    return d

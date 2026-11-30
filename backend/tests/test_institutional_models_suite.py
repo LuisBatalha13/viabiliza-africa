@@ -65,7 +65,7 @@ class TestInstitutionalModelsSuite(unittest.TestCase):
             "ifc": "LENTE IFC: PROJECT FINANCE RING-FENCED",
             "afdb": "LENTE AfDB (BANCO AFRICANO DE DESENVOLVIMENTO)",
             "adb": "LENTE ADB: ANÁLISE ECONÓMICA CBA",
-            "unido": "LENTE UNIDO (COMFAR)",
+            "unido": "LENTE UNIDO (COMFAR III & IPPA)",
             "mit": "LENTE MIT: MODELAGEM QUANTITATIVA",
         }
         sectors = {
@@ -107,6 +107,100 @@ class TestInstitutionalModelsSuite(unittest.TestCase):
             self.assertEqual(len(prs.slides), 12)
             slide_txt = "\n".join(sh.text for sl in prs.slides for sh in sl.shapes if getattr(sh, "has_text_frame", False))
             self.assertIn(INSTITUTIONAL_SPECS[code]["short_name"].upper(), slide_txt)
+
+    def test_unido_ippa_comfar_all_modules_greenfield_and_expansion(self):
+        vhash = "fedcba0987654321fedcba0987654321fedcba0987654321fedcba0987654321"
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+        pdf_gen = ReportPdfGenerator()
+        docx_gen = ReportDocxGenerator()
+
+        # Expansão / Modernização (UNIDO Módulo 6)
+        bundle, _, _, _ = _build_bundle(currency="USD", verification_hash=vhash)
+        bundle.project.sector = "manufacturing"
+        bundle.project.name = "Expansão e Modernização Linha Industrial Sul"
+
+        pdf_bytes = pdf_gen.generate(ReportType.UNIDO, bundle, verification_url=verify_url, qr_image_b64=None, template_style="classic")
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        self.assertGreaterEqual(len(reader.pages), 26)
+        pdf_txt = "\n".join((p.extract_text() or "") for p in reader.pages)
+        for token in (
+            "COMFAR",
+            "OEE",
+            "MÓDULO 6",
+            "5 PARTICIPANTES",
+            "12 ALERTAS DO AVALIADOR",
+            "205 dias",
+            "Expansão / Modernização",
+        ):
+            self.assertIn(token.lower(), pdf_txt.lower(), f"Missing UNIDO token: {token}")
+
+        docx_bytes = docx_gen.generate(ReportType.UNIDO, bundle, verification_url=verify_url, qr_image_b64=None, template_style="classic")
+        doc = Document(io.BytesIO(docx_bytes))
+        doc_txt = "\n".join(p.text for p in doc.paragraphs)
+        for tbl in doc.tables:
+            for row in tbl.rows:
+                doc_txt += "\n" + " ".join(c.text for c in row.cells)
+        self.assertIn("12 Alertas".lower(), doc_txt.lower())
+        self.assertIn("Expansão / Modernização".lower(), doc_txt.lower())
+
+    def test_dynamic_pagination_scales_with_project_horizon_and_cost_items(self):
+        vhash = "abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+        pdf_gen = ReportPdfGenerator()
+        docx_gen = ReportDocxGenerator()
+
+        small_bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        small_pdf = pdf_gen.generate(ReportType.INTERNATIONAL, small_bundle, verification_url=verify_url, qr_image_b64=None)
+        small_pages = len(PdfReader(io.BytesIO(small_pdf)).pages)
+
+        large_bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        large_bundle.project.horizon_years = 15
+        large_bundle.project.project_horizon_years = 15
+        yrs = list(range(16))
+        large_bundle.cash_flows["years"] = yrs
+        for key in ("revenue", "opex", "ebitda", "depreciation", "ebit", "interest", "ebt", "tax", "net_income", "cfads", "free_cash_flow", "fcfe", "cumulative_fcf", "debt_principal", "debt_service", "delta_working_capital"):
+            base_arr = list(large_bundle.cash_flows.get(key) or [0.0] * 6)
+            last_v = float(base_arr[-1]) if base_arr else 0.0
+            while len(base_arr) < 16:
+                base_arr.append(round(last_v * 1.03, 2))
+            large_bundle.cash_flows[key] = base_arr[:16]
+        bs_base = list(large_bundle.cash_flows.get("balance_sheet") or [])
+        if bs_base:
+            tmpl = dict(bs_base[-1])
+            while len(bs_base) < 16:
+                nxt = dict(tmpl)
+                nxt["year"] = len(bs_base)
+                bs_base.append(nxt)
+            large_bundle.cash_flows["balance_sheet"] = bs_base[:16]
+        dscr_base = list(large_bundle.cash_flows.get("dscr_annual") or [None] + [1.8] * 5)
+        while len(dscr_base) < 16:
+            dscr_base.append(2.1)
+        large_bundle.cash_flows["dscr_annual"] = dscr_base[:16]
+
+        # 45 itens de custo (muito acima do antigo limite de 24)
+        large_bundle.cost_items = [
+            {
+                "type": "capex" if i < 25 else "opex",
+                "category": "Equipamentos" if i < 25 else "Matéria-Prima",
+                "description": f"Item Industrial #{i + 1}",
+                "origin": "Importado" if i % 3 == 0 else "Local",
+                "quantity": 2,
+                "unit_cost": 1_500_000.0,
+                "total": 3_000_000.0,
+                "supplier": f"Fornecedor {i + 1}",
+            }
+            for i in range(45)
+        ]
+
+        large_pdf = pdf_gen.generate(ReportType.UNIDO, large_bundle, verification_url=verify_url, qr_image_b64=None)
+        large_reader = PdfReader(io.BytesIO(large_pdf))
+        large_txt = "\n".join((p.extract_text() or "") for p in large_reader.pages)
+        self.assertGreater(len(large_reader.pages), small_pages + 4)
+        self.assertIn("Item Industrial #45", large_txt)
+        self.assertIn("ANO 15", large_txt)
+
+        large_docx = docx_gen.generate(ReportType.UNIDO, large_bundle, verification_url=verify_url, qr_image_b64=None)
+        self.assertGreater(len(large_docx), 20_000)
 
 
 if __name__ == "__main__":

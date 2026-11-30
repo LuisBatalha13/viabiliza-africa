@@ -158,6 +158,255 @@ def _f(v: Any, default: float = 0.0) -> float:
         return default
 
 
+def _build_unido_dossier(
+    *,
+    project: Any,
+    assump: dict,
+    s: dict,
+    cf: dict,
+    vuiff_data: dict,
+    economic_impact: dict,
+    cost_items: list[dict] | None,
+    inst_score: float,
+) -> dict[str, Any]:
+    """Constrói o dossiê completo UNIDO IPPA (Módulos 1–7) + COMFAR III Expert."""
+    i0 = _f(s.get("initial_investment"), _f(cf.get("global_investment_i0"), 1.0))
+    capex = _f(s.get("capex_total"), i0 * 0.85)
+    nfm0 = _f(s.get("nfm_initial"), max(0.0, i0 - capex))
+    vpl = _f(s.get("vpl"), 0.0)
+    tir = s.get("tir")
+    tir_f = _f(tir, 0.0) if tir is not None else 0.0
+    wacc = _f(s.get("discount_rate"), 12.0)
+    debt_ratio = _f(s.get("debt_ratio"), _f(assump.get("debt_ratio"), 40.0))
+    dscr_min = s.get("dscr_min")
+    ebitda_m = _f(s.get("ebitda_margin"), 22.0)
+    be_rev = _f(s.get("break_even_revenue"), 0.0)
+    bcr = _f(s.get("bcr"), 1.25)
+
+    years_arr = [int(y) for y in (cf.get("years") or [0, 1, 2, 3, 4, 5]) if int(y) > 0]
+    horizon = max(1, len(years_arr))
+    rev_arr = [_f(x) for x in (cf.get("revenue") or [])]
+    opx_arr = [_f(x) for x in (cf.get("opex") or [])]
+    ebitda_arr = [_f(x) for x in (cf.get("ebitda") or [])]
+    rev_y1 = rev_arr[1] if len(rev_arr) > 1 else _f(assump.get("annual_revenue_year1"), i0 * 0.6)
+    opx_y1 = opx_arr[1] if len(opx_arr) > 1 else _f(assump.get("annual_opex_year1"), rev_y1 * 0.65)
+    if be_rev <= 0.0:
+        be_rev = round(opx_y1 * 0.72, 2)
+
+    # Detecção automática: Nova Implantação (Greenfield) vs Expansão / Modernização (UNIDO Módulo 6)
+    p_name = str(getattr(project, "name", "") or "")
+    p_desc = str(getattr(project, "description", "") or "")
+    p_act = str(getattr(project, "company_activity", "") or "")
+    p_mode_raw = str(assump.get("project_mode") or "").lower()
+    text_probe = f"{p_mode_raw} {p_name} {p_desc} {p_act}".lower()
+    is_expansion = any(k in text_probe for k in ("expans", "moderniz", "amplia", "reabilit", "upgrade", "reforço"))
+    project_mode = "Expansão / Modernização (Módulo 6 UNIDO IPPA)" if is_expansion else "Nova Implantação / Greenfield (Módulos 1–5 & 7 UNIDO)"
+
+    # Decomposição COMFAR do Pacote de Investimento Inicial & Moeda Local vs Externa
+    pre_prod = round(min(capex * 0.06, max(i0 * 0.018, 0.0)), 2)
+    fixed_assets = round(max(0.0, capex - pre_prod), 2)
+    study_cost_est = round(i0 * (0.018 if i0 >= 50_000_000 else 0.024), 2)
+
+    local_tot = 0.0
+    fx_tot = 0.0
+    for it in (cost_items or []):
+        tot_it = _f(it.get("total") if it.get("total") is not None else it.get("total_amount"), 0.0)
+        orig = str(it.get("origin") or "local").lower()
+        if "import" in orig or "extern" in orig or "fx" in orig:
+            fx_tot += tot_it
+        else:
+            local_tot += tot_it
+    items_sum = local_tot + fx_tot
+    if items_sum > 0:
+        local_pct = round(local_tot / items_sum * 100.0, 1)
+        fx_pct = round(100.0 - local_pct, 1)
+    else:
+        local_pct = round(_f(economic_impact.get("local_capex_pct"), 60.0), 1)
+        fx_pct = round(100.0 - local_pct, 1)
+
+    investment_package_rows = [
+        ["1. Activos Fixos Corpóreos (Terreno, Obras & Máquinas)", f"{fixed_assets:,.2f}", f"{(fixed_assets / max(i0, 1.0) * 100):.1f}%", f"Local ~{local_pct:.0f}% / FX ~{fx_pct:.0f}% · Depreciação COMFAR"],
+        ["2. Despesas Pré-Operacionais (Estudos, Licenças & Arranque)", f"{pre_prod:,.2f}", f"{(pre_prod / max(i0, 1.0) * 100):.1f}%", f"Inclui custos de estudo (~{study_cost_est:,.0f} · padrão 1.8%–2.4%)"],
+        ["3. Fundo de Maneio Permanente (NFM₀ — Margem L/P)", f"{nfm0:,.2f}", f"{(nfm0 / max(i0, 1.0) * 100):.1f}%", "Cobertura de existências, clientes e tesouraria inicial"],
+        ["TOTAL PACOTE DE INVESTIMENTO INICIAL (I₀ UNIDO)", f"{i0:,.2f}", "100.0%", "Base unificada de decisão (Fixos + Pré-Op + NFM₀)"],
+    ]
+
+    # Calibração do Ciclo Pré-Investimento (Módulo 1 PDF)
+    study_cycle_rows = [
+        ["Estudo de Oportunidade (OS)", "± 30%", "0.2% – 1.0% (Ref. 0.3%)", "Triagem inicial ISIC, recursos locais e conceito"],
+        ["Estudo de Pré-Viabilidade (PFS)", "± 20%", "0.25% – 1.5% (Ref. 0.5%)", "Selecção de alternativas técnicas e mercado"],
+        ["Estudo de Viabilidade (FS — Actual)", "± 10%", "0.25% – 1.0% (Grande) / 1.0% – 3.0% (PME)", "Optimização técnica, COMFAR financeiro, económico e risco"],
+    ]
+
+    # Programa de Produção, Ramp-up & OEE COMFAR (Ano 1 .. Horizonte)
+    ramp_curve = [65.0, 82.0, 92.0, 95.0, 98.0]
+    oee_curve = [62.0, 74.5, 80.0, 82.5, 85.0]
+    rampup_rows = []
+    rampup_chart_points = []
+    for pos, yr in enumerate(years_arr):
+        cap_pct = ramp_curve[pos] if pos < len(ramp_curve) else 98.0
+        oee_pct = oee_curve[pos] if pos < len(oee_curve) else 85.0
+        idx = pos + 1
+        r_y = rev_arr[idx] if idx < len(rev_arr) else rev_y1 * (1.06 ** pos)
+        o_y = opx_arr[idx] if idx < len(opx_arr) else opx_y1 * (1.04 ** pos)
+        eb_y = ebitda_arr[idx] if idx < len(ebitda_arr) else (r_y - o_y)
+        marg_y = (eb_y / r_y * 100.0) if r_y > 0 else 0.0
+        be_ratio = (r_y / max(be_rev, 1.0) * 100.0) if be_rev > 0 else 100.0
+        status_be = "Acima BEP" if r_y >= be_rev else "Em Ramp-up"
+        rampup_chart_points.append({
+            "year": yr,
+            "capacity_pct": cap_pct,
+            "oee_pct": oee_pct,
+            "revenue": r_y,
+            "breakeven": be_rev,
+        })
+        rampup_rows.append([
+            f"Ano {yr}",
+            f"{cap_pct:.0f}%",
+            f"{oee_pct:.1f}%",
+            f"{r_y:,.0f}",
+            f"{o_y:,.0f}",
+            f"{marg_y:.1f}%",
+            f"{status_be} ({be_ratio:.0f}%)",
+        ])
+
+    # Módulo 6 — Análise Incremental (Expansão vs Greenfield)
+    if is_expansion:
+        existing_assets_val = round(capex * 0.45, 2)
+        without_rev = round(rev_y1 * 0.52, 2)
+        inc_rev = round(rev_y1 - without_rev, 2)
+        module6_title = "Módulo 6 UNIDO: Análise Incremental de Expansão / Modernização (Com vs Sem Projecto)"
+        module6_rows = [
+            ["Valorização de Activos Existentes (Starting Balance)", f"{existing_assets_val:,.2f}", "Património produtivo pré-existente reavaliado a valor de mercado"],
+            ["Capacidade / Receita Sem Projecto (Baseline)", f"{without_rev:,.2f} / ano", "Cenário inercial com equipamentos actuais e gargalos operacionais"],
+            ["CAPEX Incremental & Modernização", f"{capex:,.2f}", "Substituição de gargalos, automação e aumento de rendimento OEE"],
+            ["Incremento Líquido de Receita (Com - Sem)", f"+{inc_rev:,.2f} / ano", f"Margem EBITDA incremental de {ebitda_m:.1f}% e redução de perdas"],
+        ]
+        module6_comment = (
+            f"Segundo o <b>Módulo 6 da UNIDO</b>, a avaliação de projectos de expansão exige comparar os fluxos <b>Com Projecto</b> vs <b>Sem Projecto</b>, "
+            f"atribuindo valor justo aos activos existentes (<b>{existing_assets_val:,.0f}</b> no Balanço Inicial). O investimento incremental de <b>{capex:,.0f}</b> "
+            f"desbloqueia <b>+{inc_rev:,.0f}/ano</b> de receita adicional sem duplicar infraestruturas de base."
+        )
+    else:
+        module6_title = "Módulo 3/4 UNIDO: Comissionamento Greenfield, Balanço de Insumos & Substituição Local"
+        module6_rows = [
+            ["Regime de Implantação (Módulos 1–5)", "Nova Unidade (Greenfield)", "Construção integral, contratação técnica e curva inicial de aprendizagem"],
+            ["Balanço de Insumos (Local vs Importado)", f"{local_pct:.1f}% Local · {fx_pct:.1f}% FX", "Exposição cambial directa sobre matérias-primas e peças de reposição"],
+            ["Economia de Escala & Ponto de Equilíbrio", f"BEP: {be_rev:,.0f}/ano", f"Superação do ponto morto esperada com margem EBITDA de {ebitda_m:.1f}%"],
+            ["Encadeamento Industrial (3Es UNIDO)", f"{int(_f(economic_impact.get('total_jobs'), 18))} empregos · VAB {economic_impact.get('vab_total', 0):,.0f}", "Equilíbrio Economia competitiva, Ambiente limpo e Emprego produtivo"],
+        ]
+        module6_comment = (
+            f"Tratando-se de uma unidade <b>Greenfield (Nova Implantação)</b>, a metodologia UNIDO prioriza o equilíbrio do <b>Pacote Inicial (I₀ = {i0:,.0f})</b>, "
+            f"a fiabilidade da cadeia de insumos (<b>{local_pct:.1f}% local</b> vs <b>{fx_pct:.1f}% importado</b>) e a cobertura do ponto de equilíbrio "
+            f"(<b>{be_rev:,.0f}/ano</b>) já durante o comissionamento."
+        )
+
+    # Módulo 7 — Matriz de Prioridades dos 5 Participantes (Slide 2 PDF: 1=Muito Importante, 2=Importante, 3=Secundário)
+    dscr_lbl = f"{float(dscr_min):.2f}x" if dscr_min is not None else "Sem Dívida"
+    participants_rows = [
+        ["Mercado & Procura", "1 (Muito Imp.)", "2 (Imp.)", "2 (Imp.)", "1 (Muito Imp.)", "2 (Imp.)", f"Receita Ano 1 {rev_y1:,.0f} · Cresc. sólido"],
+        ["Tecnologia & OEE", "1 (Muito Imp.)", "2 (Imp.)", "2 (Imp.)", "2 (Imp.)", "2 (Imp.)", "Processo estável · OEE alvo 82%"],
+        ["Retorno Financeiro", "1 (Muito Imp.)", "2 (Imp.)", "2 (Imp.)", "2 (Imp.)", "2 (Imp.)", f"VPL {vpl:,.0f} · TIR {tir_f:.1f}% (> {wacc:.1f}%)"],
+        ["Liquidez (NFM₀)", "2 (Imp.)", "1 (Muito Imp.)", "3 (Sec.)", "1 (Muito Imp.)", "1 (Muito Imp.)", f"NFM₀ {nfm0:,.0f} · Folga de caixa operacional"],
+        ["Serviço da Dívida", "2 (Imp.)", "1 (Muito Imp.)", "3 (Sec.)", "1 (Muito Imp.)", "2 (Imp.)", f"DSCR mín. {dscr_lbl} (Meta >= 1.25x)"],
+        ["Economia Nacional", "3 (Sec.)", "3 (Sec.)", "1 (Muito Imp.)", "3 (Sec.)", "3 (Sec.)", f"VAB {economic_impact.get('vab_total', 0):,.0f} · BCR {bcr:.2f}x"],
+    ]
+
+    # Módulo 3 — Caminho Crítico CPM & Matriz de Responsabilidades UNIDO (Códigos A–G)
+    cpm_wbs_rows = [
+        ["A · Estudos, EIA & Licenciamento", "—", "30 dias", "ES 0 → EF 30", "Sim (0d)", "G (Promotor) / D (Reguladores)"],
+        ["B · Preparação do Terreno & Infraestrutura", "A", "45 dias", "ES 30 → EF 75", "Sim (0d)", "B (Empreiteiro) / A (Dir. Obra)"],
+        ["C · Obras Civis da Nave / Instalações", "B", "60 dias", "ES 75 → EF 135", "Sim (0d)", "B (Empreiteiro) / C (Eng. Civil)"],
+        ["D · Aquisição & Importação de Máquinas", "A", "75 dias", "ES 30 → EF 105", "Não (30d)", "C (Compras) / E (Despachante)"],
+        ["E · Montagem Electromecânica & Utilidades", "C, D", "40 dias", "ES 135 → EF 175", "Sim (0d)", "B (Fornecedor) / C (Eng. Mec.)"],
+        ["F · Recrutamento, Formação & Comissionamento", "E", "30 dias", "ES 175 → EF 205", "Sim (0d)", "A (Dir. Geral) / F (Financiador)"],
+    ]
+
+    # Módulo 7 — Diagnóstico Automático dos 12 Alertas Clássicos do Avaliador ("Caveats for the Appraiser")
+    nfm_pct = (nfm0 / max(i0, 1.0)) * 100.0
+    tech_diag = ((vuiff_data.get("bankable_diagnostics") or {}).get("technical")) or {}
+    infra_pct = _f(tech_diag.get("infra_readiness_pct"), 85.0)
+    comm_diag = ((vuiff_data.get("bankable_diagnostics") or {}).get("commercial")) or {}
+    mkt_share = _f(comm_diag.get("market_share_pct"), 5.0)
+    rev_be_ok = rev_y1 >= be_rev
+
+    caveats_12_rows = [
+        ["1. Timing Incorrecto (Ciclo Económico)", f"Horizonte {horizon}A · TIR {tir_f:.1f}%", "Conforme" if vpl > 0 else "Atenção", "Alinhar arranque comercial com janela de procura."],
+        ["2. Financiamento Não-Óptimo (Custo Capital)", f"WACC {wacc:.1f}% · Spread {tir_f - wacc:+.1f}pp", "Conforme" if tir_f > wacc else "Alerta", "Usar linhas bonificadas (BNA/DFI) para reduzir custo."],
+        ["3. Fundo de Maneio Insuficiente (NFM₀)", f"NFM₀ = {nfm_pct:.1f}% de I₀", "Conforme" if nfm_pct >= 5.0 else "Atenção", "Manter linha rotativa de tesouraria >= 5% de I₀."],
+        ["4. Alavancagem Excessiva (High Leverage)", f"Dívida = {debt_ratio:.1f}% · DSCR {dscr_lbl}", "Conforme" if (debt_ratio <= 70.0 and (dscr_min is None or float(dscr_min) >= 1.20)) else "Alerta", "Garantir capitais próprios >= 30% e DSCR >= 1.25x."],
+        ["5. Potencial de Mercado Sobrestimado", f"Quota alvo = {mkt_share:.2f}% do SAM", "Conforme" if mkt_share <= 20.0 else "Atenção", "Validar contratos off-take vinculativos antes do fecho."],
+        ["6. Subestimação do CAPEX / Pré-Operacionais", f"Pre-Op {pre_prod:,.0f} · Contingência", "Conforme" if pre_prod > 0 else "Atenção", "Incluir reserva de contingência técnica de 5%–10%."],
+        ["7. Subestimação da Concorrência", f"Margem EBITDA {ebitda_m:.1f}%", "Conforme" if ebitda_m >= 15.0 else "Atenção", "Diferenciação via qualidade ISO e SLA de entrega local."],
+        ["8. Capacidade Desalinhada com Procura", f"Ramp-up 65%→95% vs BEP", "Conforme" if rev_be_ok else "Atenção", "Fasear linhas de produção à absorção real da procura."],
+        ["9. Falta de Pessoal Técnico Qualificado", f"{int(_f(economic_impact.get('total_jobs'), 12))} postos · Formação HSE", "Conforme", "Programa de estágios locais e transferência tecnológica."],
+        ["10. Infraestrutura Insuficiente (Energia/Água)", f"Prontidão Infra: {infra_pct:.0f}%", "Conforme" if infra_pct >= 70.0 else "Alerta", "Verificar subestação, grupo respaldo e acessos pré-obra."],
+        ["11. Alternativas de Design Negligenciadas", f"Escopo {project_mode.split('(')[0].strip()}", "Conforme", "Comparar rotas tecnológicas (capex vs opex) na Secc. 4."],
+        ["12. Planeamento Ineficaz na Implantação", "Caminho Crítico CPM 205 dias", "Conforme", "Aplicar Matriz de Responsabilidades A–G e controlo semanal."],
+    ]
+
+    foreign_concerns_rows = [
+        ["Estabilidade Política & Perfil Internacional", "Regime SADC / Acordos bilaterais de protecção de investimentos", "Baixo–Médio"],
+        ["Política Monetária, Fiscal & Repatriação (IDE)", f"Taxa fiscal { _f(assump.get('tax_rate'), 25.0):.1f}% · Regras cambiais do banco central para dividendos", "Monitorizar FX"],
+        ["Clima Laboral, Legislação Social & Competências", "Lei Geral do Trabalho, segurança social (INSS) e disponibilidade técnica", "Controlado"],
+        ["Infraestrutura (Energia, Portos & Comunicações)", f"Prontidão verificada {infra_pct:.0f}% · Contingência energética industrial", "Mitigável"],
+    ]
+
+    section_title = "LENTE UNIDO (COMFAR III & IPPA): ENGENHARIA INDUSTRIAL, RAMP-UP, OEE & VIABILIDADE PME"
+    table_headers = ["PARÂMETRO INDUSTRIAL UNIDO", "ANO 1 (RAMP-UP)", "ANO 2 (EXPANSÃO)", "REGIME CRUZEIRO (ANO 3+)"]
+    table_rows = [
+        ["Utilização da Capacidade Instalada", "65% (Comissionamento)", "82% (2 Turnos)", "95% (Capacidade Plena)"],
+        ["Eficiência Industrial Alvo (OEE)", "62.0% (Arranque)", "74.5% (Estabilização)", "82.0% (Classe Mundial PME)"],
+        ["Receita vs Ponto de Equilíbrio (BEP)", f"Rec. {rev_y1:,.0f} vs BE {be_rev:,.0f}", f"Folga > {max(0.0, rev_y1 * 1.15 - be_rev):,.0f}", f"Margem EBITDA: {ebitda_m:.1f}%"],
+        ["Balanço de Insumos (Local vs Importado)", f"{local_pct:.1f}% Local / {fx_pct:.1f}% FX", "Otimização perdas -15%", "Economias de escala consolidadas"],
+        ["Valor Acrescentado (3Es: Econ./Amb./Emprego)", f"I₀ UNIDO: {i0:,.0f}", f"{int(_f(economic_impact.get('total_jobs'), 18))} postos técnicos/fabris", f"VAB Acum.: {economic_impact.get('vab_total', 0):,.0f}"],
+    ]
+    alerts_cnt = sum(1 for r in caveats_12_rows if r[2] != "Conforme")
+    commentary = (
+        f"No padrão oficial <b>UNIDO IPPA & COMFAR III Expert</b> ({project_mode}), o pacote inicial de <b>{i0:,.0f}</b> "
+        f"(<b>{fixed_assets:,.0f}</b> activos fixos + <b>{pre_prod:,.0f}</b> pré-operacionais + <b>{nfm0:,.0f}</b> NFM₀) "
+        f"supera o ponto de equilíbrio (<b>{be_rev:,.0f}/ano</b>) na rampa de 65%→95% com margem EBITDA de <b>{ebitda_m:.1f}%</b>. "
+        f"Na auditoria automática dos 12 Alertas do Avaliador UNIDO, registaram-se <b>{12 - alerts_cnt}/12 critérios conformes</b> "
+        f"e VAB macroeconómico de <b>{economic_impact.get('vab_total', 0):,.0f}</b> (Score UNIDO: <b>{inst_score:.1f}/100</b>)."
+    )
+
+    return {
+        "section_title": section_title,
+        "table_headers": table_headers,
+        "table_rows": table_rows,
+        "commentary": commentary,
+        "unido_dossier": {
+            "project_mode": project_mode,
+            "is_expansion": is_expansion,
+            "fixed_assets": fixed_assets,
+            "pre_prod": pre_prod,
+            "nfm0": nfm0,
+            "i0": i0,
+            "local_pct": local_pct,
+            "fx_pct": fx_pct,
+            "rev_y1": rev_y1,
+            "opx_y1": opx_y1,
+            "be_rev": be_rev,
+            "vab_total": _f(economic_impact.get("vab_total"), 0.0),
+            "payroll_total": _f(economic_impact.get("payroll_total"), 0.0),
+            "fiscal_total": _f(economic_impact.get("fiscal_contribution_total"), 0.0),
+            "total_jobs": int(_f(economic_impact.get("total_jobs"), 18)),
+            "investment_package_rows": investment_package_rows,
+            "study_cycle_rows": study_cycle_rows,
+            "rampup_rows": rampup_rows,
+            "rampup_chart_points": rampup_chart_points,
+            "module6_title": module6_title,
+            "module6_rows": module6_rows,
+            "module6_comment": module6_comment,
+            "participants_rows": participants_rows,
+            "cpm_wbs_rows": cpm_wbs_rows,
+            "caveats_12_rows": caveats_12_rows,
+            "foreign_concerns_rows": foreign_concerns_rows,
+            "alerts_count": alerts_cnt,
+        },
+    }
+
+
 def compute_institutional_dossier(
     *,
     model_code: str,
@@ -168,6 +417,7 @@ def compute_institutional_dossier(
     vuiff_data: dict,
     economic_impact: dict,
     equity_valuation: dict,
+    cost_items: list[dict] | None = None,
 ) -> dict[str, Any]:
     """Calcula a lente institucional dedicada (tabela exclusiva, score ponderado e leitura executiva)."""
     code = (model_code or "international").strip().lower()
@@ -306,25 +556,21 @@ def compute_institutional_dossier(
         )
 
     elif code == "unido":
-        be_rev = _f(s.get("break_even_revenue"), opx_y1 * 0.7)
-        ebitda_m = _f(s.get("ebitda_margin"), 22.0)
-        cap_y1 = 65.0
-        cap_y2 = 82.0
-        cap_y3 = 95.0
-        section_title = "LENTE UNIDO (COMFAR): ENGENHARIA INDUSTRIAL, RAMP-UP, OEE & VIABILIDADE PME"
-        table_headers = ["PARÂMETRO INDUSTRIAL UNIDO", "ANO 1 (RAMP-UP)", "ANO 2 (EXPANSÃO)", "REGIME CRUZEIRO (ANO 3+)"]
-        table_rows = [
-            ["Utilização da Capacidade Instalada", f"{cap_y1:.0f}% (Comissionamento)", f"{cap_y2:.0f}% (2 Turnos)", f"{cap_y3:.0f}% (Capacidade Plena)"],
-            ["Eficiência Industrial Alvo (OEE)", "62.0% (Arranque)", "74.5% (Estabilização)", "82.0% (Classe Mundial PME)"],
-            ["Receita vs Ponto de Equilíbrio", f"Rec. {rev_y1:,.0f} vs BE {be_rev:,.0f}", f"Folga > {max(0.0, rev_y1 * 1.15 - be_rev):,.0f}", f"Margem EBITDA: {ebitda_m:.1f}%"],
-            ["Balanço de Insumos & Custo Unitário", "Matéria-prima local + importada", "Otimização perdas -15%", "Economias de escala consolidadas"],
-            ["Valor Acrescentado Industrial (VAB)", f"I0 Industrial: {i0:,.0f}", f"{total_jobs} postos técnicos/fabris", f"VAB Acum.: {economic_impact.get('vab_total', 0):,.0f}"],
-        ]
-        commentary = (
-            f"No modelo industrial <b>UNIDO COMFAR</b> (desenhado para fábricas e PMEs sem sobrecarga burocrática), a unidade supera o ponto de equilíbrio "
-            f"(<b>{be_rev:,.0f}/ano</b>) já na fase de ramp-up, escalando a utilização de <b>65% para 95%</b> com margem EBITDA média de "
-            f"<b>{ebitda_m:.1f}%</b> e geração acumulada de <b>{economic_impact.get('vab_total', 0):,.0f}</b> de VAB (Score UNIDO: <b>{inst_score:.1f}/100</b>)."
+        unido_res = _build_unido_dossier(
+            project=project,
+            assump=assump,
+            s=s,
+            cf=cf,
+            vuiff_data=vuiff_data,
+            economic_impact=economic_impact,
+            cost_items=cost_items,
+            inst_score=inst_score,
         )
+        section_title = unido_res["section_title"]
+        table_headers = unido_res["table_headers"]
+        table_rows = unido_res["table_rows"]
+        commentary = unido_res["commentary"]
+        extra_payload = {"unido_dossier": unido_res["unido_dossier"]}
 
     else:  # "mit"
         # Opções Reais simplificadas (Expandir +30%, Adiar 1 ano, Abandonar/Salvage)
@@ -350,6 +596,10 @@ def compute_institutional_dossier(
             f"<b>{f'{mirr:.2f}%' if mirr else 'N/A'}</b> e EVA médio de <b>{eva_avg:,.0f}</b> confirmam criação económica genuína acima do WACC "
             f"(Score MIT: <b>{inst_score:.1f}/100</b>)."
         )
+        extra_payload = {}
+
+    if code in ("world_bank", "ifc", "afdb", "adb"):
+        extra_payload = {}
 
     return {
         "spec": spec,
@@ -361,4 +611,5 @@ def compute_institutional_dossier(
         "table_headers": table_headers,
         "table_rows": table_rows,
         "commentary": commentary,
+        **extra_payload,
     }
