@@ -799,8 +799,8 @@ export function ReportsTab({ project }: { project: Project }) {
             {reportType === "international" && (
               <p className="leading-relaxed">
                 {locale === "en"
-                  ? "Requires: Cost items (Ingestion tab), Financial indicators calculated (Analysis tab), Monte Carlo simulation (Analysis tab), and Traceable budget with QR Code."
-                  : "Requer: Itens de custo (tab Ingestão), Indicadores calculados (tab Análise), Simulação Monte Carlo (tab Análise) e Orçamento rastreável com QR Code."}
+                  ? "Viabiliza+Africa Universal Investment Feasibility Framework (VUIFF v1.0 — 22 Chapters, Score 0–100, IFC/BM/AfDB/UNIDO/ADB). Requires: Cost items (Ingestion), Indicators & Monte Carlo (Analysis), and Traceable Budget."
+                  : "Modelo Universal Viabiliza+Africa (VUIFF v1.0 — 22 Capítulos, Score 0–100, IFC/BM/AfDB/UNIDO/ADB). Requer: Itens de custo (tab Ingestão), Indicadores & Monte Carlo (tab Análise) e Orçamento rastreável com QR Code."}
               </p>
             )}
             {reportType === "academic" && (

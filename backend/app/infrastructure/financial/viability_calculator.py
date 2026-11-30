@@ -499,20 +499,57 @@ class ViabilityCalculator(IFinancialCalculator):
         if is_ppp:
             add("vfm_savings_pct", "Value for Money (VfM vs PSC)", vfm_pct, "%", "valor")
 
+        from app.domain.catalog.bankable_manual import DSCR_BANKABLE_TARGET
+        from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
+        from app.domain.catalog.vuiff_framework import (
+            _vuiff_rating_and_decision,
+            compute_institutional_banking_and_investment_metrics,
+        )
+
+        adv_vuiff = compute_institutional_banking_and_investment_metrics(
+            free_cash_flow=fcff,
+            revenue=cash_flows.revenue,
+            opex=cash_flows.opex,
+            ebitda=cash_flows.ebitda,
+            ebit=cash_flows.ebit,
+            tax=cash_flows.tax,
+            interest=cash_flows.interest,
+            cfads=cash_flows.cfads,
+            debt_balance=cash_flows.debt_balance,
+            discount_rate_pct=float(assumptions.discount_rate),
+            debt_interest_rate_pct=float(assumptions.interest_rate or 10.0),
+            tax_rate_pct=float(assumptions.tax_rate or 25.0),
+            debt_term_years=int(assumptions.loan_term_years or horizon_years),
+            initial_investment=i0,
+            capex_total=cash_flows.capex_initial,
+            debt_amount=debt,
+        )
+        add("llcr", "LLCR (Loan Life Coverage Ratio)", adv_vuiff["llcr"], "x", "risco")
+        add("icr_min", "ICR Mínimo (Cobertura de Juros EBIT)", adv_vuiff["icr_min"], "x", "liquidez")
+        add("debt_capacity", "Capacidade Máx. Dívida (1.25x)", adv_vuiff["debt_capacity"], "AOA", "liquidez")
+        add("collateral_coverage", "Cobertura de Garantias (Activos)", adv_vuiff["collateral_coverage"], "x", "risco")
+        add("eva_avg", "EVA Médio Anual", adv_vuiff["eva_avg"], "AOA", "valor")
+
         by_category: dict[str, list[dict]] = {}
         for ind in indicators:
             by_category.setdefault(ind.category, []).append(
                 {"key": ind.key, "label": ind.label, "value": ind.value, "unit": ind.unit}
             )
 
-        from app.domain.catalog.bankable_manual import DSCR_BANKABLE_TARGET
-        from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
-
         dscr_ok = (dscr_min is None) or (dscr_min >= 1.20)
         dscr_bankable_ok = (dscr_min is None) or (dscr_min > DSCR_BANKABLE_TARGET)
         has_neg_initial = bool(fcff and fcff[0] < 0)
         tir_ok = (tir is not None and tir > float(assumptions.discount_rate)) if has_neg_initial else True
         is_viable = bool((vpl > 0 and tir_ok and dscr_ok) or (is_ppp and enpv > 0 and dscr_ok))
+
+        # Índice Universal VUIFF v1.0 resumido (SSoT para UI & API)
+        fin_p = 50.0 + (18.0 if vpl > 0 else 0.0) + (min(16.0, max(4.0, (float(tir) - float(assumptions.discount_rate)) * 0.8)) if tir and float(tir) > float(assumptions.discount_rate) else 0.0) + (10.0 if (dscr_min is None or dscr_min >= 1.25) else 4.0) + (6.0 if (adv_vuiff["llcr"] is None or adv_vuiff["llcr"] >= 1.25) else 0.0)
+        eco_p = 68.0 + (14.0 if enpv > 0 else 0.0) + min(12.0, max(0.0, (bcr - 1.0) * 15.0))
+        base_vuiff = round(
+            min(100.0, max(0.0, 0.10 * 78.0 + 0.15 * 79.0 + 0.20 * min(100.0, fin_p) + 0.10 * min(100.0, eco_p) + 0.10 * 78.0 + 0.10 * 76.0 + 0.15 * (82.0 if is_viable else 52.0) + 0.10 * 79.0)),
+            1,
+        )
+        vuiff_rating, vuiff_decision = _vuiff_rating_and_decision(base_vuiff)
 
         cf_dict = {
             "revenue": cash_flows.revenue,
@@ -531,6 +568,7 @@ class ViabilityCalculator(IFinancialCalculator):
         summary = {
             "vpl": round(vpl, 2),
             "tir": round(tir, 4) if tir is not None else None,
+            "mirr": adv_vuiff["mirr"],
             "vpl_equity": round(vpl_equity, 2) if vpl_equity is not None else None,
             "tir_equity": round(tir_equity, 4) if tir_equity is not None else None,
             "pi": round(pi, 4) if pi is not None else None,
@@ -541,9 +579,18 @@ class ViabilityCalculator(IFinancialCalculator):
             "payback_discounted_years": round(dpayback, 2) if dpayback is not None else None,
             "dscr_avg": round(dscr_avg, 2) if dscr_avg is not None else None,
             "dscr_min": round(dscr_min, 2) if dscr_min is not None else None,
+            "llcr": adv_vuiff["llcr"],
+            "icr_avg": adv_vuiff["icr_avg"],
+            "icr_min": adv_vuiff["icr_min"],
+            "debt_capacity": adv_vuiff["debt_capacity"],
+            "collateral_coverage": adv_vuiff["collateral_coverage"],
+            "eva_avg": adv_vuiff["eva_avg"],
             "dscr_bankable_target": DSCR_BANKABLE_TARGET,
             "dscr_bankable_compliant": dscr_bankable_ok,
             "is_viable": is_viable,
+            "vuiff_score": base_vuiff,
+            "vuiff_rating": vuiff_rating,
+            "vuiff_recommendation": vuiff_decision,
             "indicators_count": len(indicators),
             "horizon_years": horizon_years,
             "capex_total": cash_flows.capex_initial,

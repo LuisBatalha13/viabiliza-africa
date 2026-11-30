@@ -700,7 +700,7 @@ export const en: Messages = {
     submitError: "Bank submission failed",
     noPermissionEmail: "Only financial analyst (owner) or administrator can send emails",
     types: {
-      international: "General (Full Model)",
+      international: "Viabiliza+Africa (VUIFF v1.0)",
       academic: "Academic & University (Didactic)",
       bfa: "BFA",
       bda: "BDA",

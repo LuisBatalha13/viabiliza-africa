@@ -183,6 +183,26 @@ export function AnalysisTab({ project }: { project: Project }) {
   const indicatorCount = latest
     ? (latest.indicators_count ?? getIndicatorItems(latest.indicators).length)
     : 0;
+
+  const vuiffSummary = useMemo(() => {
+    const s = latest?.indicators?.summary ?? {};
+    const score = typeof s.vuiff_score === "number" ? s.vuiff_score : null;
+    if (score === null && typeof s.mirr !== "number" && typeof s.llcr !== "number") {
+      return null;
+    }
+    return {
+      score,
+      rating: typeof s.vuiff_rating === "string" ? s.vuiff_rating : null,
+      decision: typeof s.vuiff_recommendation === "string" ? s.vuiff_recommendation : null,
+      mirr: typeof s.mirr === "number" ? s.mirr : null,
+      llcr: typeof s.llcr === "number" ? s.llcr : null,
+      icrMin: typeof s.icr_min === "number" ? s.icr_min : null,
+      debtCapacity: typeof s.debt_capacity === "number" ? s.debt_capacity : null,
+      collateralCoverage:
+        typeof s.collateral_coverage === "number" ? s.collateral_coverage : null,
+    };
+  }, [latest]);
+
   const pppCbaSummary = useMemo(() => {
     const s = latest?.indicators?.summary ?? {};
     const isPpp = Boolean(
@@ -379,6 +399,87 @@ export function AnalysisTab({ project }: { project: Project }) {
                   </article>
                 ))}
               </div>
+
+              {vuiffSummary ? (
+                <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
+                        {locale === "en"
+                          ? "Viabiliza+ Africa Universal Feasibility Index (VUIFF v1.0)"
+                          : "Índice Universal de Viabilidade VUIFF v1.0 (0–100)"}
+                      </p>
+                      <p className="text-xs text-zinc-600">
+                        {locale === "en"
+                          ? "8-pillar institutional appraisal (IFC / World Bank / AfDB / UNIDO) with MIRR, LLCR, ICR & Debt Capacity"
+                          : "Avaliação institucional em 8 pilares (IFC / Banco Mundial / AfDB / UNIDO) com MIRR, LLCR, ICR & Capacidade de Dívida"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {vuiffSummary.score !== null ? (
+                        <Badge variant={vuiffSummary.score >= 70 ? "success" : "default"}>
+                          Score {vuiffSummary.score.toFixed(1)}/100 · {vuiffSummary.rating ?? "—"}
+                        </Badge>
+                      ) : null}
+                      {vuiffSummary.decision ? (
+                        <Badge variant="default">{vuiffSummary.decision}</Badge>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                    <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        MIRR (TIR Modificada)
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {formatIndicatorValue(vuiffSummary.mirr, "%", intlLocale)}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        LLCR (Loan Life)
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {vuiffSummary.llcr !== null
+                          ? `${formatNumber(vuiffSummary.llcr, "x", intlLocale)}`
+                          : "—"}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        ICR Mín. (EBIT/Juros)
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {vuiffSummary.icrMin !== null
+                          ? `${formatNumber(vuiffSummary.icrMin, "x", intlLocale)}`
+                          : "—"}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        {locale === "en" ? "Debt Capacity (1.25x)" : "Capacidade Máx. Dívida"}
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {formatIndicatorValue(
+                          vuiffSummary.debtCapacity,
+                          project.currency,
+                          intlLocale,
+                        )}
+                      </p>
+                    </article>
+                    <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
+                      <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                        {locale === "en" ? "Collateral Coverage" : "Cobertura Garantias"}
+                      </p>
+                      <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                        {vuiffSummary.collateralCoverage !== null
+                          ? `${formatNumber(vuiffSummary.collateralCoverage, "x", intlLocale)}`
+                          : "—"}
+                      </p>
+                    </article>
+                  </div>
+                </div>
+              ) : null}
 
               {pppCbaSummary ? (
                 <div className="mb-4 rounded-xl border border-teal-200 bg-teal-50/50 p-4">

@@ -109,6 +109,23 @@ class PitchDeckPptxGenerator:
         )
         deliv_meta = ReportDeliverable.resolve(getattr(data, "deliverable_format", None)).meta()
 
+        from app.domain.catalog.vuiff_framework import compute_vuiff_assessment
+
+        vuiff = compute_vuiff_assessment(
+            project=p,
+            assumptions=assump,
+            indicators_summary=s,
+            cash_flows=cf,
+            cost_items=data.cost_items,
+            bankable_diagnostics=diag,
+            economic_impact=eco,
+            equity_valuation=eq,
+            monte_carlo=data.monte_carlo,
+            ine_import_context=getattr(data, "ine_import_context", None),
+        )
+        vu_idx = vuiff["vuiff_index"]
+        vu_bnk = vuiff["banking"]
+        vu_inv = vuiff["investment"]
         prs = Presentation()
         prs.slide_width = self.SLIDE_W
         prs.slide_height = self.SLIDE_H
@@ -642,7 +659,7 @@ class PitchDeckPptxGenerator:
         badge_box.line.fill.background()
         btf = badge_box.text_frame
         bp = btf.paragraphs[0]
-        bp.text = f"  PITCH DECK INVESTIDORES  ·  {deliv_meta['label_pt'].upper()}"
+        bp.text = f"  PITCH DECK INVESTIDORES  ·  VUIFF v1.0 ({vu_idx['overall_score']:.1f}/100 · {vu_idx['decision'].upper()})"
         bp.font.bold = True
         bp.font.size = Pt(11)
         bp.font.color.rgb = c_white
@@ -934,31 +951,28 @@ class PitchDeckPptxGenerator:
 
         # ── SLIDE 11: RISCO (MONTE CARLO) & ESG QUANTITATIVO IFC ─────────
         s11 = prs.slides.add_slide(blank)
-        _header_footer(s11, "11", "ANÁLISE DE RISCO (MONTE CARLO) & ESG QUANTITATIVO (IFC)", "Probabilidade Estocástica de Sucesso e Desempenho nos 6 Pilares A–F")
+        _header_footer(s11, "11", "ANÁLISE DE RISCO, CENÁRIO STRESS & ÍNDICE VUIFF v1.0", "Monte Carlo, Bancabilidade (MIRR/LLCR/ICR) e Score nos 8 Pilares VUIFF (0–100)")
         mc = data.monte_carlo or {}
         mc_res = mc.get("results") or {} if isinstance(mc, dict) else {}
         prob_raw = mc_res.get("probability_npv_positive") or mc_res.get("probability_viable") or 0.0
         prob_pct = float(prob_raw) * 100.0 if float(prob_raw) <= 1.0 else float(prob_raw)
-        pillars = b_idx.get("pillar_scores") or {}
 
-        _card(s11, 0.55, 1.25, 3.9, 1.55, "MONTE CARLO P(VPL > 0)", f"{prob_pct:.1f}%" if mc_res else "Disponível no Painel", f"{int(mc.get('iterations') or 0):,} cenários simulados")
-        _card(s11, 4.7, 1.25, 3.9, 1.55, "CLASSIFICAÇÃO IFC", "Categoria B" if (p.sector or "").lower() not in ("mining", "energy") else "Categoria A", "Conformidade PS1–PS8 & HSE")
-        _card(s11, 8.85, 1.25, 3.9, 1.55, "ÍNDICE PRONTIDÃO A–F", f"{bank_score:.1f}%", b_idx.get("tier_pt") or "Bancável")
+        mirr_s = f"{vu_inv['mirr']:.1f}%" if vu_inv.get("mirr") is not None else "N/A"
+        llcr_s = f"{vu_bnk['llcr']:.2f}x" if vu_bnk.get("llcr") is not None else "N/A"
+        _card(s11, 0.55, 1.25, 3.9, 1.55, "MONTE CARLO P(VPL > 0)", f"{prob_pct:.1f}%" if mc_res else f"{vuiff['monte_carlo_summary']['prob_npv_positive_pct']:.1f}%", f"{int(mc.get('iterations') or 0):,} cenários simulados")
+        _card(s11, 4.7, 1.25, 3.9, 1.55, "BANCABILIDADE (MIRR / LLCR)", f"{mirr_s} / {llcr_s}", f"DSCR Mín: {dscr_str} · IFC PS1–PS8")
+        _card(s11, 8.85, 1.25, 3.9, 1.55, "ÍNDICE VUIFF v1.0 (0–100)", f"{vu_idx['overall_score']:.1f} / 100", f"{vu_idx['rating']} · {vu_idx['decision']}")
 
         esg_rows = [
-            ["A. Viabilidade Comercial (TAM/SAM/CAGR)", f"{_num(pillars.get('commercial')):.0f}%", "Mercado validado e procura recorrente"],
-            ["B. Viabilidade Técnica & Localização", f"{_num(pillars.get('technical')):.0f}%", f"Infraestrutura {_num(tech.get('infra_readiness_pct'), 100):.0f}%"],
-            ["C. Viabilidade Operacional & RH", f"{_num(pillars.get('operational')):.0f}%", f"Eficiência {_num(oper.get('operational_efficiency_pct'), 85):.0f}%"],
-            ["D. Solvabilidade Financeira (DSCR)", f"{_num(pillars.get('financial')):.0f}%", f"DSCR Mínimo {dscr_str}"],
-            ["E. Governação Corporativa (G)", f"{_num(pillars.get('governance')):.0f}%", "Conselho, auditoria e compliance"],
-            ["F. Ambiental & Social (E+S)", f"{_num(pillars.get('esg')):.0f}%", f"Inclusão: {eco['women_pct']:.0f}% mulheres, {eco['youth_pct']:.0f}% jovens"],
+            [pr["label"], f"{pr['weight_pct']}%", f"{pr['score']:.1f}/100 ({pr['weighted_points']:.1f} pts)"]
+            for pr in vu_idx["pillars"]
         ]
-        _table(s11, 0.55, 3.05, 12.22, 3.85, ["PILAR DE BANCABILIDADE IFC / BNA", "SCORE", "RESUMO DE EVIDÊNCIA"], esg_rows, [4.6, 1.4, 6.22])
+        _table(s11, 0.55, 3.05, 12.22, 3.85, ["PILAR UNIVERSAL VUIFF (8 PILARES)", "PESO", "PONTUAÇÃO & CONTRIBUIÇÃO"], esg_rows, [6.4, 1.8, 4.02])
 
         # ── SLIDE 12: TESE FINAL, VEREDICTO & CERTIFICAÇÃO SHA-256 ───────
         s12 = prs.slides.add_slide(blank)
-        _header_footer(s12, "12", "DELIBERAÇÃO EXECUTIVA & CERTIFICAÇÃO DIGITAL SHA-256", "Conclusão de Bancabilidade, Próximos Passos e Validação Online via QR Code")
-        _card(s12, 0.55, 1.35, 8.2, 2.35, "PARECER FINAL DE INVESTIMENTO", verdict, f"VAL: {_money(vpl)}  |  TIR: {tir_str}  |  Payback: {pb_str}  |  VAB: {_compact(eco['vab_total'])}  |  MOIC (5x): {eq['base_moic_5x']:.2f}x", accent=c_accent)
+        _header_footer(s12, "12", "RECOMENDAÇÃO FINAL VUIFF v1.0 & CERTIFICAÇÃO SHA-256", "Decisão de Investimento, Condições Precedentes e Validação Online via QR Code")
+        _card(s12, 0.55, 1.35, 8.2, 2.35, f"DECISÃO FINAL VUIFF: {vu_idx['decision'].upper()}", f"{vu_idx['overall_score']:.1f}/100 ({vu_idx['rating']}) — {verdict}", f"VAL: {_money(vpl)} | TIR: {tir_str} | MIRR: {mirr_s} | LLCR: {llcr_s} | MOIC: {eq['base_moic_5x']:.2f}x", accent=c_accent)
         _card(s12, 0.55, 3.95, 8.2, 2.8, "RASTREABILIDADE CRIPTOGRÁFICA (IMUTÁVEL)", f"SHA-256: {(data.verification_hash or '')[:32]}...", f"Verificação pública: {verification_url}", accent=c_primary)
 
         qr_box = s12.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(9.05), Inches(1.35), Inches(3.72), Inches(5.4))

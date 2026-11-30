@@ -326,6 +326,8 @@ class _InstitutionalDocxBuilder:
         if self.report_type == ReportType.BDA:
             self._build_bda_compliance_section()
         self._build_risk_analysis()
+        if self.report_type == ReportType.INTERNATIONAL:
+            self._build_vuiff_framework_sections()
         if self.report_type == ReportType.ACADEMIC:
             self._build_academic_pedagogy_section()
         self._build_budgets_and_certification()
@@ -921,6 +923,79 @@ class _InstitutionalDocxBuilder:
                 col_widths_cm=[5.8, 5.2, 7.0],
                 font_pt=8.5,
             )
+
+    def _build_vuiff_framework_sections(self) -> None:
+        from app.domain.catalog.vuiff_framework import compute_vuiff_assessment
+
+        vu = compute_vuiff_assessment(
+            project=self.data.project,
+            assumptions=self.data.assumptions,
+            indicators_summary=self.data.indicators_summary,
+            cash_flows=self.data.cash_flows,
+            cost_items=self.data.cost_items,
+            bankable_diagnostics=self.data.bankable_diagnostics,
+            monte_carlo=self.data.monte_carlo,
+            ine_import_context=self.data.ine_import_context,
+        )
+        v_idx = vu["vuiff_index"]
+        v_bnk = vu["banking"]
+        v_inv = vu["investment"]
+        st = vu["strategic_alignment"]
+
+        self._add_chapter_banner(
+            "VUIFF",
+            "Metodologia Universal VUIFF v1.0 (22 Capítulos · Score 0–100)",
+            "PESTEL, Governança, Legal/PPPs, Bancos (MIRR/LLCR/ICR), Doadores & Índice Universal de Viabilidade",
+        )
+
+        self._add_subhead("Enquadramento Estratégico (ODS / Agenda 2063 / SADC) & Análise PESTEL")
+        p_rows = [[dim, txt] for dim, txt in vu["pestel"]]
+        p_rows.append(["ODS / Agenda 2063 / SADC", f"{st['national_strategy']} · {', '.join(st['sdgs'])}"])
+        self._add_styled_table(["DIMENSÃO", "ANÁLISE CONTEXTUAL VUIFF"], p_rows, col_widths_cm=[4.8, 13.2], font_pt=8.2)
+
+        self._add_subhead("Estudo Institucional, Governança (Anti-Corrupção) & Enquadramento Legal")
+        gl_rows = [[f"Governança · {k}", v] for k, v in vu["institutional_governance"]]
+        gl_rows += [[f"Legal · {k}", v] for k, v in vu["legal_regulatory"]]
+        self._add_styled_table(["PILAR INSTITUCIONAL / LEGAL", "ESPECIFICAÇÃO E CONFORMIDADE"], gl_rows, col_widths_cm=[5.2, 12.8], font_pt=8.2)
+
+        self._add_subhead("Avaliação para Bancos & Investimento (MIRR, EVA, DSCR, LLCR, ICR, Debt Capacity & Garantias)")
+        mirr_s = f"{v_inv['mirr']:.2f}%" if v_inv.get("mirr") is not None else "N/A"
+        llcr_s = f"{v_bnk['llcr']:.2f}x" if v_bnk.get("llcr") is not None else "N/A"
+        icr_s = f"{v_bnk['icr_min']:.2f}x" if v_bnk.get("icr_min") is not None else "N/A"
+        coll_s = f"{v_bnk['collateral_coverage']:.2f}x" if v_bnk.get("collateral_coverage") is not None else "N/A"
+        bnk_rows = [
+            ["MIRR (TIR Modificada) & EVA Médio", f"MIRR {mirr_s} · EVA {self._money(v_inv.get('eva_avg') or 0.0)}", "MIT / UNIDO: MIRR > WACC"],
+            ["DSCR Mínimo / Médio", f"{v_bnk.get('dscr_min') or 'N/A'}x / {v_bnk.get('dscr_avg') or 'N/A'}x", ">= 1.25x (IFC/AfDB)"],
+            ["LLCR (Loan Life Coverage Ratio)", llcr_s, ">= 1.25x"],
+            ["ICR Mínimo (EBIT / Juros)", icr_s, ">= 2.00x"],
+            ["Debt Capacity & Collateral Coverage", f"{self._money(v_bnk.get('debt_capacity') or 0.0)} · {coll_s}", "Garantias >= 1.20x"],
+        ]
+        self._add_styled_table(["INDICADOR BANCÁRIO VUIFF", "VALOR APURADO", "REFERÊNCIA"], bnk_rows, col_widths_cm=[5.8, 6.4, 5.8], font_pt=8.2)
+
+        self._add_subhead("Matriz de 9 Riscos, Sensibilidade (±10/20%/Inflação/Câmbio) & 4 Cenários IFC (incl. Stress)")
+        sc_rows = [
+            [
+                sc["name"],
+                sc["assumptions"],
+                self._money(sc["npv"]),
+                f"{sc['irr']:.2f}%" if sc.get("irr") is not None else "< 0%",
+                sc["verdict"],
+            ]
+            for sc in vu["scenarios_4"]
+        ]
+        self._add_styled_table(["CENÁRIO IFC", "PREMISSAS", "NPV", "IRR", "PARECER"], sc_rows, col_widths_cm=[3.4, 6.0, 3.6, 2.2, 2.8], font_pt=8.0)
+
+        self._add_subhead("Avaliação Social & Doadores / Cooperação Internacional")
+        don_rows = [[k, v, e] for k, v, e in vu["donor_cooperation"]]
+        self._add_styled_table(["PILAR DE COOPERAÇÃO", "EVIDÊNCIA", "SUSTENTABILIDADE & SADC"], don_rows, col_widths_cm=[4.4, 6.8, 6.8], font_pt=8.0)
+
+        self._add_subhead(f"Índice Universal de Viabilidade VUIFF v1.0: {v_idx['overall_score']:.1f} / 100 ({v_idx['rating']}) — {v_idx['decision']}")
+        idx_rows = [
+            [pr["label"], f"{pr['weight_pct']}%", f"{pr['score']:.1f} / 100", f"{pr['weighted_points']:.2f} pts"]
+            for pr in v_idx["pillars"]
+        ]
+        idx_rows.append([("SCORE UNIVERSAL VUIFF TOTAL", True), "100%", f"{v_idx['overall_score']:.1f} / 100", f"{v_idx['rating']} · {v_idx['decision']}"])
+        self._add_styled_table(["PILAR VUIFF", "PESO", "NOTA", "CONTRIBUIÇÃO / DECISÃO"], idx_rows, col_widths_cm=[6.2, 2.2, 3.4, 6.2], font_pt=8.5)
 
     def _build_budgets_and_certification(self) -> None:
         self._build_bankable_manual_summary()

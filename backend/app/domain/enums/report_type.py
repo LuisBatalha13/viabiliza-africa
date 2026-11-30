@@ -18,7 +18,7 @@ class ReportType(str, Enum):
 
     def label(self) -> str:
         return {
-            ReportType.INTERNATIONAL: "Relatório Geral (Modelo Completo)",
+            ReportType.INTERNATIONAL: "Relatório Viabiliza+Africa (VUIFF v1.0)",
             ReportType.ACADEMIC: "Relatório Académico & Universitário (Didáctico)",
             ReportType.BFA: "Relatório BFA (Aviso BNA 10/2020)",
             ReportType.BDA: "Formulário BDA",

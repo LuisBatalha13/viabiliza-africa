@@ -700,7 +700,7 @@ export const pt = {
     submitError: "Erro na submissão bancária",
     noPermissionEmail: "Apenas analista financeiro (dono) ou administrador podem enviar emails",
     types: {
-      international: "Geral (Modelo Completo)",
+      international: "Viabiliza+Africa (VUIFF v1.0)",
       academic: "Académico & Universitário (Didáctico)",
       bfa: "BFA",
       bda: "BDA",
