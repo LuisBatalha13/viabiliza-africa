@@ -24,6 +24,12 @@ class FinancialAssumptionsSchema(Schema):
     nfm_payable_days = fields.Integer(required=False)
     treasury_reserve_months = fields.Float(required=False)
     operational_drivers = fields.Dict(required=False, allow_none=True)
+    construction_years = fields.Integer(required=False, validate=validate.Range(min=0, max=5))
+    sustaining_capex_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=25))
+    is_public_ppp = fields.Boolean(required=False)
+    vgf_grant_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=100))
+    availability_payment_annual = fields.Decimal(required=False, validate=validate.Range(min=0))
+    economic_benefit_multiplier = fields.Decimal(required=False, validate=validate.Range(min=1, max=5))
 
 
 class CalculateIndicatorsSchema(Schema):

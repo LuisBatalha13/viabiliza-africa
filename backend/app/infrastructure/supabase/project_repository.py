@@ -230,6 +230,7 @@ class SupabaseProjectRepository(IProjectRepository):
         matched_import_categories: list[str] | None = None,
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
+        promoter_type: str | None = None,
     ) -> Project:
         payload = {
             "owner_id": str(owner_id),
@@ -252,6 +253,7 @@ class SupabaseProjectRepository(IProjectRepository):
             "matched_import_categories": matched_import_categories or [],
             "commodity_tags": commodity_tags or [],
             "hs_code": hs_code,
+            "promoter_type": promoter_type or "private_corporate",
             **_extended_payload(
                 rep_full_name=rep_full_name,
                 rep_email=rep_email,
@@ -321,8 +323,11 @@ class SupabaseProjectRepository(IProjectRepository):
         matched_import_categories: list[str] | None = None,
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
+        promoter_type: str | None = None,
     ) -> Project:
         payload: dict = {}
+        if promoter_type is not None:
+            payload["promoter_type"] = promoter_type
         if name is not None:
             payload["name"] = name
         if description is not None:

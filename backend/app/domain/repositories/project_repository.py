@@ -111,6 +111,7 @@ class IProjectRepository(ABC):
         matched_import_categories: list[str] | None = None,
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
+        promoter_type: str | None = None,
     ) -> Project:
         ...
 
@@ -156,6 +157,7 @@ class IProjectRepository(ABC):
         matched_import_categories: list[str] | None = None,
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
+        promoter_type: str | None = None,
     ) -> Project:
         ...
 

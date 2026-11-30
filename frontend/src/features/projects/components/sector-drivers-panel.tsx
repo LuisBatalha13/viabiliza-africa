@@ -31,6 +31,9 @@ const SECTOR_TIER_MAP: Record<string, SectorTier> = {
   manufacturing: "secondary",
   energy: "secondary",
   construction: "secondary",
+  roads_bridges: "secondary",
+  ports_maritime: "secondary",
+  water_sanitation: "secondary",
 };
 
 const ANGOLA_SADC_PRESETS = [
@@ -171,6 +174,29 @@ export function SectorDriversPanel({
   const [inflationRate, setInflationRate] = useState(() =>
     String(initialAssumptions?.inflation_rate ?? 10),
   );
+  const [constructionYears, setConstructionYears] = useState(() =>
+    String(initialAssumptions?.construction_years ?? 0),
+  );
+  const [sustainingCapexPct, setSustainingCapexPct] = useState(() =>
+    String(initialAssumptions?.sustaining_capex_pct ?? 0),
+  );
+  const [isPublicPpp, setIsPublicPpp] = useState<boolean>(() =>
+    Boolean(
+      initialAssumptions?.is_public_ppp ??
+        ["roads_bridges", "ports_maritime", "airports", "water_sanitation"].includes(
+          sector.toLowerCase(),
+        ),
+    ),
+  );
+  const [vgfGrantPct, setVgfGrantPct] = useState(() =>
+    String(initialAssumptions?.vgf_grant_pct ?? 0),
+  );
+  const [availabilityPayAnnual, setAvailabilityPayAnnual] = useState(() =>
+    String(initialAssumptions?.availability_payment_annual ?? 0),
+  );
+  const [economicMult, setEconomicMult] = useState(() =>
+    String(initialAssumptions?.economic_benefit_multiplier ?? 1.35),
+  );
   const [sectorKpis, setSectorKpis] = useState<SectorKpiItem[]>([]);
 
   useEffect(() => {
@@ -269,6 +295,12 @@ export function SectorDriversPanel({
       treasury_reserve_months: Math.max(0, parseIntOr(treasuryMonths, 1.5)),
       revenue_growth_rate: parseIntOr(revenueGrowthRate, 10),
       inflation_rate: parseIntOr(inflationRate, 10),
+      construction_years: Math.max(0, Math.min(5, Math.round(parseIntOr(constructionYears, 0)))),
+      sustaining_capex_pct: Math.max(0, Math.min(25, parseIntOr(sustainingCapexPct, 0))),
+      is_public_ppp: isPublicPpp,
+      vgf_grant_pct: Math.max(0, Math.min(100, parseIntOr(vgfGrantPct, 0))),
+      availability_payment_annual: Math.max(0, parseIntOr(availabilityPayAnnual, 0)),
+      economic_benefit_multiplier: Math.max(1, Math.min(5, parseIntOr(economicMult, 1.35))),
       operational_drivers,
     });
   }
@@ -474,6 +506,69 @@ export function SectorDriversPanel({
                 value={inflationRate}
                 onChange={(e) => setInflationRate(e.target.value)}
               />
+            </div>
+
+            <div className="mt-3 rounded-lg border border-indigo-200/80 bg-indigo-50/50 p-3">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-900">
+                  {isEn
+                    ? "4. Multi-Year Construction, PPP & Economic CBA (Governments & Infrastructure)"
+                    : "4. Construção Plurianual, PPP & Análise Custo-Benefício (Governos & Infraestrutura)"}
+                </p>
+                <label className="flex items-center gap-2 text-xs font-medium text-indigo-950 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={isPublicPpp}
+                    onChange={(e) => setIsPublicPpp(e.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-indigo-400 text-indigo-700"
+                  />
+                  {isEn ? "Enable Public / PPP CBA (ENPV / EIRR / VfM)" : "Activar Modo Público / PPP (ENPV / EIRR / VfM)"}
+                </label>
+              </div>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                <Input
+                  label={isEn ? "Construction phase (yrs, 0–5)" : "Anos de Construção (0–5)"}
+                  type="number"
+                  min={0}
+                  max={5}
+                  value={constructionYears}
+                  onChange={(e) => setConstructionYears(e.target.value)}
+                />
+                <Input
+                  label={isEn ? "Sustaining CAPEX (%/yr)" : "CAPEX Manutenção (%/ano)"}
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={25}
+                  value={sustainingCapexPct}
+                  onChange={(e) => setSustainingCapexPct(e.target.value)}
+                />
+                <Input
+                  label={isEn ? "VGF Public Grant (%)" : "Subvenção VGF Estado (%)"}
+                  type="number"
+                  step="1"
+                  min={0}
+                  max={100}
+                  value={vgfGrantPct}
+                  onChange={(e) => setVgfGrantPct(e.target.value)}
+                />
+                <Input
+                  label={isEn ? `Availability Fee (${currency}/yr)` : `Disponibilidade PPP (${currency}/ano)`}
+                  type="number"
+                  min={0}
+                  value={availabilityPayAnnual}
+                  onChange={(e) => setAvailabilityPayAnnual(e.target.value)}
+                />
+                <Input
+                  label={isEn ? "CBA Social Multiplier (x)" : "Multiplicador Social CBA (x)"}
+                  type="number"
+                  step="0.05"
+                  min={1}
+                  max={5}
+                  value={economicMult}
+                  onChange={(e) => setEconomicMult(e.target.value)}
+                />
+              </div>
             </div>
             {sectorKpis.length > 0 ? (
               <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

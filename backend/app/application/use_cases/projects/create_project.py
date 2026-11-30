@@ -65,25 +65,35 @@ class CreateProjectUseCase:
 
         self._validate(input_data)
 
-        try:
-            normalized_bi = validate_bi_format(input_data.rep_id_number or "")
-            normalized_rep_phone = validate_local_phone(
-                input_data.rep_phone or "", field_label="Contacto do representante"
-            )
-            normalized_company_phone = None
-            if input_data.company_phone and input_data.company_phone.strip():
-                normalized_company_phone = validate_local_phone(
-                    input_data.company_phone, field_label="Telefone da empresa"
+        is_angola = input_data.country.upper() == "AO"
+        if is_angola:
+            try:
+                normalized_bi = validate_bi_format(input_data.rep_id_number or "")
+                normalized_rep_phone = validate_local_phone(
+                    input_data.rep_phone or "", field_label="Contacto do representante"
                 )
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
+                normalized_company_phone = None
+                if input_data.company_phone and input_data.company_phone.strip():
+                    normalized_company_phone = validate_local_phone(
+                        input_data.company_phone, field_label="Telefone da empresa"
+                    )
+            except ValueError as exc:
+                raise ValidationError(str(exc)) from exc
+        else:
+            normalized_bi = (input_data.rep_id_number or "").strip()
+            normalized_rep_phone = (input_data.rep_phone or "").strip()
+            normalized_company_phone = (
+                input_data.company_phone.strip()
+                if input_data.company_phone and input_data.company_phone.strip()
+                else None
+            )
 
         lat = input_data.company_latitude
         lng = input_data.company_longitude
         geocode_verified = input_data.geocode_verified
         geocode_source = input_data.geocode_source
 
-        if input_data.company_province and input_data.company_municipality:
+        if is_angola and input_data.company_province and input_data.company_municipality:
             if not geocode_verified or lat is None or lng is None:
                 geo = self._geocoder.geocode(
                     province_code=input_data.company_province,
@@ -142,6 +152,7 @@ class CreateProjectUseCase:
             matched_import_categories=classification["matched_import_categories"],
             commodity_tags=classification["commodity_tags"],
             hs_code=input_data.hs_code,
+            promoter_type=input_data.promoter_type,
         )
 
         if self._strategic_insights:
@@ -200,34 +211,43 @@ class CreateProjectUseCase:
         if not input_data.rep_email or not input_data.rep_email.strip():
             raise ValidationError("Email do representante é obrigatório")
         if not input_data.rep_id_number or not input_data.rep_id_number.strip():
-            raise ValidationError("Número do BI do representante é obrigatório")
+            raise ValidationError("Documento de identificação do representante é obrigatório")
         if not input_data.rep_phone or not input_data.rep_phone.strip():
             raise ValidationError("Contacto do representante é obrigatório")
 
-        try:
-            bi_result = self._angola.validate_bi(input_data.rep_id_number)
-            if not bi_result.valid:
-                raise ValidationError(bi_result.message)
+        is_angola = input_data.country.upper() == "AO"
+        if is_angola:
+            try:
+                bi_result = self._angola.validate_bi(input_data.rep_id_number)
+                if not bi_result.valid:
+                    raise ValidationError(bi_result.message)
 
-            phone_result = self._angola.validate_phone(input_data.rep_phone)
-            if not phone_result.valid:
-                raise ValidationError(phone_result.message)
+                phone_result = self._angola.validate_phone(input_data.rep_phone)
+                if not phone_result.valid:
+                    raise ValidationError(phone_result.message)
 
-            if input_data.company_phone and input_data.company_phone.strip():
-                company_phone_result = self._angola.validate_phone(
-                    input_data.company_phone, optional=True
-                )
-                if not company_phone_result.valid:
-                    raise ValidationError(company_phone_result.message)
-        except ValueError as exc:
-            raise ValidationError(str(exc)) from exc
+                if input_data.company_phone and input_data.company_phone.strip():
+                    company_phone_result = self._angola.validate_phone(
+                        input_data.company_phone, optional=True
+                    )
+                    if not company_phone_result.valid:
+                        raise ValidationError(company_phone_result.message)
+            except ValueError as exc:
+                raise ValidationError(str(exc)) from exc
 
-        if not input_data.company_province or not is_valid_province(input_data.company_province):
-            raise ValidationError("Província da empresa é obrigatória e deve ser válida")
-        if not input_data.company_municipality or not is_valid_municipality(
-            input_data.company_province, input_data.company_municipality
-        ):
-            raise ValidationError("Município da empresa é obrigatório e deve ser válido")
+            if not input_data.company_province or not is_valid_province(input_data.company_province):
+                raise ValidationError("Província da empresa é obrigatória e deve ser válida")
+            if not input_data.company_municipality or not is_valid_municipality(
+                input_data.company_province, input_data.company_municipality
+            ):
+                raise ValidationError("Município da empresa é obrigatório e deve ser válido")
+        else:
+            if len(input_data.rep_id_number.strip()) < 4:
+                raise ValidationError("Documento de identificação inválido (mínimo 4 caracteres)")
+            if not input_data.company_province or not input_data.company_province.strip():
+                raise ValidationError("Província / Estado da entidade é obrigatório")
+            if not input_data.company_municipality or not input_data.company_municipality.strip():
+                raise ValidationError("Cidade / Município da entidade é obrigatório")
         if input_data.financing_type and not FinancingType.is_valid(input_data.financing_type):
             raise ValidationError(
                 f"Tipo de financiamento inválido. Valores: {', '.join(FinancingType.values())}"

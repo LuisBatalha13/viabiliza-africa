@@ -139,6 +139,7 @@ def to_project_output(
         matched_import_categories=list(getattr(project, "matched_import_categories", None) or []),
         commodity_tags=list(getattr(project, "commodity_tags", None) or []),
         hs_code=getattr(project, "hs_code", None),
+        promoter_type=getattr(project, "promoter_type", None) or "private_corporate",
         my_access=my_access,
     )
 

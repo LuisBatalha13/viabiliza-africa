@@ -2,7 +2,7 @@ from enum import Enum
 
 
 class Currency(str, Enum):
-    """Moedas suportadas para estudos de viabilidade."""
+    """Moedas suportadas para estudos de viabilidade pan-africanos e internacionais."""
 
     USD = "USD"
     EUR = "EUR"
@@ -15,6 +15,15 @@ class Currency(str, Enum):
     TZS = "TZS"
     XOF = "XOF"
     XAF = "XAF"
+    EGP = "EGP"
+    MAD = "MAD"
+    ETB = "ETB"
+    BWP = "BWP"
+    NAD = "NAD"
+    RWF = "RWF"
+    UGX = "UGX"
+    ZMW = "ZMW"
+    CDF = "CDF"
 
     @classmethod
     def values(cls) -> list[str]:

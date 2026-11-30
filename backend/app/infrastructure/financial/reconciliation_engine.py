@@ -167,17 +167,19 @@ class FinancialReconciliationEngine:
         # 12. Definições FCFF e FCFE
         fc_ok = True
         tax_r = float(assumptions.tax_rate) / 100.0
+        sust_arr = getattr(cash_flows, "sustaining_capex", None) or []
         for idx in range(1, len(years)):
             eb = float(cash_flows.ebit[idx])
             dep = float(cash_flows.depreciation[idx])
             dwc = float(cash_flows.delta_working_capital[idx])
+            sust_t = float(sust_arr[idx]) if idx < len(sust_arr) else 0.0
             salv = float(cash_flows.salvage_terminal or 0.0) if idx == len(years) - 1 else 0.0
-            exp_fcff = eb - max(0.0, eb * tax_r) + dep - dwc + salv
+            exp_fcff = eb - max(0.0, eb * tax_r) + dep - dwc - sust_t + salv
             if abs(exp_fcff - float(cash_flows.free_cash_flow[idx])) > self.TOLERANCE:
                 fc_ok = False
                 break
             prin = float(cash_flows.debt_principal[idx])
-            exp_fcfe = float(cash_flows.net_income[idx]) + dep - dwc - prin + salv
+            exp_fcfe = float(cash_flows.net_income[idx]) + dep - dwc - sust_t - prin + salv
             if cash_flows.fcfe and abs(exp_fcfe - float(cash_flows.fcfe[idx])) > self.TOLERANCE:
                 fc_ok = False
                 break

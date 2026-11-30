@@ -20,6 +20,7 @@ from app.domain.enums.financing_bank import FinancingBank
 from app.domain.enums.financing_type import FinancingType
 from app.domain.enums.project_sector import ProjectSector
 from app.domain.enums.project_status import ProjectStatus
+from app.domain.enums.promoter_type import PromoterType
 from app.domain.enums.share_permission import SharePermission
 from app.domain.enums.user_role import UserRole
 from app.infrastructure.geocoding.location_geocoder import LocationGeocoder
@@ -81,6 +82,9 @@ def get_metadata():
             "currencies": [{"value": c.value, "label": c.value} for c in Currency],
             "statuses": [
                 {"value": s.value, "label": s.label_pt} for s in ProjectStatus
+            ],
+            "promoter_types": [
+                {"value": p.value, "label": p.label_pt, "label_en": p.label_en} for p in PromoterType
             ],
             "share_permissions": [
                 {"value": p.value, "label": p.value} for p in SharePermission
@@ -213,6 +217,7 @@ def create_project():
             matched_import_categories=data.get("matched_import_categories"),
             commodity_tags=data.get("commodity_tags"),
             hs_code=data.get("hs_code"),
+            promoter_type=data.get("promoter_type", "private_corporate"),
             **_client_meta(),
         )
     )
@@ -317,6 +322,7 @@ def update_project(project_id: UUID):
             matched_import_categories=data.get("matched_import_categories"),
             commodity_tags=data.get("commodity_tags"),
             hs_code=data.get("hs_code"),
+            promoter_type=data.get("promoter_type", "private_corporate"),
             **_client_meta(),
         )
     )

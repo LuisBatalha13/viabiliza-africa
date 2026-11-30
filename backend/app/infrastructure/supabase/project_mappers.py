@@ -85,6 +85,7 @@ def map_project_row(row: dict) -> Project:
         matched_import_categories=list(row.get("matched_import_categories") or []),
         commodity_tags=list(row.get("commodity_tags") or []),
         hs_code=row.get("hs_code"),
+        promoter_type=row.get("promoter_type") or "private_corporate",
     )
 
 

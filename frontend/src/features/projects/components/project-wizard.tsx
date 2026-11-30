@@ -50,90 +50,115 @@ import {
 } from "@/lib/utils/angola-validation";
 import { parseMoneyInput } from "@/lib/utils/format";
 
-const wizardSchema = z.object({
-  rep_full_name: z.string().min(2, "Mínimo 2 caracteres no nome do representante"),
-  rep_email: z.string().email("Email do representante inválido"),
-  rep_id_number: z
-    .string()
-    .min(14, "BI incompleto (deve ter 14 caracteres)")
-    .max(14, "BI inválido (máximo 14 caracteres)")
-    .refine((v) => isValidBiFormat(v), {
-      message: "Formato de BI inválido: 9 dígitos + 2 letras + 3 dígitos (ex: 006151112LA041)",
-    }),
-  rep_phone: z
-    .string()
-    .length(9, "Contacto deve ter 9 dígitos")
-    .refine((v) => isValidLocalPhone(v), {
-      message: "Contacto do representante inválido: 9 dígitos começando por 9",
-    }),
-  rep_role: z.string().optional(),
-  company_tax_id: z.string().optional(),
-  company_name: z.string().min(2, "Mínimo 2 caracteres no nome da empresa"),
-  company_province: z.string().min(1, "Seleccione a província da empresa"),
-  company_municipality: z.string().min(1, "Seleccione o município da empresa"),
-  company_address: z.string().optional(),
-  company_activity: z.string().optional(),
-  company_phone: z
-    .string()
-    .optional()
-    .refine((v) => !v || v.trim().length === 0 || isValidLocalPhone(normalizeLocalPhone(v)), {
-      message: "Telefone da empresa inválido: 9 dígitos começando por 9",
-    }),
-  company_email: z
-    .string()
-    .optional()
-    .refine((v) => !v || v.trim().length === 0 || z.string().email().safeParse(v.trim()).success, {
-      message: "Email da empresa inválido",
-    }),
-  company_website: z
-    .string()
-    .optional()
-    .refine(
-      (v) => {
-        if (!v || v.trim().length === 0) return true;
-        const normalized = /^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`;
-        return z.string().url().safeParse(normalized).success;
-      },
-      {
-        message: "URL de website inválida (ex: https://empresa.co.ao ou empresa.co.ao)",
-      },
-    ),
-  company_latitude: z.string().optional(),
-  company_longitude: z.string().optional(),
-  geocode_verified: z.boolean(),
-  geocode_source: z.string().optional(),
-  name: z.string().min(2, "Mínimo 2 caracteres no nome do projecto"),
-  description: z.string().optional(),
-  sector: z.string().min(1, "Seleccione um sector de actividade"),
-  country: z.string().min(1, "Seleccione um país"),
-  currency: z.string().min(1, "Seleccione uma moeda"),
-  investment_amount: z
-    .string()
-    .min(1, "Investimento total é obrigatório")
-    .refine(
-      (v) => {
-        const parsed = parseFloat(parseMoneyInput(v) || v);
-        return !isNaN(parsed) && parsed > 0;
-      },
-      {
-        message: "O montante de investimento deve ser superior a zero",
-      },
-    ),
-  project_horizon_years: z.number().min(1, "Mínimo 1 ano").max(50, "Máximo 50 anos"),
-  bank_code: z.string().optional(),
-  financing_type: z.string().optional(),
-  discount_rate: z.string().optional(),
-  loan_term_months: z.preprocess((value) => {
-    if (value === "" || value === null || value === undefined) return undefined;
-    if (typeof value === "number" && (!Number.isFinite(value) || value <= 0)) return undefined;
-    const parsed = typeof value === "number" ? value : Number(value);
-    if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
-    return parsed;
-  }, z.number().int().min(1).max(360).optional()),
-  bank_branch: z.string().optional(),
-  bank_rate_label: z.string().optional(),
-  bank_rate_source_url: z.string().optional(),
-});
+const wizardSchema = z
+  .object({
+    rep_full_name: z.string().min(2, "Mínimo 2 caracteres no nome do representante"),
+    rep_email: z.string().email("Email do representante inválido"),
+    rep_id_number: z.string().min(4, "Documento de identificação obrigatório (mín. 4 caracteres)").max(40, "Máximo 40 caracteres"),
+    rep_phone: z.string().min(7, "Contacto obrigatório (mín. 7 dígitos)").max(20, "Máximo 20 caracteres"),
+    rep_role: z.string().optional(),
+    company_tax_id: z.string().optional(),
+    company_name: z.string().min(2, "Mínimo 2 caracteres no nome da empresa"),
+    company_province: z.string().min(2, "Indique a província / estado da entidade"),
+    company_municipality: z.string().min(2, "Indique o município / cidade da entidade"),
+    company_address: z.string().optional(),
+    company_activity: z.string().optional(),
+    company_phone: z.string().optional(),
+    company_email: z
+      .string()
+      .optional()
+      .refine((v) => !v || v.trim().length === 0 || z.string().email().safeParse(v.trim()).success, {
+        message: "Email da empresa inválido",
+      }),
+    company_website: z
+      .string()
+      .optional()
+      .refine(
+        (v) => {
+          if (!v || v.trim().length === 0) return true;
+          const normalized = /^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`;
+          return z.string().url().safeParse(normalized).success;
+        },
+        {
+          message: "URL de website inválida (ex: https://empresa.co.ao ou empresa.com)",
+        },
+      ),
+    company_latitude: z.string().optional(),
+    company_longitude: z.string().optional(),
+    geocode_verified: z.boolean(),
+    geocode_source: z.string().optional(),
+    name: z.string().min(2, "Mínimo 2 caracteres no nome do projecto"),
+    description: z.string().optional(),
+    sector: z.string().min(1, "Seleccione um sector de actividade"),
+    country: z.string().min(1, "Seleccione um país"),
+    currency: z.string().min(1, "Seleccione uma moeda"),
+    promoter_type: z.string().optional(),
+    investment_amount: z
+      .string()
+      .min(1, "Investimento total é obrigatório")
+      .refine(
+        (v) => {
+          const parsed = parseFloat(parseMoneyInput(v) || v);
+          return !isNaN(parsed) && parsed > 0;
+        },
+        {
+          message: "O montante de investimento deve ser superior a zero",
+        },
+      ),
+    project_horizon_years: z.number().min(1, "Mínimo 1 ano").max(50, "Máximo 50 anos"),
+    bank_code: z.string().optional(),
+    financing_type: z.string().optional(),
+    discount_rate: z.string().optional(),
+    loan_term_months: z.preprocess((value) => {
+      if (value === "" || value === null || value === undefined) return undefined;
+      if (typeof value === "number" && (!Number.isFinite(value) || value <= 0)) return undefined;
+      const parsed = typeof value === "number" ? value : Number(value);
+      if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
+      return parsed;
+    }, z.number().int().min(1).max(360).optional()),
+    bank_branch: z.string().optional(),
+    bank_rate_label: z.string().optional(),
+    bank_rate_source_url: z.string().optional(),
+  })
+  .superRefine((val, ctx) => {
+    const isAo = (val.country || "AO").toUpperCase() === "AO";
+    if (isAo) {
+      if (val.rep_id_number.length !== 14 || !isValidBiFormat(val.rep_id_number)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["rep_id_number"],
+          message: "BI angolano inválido: 9 dígitos + 2 letras + 3 dígitos (ex: 006151112LA041)",
+        });
+      }
+      if (!isValidLocalPhone(normalizeLocalPhone(val.rep_phone))) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["rep_phone"],
+          message: "Contacto angolano inválido: 9 dígitos começando por 9",
+        });
+      }
+      if (
+        val.company_phone &&
+        val.company_phone.trim().length > 0 &&
+        !isValidLocalPhone(normalizeLocalPhone(val.company_phone))
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["company_phone"],
+          message: "Telefone da empresa inválido: 9 dígitos começando por 9",
+        });
+      }
+    } else {
+      const digits = val.rep_phone.replace(/\D/g, "");
+      if (digits.length < 7) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["rep_phone"],
+          message: "Indique um contacto internacional válido (ex: +27110001234)",
+        });
+      }
+    }
+  });
 
 type WizardValues = z.infer<typeof wizardSchema>;
 
@@ -281,6 +306,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       sector: project?.sector ?? prefill?.sector ?? "",
       country: project?.country ?? "AO",
       currency: project?.currency ?? "AOA",
+      promoter_type: project?.promoter_type ?? "private_corporate",
       investment_amount: project?.investment_amount ?? "",
       project_horizon_years: project?.project_horizon_years ?? 5,
       bank_code: project?.bank_code ?? "",
@@ -345,7 +371,8 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   }, [selectedBankCode, province]);
 
   useEffect(() => {
-    if (!province) {
+    const isAo = (w.country || "AO").toUpperCase() === "AO";
+    if (!province || !isAo) {
       setMunicipalities([]);
       return;
     }
@@ -355,7 +382,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       .then((res) => setMunicipalities(res.municipalities))
       .catch(() => setMunicipalities([]))
       .finally(() => setLoadingMunicipalities(false));
-  }, [province]);
+  }, [province, w.country]);
 
   const banks = metadata?.banks ?? [];
   const selectedBank = banks.find((b) => b.value === selectedBankCode) ?? null;
@@ -719,6 +746,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         sector: values.sector,
         country: values.country,
         currency: values.currency,
+        promoter_type: values.promoter_type || "private_corporate",
         investment_amount: parseMoneyInput(values.investment_amount) || values.investment_amount,
         project_horizon_years: values.project_horizon_years,
         discount_rate: optionalText(values.discount_rate),
@@ -840,11 +868,66 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           {step === 0 ? (
             <section className="space-y-6">
               <header className="space-y-1">
-                <h2 className="text-xl font-semibold text-zinc-900">Dados do representante</h2>
+                <h2 className="text-xl font-semibold text-zinc-900">Dados do representante & Jurisdição</h2>
                 <p className="text-sm text-zinc-500">
-                  Identificação do responsável legal perante investidores e instituições financeiras.
+                  Identificação do responsável legal perante investidores, Governos, Universidades e bancos africanos.
                 </p>
               </header>
+              <div className="grid gap-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 md:grid-cols-2">
+                <SearchableSelect
+                  label="País do Projecto *"
+                  value={w.country || "AO"}
+                  onChange={(value) => {
+                    const upper = value.toUpperCase();
+                    form.setValue("country", upper, { shouldValidate: true });
+                    const defaultCcyByCountry: Record<string, string> = {
+                      AO: "AOA",
+                      ZA: "ZAR",
+                      NG: "NGN",
+                      KE: "KES",
+                      GH: "GHS",
+                      MZ: "MZN",
+                      TZ: "TZS",
+                      SN: "XOF",
+                      CI: "XOF",
+                      CM: "XAF",
+                      GA: "XAF",
+                      EG: "EGP",
+                      MA: "MAD",
+                      ET: "ETB",
+                      BW: "BWP",
+                      NA: "NAD",
+                      RW: "RWF",
+                      UG: "UGX",
+                      ZM: "ZMW",
+                      CD: "CDF",
+                    };
+                    if (!project && defaultCcyByCountry[upper]) {
+                      form.setValue("currency", defaultCcyByCountry[upper], { shouldValidate: true });
+                    }
+                    if (upper !== "AO") {
+                      form.setValue("company_province", "", { shouldValidate: false });
+                      form.setValue("company_municipality", "", { shouldValidate: false });
+                    }
+                  }}
+                  options={toSelectOptions(metadata.countries)}
+                  error={form.formState.errors.country?.message}
+                />
+                <SearchableSelect
+                  label="Perfil Institucional do Promotor"
+                  value={w.promoter_type || "private_corporate"}
+                  onChange={(value) => form.setValue("promoter_type", value, { shouldValidate: true })}
+                  options={(
+                    metadata.promoter_types ?? [
+                      { value: "private_corporate", label: "Empresa Privada / Sociedade Comercial" },
+                      { value: "government_public", label: "Governo / Ministério / Município" },
+                      { value: "ppp_concession", label: "Parceria Público-Privada (PPP) / SPV" },
+                      { value: "university_academic", label: "Universidade / Ensino Superior" },
+                      { value: "ngo_dfi", label: "ONG / Cooperativa / Agência DFI" },
+                    ]
+                  ).map((p) => ({ value: p.value, label: p.label }))}
+                />
+              </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <Input
                   label="Nome completo *"
@@ -855,59 +938,84 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 <Input
                   label="Email *"
                   type="email"
-                  placeholder="representante@empresa.co.ao"
+                  placeholder="representante@entidade.africa"
                   {...form.register("rep_email")}
                   error={form.formState.errors.rep_email?.message}
                 />
-                <div>
+                {(w.country || "AO").toUpperCase() === "AO" ? (
+                  <div>
+                    <Input
+                      label="Número do BI *"
+                      placeholder="Ex: 006151112LA041"
+                      maxLength={14}
+                      value={w.rep_id_number || ""}
+                      onChange={(e) => {
+                        form.setValue("rep_id_number", formatBiInput(e.target.value), {
+                          shouldValidate: true,
+                        });
+                        setBiVerified(false);
+                      }}
+                      error={form.formState.errors.rep_id_number?.message}
+                    />
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        loading={validatingBi}
+                        onClick={() => void handleValidateBi()}
+                      >
+                        Validar BI (Angola API)
+                      </Button>
+                      {biVerified ? (
+                        <Badge className="gap-1 bg-emerald-100 text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          BI confirmado
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      Formato: 9 dígitos + 2 letras + 3 dígitos
+                    </p>
+                  </div>
+                ) : (
                   <Input
-                    label="Número do BI *"
-                    placeholder="Ex: 006151112LA041"
-                    maxLength={14}
+                    label="Documento de Identificação / Passaporte *"
+                    placeholder="Ex: SA ID, Nigerian NIN ou Passaporte"
+                    maxLength={40}
                     value={w.rep_id_number || ""}
-                    onChange={(e) => {
-                      form.setValue("rep_id_number", formatBiInput(e.target.value), {
-                        shouldValidate: true,
-                      });
-                      setBiVerified(false);
-                    }}
+                    onChange={(e) =>
+                      form.setValue("rep_id_number", e.target.value, { shouldValidate: true })
+                    }
                     error={form.formState.errors.rep_id_number?.message}
                   />
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      loading={validatingBi}
-                      onClick={() => void handleValidateBi()}
-                    >
-                      Validar BI (Angola API)
-                    </Button>
-                    {biVerified ? (
-                      <Badge className="gap-1 bg-emerald-100 text-emerald-800">
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        BI confirmado
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Formato: 9 dígitos + 2 letras + 3 dígitos
-                  </p>
-                </div>
-                <PhoneInput
-                  label="Contacto telefónico *"
-                  value={w.rep_phone || ""}
-                  onValueChange={(raw) => {
-                    form.setValue("rep_phone", raw, { shouldValidate: true });
-                    setPhoneOperator(null);
-                  }}
-                  error={form.formState.errors.rep_phone?.message}
-                  hint={
-                    phoneOperator
-                      ? `Operadora: ${phoneOperator} · 9 dígitos começando por 9`
-                      : "9 dígitos numéricos começando por 9"
-                  }
-                />
+                )}
+                {(w.country || "AO").toUpperCase() === "AO" ? (
+                  <PhoneInput
+                    label="Contacto telefónico *"
+                    value={w.rep_phone || ""}
+                    onValueChange={(raw) => {
+                      form.setValue("rep_phone", raw, { shouldValidate: true });
+                      setPhoneOperator(null);
+                    }}
+                    error={form.formState.errors.rep_phone?.message}
+                    hint={
+                      phoneOperator
+                        ? `Operadora: ${phoneOperator} · 9 dígitos começando por 9`
+                        : "9 dígitos numéricos começando por 9"
+                    }
+                  />
+                ) : (
+                  <Input
+                    label="Contacto Telefónico Internacional *"
+                    placeholder="Ex: +27 11 000 1234 / +234 800 000 0000"
+                    value={w.rep_phone || ""}
+                    onChange={(e) =>
+                      form.setValue("rep_phone", e.target.value, { shouldValidate: true })
+                    }
+                    error={form.formState.errors.rep_phone?.message}
+                  />
+                )}
                 <div className="md:col-span-2">
                   <Input
                     label="Cargo / função"
@@ -1234,41 +1342,66 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     {w.company_activity}
                   </div>
                 ) : null}
-                <SearchableSelect
-                  label="Província *"
-                  placeholder="Seleccionar província..."
-                  searchPlaceholder="Pesquisar província..."
-                  value={w.company_province || ""}
-                  onChange={(value) => {
-                    form.setValue("company_province", value, { shouldValidate: true });
-                    form.setValue("company_municipality", "");
-                    form.setValue("bank_branch", "");
-                    form.setValue("geocode_verified", false);
-                    setGeoInfo(null);
-                  }}
-                  options={provinceOptions}
-                  error={form.formState.errors.company_province?.message}
-                />
-                <SearchableSelect
-                  label="Município *"
-                  placeholder={
-                    loadingMunicipalities
-                      ? "A carregar municípios..."
-                      : province
-                        ? "Seleccionar município..."
-                        : "Seleccione primeiro a província"
-                  }
-                  searchPlaceholder="Pesquisar município..."
-                  value={w.company_municipality || ""}
-                  onChange={(value) => {
-                    form.setValue("company_municipality", value, { shouldValidate: true });
-                    form.setValue("geocode_verified", false);
-                    setGeoInfo(null);
-                  }}
-                  options={municipalityOptions}
-                  disabled={!province || loadingMunicipalities}
-                  error={form.formState.errors.company_municipality?.message}
-                />
+                {(w.country || "AO").toUpperCase() === "AO" ? (
+                  <>
+                    <SearchableSelect
+                      label="Província *"
+                      placeholder="Seleccionar província..."
+                      searchPlaceholder="Pesquisar província..."
+                      value={w.company_province || ""}
+                      onChange={(value) => {
+                        form.setValue("company_province", value, { shouldValidate: true });
+                        form.setValue("company_municipality", "");
+                        form.setValue("bank_branch", "");
+                        form.setValue("geocode_verified", false);
+                        setGeoInfo(null);
+                      }}
+                      options={provinceOptions}
+                      error={form.formState.errors.company_province?.message}
+                    />
+                    <SearchableSelect
+                      label="Município *"
+                      placeholder={
+                        loadingMunicipalities
+                          ? "A carregar municípios..."
+                          : province
+                            ? "Seleccionar município..."
+                            : "Seleccione primeiro a província"
+                      }
+                      searchPlaceholder="Pesquisar município..."
+                      value={w.company_municipality || ""}
+                      onChange={(value) => {
+                        form.setValue("company_municipality", value, { shouldValidate: true });
+                        form.setValue("geocode_verified", false);
+                        setGeoInfo(null);
+                      }}
+                      options={municipalityOptions}
+                      disabled={!province || loadingMunicipalities}
+                      error={form.formState.errors.company_municipality?.message}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      label="Província / Estado *"
+                      placeholder="Ex: Gauteng, Lagos, Nairobi, Maputo..."
+                      value={w.company_province || ""}
+                      onChange={(e) =>
+                        form.setValue("company_province", e.target.value, { shouldValidate: true })
+                      }
+                      error={form.formState.errors.company_province?.message}
+                    />
+                    <Input
+                      label="Cidade / Município *"
+                      placeholder="Ex: Johannesburg, Victoria Island, Nairobi..."
+                      value={w.company_municipality || ""}
+                      onChange={(e) =>
+                        form.setValue("company_municipality", e.target.value, { shouldValidate: true })
+                      }
+                      error={form.formState.errors.company_municipality?.message}
+                    />
+                  </>
+                )}
                 <div className="md:col-span-2">
                   <Textarea
                     label="Morada / endereço"
@@ -1298,15 +1431,27 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 {geoInfo ? (
                   <p className="md:col-span-2 text-xs text-emerald-700">{geoInfo}</p>
                 ) : null}
-                <PhoneInput
-                  label="Telefone da empresa"
-                  value={w.company_phone || ""}
-                  onValueChange={(raw) =>
-                    form.setValue("company_phone", raw, { shouldValidate: true })
-                  }
-                  error={form.formState.errors.company_phone?.message}
-                  hint="Opcional · 9 dígitos começando por 9"
-                />
+                {(w.country || "AO").toUpperCase() === "AO" ? (
+                  <PhoneInput
+                    label="Telefone da empresa"
+                    value={w.company_phone || ""}
+                    onValueChange={(raw) =>
+                      form.setValue("company_phone", raw, { shouldValidate: true })
+                    }
+                    error={form.formState.errors.company_phone?.message}
+                    hint="Opcional · 9 dígitos começando por 9"
+                  />
+                ) : (
+                  <Input
+                    label="Telefone da entidade (Opcional)"
+                    placeholder="Ex: +27 11 000 0000 / +234 1 000 0000"
+                    value={w.company_phone || ""}
+                    onChange={(e) =>
+                      form.setValue("company_phone", e.target.value, { shouldValidate: true })
+                    }
+                    error={form.formState.errors.company_phone?.message}
+                  />
+                )}
                 <Input
                   label="Email da empresa"
                   type="email"

@@ -1,4 +1,4 @@
-"""Motor Pedagógico SSoT para o Relatório Académico & Universitário (PDF, DOCX e Slides PPTX)."""
+"""Motor Pedagógico SSoT Bilingue (PT/EN) & Pan-Africano para o Relatório Académico & Universitário."""
 
 from __future__ import annotations
 
@@ -7,6 +7,60 @@ from typing import Any
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metrics
 from app.domain.catalog.economic_context import compute_economic_impact_metrics
+
+# Parâmetros indicativos CAPM & Soberanos por mercado universitário africano (uso didáctico)
+_COUNTRY_CAPM_DEFAULTS: dict[str, dict[str, Any]] = {
+    "AO": {
+        "country_name_pt": "Angola",
+        "country_name_en": "Angola",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 6.80,
+        "beta_unlevered": 0.95,
+        "inflation_ref_pct": 18.0,
+        "reg_ref": ("Banco Nacional de Angola (BNA) & PGC", "BNA Notice 10/2020 · Angolan PGC Decree 82/01 · PRODESI", "Condições prudenciais (DSCR >= 1.20x), Balanço PGC e substituição de importações."),
+    },
+    "ZA": {
+        "country_name_pt": "África do Sul",
+        "country_name_en": "South Africa",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 3.10,
+        "beta_unlevered": 1.00,
+        "inflation_ref_pct": 4.8,
+        "reg_ref": ("King IV & SARB / JSE Framework", "IFRS (IAS 16/36/41) · King IV Governance · SARB Prudential", "Corporate governance, IFRS financial reporting & JSE project finance standards."),
+    },
+    "NG": {
+        "country_name_pt": "Nigéria",
+        "country_name_en": "Nigeria",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 6.50,
+        "beta_unlevered": 1.05,
+        "inflation_ref_pct": 24.0,
+        "reg_ref": ("CBN, CAMA 2020 & NGX Framework", "IFRS · Companies and Allied Matters Act (CAMA) · CBN / AfDB", "Corporate valuation under high inflation (Fisher parity), CBN debt coverage & infrastructure PPP."),
+    },
+    "KE": {
+        "country_name_pt": "Quénia",
+        "country_name_en": "Kenya",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 4.90,
+        "beta_unlevered": 1.00,
+        "inflation_ref_pct": 6.2,
+        "reg_ref": ("CBK, CMA & Nairobi Securities Exchange", "IFRS · Kenya PPP Act 2021 · CBK Prudential Guidelines", "East African commercial feasibility, PPP procurement & IFC ESG standards."),
+    },
+    "GH": {
+        "country_name_pt": "Gana",
+        "country_name_en": "Ghana",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 6.20,
+        "beta_unlevered": 1.00,
+        "inflation_ref_pct": 16.0,
+        "reg_ref": ("Bank of Ghana & Ghana Investment Promotion", "IFRS · Bank of Ghana Act · ECOWAS Investment Rules", "West African enterprise appraisal, FX risk sensitivity & debt sustainability."),
+    },
+}
 
 
 def _num(val: Any, default: float = 0.0) -> float:
@@ -18,22 +72,21 @@ def _num(val: Any, default: float = 0.0) -> float:
         return default
 
 
-def _fmt_num(val: float, dec: int = 2) -> str:
-    return f"{val:,.{dec}f}"
-
-
 def build_academic_pedagogical_pack(
     data: ReportDataBundle,
     *,
     include_teacher_guide: bool = True,
 ) -> dict[str, Any]:
-    """Constrói memória de cálculo passo-a-passo, glossário, caso de estudo e gabarito."""
+    """Constrói memória de cálculo passo-a-passo (PT/EN), CAPM/Fisher, glossário, caso e gabarito."""
     p = data.project
     cf = data.cash_flows or {}
     s = data.indicators_summary or {}
     assump = data.assumptions or {}
     fx = float(data.exchange_rate or 1.0)
     ccy = data.report_currency or p.currency or "AOA"
+    lang = (getattr(data, "report_language", "pt") or "pt").lower().strip()
+    is_en = lang == "en"
+    country_code = (getattr(p, "country", "AO") or "AO").upper().strip()
     horizon = max(1, int(p.horizon_years or 5))
 
     def _m(base_val: Any) -> str:
@@ -51,21 +104,68 @@ def build_academic_pedagogical_pack(
 
     capex = _num(cf.get("capex_initial"), _num(data.capex_total, _num(p.investment_amount)))
     nfm0 = _num(cf.get("nfm_initial") if cf.get("nfm_initial") is not None else s.get("nfm_initial"), 0.0)
-    i0 = _num(cf.get("global_investment_i0") if cf.get("global_investment_i0") is not None else s.get("initial_investment"), capex + nfm0)
+    i0 = _num(
+        cf.get("global_investment_i0") if cf.get("global_investment_i0") is not None else s.get("initial_investment"),
+        capex + nfm0,
+    )
     wacc_pct = _num(s.get("discount_rate") or p.discount_rate or assump.get("discount_rate"), 12.0)
     wacc = max(0.001, wacc_pct / 100.0)
     vpl = _num(s.get("vpl"), 0.0)
     tir = s.get("tir")
     tir_str = f"{float(tir):.2f}%" if tir is not None else "N/A"
     dscr_min = s.get("dscr_min")
-    dscr_str = f"{float(dscr_min):.2f}x" if dscr_min is not None else "N/A (0% dívida)"
+    dscr_str = (
+        f"{float(dscr_min):.2f}x"
+        if dscr_min is not None
+        else ("N/A (0% debt)" if is_en else "N/A (0% dívida)")
+    )
     payback = (
         s.get("payback_discounted_years")
         if s.get("payback_discounted_years") is not None
         else (s.get("payback_discounted") or s.get("payback_years"))
     )
-    pb_str = f"{float(payback):.1f} anos" if payback is not None else f"> {horizon} anos"
+    unit_yrs = "years" if is_en else "anos"
+    pb_str = f"{float(payback):.1f} {unit_yrs}" if payback is not None else f"> {horizon} {unit_yrs}"
     il_val = _num(s.get("pi") or s.get("profitability_index"), (vpl + i0) / i0 if i0 > 0 else 0.0)
+
+    # Derivação didáctica CAPM (Damodaran Sovereign CRP) & Equação de Fisher
+    capm_ref = _COUNTRY_CAPM_DEFAULTS.get(
+        country_code,
+        {
+            "country_name_pt": country_code,
+            "country_name_en": country_code,
+            "rf_pct": 4.25,
+            "erp_pct": 5.00,
+            "crp_pct": 5.20,
+            "beta_unlevered": 1.00,
+            "inflation_ref_pct": 10.0,
+            "reg_ref": ("African DFI & IFRS Standards", "IFRS · AfDB Appraisal Guidelines · Regional Central Bank", "Cross-border corporate valuation, sovereign CRP & IFRS compliance."),
+        },
+    )
+    debt_ratio_pct = max(0.0, min(100.0, _num(s.get("debt_ratio") or assump.get("debt_ratio"), 40.0)))
+    tax_rate_pct = max(0.0, min(60.0, _num(assump.get("tax_rate"), 25.0)))
+    inflation_pct = max(0.0, _num(assump.get("inflation_rate"), capm_ref["inflation_ref_pct"]))
+    kd_pre = max(0.0, _num(assump.get("interest_rate"), 15.0))
+    kd_after_tax = kd_pre * (1.0 - tax_rate_pct / 100.0)
+    d_over_e = (debt_ratio_pct / max(1.0, 100.0 - debt_ratio_pct)) if debt_ratio_pct < 100.0 else 4.0
+    beta_levered = capm_ref["beta_unlevered"] * (1.0 + (1.0 - tax_rate_pct / 100.0) * d_over_e)
+    ke_usd_pct = capm_ref["rf_pct"] + beta_levered * capm_ref["erp_pct"] + capm_ref["crp_pct"]
+    wacc_real_pct = (((1.0 + wacc) / (1.0 + inflation_pct / 100.0)) - 1.0) * 100.0
+
+    capm_breakdown = {
+        "country_code": country_code,
+        "country_label": capm_ref["country_name_en"] if is_en else capm_ref["country_name_pt"],
+        "rf_pct": round(capm_ref["rf_pct"], 2),
+        "erp_pct": round(capm_ref["erp_pct"], 2),
+        "crp_pct": round(capm_ref["crp_pct"], 2),
+        "beta_unlevered": round(capm_ref["beta_unlevered"], 2),
+        "beta_levered": round(beta_levered, 2),
+        "ke_usd_pct": round(ke_usd_pct, 2),
+        "kd_after_tax_pct": round(kd_after_tax, 2),
+        "wacc_nominal_pct": round(wacc_pct, 2),
+        "inflation_pct": round(inflation_pct, 2),
+        "wacc_real_pct": round(wacc_real_pct, 2),
+    }
 
     years = cf.get("years") or list(range(horizon + 1))
     fcff_arr = cf.get("free_cash_flow") or cf.get("fcff") or cf.get("fcf") or []
@@ -73,9 +173,7 @@ def build_academic_pedagogical_pack(
     rev_arr = cf.get("revenue") or []
     cfads_arr = cf.get("cfads") or []
     ds_arr = cf.get("debt_service") or []
-    dscr_arr = cf.get("dscr_annual") or []
 
-    # Tabela didáctica de actualização passo-a-passo do VAL / Payback Descontado
     discounting_schedule: list[dict[str, Any]] = []
     cum_pv = -i0
     discounting_schedule.append(
@@ -85,7 +183,7 @@ def build_academic_pedagogical_pack(
             "discount_factor": 1.0,
             "pv": -i0,
             "cum_pv": cum_pv,
-            "formula_note": "Investimento Inicial (-I0)",
+            "formula_note": "Initial Outlay (-I0)" if is_en else "Investimento Inicial (-I0)",
         }
     )
     for idx, y in enumerate(years):
@@ -132,97 +230,173 @@ def build_academic_pedagogical_pack(
         exchange_rate=fx,
     )
 
-    formulas_walkthrough = [
-        {
-            "topic": "1. Investimento Global (I0)",
-            "formula": "I0 = CAPEX + NFM0",
-            "variables": "CAPEX = Imobilizado inicial; NFM0 = Necessidade de Fundo de Maneio inicial (ciclo de caixa).",
-            "substitution": f"I0 = {_m(capex)} + {_m(nfm0)} = {_m(i0)}",
-            "pedagogical_note": "Erro comum em aula: esquecer o Fundo de Maneio (NFM0) na saída inicial do Ano 0 e subestimar o financiamento necessário.",
-        },
-        {
-            "topic": "2. Valor Actual Líquido (VAL / VPL)",
-            "formula": "VAL = -I0 + Σ [ FCFF_t / (1 + WACC)^t ]",
-            "variables": f"FCFF_t = Fluxo de Caixa Livre da Empresa no ano t; WACC = {wacc_pct:.2f}% (custo médio ponderado do capital).",
-            "substitution": f"VAL = -{_mc(i0)} + Σ(VA_t) = {_m(vpl)} (Verificação passo-a-passo: {_m(recomputed_vpl)})",
-            "pedagogical_note": "Se VAL > 0, o projecto cria riqueza económica acima da taxa de oportunidade exigida pelos financiadores e accionistas.",
-        },
-        {
-            "topic": "3. Taxa Interna de Retorno (TIR) & Índice de Lucratividade (IL)",
-            "formula": "0 = -I0 + Σ [ FCFF_t / (1 + TIR)^t ]  |  IL = (VAL + I0) / I0",
-            "variables": "TIR = Taxa de desconto que anula o VAL; IL = Riqueza actualizada gerada por unidade investida.",
-            "substitution": f"TIR apurada = {tir_str} (vs WACC {wacc_pct:.2f}%)  |  IL = ({_mc(vpl)} + {_mc(i0)}) / {_mc(i0)} = {il_val:.2f}x",
-            "pedagogical_note": "A TIR deve sempre ser comparada ao WACC: TIR > WACC confirma criação líquida de valor.",
-        },
-        {
-            "topic": "4. Fluxo Operacional & Cobertura Bancária (DSCR)",
-            "formula": "DSCR_t = CFADS_t / Serviço_Dívida_t = CFADS_t / (Amortização_t + Juros_t)",
-            "variables": "CFADS = EBITDA - Imposto - ΔNFM (fluxo disponível antes do serviço da dívida).",
-            "substitution": (
-                f"Ano 1: {_mc(cfads_y1)} / {_mc(ds_y1)} = {(cfads_y1 / ds_y1):.2f}x | Mínimo horizonte: {dscr_str}"
-                if ds_y1 > 0
-                else f"Ano 1 CFADS = {_mc(cfads_y1)} | Sem dívida bancária contratada (0% alavancagem)."
-            ),
-            "pedagogical_note": "Um projecto pode ter VAL > 0 no longo prazo mas DSCR < 1.20x nos primeiros anos, causando incumprimento bancário sem período de carência.",
-        },
-        {
-            "topic": "5. Valor Acrescentado Bruto (VAB) & Substituição de Importações",
-            "formula": "VAB = Massa Salarial (c/ INSS) + Impostos/Contribuições + EBITDA  |  Poupança Líquida FX = Substituição Bruta - Insumos Importados",
-            "variables": "Mede a riqueza macroeconómica retida em Angola e a poupança líquida de divisas (PRODESI).",
-            "substitution": f"VAB ({horizon}A) = {_m(eco['vab_total'])} ({eco['vab_over_rev_pct']:.1f}% receita) | Poupança FX = {_m(eco['net_fx_savings'])}",
-            "pedagogical_note": "Diferença crítica: a contabilidade privada olha ao Lucro Líquido; a economia do desenvolvimento e DFIs olham ao VAB e à geração líquida de divisas.",
-        },
-    ]
+    if is_en:
+        formulas_walkthrough = [
+            {
+                "topic": "1. Global Investment (I0)",
+                "formula": "I0 = CAPEX + NFM0",
+                "variables": "CAPEX = Fixed assets outlay; NFM0 = Initial Net Working Capital requirement (cash cycle).",
+                "substitution": f"I0 = {_m(capex)} + {_m(nfm0)} = {_m(i0)}",
+                "pedagogical_note": "Common classroom trap: omitting initial working capital (NFM0) at t=0 understates the true funding requirement.",
+            },
+            {
+                "topic": "2. Net Present Value (NPV / VAL)",
+                "formula": "NPV = -I0 + Σ [ FCFF_t / (1 + WACC)^t ]",
+                "variables": f"FCFF_t = Unlevered Free Cash Flow to the Firm in year t; WACC = {wacc_pct:.2f}%.",
+                "substitution": f"NPV = -{_mc(i0)} + Σ(PV_t) = {_m(vpl)} (Step-by-step audit: {_m(recomputed_vpl)})",
+                "pedagogical_note": "When NPV > 0, the project creates economic value above the risk-adjusted opportunity cost of capital.",
+            },
+            {
+                "topic": "3. IRR & Profitability Index (PI)",
+                "formula": "0 = -I0 + Σ [ FCFF_t / (1 + IRR)^t ]  |  PI = (NPV + I0) / I0",
+                "variables": "IRR = Discount rate equating NPV to 0; PI = Present Value generated per unit invested.",
+                "substitution": f"IRR = {tir_str} (vs WACC {wacc_pct:.2f}%)  |  PI = ({_mc(vpl)} + {_mc(i0)}) / {_mc(i0)} = {il_val:.2f}x",
+                "pedagogical_note": "Always benchmark IRR against WACC: IRR > WACC confirms positive economic spread.",
+            },
+            {
+                "topic": "4. CAPM Cost of Equity & Fisher Real Rate",
+                "formula": "Ke = Rf + βL×ERP + CRP  |  r_real = [(1 + WACC) / (1 + π)] - 1",
+                "variables": f"Market {capm_breakdown['country_label']}: Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%, π={inflation_pct:.1f}%.",
+                "substitution": f"Ke(USD) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | Real WACC (Fisher) = {wacc_real_pct:.2f}%",
+                "pedagogical_note": "Vital across African capital markets (South Africa, Nigeria, Angola): never mix nominal cash flows with a real discount rate.",
+            },
+            {
+                "topic": "5. Debt Coverage Ratio (DSCR)",
+                "formula": "DSCR_t = CFADS_t / Debt_Service_t = CFADS_t / (Principal_t + Interest_t)",
+                "variables": "CFADS = EBITDA - Cash Taxes - ΔNWC (Cash Flow Available for Debt Service).",
+                "substitution": (
+                    f"Year 1: {_mc(cfads_y1)} / {_mc(ds_y1)} = {(cfads_y1 / ds_y1):.2f}x | Horizon Min: {dscr_str}"
+                    if ds_y1 > 0
+                    else f"Year 1 CFADS = {_mc(cfads_y1)} | Unlevered (0% debt financing)."
+                ),
+                "pedagogical_note": "A venture can show NPV > 0 over 10 years yet breach DSCR < 1.25x in Year 1 unless a grace period or longer tenor is structured.",
+            },
+            {
+                "topic": "6. Gross Value Added (GVA / VAB) & FX Savings",
+                "formula": "GVA = Payroll + Taxes + EBITDA  |  Net FX Savings = Gross Import Subst. - Imported Inputs",
+                "variables": "Quantifies national income retained in the host country and net balance-of-payments relief.",
+                "substitution": f"GVA ({horizon}Y) = {_m(eco['vab_total'])} ({eco['vab_over_rev_pct']:.1f}% rev.) | Net FX = {_m(eco['net_fx_savings'])}",
+                "pedagogical_note": "Private sponsors look at Net Income/IRR; DFIs (IFC, AfDB, BDA) and Ministries also require GVA, jobs and net FX generation.",
+            },
+        ]
+        didactic_callouts = [
+            {
+                "title": "Key Concept 1: Accounting Profit ≠ Free Cash Flow (FCFF)",
+                "body": "Under IFRS/PGC, depreciation lowers Accounting Net Income without consuming cash. Valuation starts from EBITDA, deducts cash taxes and increases in Net Working Capital (ΔNWC) to arrive at CFADS and FCFF.",
+            },
+            {
+                "title": "Key Concept 2: Why Debt Service is Excluded from FCFF",
+                "body": "FCFF measures the unlevered operating asset merit. Capital structure cost (debt + equity) is already priced inside the WACC denominator; interest and principal appear in FCFE and DSCR.",
+            },
+            {
+                "title": "Key Concept 3: Sovereign Risk (CRP) & Nominal-Real Consistency",
+                "body": "Across African emerging markets, analysts decompose Ke via Damodaran's Country Risk Premium (CRP) and reconcile nominal local-currency inflation via the Fisher equation before discounting.",
+            },
+            {
+                "title": "Key Concept 4: Deterministic Sensitivity vs. Monte Carlo",
+                "body": "Tornado sensitivity shifts one driver at a time (ceteris paribus), whereas Monte Carlo varies revenue, OPEX and discount rates jointly across thousands of trials to quantify P(NPV > 0).",
+            },
+        ]
+        glossary = [
+            ("CAPEX", "Capital Expenditure", "Long-term investment in property, plant, equipment and intangibles."),
+            ("OPEX", "Operational Expenditure", "Recurring costs to run operations (staff, raw materials, energy, maintenance)."),
+            ("NWC / NFM0", "Net Working Capital", "Capital tied up in inventory and receivables net of trade payables."),
+            ("EBITDA", "Earnings Before Interest, Taxes, Depr. & Amort.", "Core operating cash proxy prior to tax, financing and depreciation."),
+            ("CFADS", "Cash Flow Available for Debt Service", "Cash available in each period to pay debt principal and interest."),
+            ("FCFF / FCFE", "Free Cash Flow to Firm / Equity", "Cash flow belonging to all capital providers (FCFF) vs shareholders only (FCFE)."),
+            ("WACC / CAPM", "Weighted Average Cost of Capital", "Blended return hurdle combining cost of equity (Rf + β·ERP + CRP) and after-tax debt."),
+            ("NPV / VAL", "Net Present Value", "Sum of discounted future FCFF minus initial investment I0."),
+            ("IRR / TIR", "Internal Rate of Return", "Discount rate at which project NPV equals zero."),
+            ("DSCR", "Debt Service Coverage Ratio", "CFADS / Debt Service; typical DFI benchmark > 1.25x (BNA min >= 1.20x)."),
+            ("GVA / VAB", "Gross Value Added", "Economic wealth created locally (Wages + Taxes + Operating Surplus)."),
+            ("ENPV / EIRR", "Economic NPV / IRR (CBA)", "Social cost-benefit return adjusting for shadow prices and public externalities."),
+            ("MOIC", "Multiple on Invested Capital", "Total equity cash/exit value realized divided by initial equity invested."),
+            ("ESG (IFC PS1–PS8)", "Environmental, Social & Governance", "International Finance Corporation sustainability standards for bankable finance."),
+        ]
+    else:
+        formulas_walkthrough = [
+            {
+                "topic": "1. Investimento Global (I0)",
+                "formula": "I0 = CAPEX + NFM0",
+                "variables": "CAPEX = Imobilizado inicial; NFM0 = Necessidade de Fundo de Maneio inicial (ciclo de caixa).",
+                "substitution": f"I0 = {_m(capex)} + {_m(nfm0)} = {_m(i0)}",
+                "pedagogical_note": "Erro comum em aula: esquecer o Fundo de Maneio (NFM0) na saída inicial do Ano 0 e subestimar o financiamento necessário.",
+            },
+            {
+                "topic": "2. Valor Actual Líquido (VAL / VPL)",
+                "formula": "VAL = -I0 + Σ [ FCFF_t / (1 + WACC)^t ]",
+                "variables": f"FCFF_t = Fluxo de Caixa Livre da Empresa no ano t; WACC = {wacc_pct:.2f}% (custo médio ponderado do capital).",
+                "substitution": f"VAL = -{_mc(i0)} + Σ(VA_t) = {_m(vpl)} (Conferência algébrica: {_m(recomputed_vpl)})",
+                "pedagogical_note": "Se VAL > 0, o projecto cria riqueza económica acima da taxa de oportunidade exigida pelos financiadores e accionistas.",
+            },
+            {
+                "topic": "3. Taxa Interna de Retorno (TIR) & Índice de Lucratividade (IL)",
+                "formula": "0 = -I0 + Σ [ FCFF_t / (1 + TIR)^t ]  |  IL = (VAL + I0) / I0",
+                "variables": "TIR = Taxa de desconto que anula o VAL; IL = Riqueza actualizada gerada por unidade investida.",
+                "substitution": f"TIR apurada = {tir_str} (vs WACC {wacc_pct:.2f}%)  |  IL = ({_mc(vpl)} + {_mc(i0)}) / {_mc(i0)} = {il_val:.2f}x",
+                "pedagogical_note": "A TIR deve sempre ser comparada ao WACC: TIR > WACC confirma criação líquida de valor.",
+            },
+            {
+                "topic": "4. CAPM Soberano (Ke) & Taxa Real de Fisher",
+                "formula": "Ke = Rf + βL×ERP + CRP  |  r_real = [(1 + WACC) / (1 + π)] - 1",
+                "variables": f"Mercado {capm_breakdown['country_label']}: Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%, π={inflation_pct:.1f}%.",
+                "substitution": f"Ke(USD) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | WACC Real (Fisher) = {wacc_real_pct:.2f}%",
+                "pedagogical_note": "Regra de ouro em África (Angola, Nigéria, África do Sul): manter coerência estrita entre fluxos nominais vs reais e incorporar o Risco País (CRP).",
+            },
+            {
+                "topic": "5. Fluxo Operacional & Cobertura Bancária (DSCR)",
+                "formula": "DSCR_t = CFADS_t / Serviço_Dívida_t = CFADS_t / (Amortização_t + Juros_t)",
+                "variables": "CFADS = EBITDA - Imposto - ΔNFM (fluxo disponível antes do serviço da dívida).",
+                "substitution": (
+                    f"Ano 1: {_mc(cfads_y1)} / {_mc(ds_y1)} = {(cfads_y1 / ds_y1):.2f}x | Mínimo horizonte: {dscr_str}"
+                    if ds_y1 > 0
+                    else f"Ano 1 CFADS = {_mc(cfads_y1)} | Sem dívida bancária contratada (0% alavancagem)."
+                ),
+                "pedagogical_note": "Um projecto pode ter VAL > 0 no longo prazo mas DSCR < 1.20x nos primeiros anos, causando incumprimento bancário sem carência.",
+            },
+            {
+                "topic": "6. Valor Acrescentado Bruto (VAB) & Substituição de Importações",
+                "formula": "VAB = Massa Salarial (c/ INSS) + Impostos + EBITDA  |  Poupança Líq. FX = Substituição - Insumos Importados",
+                "variables": "Mede a riqueza macroeconómica retida no país e a poupança líquida de divisas.",
+                "substitution": f"VAB ({horizon}A) = {_m(eco['vab_total'])} ({eco['vab_over_rev_pct']:.1f}% receita) | Poupança FX = {_m(eco['net_fx_savings'])}",
+                "pedagogical_note": "Diferença crítica: a contabilidade privada olha ao Lucro Líquido; os governos e DFIs (AfDB, IFC, BDA) olham ao VAB e às divisas.",
+            },
+        ]
+        didactic_callouts = [
+            {
+                "title": "Conceito-Chave 1: Lucro Contabilístico ≠ Fluxo de Caixa Livre (FCFF)",
+                "body": "Na DRE (PGC/IFRS), as amortizações reduzem o Lucro Líquido sem representar saída real de dinheiro. Por isso, partimos do EBITDA, deduzimos Imposto efectivo e variação do Fundo de Maneio (ΔNFM) para apurar o CFADS e o FCFF.",
+            },
+            {
+                "title": "Conceito-Chave 2: Porque o Financiamento Não Entra no FCFF",
+                "body": "Nos fluxos FCFF (Unlevered), avaliamos o mérito económico intrínseco dos activos — o custo da dívida e do capital próprio já está reflectido no WACC. Juros e amortizações aparecem apenas no FCFE e no rácio DSCR.",
+            },
+            {
+                "title": "Conceito-Chave 3: Prémio de Risco País (CRP) & Consistência de Fisher",
+                "body": "Em economias africanas com inflação elevada, a taxa de desconto nominal deve ser consistente com fluxos nominais. O modelo de Damodaran soma o Risco Soberano (CRP) ao CAPM para reflectir o custo real do capital.",
+            },
+            {
+                "title": "Conceito-Chave 4: Risco Determinístico vs. Simulação Estocástica (Monte Carlo)",
+                "body": "A sensibilidade Tornado testa uma variável de cada vez (ceteris paribus), enquanto o Monte Carlo varia receita, OPEX e taxa simultaneamente em milhares de iterações para estimar P(VAL > 0).",
+            },
+        ]
+        glossary = [
+            ("CAPEX", "Capital Expenditure", "Investimento em activos fixos de longo prazo (terrenos, obras, máquinas, licenças)."),
+            ("OPEX", "Operational Expenditure", "Despesas operacionais recorrentes necessárias para produzir e vender (salários, energia, insumos)."),
+            ("NFM0 / ΔNFM", "Working Capital", "Capital imobilizado em existências e crédito a clientes líquido do crédito de fornecedores."),
+            ("EBITDA", "Earnings Before Interest, Taxes, Depr. & Amort.", "Geração operacional bruta de caixa antes do efeito fiscal, financiamento e depreciações."),
+            ("CFADS", "Cash Flow Available for Debt Service", "Fluxo de caixa efectivamente disponível para pagar capital e juros aos bancos credores."),
+            ("FCFF / FCFE", "Free Cash Flow to Firm / Equity", "Fluxo livre gerado pelos activos para todos os provedores de capital vs. apenas accionistas."),
+            ("WACC / CAPM", "Weighted Average Cost of Capital", "Taxa mínima exigida por credores e accionistas (Ke = Rf + β·ERP + CRP)."),
+            ("VAL / NPV", "Net Present Value", "Soma actualizada de todos os fluxos futuros deduzida do investimento inicial I0."),
+            ("TIR / IRR", "Internal Rate of Return", "Taxa de desconto intrínseca que iguala o VAL a zero."),
+            ("DSCR", "Debt Service Coverage Ratio", "Rácio CFADS / Serviço da Dívida; meta prudencial BNA >= 1.20x e IFC > 1.25x."),
+            ("VAB / GVA", "Gross Value Added", "Riqueza económica nova gerada na economia nacional (Salários + Impostos + Excedente Bruto)."),
+            ("EVAL / ENPV", "Economic NPV / EIRR (CBA)", "Retorno económico-social descontado usando preços-sombra e benefícios públicos."),
+            ("MOIC", "Multiple on Invested Capital", "Múltiplo de retorno total sobre o capital próprio investido em cenários de saída (Exit)."),
+            ("ESG (IFC PS1–PS8)", "Environmental, Social & Governance", "Critérios internacionais de sustentabilidade ambiental, condições laborais e governação corporativa."),
+        ]
 
-    didactic_callouts = [
-        {
-            "title": "Conceito-Chave 1: Lucro Contabilístico ≠ Fluxo de Caixa Livre (FCFF)",
-            "body": (
-                "Na DRE, as amortizações e depreciações reduzem o Lucro Líquido mas não representam saída real de dinheiro. "
-                "Por isso, partimos do EBITDA (antes de depreciações), deduzimos o Imposto Industrial efectivo e a variação do Fundo de Maneio (ΔNFM) para obter o CFADS e o FCFF."
-            ),
-        },
-        {
-            "title": "Conceito-Chave 2: Porque o Financiamento Não Entra no FCFF",
-            "body": (
-                "Nos fluxos FCFF (Unlevered), avaliamos o mérito económico intrínseco do projecto independentemente de quem financia — o custo do capital (dívida + capital próprio) "
-                "já está reflectido na taxa de desconto WACC. Os juros e amortizações aparecem apenas no FCFE (fluxo do accionista) e no cálculo do DSCR."
-            ),
-        },
-        {
-            "title": "Conceito-Chave 3: Risco Determinístico vs. Simulação Estocástica (Monte Carlo)",
-            "body": (
-                "A sensibilidade Tornado testa uma variável de cada vez (ceteris paribus), enquanto a simulação de Monte Carlo varia receita, OPEX e taxa simultaneamente "
-                "em milhares de cenários para estimar a probabilidade empírica P(VAL > 0)."
-            ),
-        },
-        {
-            "title": "Conceito-Chave 4: Microeconomia vs. Macroeconomia (VAB & Radar INE)",
-            "body": (
-                "Ao cruzar o output do projecto com as importações nacionais do INE (ICS, SCR Líquido e Índice de Descompasso IMI), "
-                "os estudantes verificam se o investimento fecha uma lacuna produtiva real do país ou se apenas desloca concorrentes locais."
-            ),
-        },
-    ]
-
-    glossary = [
-        ("CAPEX", "Capital Expenditure", "Investimento em activos fixos de longo prazo (terrenos, obras, máquinas, licenças)."),
-        ("OPEX", "Operational Expenditure", "Despesas operacionais recorrentes necessárias para produzir e vender (salários, energia, insumos)."),
-        ("NFM0 / ΔNFM", "Working Capital", "Capital imobilizado em existências e crédito a clientes líquido do crédito de fornecedores."),
-        ("EBITDA", "Earnings Before Interest, Taxes, Depr. & Amort.", "Geração operacional bruta de caixa antes do efeito fiscal, financiamento e depreciações."),
-        ("CFADS", "Cash Flow Available for Debt Service", "Fluxo de caixa efectivamente disponível para pagar capital e juros aos bancos credores."),
-        ("FCFF", "Free Cash Flow to the Firm", "Fluxo livre gerado pelos activos operacionais para remunerar todos os provedores de capital."),
-        ("WACC", "Weighted Average Cost of Capital", "Taxa mínima de rendibilidade exigida pelos credores e accionistas ponderada pela estrutura de capital."),
-        ("VAL / NPV", "Net Present Value", "Soma actualizada de todos os fluxos futuros deduzida do investimento inicial I0."),
-        ("TIR / IRR", "Internal Rate of Return", "Taxa de desconto intrínseca que iguala o VAL a zero."),
-        ("DSCR", "Debt Service Coverage Ratio", "Rácio CFADS / Serviço da Dívida; meta prudencial BNA >= 1.20x e IFC > 1.25x."),
-        ("VAB", "Gross Value Added", "Riqueza económica nova gerada na economia nacional (Salários + Impostos + Excedente Bruto)."),
-        ("SCR / IMI", "Substitution Coverage / Investment Mismatch Index", "Parcela das importações substituída por projectos locais (SCR) e lacuna ainda aberta (IMI = 1 - SCR)."),
-        ("MOIC", "Multiple on Invested Capital", "Múltiplo de retorno total sobre o capital próprio investido em cenários de saída (Exit)."),
-        ("ESG (IFC PS1–PS8)", "Environmental, Social & Governance", "Critérios internacionais de sustentabilidade ambiental, condições laborais e governação corporativa."),
-    ]
-
-    # Stress simples para o gabarito da questão de WACC +4 p.p.
     r_stress = wacc + 0.04
     vpl_stress_4pp = -i0 + sum(
         row["fcff"] / ((1.0 + r_stress) ** row["year"])
@@ -230,61 +404,109 @@ def build_academic_pedagogical_pack(
         if row["year"] > 0
     )
 
-    debt_ratio_pct = _num(s.get("debt_ratio") or assump.get("debt_ratio"), 0.0)
-    case_study_questions = [
-        {
-            "num": 1,
-            "question": f"Com base na tabela de decomposição do Investimento Global (I0 = {_m(i0)}), explique o papel da Necessidade de Fundo de Maneio Inicial (NFM0 = {_m(nfm0)}) no Ano 0 e o impacto na tesouraria caso o Prazo Médio de Recebimento duplique.",
-            "objective": "Compreender o ciclo operacional de caixa e evitar o erro clássico de ignorar o capital circulante inicial.",
-            "teacher_answer": f"O NFM0 representa {_m(nfm0)} ({(nfm0 / i0 * 100.0) if i0 > 0 else 0.0:.1f}% de I0) retidos em inventário e clientes no arranque. Se o PMR duplicar, aumenta a necessidade de NFM (ΔNFM positivo), reduzindo o CFADS e o FCFF nos primeiros anos e exigindo maior reserva de tesouraria.",
-        },
-        {
-            "num": 2,
-            "question": f"Usando a tabela de factores de actualização ao WACC de {wacc_pct:.2f}%, verifique em que exercício o Saldo Actualizado Acumulado se torna positivo e interprete a decisão económica face ao VAL ({_m(vpl)}) e à TIR ({tir_str}).",
-            "objective": "Dominar o cálculo manual de descontos (1+r)^-t, VAL e Payback Descontado.",
-            "teacher_answer": f"O VAL apurado é {_m(vpl)} e o Payback Descontado ocorre em {pb_str} (quando o VA acumulado cruza zero). Como TIR ({tir_str}) {'>' if (tir or 0) > wacc_pct else '<='} WACC ({wacc_pct:.2f}%), o projecto {'cria valor líquido acima do custo do capital e é economicamente viável' if vpl > 0 else 'não remunera o custo de oportunidade do capital, exigindo revisão de escala/preços'}.",
-        },
-        {
-            "num": 3,
-            "question": f"Calcule e avalie o efeito na viabilidade caso a taxa de juro de mercado e o WACC subam +4,0 pontos percentuais (de {wacc_pct:.2f}% para {(wacc_pct + 4.0):.2f}%). O projecto mantém-se resiliente?",
-            "objective": "Relacionar política monetária / risco país com a sensibilidade da taxa de actualização.",
-            "teacher_answer": f"Ao elevar o WACC para {(wacc_pct + 4.0):.2f}%, o factor de desconto (1+r)^-t cai em todos os anos, reduzindo o VAL de {_m(vpl)} para {_m(vpl_stress_4pp)}. O projecto {'mantém viabilidade (VAL > 0), demonstrando margem de segurança financeira' if vpl_stress_4pp > 0 else 'torna-se inviável (VAL <= 0), revelando elevada sensibilidade ao custo do capital'}.",
-        },
-        {
-            "num": 4,
-            "question": f"Analise a bancabilidade do projecto sob a óptica de um comité de crédito (Aviso BNA 10/2020 e padrão IFC): considere a alavancagem ({debt_ratio_pct:.0f}% dívida) e o DSCR mínimo de {dscr_str}. Que cláusulas (covenants) ou carência recomendaria?",
-            "objective": "Distinguir rentabilidade económica (VAL) de solvabilidade financeira anual (DSCR).",
-            "teacher_answer": f"O rácio mínimo exigido pelo BNA é 1.20x e pelos DFIs é > 1.25x. Com DSCR mínimo de {dscr_str}, {'o projecto apresenta folga robusta de tesouraria para honrar o serviço da dívida mesmo sob pressão' if (dscr_min is None or float(dscr_min) >= 1.25) else 'recomenda-se alargar a maturidade, introduzir 1–2 anos de carência de capital ou reforçar o capital próprio para elevar o DSCR acima de 1.25x'}.",
-        },
-        {
-            "num": 5,
-            "question": f"Relacione os resultados microeconómicos da empresa (EBITDA Ano 1 = {_mc(ebitda_y1)}) com o impacto macroeconómico em Angola: VAB acumulado de {_m(eco['vab_total'])} e poupança líquida de divisas de {_m(eco['net_fx_savings'])}. Porque este perfil é elegível ao PRODESI?",
-            "objective": "Integrar avaliação de projectos privados com política industrial, VAB e balança de pagamentos.",
-            "teacher_answer": f"Além da remuneração do capital privado, o projecto retém {eco['vab_over_rev_pct']:.1f}% das receitas na economia angolana sob forma de salários, impostos/INSS e lucro (VAB), sustenta {eco['total_jobs']} empregos e gera poupança líquida de divisas (já descontados insumos importados) alinhada à substituição de importações (PRODESI).",
-        },
-        {
-            "num": 6,
-            "question": f"Observe os 6 domínios bancáveis (A–F) e os Padrões IFC PS1–PS8: qual é o pilar mais vulnerável do projecto e que acção concreta mitigaria esse risco antes da aprovação financeira?",
-            "objective": "Desenvolver visão holística ESG e de governação corporativa além dos números da folha de cálculo.",
-            "teacher_answer": (
-                f"Índice Global A–F: {float((diag.get('bankability_index') or {}).get('overall_score_pct', 0.0)):.1f}%. "
-                f"Os alunos devem identificar o pilar com menor pontuação entre Comercial ({float((diag.get('bankability_index') or {}).get('pillar_scores', {}).get('commercial', 0)):.0f}%), "
-                f"Técnico, Operacional, Financeiro, Governação e ESG, propondo contratos de off-take, sistema ESMS (PS1) ou auditoria externa anual."
-            ),
-        },
-    ]
+    if is_en:
+        case_study_questions = [
+            {
+                "num": 1,
+                "question": f"Using the Global Investment breakdown (I0 = {_m(i0)}), explain the role of Initial Net Working Capital (NFM0 = {_m(nfm0)}) at Year 0 and quantify the cash flow pressure if Debtor Days (Receivables) double.",
+                "objective": "Master the operating cash cycle and avoid omitting working capital from Year 0.",
+                "teacher_answer": f"NFM0 equals {_m(nfm0)} ({(nfm0 / i0 * 100.0) if i0 > 0 else 0.0:.1f}% of I0) tied up at launch. Doubling Receivable Days increases ΔNWC, compressing Year 1–2 CFADS and FCFF and requiring larger upfront liquidity buffers.",
+            },
+            {
+                "num": 2,
+                "question": f"From the discounting schedule at WACC = {wacc_pct:.2f}%, identify the exact year when Cumulative Discounted PV turns positive and justify the accept/reject decision using NPV ({_m(vpl)}) and IRR ({tir_str}).",
+                "objective": "Verify manual (1+r)^-t discounting, NPV and Discounted Payback.",
+                "teacher_answer": f"Computed NPV is {_m(vpl)} and Discounted Payback occurs in {pb_str}. Because IRR ({tir_str}) {'>' if (tir or 0) > wacc_pct else '<='} WACC ({wacc_pct:.2f}%), the project {'generates net economic surplus above its cost of capital' if vpl > 0 else 'fails to cover its hurdle rate and requires restructuring'}.",
+            },
+            {
+                "num": 3,
+                "question": f"Stress-test project resilience under a +4.0 percentage point monetary tightening (WACC rising from {wacc_pct:.2f}% to {(wacc_pct + 4.0):.2f}%). Does the investment remain viable?",
+                "objective": "Link African sovereign/inflationary interest shocks to DCF valuation sensitivity.",
+                "teacher_answer": f"Raising WACC to {(wacc_pct + 4.0):.2f}% compresses discount factors (1+r)^-t and shifts NPV from {_m(vpl)} to {_m(vpl_stress_4pp)}. The venture {'remains viable (NPV > 0)' if vpl_stress_4pp > 0 else 'turns NPV-negative, exposing high interest-rate sensitivity'}.",
+            },
+            {
+                "num": 4,
+                "question": f"Apply CAPM (Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%) and Fisher's equation (π={inflation_pct:.1f}%): interpret nominal WACC ({wacc_pct:.2f}%) vs real WACC ({wacc_real_pct:.2f}%).",
+                "objective": "Apply Damodaran Country Risk Premium and Fisher nominal/real reconciliation.",
+                "teacher_answer": f"Unlevered/levered CAPM yields USD Cost of Equity Ke = {ke_usd_pct:.2f}%, while Fisher deflates nominal WACC {wacc_pct:.2f}% at {inflation_pct:.1f}% inflation to a real WACC of {wacc_real_pct:.2f}%. Mixing real cash flows with nominal WACC severely undervalues long-term African assets.",
+            },
+            {
+                "num": 5,
+                "question": f"Evaluate bankability for a Credit Committee (DFI/Commercial Bank): examine leverage ({debt_ratio_pct:.0f}% debt) and minimum DSCR of {dscr_str}. What debt covenants or grace period would you structure?",
+                "objective": "Distinguish long-run NPV from annual debt service liquidity (DSCR).",
+                "teacher_answer": f"Prudential floors require DSCR >= 1.20x–1.25x. With min DSCR of {dscr_str}, {'cash generation comfortably covers principal and interest' if (dscr_min is None or float(dscr_min) >= 1.25) else 'the lender should extend loan tenor, introduce a 1–2 year principal grace period or inject more equity'}.",
+            },
+            {
+                "num": 6,
+                "question": f"Bridge private returns (Year 1 EBITDA = {_mc(ebitda_y1)}) to host-economy development impact: GVA of {_m(eco['vab_total'])} and Net FX Savings of {_m(eco['net_fx_savings'])}, alongside IFC PS1–PS8 ESG pillars ({float((diag.get('bankability_index') or {}).get('overall_score_pct', 0.0)):.1f}%).",
+                "objective": "Integrate corporate finance, macro development (AfDB/IFC) and ESG risk mitigation.",
+                "teacher_answer": f"The project retains {eco['vab_over_rev_pct']:.1f}% of turnover inside the domestic economy as GVA, supports {eco['total_jobs']} total jobs and improves the trade balance via net FX savings, provided the lowest-scoring A–F pillar is mitigated via off-take or ESMS covenants.",
+            },
+        ]
+    else:
+        case_study_questions = [
+            {
+                "num": 1,
+                "question": f"Com base na decomposição do Investimento Global (I0 = {_m(i0)}), explique o papel do NFM0 ({_m(nfm0)}) no Ano 0 e o impacto na tesouraria caso o Prazo Médio de Recebimento duplique.",
+                "objective": "Compreender o ciclo operacional de caixa e evitar ignorar o capital circulante inicial.",
+                "teacher_answer": f"O NFM0 representa {_m(nfm0)} ({(nfm0 / i0 * 100.0) if i0 > 0 else 0.0:.1f}% de I0) retidos no arranque. Se o PMR duplicar, sobe ΔNFM, reduzindo o CFADS e o FCFF nos primeiros exercícios e exigindo maior folga de tesouraria.",
+            },
+            {
+                "num": 2,
+                "question": f"Usando a tabela de actualização ao WACC de {wacc_pct:.2f}%, identifique em que exercício o VA Acumulado se torna positivo e interprete a decisão face ao VAL ({_m(vpl)}) e à TIR ({tir_str}).",
+                "objective": "Dominar o cálculo manual de descontos (1+r)^-t, VAL e Payback Descontado.",
+                "teacher_answer": f"O VAL apurado é {_m(vpl)} e o Payback Descontado ocorre em {pb_str}. Como TIR ({tir_str}) {'>' if (tir or 0) > wacc_pct else '<='} WACC ({wacc_pct:.2f}%), o projecto {'cria valor líquido acima do custo de capital' if vpl > 0 else 'não remunera o custo de oportunidade exigido, requerendo revisão'}.",
+            },
+            {
+                "num": 3,
+                "question": f"Teste a resiliência do projecto se a taxa de juro e o WACC subirem +4,0 p.p. (de {wacc_pct:.2f}% para {(wacc_pct + 4.0):.2f}%). O investimento mantém viabilidade?",
+                "objective": "Relacionar choques de política monetária e risco país com sensibilidade DCF.",
+                "teacher_answer": f"Com WACC em {(wacc_pct + 4.0):.2f}%, os factores (1+r)^-t caem e o VAL passa de {_m(vpl)} para {_m(vpl_stress_4pp)}. O projecto {'mantém viabilidade (VAL > 0)' if vpl_stress_4pp > 0 else 'torna-se inviável (VAL <= 0), revelando elevada sensibilidade ao custo do capital'}.",
+            },
+            {
+                "num": 4,
+                "question": f"Utilizando o CAPM soberano (Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%) e Fisher (π={inflation_pct:.1f}%), explique a diferença entre WACC Nominal ({wacc_pct:.2f}%) e WACC Real ({wacc_real_pct:.2f}%).",
+                "objective": "Aplicar Risco País de Damodaran e consistência nominal vs real de Fisher.",
+                "teacher_answer": f"O CAPM resulta num Ke(USD) de {ke_usd_pct:.2f}%, enquanto a equação de Fisher converte o WACC nominal de {wacc_pct:.2f}% (inflação {inflation_pct:.1f}%) num WACC real de {wacc_real_pct:.2f}%. Misturar fluxos reais com taxa nominal distorce gravemente a avaliação.",
+            },
+            {
+                "num": 5,
+                "question": f"Avalie a bancabilidade em comité de crédito (Aviso BNA 10/2020 / IFC): considere a alavancagem ({debt_ratio_pct:.0f}% dívida) e DSCR mínimo de {dscr_str}. Que carência ou covenants recomendaria?",
+                "objective": "Distinguir rentabilidade económica (VAL) de solvabilidade anual (DSCR).",
+                "teacher_answer": f"As normas prudenciais exigem DSCR >= 1.20x–1.25x. Com DSCR mínimo de {dscr_str}, {'há folga robusta de caixa para honrar o serviço da dívida' if (dscr_min is None or float(dscr_min) >= 1.25) else 'recomenda-se alargar o prazo, aplicar 1–2 anos de carência de capital ou reforçar capitais próprios'}.",
+            },
+            {
+                "num": 6,
+                "question": f"Ligue os resultados privados (EBITDA Ano 1 = {_mc(ebitda_y1)}) ao impacto macroeconómico nacional: VAB de {_m(eco['vab_total'])}, poupança líquida FX de {_m(eco['net_fx_savings'])} e pilares IFC ({float((diag.get('bankability_index') or {}).get('overall_score_pct', 0.0)):.1f}%).",
+                "objective": "Integrar finanças corporativas, impacto macro (AfDB/PRODESI) e ESG.",
+                "teacher_answer": f"O projecto retém {eco['vab_over_rev_pct']:.1f}% das receitas na economia nacional (VAB), sustenta {eco['total_jobs']} empregos e gera poupança líquida de divisas, devendo mitigar o pilar A–F mais fraco via contratos off-take e ESMS.",
+            },
+        ]
 
-    bibliography = [
-        ("1", "Brealey, R. A., Myers, S. C., & Allen, F.", "Principles of Corporate Finance (McGraw-Hill Education)", "Fundamentos de VAL (NPV), TIR, WACC, risco e estrutura de capital."),
-        ("2", "Damodaran, A.", "Investment Valuation: Tools and Techniques for Determining the Value of Any Asset (Wiley)", "Fluxos de caixa livres (FCFF/FCFE), múltiplos EV/EBITDA e avaliação em mercados emergentes."),
-        ("3", "Ross, S. A., Westerfield, R. W., & Jaffe, J.", "Corporate Finance (McGraw-Hill)", "Análise Break-Even, alavancagem financeira, Fundo de Maneio (NFM) e simulação de Monte Carlo."),
-        ("4", "International Finance Corporation (IFC)", "Performance Standards on Environmental & Social Sustainability (PS1–PS8)", "Padrões bancáveis internacionais de gestão ambiental, laboral, comunitária e ESG."),
-        ("5", "Banco Nacional de Angola (BNA)", "Aviso N.º 10/2020 — Concessão de Crédito ao Sector Real", "Condições prudenciais de financiamento produtivo e cobertura mínima DSCR >= 1.20x."),
-        ("6", "República de Angola — Ministério das Finanças", "Plano Geral de Contabilidade (Decreto N.º 82/01) & Código do Imposto Industrial", "Estrutura da DRE, Balanço Previsional PGC, depreciações fiscais e retenções."),
-        ("7", "INE Angola & PRODESI", "Contas Nacionais, Comércio Externo (ICS/ITI) & Decreto Presidencial N.º 169/18", "Análise de VAB, substituição de importações (SCR/IMI) e prioridades industriais nacionais."),
-    ]
+    reg_author, reg_title, reg_scope = capm_ref["reg_ref"]
+    if is_en:
+        bibliography = [
+            ("1", "Brealey, R. A., Myers, S. C., & Allen, F.", "Principles of Corporate Finance (McGraw-Hill Education)", "NPV, IRR, WACC, CAPM, real vs nominal discounting & capital structure."),
+            ("2", "Damodaran, A.", "Investment Valuation (John Wiley & Sons)", "FCFF/FCFE valuation, emerging market Country Risk Premium (CRP) & multiples."),
+            ("3", "Ross, S. A., Westerfield, R. W., & Jaffe, J.", "Corporate Finance (McGraw-Hill)", "Break-even, financial leverage, working capital (NWC) & Monte Carlo risk."),
+            ("4", "International Finance Corporation (IFC)", "Performance Standards on Environmental & Social Sustainability (PS1–PS8)", "International bankable ESG & environmental governance standards."),
+            ("5", "African Development Bank (AfDB) & World Bank", "Economic Appraisal & PPP Value-for-Money Reference Guide", "ENPV, EIRR, Cost-Benefit Analysis (CBA) & African infrastructure concessions."),
+            ("6", "IASB — International Accounting Standards Board", "International Financial Reporting Standards (IFRS / IAS 16, 36, 41, IFRS 15/16)", "Financial statement alignment across African and global capital markets."),
+            ("7", reg_author, reg_title, reg_scope),
+        ]
+    else:
+        bibliography = [
+            ("1", "Brealey, R. A., Myers, S. C., & Allen, F.", "Principles of Corporate Finance (McGraw-Hill Education)", "Fundamentos de VAL (NPV), TIR, WACC, CAPM, Fisher e estrutura de capital."),
+            ("2", "Damodaran, A.", "Investment Valuation (John Wiley & Sons)", "Fluxos de caixa livres (FCFF/FCFE), Risco País (CRP) e múltiplos EV/EBITDA."),
+            ("3", "Ross, S. A., Westerfield, R. W., & Jaffe, J.", "Corporate Finance (McGraw-Hill)", "Break-Even, alavancagem financeira, Fundo de Maneio (NFM) e Monte Carlo."),
+            ("4", "International Finance Corporation (IFC)", "Performance Standards on Environmental & Social Sustainability (PS1–PS8)", "Padrões bancáveis internacionais de gestão ambiental, laboral e ESG."),
+            ("5", "Banco Africano de Desenvolvimento (AfDB / BAD)", "Economic Appraisal & PPP Value-for-Money Reference Guide", "ENPV, EIRR, Análise Custo-Benefício (CBA) e concessões PPP em África."),
+            ("6", "IASB & Normalização Contabilística", "IFRS / IAS (IAS 16, 36, 41, IFRS 15) & PGC Angolano", "Convergência contabilística africana e demonstrações financeiras auditáveis."),
+            ("7", reg_author, reg_title, reg_scope),
+        ]
 
     return {
+        "language": "en" if is_en else "pt",
         "include_teacher_guide": include_teacher_guide,
         "currency": ccy,
         "horizon": horizon,
@@ -300,6 +522,7 @@ def build_academic_pedagogical_pack(
         "il_val": il_val,
         "rev_y1": rev_y1,
         "ebitda_y1": ebitda_y1,
+        "capm_breakdown": capm_breakdown,
         "eco": eco,
         "diag": diag,
         "discounting_schedule": discounting_schedule,

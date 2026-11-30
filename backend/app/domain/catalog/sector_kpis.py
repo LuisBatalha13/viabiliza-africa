@@ -266,7 +266,106 @@ def compute_sector_specific_kpis(
             item("burn_rate", "Burn Rate Operacional Mensal", "Monthly Burn Rate", gross_burn, f"{currency}/mês", "Saídas mensais de tesouraria (OPEX + Infra)"),
         ]
 
-    # Outros sectores suportados (Construção, Retalho, Serviços, Imobiliário, Outro)
+    # 13. Estradas & Pontes
+    if sec == "roads_bridges":
+        km = max(0.1, _n(d, "length_km", 45.0))
+        aadt = max(0.0, _n(d, "aadt_vehicles", 4500.0))
+        toll = max(0.0, _n(d, "toll_tariff_aoa", 1200.0))
+        capex_km = i0 / km if km > 0 else i0
+        annual_traffic = aadt * 365.0
+        rec = rev_y1 if rev_y1 > 0 else annual_traffic * toll
+        return [
+            item("length_km", "Extensão da Via / Ponte", "Corridor Length", km, "km", "Extensão total pavimentada / obra de arte"),
+            item("aadt", "TMDA (Tráfego Médio Diário Anual)", "AADT (Daily Traffic)", aadt, "veículos/dia", "Contagem diária ponderada ligeiros + pesados"),
+            item("capex_per_km", "CAPEX Médio por Quilómetro", "CAPEX per km", capex_km, f"{currency}/km", "Investimento Global I0 / Extensão (km)"),
+            item("revenue_per_km", "Receita Anual por km", "Annual Revenue per km", rec / km, f"{currency}/km/ano", "Receita Portagens + Disponibilidade / km"),
+        ]
+
+    # 14. Portos & Terminais Marítimos
+    if sec == "ports_maritime":
+        teu = max(0.0, _n(d, "teu_annual", 85000.0))
+        bulk = max(0.0, _n(d, "bulk_tons_annual", 350000.0))
+        berth_occ = max(0.0, min(100.0, _n(d, "berth_occupancy_pct", 68.0)))
+        royalty_pct = max(0.0, _n(d, "concession_royalty_pct", 8.0))
+        rev_teu = rev_y1 / teu if teu > 0 else _n(d, "tariff_per_teu_aoa", 145000.0)
+        return [
+            item("teu_annual", "Movimentação Contentores (TEU)", "Annual Container Throughput", teu, "TEU/ano", "Volume anual movimentado no terminal"),
+            item("bulk_tons", "Carga Geral & Granel", "Bulk & General Cargo", bulk, "ton/ano", "Tonelagem anual não contentorizada"),
+            item("berth_occupancy", "Taxa de Ocupação de Cais", "Berth Occupancy Rate", berth_occ, "%", "Horas navio atracado / Disponibilidade de cais"),
+            item("revenue_per_teu", "Receita Média por TEU", "Revenue per TEU", rev_teu, f"{currency}/TEU", "Receita Operacional / TEUs"),
+            item("royalty", "Royalty Autoridade Portuária", "Concession Royalty", royalty_pct, "%", "% sobre receita bruta de concessão"),
+        ]
+
+    # 15. Aeroportos
+    if sec == "airports":
+        pax = max(1.0, _n(d, "annual_passengers_pax", 650000.0))
+        aero = max(0.0, _n(d, "aero_fee_per_pax_aoa", 24000.0))
+        non_aero = max(0.0, _n(d, "non_aero_rev_per_pax_aoa", 11000.0))
+        non_aero_share = (non_aero / (aero + non_aero) * 100.0) if (aero + non_aero) > 0 else 0.0
+        atm = max(1.0, _n(d, "atm_movements", round(pax / 115.0)))
+        return [
+            item("annual_pax", "Passageiros Anuais (PAX)", "Annual Passengers (PAX)", pax, "PAX/ano", "Embarques + desembarques totais"),
+            item("atm", "Movimentos de Aeronaves (ATM)", "Air Traffic Movements (ATM)", atm, "voos/ano", "Aterragens e descolagens anuais"),
+            item("non_aero_share", "Quota Receita Não-Aeronáutica", "Non-Aeronautical Share", non_aero_share, "%", "Retalho/Duty-Free/Estacionamento / Receita Total"),
+            item("rev_per_pax", "Receita Total por Passageiro", "Total Revenue per PAX", aero + non_aero, f"{currency}/PAX", "Taxa Aeronáutica + Receita Comercial / PAX"),
+        ]
+
+    # 16. Água & Saneamento
+    if sec == "water_sanitation":
+        conns = max(1.0, _n(d, "connections_count", 25000.0))
+        m3_day = max(0.0, _n(d, "daily_m3_per_conn", 0.65))
+        nrw = max(0.0, min(80.0, _n(d, "non_revenue_water_pct", 24.0)))
+        prod_m3 = conns * m3_day * 365.0
+        billed_m3 = prod_m3 * (1.0 - nrw / 100.0)
+        return [
+            item("connections", "Ligações Domiciliárias Activas", "Active Connections", conns, "ligações", "Contadores / ligações servidas pela rede"),
+            item("billed_m3", "Água Facturada Anual", "Annual Billed Water", billed_m3, "m³/ano", "Volume Produzido × (1 − Perdas NRW%)"),
+            item("nrw_pct", "Perdas Técnicas & Comerciais (NRW)", "Non-Revenue Water (NRW)", nrw, "%", "(Produzido − Facturado) / Produzido"),
+            item("capex_conn", "CAPEX por Ligação", "CAPEX per Connection", i0 / conns, f"{currency}/ligação", "Investimento Global / N.º Ligações"),
+        ]
+
+    # 17. Construção Civil & Obras Públicas
+    if sec == "construction":
+        cap_sqm = max(1.0, _n(d, "capacity_units", 8000.0))
+        util = max(0.0, min(100.0, _n(d, "utilization_pct", 70.0)))
+        exec_sqm = cap_sqm * (util / 100.0)
+        price_sqm = max(0.0, _n(d, "unit_price_aoa", 180000.0))
+        cost_sqm = max(0.0, _n(d, "bom_unit_cost_aoa", 105000.0))
+        gross_m = ((price_sqm - cost_sqm) / price_sqm * 100.0) if price_sqm > 0 else 0.0
+        return [
+            item("exec_sqm", "Área Executada Ano 1", "Executed Area Y1", exec_sqm, "m²/ano", "Capacidade de Obra × Taxa Execução"),
+            item("price_sqm", "Preço Médio Empreitada / m²", "Contract Price / sqm", price_sqm, f"{currency}/m²", "Facturação Média por m² construído"),
+            item("gross_margin_obra", "Margem Directa de Obra", "Project Gross Margin", gross_m, "%", "(Preço/m² − Materiais/Subemp.) / Preço/m²"),
+            item("capex_sqm", "Intensidade CAPEX Equipamento / m²", "Equipment CAPEX / sqm", i0 / exec_sqm if exec_sqm > 0 else 0.0, f"{currency}/m²", "CAPEX Estaleiro & Frota / Área Anual"),
+        ]
+
+    # 18. Retalho & Comércio
+    if sec == "retail":
+        cmv = max(0.0, _n(d, "direct_cost_pct", 62.0))
+        ticket = max(0.0, _n(d, "avg_ticket_aoa", 18000.0))
+        tx_mo = max(1.0, _n(d, "volume_units", 1200.0))
+        gross_margin = max(0.0, 100.0 - cmv)
+        return [
+            item("tx_annual", "Transacções Anuais", "Annual Transactions", tx_mo * 12.0, "vendas/ano", "Clientes/mês × 12 meses"),
+            item("avg_ticket", "Ticket Médio de Compra", "Average Basket Size", ticket, currency, "Receita Bruta / Transacções"),
+            item("gross_margin", "Margem Bruta Comercial (1 − CMV%)", "Commercial Gross Margin", gross_margin, "%", "100% − Custo Mercadorias Vendidas%"),
+            item("dscr_min", "DSCR Mínimo", "Minimum DSCR", float(dscr_min) if dscr_min is not None else "Sem Dívida", "x", "CFADS / Serviço da Dívida"),
+        ]
+
+    # 19. Imobiliário
+    if sec == "real_estate":
+        units = max(1.0, _n(d, "volume_units", 20.0))
+        noi = max(0.0, rev_y1 - opex_y1)
+        cap_rate = (noi / i0 * 100.0) if i0 > 0 else 0.0
+        gross_yield = (rev_y1 / i0 * 100.0) if i0 > 0 else 0.0
+        return [
+            item("units", "Fracções / Unidades", "Leasable Units", units, "fracções", "Inventário imobiliário total"),
+            item("noi", "NOI (Net Operating Income Ano 1)", "Net Operating Income", noi, currency, "Receita Operacional − OPEX Predial"),
+            item("cap_rate", "Cap Rate = NOI / I0", "Capitalisation Rate", cap_rate, "%", "NOI Anual / Investimento Total I0"),
+            item("gross_yield", "Rental Yield Bruto", "Gross Rental Yield", gross_yield, "%", "Renda Bruta Anual / Investimento I0"),
+        ]
+
+    # 20. Serviços B2B & Outros
     return [
         item("year1_revenue", "Receita Operacional Ano 1", "Year-1 Operating Revenue", rev_y1, currency, "Derivada dos drivers operacionais SSOT"),
         item("year1_opex", "OPEX Operacional Ano 1", "Year-1 OPEX", opex_y1, currency, "Custos Variáveis + Custos Fixos"),

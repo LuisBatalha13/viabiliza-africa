@@ -79,12 +79,92 @@ SECTOR_ECONOMIC_PROFILES: dict[str, dict[str, Any]] = {
         "national_economy_pt": "Angola promove a diversificação mineira além dos diamantes (ferro, fosfatos, cobre, rochas ornamentais e inertes), exigindo processamento local e conformidade ambiental IFC.",
     },
     "services": {
-        "product_name_pt": "Serviços Corporativos, Saúde, Educação e Turismo",
+        "product_name_pt": "Serviços Corporativos e Consultoria Especializada",
         "indirect_jobs_mult": 1.7,
         "import_subst_ratio": 0.60,
         "payroll_opex_share": 0.38,
-        "world_product_pt": "Os serviços especializados e digitais representam mais de 65% do PIB mundial, crescendo pela externalização B2B, produtividade tecnológica e qualificação do capital humano.",
-        "national_economy_pt": "O tecido empresarial angolano expande a contratação local de serviços técnicos, consultoria, manutenção, turismo e formação, retendo divisas que antes saíam para o exterior.",
+        "world_product_pt": "Os serviços especializados e digitais representam mais de 65% do PIB mundial, crescendo pela externalização B2B e qualificação do capital humano.",
+        "national_economy_pt": "O tecido empresarial africano expande a contratação local de serviços técnicos, engenharia e auditoria, retendo divisas que antes saíam para o exterior.",
+    },
+    "health": {
+        "product_name_pt": "Saúde, Clínicas, Consultórios e Diagnóstico Médico",
+        "indirect_jobs_mult": 2.0,
+        "import_subst_ratio": 0.74,
+        "payroll_opex_share": 0.44,
+        "world_product_pt": "A prestação privada e PPP de saúde cresce sustentada pelo envelhecimento demográfico, medicina diagnóstica preventiva e seguros corporativos de saúde.",
+        "national_economy_pt": "Clínicas e centros diagnósticos locais reduzem fortemente as evacuações médicas ao exterior (poupança directa de divisas) e ampliam o acesso clínico.",
+    },
+    "education": {
+        "product_name_pt": "Educação, Universidades e Formação Técnico-Profissional",
+        "indirect_jobs_mult": 2.1,
+        "import_subst_ratio": 0.72,
+        "payroll_opex_share": 0.52,
+        "world_product_pt": "O ensino superior e técnico em África responde à explosão demográfica juvenil, exigindo laboratórios STEM, ensino híbrido e parcerias universidade-empresa.",
+        "national_economy_pt": "Instituições de ensino qualificado retêm estudantes e divisas no continente e elevam a produtividade da força de trabalho industrial e financeira.",
+    },
+    "roads_bridges": {
+        "product_name_pt": "Infraestrutura Rodoviária, Pontes e Corredores de Transporte",
+        "indirect_jobs_mult": 3.1,
+        "import_subst_ratio": 0.70,
+        "payroll_opex_share": 0.28,
+        "world_product_pt": "Corredores viários e pontes estruturantes geram elevados retornos económicos sociais (EIRR > 15%) pela redução de custos logísticos e integração de mercados regionais.",
+        "national_economy_pt": "Ligações rodoviárias pavimentadas interligam zonas agrícolas aos portos e centros de consumo na SADC/AfCFTA, comprimindo fretes e perdas pós-colheita.",
+    },
+    "ports_maritime": {
+        "product_name_pt": "Portos, Terminais de Contentores e Corredores Marítimos",
+        "indirect_jobs_mult": 3.0,
+        "import_subst_ratio": 0.75,
+        "payroll_opex_share": 0.24,
+        "world_product_pt": "Concessões portuárias modernizadas reduzem tempos de estadia de navios, capturam transbordo regional e integram cadeias globais sob normas IMO/ISPS.",
+        "national_economy_pt": "Terminais eficientes (ex.: Lobito, Luanda, Durban, Lagos, Mombasa) reduzem sobre-taxas de frete marítimo e desbloqueiam exportações continentais.",
+    },
+    "airports": {
+        "product_name_pt": "Aeroportos, Aviação Civil e Plataformas de Carga Aérea",
+        "indirect_jobs_mult": 2.9,
+        "import_subst_ratio": 0.68,
+        "payroll_opex_share": 0.30,
+        "world_product_pt": "Hubs aeroportuários sustentam turismo, investimento estrangeiro e carga perecível de alto valor com receitas aeronáuticas e comerciais combinadas.",
+        "national_economy_pt": "A conectividade aérea intra-africana (SAATM) acelera negócios regionais, comércio electrónico e turismo internacional nos mercados emergentes.",
+    },
+    "water_sanitation": {
+        "product_name_pt": "Abastecimento de Água Potável, Saneamento e Utilities",
+        "indirect_jobs_mult": 2.4,
+        "import_subst_ratio": 0.78,
+        "payroll_opex_share": 0.32,
+        "world_product_pt": "Projectos de água e saneamento são prioritários para DFIs (AfDB, IFC, Banco Mundial) pelo impacto directo na saúde pública, produtividade urbana e clima.",
+        "national_economy_pt": "Redes eficientes de tratamento e redução de perdas (NRW) garantem abastecimento industrial e urbano sustentável.",
+    },
+    "tourism": {
+        "product_name_pt": "Turismo, Hotelaria e Eco-Resorts",
+        "indirect_jobs_mult": 2.3,
+        "import_subst_ratio": 0.70,
+        "payroll_opex_share": 0.36,
+        "world_product_pt": "O turismo internacional e corporativo africano cresce acima da média global em segmentos de negócios, natureza e conferências MICE.",
+        "national_economy_pt": "Unidades hoteleiras captam divisas de visitantes internacionais e geram forte efeito multiplicador sobre agricultura, transportes e serviços locais.",
+    },
+    "technology": {
+        "product_name_pt": "Tecnologia, Fintech, Cloud e Software Corporativo",
+        "indirect_jobs_mult": 2.2,
+        "import_subst_ratio": 0.80,
+        "payroll_opex_share": 0.48,
+        "world_product_pt": "Plataformas SaaS e pagamentos digitais lideram a inclusão financeira e automação empresarial em mercados africanos de rápido crescimento.",
+        "national_economy_pt": "Soluções digitais desenvolvidas em África substituem licenciamento de software importado em USD e exportam serviços tecnológicos regionais.",
+    },
+    "retail": {
+        "product_name_pt": "Retalho Moderno, Grossistas e Cadeias de Distribuição",
+        "indirect_jobs_mult": 1.9,
+        "import_subst_ratio": 0.66,
+        "payroll_opex_share": 0.25,
+        "world_product_pt": "A formalização do retalho moderno amplia rastreabilidade fiscal, cadeia de frio alimentar e escala para produtores locais.",
+        "national_economy_pt": "Centros de distribuição e supermercados integram produtores agrícolas e indústrias nacionais nas prateleiras urbanas.",
+    },
+    "real_estate": {
+        "product_name_pt": "Imobiliário Comercial, Habitacional e Parques Logísticos",
+        "indirect_jobs_mult": 2.2,
+        "import_subst_ratio": 0.68,
+        "payroll_opex_share": 0.22,
+        "world_product_pt": "Activos imobiliários institucionais geram rendimentos previsíveis indexados à inflação com procura estrutural em metrópoles africanas.",
+        "national_economy_pt": "O crescimento urbano em África impulsiona procura por habitação, escritórios classe A e armazéns logísticos modernos.",
     },
 }
 
@@ -93,8 +173,6 @@ def _sector_profile(sector: str) -> dict[str, Any]:
     raw = (sector or "services").lower().strip()
     if raw in SECTOR_ECONOMIC_PROFILES:
         return SECTOR_ECONOMIC_PROFILES[raw]
-    if raw in ("tourism", "technology", "health", "education", "retail", "real_estate"):
-        return SECTOR_ECONOMIC_PROFILES["services"]
     return SECTOR_ECONOMIC_PROFILES["services"]
 
 

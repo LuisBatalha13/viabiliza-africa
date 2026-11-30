@@ -13,6 +13,7 @@ from app.application.use_cases.reports.mappers import to_report_output
 from app.config import Config
 from app.domain.enums.audit_action import AuditAction
 from app.domain.enums.audit_entity_type import AuditEntityType
+from app.domain.enums.currency import Currency
 from app.domain.enums.report_deliverable import ReportDeliverable
 from app.domain.enums.report_language import ReportLanguage
 from app.domain.enums.report_template import ReportTemplate
@@ -81,8 +82,8 @@ class GenerateReportUseCase:
             raise ValidationError(f"Tipo inválido. Valores: {', '.join(ReportType.values())}")
         if not ReportLanguage.is_valid(language):
             raise ValidationError(f"Idioma inválido. Valores: {', '.join(ReportLanguage.values())}")
-        if currency not in ("USD", "EUR", "AOA"):
-            raise ValidationError("Moeda deve ser USD, EUR ou AOA")
+        if not Currency.is_valid(currency):
+            raise ValidationError(f"Moeda inválida. Valores: {', '.join(Currency.values())}")
         resolved_style = (template_style or "classic").strip().lower()
         if not ReportTemplate.is_valid(resolved_style):
             raise ValidationError(f"Modelo visual inválido. Valores: {', '.join(ReportTemplate.values())}")

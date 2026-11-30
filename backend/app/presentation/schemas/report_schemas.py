@@ -1,6 +1,7 @@
 from marshmallow import Schema, fields, validate
 
 from app.domain.enums.bank_code import BankCode
+from app.domain.enums.currency import Currency
 from app.domain.enums.report_deliverable import ReportDeliverable
 from app.domain.enums.report_language import ReportLanguage
 from app.domain.enums.report_template import ReportTemplate
@@ -10,7 +11,7 @@ from app.domain.enums.report_type import ReportType
 class GenerateReportSchema(Schema):
     report_type = fields.String(required=True, validate=validate.OneOf(ReportType.values()))
     language = fields.String(load_default="pt", validate=validate.OneOf(ReportLanguage.values()))
-    currency = fields.String(load_default="AOA", validate=validate.OneOf(["USD", "EUR", "AOA"]))
+    currency = fields.String(load_default="AOA", validate=validate.OneOf(Currency.values()))
     print_optimized = fields.Boolean(load_default=False)
     template_style = fields.String(load_default="classic", validate=validate.OneOf(ReportTemplate.values()))
     deliverable_format = fields.String(load_default="feasibility_study", validate=validate.OneOf(ReportDeliverable.values()))

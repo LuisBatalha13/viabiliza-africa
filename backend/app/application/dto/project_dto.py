@@ -45,6 +45,7 @@ class CreateProjectInput:
     matched_import_categories: list[str] | None = None
     commodity_tags: list[str] | None = None
     hs_code: str | None = None
+    promoter_type: str = "private_corporate"
 
 
 @dataclass(frozen=True)
@@ -89,6 +90,7 @@ class UpdateProjectInput:
     matched_import_categories: list[str] | None = None
     commodity_tags: list[str] | None = None
     hs_code: str | None = None
+    promoter_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -209,6 +211,7 @@ class ProjectOutput:
     matched_import_categories: list[str] | None = None
     commodity_tags: list[str] | None = None
     hs_code: str | None = None
+    promoter_type: str = "private_corporate"
     my_access: dict | None = None
 
 

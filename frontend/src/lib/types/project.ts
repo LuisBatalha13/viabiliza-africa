@@ -36,6 +36,8 @@ export interface Project {
 
   currency: string;
 
+  promoter_type?: string;
+
   investment_amount: string;
 
   project_horizon_years: number;
@@ -281,6 +283,8 @@ export interface ProjectMetadata {
 
   statuses: MetadataOption[];
 
+  promoter_types?: Array<{ value: string; label: string; label_en?: string }>;
+
   share_permissions: MetadataOption[];
 
   banks: MetadataOption[];
@@ -316,6 +320,8 @@ export interface CreateProjectPayload {
   country: string;
 
   currency: string;
+
+  promoter_type?: string;
 
   investment_amount: string;
 

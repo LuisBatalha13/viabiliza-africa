@@ -67,7 +67,8 @@ class UpdateProjectUseCase:
                 )
             raise AuthorizationError("Não tem permissão para editar este projeto")
 
-        self._validate_updates(input_data)
+        effective_country = (input_data.country or project.country.value).upper()
+        self._validate_updates(input_data, is_angola=(effective_country == "AO"))
 
         sector = ProjectSector(input_data.sector) if input_data.sector else None
         country = Country(input_data.country.upper()) if input_data.country else None
@@ -84,7 +85,7 @@ class UpdateProjectUseCase:
         municipality = input_data.company_municipality
         address = input_data.company_address
 
-        if province and municipality:
+        if effective_country == "AO" and province and municipality:
             if lat is None and lng is None and geocode_verified is None:
                 geo = self._geocoder.geocode(
                     province_code=province,
@@ -151,6 +152,7 @@ class UpdateProjectUseCase:
             matched_import_categories=classification["matched_import_categories"],
             commodity_tags=classification["commodity_tags"],
             hs_code=input_data.hs_code,
+            promoter_type=input_data.promoter_type,
         )
 
         self._access_logs.create(
@@ -170,7 +172,7 @@ class UpdateProjectUseCase:
             cost_items=cost_items,
         )
 
-    def _validate_updates(self, input_data: UpdateProjectInput) -> None:
+    def _validate_updates(self, input_data: UpdateProjectInput, *, is_angola: bool = True) -> None:
         if input_data.sector and not ProjectSector.is_valid(input_data.sector):
             raise ValidationError(f"Setor inválido. Valores: {', '.join(ProjectSector.values())}")
         if input_data.country and not Country.is_valid(input_data.country):
@@ -192,9 +194,9 @@ class UpdateProjectUseCase:
             raise ValidationError(
                 f"Banco inválido. Valores: {', '.join(FinancingBank.values())}"
             )
-        if input_data.company_province and not is_valid_province(input_data.company_province):
+        if is_angola and input_data.company_province and not is_valid_province(input_data.company_province):
             raise ValidationError("Província inválida")
-        if input_data.company_province and input_data.company_municipality and not is_valid_municipality(
+        if is_angola and input_data.company_province and input_data.company_municipality and not is_valid_municipality(
             input_data.company_province, input_data.company_municipality
         ):
             raise ValidationError("Município inválido para a província seleccionada")

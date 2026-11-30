@@ -1,4 +1,6 @@
-from marshmallow import Schema, ValidationError, fields, pre_load, validate, validates
+import re
+
+from marshmallow import Schema, ValidationError, fields, pre_load, validate, validates_schema
 
 from app.domain.catalog.angola_admin_divisions import is_valid_municipality, is_valid_province
 from app.domain.enums.country import Country
@@ -7,6 +9,7 @@ from app.domain.enums.financing_bank import FinancingBank
 from app.domain.enums.financing_type import FinancingType
 from app.domain.enums.project_sector import ProjectSector
 from app.domain.enums.project_status import ProjectStatus
+from app.domain.enums.promoter_type import PromoterType
 from app.domain.enums.share_permission import SharePermission
 from app.domain.validators.angola_national import is_valid_bi_format, is_valid_local_phone
 
@@ -29,6 +32,7 @@ _OPTIONAL_BLANK_FIELDS = (
     "financing_type",
     "loan_term_months",
     "bank_branch",
+    "promoter_type",
 )
 
 
@@ -50,7 +54,6 @@ def _blank_to_none(data: dict) -> dict:
         elif isinstance(value, str) and value.strip().lower() == "nan":
             cleaned[key] = None
 
-    # Input number vazio no browser costuma chegar como 0
     loan_term = cleaned.get("loan_term_months")
     if loan_term is not None:
         try:
@@ -66,13 +69,28 @@ def _blank_to_none(data: dict) -> dict:
 def _validate_bi_field(value: str) -> None:
     if not is_valid_bi_format(value):
         raise ValidationError(
-            "Formato de BI inválido. Use 9 dígitos + 2 letras + 3 dígitos (ex: 006151112LA041)"
+            "Formato de BI inválido. Use 9 dígitos + 2 letras + 3 dígitos (ex: 006151112LA041)",
+            field_name="rep_id_number",
         )
 
 
-def _validate_phone_field(value: str) -> None:
+def _validate_phone_field(value: str, field_name: str = "rep_phone") -> None:
     if value and not is_valid_local_phone(value):
-        raise ValidationError("Contacto inválido: 9 dígitos numéricos começando por 9")
+        raise ValidationError(
+            "Contacto inválido: 9 dígitos numéricos começando por 9",
+            field_name=field_name,
+        )
+
+
+def _validate_intl_phone(value: str | None, field_name: str) -> None:
+    if not value:
+        return
+    digits = re.sub(r"\D", "", value)
+    if len(digits) < 7 or len(digits) > 16:
+        raise ValidationError(
+            "Contacto telefónico internacional inválido (mínimo 7 dígitos, ex: +27110001234)",
+            field_name=field_name,
+        )
 
 
 class CreateProjectSchema(Schema):
@@ -83,6 +101,10 @@ class CreateProjectSchema(Schema):
     sector = fields.String(required=True, validate=validate.OneOf(ProjectSector.values()))
     country = fields.String(required=True, validate=validate.OneOf(Country.values()))
     currency = fields.String(required=True, validate=validate.OneOf(Currency.values()))
+    promoter_type = fields.String(
+        load_default=PromoterType.PRIVATE_CORPORATE.value,
+        validate=validate.OneOf(PromoterType.values()),
+    )
     investment_amount = fields.Decimal(
         required=True, places=2, as_string=True, validate=validate.Range(min=0.01)
     )
@@ -99,14 +121,14 @@ class CreateProjectSchema(Schema):
     bank_rate_source_url = fields.String(allow_none=True, validate=validate.Length(max=500))
     rep_full_name = fields.String(required=True, validate=validate.Length(min=2, max=200))
     rep_email = fields.Email(required=True)
-    rep_id_number = fields.String(required=True, validate=validate.Length(min=14, max=14))
-    rep_phone = fields.String(required=True, validate=validate.Length(min=9, max=9))
+    rep_id_number = fields.String(required=True, validate=validate.Length(min=4, max=40))
+    rep_phone = fields.String(required=True, validate=validate.Length(min=7, max=20))
     rep_role = fields.String(allow_none=True, validate=validate.Length(max=100))
-    company_province = fields.String(required=True, validate=validate.Length(max=50))
-    company_municipality = fields.String(required=True, validate=validate.Length(max=100))
+    company_province = fields.String(required=True, validate=validate.Length(min=2, max=80))
+    company_municipality = fields.String(required=True, validate=validate.Length(min=2, max=100))
     company_address = fields.String(allow_none=True, validate=validate.Length(max=1000))
     company_activity = fields.String(allow_none=True, validate=validate.Length(max=300))
-    company_phone = fields.String(allow_none=True, validate=validate.Length(max=9))
+    company_phone = fields.String(allow_none=True, validate=validate.Length(min=7, max=20))
     company_email = fields.Email(allow_none=True)
     company_website = fields.String(allow_none=True, validate=validate.Length(max=300))
     company_latitude = fields.Decimal(allow_none=True, places=7, as_string=True)
@@ -127,21 +149,23 @@ class CreateProjectSchema(Schema):
     def _clean_optional_blanks(self, data, **kwargs):
         return _blank_to_none(data)
 
-    @validates("rep_id_number")
-    def _check_rep_bi(self, value: str, **kwargs) -> None:
-        _validate_bi_field(value)
-
-    @validates("rep_phone")
-    def _check_rep_phone(self, value: str, **kwargs) -> None:
-        _validate_phone_field(value)
-
-    @validates("company_phone")
-    def _check_company_phone(self, value: str | None, **kwargs) -> None:
-        if value:
-            _validate_phone_field(value)
+    @validates_schema
+    def _validate_country_identity(self, data, **kwargs) -> None:
+        country = (data.get("country") or "AO").upper()
+        if country == "AO":
+            _validate_bi_field(data.get("rep_id_number") or "")
+            _validate_phone_field(data.get("rep_phone") or "", "rep_phone")
+            if data.get("company_phone"):
+                _validate_phone_field(data["company_phone"], "company_phone")
+        else:
+            _validate_intl_phone(data.get("rep_phone"), "rep_phone")
+            _validate_intl_phone(data.get("company_phone"), "company_phone")
 
     @staticmethod
     def validate_location(data: dict) -> None:
+        country = (data.get("country") or "AO").upper()
+        if country != "AO":
+            return
         province = data.get("company_province")
         municipality = data.get("company_municipality")
         if province and not is_valid_province(province):
@@ -158,6 +182,7 @@ class UpdateProjectSchema(Schema):
     sector = fields.String(validate=validate.OneOf(ProjectSector.values()))
     country = fields.String(validate=validate.OneOf(Country.values()))
     currency = fields.String(validate=validate.OneOf(Currency.values()))
+    promoter_type = fields.String(validate=validate.OneOf(PromoterType.values()))
     investment_amount = fields.Decimal(
         places=2, as_string=True, validate=validate.Range(min=0.01)
     )
@@ -172,14 +197,14 @@ class UpdateProjectSchema(Schema):
     bank_rate_source_url = fields.String(allow_none=True, validate=validate.Length(max=500))
     rep_full_name = fields.String(validate=validate.Length(min=2, max=200))
     rep_email = fields.Email()
-    rep_id_number = fields.String(validate=validate.Length(min=14, max=14))
-    rep_phone = fields.String(validate=validate.Length(min=9, max=9))
+    rep_id_number = fields.String(validate=validate.Length(min=4, max=40))
+    rep_phone = fields.String(validate=validate.Length(min=7, max=20))
     rep_role = fields.String(allow_none=True, validate=validate.Length(max=100))
-    company_province = fields.String(validate=validate.Length(max=50))
-    company_municipality = fields.String(validate=validate.Length(max=100))
+    company_province = fields.String(validate=validate.Length(min=2, max=80))
+    company_municipality = fields.String(validate=validate.Length(min=2, max=100))
     company_address = fields.String(allow_none=True, validate=validate.Length(max=1000))
     company_activity = fields.String(allow_none=True, validate=validate.Length(max=300))
-    company_phone = fields.String(allow_none=True, validate=validate.Length(max=9))
+    company_phone = fields.String(allow_none=True, validate=validate.Length(min=7, max=20))
     company_email = fields.Email(allow_none=True)
     company_website = fields.String(allow_none=True, validate=validate.Length(max=300))
     company_latitude = fields.Decimal(allow_none=True, places=7, as_string=True)
@@ -200,20 +225,21 @@ class UpdateProjectSchema(Schema):
     def _clean_optional_blanks(self, data, **kwargs):
         return _blank_to_none(data)
 
-    @validates("rep_id_number")
-    def _check_rep_bi(self, value: str, **kwargs) -> None:
-        if value:
-            _validate_bi_field(value)
-
-    @validates("rep_phone")
-    def _check_rep_phone(self, value: str, **kwargs) -> None:
-        if value:
-            _validate_phone_field(value)
-
-    @validates("company_phone")
-    def _check_company_phone(self, value: str | None, **kwargs) -> None:
-        if value:
-            _validate_phone_field(value)
+    @validates_schema
+    def _validate_country_identity(self, data, **kwargs) -> None:
+        country = (data.get("country") or "").upper()
+        if country == "AO":
+            if data.get("rep_id_number"):
+                _validate_bi_field(data["rep_id_number"])
+            if data.get("rep_phone"):
+                _validate_phone_field(data["rep_phone"], "rep_phone")
+            if data.get("company_phone"):
+                _validate_phone_field(data["company_phone"], "company_phone")
+        elif country:
+            if data.get("rep_phone"):
+                _validate_intl_phone(data["rep_phone"], "rep_phone")
+            if data.get("company_phone"):
+                _validate_intl_phone(data["company_phone"], "company_phone")
 
 
 class GeocodeLocationSchema(Schema):
@@ -228,3 +254,6 @@ class ShareProjectSchema(Schema):
         load_default="view",
         validate=validate.OneOf(SharePermission.values()),
     )
+    job_title = fields.String(allow_none=True, validate=validate.Length(max=100))
+    office_member_id = fields.UUID(allow_none=True)
+    capabilities = fields.Dict(keys=fields.String(), values=fields.Boolean(), allow_none=True)

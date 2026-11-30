@@ -162,11 +162,28 @@ class DownloadReportUseCase:
         if fmt == "xlsx":
             if self._aggregator is None:
                 raise ValidationError("Exportação Excel (.xlsx) não configurada neste servidor")
+            meta = report.metadata if isinstance(report.metadata, dict) else {}
+
+            if report.report_type == ReportType.ACADEMIC:
+                from app.infrastructure.excel.academic_excel_exporter import AcademicExcelExporter
+
+                bundle = self._aggregator.aggregate(
+                    project_id,
+                    report_currency=report.currency,
+                    report_language=report.language.value,
+                )
+                bundle.verification_hash = report.verification_hash
+                bundle.template_style = meta.get("template_style", "classic")
+                bundle.include_teacher_guide = bool(meta.get("include_teacher_guide", True))
+                xlsx_bytes = AcademicExcelExporter().export(bundle)
+                filename = f"Academia_Caso_Estudo_{report.id}.xlsx"
+                return xlsx_bytes, filename, False
+
             from app.infrastructure.excel.bda_excel_exporter import BdaExcelExporter
 
             if report.report_type != ReportType.BDA:
                 raise ValidationError(
-                    "O formulário Excel oficial neste endpoint está disponível para relatórios BDA; "
+                    "O formulário Excel neste endpoint está disponível para relatórios BDA e Académico; "
                     "para outros modelos utilize Análise -> Exportar Excel."
                 )
             bundle = self._aggregator.aggregate(
@@ -175,7 +192,6 @@ class DownloadReportUseCase:
                 report_language=report.language.value,
             )
             bundle.verification_hash = report.verification_hash
-            meta = report.metadata if isinstance(report.metadata, dict) else {}
             bundle.template_style = meta.get("template_style", "classic")
             bundle.deliverable_format = meta.get("deliverable_format", "feasibility_study")
             xlsx_bytes = BdaExcelExporter().export(bundle)

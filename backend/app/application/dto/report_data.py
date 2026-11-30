@@ -38,6 +38,7 @@ class ReportProjectData:
     risk_register: list | None = None
     aipex_incentives: list | None = None
     bankable_dossier: dict | None = None
+    promoter_type: str = "private_corporate"
 
 
 @dataclass

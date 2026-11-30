@@ -4,7 +4,7 @@ from decimal import Decimal
 
 @dataclass
 class FinancialAssumptions:
-    """Pressupostos financeiros para análise de viabilidade."""
+    """Pressupostos financeiros para análise de viabilidade (Privado, Público & PPP)."""
 
     annual_revenue_year1: Decimal
     revenue_growth_rate: Decimal = Decimal("8")       # %
@@ -29,6 +29,13 @@ class FinancialAssumptions:
     treasury_reserve_months: float = 1.5
     operational_drivers: dict | None = None
     sector: str | None = None
+    # P1 — Infraestrutura Plurianual, Governo & PPP
+    construction_years: int = 0
+    sustaining_capex_pct: Decimal = Decimal("0")      # % CAPEX/ano em operação
+    is_public_ppp: bool = False
+    vgf_grant_pct: Decimal = Decimal("0")             # % CAPEX financiada por subvenção pública VGF
+    availability_payment_annual: Decimal = Decimal("0")
+    economic_benefit_multiplier: Decimal = Decimal("1.35")
 
     def to_dict(self) -> dict:
         data = {
@@ -53,6 +60,12 @@ class FinancialAssumptions:
             "nfm_receivable_days": self.nfm_receivable_days,
             "nfm_payable_days": self.nfm_payable_days,
             "treasury_reserve_months": self.treasury_reserve_months,
+            "construction_years": self.construction_years,
+            "sustaining_capex_pct": str(self.sustaining_capex_pct),
+            "is_public_ppp": self.is_public_ppp,
+            "vgf_grant_pct": str(self.vgf_grant_pct),
+            "availability_payment_annual": str(self.availability_payment_annual),
+            "economic_benefit_multiplier": str(self.economic_benefit_multiplier),
         }
         if isinstance(self.operational_drivers, dict) and self.operational_drivers:
             data["operational_drivers"] = dict(self.operational_drivers)
@@ -64,7 +77,7 @@ class FinancialAssumptions:
     def from_dict(cls, data: dict) -> "FinancialAssumptions":
         def dec(key: str, default: str = "0") -> Decimal:
             val = data.get(key)
-            return Decimal(str(val)) if val is not None else Decimal(default)
+            return Decimal(str(val)) if val is not None and val != "" else Decimal(default)
 
         def opt_int(key: str, default: int) -> int:
             raw = data.get(key)
@@ -105,6 +118,12 @@ class FinancialAssumptions:
             treasury_reserve_months=opt_float("treasury_reserve_months", 1.5),
             operational_drivers=op_drivers,
             sector=str(raw_sector) if raw_sector else None,
+            construction_years=max(0, min(5, opt_int("construction_years", 0))),
+            sustaining_capex_pct=dec("sustaining_capex_pct", "0"),
+            is_public_ppp=bool(data.get("is_public_ppp", False)),
+            vgf_grant_pct=dec("vgf_grant_pct", "0"),
+            availability_payment_annual=dec("availability_payment_annual", "0"),
+            economic_benefit_multiplier=dec("economic_benefit_multiplier", "1.35"),
         )
 
 
@@ -134,10 +153,13 @@ class CashFlowProjection:
     delta_working_capital: list[float] = field(default_factory=list)
     closing_cash: list[float] = field(default_factory=list)         # Saldo acumulado de tesouraria (líquido de descoberto)
     balance_sheet: list[dict] = field(default_factory=list)         # Balanço Previsional PGC (Ano 0..N)
+    sustaining_capex: list[float] = field(default_factory=list)     # CAPEX de manutenção/substituição anual
     capex_initial: float = 0.0
     nfm_initial: float = 0.0
     global_investment_i0: float = 0.0
     salvage_terminal: float = 0.0
+    vgf_grant_amount: float = 0.0
+    construction_years: int = 0
 
     def to_dict(self) -> dict:
         return {
@@ -163,8 +185,11 @@ class CashFlowProjection:
             "delta_working_capital": self.delta_working_capital,
             "closing_cash": self.closing_cash,
             "balance_sheet": self.balance_sheet,
+            "sustaining_capex": self.sustaining_capex,
             "capex_initial": self.capex_initial,
             "nfm_initial": self.nfm_initial,
             "global_investment_i0": self.global_investment_i0,
             "salvage_terminal": self.salvage_terminal,
+            "vgf_grant_amount": self.vgf_grant_amount,
+            "construction_years": self.construction_years,
         }

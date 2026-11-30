@@ -256,7 +256,7 @@ export function ReportsTab({ project }: { project: Project }) {
   const [templateOptions, setTemplateOptions] =
     useState<ReportTemplateOption[]>(DEFAULT_TEMPLATE_OPTIONS);
   const [language, setLanguage] = useState(locale);
-  const [reportCurrency, setReportCurrency] = useState(displayCurrency);
+  const [reportCurrency, setReportCurrency] = useState<string>(project.currency || displayCurrency);
   const [includeTeacherGuide, setIncludeTeacherGuide] = useState(true);
   const [whatsappPhone, setWhatsappPhone] = useState("");
   const [bankCode, setBankCode] = useState<"bfa" | "bda">("bfa");
@@ -579,15 +579,29 @@ export function ReportsTab({ project }: { project: Project }) {
                             : "PPTX"}
                         </span>
                       </Button>
-                      {report.report_type === "bda" && (
+                      {(report.report_type === "bda" || report.report_type === "academic") && (
                         <Button
                           variant="outline"
                           size="sm"
                           onClick={() => void handleDownload(report.id, "xlsx")}
-                          title={locale === "en" ? "Download Official BDA Excel (.xlsx)" : "Descarregar Formulário Excel BDA (.xlsx)"}
+                          title={
+                            report.report_type === "academic"
+                              ? locale === "en"
+                                ? "Download Teaching Spreadsheet (.xlsx with live Excel formulas)"
+                                : "Descarregar Caderno Excel Didáctico (.xlsx com fórmulas vivas)"
+                              : locale === "en"
+                                ? "Download Official BDA Excel (.xlsx)"
+                                : "Descarregar Formulário Excel BDA (.xlsx)"
+                          }
                         >
                           <FileSpreadsheet className="h-4 w-4 text-amber-600" />
-                          <span className="ml-1 text-[11px] font-semibold text-amber-700">Excel BDA</span>
+                          <span className="ml-1 text-[11px] font-semibold text-amber-700">
+                            {report.report_type === "academic"
+                              ? locale === "en"
+                                ? "Teaching .xlsx"
+                                : "Excel Aula"
+                              : "Excel BDA"}
+                          </span>
                         </Button>
                       )}
                       <Button
@@ -859,11 +873,24 @@ export function ReportsTab({ project }: { project: Project }) {
           <Select
             label={t("common.currency")}
             value={reportCurrency}
-            onChange={(e) => setReportCurrency(e.target.value as "AOA" | "USD" | "EUR")}
+            onChange={(e) => setReportCurrency(e.target.value)}
           >
             <option value="USD">USD</option>
             <option value="EUR">EUR</option>
             <option value="AOA">AOA</option>
+            <option value="ZAR">ZAR (South Africa)</option>
+            <option value="NGN">NGN (Nigeria)</option>
+            <option value="KES">KES (Kenya)</option>
+            <option value="GHS">GHS (Ghana)</option>
+            <option value="MZN">MZN (Mozambique)</option>
+            <option value="XOF">XOF (BCEAO)</option>
+            <option value="XAF">XAF (BEAC)</option>
+            {project.currency &&
+            !["USD", "EUR", "AOA", "ZAR", "NGN", "KES", "GHS", "MZN", "XOF", "XAF"].includes(
+              project.currency,
+            ) ? (
+              <option value={project.currency}>{project.currency}</option>
+            ) : null}
           </Select>
           {reportType === "academic" && (
             <label className="flex items-start gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-950 sm:col-span-2 cursor-pointer">

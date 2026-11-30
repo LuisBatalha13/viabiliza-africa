@@ -106,6 +106,7 @@ class ReportDataAggregator:
                 risk_register=getattr(project, "risk_register", None),
                 aipex_incentives=getattr(project, "aipex_incentives", None),
                 bankable_dossier=getattr(project, "bankable_dossier", None),
+                promoter_type=getattr(project, "promoter_type", None) or "private_corporate",
             ),
             cost_items=[
                 {

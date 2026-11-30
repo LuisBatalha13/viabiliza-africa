@@ -347,11 +347,57 @@ _CROSS = SectorModule(
     certifications=(),
 )
 
+_HEALTHCARE = SectorModule(
+    code="healthcare",
+    name_pt="Saúde, Clínicas, Consultórios & Diagnóstico",
+    name_en="Healthcare, Clinics & Diagnostics",
+    description_pt="Consultórios, clínicas, laboratórios, gestão hospitalar, seguros/convênios e biossegurança.",
+    description_en="Clinics, specialist practices, diagnostics, hospital management and clinical governance.",
+    priority="high",
+    sectors=(ProjectSector.HEALTH.value,),
+    use_cases=(
+        _uc("UC101", "Capacidade Clínica & Fluxo de Consultas", "Clinical Capacity & Outpatient Flow",
+            ("RN201: Consultórios × turnos × taxa ocupação",), "automated",
+            ("Consultas/mês", "Receita por especialidade"),
+            ("Monthly visits", "Specialty revenue")),
+        _uc("UC102", "Repasse Médico & Seguradoras (PMR)", "Physician Split & Insurer Receivables",
+            ("RN202: Segregação convênios vs particular",), "automated",
+            ("Margem clínica líquida", "Fundo de maneio hospitalar"),
+            ("Net clinical margin", "Healthcare working capital")),
+    ),
+    kpis_pt=("Ocupação clínica", "Receita/paciente", "Tempo de espera", "Repasse médico"),
+    kpis_en=("Clinical occupancy", "Revenue/patient", "Wait time", "Physician share"),
+    certifications=("ISO 15189", "JCI", "IFC EHS Healthcare"),
+)
+
+_EDUCATION = SectorModule(
+    code="education",
+    name_pt="Educação, Ensino Superior & Centros de Formação",
+    name_en="Education, Universities & Vocational Institutes",
+    description_pt="Escolas, universidades, laboratórios académicos, bolsas de estudo e investigação aplicada.",
+    description_en="Universities, schools, research labs, tuition models and employability KPIs.",
+    priority="high",
+    sectors=(ProjectSector.EDUCATION.value,),
+    use_cases=(
+        _uc("UC103", "Dimensionamento Lectivo & Matrículas", "Academic Capacity & Enrolment Model",
+            ("RN203: Alunos × propinas × taxa retenção",), "automated",
+            ("Receita lectiva", "Capacidade laboratorial"),
+            ("Tuition revenue", "Lab capacity")),
+        _uc("UC104", "Indicadores Universitários & Extensão", "University KPIs & Research Grants",
+            ("RN204: Empregabilidade e bolsas",), "automated",
+            ("Empregabilidade %", "Sustentabilidade docente"),
+            ("Employability %", "Faculty sustainability")),
+    ),
+    kpis_pt=("Alunos matriculados", "Retenção", "Empregabilidade", "Receita/estudante"),
+    kpis_en=("Enrolled students", "Retention rate", "Employability", "Revenue/student"),
+    certifications=("ISO 21001", "Acreditacão MESCTI / CHE / NUC"),
+)
+
 _ALL_MODULES: dict[str, SectorModule] = {
-    m.code: m for m in (_AGRI, _INDUSTRY, _INFRA, _MOBILITY, _TOURISM, _ESG, _CROSS)
+    m.code: m for m in (_AGRI, _INDUSTRY, _INFRA, _MOBILITY, _TOURISM, _HEALTHCARE, _EDUCATION, _ESG, _CROSS)
 }
 
-# Sector económico → módulo primário (demais usam serviços gerais)
+# Sector económico → módulo primário
 _PRIMARY_MODULE_BY_SECTOR: dict[str, str] = {
     ProjectSector.AGRICULTURE.value: "agri_tech",
     ProjectSector.LIVESTOCK.value: "agri_tech",
@@ -361,13 +407,17 @@ _PRIMARY_MODULE_BY_SECTOR: dict[str, str] = {
     ProjectSector.MINING.value: "industry_40",
     ProjectSector.ENERGY.value: "infrastructure",
     ProjectSector.CONSTRUCTION.value: "infrastructure",
+    ProjectSector.ROADS_BRIDGES.value: "infrastructure",
+    ProjectSector.PORTS_MARITIME.value: "infrastructure",
+    ProjectSector.AIRPORTS.value: "infrastructure",
+    ProjectSector.WATER_SANITATION.value: "infrastructure",
     ProjectSector.REAL_ESTATE.value: "infrastructure",
     ProjectSector.TECHNOLOGY.value: "infrastructure",
     ProjectSector.TRANSPORT.value: "mobility",
     ProjectSector.TOURISM.value: "tourism",
+    ProjectSector.HEALTH.value: "healthcare",
+    ProjectSector.EDUCATION.value: "education",
     ProjectSector.SERVICES.value: "industry_40",
-    ProjectSector.HEALTH.value: "industry_40",
-    ProjectSector.EDUCATION.value: "industry_40",
     ProjectSector.RETAIL.value: "industry_40",
     ProjectSector.OTHER.value: "industry_40",
 }

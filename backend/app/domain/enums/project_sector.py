@@ -2,7 +2,7 @@ from enum import Enum
 
 
 class ProjectSector(str, Enum):
-    """Setores económicos suportados (foco mercado africano)."""
+    """Setores económicos suportados (Primário, Secundário, Terciário & Infraestrutura Pública Africana)."""
 
     AGRICULTURE = "agriculture"
     LIVESTOCK = "livestock"
@@ -13,6 +13,10 @@ class ProjectSector(str, Enum):
     SERVICES = "services"
     ENERGY = "energy"
     CONSTRUCTION = "construction"
+    ROADS_BRIDGES = "roads_bridges"
+    PORTS_MARITIME = "ports_maritime"
+    AIRPORTS = "airports"
+    WATER_SANITATION = "water_sanitation"
     TOURISM = "tourism"
     TECHNOLOGY = "technology"
     HEALTH = "health"
@@ -41,13 +45,17 @@ class ProjectSector(str, Enum):
             ProjectSector.MANUFACTURING: "Indústria",
             ProjectSector.SERVICES: "Serviços",
             ProjectSector.ENERGY: "Energia",
-            ProjectSector.CONSTRUCTION: "Construção",
+            ProjectSector.CONSTRUCTION: "Construção & Obras Públicas",
+            ProjectSector.ROADS_BRIDGES: "Estradas, Pontes & Obras Viárias",
+            ProjectSector.PORTS_MARITIME: "Portos & Terminais Marítimos",
+            ProjectSector.AIRPORTS: "Aeroportos & Infraestrutura Aeronáutica",
+            ProjectSector.WATER_SANITATION: "Água, Saneamento & Utilities",
             ProjectSector.TOURISM: "Turismo & Hotelaria",
             ProjectSector.TECHNOLOGY: "Tecnologia / Fintech",
-            ProjectSector.HEALTH: "Saúde",
-            ProjectSector.EDUCATION: "Educação",
+            ProjectSector.HEALTH: "Saúde, Clínicas & Consultórios",
+            ProjectSector.EDUCATION: "Educação & Universidades",
             ProjectSector.RETAIL: "Retalho & Comércio",
-            ProjectSector.TRANSPORT: "Aviação & Transportes",
+            ProjectSector.TRANSPORT: "Aviação, Transportes & Logística",
             ProjectSector.REAL_ESTATE: "Imobiliário",
             ProjectSector.OTHER: "Outro",
         }

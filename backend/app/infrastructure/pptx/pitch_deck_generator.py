@@ -260,6 +260,9 @@ class PitchDeckPptxGenerator:
 
             include_guide = bool(getattr(data, "include_teacher_guide", True))
             pack = build_academic_pedagogical_pack(data, include_teacher_guide=include_guide)
+            is_en = pack.get("language") == "en"
+            capm = pack["capm_breakdown"]
+            yr_lbl = "Yr" if is_en else "Ano"
             revs_op = [_num(cf.get("revenue")[i]) for i in op_idx] if cf.get("revenue") else [0.0] * len(op_idx)
             ebits_op = [_num(cf.get("ebitda")[i]) for i in op_idx] if cf.get("ebitda") else [0.0] * len(op_idx)
             nets_op = [_num(cf.get("net_income")[i]) for i in op_idx] if cf.get("net_income") else [0.0] * len(op_idx)
@@ -276,16 +279,23 @@ class PitchDeckPptxGenerator:
             bar_l.fill.fore_color.rgb = c_accent
             bar_l.line.fill.background()
 
-            b_l = ls1.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.75), Inches(0.72), Inches(8.6), Inches(0.46))
+            b_l = ls1.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.75), Inches(0.72), Inches(8.8), Inches(0.46))
             b_l.fill.solid()
             b_l.fill.fore_color.rgb = c_accent
             b_l.line.fill.background()
             bp_l = b_l.text_frame.paragraphs[0]
-            bp_l.text = (
-                "  AULA DIDÁCTICA UNIVERSITÁRIA · EDIÇÃO DOCENTE (COM GABARITO)"
-                if include_guide
-                else "  AULA DIDÁCTICA UNIVERSITÁRIA · CADERNO DO ESTUDANTE"
-            )
+            if is_en:
+                bp_l.text = (
+                    "  UNIVERSITY LECTURE DECK · INSTRUCTOR EDITION (WITH KEY)"
+                    if include_guide
+                    else "  UNIVERSITY LECTURE DECK · STUDENT WORKBOOK"
+                )
+            else:
+                bp_l.text = (
+                    "  AULA DIDÁCTICA UNIVERSITÁRIA · EDIÇÃO DOCENTE (COM GABARITO)"
+                    if include_guide
+                    else "  AULA DIDÁCTICA UNIVERSITÁRIA · CADERNO DO ESTUDANTE"
+                )
             bp_l.font.bold = True
             bp_l.font.size = Pt(11)
             bp_l.font.color.rgb = c_white
@@ -294,88 +304,122 @@ class PitchDeckPptxGenerator:
             ttf_l = tb_l.text_frame
             ttf_l.word_wrap = True
             lp1 = ttf_l.paragraphs[0]
-            lp1.text = f"Estudo de Caso: {p.name}"
+            lp1.text = f"{'Case Study' if is_en else 'Estudo de Caso'}: {p.name}"
             lp1.font.bold = True
             lp1.font.size = Pt(34)
             lp1.font.color.rgb = c_white
             lp2 = ttf_l.add_paragraph()
-            lp2.text = f"{p.company_name or 'Entidade Promotora'} · Sector: {eco['sector_label_pt']}"
+            lp2.text = f"{p.company_name or ('Sponsor Entity' if is_en else 'Entidade Promotora')} · {eco['sector_label_pt']}"
             lp2.font.size = Pt(18)
             lp2.font.color.rgb = RGBColor(200, 230, 225)
             lp2.space_before = Pt(10)
             lp3 = ttf_l.add_paragraph()
-            lp3.text = f"{p.company_province or 'Luanda'}, {p.country} · Horizonte {horizon} Anos · WACC {pack['wacc_pct']:.2f}% · IFC / BNA 10/2020"
+            lp3.text = (
+                f"{p.company_province or ''}, {capm['country_label']} · {horizon}-Year Horizon · Nominal WACC {pack['wacc_pct']:.2f}% (Real {capm['wacc_real_pct']:.2f}%) · IFRS / AfDB"
+                if is_en
+                else f"{p.company_province or ''}, {capm['country_label']} · Horizonte {horizon} Anos · WACC {pack['wacc_pct']:.2f}% (Real {capm['wacc_real_pct']:.2f}%) · IFC / BNA / AfDB"
+            )
             lp3.font.size = Pt(13)
             lp3.font.color.rgb = RGBColor(180, 200, 215)
             lp3.space_before = Pt(8)
 
             lcover_metrics = [
-                ("INVESTIMENTO (I0 = CAPEX + NFM0)", _compact(i0_val), f"CAPEX {_compact(capex_val)} · NFM0 {_compact(nfm0_val)}"),
-                ("CRIAÇÃO DE VALOR (VAL)", _compact(vpl), f"WACC {pack['wacc_pct']:.2f}%"),
-                ("RETORNO (TIR / PAYBACK)", tir_str, f"Payback {pb_str}"),
-                ("IMPACTO NACIONAL (VAB)", _compact(eco["vab_total"]), f"DSCR Mín. {dscr_str}"),
+                ("GLOBAL OUTLAY (I0 = CAPEX+NWC0)" if is_en else "INVESTIMENTO (I0 = CAPEX + NFM0)", _compact(i0_val), f"CAPEX {_compact(capex_val)} · NFM0 {_compact(nfm0_val)}"),
+                ("NET PRESENT VALUE (NPV)" if is_en else "CRIAÇÃO DE VALOR (VAL)", _compact(vpl), f"WACC {pack['wacc_pct']:.2f}% | Ke {capm['ke_usd_pct']:.1f}%"),
+                ("RETURN (IRR / PAYBACK)" if is_en else "RETORNO (TIR / PAYBACK)", tir_str, f"Payback {pb_str}"),
+                ("ECONOMIC VALUE (GVA)" if is_en else "IMPACTO NACIONAL (VAB)", _compact(eco["vab_total"]), f"Min DSCR {dscr_str}"),
             ]
             for idx, (m_t, m_v, m_s) in enumerate(lcover_metrics):
                 _card(ls1, 0.75 + idx * 3.02, 4.45, 2.85, 1.55, m_t, m_v, m_s, accent=c_accent if idx % 2 else c_sec)
 
             lf1 = ls1.shapes.add_textbox(Inches(0.75), Inches(6.55), Inches(11.8), Inches(0.5))
             lf1p = lf1.text_frame.paragraphs[0]
-            lf1p.text = f"ViabilizA+ Academia · Emissão {datetime.now().strftime('%d/%m/%Y')} · Hash SHA-256 {(data.verification_hash or '')[:22]}..."
+            lf1p.text = f"ViabilizA+ Academia · {datetime.now().strftime('%d/%m/%Y')} · SHA-256 {(data.verification_hash or '')[:22]}..."
             lf1p.font.size = Pt(11)
             lf1p.font.color.rgb = RGBColor(210, 225, 235)
 
             # Slide 2: Objectivos Pedagógicos & Mapa da Aula
             ls2 = prs.slides.add_slide(blank)
-            _header_footer(ls2, "02", "OBJECTIVOS PEDAGÓGICOS & ROTEIRO DO SEMINÁRIO", "Competências Analíticas Trabalhadas a Partir dos Dados SSoT do Projecto")
-            roadmap = [
-                ["Módulo 1 (Slides 3–4)", "Estrutura de Investimento I0 & DRE", "Separar CAPEX vs NFM0 e EBITDA vs Lucro Líquido Contabilístico"],
-                ["Módulo 2 (Slides 5–6)", "Actualização (1+WACC)^-t, VAL & TIR", "Provar manualmente cada fluxo FCFF descontado e a decisão económica"],
-                ["Módulo 3 (Slides 7–8)", "Bancabilidade DSCR & Análise de Risco", "Avaliar solvabilidade BNA (>= 1.20x) e stress de +4 p.p. no WACC"],
-                ["Módulo 4 (Slides 9–10)", "Macroeconomia VAB/INE & Conceitos-Chave", "Ligar rentabilidade privada ao PRODESI, divisas e padrões IFC PS1–PS8"],
-                ["Módulo 5 (Slides 11–12)", "Caso de Estudo, Questões & Gabarito", "6 perguntas quantitativas/qualitativas para debate ou exame universitário"],
-            ]
-            _table(ls2, 0.55, 1.3, 12.22, 5.45, ["ETAPA DA AULA", "TEMA CENTRAL", "COMPETÊNCIA / RESULTADO ESPERADO"], roadmap, [2.7, 3.8, 5.72])
+            _header_footer(
+                ls2, "02",
+                "LEARNING OBJECTIVES & SEMINAR ROADMAP" if is_en else "OBJECTIVOS PEDAGÓGICOS & ROTEIRO DO SEMINÁRIO",
+                "Analytical Competencies Built on Live SSoT Project Actuals" if is_en else "Competências Analíticas Trabalhadas a Partir dos Dados SSoT do Projecto",
+            )
+            roadmap = (
+                [
+                    ["Module 1 (Slides 3–4)", "Global Outlay I0 & P&L Structure", "Separate CAPEX vs NWC0 and EBITDA vs Accounting Net Income"],
+                    ["Module 2 (Slides 5–6)", "CAPM Sovereign Risk, (1+r)^-t & NPV/IRR", "Audit manual FCFF discounting, Fisher real WACC and capital budgeting criteria"],
+                    ["Module 3 (Slides 7–8)", "Bankability (DSCR) & Risk Stress Test", "Test debt service coverage (>= 1.25x), +4 pp WACC shock and Monte Carlo"],
+                    ["Module 4 (Slides 9–10)", "Macro Impact (GVA / FX) & Bilingual Glossary", "Bridge corporate finance to AfDB economic impact and IFC PS1–PS8"],
+                    ["Module 5 (Slides 11–12)", "Case Study Questions & Instructor Key", "6 quantitative/policy seminar questions + verified solution key"],
+                ]
+                if is_en
+                else [
+                    ["Módulo 1 (Slides 3–4)", "Estrutura de Investimento I0 & DRE", "Separar CAPEX vs NFM0 e EBITDA vs Lucro Líquido Contabilístico"],
+                    ["Módulo 2 (Slides 5–6)", "CAPM Soberano, (1+WACC)^-t, VAL & TIR", "Provar manualmente cada fluxo FCFF descontado e a taxa real de Fisher"],
+                    ["Módulo 3 (Slides 7–8)", "Bancabilidade DSCR & Análise de Risco", "Avaliar solvabilidade BNA/IFC (>= 1.20x–1.25x) e stress +4 p.p. no WACC"],
+                    ["Módulo 4 (Slides 9–10)", "Macroeconomia VAB/INE & Conceitos-Chave", "Ligar rentabilidade privada ao impacto nacional, divisas e IFC PS1–PS8"],
+                    ["Módulo 5 (Slides 11–12)", "Caso de Estudo, Questões & Gabarito", "6 perguntas quantitativas/qualitativas para debate ou exame universitário"],
+                ]
+            )
+            _table(
+                ls2, 0.55, 1.3, 12.22, 5.45,
+                ["SESSION MODULE", "CORE TOPIC", "COMPETENCY / LEARNING OUTCOME"] if is_en else ["ETAPA DA AULA", "TEMA CENTRAL", "COMPETÊNCIA / RESULTADO ESPERADO"],
+                roadmap, [2.7, 3.8, 5.72],
+            )
 
             # Slide 3: Passo 1 — I0 = CAPEX + NFM0
             ls3 = prs.slides.add_slide(blank)
-            _header_footer(ls3, "03", "PASSO 1 — INVESTIMENTO GLOBAL (I0 = CAPEX + NFM0)", "Porque o Capital Circulante Inicial Integra a Saída do Ano 0")
+            _header_footer(
+                ls3, "03",
+                "STEP 1 — GLOBAL INVESTMENT (I0 = CAPEX + NWC0)" if is_en else "PASSO 1 — INVESTIMENTO GLOBAL (I0 = CAPEX + NFM0)",
+                "Why Initial Net Working Capital Integrates into Year-0 Outlay" if is_en else "Porque o Capital Circulante Inicial Integra a Saída do Ano 0",
+            )
             f0 = pack["formulas_walkthrough"][0]
-            _card(ls3, 0.55, 1.25, 3.9, 1.5, "CAPEX INICIAL", _compact(capex_val), "Imobilizado tangível e intangível")
-            _card(ls3, 4.7, 1.25, 3.9, 1.5, "NFM INICIAL (ANO 0)", _compact(nfm0_val), "Existências + clientes líquidos de fornecedores")
-            _card(ls3, 8.85, 1.25, 3.9, 1.5, "INVESTIMENTO TOTAL (I0)", _compact(i0_val), f0["formula"])
+            _card(ls3, 0.55, 1.25, 3.9, 1.5, "INITIAL CAPEX" if is_en else "CAPEX INICIAL", _compact(capex_val), "Fixed & intangible assets" if is_en else "Imobilizado tangível e intangível")
+            _card(ls3, 4.7, 1.25, 3.9, 1.5, "INITIAL NWC (NWC0)" if is_en else "NFM INICIAL (ANO 0)", _compact(nfm0_val), "Inventory + receivables net of payables" if is_en else "Existências + clientes líquidos de fornecedores")
+            _card(ls3, 8.85, 1.25, 3.9, 1.5, "GLOBAL OUTLAY (I0)" if is_en else "INVESTIMENTO TOTAL (I0)", _compact(i0_val), f0["formula"])
             _table(
                 ls3, 0.55, 3.0, 12.22, 3.7,
-                ["COMPONENTE DE DECISÃO", "DEFINIÇÃO & SUBSTITUIÇÃO NO CASO"],
+                ["DECISION COMPONENT" if is_en else "COMPONENTE DE DECISÃO", "DEFINITION & CASE APPLICATION" if is_en else "DEFINIÇÃO & SUBSTITUIÇÃO NO CASO"],
                 [
-                    ["Fórmula Geral", f0["formula"]],
-                    ["Variáveis", f0["variables"]],
-                    ["Aplicação Numérica Real", f0["substitution"]],
-                    ["Erro Comum em Aula", f0["pedagogical_note"]],
+                    ["General Formula" if is_en else "Fórmula Geral", f0["formula"]],
+                    ["Variables" if is_en else "Variáveis", f0["variables"]],
+                    ["Live Case Substitution" if is_en else "Aplicação Numérica Real", f0["substitution"]],
+                    ["Classroom Pitfall" if is_en else "Erro Comum em Aula", f0["pedagogical_note"]],
                 ],
                 [3.4, 8.82],
             )
 
             # Slide 4: Passo 2 — DRE & EBITDA vs Lucro Líquido
             ls4 = prs.slides.add_slide(blank)
-            _header_footer(ls4, "04", "PASSO 2 — DEMONSTRAÇÃO DE RESULTADOS (EBITDA VS. LUCRO LÍQUIDO)", "Porque Partimos do EBITDA e Não do Lucro Líquido para Medir Caixa")
+            _header_footer(
+                ls4, "04",
+                "STEP 2 — INCOME STATEMENT (EBITDA VS. NET INCOME)" if is_en else "PASSO 2 — DEMONSTRAÇÃO DE RESULTADOS (EBITDA VS. LUCRO LÍQUIDO)",
+                "Why Cash Valuation Starts from EBITDA Rather than Accounting Profit" if is_en else "Porque Partimos do EBITDA e Não do Lucro Líquido para Medir Caixa",
+            )
             cd_dre = CategoryChartData()
-            cd_dre.categories = [f"Ano {y}" for y in op_years]
-            cd_dre.add_series("Receita", [round(v * fx, 2) for v in revs_op])
+            cd_dre.categories = [f"{yr_lbl} {y}" for y in op_years]
+            cd_dre.add_series("Revenue" if is_en else "Receita", [round(v * fx, 2) for v in revs_op])
             cd_dre.add_series("EBITDA", [round(v * fx, 2) for v in ebits_op])
-            cd_dre.add_series("Lucro Líquido", [round(v * fx, 2) for v in nets_op])
+            cd_dre.add_series("Net Income" if is_en else "Lucro Líquido", [round(v * fx, 2) for v in nets_op])
             ch_dre = ls4.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.55), Inches(1.25), Inches(7.1), Inches(5.5), cd_dre).chart
             ch_dre.has_legend = True
             ch_dre.legend.position = XL_LEGEND_POSITION.BOTTOM
-            _card(ls4, 7.85, 1.25, 4.9, 1.7, "CONCEITO DE AULA: DEPRECIAÇÃO", "Custo Não-Caixa", "Reduz o lucro contabilístico e gera poupança fiscal, mas não sai do banco no exercício.")
-            _card(ls4, 7.85, 3.15, 4.9, 1.7, "EBITDA ACUMULADO", _compact(sum(ebits_op)), f"Margem EBITDA média: {(sum(ebits_op) / sum(revs_op) * 100.0 if sum(revs_op) else 0):.1f}%")
-            _card(ls4, 7.85, 5.05, 4.9, 1.7, "LUCRO LÍQUIDO ACUMULADO", _compact(sum(nets_op)), "Após amortizações, juros e Imposto Industrial")
+            _card(ls4, 7.85, 1.25, 4.9, 1.7, "CLASSROOM RULE: DEPRECIATION" if is_en else "CONCEITO DE AULA: DEPRECIAÇÃO", "Non-Cash Charge" if is_en else "Custo Não-Caixa", "Lowers accounting EBT & tax shield without leaving the bank account." if is_en else "Reduz o lucro contabilístico e gera poupança fiscal, mas não sai do banco no exercício.")
+            _card(ls4, 7.85, 3.15, 4.9, 1.7, "CUMULATIVE EBITDA" if is_en else "EBITDA ACUMULADO", _compact(sum(ebits_op)), f"{'Avg margin' if is_en else 'Margem média'}: {(sum(ebits_op) / sum(revs_op) * 100.0 if sum(revs_op) else 0):.1f}%")
+            _card(ls4, 7.85, 5.05, 4.9, 1.7, "CUMULATIVE NET INCOME" if is_en else "LUCRO LÍQUIDO ACUMULADO", _compact(sum(nets_op)), "After D&A, debt interest & corporate tax" if is_en else "Após amortizações, juros e Imposto Industrial")
 
             # Slide 5: Passo 3 — FCFF & Tabela de Actualização
             ls5 = prs.slides.add_slide(blank)
-            _header_footer(ls5, "05", f"PASSO 3 — TABELA DE ACTUALIZAÇÃO (1 + {pack['wacc_pct']:.2f}%)^-t", "Prova Matemática Anual do Fluxo Livre da Empresa (FCFF) e Saldo Actualizado")
+            _header_footer(
+                ls5, "05",
+                f"{'STEP 3 — DISCOUNTING PROOF' if is_en else 'PASSO 3 — TABELA DE ACTUALIZAÇÃO'} (1 + {pack['wacc_pct']:.2f}%)^-t",
+                "Year-by-Year Proof of Free Cash Flow to the Firm (FCFF) & Cumulative PV" if is_en else "Prova Matemática Anual do Fluxo Livre (FCFF) e Saldo Actualizado",
+            )
             sched_rows = [
                 [
-                    f"Ano {r['year']}",
+                    f"{yr_lbl} {r['year']}",
                     _compact(r["fcff"]),
                     f"{r['discount_factor']:.4f}",
                     _compact(r["pv"]),
@@ -384,105 +428,159 @@ class PitchDeckPptxGenerator:
                 ]
                 for r in pack["discounting_schedule"][:8]
             ]
-            _table(ls5, 0.55, 1.25, 12.22, 5.5, ["ANO", "FCFF", "FACTOR (1+r)^-t", "VA (PV)", "VA ACUMULADO", "FÓRMULA DE DESCONTO"], sched_rows, [1.0, 2.2, 1.7, 2.2, 2.3, 2.82])
+            _table(
+                ls5, 0.55, 1.25, 12.22, 5.5,
+                ["YEAR", "FCFF", "FACTOR (1+r)^-t", "PV", "CUMULATIVE PV", "DISCOUNT FORMULA"]
+                if is_en
+                else ["ANO", "FCFF", "FACTOR (1+r)^-t", "VA (PV)", "VA ACUMULADO", "FÓRMULA DE DESCONTO"],
+                sched_rows, [1.0, 2.2, 1.7, 2.2, 2.3, 2.82],
+            )
 
-            # Slide 6: Passo 4 — Critérios de Decisão (VAL, TIR, IL, Payback)
+            # Slide 6: Passo 4 — Critérios de Decisão & CAPM Soberano
             ls6 = prs.slides.add_slide(blank)
-            _header_footer(ls6, "06", "PASSO 4 — CRITÉRIOS DE DECISÃO DE INVESTIMENTO", "Comparação Simultânea: VAL > 0, TIR > WACC, IL > 1.0x e Payback")
-            _card(ls6, 0.55, 1.25, 2.9, 1.55, "VAL (VPL)", _compact(vpl), "Aceitar se VAL > 0")
-            _card(ls6, 3.65, 1.25, 2.9, 1.55, "TIR vs WACC", tir_str, f"WACC = {pack['wacc_pct']:.2f}%")
-            _card(ls6, 6.75, 1.25, 2.9, 1.55, "ÍNDICE LUCRATIV. (IL)", f"{il_val:.2f}x", "Aceitar se IL > 1.00x")
-            _card(ls6, 9.85, 1.25, 2.9, 1.55, "PAYBACK DESCONTADO", pb_str, "Recuperação a valor actual")
+            _header_footer(
+                ls6, "06",
+                "STEP 4 — CAPITAL BUDGETING CRITERIA & SOVEREIGN CAPM" if is_en else "PASSO 4 — CRITÉRIOS DE DECISÃO & CAPM SOBERANO",
+                "NPV > 0, IRR > WACC, PI > 1.0x, CAPM (Ke = Rf + β·ERP + CRP) & Fisher" if is_en else "VAL > 0, TIR > WACC, IL > 1.0x, CAPM (Ke = Rf + β·ERP + CRP) & Fisher",
+            )
+            _card(ls6, 0.55, 1.25, 2.9, 1.55, "NPV (VAL)" if is_en else "VAL (VPL)", _compact(vpl), "Accept if NPV > 0" if is_en else "Aceitar se VAL > 0")
+            _card(ls6, 3.65, 1.25, 2.9, 1.55, "IRR vs WACC" if is_en else "TIR vs WACC", tir_str, f"Nom {pack['wacc_pct']:.2f}% | Real {capm['wacc_real_pct']:.2f}%")
+            _card(ls6, 6.75, 1.25, 2.9, 1.55, "CAPM Ke (USD)", f"{capm['ke_usd_pct']:.2f}%", f"Rf {capm['rf_pct']}% + CRP {capm['crp_pct']}%")
+            _card(ls6, 9.85, 1.25, 2.9, 1.55, "DISCOUNTED PAYBACK" if is_en else "PAYBACK DESCONTADO", pb_str, f"PI/IL = {il_val:.2f}x")
             f_val = pack["formulas_walkthrough"][1]
-            f_tir = pack["formulas_walkthrough"][2]
+            f_capm = pack["formulas_walkthrough"][3]
             _table(
                 ls6, 0.55, 3.05, 12.22, 3.7,
-                ["CRITÉRIO", "FÓRMULA", "APLICAÇÃO NO CASO", "REGRA DE DECISÃO"],
+                ["CRITERION" if is_en else "CRITÉRIO", "FORMULA" if is_en else "FÓRMULA", "CASE SUBSTITUTION" if is_en else "APLICAÇÃO NO CASO", "RULE" if is_en else "REGRA DE DECISÃO"],
                 [
-                    ["VAL / NPV", f_val["formula"], f_val["substitution"], f_val["pedagogical_note"]],
-                    ["TIR & IL", f_tir["formula"], f_tir["substitution"], f_tir["pedagogical_note"]],
+                    ["NPV" if is_en else "VAL", f_val["formula"], f_val["substitution"], f_val["pedagogical_note"]],
+                    ["CAPM & Fisher", f_capm["formula"], f_capm["substitution"], f_capm["pedagogical_note"]],
                 ],
                 [1.8, 3.3, 3.6, 3.52],
             )
 
             # Slide 7: Passo 5 — DSCR & Bancabilidade
             ls7 = prs.slides.add_slide(blank)
-            _header_footer(ls7, "07", "PASSO 5 — FINANCIAMENTO & COBERTURA DA DÍVIDA (DSCR)", "Solvabilidade Bancária Anual vs. Rentabilidade de Longo Prazo (BNA 10/2020)")
+            _header_footer(
+                ls7, "07",
+                "STEP 5 — DEBT STRUCTURE & COVERAGE RATIO (DSCR)" if is_en else "PASSO 5 — FINANCIAMENTO & COBERTURA DA DÍVIDA (DSCR)",
+                "Annual Bank Solvency vs. Long-Run NPV (IFC / BNA Prudential Floors)" if is_en else "Solvabilidade Bancária Anual vs. Rentabilidade de Longo Prazo",
+            )
             cd_dscr = CategoryChartData()
-            cd_dscr.categories = [f"Ano {y}" for y in op_years]
+            cd_dscr.categories = [f"{yr_lbl} {y}" for y in op_years]
             cd_dscr.add_series("CFADS", [round(v * fx, 2) for v in cfads_op])
-            cd_dscr.add_series("Serviço da Dívida", [round(v * fx, 2) for v in ds_op])
+            cd_dscr.add_series("Debt Service" if is_en else "Serviço da Dívida", [round(v * fx, 2) for v in ds_op])
             ch_dscr = ls7.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.55), Inches(1.25), Inches(7.1), Inches(5.5), cd_dscr).chart
             ch_dscr.has_legend = True
             ch_dscr.legend.position = XL_LEGEND_POSITION.BOTTOM
-            f_dscr = pack["formulas_walkthrough"][3]
-            _card(ls7, 7.85, 1.25, 4.9, 1.65, "DSCR MÍNIMO APURADO", dscr_str, "Mínimo prudencial BNA >= 1.20x | IFC > 1.25x")
-            _card(ls7, 7.85, 3.1, 4.9, 1.75, "FÓRMULA DE COBERTURA", "CFADS / Serviço Dívida", f_dscr["substitution"])
-            _card(ls7, 7.85, 5.05, 4.9, 1.7, "LIÇÃO PRÁTICA DE CRÉDITO", "Carência & Maturidade", f_dscr["pedagogical_note"])
+            f_dscr = pack["formulas_walkthrough"][4]
+            _card(ls7, 7.85, 1.25, 4.9, 1.65, "MINIMUM DSCR" if is_en else "DSCR MÍNIMO APURADO", dscr_str, "BNA >= 1.20x | IFC / DFI > 1.25x")
+            _card(ls7, 7.85, 3.1, 4.9, 1.75, "COVERAGE FORMULA" if is_en else "FÓRMULA DE COBERTURA", "CFADS / Debt Service" if is_en else "CFADS / Serviço Dívida", f_dscr["substitution"])
+            _card(ls7, 7.85, 5.05, 4.9, 1.7, "BANKING INSIGHT" if is_en else "LIÇÃO PRÁTICA DE CRÉDITO", "Grace Period & Tenor" if is_en else "Carência & Maturidade", f_dscr["pedagogical_note"])
 
             # Slide 8: Passo 6 — Análise de Risco & Teste de Stress WACC
             ls8 = prs.slides.add_slide(blank)
-            _header_footer(ls8, "08", "PASSO 6 — RISCO DETERMINÍSTICO VS. ESTOCÁSTICO (MONTE CARLO)", f"Impacto de Choque Monetário (+4 p.p. no WACC → {(pack['wacc_pct'] + 4.0):.2f}%)")
+            _header_footer(
+                ls8, "08",
+                "STEP 6 — DETERMINISTIC VS. STOCHASTIC RISK (MONTE CARLO)" if is_en else "PASSO 6 — RISCO DETERMINÍSTICO VS. ESTOCÁSTICO (MONTE CARLO)",
+                f"{'Monetary Stress Shock (+4.0 pp WACC' if is_en else 'Impacto de Choque Monetário (+4 p.p. no WACC'} → {(pack['wacc_pct'] + 4.0):.2f}%)",
+            )
             mc = data.monte_carlo or {}
             mc_res = mc.get("results") or {} if isinstance(mc, dict) else {}
             prob_raw = mc_res.get("probability_npv_positive") or mc_res.get("probability_viable") or 0.0
             prob_pct = float(prob_raw) * 100.0 if float(prob_raw) <= 1.0 else float(prob_raw)
-            _card(ls8, 0.55, 1.25, 3.9, 1.55, "VAL CENÁRIO BASE", _compact(vpl), f"WACC Base {pack['wacc_pct']:.2f}%")
-            _card(ls8, 4.7, 1.25, 3.9, 1.55, "VAL STRESS (+4 p.p. WACC)", _compact(pack["vpl_stress_4pp"]), f"WACC Stress {(pack['wacc_pct'] + 4.0):.2f}%")
-            _card(ls8, 8.85, 1.25, 3.9, 1.55, "MONTE CARLO P(VAL > 0)", f"{prob_pct:.1f}%" if mc_res else "Disponível no Painel", f"{int(mc.get('iterations') or 0):,} iterações")
-            c3 = pack["didactic_callouts"][2]
+            _card(ls8, 0.55, 1.25, 3.9, 1.55, "BASE CASE NPV" if is_en else "VAL CENÁRIO BASE", _compact(vpl), f"WACC Base {pack['wacc_pct']:.2f}%")
+            _card(ls8, 4.7, 1.25, 3.9, 1.55, "STRESS NPV (+4 pp WACC)" if is_en else "VAL STRESS (+4 p.p. WACC)", _compact(pack["vpl_stress_4pp"]), f"Stress WACC {(pack['wacc_pct'] + 4.0):.2f}%")
+            _card(ls8, 8.85, 1.25, 3.9, 1.55, "MONTE CARLO P(NPV > 0)" if is_en else "MONTE CARLO P(VAL > 0)", f"{prob_pct:.1f}%" if mc_res else ("Run in Analysis" if is_en else "Disponível no Painel"), f"{int(mc.get('iterations') or 0):,} trials")
+            c3 = pack["didactic_callouts"][3]
             _table(
                 ls8, 0.55, 3.05, 12.22, 3.65,
-                ["DIMENSÃO DE RISCO", "EXPOSIÇÃO DIDÁCTICA"],
+                ["RISK DIMENSION" if is_en else "DIMENSÃO DE RISCO", "DIDACTIC EVIDENCE" if is_en else "EXPOSIÇÃO DIDÁCTICA"],
                 [
                     [c3["title"], c3["body"]],
-                    ["Elasticidade ao Custo do Capital", f"Subir o WACC em +4,0 p.p. reduz o VAL de {_compact(vpl)} para {_compact(pack['vpl_stress_4pp'])}."],
-                    ["Classificação IFC PS1–PS8", f"Score Bancabilidade A–F: {bank_score:.1f}% ({b_idx.get('tier_pt') or 'Bancável'})."],
+                    ["Rate Elasticity" if is_en else "Elasticidade ao Custo do Capital", f"+4.0 pp WACC shock shifts NPV from {_compact(vpl)} to {_compact(pack['vpl_stress_4pp'])}." if is_en else f"Subir o WACC em +4,0 p.p. reduz o VAL de {_compact(vpl)} para {_compact(pack['vpl_stress_4pp'])}."],
+                    ["IFC PS1–PS8 Bankability", f"A–F Readiness Score: {bank_score:.1f}% ({b_idx.get('tier_pt') or 'Bankable'})."],
                 ],
                 [3.8, 8.42],
             )
 
             # Slide 9: Passo 7 — Macroeconomia (VAB, PRODESI/INE) & ESG
             ls9 = prs.slides.add_slide(blank)
-            _header_footer(ls9, "09", "PASSO 7 — IMPACTO MACROECONÓMICO (VAB · DIVISAS · PRODESI)", "Da Rentabilidade Privada para o Desenvolvimento Económico Nacional")
-            _card(ls9, 0.55, 1.25, 2.9, 1.55, "VAB TOTAL", _compact(eco["vab_total"]), f"{eco['vab_over_rev_pct']:.1f}% das receitas")
-            _card(ls9, 3.65, 1.25, 2.9, 1.55, "POUPANÇA LÍQ. FX", _compact(eco["net_fx_savings"]), f"Retenção {eco['fx_savings_pct']:.1f}%")
-            _card(ls9, 6.75, 1.25, 2.9, 1.55, "EMPREGOS TOTAIS", f"{eco['total_jobs']} Postos", f"{eco['direct_jobs']} Dir. + {eco['indirect_jobs']} Indir.")
-            _card(ls9, 9.85, 1.25, 2.9, 1.55, "CONTRIBUIÇÃO FISCAL", _compact(eco["fiscal_contribution_total"]), "Imposto Ind. + INSS")
-            f_vab = pack["formulas_walkthrough"][4]
+            _header_footer(
+                ls9, "09",
+                "STEP 7 — MACRO IMPACT (GVA · NET FX · CONTINENTAL DEVELOPMENT)" if is_en else "PASSO 7 — IMPACTO MACROECONÓMICO (VAB · DIVISAS · PRODESI)",
+                "From Private Profitability to National Economic Development (AfDB / IFC)" if is_en else "Da Rentabilidade Privada para o Desenvolvimento Económico Nacional",
+            )
+            _card(ls9, 0.55, 1.25, 2.9, 1.55, "TOTAL GVA" if is_en else "VAB TOTAL", _compact(eco["vab_total"]), f"{eco['vab_over_rev_pct']:.1f}% {'of revenue' if is_en else 'das receitas'}")
+            _card(ls9, 3.65, 1.25, 2.9, 1.55, "NET FX SAVINGS" if is_en else "POUPANÇA LÍQ. FX", _compact(eco["net_fx_savings"]), f"{'Retention' if is_en else 'Retenção'} {eco['fx_savings_pct']:.1f}%")
+            _card(ls9, 6.75, 1.25, 2.9, 1.55, "TOTAL JOBS" if is_en else "EMPREGOS TOTAIS", f"{eco['total_jobs']} Jobs" if is_en else f"{eco['total_jobs']} Postos", f"{eco['direct_jobs']} Dir. + {eco['indirect_jobs']} Indir.")
+            _card(ls9, 9.85, 1.25, 2.9, 1.55, "FISCAL CONTRIBUTION" if is_en else "CONTRIBUIÇÃO FISCAL", _compact(eco["fiscal_contribution_total"]), "CIT + Social Security" if is_en else "Imposto Ind. + Seg. Social")
+            f_vab = pack["formulas_walkthrough"][5]
             _table(
                 ls9, 0.55, 3.05, 12.22, 3.65,
-                ["CONCEITO MACROECONÓMICO", "EVIDÊNCIA & INTERPRETAÇÃO EM AULA"],
+                ["MACROECONOMIC CONCEPT" if is_en else "CONCEITO MACROECONÓMICO", "EVIDENCE & CLASSROOM INTERPRETATION" if is_en else "EVIDÊNCIA & INTERPRETAÇÃO EM AULA"],
                 [
-                    ["Valor Acrescentado Bruto (VAB)", f_vab["substitution"]],
-                    ["Módulo INE / Substituição de Importações", pack["didactic_callouts"][3]["body"]],
-                    ["Nota Crítica", f_vab["pedagogical_note"]],
+                    ["Gross Value Added (GVA)" if is_en else "Valor Acrescentado Bruto (VAB)", f_vab["substitution"]],
+                    ["Sovereign CRP & Nominal/Real", pack["didactic_callouts"][2]["body"]],
+                    ["Key Takeaway" if is_en else "Nota Crítica", f_vab["pedagogical_note"]],
                 ],
                 [3.8, 8.42],
             )
 
             # Slide 10: Conceitos-Chave & Glossário Essencial
             ls10 = prs.slides.add_slide(blank)
-            _header_footer(ls10, "10", "CONCEITOS-CHAVE & GLOSSÁRIO TÉCNICO BILINGUE (PT / EN)", "Vocabulário Obrigatório para Relatórios Corporativos e Comités Bancários")
+            _header_footer(
+                ls10, "10",
+                "CORE CONCEPTS & BILINGUAL GLOSSARY (EN / PT)" if is_en else "CONCEITOS-CHAVE & GLOSSÁRIO TÉCNICO BILINGUE (PT / EN)",
+                "Essential Finance & Bankability Vocabulary" if is_en else "Vocabulário Obrigatório para Relatórios Corporativos e Comités Bancários",
+            )
             g_rows = [[g[0], g[1], g[2]] for g in pack["glossary"][:10]]
-            _table(ls10, 0.55, 1.25, 12.22, 5.55, ["TERMO", "INGLÊS (FINANCE)", "DEFINIÇÃO DIDÁCTICA"], g_rows, [2.2, 3.4, 6.62])
+            _table(
+                ls10, 0.55, 1.25, 12.22, 5.55,
+                ["ACRONYM", "FINANCE TERM", "DIDACTIC DEFINITION"] if is_en else ["TERMO", "INGLÊS (FINANCE)", "DEFINIÇÃO DIDÁCTICA"],
+                g_rows, [2.2, 3.4, 6.62],
+            )
 
             # Slide 11: Caso de Estudo — 6 Questões
             ls11 = prs.slides.add_slide(blank)
-            _header_footer(ls11, "11", "CASO DE ESTUDO EM SALA — 6 QUESTÕES DE SEMINÁRIO / EXAME", "Exercícios Aplicados Baseados nos Números Reais Deste Projecto")
+            _header_footer(
+                ls11, "11",
+                "CLASSROOM CASE STUDY — 6 SEMINAR / EXAM QUESTIONS" if is_en else "CASO DE ESTUDO EM SALA — 6 QUESTÕES DE SEMINÁRIO / EXAME",
+                "Applied Questions Computed on Live Project Figures" if is_en else "Exercícios Aplicados Baseados nos Números Reais Deste Projecto",
+            )
             q_rows = [[f"Q{q['num']}", q["question"], q["objective"]] for q in pack["case_study_questions"]]
-            _table(ls11, 0.55, 1.25, 12.22, 5.55, ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO PEDAGÓGICO"], q_rows, [0.7, 7.82, 3.7])
+            _table(
+                ls11, 0.55, 1.25, 12.22, 5.55,
+                ["#", "QUESTION PROMPT", "LEARNING OBJECTIVE"] if is_en else ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO PEDAGÓGICO"],
+                q_rows, [0.7, 7.82, 3.7],
+            )
 
             # Slide 12: Gabarito do Docente / Bibliografia & QR Code
             ls12 = prs.slides.add_slide(blank)
             if include_guide:
-                _header_footer(ls12, "12", "MÓDULO DO DOCENTE — GABARITO & BIBLIOGRAFIA + QR SHA-256", "Respostas de Referência para Correcção em Aula e Verificação Oficial")
+                _header_footer(
+                    ls12, "12",
+                    "INSTRUCTOR GUIDE — SOLUTION KEY & QR SHA-256" if is_en else "MÓDULO DO DOCENTE — GABARITO & BIBLIOGRAFIA + QR SHA-256",
+                    "Model Solutions & Cryptographic Authentication" if is_en else "Respostas de Referência para Correcção em Aula e Verificação Oficial",
+                )
                 ans_rows = [[f"Q{q['num']}", q["teacher_answer"]] for q in pack["case_study_questions"]]
-                _table(ls12, 0.55, 1.25, 8.55, 5.5, ["#", "SOLUÇÃO COMENTADA (DOCENTE)"], ans_rows, [0.65, 7.9])
+                _table(
+                    ls12, 0.55, 1.25, 8.55, 5.5,
+                    ["#", "INSTRUCTOR SOLUTION KEY"] if is_en else ["#", "SOLUÇÃO COMENTADA (DOCENTE)"],
+                    ans_rows, [0.65, 7.9],
+                )
             else:
-                _header_footer(ls12, "12", "BIBLIOGRAFIA ACADÉMICA & CERTIFICAÇÃO DIGITAL SHA-256", "Edição do Estudante (Gabarito Oculto) · Fontes Normativas & QR Code")
+                _header_footer(
+                    ls12, "12",
+                    "ACADEMIC BIBLIOGRAPHY & SHA-256 AUTHENTICATION" if is_en else "BIBLIOGRAFIA ACADÉMICA & CERTIFICAÇÃO DIGITAL SHA-256",
+                    "Student Workbook (Solutions Hidden) · Textbooks & QR Seal" if is_en else "Edição do Estudante (Gabarito Oculto) · Fontes Normativas & QR Code",
+                )
                 bib_rows = [[b[0], b[1], b[2]] for b in pack["bibliography"]]
-                _table(ls12, 0.55, 1.25, 8.55, 5.5, ["REF", "AUTOR / ENTIDADE", "OBRA / DIPLOMA"], bib_rows, [0.65, 3.1, 4.8])
+                _table(
+                    ls12, 0.55, 1.25, 8.55, 5.5,
+                    ["REF", "AUTHOR / INSTITUTION", "WORK / STANDARD"] if is_en else ["REF", "AUTOR / ENTIDADE", "OBRA / DIPLOMA"],
+                    bib_rows, [0.65, 3.1, 4.8],
+                )
 
             qr_box_l = ls12.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(9.35), Inches(1.25), Inches(3.42), Inches(5.5))
             qr_box_l.fill.solid()
@@ -491,7 +589,7 @@ class PitchDeckPptxGenerator:
             qtl = qr_box_l.text_frame
             qtl.word_wrap = True
             qpl = qtl.paragraphs[0]
-            qpl.text = "VERIFICAÇÃO OFICIAL (QR)"
+            qpl.text = "OFFICIAL VERIFICATION (QR)" if is_en else "VERIFICAÇÃO OFICIAL (QR)"
             qpl.font.bold = True
             qpl.font.size = Pt(11)
             qpl.font.color.rgb = c_primary

@@ -952,12 +952,15 @@ class _InstitutionalDocxBuilder:
 
         include_guide = bool(getattr(self.data, "include_teacher_guide", True))
         pack = build_academic_pedagogical_pack(self.data, include_teacher_guide=include_guide)
+        is_en = pack.get("language") == "en"
 
         # PED-I: Memória de Cálculo & Tabela de Actualização
         self._add_chapter_banner(
             "PED-I",
-            "Memória de Cálculo Passo-a-Passo & Tabela de Actualização",
-            f"Caixa Aberta Académica · WACC {pack['wacc_pct']:.2f}% · Verificação Algébrica VAL & DSCR",
+            "Step-by-Step Calculation Proof, CAPM & Discounting Table" if is_en else "Memória de Cálculo Passo-a-Passo, CAPM & Actualização",
+            f"Open-Box Valuation · WACC {pack['wacc_pct']:.2f}% · Sovereign CAPM Ke={pack['capm_breakdown']['ke_usd_pct']:.2f}%"
+            if is_en
+            else f"Caixa Aberta Académica · WACC {pack['wacc_pct']:.2f}% · CAPM Soberano Ke={pack['capm_breakdown']['ke_usd_pct']:.2f}%",
         )
         formula_rows = [
             [
@@ -969,18 +972,25 @@ class _InstitutionalDocxBuilder:
             for f in pack["formulas_walkthrough"]
         ]
         self._add_styled_table(
-            ["INDICADOR", "FÓRMULA GERAL", "SUBSTITUIÇÃO REAL DO CASO", "ALERTA PEDAGÓGICO"],
+            ["METRIC", "FORMULA", "REAL CASE SUBSTITUTION", "PEDAGOGICAL NOTE"]
+            if is_en
+            else ["INDICADOR", "FÓRMULA GERAL", "SUBSTITUIÇÃO REAL DO CASO", "ALERTA PEDAGÓGICO"],
             formula_rows,
             col_widths_cm=[3.5, 4.0, 5.2, 5.3],
             font_pt=8.0,
         )
 
-        self._add_subhead("Prova Matemática Anual — Fluxo Livre (FCFF) e Factor de Actualização (1 + WACC)^-t")
+        self._add_subhead(
+            "Annual Proof — Free Cash Flow (FCFF) & Discount Factor (1 + WACC)^-t"
+            if is_en
+            else "Prova Matemática Anual — Fluxo Livre (FCFF) e Factor de Actualização (1 + WACC)^-t"
+        )
         sched_rows = []
+        yr_lbl = "Year" if is_en else "Ano"
         for row in pack["discounting_schedule"]:
             sched_rows.append(
                 [
-                    (f"Ano {row['year']}", True),
+                    (f"{yr_lbl} {row['year']}", True),
                     self._money(row["fcff"]),
                     f"{row['discount_factor']:.4f}",
                     self._money(row["pv"]),
@@ -989,7 +999,9 @@ class _InstitutionalDocxBuilder:
                 ]
             )
         self._add_styled_table(
-            ["EXERCÍCIO", "FCFF", "FACTOR (1+r)^-t", "VA", "VA ACUMULADO", "MEMÓRIA DE CÁLCULO"],
+            ["YEAR", "FCFF", "FACTOR (1+r)^-t", "PV", "CUMULATIVE PV", "CALCULATION"]
+            if is_en
+            else ["EXERCÍCIO", "FCFF", "FACTOR (1+r)^-t", "VA", "VA ACUMULADO", "MEMÓRIA DE CÁLCULO"],
             sched_rows,
             col_widths_cm=[2.0, 3.3, 2.5, 3.3, 3.4, 3.5],
             right_align_cols={1, 2, 3, 4},
@@ -999,17 +1011,19 @@ class _InstitutionalDocxBuilder:
         # PED-II: Conceitos-Chave & Glossário Bilingue
         self._add_chapter_banner(
             "PED-II",
-            "Conceitos-Chave de Aula & Glossário Técnico Bilingue (PT / EN)",
-            "Fundamentação Metodológica para Discussão em Seminário Universitário",
+            "Classroom Concepts & Bilingual Technical Glossary (EN / PT)" if is_en else "Conceitos-Chave de Aula & Glossário Técnico Bilingue (PT / EN)",
+            "Methodological Foundations for University Seminars" if is_en else "Fundamentação Metodológica para Discussão em Seminário Universitário",
         )
         for callout in pack["didactic_callouts"]:
             self._add_subhead(callout["title"])
             self._add_body(callout["body"])
 
-        self._add_subhead("Glossário Técnico Bilingue (Português / Inglês)")
+        self._add_subhead("Bilingual Technical Glossary (EN / PT)" if is_en else "Glossário Técnico Bilingue (Português / Inglês)")
         gloss_rows = [[(g[0], True), g[1], g[2]] for g in pack["glossary"]]
         self._add_styled_table(
-            ["SIGLA / TERMO", "TERMINOLOGIA INGLESA", "DEFINIÇÃO DIDÁCTICA"],
+            ["TERM / ACRONYM", "ENGLISH TERMINOLOGY", "DIDACTIC DEFINITION"]
+            if is_en
+            else ["SIGLA / TERMO", "TERMINOLOGIA INGLESA", "DEFINIÇÃO DIDÁCTICA"],
             gloss_rows,
             col_widths_cm=[3.4, 4.8, 9.8],
             font_pt=8.0,
@@ -1018,16 +1032,21 @@ class _InstitutionalDocxBuilder:
         # PED-III: Guião de Caso de Estudo & Gabarito
         self._add_chapter_banner(
             "PED-III",
-            "Caso de Estudo Universitário & Questões de Seminário / Exame",
-            "6 Questões Práticas Baseadas nos Números Reais do Projecto"
-            + (" · Inclui Gabarito do Docente" if include_guide else " · Edição do Estudante (Sem Gabarito)"),
+            "University Case Study & Seminar / Exam Questions (6 Questions)" if is_en else "Caso de Estudo Universitário & Questões de Seminário / Exame",
+            (
+                "6 Practical Questions Derived from Real Project Numbers" + (" · Includes Instructor Key" if include_guide else " · Student Edition (No Key)")
+                if is_en
+                else "6 Questões Práticas Baseadas nos Números Reais do Projecto" + (" · Inclui Gabarito do Docente" if include_guide else " · Edição do Estudante (Sem Gabarito)")
+            ),
         )
         q_rows = [
             [(f"Q{q['num']}", True), q["question"], q["objective"]]
             for q in pack["case_study_questions"]
         ]
         self._add_styled_table(
-            ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO DE APRENDIZAGEM"],
+            ["#", "QUESTION PROMPT", "LEARNING OBJECTIVE"]
+            if is_en
+            else ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO DE APRENDIZAGEM"],
             q_rows,
             col_widths_cm=[1.1, 11.4, 5.5],
             center_align_cols={0},
@@ -1035,13 +1054,19 @@ class _InstitutionalDocxBuilder:
         )
 
         if include_guide:
-            self._add_subhead("MÓDULO DO DOCENTE — Gabarito Comentado & Notas de Correcção")
+            self._add_subhead(
+                "INSTRUCTOR GUIDE — Annotated Solution Key & Grading Notes"
+                if is_en
+                else "MÓDULO DO DOCENTE — Gabarito Comentado & Notas de Correcção"
+            )
             g_rows = [
                 [(f"Q{q['num']}", True), q["teacher_answer"]]
                 for q in pack["case_study_questions"]
             ]
             self._add_styled_table(
-                ["#", "SOLUÇÃO REFERÊNCIA & PARÂMETROS DE AVALIAÇÃO"],
+                ["#", "MODEL SOLUTION & GRADING PARAMETERS"]
+                if is_en
+                else ["#", "SOLUÇÃO REFERÊNCIA & PARÂMETROS DE AVALIAÇÃO"],
                 g_rows,
                 col_widths_cm=[1.2, 16.8],
                 center_align_cols={0},
@@ -1051,12 +1076,18 @@ class _InstitutionalDocxBuilder:
         # REF: Bibliografia Académica & Normativa
         self._add_chapter_banner(
             "REF",
-            "Bibliografia Académica & Referencial Normativo (Angola / IFC)",
-            "Fontes Clássicas de Finanças Corporativas e Regulamentação Bancária Aplicada",
+            "Academic Bibliography & Regulatory Standards (IFRS / AfDB / Host Country)"
+            if is_en
+            else "Bibliografia Académica & Referencial Normativo (África / IFRS / BNA)",
+            "Core Corporate Finance Textbooks & Applied Continental Standards"
+            if is_en
+            else "Fontes Clássicas de Finanças Corporativas e Regulamentação Bancária Aplicada",
         )
         bib_rows = [[(b[0], True), b[1], b[2], b[3]] for b in pack["bibliography"]]
         self._add_styled_table(
-            ["REF", "AUTOR(ES) / INSTITUIÇÃO", "OBRA / DIPLOMA LEGAL", "APLICAÇÃO NO CASO"],
+            ["REF", "AUTHOR / INSTITUTION", "WORK / STANDARD", "CASE APPLICATION"]
+            if is_en
+            else ["REF", "AUTOR(ES) / INSTITUIÇÃO", "OBRA / DIPLOMA LEGAL", "APLICAÇÃO NO CASO"],
             bib_rows,
             col_widths_cm=[1.1, 4.6, 5.8, 6.5],
             center_align_cols={0},
