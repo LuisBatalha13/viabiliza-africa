@@ -4,8 +4,32 @@ import logging
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from app.application.interfaces.market_scraper import IMarketScraper, ScrapedProduct
+from app.infrastructure.scraping.generic_html_scraper import GenericHtmlMarketplaceScraper
+from app.infrastructure.scraping.http_utils import ttl_cache_get, ttl_cache_set
 
 logger = logging.getLogger(__name__)
+
+_COUNTRY_TO_CURRENCY: dict[str, str] = {
+    "AO": "AOA",
+    "ZA": "ZAR",
+    "MZ": "MZN",
+    "NA": "NAD",
+    "BW": "BWP",
+    "ZM": "ZMW",
+    "TZ": "TZS",
+    "CD": "CDF",
+    "ZW": "ZWG",
+    "MG": "MGA",
+    "MW": "MWK",
+    "MU": "MUR",
+    "SZ": "SZL",
+    "LS": "LSL",
+    "SC": "SCR",
+    "KM": "KMF",
+    "NG": "NGN",
+    "KE": "KES",
+    "GH": "GHS",
+}
 
 # Marketplaces remotos frequentemente inacessíveis (DNS/timeout) nesta rede
 SLOW_REMOTE_SOURCES = frozenset({"jumia", "jiji", "facebook_marketplace"})
@@ -38,9 +62,58 @@ class ScrapingOrchestrator:
 
             scrapers = build_default_market_scrapers()
         self._scrapers = {s.source_code: s for s in scrapers}
+        self._source_countries: dict[str, str] = {}
 
     def available_sources(self) -> list[str]:
         return list(self._scrapers.keys())
+
+    def register_dynamic_sources(self, active_rows: list[dict]) -> list[str]:
+        """Regista dinamicamente fontes configuradas na BD/Admin ainda sem scraper dedicado."""
+        registered: list[str] = []
+        for row in active_rows or []:
+            code = str(row.get("code") or "").strip().lower()
+            base_url = str(row.get("base_url") or "").strip()
+            if not code or not base_url or not row.get("is_active", True):
+                continue
+            country = str(row.get("country") or "AO").strip().upper()
+            self._source_countries[code] = country
+            if code in self._scrapers:
+                continue
+            cfg = row.get("config") if isinstance(row.get("config"), dict) else {}
+            search_urls = cfg.get("search_urls")
+            if not isinstance(search_urls, list) or not search_urls:
+                clean_base = base_url.rstrip("/")
+                search_urls = [
+                    f"{clean_base}/?s={{q}}",
+                    f"{clean_base}/search?q={{q}}",
+                ]
+            def_ccy = str(cfg.get("currency") or _COUNTRY_TO_CURRENCY.get(country, "AOA")).upper()
+            self._scrapers[code] = GenericHtmlMarketplaceScraper(
+                code=code,
+                name=str(row.get("name") or code.title()),
+                base_url=base_url,
+                search_urls=[str(u) for u in search_urls],
+                default_currency=def_ccy,
+                timeout_seconds=6,
+            )
+            registered.append(code)
+        return registered
+
+    def prioritize_for_country(self, sources: list[str], country: str | None) -> list[str]:
+        """Ordena primeiro fontes alinhadas ao país do projecto."""
+        cc = (country or "AO").strip().upper()
+        if not self._source_countries:
+            return sources
+        return sorted(
+            sources,
+            key=lambda code: (
+                0
+                if self._source_countries.get(code) == cc
+                else 1
+                if self._source_countries.get(code) == "SADC"
+                else 2
+            ),
+        )
 
     def search(
         self,
@@ -48,18 +121,22 @@ class ScrapingOrchestrator:
         sources: list[str],
         *,
         currency: str = "AOA",
+        country: str | None = None,
         max_workers: int = 8,
         stop_after: int = 8,
         include_slow_remote: bool = True,
         use_market_board: bool = True,
     ) -> list[ScrapedProduct]:
         """
-        Pesquisa em ondas:
-        1) Lojas / marketplaces locais
+        Pesquisa em ondas com cache TTL (30 min):
+        1) Lojas / marketplaces locais (priorizadas por país)
         2) Jumia/Jiji (opcional, lentos)
-        3) Tabela de mercado AO (fallback com lojas reais) se ainda vazio
+        3) Tabela de mercado AO convertida para moeda-alvo (fallback)
         """
-        active = [s for s in sources if s in self._scrapers]
+        active = self.prioritize_for_country(
+            [s for s in sources if s in self._scrapers],
+            country,
+        )
         if not active and not use_market_board:
             return []
 
@@ -83,7 +160,10 @@ class ScrapingOrchestrator:
             board = lookup_market_board(query, currency=currency)
             if board:
                 logger.info(
-                    "Fallback tabela mercado AO '%s': %s oferta(s)", query, len(board)
+                    "Fallback tabela mercado '%s' (%s): %s oferta(s)",
+                    query,
+                    currency,
+                    len(board),
                 )
                 results.extend(board)
 
@@ -103,8 +183,12 @@ class ScrapingOrchestrator:
         results: list[ScrapedProduct] = []
 
         def _run(code: str) -> list[ScrapedProduct]:
+            cached = ttl_cache_get(code, query, currency)
+            if cached is not None:
+                return cached
             try:
                 found = self._scrapers[code].search(query, currency=currency)
+                ttl_cache_set(code, query, currency, found)
                 if found:
                     logger.info("Scraping %s '%s': %s resultado(s)", code, query, len(found))
                 return found

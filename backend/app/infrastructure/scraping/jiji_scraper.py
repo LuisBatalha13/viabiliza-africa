@@ -8,6 +8,7 @@ from urllib.parse import quote_plus
 from app.application.interfaces.market_scraper import IMarketScraper, ScrapedProduct
 from app.infrastructure.scraping.http_utils import (
     absolute_url,
+    convert_scraped_price,
     fetch_html_first,
     parse_price,
 )
@@ -70,7 +71,11 @@ class JijiScraper(IMarketScraper):
                 price_raw = item.get("price")
                 if price_raw is None and isinstance(price_obj, dict):
                     price_raw = price_obj.get("value")
-                price = parse_price(str(price_raw)) if price_raw is not None else None
+                price = convert_scraped_price(
+                    parse_price(str(price_raw)) if price_raw is not None else None,
+                    "AOA",
+                    currency,
+                )
                 href = item.get("url") or item.get("absolute_url") or item.get("slug")
                 if name and price is not None:
                     products.append(
@@ -108,7 +113,11 @@ class JijiScraper(IMarketScraper):
             )
             for name_html, price_html in pairs:
                 name = re.sub(r"<[^>]+>", "", name_html).strip()
-                price = parse_price(re.sub(r"<[^>]+>", "", price_html))
+                price = convert_scraped_price(
+                    parse_price(re.sub(r"<[^>]+>", "", price_html)),
+                    "AOA",
+                    currency,
+                )
                 if name and price is not None:
                     products.append(
                         ScrapedProduct(
@@ -137,7 +146,11 @@ class JijiScraper(IMarketScraper):
             if not name_match or not price_match:
                 continue
             name = re.sub(r"<[^>]+>", "", name_match.group(1)).strip()
-            price = parse_price(re.sub(r"<[^>]+>", "", price_match.group(1)))
+            price = convert_scraped_price(
+                parse_price(re.sub(r"<[^>]+>", "", price_match.group(1))),
+                "AOA",
+                currency,
+            )
             if not name or price is None:
                 continue
             products.append(

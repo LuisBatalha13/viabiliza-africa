@@ -122,30 +122,39 @@ class SupabaseScrapingRepository(IScrapingRepository):
         return map_scraping_result(rows[0])
 
     def get_active_sources(self) -> list[dict]:
+        all_rows: list[dict] = []
         try:
             response = (
                 self._client.table(self.SOURCES)
                 .select(
-                    "id, code, name, base_url, is_active, categories, scrape_enabled, city_note"
+                    "id, code, name, base_url, is_active, country, config, categories, scrape_enabled, city_note"
                 )
-                .eq("is_active", True)
                 .execute()
             )
-            rows = get_rows(response)
+            all_rows = get_rows(response)
         except Exception:
             response = (
                 self._client.table(self.SOURCES)
-                .select("id, code, name, base_url, is_active")
-                .eq("is_active", True)
+                .select("id, code, name, base_url, is_active, country, config")
                 .execute()
             )
-            rows = get_rows(response)
+            all_rows = get_rows(response)
 
-        # Garantir retalhistas do catálogo domain mesmo antes da migration 014
+        disabled_codes = {
+            str(r["code"]).strip().lower()
+            for r in all_rows
+            if not r.get("is_active", True) and r.get("code")
+        }
+        rows = [r for r in all_rows if r.get("is_active", True)]
+
+        # Garantir retalhistas do catálogo domain mesmo antes da migration 014,
+        # respeitando fontes explicitamente desactivadas na BD via Admin.
         from app.domain.catalog.angolan_retail_suppliers import ALL_RETAIL_SUPPLIERS
 
         by_code = {r["code"]: r for r in rows}
         for supplier in ALL_RETAIL_SUPPLIERS:
+            if supplier.code.lower() in disabled_codes:
+                continue
             if supplier.code not in by_code:
                 by_code[supplier.code] = {
                     "id": None,
@@ -153,12 +162,16 @@ class SupabaseScrapingRepository(IScrapingRepository):
                     "name": supplier.name,
                     "base_url": supplier.base_url,
                     "is_active": True,
+                    "country": "AO",
+                    "config": {},
                     "categories": list(supplier.groups),
                     "scrape_enabled": supplier.scrape_enabled,
                     "city_note": supplier.city_note,
                 }
             else:
                 row = by_code[supplier.code]
+                row.setdefault("country", "AO")
+                row.setdefault("config", {})
                 row.setdefault("categories", list(supplier.groups))
                 row.setdefault("scrape_enabled", supplier.scrape_enabled)
                 row.setdefault("city_note", supplier.city_note)

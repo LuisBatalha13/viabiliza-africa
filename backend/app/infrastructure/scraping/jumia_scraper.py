@@ -9,6 +9,7 @@ from urllib.parse import quote_plus
 from app.application.interfaces.market_scraper import IMarketScraper, ScrapedProduct
 from app.infrastructure.scraping.http_utils import (
     absolute_url,
+    convert_scraped_price,
     fetch_html_first,
     parse_price,
 )
@@ -80,17 +81,18 @@ class JumiaScraper(IMarketScraper):
         price_raw = offers.get("price") if isinstance(offers, dict) else None
         price = parse_price(str(price_raw)) if price_raw is not None else None
         offer_currency = (
-            offers.get("priceCurrency", currency) if isinstance(offers, dict) else currency
+            offers.get("priceCurrency", "AOA") if isinstance(offers, dict) else "AOA"
         )
+        converted = convert_scraped_price(price, str(offer_currency or "AOA"), currency)
         url = item.get("url") or (offers.get("url") if isinstance(offers, dict) else None)
-        if name and price is not None:
+        if name and converted is not None:
             results.append(
                 ScrapedProduct(
                     source=self.source_code,
                     supplier_name="Jumia Angola",
                     product_name=name[:200],
-                    price=price,
-                    currency=str(offer_currency or currency),
+                    price=converted,
+                    currency=currency,
                     product_url=absolute_url(JUMIA_BASE, url),
                 )
             )
@@ -125,7 +127,8 @@ class JumiaScraper(IMarketScraper):
             if not name_match or not price_match:
                 continue
             name = re.sub(r"<[^>]+>", "", name_match.group(1)).strip()
-            price = parse_price(re.sub(r"<[^>]+>", "", price_match.group(1)))
+            price_raw = parse_price(re.sub(r"<[^>]+>", "", price_match.group(1)))
+            price = convert_scraped_price(price_raw, "AOA", currency)
             if not name or price is None:
                 continue
             products.append(

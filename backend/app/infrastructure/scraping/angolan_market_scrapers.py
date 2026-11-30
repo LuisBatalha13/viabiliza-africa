@@ -15,6 +15,7 @@ from app.infrastructure.scraping.generic_html_scraper import (
 )
 from app.infrastructure.scraping.http_utils import (
     absolute_url,
+    convert_scraped_price,
     fetch_html,
     fetch_html_first,
     parse_price,
@@ -41,7 +42,7 @@ class KikoloScraper(GenericHtmlMarketplaceScraper):
     def search(self, query: str, *, currency: str = "AOA") -> list[ScrapedProduct]:
         urls = [tpl.format(q=quote_plus(query)) for tpl in self._search_urls]
         try:
-            html, used = fetch_html_first(urls, timeout=18)
+            html, used = fetch_html_first(urls, timeout=7)
         except Exception as exc:
             logger.warning("Kikolo scrape failed: %s", exc)
             return []
@@ -65,7 +66,7 @@ class KikoloScraper(GenericHtmlMarketplaceScraper):
             prices = re.findall(r"([\d.,]+)\s*KZ", chunk + " " + text, flags=re.I)
             if not prices:
                 continue
-            price = parse_price(prices[0])
+            price = convert_scraped_price(parse_price(prices[0]), "AOA", currency)
             if price is None:
                 continue
             name = re.sub(r"[\d.,]+\s*KZ", "", text, flags=re.I).strip(" -|")[:200]
@@ -83,7 +84,7 @@ class KikoloScraper(GenericHtmlMarketplaceScraper):
             )
         # JSON embutido
         for m in re.finditer(r'"name"\s*:\s*"([^"]{4,120})"[^}]{0,200}?"(?:price|amount)"\s*:\s*(\d+)', html):
-            price = parse_price(m.group(2))
+            price = convert_scraped_price(parse_price(m.group(2)), "AOA", currency)
             if price is None:
                 continue
             products.append(
@@ -130,7 +131,7 @@ class SociaScraper(IMarketScraper):
         products: list[ScrapedProduct] = []
         for api in api_urls:
             try:
-                raw = fetch_html(api, timeout=10)
+                raw = fetch_html(api, timeout=5)
                 products = filter_relevant_products(self._parse_json(raw, currency), query, 10)
                 if products:
                     return products[:10]
@@ -138,7 +139,7 @@ class SociaScraper(IMarketScraper):
                 continue
 
         try:
-            html, used = fetch_html_first(urls, timeout=15)
+            html, used = fetch_html_first(urls, timeout=7)
         except Exception as exc:
             logger.warning("Socia scrape failed: %s", exc)
             return []
@@ -163,7 +164,11 @@ class SociaScraper(IMarketScraper):
                 continue
             name = str(item.get("title") or item.get("name") or "").strip()
             price_raw = item.get("price") or item.get("amount")
-            price = parse_price(str(price_raw)) if price_raw is not None else None
+            price = convert_scraped_price(
+                parse_price(str(price_raw)) if price_raw is not None else None,
+                "AOA",
+                currency,
+            )
             url = item.get("url") or item.get("link") or item.get("permalink")
             if name and price:
                 out.append(
@@ -197,7 +202,7 @@ class FacebookMarketplaceScraper(IMarketScraper):
             f"https://m.facebook.com/marketplace/search/?query={quote_plus(query)}&vertical=C2C&location_uid=108394705855671",
         ]
         try:
-            html, used = fetch_html_first(urls, timeout=12)
+            html, used = fetch_html_first(urls, timeout=6)
         except Exception as exc:
             logger.info("Facebook Marketplace indisponível para scrape: %s", exc)
             return []
@@ -212,7 +217,7 @@ class FacebookMarketplaceScraper(IMarketScraper):
             r'"marketplace_listing_title"\s*:\s*"([^"]+)"[^}]{0,400}?"amount"\s*:\s*"?([\d.]+)"?',
             html,
         ):
-            price = parse_price(m.group(2))
+            price = convert_scraped_price(parse_price(m.group(2)), "AOA", currency)
             if not price:
                 continue
             products.append(

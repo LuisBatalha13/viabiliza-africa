@@ -138,9 +138,10 @@ export function AdminScrapingPanel() {
 
       <Modal open={open} onClose={() => setOpen(false)} title={en ? "New source" : "Nova fonte"} footer={<Button onClick={() => void handleCreate()}>{en ? "Create" : "Criar"}</Button>}>
         <div className="space-y-3">
-          <Input label={en ? "Code" : "Código"} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} />
-          <Input label={en ? "Name" : "Nome"} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-          <Input label="URL" value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} />
+          <Input label={en ? "Code" : "Código"} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })} placeholder="takealot_za" />
+          <Input label={en ? "Name" : "Nome"} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Takealot South Africa" />
+          <Input label="URL" value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} placeholder="https://www.takealot.com" />
+          <Input label={en ? "Country ISO (AO, ZA, MZ, SADC)" : "País ISO (AO, ZA, MZ, SADC)"} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value.toUpperCase() })} maxLength={5} />
         </div>
       </Modal>
 
@@ -148,6 +149,7 @@ export function AdminScrapingPanel() {
         <div className="space-y-3">
           <Input label={en ? "Name" : "Nome"} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
           <Input label="URL" value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} />
+          <Input label={en ? "Country ISO (AO, ZA, MZ, SADC)" : "País ISO (AO, ZA, MZ, SADC)"} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value.toUpperCase() })} maxLength={5} />
         </div>
       </Modal>
     </div>

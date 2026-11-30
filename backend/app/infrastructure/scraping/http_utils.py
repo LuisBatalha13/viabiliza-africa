@@ -1,10 +1,19 @@
 from __future__ import annotations
 
 import re
+import threading
+import time
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote_plus, urljoin
 
 import requests
+
+from app.application.services.fx_service import convert_amount, normalize_currency
+
+_SCRAPE_CACHE: dict[tuple[str, str, str], tuple[float, list]] = {}
+_CACHE_LOCK = threading.Lock()
+_DEFAULT_CACHE_TTL_SEC = 1800  # 30 minutos
+_MAX_CACHE_ENTRIES = 512
 
 DEFAULT_HEADERS = {
     "User-Agent": (
@@ -76,3 +85,81 @@ def strip_tags(html: str) -> str:
     text = re.sub(r"<style[\s\S]*?</style>", " ", text, flags=re.IGNORECASE)
     text = re.sub(r"<[^>]+>", " ", text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+def detect_currency_from_text(raw: str, *, default: str = "AOA") -> str:
+    """Identifica a moeda real num excerto HTML/texto antes da conversão FX."""
+    txt = (raw or "").strip()
+    if re.search(r"\b(?:AOA|Kz|KZ|Kwanzas?)\b", txt, flags=re.I):
+        return "AOA"
+    if re.search(r"(?:US\$|\bUSD\b)", txt, flags=re.I):
+        return "USD"
+    if re.search(r"(?:€|\bEUR\b)", txt, flags=re.I):
+        return "EUR"
+    if re.search(r"(?:\bZAR\b|\bR\s*\d)", txt):
+        return "ZAR"
+    if re.search(r"(?:\bMZN\b|\bMTn?\b)", txt):
+        return "MZN"
+    if re.search(r"(?:\bNAD\b|N\$)", txt):
+        return "NAD"
+    if re.search(r"\bBWP\b", txt):
+        return "BWP"
+    if re.search(r"\bZMW\b", txt):
+        return "ZMW"
+    if re.search(r"(?:\bKES\b|KSh)", txt, flags=re.I):
+        return "KES"
+    if re.search(r"(?:\bNGN\b|₦)", txt):
+        return "NGN"
+    return normalize_currency(default)
+
+
+def convert_scraped_price(
+    amount: Decimal | None,
+    source_currency: str | None,
+    target_currency: str,
+) -> Decimal | None:
+    """Converte um preço extraído da sua moeda de origem para a moeda do projecto."""
+    if amount is None or amount <= 0:
+        return None
+    src = normalize_currency(source_currency)
+    tgt = normalize_currency(target_currency)
+    if src == tgt:
+        return Decimal(amount).quantize(Decimal("0.01"))
+    converted = convert_amount(amount, src, tgt)
+    return Decimal(str(round(converted, 2))).quantize(Decimal("0.01"))
+
+
+def ttl_cache_get(source: str, query: str, currency: str) -> list | None:
+    key = (source.lower(), query.strip().lower(), normalize_currency(currency))
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        entry = _SCRAPE_CACHE.get(key)
+        if not entry:
+            return None
+        expires_at, payload = entry
+        if expires_at <= now:
+            _SCRAPE_CACHE.pop(key, None)
+            return None
+        return list(payload)
+
+
+def ttl_cache_set(
+    source: str,
+    query: str,
+    currency: str,
+    payload: list,
+    *,
+    ttl_seconds: int = _DEFAULT_CACHE_TTL_SEC,
+) -> None:
+    key = (source.lower(), query.strip().lower(), normalize_currency(currency))
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        if len(_SCRAPE_CACHE) >= _MAX_CACHE_ENTRIES:
+            oldest = min(_SCRAPE_CACHE.items(), key=lambda kv: kv[1][0])[0]
+            _SCRAPE_CACHE.pop(oldest, None)
+        _SCRAPE_CACHE[key] = (now + ttl_seconds, list(payload))
+
+
+def clear_scrape_cache() -> None:
+    with _CACHE_LOCK:
+        _SCRAPE_CACHE.clear()

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from decimal import Decimal
 from statistics import median
@@ -20,6 +21,10 @@ from app.application.use_cases.ingestion.mappers import (
     to_proforma_output,
 )
 from app.config import Config
+from app.domain.catalog.angolan_market_price_board import (
+    MARKET_BOARD_VALID_AS_OF,
+    lookup_market_board,
+)
 from app.domain.catalog.angolan_retail_suppliers import (
     ALL_RETAIL_SUPPLIERS,
     GENERAL_MARKETPLACE_CODES,
@@ -37,6 +42,7 @@ from app.domain.repositories.audit_trail_repository import IAuditTrailRepository
 from app.domain.repositories.budget_repository import IBudgetRepository
 from app.domain.repositories.cost_item_repository import ICostItemRepository
 from app.domain.repositories.scraping_repository import IScrapingRepository
+from app.infrastructure.scraping.http_utils import convert_scraped_price
 from app.infrastructure.scraping.scraping_orchestrator import ScrapingOrchestrator
 
 
@@ -149,17 +155,18 @@ class RunAutoIngestionUseCase:
             for item in existing:
                 self._items.delete(item.id)
 
-        available = {s["code"] for s in self._scraping.get_active_sources()}
+        active_rows = self._scraping.get_active_sources()
+        self._orchestrator.register_dynamic_sources(active_rows)
+        available = {s["code"] for s in active_rows}
         impl = set(self._orchestrator.available_sources())
-        # Scrapers implementados ∩ fontes activas (+ retalho scrapável do domain)
-        from app.domain.catalog.angolan_retail_suppliers import scrapable_suppliers
-
-        domain_scrapable = {s.code for s in scrapable_suppliers()} | set(
-            GENERAL_MARKETPLACE_CODES
-        )
-        usable = (available & impl) | (domain_scrapable & impl)
-        if not usable:
-            usable = impl
+        usable = (available & impl) if available else impl
+        project_country = ctx.project.country.value
+        country_sources = [
+            s["code"]
+            for s in active_rows
+            if str(s.get("country") or "AO").upper() in (project_country, "SADC")
+            and s["code"] in usable
+        ]
 
         global_selected = None
         if sources:
@@ -194,22 +201,55 @@ class RunAutoIngestionUseCase:
 
         scrape_payloads: list[dict] = []
 
+        # Pré-calcular fontes por item e resolver preços em paralelo controlado (4 workers)
+        item_sources_list: list[list[str]] = []
         for catalog_item in catalog_items:
             item_sources = global_selected or resolve_sources_for_item(
                 catalog_item.category,
                 available=usable,
                 max_sources=12,
             )
+            if not global_selected and country_sources:
+                merged_sources: list[str] = []
+                for sc in country_sources + item_sources:
+                    if sc not in merged_sources:
+                        merged_sources.append(sc)
+                item_sources = merged_sources[:12]
             if not item_sources:
-                item_sources = list(GENERAL_MARKETPLACE_CODES)
-                item_sources = [s for s in item_sources if s in impl][:4]
+                item_sources = [s for s in GENERAL_MARKETPLACE_CODES if s in impl][:4]
+            item_sources_list.append(item_sources)
             sources_used.update(item_sources)
 
+        def _resolve_task(idx_and_item: tuple[int, CatalogItem, list[str]]) -> tuple[int, dict | None, str | None]:
+            idx, c_item, src_list = idx_and_item
             try:
-                offer = self._resolve_price(
-                    catalog_item, item_sources, currency=currency
+                res = self._resolve_price(
+                    c_item,
+                    src_list,
+                    currency=currency,
+                    country=project_country,
                 )
+                return idx, res, None
             except ValidationError as exc:
+                return idx, None, str(exc)
+
+        resolved_by_idx: dict[int, tuple[dict | None, str | None]] = {}
+        tasks_input = [
+            (idx, catalog_items[idx], item_sources_list[idx])
+            for idx in range(len(catalog_items))
+        ]
+        if len(tasks_input) <= 1:
+            for t_in in tasks_input:
+                i_res, off_res, err_res = _resolve_task(t_in)
+                resolved_by_idx[i_res] = (off_res, err_res)
+        else:
+            with ThreadPoolExecutor(max_workers=min(4, len(tasks_input))) as pool:
+                for i_res, off_res, err_res in pool.map(_resolve_task, tasks_input):
+                    resolved_by_idx[i_res] = (off_res, err_res)
+
+        for idx, catalog_item in enumerate(catalog_items):
+            offer, skip_err = resolved_by_idx[idx]
+            if offer is None:
                 transparency.append(
                     {
                         "item_id": None,
@@ -226,8 +266,9 @@ class RunAutoIngestionUseCase:
                         "product_name": None,
                         "supplier_name": None,
                         "selection_method": "skipped",
+                        "price_origin_tier": "unavailable",
                         "from_marketplace": False,
-                        "skip_reason": str(exc),
+                        "skip_reason": skip_err or "Sem preço encontrado",
                     }
                 )
                 continue
@@ -268,6 +309,9 @@ class RunAutoIngestionUseCase:
                 "product_name": offer.get("product_name"),
                 "candidates": offer.get("candidates", []),
                 "selection_method": offer.get("selection_method"),
+                "price_origin_tier": offer.get("price_origin_tier"),
+                "price_valid_as_of": offer.get("price_valid_as_of"),
+                "fx_converted_from": offer.get("fx_converted_from"),
                 "reference_note": catalog_item.reference_note,
                 "contact_source_codes": contact_codes[:6],
             }
@@ -320,6 +364,8 @@ class RunAutoIngestionUseCase:
                 "product_name": offer.get("product_name"),
                 "supplier_name": offer.get("supplier_name"),
                 "selection_method": offer.get("selection_method"),
+                "price_origin_tier": offer.get("price_origin_tier"),
+                "price_valid_as_of": offer.get("price_valid_as_of"),
                 "from_marketplace": offer["from_scrape"],
             }
             transparency.append(line)
@@ -547,17 +593,26 @@ class RunAutoIngestionUseCase:
         sources: list[str],
         *,
         currency: str,
+        country: str = "AO",
     ) -> dict:
         products: list[ScrapedProduct] = []
-        # reference puro: não bloqueia em scrapers lentos
-        if catalog_item.pricing_mode == "reference" and catalog_item.reference_price is not None:
+        ref_converted = convert_scraped_price(
+            catalog_item.reference_price, "AOA", currency
+        )
+        fx_origin = "AOA" if currency.upper() != "AOA" else None
+
+        # reference puro: converte referência AOA para a moeda do projecto sem bloquear em scrapers
+        if catalog_item.pricing_mode == "reference" and ref_converted is not None:
             return {
-                "unit_price": catalog_item.reference_price.quantize(Decimal("0.01")),
+                "unit_price": ref_converted,
                 "source": "referencia_sectorial",
                 "source_url": None,
-                "supplier_name": "Referência setorial AO",
+                "supplier_name": f"Referência setorial ({currency})",
                 "product_name": catalog_item.description,
                 "selection_method": "sector_reference",
+                "price_origin_tier": "sector_benchmark_reference",
+                "price_valid_as_of": MARKET_BOARD_VALID_AS_OF,
+                "fx_converted_from": fx_origin,
                 "from_scrape": False,
                 "candidates": [],
                 "raw_products": [],
@@ -569,18 +624,25 @@ class RunAutoIngestionUseCase:
                 catalog_item.search_query,
                 sources,
                 currency=currency,
+                country=country,
                 stop_after=6,
                 include_slow_remote=True,
                 use_market_board=True,
             )
 
-        # Garantir fallback directo à tabela de mercado se a onda ficou vazia
+        # Garantir fallback directo à tabela de mercado convertida para `currency` se a onda ficou vazia
         if not products:
-            from app.domain.catalog.angolan_market_price_board import lookup_market_board
-
             products = lookup_market_board(
                 catalog_item.search_query, currency=currency
             )
+
+        # P2: Protecção contra outliers extremos face à referência sectorial convertida
+        if products and ref_converted is not None and ref_converted > 0:
+            low_bound = ref_converted * Decimal("0.15")
+            high_bound = ref_converted * Decimal("6.0")
+            bounded = [p for p in products if low_bound <= p.price <= high_bound]
+            if bounded:
+                products = bounded
 
         candidates = [
             {
@@ -597,15 +659,14 @@ class RunAutoIngestionUseCase:
             prices = sorted(p.price for p in products)
             chosen_price = median(prices)
             best = min(products, key=lambda p: abs(p.price - chosen_price))
-            # Ofertas da tabela de mercado AO (lojas reais) vs scrape HTML
-            from app.domain.catalog.angolan_market_price_board import lookup_market_board
-
-            board_codes = {p.source for p in lookup_market_board(catalog_item.search_query)}
-            method = (
-                "angolan_market_board"
-                if best.source in board_codes and len(products) <= len(board_codes) + 1
-                else "median_closest_offer"
+            board_offers = lookup_market_board(
+                catalog_item.search_query, currency=currency
             )
+            board_codes = {p.source for p in board_offers}
+            is_board_fallback = (
+                best.source in board_codes and len(products) <= len(board_codes) + 1
+            )
+            method = "angolan_market_board" if is_board_fallback else "median_closest_offer"
             return {
                 "unit_price": Decimal(best.price).quantize(Decimal("0.01")),
                 "source": best.source,
@@ -613,19 +674,31 @@ class RunAutoIngestionUseCase:
                 "supplier_name": best.supplier_name,
                 "product_name": best.product_name,
                 "selection_method": method,
-                "from_scrape": True,
+                "price_origin_tier": (
+                    "market_board_reference" if is_board_fallback else "live_scrape"
+                ),
+                "price_valid_as_of": (
+                    MARKET_BOARD_VALID_AS_OF if is_board_fallback else None
+                ),
+                "fx_converted_from": (
+                    fx_origin if is_board_fallback else None
+                ),
+                "from_scrape": not is_board_fallback,
                 "candidates": candidates,
                 "raw_products": products,
             }
 
-        if catalog_item.reference_price is not None:
+        if ref_converted is not None:
             return {
-                "unit_price": catalog_item.reference_price.quantize(Decimal("0.01")),
+                "unit_price": ref_converted,
                 "source": "referencia_sectorial",
                 "source_url": None,
-                "supplier_name": "Referência setorial AO",
+                "supplier_name": f"Referência setorial ({currency})",
                 "product_name": catalog_item.description,
                 "selection_method": "sector_reference",
+                "price_origin_tier": "sector_benchmark_reference",
+                "price_valid_as_of": MARKET_BOARD_VALID_AS_OF,
+                "fx_converted_from": fx_origin,
                 "from_scrape": False,
                 "candidates": candidates,
                 "raw_products": [],

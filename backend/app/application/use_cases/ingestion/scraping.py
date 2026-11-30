@@ -57,7 +57,9 @@ class ExecuteScrapingUseCase:
         if not search_query.strip():
             raise ValidationError("Termo de pesquisa é obrigatório")
 
-        available = {s["code"] for s in self._scraping.get_active_sources()}
+        active_rows = self._scraping.get_active_sources()
+        self._orchestrator.register_dynamic_sources(active_rows)
+        available = {s["code"] for s in active_rows}
         impl = set(self._orchestrator.available_sources())
 
         from app.domain.catalog.angolan_retail_suppliers import (
@@ -65,21 +67,29 @@ class ExecuteScrapingUseCase:
             scrapable_suppliers,
         )
 
+        project_country = ctx.project.country.value
+        country_sources = [
+            s["code"]
+            for s in active_rows
+            if str(s.get("country") or "AO").upper() in (project_country, "SADC")
+            and s["code"] in impl
+        ]
+
         if sources:
             selected = [s for s in sources if s in impl]
             invalid = [s for s in sources if s not in available and s not in impl]
             if invalid and not selected:
                 raise ValidationError(f"Fontes inválidas: {', '.join(invalid)}")
         else:
-            # Por defeito: lojas locais scrapáveis + marketplaces (evita só Jumia/Jiji)
+            # Por defeito: fontes do país/região + lojas scrapáveis + marketplaces
             preferred = resolve_sources_for_item(
                 "Equipamento",
-                available=impl | available,
+                available=impl & available if available else impl,
                 max_sources=14,
             )
             extras = [s.code for s in scrapable_suppliers() if s.code in impl]
             selected = []
-            for code in preferred + extras:
+            for code in country_sources + preferred + extras:
                 if code in impl and code not in selected:
                     selected.append(code)
             selected = selected[:14] or list(impl)[:10]
@@ -100,6 +110,7 @@ class ExecuteScrapingUseCase:
                 search_query,
                 selected,
                 currency=ctx.project.currency.value,
+                country=project_country,
                 stop_after=10,
                 include_slow_remote=True,
                 use_market_board=True,

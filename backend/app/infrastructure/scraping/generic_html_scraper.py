@@ -10,6 +10,8 @@ from urllib.parse import quote_plus
 from app.application.interfaces.market_scraper import IMarketScraper, ScrapedProduct
 from app.infrastructure.scraping.http_utils import (
     absolute_url,
+    convert_scraped_price,
+    detect_currency_from_text,
     fetch_html_first,
     parse_price,
     strip_tags,
@@ -45,7 +47,22 @@ _STOPWORDS = frozenset(
 _OFFTOPIC_NOISE = frozenset(
     {"relogio", "smartwatch", "airpods", "auricular", "perfume", "tenis", "sapato", "vestido", "batom"}
 )
-_MIN_VALID_PRICE = Decimal("150")
+_ACCESSORY_NOISE = frozenset(
+    {
+        "carregador",
+        "pelicula",
+        "mochila",
+        "adaptador",
+        "sucata",
+        "aluguer",
+        "aluguel",
+        "usado",
+        "recondicionado",
+        "teclado avulso",
+        "capa protetora",
+    }
+)
+_MIN_VALID_PRICE = Decimal("1")
 _MAX_VALID_PRICE = Decimal("500000000")
 
 
@@ -71,6 +88,9 @@ def relevance_score(query: str, product_name: str, price: Decimal | None) -> int
     q_joined = " ".join(q_tokens)
     # Descarta banners/sidebar de electrónicos ou moda se não estiverem na query
     if any(w in p_joined and w not in q_joined for w in _OFFTOPIC_NOISE):
+        return 0
+    # Descarta acessórios baratos / usados / aluguer se o utilizador pesquisou equipamento principal
+    if any(w in p_joined and w not in q_joined for w in _ACCESSORY_NOISE):
         return 0
 
     score = 0
@@ -105,12 +125,16 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
         base_url: str,
         search_urls: list[str],
         max_results: int = 10,
+        default_currency: str = "AOA",
+        timeout_seconds: int = 6,
     ) -> None:
         self._code = code
         self._name = name
         self._base = base_url.rstrip("/")
         self._search_urls = search_urls
         self._max = max_results
+        self._default_currency = default_currency
+        self._timeout = timeout_seconds
 
     @property
     def source_code(self) -> str:
@@ -119,7 +143,7 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
     def search(self, query: str, *, currency: str = "AOA") -> list[ScrapedProduct]:
         urls = [tpl.format(q=quote_plus(query)) for tpl in self._search_urls]
         try:
-            html, used = fetch_html_first(urls, timeout=15)
+            html, used = fetch_html_first(urls, timeout=self._timeout)
         except Exception:
             return []
         products = self._extract(html, query, currency, used)
@@ -159,7 +183,9 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
                     offers = offers[0] if offers else {}
                 price_raw = offers.get("price") if isinstance(offers, dict) else None
                 price = parse_price(str(price_raw)) if price_raw is not None else None
-                if name and price and price >= Decimal("50"):
+                raw_ccy = str(offers.get("priceCurrency") or self._default_currency) if isinstance(offers, dict) else self._default_currency
+                converted = convert_scraped_price(price, raw_ccy, currency)
+                if name and converted and price and price >= Decimal("5"):
                     key = name.lower()[:80]
                     if key not in seen:
                         seen.add(key)
@@ -171,7 +197,7 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
                                 source=self._code,
                                 supplier_name=self._name,
                                 product_name=name[:200],
-                                price=price,
+                                price=converted,
                                 currency=currency,
                                 product_url=absolute_url(self._base, href) or page_url,
                             )
@@ -186,9 +212,9 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
             html,
             flags=re.I,
         ):
-            price = parse_price(m.group(1))
+            price = convert_scraped_price(parse_price(m.group(1)), self._default_currency, currency)
             name = m.group(2).strip()
-            if price and price >= Decimal("50") and name.lower() not in seen:
+            if price and name.lower() not in seen:
                 seen.add(name.lower())
                 products.append(
                     ScrapedProduct(
@@ -201,13 +227,13 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
                     )
                 )
 
-        # Padrão 1: cartões com preço em Kz/AOA perto de um link
+        # Padrão 1: cartões com preço em Kz/AOA/USD/ZAR/MZN/EUR perto de um link
         card_re = re.compile(
             r'<a[^>]+href="([^"]+)"[^>]*>([\s\S]{20,1200}?)</a>',
             flags=re.IGNORECASE,
         )
         price_re = re.compile(
-            r"(?:AOA|Kz|KZ|Kwanzas?)\s*([\d.,]+)|([\d.,]+)\s*(?:AOA|Kz|KZ)",
+            r"(?:AOA|Kz|KZ|Kwanzas?|US\$|USD|EUR|€|ZAR|MZN|MTn?|NAD|N\$|BWP|ZMW|KES|KSh|NGN|₦)\s*([\d.,]+)|([\d.,]+)\s*(?:AOA|Kz|KZ|USD|EUR|€|ZAR|MZN|BWP|ZMW|KES|NGN)",
             flags=re.IGNORECASE,
         )
 
@@ -221,11 +247,15 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
             if not pm:
                 continue
             raw_price = pm.group(1) or pm.group(2)
-            price = parse_price(raw_price)
-            if price is None or price < Decimal("50"):
+            raw_val = parse_price(raw_price)
+            if raw_val is None or raw_val < Decimal("5"):
+                continue
+            detected_ccy = detect_currency_from_text(pm.group(0), default=self._default_currency)
+            price = convert_scraped_price(raw_val, detected_ccy, currency)
+            if price is None:
                 continue
             name = text[:180].strip()
-            name = re.sub(r"[\d.,]+\s*(?:AOA|Kz|KZ)", "", name, flags=re.I).strip(" -|·•")
+            name = re.sub(r"[\d.,]+\s*(?:AOA|Kz|KZ|USD|EUR|ZAR|MZN|BWP|ZMW|KES|NGN)", "", name, flags=re.I).strip(" -|·•")
             if len(name) < 5:
                 continue
             key = name.lower()[:80]
@@ -252,13 +282,17 @@ class GenericHtmlMarketplaceScraper(IMarketScraper):
         # Padrão 2: pares genéricos título + preço no texto limpo
         plain = strip_tags(html)
         for m in re.finditer(
-            r"([A-Za-zÀ-ú0-9][^.]{8,80})\s+(?:AOA|Kz|KZ)\s*([\d.,]+)",
+            r"([A-Za-zÀ-ú0-9][^.]{8,80})\s+(?:AOA|Kz|KZ|USD|US\$|ZAR|MZN)\s*([\d.,]+)",
             plain,
             flags=re.IGNORECASE,
         ):
             name = m.group(1).strip()
-            price = parse_price(m.group(2))
-            if price is None or price < _MIN_VALID_PRICE:
+            raw_val = parse_price(m.group(2))
+            if raw_val is None or raw_val < Decimal("5"):
+                continue
+            detected_ccy = detect_currency_from_text(m.group(0), default=self._default_currency)
+            price = convert_scraped_price(raw_val, detected_ccy, currency)
+            if price is None:
                 continue
             key = name.lower()
             if key in seen:

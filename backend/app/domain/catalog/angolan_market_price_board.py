@@ -10,7 +10,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from app.application.interfaces.market_scraper import ScrapedProduct
+from app.application.services.fx_service import convert_amount, normalize_currency
 from app.domain.catalog.angolan_retail_suppliers import suppliers_by_code
+
+MARKET_BOARD_VALID_AS_OF = "2026-Q4"
 
 
 @dataclass(frozen=True)
@@ -75,10 +78,11 @@ _BOARD: tuple[MarketBoardEntry, ...] = (
 
 
 def lookup_market_board(query: str, *, currency: str = "AOA") -> list[ScrapedProduct]:
-    """Devolve ofertas da tabela de mercado AO que correspondem à pesquisa."""
+    """Devolve ofertas da tabela de mercado AO convertidas para a moeda do projecto."""
     q = (query or "").lower().strip()
     if not q:
         return []
+    target_ccy = normalize_currency(currency)
     retailers = suppliers_by_code()
     products: list[ScrapedProduct] = []
     for entry in _BOARD:
@@ -87,13 +91,20 @@ def lookup_market_board(query: str, *, currency: str = "AOA") -> list[ScrapedPro
         retail = retailers.get(entry.source_code)
         name = retail.name if retail else entry.source_code
         portal = retail.base_url if retail else None
+        converted_price = (
+            entry.price_aoa.quantize(Decimal("0.01"))
+            if target_ccy == "AOA"
+            else Decimal(str(round(convert_amount(entry.price_aoa, "AOA", target_ccy), 2))).quantize(
+                Decimal("0.01")
+            )
+        )
         products.append(
             ScrapedProduct(
                 source=entry.source_code,
                 supplier_name=name,
                 product_name=entry.product_name,
-                price=entry.price_aoa,
-                currency=currency,
+                price=converted_price,
+                currency=target_ccy,
                 product_url=portal,
             )
         )
