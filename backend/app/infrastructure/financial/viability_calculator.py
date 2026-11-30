@@ -337,8 +337,11 @@ class ViabilityCalculator(IFinancialCalculator):
         gross_margin = fm.safe_div(total_revenue - total_opex, total_revenue) * 100
         opex_ratio = fm.safe_div(total_opex, total_revenue) * 100
 
-        # DSCR real por ano
-        dscr_values = [d for d in cash_flows.dscr_annual[1:] if d is not None]
+        # DSCR real por ano (em projectos com fase EPC de construção, avalia-se a solvabilidade operacional)
+        op_start = 1 + int(getattr(cash_flows, "construction_years", 0) or 0)
+        dscr_values = [d for d in cash_flows.dscr_annual[op_start:] if d is not None]
+        if not dscr_values:
+            dscr_values = [d for d in cash_flows.dscr_annual[1:] if d is not None]
         dscr_min = min(dscr_values) if dscr_values else None
         dscr_avg = (sum(dscr_values) / len(dscr_values)) if dscr_values else None
 
