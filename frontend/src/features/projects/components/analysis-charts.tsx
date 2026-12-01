@@ -941,10 +941,13 @@ export function ExecutiveKpiDashboard({
   // Chart 3: Sectoral KPI Architecture Donut
   const dimNameMap: Record<string, string> = isEn
     ? {
+        anual: "Annual Series",
+        series: "Annual Series",
         viabilidade: "Viability",
         rentabilidade: "Profitability",
         eficiencia: "Efficiency",
         liquidez: "Liquidity",
+        endividamento: "Leverage / Debt",
         fluxo_caixa: "Cash Flow",
         risco: "Risk",
         valor: "Value / EVA",
@@ -953,10 +956,13 @@ export function ExecutiveKpiDashboard({
         outros: "Others",
       }
     : {
+        anual: "Séries Anuais",
+        series: "Séries Anuais",
         viabilidade: "Viabilidade",
         rentabilidade: "Rentabilidade",
         eficiencia: "Eficiência",
         liquidez: "Liquidez",
+        endividamento: "Endividamento",
         fluxo_caixa: "Fluxo de Caixa",
         risco: "Risco",
         valor: "Valor / EVA",
@@ -980,7 +986,7 @@ export function ExecutiveKpiDashboard({
     numOr(cf?.capex_initial, i0);
   const debtRatioPct = numOr(summary.debt_ratio ?? analysis.assumptions?.debt_ratio, 40);
   const equityRatioPct = Math.max(0, 100 - debtRatioPct);
-  const capexSlices: ExecDonutSlice[] =
+  const rawCapexSlices: ExecDonutSlice[] =
     capexClasses.length > 0
       ? capexClasses.map((c) => ({
           label: isEn ? (c.label_en || c.label) : (c.label_pt || c.label),
@@ -994,6 +1000,27 @@ export function ExecutiveKpiDashboard({
             value: cc.capex_base,
             detail: `${formatCompactMoney(cc.capex_base, currency)} · ${cc.capex_share_pct.toFixed(1)}%`,
           }));
+  const equityVal = Math.max(0, (i0 * equityRatioPct) / 100);
+  const debtVal = Math.max(0, (i0 * debtRatioPct) / 100);
+  const capexSlices: ExecDonutSlice[] =
+    rawCapexSlices.length > 0
+      ? rawCapexSlices
+      : [
+          {
+            label: isEn ? "Equity Capital" : "Capital Próprio",
+            value: equityVal,
+            detail: `${formatCompactMoney(equityVal, currency)} · ${equityRatioPct.toFixed(0)}%`,
+          },
+          ...(debtVal > 0
+            ? [
+                {
+                  label: isEn ? "Bank Debt" : "Dívida Bancária",
+                  value: debtVal,
+                  detail: `${formatCompactMoney(debtVal, currency)} · ${debtRatioPct.toFixed(0)}%`,
+                },
+              ]
+            : []),
+        ];
 
   // Chart 5: Efficiency, Profitability & DSCR Multi-Year Trend
   const tVals = [...grossMargins, ...ebitdaMargins, ...rois, 0];
@@ -1015,6 +1042,8 @@ export function ExecutiveKpiDashboard({
     arr.map((v, i) => `${i === 0 ? "M" : "L"}${xToC5(i).toFixed(1)},${yToC5(v).toFixed(1)}`).join(" ");
 
   const spreadPp = tir !== null ? tir - wacc : null;
+  const xStride = horizon > 12 ? Math.ceil(horizon / 8) : 1;
+  const showXLabel = (idx: number) => idx === 0 || idx === horizon - 1 || idx % xStride === 0;
 
   return (
     <div className="mb-5 rounded-xl border border-zinc-200 bg-gradient-to-b from-slate-50/80 to-white p-4 shadow-sm">
@@ -1027,7 +1056,7 @@ export function ExecutiveKpiDashboard({
         <p className="mt-0.5 text-[11px] text-zinc-500">
           {isEn ? "Project:" : "Projecto:"} <strong className="text-zinc-700">{projectName}</strong>
           {" · "}
-          {isEn ? "Sector:" : "Sector:"} <strong className="capitalize text-zinc-700">{sector}</strong>
+          {isEn ? "Sector:" : "Sector:"} <strong className="capitalize text-zinc-700">{sector.replace(/_/g, " ")}</strong>
           {" · "}
           {isEn ? "Currency:" : "Moeda:"} <strong className="text-zinc-700">{currency}</strong>
         </p>
@@ -1206,15 +1235,17 @@ export function ExecutiveKpiDashboard({
                         />
                       );
                     })}
-                    <text
-                      x={center}
-                      y={c1H - 12}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fill="#475569"
-                    >
-                      {isEn ? `Yr ${p.y}` : `Ano ${p.y}`}
-                    </text>
+                    {showXLabel(idx) ? (
+                      <text
+                        x={center}
+                        y={c1H - 12}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fill="#475569"
+                      >
+                        {isEn ? `Yr ${p.y}` : `Ano ${p.y}`}
+                      </text>
+                    ) : null}
                   </g>
                 );
               })}
@@ -1389,9 +1420,11 @@ export function ExecutiveKpiDashboard({
                 <circle cx={xToC5(idx)} cy={yToC5(grossMargins[idx] ?? 0)} r={hoveredTrendIdx === idx ? 4.5 : 3} fill="#0B1F3A" />
                 <circle cx={xToC5(idx)} cy={yToC5(ebitdaMargins[idx] ?? 0)} r={hoveredTrendIdx === idx ? 4.5 : 3} fill="#C6973F" />
                 <circle cx={xToC5(idx)} cy={yToC5(rois[idx] ?? 0)} r={hoveredTrendIdx === idx ? 4.5 : 3} fill="#2E75D3" />
-                <text x={xToC5(idx)} y={c5H - 8} textAnchor="middle" fontSize="10" fill="#475569">
-                  {isEn ? `Year ${p.y}` : `Ano ${p.y}`}
-                </text>
+                {showXLabel(idx) ? (
+                  <text x={xToC5(idx)} y={c5H - 8} textAnchor="middle" fontSize="10" fill="#475569">
+                    {isEn ? `Yr ${p.y}` : `Ano ${p.y}`}
+                  </text>
+                ) : null}
               </g>
             ))}
           </svg>

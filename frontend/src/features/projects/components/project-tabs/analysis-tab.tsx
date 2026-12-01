@@ -55,6 +55,21 @@ const CATEGORY_LABELS: Record<string, string> = {
   outros: "outros",
 };
 
+const DIMENSION_DISPLAY_LABELS: Record<string, { pt: string; en: string }> = {
+  viabilidade: { pt: "Viabilidade", en: "Viability" },
+  fluxo_caixa: { pt: "Fluxo de Caixa", en: "Cash Flow" },
+  anual: { pt: "Séries Anuais", en: "Annual Series" },
+  series: { pt: "Séries Anuais", en: "Annual Series" },
+  rentabilidade: { pt: "Rentabilidade", en: "Profitability" },
+  eficiencia: { pt: "Eficiência", en: "Efficiency" },
+  liquidez: { pt: "Liquidez", en: "Liquidity" },
+  endividamento: { pt: "Endividamento", en: "Leverage" },
+  valor: { pt: "Valor / EVA", en: "Value / EVA" },
+  risco: { pt: "Risco", en: "Risk" },
+  operacional: { pt: "Operacional", en: "Operational" },
+  esg: { pt: "ESG", en: "ESG" },
+};
+
 const SUMMARY_ACCENTS = ["#2dd4bf", "#34d399", "#4ade80", "#14b8a6", "#22d3ee", "#a3e635"];
 
 export function AnalysisTab({ project }: { project: Project }) {
@@ -716,32 +731,47 @@ export function AnalysisTab({ project }: { project: Project }) {
                   >
                     {locale === "en" ? "All" : "Todos"} ({indicatorCount})
                   </button>
-                  {Object.entries(groupedIndicators).map(([cat, list]) => (
-                    <button
-                      key={cat}
-                      type="button"
-                      onClick={() => setSelectedKpiCategory(cat)}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
-                        selectedKpiCategory === cat
-                          ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
-                          : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50",
-                      )}
-                    >
-                      {t(`analysis.categories.${CATEGORY_LABELS[cat] ?? "outros"}`)} ({list.length})
-                    </button>
-                  ))}
+                  {Object.entries(groupedIndicators).map(([cat, list]) => {
+                    const dimLbl = DIMENSION_DISPLAY_LABELS[cat];
+                    const pillLabel = dimLbl
+                      ? locale === "en"
+                        ? dimLbl.en
+                        : dimLbl.pt
+                      : t(`analysis.categories.${CATEGORY_LABELS[cat] ?? "outros"}`);
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setSelectedKpiCategory(cat)}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                          selectedKpiCategory === cat
+                            ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
+                            : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50",
+                        )}
+                      >
+                        {pillLabel} ({list.length})
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
               <div className="grid gap-4 lg:grid-cols-2">
                 {Object.entries(groupedIndicators)
                   .filter(([category]) => selectedKpiCategory === "all" || selectedKpiCategory === category)
-                  .map(([category, items]) => (
+                  .map(([category, items]) => {
+                  const dimLbl = DIMENSION_DISPLAY_LABELS[category];
+                  const headingLabel = dimLbl
+                    ? locale === "en"
+                      ? dimLbl.en
+                      : dimLbl.pt
+                    : t(`analysis.categories.${CATEGORY_LABELS[category] ?? "outros"}`);
+                  return (
                   <div key={category} className="rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-4">
                     <div className="mb-3 flex items-center justify-between border-b border-zinc-200/70 pb-1.5">
                       <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]">
-                        {t(`analysis.categories.${CATEGORY_LABELS[category] ?? "outros"}`)}
+                        {headingLabel}
                       </h3>
                       <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-[#9A6F20]">
                         {items.length} KPIs
@@ -763,7 +793,8 @@ export function AnalysisTab({ project }: { project: Project }) {
                       ))}
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
