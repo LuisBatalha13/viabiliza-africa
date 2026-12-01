@@ -14,6 +14,8 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
 import {
+  CostCenterBreakdownChart,
+  LegalDepreciationChart,
   MonteCarloChart,
   ScenarioCompareChart,
 } from "@/features/projects/components/analysis-charts";
@@ -317,6 +319,7 @@ export function AnalysisTab({ project }: { project: Project }) {
           <SectorDriversPanel
             projectId={project.id}
             sector={project.sector}
+            country={project.country}
             currency={project.currency}
             locale={locale}
             calculating={calculating}
@@ -558,12 +561,18 @@ export function AnalysisTab({ project }: { project: Project }) {
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
-                        {locale === "en"
-                          ? "Statutory Depreciation & Amortization Schedule (DP 207/15 / SADC)"
-                          : "Mapa Legal de Reintegrações & Amortizações (DP 207/15 / SADC)"}
+                        {(project.country || "AO").toUpperCase() === "AO"
+                          ? locale === "en"
+                            ? "Statutory Depreciation & Amortization Schedule (DP 207/15 Angola)"
+                            : "Mapa Legal de Reintegrações & Amortizações (DP 207/15 Angola)"
+                          : locale === "en"
+                            ? `Statutory Depreciation & Amortization Schedule (${project.country || "SADC"} / IAS 16)`
+                            : `Mapa Legal de Reintegrações & Amortizações (${project.country || "SADC"} / IAS 16)`}
                       </p>
                       <p className="text-[11px] text-emerald-800">
-                        {latest.indicators.legal_depreciation_schedule.statute}
+                        {locale === "en"
+                          ? (latest.indicators.legal_depreciation_schedule.statute_en || latest.indicators.legal_depreciation_schedule.statute)
+                          : (latest.indicators.legal_depreciation_schedule.statute_pt || latest.indicators.legal_depreciation_schedule.statute)}
                       </p>
                     </div>
                     <Badge variant="success">
@@ -573,6 +582,11 @@ export function AnalysisTab({ project }: { project: Project }) {
                       {locale === "en" ? "yrs" : "anos"}
                     </Badge>
                   </div>
+                  <LegalDepreciationChart
+                    schedule={latest.indicators.legal_depreciation_schedule}
+                    currency={project.currency}
+                    locale={locale}
+                  />
                   <div className="overflow-x-auto rounded-lg border border-emerald-100 bg-white">
                     <table className="w-full text-xs">
                       <thead className="bg-zinc-50 text-left text-[10px] uppercase text-zinc-500">
@@ -589,7 +603,7 @@ export function AnalysisTab({ project }: { project: Project }) {
                           <tr key={cls.code} className="border-t border-zinc-100">
                             <td className="p-2 font-medium text-zinc-800">
                               <span className="mr-1.5 font-mono text-[10px] text-zinc-400">{cls.pgc_account}</span>
-                              {cls.label}
+                              {locale === "en" ? (cls.label_en || cls.label) : (cls.label_pt || cls.label)}
                             </td>
                             <td className="p-2 text-right tabular-nums">{cls.rate_pct.toFixed(2)}%</td>
                             <td className="p-2 text-right tabular-nums">
@@ -628,6 +642,11 @@ export function AnalysisTab({ project }: { project: Project }) {
                       </Badge>
                     </div>
                   </div>
+                  <CostCenterBreakdownChart
+                    analytics={latest.indicators.cost_center_analytics}
+                    currency={project.currency}
+                    locale={locale}
+                  />
                   <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                     <table className="w-full text-xs">
                       <thead className="bg-zinc-50 text-left text-[10px] uppercase text-zinc-500">
@@ -643,8 +662,12 @@ export function AnalysisTab({ project }: { project: Project }) {
                       <tbody>
                         {latest.indicators.cost_center_analytics.centers.map((cc) => (
                           <tr key={cc.code} className="border-t border-zinc-100">
-                            <td className="p-2 font-medium text-zinc-800">{cc.label}</td>
-                            <td className="p-2 text-zinc-500">{cc.nature_label}</td>
+                            <td className="p-2 font-medium text-zinc-800">
+                              {locale === "en" ? (cc.label_en || cc.label) : (cc.label_pt || cc.label)}
+                            </td>
+                            <td className="p-2 text-zinc-500">
+                              {locale === "en" ? (cc.nature_label_en || cc.nature_label) : (cc.nature_label_pt || cc.nature_label)}
+                            </td>
                             <td className="p-2 text-right tabular-nums">
                               {formatIndicatorValue(cc.capex_base, project.currency, intlLocale)}
                             </td>
@@ -695,7 +718,7 @@ export function AnalysisTab({ project }: { project: Project }) {
       {section === "risk" ? (
         <div className="space-y-4">
           <div className="grid gap-4 xl:grid-cols-2">
-            {scenarios ? <ScenarioCompareChart data={scenarios} /> : null}
+            {scenarios ? <ScenarioCompareChart data={scenarios} locale={locale} /> : null}
             {monteCarlo.length > 0 ? <MonteCarloChart runs={monteCarlo} /> : null}
           </div>
         <div className="grid gap-4 xl:grid-cols-2">
@@ -974,9 +997,13 @@ export function AnalysisTab({ project }: { project: Project }) {
             <Card variant="panel" className="xl:col-span-2">
               <CardHeader
                 title={
-                  locale === "en"
-                    ? "Projected Balance Sheet (Angolan PGC)"
-                    : "Balanço Previsional Consolidado (PGC Angolano)"
+                  (project.country || "AO").toUpperCase() === "AO"
+                    ? locale === "en"
+                      ? "Projected Balance Sheet (Angolan PGC)"
+                      : "Balanço Previsional Consolidado (PGC Angolano)"
+                    : locale === "en"
+                      ? `Projected Balance Sheet (IFRS / ${project.country || "SADC"})`
+                      : `Balanço Previsional Consolidado (IFRS / ${project.country || "SADC"})`
                 }
                 description={
                   locale === "en"
@@ -988,7 +1015,11 @@ export function AnalysisTab({ project }: { project: Project }) {
                 <table className="min-w-full text-xs">
                   <thead className="sticky top-0 bg-zinc-50 text-left">
                     <tr>
-                      <th className="p-2">{locale === "en" ? "PGC Line Item" : "Rubrica PGC"}</th>
+                      <th className="p-2">
+                        {(project.country || "AO").toUpperCase() === "AO"
+                          ? locale === "en" ? "PGC Line Item" : "Rubrica PGC"
+                          : locale === "en" ? "Balance Sheet Line Item" : "Rubrica Balanço (IFRS)"}
+                      </th>
                       {latest.cash_flows.balance_sheet.map((row) => (
                         <th key={row.year} className="p-2 text-right">
                           {locale === "en" ? `Year ${row.year}` : `Ano ${row.year}`}

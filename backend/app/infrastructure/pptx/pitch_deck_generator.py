@@ -360,7 +360,7 @@ class PitchDeckPptxGenerator:
             lp1.font.size = Pt(34)
             lp1.font.color.rgb = c_white
             lp2 = ttf_l.add_paragraph()
-            lp2.text = f"{p.company_name or ('Sponsor Entity' if is_en else 'Entidade Promotora')} · {eco['sector_label_pt']}"
+            lp2.text = f"{p.company_name or ('Sponsor Entity' if is_en else 'Entidade Promotora')} · {eco.get('sector_label') or eco['sector_label_pt']}"
             lp2.font.size = Pt(18)
             lp2.font.color.rgb = RGBColor(200, 230, 225)
             lp2.space_before = Pt(10)
@@ -550,7 +550,7 @@ class PitchDeckPptxGenerator:
                 [
                     [c3["title"], c3["body"]],
                     ["Rate Elasticity" if is_en else "Elasticidade ao Custo do Capital", f"+4.0 pp WACC shock shifts NPV from {_compact(vpl)} to {_compact(pack['vpl_stress_4pp'])}." if is_en else f"Subir o WACC em +4,0 p.p. reduz o VAL de {_compact(vpl)} para {_compact(pack['vpl_stress_4pp'])}."],
-                    ["IFC PS1–PS8 Bankability", f"A–F Readiness Score: {bank_score:.1f}% ({b_idx.get('tier_pt') or 'Bankable'})."],
+                    ["IFC PS1–PS8 Bankability", f"A–F Readiness Score: {bank_score:.1f}% ({(b_idx.get('tier_en') if is_en else b_idx.get('tier_pt')) or 'Bankable'})."],
                 ],
                 [3.8, 8.42],
             )
@@ -712,7 +712,7 @@ class PitchDeckPptxGenerator:
         tp1.font.size = Pt(36)
         tp1.font.color.rgb = c_white
         tp2 = ttf.add_paragraph()
-        tp2.text = f"{p.company_name or _t('Entidade Promotora', 'Project Sponsor')}  ·  {_t('Sector', 'Sector')}: {eco['sector_label_pt']}"
+        tp2.text = f"{p.company_name or _t('Entidade Promotora', 'Project Sponsor')}  ·  {_t('Sector', 'Sector')}: {eco.get('sector_label') or eco['sector_label_pt']}"
         tp2.font.size = Pt(18)
         tp2.font.color.rgb = RGBColor(200, 230, 225)
         tp2.space_before = Pt(10)
@@ -818,9 +818,10 @@ class PitchDeckPptxGenerator:
             else f"{c_name} ({cp['investment_agency']}): {c_strat}. {cp['gdp']} · {cp['inflation']} · {cp['fx_env']}."
         )
         if isinstance(ine_cat, dict):
+            ine_nm = (ine_cat.get("name_en") or ine_cat.get("name_pt") or "") if is_en else (ine_cat.get("name_pt") or "")
             national_eco_text += (
                 f"\n\nRadar {cp['stats_agency']} ({ine_cat.get('latest_period', '')}): "
-                f"{ine_cat.get('name_pt', '')} ({float(ine_cat.get('ics_pct', 0)):.1f}% {_t('das importações', 'import share')}, "
+                f"{ine_nm} ({float(ine_cat.get('ics_pct', 0)):.1f}% {_t('das importações', 'import share')}, "
                 f"+{float(ine_cat.get('yoy_growth_pct', 0)):.1f}% YoY, IMI {float(ine_cat.get('imi_pct', 0)):.1f}%)."
             )
         eco_cards = [

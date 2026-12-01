@@ -111,7 +111,10 @@ def list_documents():
 @require_auth
 def list_activity():
     container: Container = financier_bp.container  # type: ignore[attr-defined]
-    limit = min(int(request.args.get("limit", 50)), 100)
+    try:
+        limit = max(1, min(int(request.args.get("limit", 50)), 100))
+    except (ValueError, TypeError):
+        return jsonify({"error": {"code": "validation_error", "message": "Parâmetro limit inválido"}}), 400
     result = container.list_financier_activity_use_case.execute(
         actor_id=g.current_user.id, limit=limit
     )
@@ -141,14 +144,20 @@ def export_credit_report():
 @financier_bp.post("/api/v1/financier/financing/<uuid:financing_id>/disbursements")
 @require_auth
 def create_disbursement(financing_id: UUID):
-    from decimal import Decimal
+    from decimal import Decimal, InvalidOperation
 
     data = request.get_json() or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": {"code": "validation_error", "message": "Payload JSON inválido"}}), 400
+    try:
+        req_amt = Decimal(str(data.get("requested_amount", "0")))
+    except (InvalidOperation, ValueError, TypeError):
+        return jsonify({"error": {"code": "validation_error", "message": "requested_amount inválido"}}), 400
     container: Container = financier_bp.container  # type: ignore[attr-defined]
     result = container.create_financing_disbursement_use_case.execute(
         actor_id=g.current_user.id,
         financing_id=financing_id,
-        requested_amount=Decimal(str(data.get("requested_amount", "0"))),
+        requested_amount=req_amt,
         purpose=data.get("purpose"),
     )
     return jsonify(result), 201
@@ -157,16 +166,22 @@ def create_disbursement(financing_id: UUID):
 @financier_bp.patch("/api/v1/financier/disbursements/<uuid:disbursement_id>")
 @require_auth
 def update_disbursement(disbursement_id: UUID):
-    from decimal import Decimal
+    from decimal import Decimal, InvalidOperation
 
     data = request.get_json() or {}
-    container: Container = financier_bp.container  # type: ignore[attr-defined]
+    if not isinstance(data, dict) or not data.get("status"):
+        return jsonify({"error": {"code": "validation_error", "message": "Campo 'status' obrigatório"}}), 400
     approved = data.get("approved_amount")
+    try:
+        approved_dec = Decimal(str(approved)) if approved is not None else None
+    except (InvalidOperation, ValueError, TypeError):
+        return jsonify({"error": {"code": "validation_error", "message": "approved_amount inválido"}}), 400
+    container: Container = financier_bp.container  # type: ignore[attr-defined]
     result = container.update_financing_disbursement_use_case.execute(
         actor_id=g.current_user.id,
         disbursement_id=disbursement_id,
-        status=data["status"],
-        approved_amount=Decimal(str(approved)) if approved is not None else None,
+        status=str(data["status"]),
+        approved_amount=approved_dec,
         notes=data.get("notes"),
     )
     return jsonify(result), 200
@@ -176,12 +191,14 @@ def update_disbursement(disbursement_id: UUID):
 @require_auth
 def create_document(financing_id: UUID):
     data = request.get_json() or {}
+    if not isinstance(data, dict):
+        return jsonify({"error": {"code": "validation_error", "message": "Payload JSON inválido"}}), 400
     container: Container = financier_bp.container  # type: ignore[attr-defined]
     result = container.create_financing_document_use_case.execute(
         actor_id=g.current_user.id,
         financing_id=financing_id,
-        doc_type=data.get("doc_type", "other"),
-        title=data.get("title", "Documento"),
+        doc_type=str(data.get("doc_type") or "other"),
+        title=str(data.get("title") or "Documento"),
         file_ref=data.get("file_ref"),
     )
     return jsonify(result), 201
@@ -191,11 +208,13 @@ def create_document(financing_id: UUID):
 @require_auth
 def validate_document(document_id: UUID):
     data = request.get_json() or {}
+    if not isinstance(data, dict) or not data.get("validation_status"):
+        return jsonify({"error": {"code": "validation_error", "message": "Campo 'validation_status' obrigatório"}}), 400
     container: Container = financier_bp.container  # type: ignore[attr-defined]
     result = container.validate_financing_document_use_case.execute(
         actor_id=g.current_user.id,
         document_id=document_id,
-        validation_status=data["validation_status"],
+        validation_status=str(data["validation_status"]),
         notes=data.get("notes"),
     )
     return jsonify(result), 200

@@ -108,14 +108,14 @@ class AcademicExcelExporter:
         ws2.append(["SOVEREIGN CAPM & FISHER PARITY DERIVATION" if is_en else "DERIVAÇÃO CAPM SOBERANO & EQUAÇÃO DE FISHER", "VALUE" if is_en else "VALOR", "EXCEL FORMULA / EXPLANATION" if is_en else "FÓRMULA / EXPLICAÇÃO"])
         style_header(ws2, 1, 3, sub_fill)
         capm_rows = [
-            ("Risk-Free Rate (Rf, US 10Y)" if is_en else "Taxa Sem Risco (Rf)", capm["rf_pct"] / 100.0, "0.00%", "US Treasury 10Y benchmark"),
-            ("Unlevered Asset Beta (βU)" if is_en else "Beta Desalavancado (βU)", capm["beta_unlevered"], "0.00", "Sector systematic business risk"),
-            ("Equity Risk Premium (ERP)" if is_en else "Prémio Risco Mercado (ERP)", capm["erp_pct"] / 100.0, "0.00%", "Damodaran mature equity risk premium"),
-            ("Country Risk Premium (CRP)" if is_en else "Prémio Risco País (CRP)", capm["crp_pct"] / 100.0, "0.00%", f"Sovereign spread ({capm['country_label']})"),
-            ("Levered Beta (βL = βU × [1 + (1-T)×D/E])" if is_en else "Beta Alavancado (βL)", "=B3*(1+(1-'1_Case_Inputs'!B13)*('1_Case_Inputs'!B12/(1-'1_Case_Inputs'!B12)))" if is_en else "=B3*(1+(1-'1_Inputs_Caso'!B13)*('1_Inputs_Caso'!B12/(1-'1_Inputs_Caso'!B12)))", "0.00", "Hamada debt leverage adjustment"),
-            ("Cost of Equity Ke (USD = Rf + βL×ERP + CRP)" if is_en else "Custo Capital Próprio Ke (USD)", "=B2+B6*B4+B5", "0.00%", "Live CAPM Sovereign Formula"),
-            ("Nominal Project WACC" if is_en else "WACC Nominal do Projecto", "='1_Case_Inputs'!B6" if False else (f"='{ws1.title}'!B6"), "0.00%", "Linked from Inputs sheet"),
-            ("Real WACC (Fisher: (1+WACC)/(1+π) - 1)" if is_en else "WACC Real de Fisher", f"=((1+B8)/(1+'{ws1.title}'!B7))-1", "0.00%", "Consistent real discount rate"),
+            ("Risk-Free Rate (Rf, US 10Y)" if is_en else "Taxa Sem Risco (Rf)", capm["rf_pct"] / 100.0, "0.00%", "US Treasury 10Y benchmark" if is_en else "Referência Tesouro EUA 10A"),
+            ("Unlevered Asset Beta (βU)" if is_en else "Beta Desalavancado (βU)", capm["beta_unlevered"], "0.00", "Sector systematic business risk" if is_en else "Risco sistemático do sector"),
+            ("Equity Risk Premium (ERP)" if is_en else "Prémio Risco Mercado (ERP)", capm["erp_pct"] / 100.0, "0.00%", "Damodaran mature equity risk premium" if is_en else "Prémio de mercado maduro (Damodaran)"),
+            ("Country Risk Premium (CRP)" if is_en else "Prémio Risco País (CRP)", capm["crp_pct"] / 100.0, "0.00%", f"Sovereign spread ({capm['country_label']})" if is_en else f"Spread soberano ({capm['country_label']})"),
+            ("Levered Beta (βL = βU × [1 + (1-T)×D/E])" if is_en else "Beta Alavancado (βL)", "=B3*(1+(1-'1_Case_Inputs'!B13)*('1_Case_Inputs'!B12/(1-'1_Case_Inputs'!B12)))" if is_en else "=B3*(1+(1-'1_Inputs_Caso'!B13)*('1_Inputs_Caso'!B12/(1-'1_Inputs_Caso'!B12)))", "0.00", "Hamada debt leverage adjustment" if is_en else "Ajuste de alavancagem de Hamada"),
+            ("Cost of Equity Ke (USD = Rf + βL×ERP + CRP)" if is_en else "Custo Capital Próprio Ke (USD)", "=B2+B6*B4+B5", "0.00%", "Live CAPM Sovereign Formula" if is_en else "Fórmula CAPM Soberano em tempo real"),
+            ("Nominal Project WACC" if is_en else "WACC Nominal do Projecto", f"='{ws1.title}'!B6", "0.00%", "Linked from Inputs sheet" if is_en else "Ligado à folha de Inputs"),
+            ("Real WACC (Fisher: (1+WACC)/(1+π) - 1)" if is_en else "WACC Real de Fisher", f"=((1+B8)/(1+'{ws1.title}'!B7))-1", "0.00%", "Consistent real discount rate" if is_en else "Taxa de desconto real consistente"),
         ]
         for r_idx, (lbl, val, nfmt, note) in enumerate(capm_rows, start=2):
             ws2.append([lbl, val, note])

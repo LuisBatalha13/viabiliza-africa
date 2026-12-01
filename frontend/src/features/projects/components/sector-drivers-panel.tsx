@@ -13,6 +13,7 @@ import type { OperationalTemplateSpec, SectorFieldSpec } from "@/lib/types/secto
 interface SectorDriversPanelProps {
   projectId?: string;
   sector: string;
+  country?: string;
   currency: string;
   locale: string;
   calculating: boolean;
@@ -46,25 +47,26 @@ function resolveTier(sector: string): SectorTier {
   return SECTOR_TIER_MAP[(sector || "").toLowerCase()] ?? "tertiary";
 }
 
-function buildFallbackTemplate(sector: string): OperationalTemplateSpec {
+function buildFallbackTemplate(sector: string, countryCode = "AO", ccy = "AOA"): OperationalTemplateSpec {
   const tier = resolveTier(sector);
+  const isAo = (countryCode || "AO").toUpperCase() === "AO";
   if (tier === "primary") {
     return {
       template_id: `${sector || "primary"}_fallback`,
       sector,
       sector_tier: "primary",
-      label_pt: "Sector Primário (IAS 41 / BNA 10/2020)",
-      label_en: "Primary Sector (IAS 41 / BNA 10/2020)",
+      label_pt: isAo ? "Sector Primário (IAS 41 / BNA 10/2020)" : "Sector Primário (IAS 41 / IFC)",
+      label_en: isAo ? "Primary Sector (IAS 41 / BNA 10/2020)" : "Primary Sector (IAS 41 / IFC)",
       supported_sectors: [sector],
       default_horizon_years: 7,
-      regulatory_frameworks: ["IAS 41", "Aviso BNA 10/2020"],
+      regulatory_frameworks: isAo ? ["IAS 41", "Aviso BNA 10/2020"] : ["IAS 41", "IFRS / IFC"],
       operational_fields: [
         { key: "units", label_pt: "Unidades (ha / efectivo)", label_en: "Units (ha / head)", field_type: "number", unit: "un", default: 50, min_value: 0, max_value: null, required: true },
         { key: "yield_per_unit", label_pt: "Produtividade / un.", label_en: "Yield / unit", field_type: "number", unit: "ton/un", default: 4, min_value: 0, max_value: null, required: true },
         { key: "cycles_per_year", label_pt: "Ciclos / ano", label_en: "Cycles / year", field_type: "number", unit: "ciclos/ano", default: 1.5, min_value: 1, max_value: 12, required: true },
         { key: "loss_rate_pct", label_pt: "Quebra / perda %", label_en: "Loss rate %", field_type: "percentage", unit: "%", default: 8, min_value: 0, max_value: 90, required: true },
-        { key: "unit_price_aoa", label_pt: "Preço / un.", label_en: "Price / unit", field_type: "currency", unit: "AOA", default: 250000, min_value: 0, max_value: null, required: true },
-        { key: "unit_cost_aoa", label_pt: "Custo dir. / un.", label_en: "Direct cost / unit", field_type: "currency", unit: "AOA", default: 120000, min_value: 0, max_value: null, required: true },
+        { key: "unit_price_aoa", label_pt: "Preço / un.", label_en: "Price / unit", field_type: "currency", unit: ccy, default: 250000, min_value: 0, max_value: null, required: true },
+        { key: "unit_cost_aoa", label_pt: "Custo dir. / un.", label_en: "Direct cost / unit", field_type: "currency", unit: ccy, default: 120000, min_value: 0, max_value: null, required: true },
       ],
     };
   }
@@ -73,18 +75,18 @@ function buildFallbackTemplate(sector: string): OperationalTemplateSpec {
       template_id: `${sector || "secondary"}_fallback`,
       sector,
       sector_tier: "secondary",
-      label_pt: "Sector Secundário (BOM Industrial / Dec. Pres. 207/15)",
-      label_en: "Secondary Sector (Industrial BOM / Dec. Pres. 207/15)",
+      label_pt: isAo ? "Sector Secundário (BOM Industrial / Dec. Pres. 207/15)" : "Sector Secundário (BOM Industrial / IAS 16)",
+      label_en: isAo ? "Secondary Sector (Industrial BOM / DP 207/15)" : "Secondary Sector (Industrial BOM / IAS 16)",
       supported_sectors: [sector],
       default_horizon_years: 7,
-      regulatory_frameworks: ["CMVMC Industrial", "Dec. Pres. 207/15"],
+      regulatory_frameworks: isAo ? ["CMVMC Industrial", "Dec. Pres. 207/15"] : ["Industrial BOM", "IAS 16 / IFRS"],
       operational_fields: [
         { key: "capacity_units", label_pt: "Cap. instalada (u/ano)", label_en: "Installed cap. (u/yr)", field_type: "number", unit: "un/ano", default: 100000, min_value: 0, max_value: null, required: true },
         { key: "utilization_pct", label_pt: "Utilização %", label_en: "Utilization %", field_type: "percentage", unit: "%", default: 65, min_value: 0, max_value: 100, required: true },
-        { key: "unit_price_aoa", label_pt: "Preço un.", label_en: "Unit price", field_type: "currency", unit: "AOA", default: 1500, min_value: 0, max_value: null, required: true },
-        { key: "bom_unit_cost_aoa", label_pt: "Custo BOM", label_en: "BOM unit cost", field_type: "currency", unit: "AOA", default: 750, min_value: 0, max_value: null, required: true },
+        { key: "unit_price_aoa", label_pt: "Preço un.", label_en: "Unit price", field_type: "currency", unit: ccy, default: 1500, min_value: 0, max_value: null, required: true },
+        { key: "bom_unit_cost_aoa", label_pt: "Custo BOM", label_en: "BOM unit cost", field_type: "currency", unit: ccy, default: 750, min_value: 0, max_value: null, required: true },
         { key: "waste_rate_pct", label_pt: "Desperdício %", label_en: "Factory waste %", field_type: "percentage", unit: "%", default: 4, min_value: 0, max_value: 50, required: true },
-        { key: "fixed_opex_annual", label_pt: "OPEX fixo / ano", label_en: "Fixed OPEX / yr", field_type: "currency", unit: "AOA/ano", default: 12000000, min_value: 0, max_value: null, required: true },
+        { key: "fixed_opex_annual", label_pt: "OPEX fixo / ano", label_en: "Fixed OPEX / yr", field_type: "currency", unit: `${ccy}/yr`, default: 12000000, min_value: 0, max_value: null, required: true },
       ],
     };
   }
@@ -92,17 +94,17 @@ function buildFallbackTemplate(sector: string): OperationalTemplateSpec {
     template_id: `${sector || "tertiary"}_fallback`,
     sector,
     sector_tier: "tertiary",
-    label_pt: "Sector Terciário (Comércio & Serviços / Retenção)",
+    label_pt: isAo ? "Sector Terciário (Comércio & Serviços / Retenção)" : "Sector Terciário (Comércio & Serviços / IFRS)",
     label_en: "Tertiary Sector (Commerce & Services / Tax)",
     supported_sectors: [sector],
     default_horizon_years: 5,
-    regulatory_frameworks: ["PGC Angolano", "AGT"],
+    regulatory_frameworks: isAo ? ["PGC Angolano", "AGT"] : ["IFRS / SADC", "Statutory Tax"],
     operational_fields: [
       { key: "volume_units", label_pt: "Volume / clientes", label_en: "Volume / clients", field_type: "number", unit: "un", default: 500, min_value: 0, max_value: null, required: true },
       { key: "occupancy_or_freq", label_pt: "Ocupação / freq. ano", label_en: "Occ. / freq. per yr", field_type: "number", unit: "ciclos/ano", default: 12, min_value: 0, max_value: null, required: true },
-      { key: "avg_ticket_aoa", label_pt: "Ticket médio", label_en: "Avg ticket", field_type: "currency", unit: "AOA", default: 45000, min_value: 0, max_value: null, required: true },
+      { key: "avg_ticket_aoa", label_pt: "Ticket médio", label_en: "Avg ticket", field_type: "currency", unit: ccy, default: 45000, min_value: 0, max_value: null, required: true },
       { key: "direct_cost_pct", label_pt: "Custo direto / CMV %", label_en: "Direct cost / CMV %", field_type: "percentage", unit: "%", default: 35, min_value: 0, max_value: 95, required: true },
-      { key: "fixed_opex_annual", label_pt: "OPEX fixo / ano", label_en: "Fixed OPEX / yr", field_type: "currency", unit: "AOA/ano", default: 8000000, min_value: 0, max_value: null, required: true },
+      { key: "fixed_opex_annual", label_pt: "OPEX fixo / ano", label_en: "Fixed OPEX / yr", field_type: "currency", unit: `${ccy}/yr`, default: 8000000, min_value: 0, max_value: null, required: true },
       { key: "withholding_tax_pct", label_pt: "Retenção na fonte %", label_en: "Withholding tax %", field_type: "percentage", unit: "%", default: sector === "services" || sector === "technology" ? 6.5 : 0, min_value: 0, max_value: 20, required: false },
     ],
   };
@@ -123,6 +125,7 @@ function initDriverState(
 export function SectorDriversPanel({
   projectId,
   sector,
+  country = "AO",
   currency,
   locale,
   calculating,
@@ -130,9 +133,10 @@ export function SectorDriversPanel({
   onApply,
 }: SectorDriversPanelProps) {
   const isEn = locale === "en";
+  const isAo = (country || "AO").toUpperCase() === "AO";
   const [open, setOpen] = useState(false);
 
-  const fallback = useMemo(() => buildFallbackTemplate(sector), [sector]);
+  const fallback = useMemo(() => buildFallbackTemplate(sector, country, currency), [sector, country, currency]);
   const [template, setTemplate] = useState<OperationalTemplateSpec>(fallback);
 
   const savedOpDrivers = useMemo(() => {
@@ -201,6 +205,34 @@ export function SectorDriversPanel({
     Boolean(initialAssumptions?.use_legal_depreciation_table ?? false),
   );
   const [sectorKpis, setSectorKpis] = useState<SectorKpiItem[]>([]);
+
+  useEffect(() => {
+    setAmortizationSystem(
+      String(initialAssumptions?.amortization_system || "price").toLowerCase() === "sac" ? "sac" : "price",
+    );
+    setLoanTermYears(String(initialAssumptions?.loan_term_years ?? 5));
+    setGracePeriodYears(String(initialAssumptions?.grace_period_years ?? 0));
+    setNfmStockDays(String(initialAssumptions?.nfm_stock_days ?? 30));
+    setNfmReceivableDays(String(initialAssumptions?.nfm_receivable_days ?? 15));
+    setNfmPayableDays(String(initialAssumptions?.nfm_payable_days ?? 30));
+    setTreasuryMonths(String(initialAssumptions?.treasury_reserve_months ?? 1.5));
+    setRevenueGrowthRate(String(initialAssumptions?.revenue_growth_rate ?? 10));
+    setInflationRate(String(initialAssumptions?.inflation_rate ?? 10));
+    setConstructionYears(String(initialAssumptions?.construction_years ?? 0));
+    setSustainingCapexPct(String(initialAssumptions?.sustaining_capex_pct ?? 0));
+    setIsPublicPpp(
+      Boolean(
+        initialAssumptions?.is_public_ppp ??
+          ["roads_bridges", "ports_maritime", "airports", "water_sanitation"].includes(
+            sector.toLowerCase(),
+          ),
+      ),
+    );
+    setVgfGrantPct(String(initialAssumptions?.vgf_grant_pct ?? 0));
+    setAvailabilityPayAnnual(String(initialAssumptions?.availability_payment_annual ?? 0));
+    setEconomicMult(String(initialAssumptions?.economic_benefit_multiplier ?? 1.35));
+    setUseLegalDepreciationTable(Boolean(initialAssumptions?.use_legal_depreciation_table ?? false));
+  }, [projectId, sector, initialAssumptions]);
 
   useEffect(() => {
     if (!projectId) return;
@@ -283,8 +315,12 @@ export function SectorDriversPanel({
       operational_drivers[f.key] = Number.isFinite(raw) ? raw : f.default;
     }
 
-    const parseIntOr = (v: string, fb: number) => {
+    const parseNumOr = (v: string, fb: number) => {
       const parsed = Number(v);
+      return Number.isFinite(parsed) ? parsed : fb;
+    };
+    const parseIntOr = (v: string, fb: number) => {
+      const parsed = parseInt(v, 10);
       return Number.isFinite(parsed) ? parsed : fb;
     };
 
@@ -295,15 +331,15 @@ export function SectorDriversPanel({
       nfm_stock_days: Math.max(0, parseIntOr(nfmStockDays, 30)),
       nfm_receivable_days: Math.max(0, parseIntOr(nfmReceivableDays, 15)),
       nfm_payable_days: Math.max(0, parseIntOr(nfmPayableDays, 30)),
-      treasury_reserve_months: Math.max(0, parseIntOr(treasuryMonths, 1.5)),
-      revenue_growth_rate: parseIntOr(revenueGrowthRate, 10),
-      inflation_rate: parseIntOr(inflationRate, 10),
-      construction_years: Math.max(0, Math.min(5, Math.round(parseIntOr(constructionYears, 0)))),
-      sustaining_capex_pct: Math.max(0, Math.min(25, parseIntOr(sustainingCapexPct, 0))),
+      treasury_reserve_months: Math.max(0, parseNumOr(treasuryMonths, 1.5)),
+      revenue_growth_rate: parseNumOr(revenueGrowthRate, 10),
+      inflation_rate: parseNumOr(inflationRate, 10),
+      construction_years: Math.max(0, Math.min(5, parseIntOr(constructionYears, 0))),
+      sustaining_capex_pct: Math.max(0, Math.min(25, parseNumOr(sustainingCapexPct, 0))),
       is_public_ppp: isPublicPpp,
-      vgf_grant_pct: Math.max(0, Math.min(100, parseIntOr(vgfGrantPct, 0))),
-      availability_payment_annual: Math.max(0, parseIntOr(availabilityPayAnnual, 0)),
-      economic_benefit_multiplier: Math.max(1, Math.min(5, parseIntOr(economicMult, 1.35))),
+      vgf_grant_pct: Math.max(0, Math.min(100, parseNumOr(vgfGrantPct, 0))),
+      availability_payment_annual: Math.max(0, parseNumOr(availabilityPayAnnual, 0)),
+      economic_benefit_multiplier: Math.max(1, Math.min(5, parseNumOr(economicMult, 1.35))),
       use_legal_depreciation_table: useLegalDepreciationTable,
       operational_drivers,
     });
@@ -471,8 +507,8 @@ export function SectorDriversPanel({
                 className="h-3.5 w-3.5 rounded border-teal-500 text-teal-700"
               />
               {isEn
-                ? "Apply Statutory Depreciation & Amortization Table (DP 207/15 Angola / SADC Rates by Asset Class)"
-                : "Aplicar Tabela Legal de Reintegrações & Amortizações (Decreto Presidencial n.º 207/15 / SADC por Classe de Activo)"}
+                ? `Apply Statutory Depreciation & Amortization Table (${isAo ? "DP 207/15 Angola" : `${country || "SADC"} / IAS 16`} Rates by Asset Class)`
+                : `Aplicar Tabela Legal de Reintegrações & Amortizações (${isAo ? "Decreto Presidencial n.º 207/15" : `${country || "SADC"} / IAS 16`} por Classe de Activo)`}
             </label>
           </div>
 
@@ -480,8 +516,8 @@ export function SectorDriversPanel({
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                 {isEn
-                  ? "3. Angola / SADC Macro Assumptions & Sector KPIs"
-                  : "3. Premissas Angola / SADC & KPIs Específicos do Sector"}
+                  ? `3. ${isAo ? "Angola / " : ""}SADC Macro Assumptions & Sector KPIs`
+                  : `3. Premissas ${isAo ? "Angola / " : ""}SADC & KPIs Específicos do Sector`}
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {ANGOLA_SADC_PRESETS.map((preset) => {

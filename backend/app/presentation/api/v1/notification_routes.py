@@ -18,10 +18,15 @@ notifications_bp = Blueprint("notifications", __name__, url_prefix="/api/v1")
 @require_auth
 def list_notifications():
     container: Container = notifications_bp.container  # type: ignore[attr-defined]
+    try:
+        limit = max(1, min(int(request.args.get("limit", 40)), 200))
+        offset = max(0, int(request.args.get("offset", 0)))
+    except (ValueError, TypeError):
+        return jsonify({"error": {"code": "validation_error", "message": "Parâmetros de paginação inválidos"}}), 400
     result = container.list_notifications_use_case.execute(
         user_id=g.current_user.id,
-        limit=int(request.args.get("limit", 40)),
-        offset=int(request.args.get("offset", 0)),
+        limit=limit,
+        offset=offset,
         unread_only=request.args.get("unread_only", "false").lower() == "true",
     )
     return jsonify(result), 200
@@ -51,10 +56,16 @@ def mark_all_notifications_read():
 def poll_chat(project_id: UUID):
     container: Container = notifications_bp.container  # type: ignore[attr-defined]
     after_id = request.args.get("after_id")
+    parsed_after: UUID | None = None
+    if after_id:
+        try:
+            parsed_after = UUID(after_id)
+        except ValueError:
+            return jsonify({"error": {"code": "validation_error", "message": "after_id inválido"}}), 400
     result = container.poll_chat_use_case.execute(
         actor_id=g.current_user.id,
         project_id=project_id,
-        after_id=UUID(after_id) if after_id else None,
+        after_id=parsed_after,
     )
     return jsonify(result), 200
 

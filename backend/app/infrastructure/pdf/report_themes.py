@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from reportlab.lib import colors
@@ -9,7 +10,21 @@ from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
-from reportlab.platypus import Paragraph, Table, TableStyle
+from reportlab.platypus import Paragraph as _RLParagraph, Table, TableStyle
+
+_RE_BARE_AMP = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)")
+
+
+def escape_xml_amps(text: object) -> str:
+    """Escapa '&' soltos antes do parser XML do ReportLab Paragraph, preservando tags e entidades válidas."""
+    return _RE_BARE_AMP.sub("&amp;", str(text if text is not None else ""))
+
+
+class Paragraph(_RLParagraph):
+    """Wrapper seguro que escapa '&' soltos para evitar erros XML no ReportLab."""
+
+    def __init__(self, text: object, style: ParagraphStyle | None = None, *args, **kwargs) -> None:
+        super().__init__(escape_xml_amps(text), style, *args, **kwargs)
 
 
 @dataclass(frozen=True)

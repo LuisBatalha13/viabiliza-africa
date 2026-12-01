@@ -19,7 +19,6 @@ from reportlab.platypus import (
     HRFlowable,
     Image,
     PageBreak,
-    Paragraph,
     SimpleDocTemplate,
     Spacer,
     Table,
@@ -28,7 +27,7 @@ from reportlab.platypus import (
 
 from app.application.dto.report_data import ReportDataBundle
 from app.infrastructure.pdf.bfa_template_asset import get_bfa_template_bytes
-from app.infrastructure.pdf.pdf_base import PdfReportBuilder
+from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 
 
 class BfaReportPdf(PdfReportBuilder):
@@ -496,7 +495,7 @@ class BfaReportPdf(PdfReportBuilder):
         self._bfa_header(4)
         self.elements.append(
             Table(
-                [[Paragraph("<b>II. PLANO DE INVESTIMENTO (CAPEX) E ESTRUTURA DE FINANCIAMENTO BFA</b>", self.styles["BfaChapter"])]],
+                [[Paragraph(self._t("<b>II. PLANO DE INVESTIMENTO (CAPEX) E ESTRUTURA DE FINANCIAMENTO BFA</b>", "<b>II. INVESTMENT PLAN (CAPEX) &amp; BFA FINANCING STRUCTURE</b>"), self.styles["BfaChapter"])]],
                 colWidths=[17.5 * cm],
                 style=[
                     ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
@@ -509,38 +508,38 @@ class BfaReportPdf(PdfReportBuilder):
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("2.1. Mapa de Investimento (CAPEX) e Fundo de Maneio", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("2.1. Mapa de Investimento (CAPEX) e Fundo de Maneio", "2.1. Investment Schedule (CAPEX) &amp; Working Capital"), self.styles["BfaSubchapter"]))
         capex_items_all = [
             it for it in (self.data.cost_items or [])
             if str(it.get("type") or "").lower() == "capex"
         ] or list(self.data.cost_items or [])
         capex_rows = []
         for it in capex_items_all[:8]:
-            d = it.get("description") or it.get("name") or "Item de Investimento"
+            d = it.get("description") or it.get("name") or self._t("Item de Investimento", "Investment Item")
             q = str(it.get("quantity") or "1 un")
             v = self._safe_num(it.get("total") or it.get("total_amount") or it.get("unit_price"), 0.0)
             capex_rows.append([d, q, self._safe_money(v), f"{(v / inv_total * 100):.1f}%" if inv_total else "—"])
         nfm0_val = self._safe_num(s.get("initial_working_capital") or s.get("nfm_initial"), 0.0)
         if nfm0_val > 0:
             capex_rows.append([
-                "Fundo de Maneio Operacional Inicial (NFM0)",
-                "Inicial",
+                self._t("Fundo de Maneio Operacional Inicial (NFM0)", "Initial Working Capital (NWC0)"),
+                self._t("Inicial", "Initial"),
                 self._safe_money(nfm0_val),
                 f"{(nfm0_val / inv_total * 100):.1f}%" if inv_total else "—",
             ])
         if not capex_rows:
-            capex_rows.append(["Investimento Global do Projecto", "Global", self._safe_money(inv_total), "100.0%"])
+            capex_rows.append([self._t("Investimento Global do Projecto", "Total Project Investment"), "Global", self._safe_money(inv_total), "100.0%"])
         capex_rows.append([
-            Paragraph("<b>TOTAL DO INVESTIMENTO (I0)</b>", self.styles["BfaCellBold"]),
+            Paragraph(self._t("<b>TOTAL DO INVESTIMENTO (I0)</b>", "<b>TOTAL INVESTMENT (I0)</b>"), self.styles["BfaCellBold"]),
             "<b>Global</b>",
             Paragraph(f"<b>{self._safe_money(inv_total)}</b>", self.styles["BfaCellBold"]),
             Paragraph("<b>100.0%</b>", self.styles["BfaCellBold"]),
         ])
-        t_capex = self._bfa_table(["RUBRICA DE INVESTIMENTO", "QUANTIDADE", f"MONTANTE ({self.currency})", "% TOTAL"], capex_rows, col_widths=[7.5 * cm, 3 * cm, 4.5 * cm, 2.5 * cm])
+        t_capex = self._bfa_table([self._t("RUBRICA DE INVESTIMENTO", "INVESTMENT ITEM"), self._t("QUANTIDADE", "QUANTITY"), self._t(f"MONTANTE ({self.currency})", f"AMOUNT ({self.currency})"), "% TOTAL"], capex_rows, col_widths=[7.5 * cm, 3 * cm, 4.5 * cm, 2.5 * cm])
         self.elements.append(t_capex)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("2.2. Fontes de Financiamento do Projecto", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("2.2. Fontes de Financiamento do Projecto", "2.2. Project Financing Sources"), self.styles["BfaSubchapter"]))
         debt_val = self._safe_num(s.get("debt_amount"), 0.0)
         equity_val = self._safe_num(s.get("equity_amount"), 0.0)
         if equity_val <= 0.0 and debt_val <= 0.0 and inv_total > 0.0:
@@ -551,24 +550,24 @@ class BfaReportPdf(PdfReportBuilder):
         eq_pct = (equity_val / inv_total * 100.0) if inv_total else 0.0
         dt_pct = (debt_val / inv_total * 100.0) if inv_total else 0.0
         t_fontes = self._bfa_table(
-            ["FONTE DE FINANCIAMENTO", "MODALIDADE / LINHA", f"MONTANTE ({self.currency})", "% PARTICIPAÇÃO"],
+            [self._t("FONTE DE FINANCIAMENTO", "FINANCING SOURCE"), self._t("MODALIDADE / LINHA", "FACILITY / LINE"), self._t(f"MONTANTE ({self.currency})", f"AMOUNT ({self.currency})"), self._t("% PARTICIPAÇÃO", "% SHARE")],
             [
-                ["Capitais Próprios (Equity)", "Recursos Financeiros Próprios do Promotor", self._safe_money(equity_val), f"{eq_pct:.1f}%"],
-                ["Financiamento Bancário BFA", "Linha Aviso BNA N.º 10/2020 e PAC", self._safe_money(debt_val), f"{dt_pct:.1f}%"],
-                [Paragraph("<b>TOTAL GERAL</b>", self.styles["BfaCellBold"]), "<b>100% Financiado</b>", Paragraph(f"<b>{self._safe_money(inv_total)}</b>", self.styles["BfaCellBold"]), Paragraph("<b>100.0%</b>", self.styles["BfaCellBold"])],
+                [self._t("Capitais Próprios (Equity)", "Sponsor Equity"), self._t("Recursos Financeiros Próprios do Promotor", "Sponsor Own Funds"), self._safe_money(equity_val), f"{eq_pct:.1f}%"],
+                [self._t("Financiamento Bancário BFA", "BFA Credit Facility"), self._t("Linha Aviso BNA N.º 10/2020 e PAC", "BNA Notice 10/2020 &amp; PAC Line"), self._safe_money(debt_val), f"{dt_pct:.1f}%"],
+                [Paragraph(self._t("<b>TOTAL GERAL</b>", "<b>GRAND TOTAL</b>"), self.styles["BfaCellBold"]), self._t("<b>100% Financiado</b>", "<b>100% Funded</b>"), Paragraph(f"<b>{self._safe_money(inv_total)}</b>", self.styles["BfaCellBold"]), Paragraph("<b>100.0%</b>", self.styles["BfaCellBold"])],
             ],
             col_widths=[5.5 * cm, 6.0 * cm, 3.5 * cm, 2.5 * cm],
         )
         self.elements.append(t_fontes)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("2.3. Garantias Disponíveis e Calendarização de Execução", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("2.3. Garantias Disponíveis e Calendarização de Execução", "2.3. Available Collateral &amp; Implementation Schedule"), self.styles["BfaSubchapter"]))
         t_garantias = self._bfa_table(
-            ["NATUREZA DA GARANTIA", "DESCRIÇÃO DOS ACTIVOS", f"VALOR ESTIMADO ({self.currency})", "GRAU DE COBERTURA"],
+            [self._t("NATUREZA DA GARANTIA", "COLLATERAL TYPE"), self._t("DESCRIÇÃO DOS ACTIVOS", "ASSET DESCRIPTION"), self._t(f"VALOR ESTIMADO ({self.currency})", f"EST. VALUE ({self.currency})"), self._t("GRAU DE COBERTURA", "COVERAGE RATIO")],
             [
-                ["Garantia Real / Penhor", "Equipamentos, Tractores e Sistemas Adquiridos", self._safe_money(inv_total * 0.70), "82.4% da Dívida"],
-                ["Hipoteca Imobiliária", "Benfeitorias e Instalações Industriais / Armazéns", self._safe_money(inv_total * 0.40), "47.1% da Dívida"],
-                ["Fiança Pessoal / Aval", "Aval Pessoal e Solidário dos Sócios da Empresa", self._safe_money(debt_val), "100.0% da Dívida"],
+                [self._t("Garantia Real / Penhor", "Asset Pledge"), self._t("Equipamentos, Tractores e Sistemas Adquiridos", "Equipment, Machinery &amp; Systems Acquired"), self._safe_money(inv_total * 0.70), self._t("82.4% da Dívida", "82.4% of Debt")],
+                [self._t("Hipoteca Imobiliária", "Real Estate Mortgage"), self._t("Benfeitorias e Instalações Industriais / Armazéns", "Facilities, Buildings &amp; Warehouses"), self._safe_money(inv_total * 0.40), self._t("47.1% da Dívida", "47.1% of Debt")],
+                [self._t("Fiança Pessoal / Aval", "Sponsor Guarantee"), self._t("Aval Pessoal e Solidário dos Sócios da Empresa", "Joint &amp; Several Guarantee by Shareholders"), self._safe_money(debt_val), self._t("100.0% da Dívida", "100.0% of Debt")],
             ],
             col_widths=[4.5 * cm, 7.0 * cm, 3.5 * cm, 2.5 * cm],
         )
@@ -581,7 +580,7 @@ class BfaReportPdf(PdfReportBuilder):
         self._bfa_header(5)
         self.elements.append(
             Table(
-                [[Paragraph("<b>III. VIABILIDADE ECONÓMICA: DEMONSTRAÇÃO DE RESULTADOS PREVISIONAL (5 ANOS)</b>", self.styles["BfaChapter"])]],
+                [[Paragraph(self._t("<b>III. VIABILIDADE ECONÓMICA: DEMONSTRAÇÃO DE RESULTADOS PREVISIONAL</b>", "<b>III. ECONOMIC VIABILITY: PROJECTED INCOME STATEMENT</b>"), self.styles["BfaChapter"])]],
                 colWidths=[17.5 * cm],
                 style=[
                     ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
@@ -594,7 +593,7 @@ class BfaReportPdf(PdfReportBuilder):
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("3.1. Pressupostos de Projecção das Rubricas de Exploração", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("3.1. Pressupostos de Projecção das Rubricas de Exploração", "3.1. Operating Projection Assumptions"), self.styles["BfaSubchapter"]))
         cf = self.data.cash_flows or {}
         horizon_n = int(getattr(p, "horizon_years", 5) or 5)
         years_cf = cf.get("years") or list(range(horizon_n + 1))
@@ -624,17 +623,17 @@ class BfaReportPdf(PdfReportBuilder):
         self.elements.append(Paragraph(press_text, self.styles["BfaBody"]))
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph(f"3.2. Demonstração de Resultados ({self.currency})", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t(f"3.2. Demonstração de Resultados ({self.currency})", f"3.2. Projected Income Statement ({self.currency})"), self.styles["BfaSubchapter"]))
         dre_data = [
-            ("1. Proveitos Operacionais (Facturação)", rev_s, True),
-            ("2. (-) Custos Operacionais (OPEX Total)", opx_s, False),
-            ("3. (=) EBITDA (Margem Operacional Bruta)", ebitda_s, True),
-            ("4. (-) Amortizações e Depreciações", depr_s, False),
-            ("5. (=) EBIT (Resultado Operacional)", ebit_s, True),
-            ("6. (-) Juros do Financiamento BFA", int_s, False),
-            ("7. (=) Resultado Antes de Impostos (RAI)", ebt_s, True),
-            ("8. (-) Imposto Industrial", tax_s, False),
-            ("9. (=) RESULTADO LÍQUIDO DO EXERCÍCIO", net_s, True),
+            (self._t("1. Proveitos Operacionais (Facturação)", "1. Operating Revenue (Sales)"), rev_s, True),
+            (self._t("2. (-) Custos Operacionais (OPEX Total)", "2. (-) Operating Costs (Total OPEX)"), opx_s, False),
+            (self._t("3. (=) EBITDA (Margem Operacional Bruta)", "3. (=) EBITDA (Gross Operating Margin)"), ebitda_s, True),
+            (self._t("4. (-) Amortizações e Depreciações", "4. (-) Depreciation &amp; Amortization"), depr_s, False),
+            (self._t("5. (=) EBIT (Resultado Operacional)", "5. (=) EBIT (Operating Income)"), ebit_s, True),
+            (self._t("6. (-) Juros do Financiamento BFA", "6. (-) BFA Interest Expense"), int_s, False),
+            (self._t("7. (=) Resultado Antes de Impostos (RAI)", "7. (=) Earnings Before Taxes (EBT)"), ebt_s, True),
+            (self._t("8. (-) Imposto Industrial", "8. (-) Corporate Income Tax"), tax_s, False),
+            (self._t("9. (=) RESULTADO LÍQUIDO DO EXERCÍCIO", "9. (=) NET INCOME FOR THE YEAR"), net_s, True),
         ]
 
         dre_rows = []
@@ -648,7 +647,7 @@ class BfaReportPdf(PdfReportBuilder):
         lbl_w = 5.0 * cm if n_yrs <= 5 else 4.2 * cm
         val_w = (17.5 * cm - lbl_w) / max(1, n_yrs)
         t_dre = self._bfa_table(
-            ["RUBRICA / DEMONSTRAÇÃO"] + [f"ANO {y}" for y in op_years],
+            [self._t("RUBRICA / DEMONSTRAÇÃO", "LINE ITEM / STATEMENT")] + [f"{self._t('ANO', 'YR')} {y}" for y in op_years],
             dre_rows,
             col_widths=[lbl_w] + [val_w] * n_yrs,
         )
@@ -661,7 +660,7 @@ class BfaReportPdf(PdfReportBuilder):
         self._bfa_header(6)
         self.elements.append(
             Table(
-                [[Paragraph("<b>IV. MAPA DE FLUXOS DE CAIXA PREVISIONAL E SERVIÇO DA DÍVIDA (DSCR)</b>", self.styles["BfaChapter"])]],
+                [[Paragraph(self._t("<b>IV. MAPA DE FLUXOS DE CAIXA PREVISIONAL E SERVIÇO DA DÍVIDA (DSCR)</b>", "<b>IV. PROJECTED CASH FLOW STATEMENT &amp; DEBT SERVICE (DSCR)</b>"), self.styles["BfaChapter"])]],
                 colWidths=[17.5 * cm],
                 style=[
                     ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
@@ -674,7 +673,7 @@ class BfaReportPdf(PdfReportBuilder):
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("4.1. Projecção de Cash Flows Operacionais (CFADS) e Serviço da Dívida", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("4.1. Projecção de Cash Flows Operacionais (CFADS) e Serviço da Dívida", "4.1. Operating Cash Flows (CFADS) &amp; Debt Service Schedule"), self.styles["BfaSubchapter"]))
         cfads_s = _cf_op("cfads")
         prin_s = _cf_op("debt_principal")
         ds_s = _cf_op("debt_service")
@@ -695,12 +694,12 @@ class BfaReportPdf(PdfReportBuilder):
                 dscr_strs.append("N/A")
 
         cf_table_data = [
-            ["(+) Fluxo Operacional Disponível (CFADS)", [self._safe_money(v).replace(" ", "\u00A0") for v in cfads_s], True],
-            ["(-) Amortização de Capital Financiamento", [self._safe_money(v).replace(" ", "\u00A0") for v in prin_s], False],
-            ["(-) Pagamento de Juros Financiamento", [self._safe_money(v).replace(" ", "\u00A0") for v in int_s], False],
-            ["(=) Serviço Total da Dívida (Capital + Juros)", [self._safe_money(v).replace(" ", "\u00A0") for v in ds_s], True],
-            ["(=) FLUXO DE CAIXA LIVRE (FCFF)", [self._safe_money(v).replace(" ", "\u00A0") for v in fcff_s], True],
-            ["RÁCIO DE COBERTURA DO SERVIÇO DA DÍVIDA (DSCR)", dscr_strs, True],
+            [self._t("(+) Fluxo Operacional Disponível (CFADS)", "(+) Cash Flow Available for Debt Service (CFADS)"), [self._safe_money(v).replace(" ", "\u00A0") for v in cfads_s], True],
+            [self._t("(-) Amortização de Capital Financiamento", "(-) Debt Principal Repayment"), [self._safe_money(v).replace(" ", "\u00A0") for v in prin_s], False],
+            [self._t("(-) Pagamento de Juros Financiamento", "(-) Debt Interest Payment"), [self._safe_money(v).replace(" ", "\u00A0") for v in int_s], False],
+            [self._t("(=) Serviço Total da Dívida (Capital + Juros)", "(=) Total Debt Service (Principal + Interest)"), [self._safe_money(v).replace(" ", "\u00A0") for v in ds_s], True],
+            [self._t("(=) FLUXO DE CAIXA LIVRE (FCFF)", "(=) FREE CASH FLOW TO FIRM (FCFF)"), [self._safe_money(v).replace(" ", "\u00A0") for v in fcff_s], True],
+            [self._t("RÁCIO DE COBERTURA DO SERVIÇO DA DÍVIDA (DSCR)", "DEBT SERVICE COVERAGE RATIO (DSCR)"), dscr_strs, True],
         ]
 
         cf_rows = []
@@ -713,29 +712,31 @@ class BfaReportPdf(PdfReportBuilder):
         lbl_cf_w = 6.5 * cm if n_yrs <= 5 else 5.2 * cm
         val_cf_w = (17.5 * cm - lbl_cf_w) / max(1, n_yrs)
         t_cf = self._bfa_table(
-            ["RUBRICA DE FLUXO DE CAIXA"] + [f"ANO {y}" for y in op_years],
+            [self._t("RUBRICA DE FLUXO DE CAIXA", "CASH FLOW LINE ITEM")] + [f"{self._t('ANO', 'YR')} {y}" for y in op_years],
             cf_rows,
             col_widths=[lbl_cf_w] + [val_cf_w] * n_yrs,
         )
         self.elements.append(t_cf)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("4.2. Análise de Solvabilidade e Margem de Segurança Bancária", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("4.2. Análise de Solvabilidade e Margem de Segurança Bancária", "4.2. Solvency &amp; Banking Safety Margin"), self.styles["BfaSubchapter"]))
         if valid_dscrs:
             min_dscr = min(valid_dscrs)
             avg_dscr = sum(valid_dscrs) / len(valid_dscrs)
             if min_dscr >= 1.25:
-                dscr_comment = (
+                dscr_comment = self._t(
                     f"O Rácio Mínimo de Cobertura do Serviço da Dívida (DSCR) é de <b>{min_dscr:.2f}x</b> (média <b>{avg_dscr:.2f}x</b>), "
-                    f"superando o limiar mínimo prudencial de 1.25x para operações ao abrigo do Aviso BNA N.º 10/2020."
+                    f"superando o limiar mínimo prudencial de 1.25x para operações ao abrigo do Aviso BNA N.º 10/2020.",
+                    f"Minimum DSCR is <b>{min_dscr:.2f}x</b> (avg <b>{avg_dscr:.2f}x</b>), exceeding the 1.25x prudential threshold under BNA Notice 10/2020.",
                 )
             else:
-                dscr_comment = (
+                dscr_comment = self._t(
                     f"<b>Alerta de Solvabilidade:</b> O DSCR mínimo apurado é de <b>{min_dscr:.2f}x</b> (média <b>{avg_dscr:.2f}x</b>), "
-                    f"situando-se abaixo do limiar prudencial de 1.20x–1.25x. Recomenda-se reestruturação do prazo ou reforço de capitais próprios."
+                    f"situando-se abaixo do limiar prudencial de 1.20x–1.25x. Recomenda-se reestruturação do prazo ou reforço de capitais próprios.",
+                    f"<b>Solvency Alert:</b> Minimum DSCR is <b>{min_dscr:.2f}x</b> (avg <b>{avg_dscr:.2f}x</b>), below the 1.20x–1.25x covenant threshold. Tenor extension or additional equity is recommended.",
                 )
         else:
-            dscr_comment = "O estudo não apresenta dívida bancária associada ao serviço da dívida (100% capitais próprios)."
+            dscr_comment = self._t("O estudo não apresenta dívida bancária associada ao serviço da dívida (100% capitais próprios).", "The project is 100% equity financed with zero senior bank debt service.")
         self.elements.append(Paragraph(dscr_comment, self.styles["BfaBody"]))
         self._bfa_footer(6)
 
@@ -745,7 +746,7 @@ class BfaReportPdf(PdfReportBuilder):
         self._bfa_header(7)
         self.elements.append(
             Table(
-                [[Paragraph("<b>V. INDICADORES DE VIABILIDADE BNA 10/2020 E ANÁLISE DE SENSIBILIDADE</b>", self.styles["BfaChapter"])]],
+                [[Paragraph(self._t("<b>V. INDICADORES DE VIABILIDADE BNA 10/2020 E ANÁLISE DE SENSIBILIDADE</b>", "<b>V. VIABILITY INDICATORS (BNA 10/2020) &amp; SENSITIVITY ANALYSIS</b>"), self.styles["BfaChapter"])]],
                 colWidths=[17.5 * cm],
                 style=[
                     ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
@@ -758,71 +759,71 @@ class BfaReportPdf(PdfReportBuilder):
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("5.1. Indicadores Oficiais de Rendibilidade do Projecto", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("5.1. Indicadores Oficiais de Rendibilidade do Projecto", "5.1. Core Project Profitability &amp; Bankability Indicators"), self.styles["BfaSubchapter"]))
         i0_val = float(cf.get("global_investment_i0") or s.get("initial_investment") or inv_total)
         vpl_val = self._safe_num(s.get("vpl"), 0.0)
         tir_raw = s.get("tir")
-        tir_str = f"{float(tir_raw):.2f}%" if tir_raw is not None else "Inviável (< 0%)"
+        tir_str = f"{float(tir_raw):.2f}%" if tir_raw is not None else self._t("Inviável (< 0%)", "Non-viable (< 0%)")
         roi_val = self._safe_num(s.get("roi"), 0.0)
         payback_raw = s.get("payback_discounted_years") if s.get("payback_discounted_years") is not None else s.get("payback_years")
-        payback_str = f"{float(payback_raw):.1f} anos" if payback_raw is not None else f"> {horizon_n} anos"
+        payback_str = f"{float(payback_raw):.1f} {self._t('anos', 'yrs')}" if payback_raw is not None else f"> {horizon_n} {self._t('anos', 'yrs')}"
         pi_val = float(s["pi"]) if s.get("pi") is not None else ((vpl_val + i0_val) / i0_val if i0_val > 0 else 0.0)
         be_rev = self._safe_num(s.get("break_even_revenue"), 0.0)
         wacc_val = float(s.get("discount_rate") or p.discount_rate or 12.0)
         is_viable = bool(s.get("is_viable"))
-        is_viable_str = "VIÁVEL — RECOMENDA APROVAÇÃO" if is_viable else "INVIÁVEL NAS CONDIÇÕES ACTUAIS"
-        dec_bfa = "APTO PARA FINANCIAMENTO" if is_viable else "REQUER REESTRUTURAÇÃO"
+        is_viable_str = self._t("VIÁVEL — RECOMENDA APROVAÇÃO", "VIABLE — APPROVAL RECOMMENDED") if is_viable else self._t("INVIÁVEL NAS CONDIÇÕES ACTUAIS", "NOT VIABLE AS STRUCTURED")
+        dec_bfa = self._t("APTO PARA FINANCIAMENTO", "BANKABLE FOR FINANCING") if is_viable else self._t("REQUER REESTRUTURAÇÃO", "REQUIRES RESTRUCTURING")
 
         t_ind = self._bfa_table(
-            ["INDICADOR DE VIABILIDADE", "VALOR APURADO", "BENCHMARK BFA", "AVALIAÇÃO DE CRÉDITO"],
+            [self._t("INDICADOR DE VIABILIDADE", "VIABILITY INDICATOR"), self._t("VALOR APURADO", "COMPUTED VALUE"), "BENCHMARK BFA", self._t("AVALIAÇÃO DE CRÉDITO", "CREDIT RATING")],
             [
-                ["Valor Presente Líquido (VPL)", self._safe_money(vpl_val), "> 0 AOA", "Criação de Valor" if vpl_val > 0 else "Negativo (Rever Estrutura)"],
-                ["Taxa Interna de Retorno (TIR)", tir_str, f"> {wacc_val:.1f}%", "Supera WACC" if (tir_raw is not None and float(tir_raw) > wacc_val) else "Abaixo WACC"],
-                ["Retorno do Investimento (ROI)", f"{roi_val:.2f}%", "> 15.0%", "Suficiente" if roi_val > 15.0 else "Reduzido"],
-                ["Payback Descontado", payback_str, f"<= {horizon_n} anos", "Dentro do Prazo" if payback_raw is not None else "Excede Horizonte"],
-                ["Índice de Rentabilidade (IL/PI)", f"{pi_val:.2f}x", "> 1.00x", "Positivo" if pi_val > 1.0 else "Abaixo da Unidade"],
-                ["Ponto de Equilíbrio (Break-Even)", self._safe_money(be_rev), "< Receita Média", "Facturação Anual de Segurança"],
-                [Paragraph("<b>PARECER DE VIABILIDADE BFA</b>", self.styles["BfaCellBold"]), Paragraph(f"<b>{is_viable_str}</b>", self.styles["BfaCellBold"]), "Aviso BNA 10/2020", f"<b>{dec_bfa}</b>"],
+                [self._t("Valor Presente Líquido (VPL)", "Net Present Value (NPV)"), self._safe_money(vpl_val), f"> 0 {self.currency}", self._t("Criação de Valor" if vpl_val > 0 else "Negativo (Rever Estrutura)", "Value Creation" if vpl_val > 0 else "Negative (Restructure)")],
+                [self._t("Taxa Interna de Retorno (TIR)", "Internal Rate of Return (IRR)"), tir_str, f"> {wacc_val:.1f}%", self._t("Supera WACC" if (tir_raw is not None and float(tir_raw) > wacc_val) else "Abaixo WACC", "Exceeds WACC" if (tir_raw is not None and float(tir_raw) > wacc_val) else "Below WACC")],
+                [self._t("Retorno do Investimento (ROI)", "Return on Investment (ROI)"), f"{roi_val:.2f}%", "> 15.0%", self._t("Suficiente" if roi_val > 15.0 else "Reduzido", "Sufficient" if roi_val > 15.0 else "Modest")],
+                [self._t("Payback Descontado", "Discounted Payback"), payback_str, f"<= {horizon_n} {self._t('anos', 'yrs')}", self._t("Dentro do Prazo" if payback_raw is not None else "Excede Horizonte", "Within Horizon" if payback_raw is not None else "Exceeds Horizon")],
+                [self._t("Índice de Rentabilidade (IL/PI)", "Profitability Index (PI)"), f"{pi_val:.2f}x", "> 1.00x", self._t("Positivo" if pi_val > 1.0 else "Abaixo da Unidade", "Positive" if pi_val > 1.0 else "Below 1.0x")],
+                [self._t("Ponto de Equilíbrio (Break-Even)", "Break-Even Revenue"), self._safe_money(be_rev), self._t("< Receita Média", "< Avg Revenue"), self._t("Facturação Anual de Segurança", "Annual Safety Revenue")],
+                [Paragraph(self._t("<b>PARECER DE VIABILIDADE BFA</b>", "<b>BFA VIABILITY OPINION</b>"), self.styles["BfaCellBold"]), Paragraph(f"<b>{is_viable_str}</b>", self.styles["BfaCellBold"]), self._t("Aviso BNA 10/2020", "BNA Notice 10/2020"), f"<b>{dec_bfa}</b>"],
             ],
             col_widths=[5.5 * cm, 4.0 * cm, 3.5 * cm, 4.5 * cm],
         )
         self.elements.append(t_ind)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("5.2. Análise de Sensibilidade Multicritério", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("5.2. Análise de Sensibilidade Multicritério", "5.2. Multi-Criteria Sensitivity Analysis"), self.styles["BfaSubchapter"]))
         sens_res = (self.data.sensitivity or {}).get("results", {}) if isinstance(self.data.sensitivity, dict) else {}
         t_npv = sens_res.get("tornado_npv") or []
         sens_table_rows = []
         if t_npv:
             for item in t_npv[:4]:
-                lbl = str(item.get("label") or item.get("key") or "Variável")
+                lbl = str(item.get("label") or item.get("key") or self._t("Variável", "Variable"))
                 sens_table_rows.append([
                     lbl,
-                    f"Impacto ±{self._safe_money(item.get('impact', 0))}",
+                    f"{self._t('Impacto', 'Impact')} ±{self._safe_money(item.get('impact', 0))}",
                     self._safe_money(item.get("low_npv", 0)),
                     self._safe_money(item.get("high_npv", 0)),
-                    "Aprovado" if float(item.get("low_npv", 0)) > 0 else "Sensível",
+                    self._t("Aprovado" if float(item.get("low_npv", 0)) > 0 else "Sensível", "Approved" if float(item.get("low_npv", 0)) > 0 else "Sensitive"),
                 ])
         else:
             sens_table_rows = [
-                ["Cenário Base", "Parâmetros Reais", self._safe_money(vpl_val), tir_str, dec_bfa],
-                ["Execute Tornado (Módulo 4)", "Para cenários de choque", "—", "—", "Opcional"],
+                [self._t("Cenário Base", "Base Case"), self._t("Parâmetros Reais", "Live Assumptions"), self._safe_money(vpl_val), tir_str, dec_bfa],
+                [self._t("Execute Tornado (Módulo 4)", "Run Tornado (Module 4)"), self._t("Para cenários de choque", "For stress scenarios"), "—", "—", self._t("Opcional", "Optional")],
             ]
         t_sens = self._bfa_table(
-            ["VARIÁVEL / CENÁRIO", "DESVIO / ÂMBITO", "VPL PESSIMISTA", "VPL / TIR OPTIMISTA", "DECISÃO BFA"],
+            [self._t("VARIÁVEL / CENÁRIO", "VARIABLE / SCENARIO"), self._t("DESVIO / ÂMBITO", "SPREAD / SCOPE"), self._t("VPL PESSIMISTA", "DOWNSIDE NPV"), self._t("VPL / TIR OPTIMISTA", "UPSIDE NPV / IRR"), self._t("DECISÃO BFA", "BFA DECISION")],
             sens_table_rows,
             col_widths=[4.2 * cm, 3.8 * cm, 3.4 * cm, 3.4 * cm, 2.7 * cm],
         )
         self.elements.append(t_sens)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("5.3. Factores de Risco e Formas de Mitigação", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("5.3. Factores de Risco e Formas de Mitigação", "5.3. Risk Factors &amp; Mitigation Measures"), self.styles["BfaSubchapter"]))
         t_risco = self._bfa_table(
-            ["TIPO DE RISCO", "IMPACTO", "MEDIDA DE MITIGAÇÃO ADOPTADA"],
+            [self._t("TIPO DE RISCO", "RISK TYPE"), self._t("IMPACTO", "IMPACT"), self._t("MEDIDA DE MITIGAÇÃO ADOPTADA", "ADOPTED MITIGATION MEASURE")],
             [
-                ["Risco Climático e Hídrico", "Médio", "Instalação de sondagem de furos com motobombas solares e rega gota-a-gota."],
-                ["Risco de Preço de Mercado", "Baixo", "Contratos de compra antecipada com redes grossistas e supermercados nacionais."],
-                ["Risco de Atraso Operacional", "Baixo", "Cronograma com margem de segurança de 60 dias e assessoria técnica agrónoma."],
+                [self._t("Risco Climático e Hídrico", "Climate &amp; Supply Risk"), self._t("Médio", "Medium"), self._t("Instalação de sondagem de furos com motobombas solares e rega gota-a-gota.", "Solar backup, redundant water/utility engineering and SLA tolerances.")],
+                [self._t("Risco de Preço de Mercado", "Market Price Risk"), self._t("Baixo", "Low"), self._t("Contratos de compra antecipada com redes grossistas e supermercados nacionais.", "Long-term offtake agreements and indexed commercial contracts.")],
+                [self._t("Risco de Atraso Operacional", "Implementation Delay Risk"), self._t("Baixo", "Low"), self._t("Cronograma com margem de segurança de 60 dias e assessoria técnica especializada.", "EPC implementation buffer (60 days) and technical advisory oversight.")],
             ],
             col_widths=[4.5 * cm, 2.5 * cm, 10.5 * cm],
         )
@@ -835,7 +836,7 @@ class BfaReportPdf(PdfReportBuilder):
         self._bfa_header(8)
         self.elements.append(
             Table(
-                [[Paragraph("<b>VI. TERMO DE RESPONSABILIDADE & RASTREABILIDADE DIGITAL BFA</b>", self.styles["BfaChapter"])]],
+                [[Paragraph(self._t("<b>VI. TERMO DE RESPONSABILIDADE &amp; RASTREABILIDADE DIGITAL BFA</b>", "<b>VI. RESPONSIBILITY DECLARATION &amp; BFA DIGITAL TRACEABILITY</b>"), self.styles["BfaChapter"])]],
                 colWidths=[17.5 * cm],
                 style=[
                     ("BACKGROUND", (0, 0), (-1, -1), self.BFA_ORANGE),
@@ -848,7 +849,7 @@ class BfaReportPdf(PdfReportBuilder):
         )
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        decl_text = (
+        decl_text = self._t(
             f"O promotor «<b>{p.company_name or p.name or 'Entidade Promotora'}</b>», representado por <b>{self._rep_name}</b>, "
             f"declara expressamente sob compromisso de honra que todas as informações contidas no presente Estudo de Viabilidade "
             f"Económico-Financeira e respectivos anexos reflectem com rigor, veracidade e boa-fé a situação operacional, técnica "
@@ -856,7 +857,12 @@ class BfaReportPdf(PdfReportBuilder):
             f"Mais se declara que o projecto cumpre integralmente os critérios de elegibilidade estabelecidos pelo <b>Aviso N.º 10/2020 "
             f"do Banco Nacional de Angola (BNA)</b> e directrizes do <b>Programa de Apoio ao Crédito (PAC)</b>, estando a "
             f"sociedade disponível para franquear o acesso a vistorias técnicas e disponibilizar documentação complementar "
-            f"solicitada pelos inspectores e analistas de crédito do <b>Banco de Fomento Angola (BFA)</b>."
+            f"solicitada pelos inspectores e analistas de crédito do <b>Banco de Fomento Angola (BFA)</b>.",
+            f"The sponsor «<b>{p.company_name or p.name or 'Project Sponsor'}</b>», represented by <b>{self._rep_name}</b>, "
+            f"hereby declares that all technical, operational and financial projections contained in this Feasibility Study and its "
+            f"schedules accurately represent the project under audit.<br/><br/>"
+            f"The sponsor further confirms compliance with eligibility rules set by <b>Banco Nacional de Angola (BNA) Notice 10/2020</b> "
+            f"and credit underwriting policies of <b>Banco de Fomento Angola (BFA)</b>.",
         )
         self.elements.append(Paragraph(decl_text, self.styles["BfaBody"]))
         self.elements.append(Spacer(1, 0.4 * cm))

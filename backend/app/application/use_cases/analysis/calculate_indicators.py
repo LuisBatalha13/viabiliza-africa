@@ -63,9 +63,10 @@ class CalculateIndicatorsUseCase:
         )
         horizon = ctx.project.project_horizon_years
 
+        proj_currency = ctx.project.currency.value if hasattr(ctx.project.currency, "value") else str(ctx.project.currency or "AOA")
         cash_flows = self._calculator.build_cash_flows(assumptions, horizon, investment)
         result = self._calculator.calculate_indicators(
-            assumptions, cash_flows, investment, horizon
+            assumptions, cash_flows, investment, horizon, currency=proj_currency
         )
 
         if len(result.indicators) < self.MIN_INDICATORS:
@@ -93,6 +94,7 @@ class CalculateIndicatorsUseCase:
         from app.domain.catalog.depreciation_schedule import compute_legal_depreciation_schedule
 
         country_code = ctx.project.country.value if hasattr(ctx.project.country, "value") else str(ctx.project.country or "AO")
+        pref_lang = str((assumptions_overrides or {}).get("language") or "pt").lower()
         legal_dep_sched = compute_legal_depreciation_schedule(
             cost_items,
             horizon_years=horizon,
@@ -101,12 +103,14 @@ class CalculateIndicatorsUseCase:
             fallback_capex=float(investment),
             fallback_depreciation_years=int(assumptions.depreciation_years),
             country=country_code,
+            language=pref_lang,
         )
         cc_analytics = compute_cost_center_analytics(
             cost_items,
             annual_revenue_y1=float(assumptions.annual_revenue_year1),
             fallback_capex=float(investment),
             fallback_opex=float(assumptions.opex_annual or 0.0),
+            language=pref_lang,
         )
 
         assumptions_dict = assumptions.to_dict()

@@ -7,12 +7,12 @@ from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
-from reportlab.platypus import KeepTogether, PageBreak, Paragraph, Spacer
+from reportlab.platypus import KeepTogether, PageBreak, Spacer
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metrics
 from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
-from app.infrastructure.pdf.pdf_base import PdfReportBuilder
+from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
     build_cumulative_cashflow_chart,
     build_revenue_opex_ebitda_chart,
@@ -715,6 +715,7 @@ class BdaReportPdf(PdfReportBuilder):
                     width=480,
                     height=155,
                     theme=self.theme,
+                    language=self.lang,
                 )
                 self.elements.append(chart1)
                 self.elements.append(Spacer(1, 0.25 * cm))
@@ -724,7 +725,7 @@ class BdaReportPdf(PdfReportBuilder):
             # Mapas - EP (Exploração Previsional / DRE) dividido em blocos de até 5 anos para legibilidade A4
             for start_idx in range(0, n, 5):
                 end_idx = min(n, start_idx + 5)
-                yr_cols = [f"Ano {y}" for y in range(start_idx + 1, end_idx + 1)]
+                yr_cols = [self._t(f"Ano {y}", f"Year {y}") for y in range(start_idx + 1, end_idx + 1)]
                 col_w = [5.5 * cm] + [(11.5 / len(yr_cols)) * cm] * len(yr_cols)
 
                 def _row(label: str, arr: list[Any], *, neg: bool = False) -> list[str]:
@@ -737,14 +738,14 @@ class BdaReportPdf(PdfReportBuilder):
                     return [label] + vals
 
                 ep_rows = [
-                    _row("1. Volume de Vendas (+)", revs),
-                    _row("2. Custos Operacionais / OPEX (-)", opex, neg=True),
-                    _row("3. EBITDA (1 - 2)", ebitda),
-                    _row("4. Amortizações e Depreciações (-)", depreciation, neg=True),
-                    _row("5. EBIT / Resultado Operacional (3 - 4)", ebit),
-                    _row("6. Encargos Financeiros / Juros (-)", interest, neg=True),
-                    _row("7. Imposto Industrial (-)", taxes, neg=True),
-                    _row("8. Resultado Líquido do Exercício (5 - 6 - 7)", net_inc),
+                    _row(self._t("1. Volume de Vendas (+)", "1. Sales Revenue (+)"), revs),
+                    _row(self._t("2. Custos Operacionais / OPEX (-)", "2. Operating Costs / OPEX (-)"), opex, neg=True),
+                    _row(self._t("3. EBITDA (1 - 2)", "3. EBITDA (1 - 2)"), ebitda),
+                    _row(self._t("4. Amortizações e Depreciações (-)", "4. Depreciation & Amortization (-)"), depreciation, neg=True),
+                    _row(self._t("5. EBIT / Resultado Operacional (3 - 4)", "5. EBIT / Operating Income (3 - 4)"), ebit),
+                    _row(self._t("6. Encargos Financeiros / Juros (-)", "6. Financial Charges / Interest (-)"), interest, neg=True),
+                    _row(self._t("7. Imposto Industrial (-)", "7. Corporate Income Tax (-)"), taxes, neg=True),
+                    _row(self._t("8. Resultado Líquido do Exercício (5 - 6 - 7)", "8. Net Income for the Year (5 - 6 - 7)"), net_inc),
                 ]
                 self.add_table(
                     [self._t("RUBRICA (MAPAS - EP)", "LINE ITEM (MAPAS - EP)")] + yr_cols,
@@ -759,7 +760,7 @@ class BdaReportPdf(PdfReportBuilder):
             # Mapas - CF (Fluxos de Caixa + Flags Oficiais BDA)
             for start_idx in range(0, n, 5):
                 end_idx = min(n, start_idx + 5)
-                yr_cols = [f"Ano {y}" for y in range(start_idx + 1, end_idx + 1)]
+                yr_cols = [self._t(f"Ano {y}", f"Year {y}") for y in range(start_idx + 1, end_idx + 1)]
                 col_w = [5.5 * cm] + [(11.5 / len(yr_cols)) * cm] * len(yr_cols)
 
                 cf_rows = []
@@ -777,28 +778,28 @@ class BdaReportPdf(PdfReportBuilder):
                         vals.append(self._money_safe(v))
                     return [label] + vals
 
-                cf_rows.append(_cf_row("1. Cash-Flow Operacional Líquido (+)", cf_op))
-                cf_rows.append(_cf_row("2. Reembolso BDA Capital (-)", principal, neg=True))
-                cf_rows.append(_cf_row("3. Reembolso BDA Juros (-)", interest, neg=True))
-                cf_rows.append(_cf_row("4. Free Cash Flow Projecto (FCFF)", fcf))
-                cf_rows.append(_cf_row("5. Cash-Flow Acumulado", cum_fcf))
+                cf_rows.append(_cf_row(self._t("1. Cash-Flow Operacional Líquido (+)", "1. Net Operating Cash Flow (+)"), cf_op))
+                cf_rows.append(_cf_row(self._t("2. Reembolso BDA Capital (-)", "2. BDA Principal Repayment (-)"), principal, neg=True))
+                cf_rows.append(_cf_row(self._t("3. Reembolso BDA Juros (-)", "3. BDA Interest Payment (-)"), interest, neg=True))
+                cf_rows.append(_cf_row(self._t("4. Free Cash Flow Projecto (FCFF)", "4. Project Free Cash Flow (FCFF)"), fcf))
+                cf_rows.append(_cf_row(self._t("5. Cash-Flow Acumulado", "5. Cumulative Cash Flow"), cum_fcf))
 
                 pos_flags = [self._t("Cash flow Positivo?", "Positive Cash Flow?")]
                 debt_flags = [self._t("Cumpre Serviço da Dívida?", "Debt Service Compliant?")]
                 for i in range(start_idx, end_idx):
                     cc = self._num(closing_cash[i], 0.0) if i < len(closing_cash) else self._num(cum_fcf[i], 0.0)
-                    pos_flags.append("Sim" if cc >= 0 else "Não")
+                    pos_flags.append(self._t("Sim", "Yes") if cc >= 0 else self._t("Não", "No"))
                     pr = self._num(principal[i], 0.0) if i < len(principal) else 0.0
                     ir = self._num(interest[i], 0.0) if i < len(interest) else 0.0
                     ds_val = self._opt_num(dscr_arr[i]) if i < len(dscr_arr) else None
                     if pr == 0 and ir == 0:
-                        debt_flags.append("Sem Serviço")
+                        debt_flags.append(self._t("Sem Serviço", "No Service"))
                     elif pr == 0 and ir > 0:
-                        debt_flags.append("Carência" if (ds_val is None or ds_val >= 1.0) else "Não")
+                        debt_flags.append(self._t("Carência", "Grace") if (ds_val is None or ds_val >= 1.0) else self._t("Não", "No"))
                     elif ds_val is not None and ds_val >= 1.0:
-                        debt_flags.append(f"Sim ({ds_val:.2f}x)")
+                        debt_flags.append(f"{self._t('Sim', 'Yes')} ({ds_val:.2f}x)")
                     else:
-                        debt_flags.append("Não")
+                        debt_flags.append(self._t("Não", "No"))
                 cf_rows.append(pos_flags)
                 cf_rows.append(debt_flags)
 
@@ -821,6 +822,7 @@ class BdaReportPdf(PdfReportBuilder):
                     width=480,
                     height=145,
                     theme=self.theme,
+                    language=self.lang,
                 )
                 self.elements.append(chart2)
                 self.elements.append(Spacer(1, 0.25 * cm))
@@ -833,7 +835,7 @@ class BdaReportPdf(PdfReportBuilder):
             bs_slice = [row for row in bs if isinstance(row, dict)][:6]
             bp_rows = [
                 [
-                    f"Ano {int(self._num(row.get('year'), idx))}",
+                    self._t(f"Ano {int(self._num(row.get('year'), idx))}", f"Year {int(self._num(row.get('year'), idx))}"),
                     self._money_safe(row.get("non_current_net") if row.get("non_current_net") is not None else row.get("fixed_assets_net"), 0.0),
                     self._money_safe(row.get("current_assets") if row.get("current_assets") is not None else (self._num(row.get("cash"), 0.0) + self._num(row.get("working_capital"), 0.0))),
                     self._money_safe(row.get("total_assets"), 0.0),
@@ -866,14 +868,14 @@ class BdaReportPdf(PdfReportBuilder):
         pi_raw = s.get("pi") if s.get("pi") is not None else s.get("profitability_index")
 
         ind_rows = [
-            ["VAL — Valor Actual Líquido (NPV)", self._money_safe(npv_raw, 0.0), "VAL > 0", self._t("Viável" if self._num(npv_raw, 0.0) > 0 else "Inviável", "Viable" if self._num(npv_raw, 0.0) > 0 else "Non-viable")],
-            ["TIR — Taxa Interna de Rentabilidade (IRR)", self._pct(irr_raw), "TIR > WACC", self._t("Atrativa", "Attractive") if (self._opt_num(irr_raw) or 0) > self._num((self.data.assumptions or {}).get("discount_rate"), 12.0) else self._t("Atenção", "Caution")],
-            ["Payback Period (Recuperação do Investimento)", f"{self._num(s.get('payback_years')):.2f} anos" if self._opt_num(s.get("payback_years")) is not None else "—", f"<= {self._years_count()} anos", self._t("Recuperável no horizonte", "Recovers in horizon")],
-            ["Índice de Lucratividade (IL / PI)", f"{self._num(pi_raw):.2f}x" if self._opt_num(pi_raw) is not None else "—", "IL > 1.0x", self._t("Criação de Valor" if self._num(pi_raw, 0.0) >= 1.0 else "Abaixo de 1.0x", "Value Creation")],
-            ["DSCR Mínimo / Médio (Rácio Cobertura Dívida)", f"{fin['dscr_min']:.2f}x / {fin['dscr_avg']:.2f}x" if fin["dscr_min"] is not None else "—", ">= 1.25x (BDA)", fin["debt_service_status"]],
-            ["Net Debt / EBITDA (Alavancagem Ano 1)", nd_ebitda, "<= 4.0x (Referência BDA)", self._t("Sustentável" if (fin["net_debt_ebitda"] or 0) <= 4.0 else "Elevada", "Sustainable")],
-            ["Net Debt / Capitais Próprios", nd_eq, "Estrutura Capital", f"Eq: {fin['equity_ratio']:.1f}% | Debt: {fin['debt_ratio']:.1f}%"],
-            ["Impacto Socioeconómico & ESG (Secção F)", f"{int(self._num(esg.get('jobs_created'), 12))} empregos · Score {self._num(esg.get('esg_score_pct'), 0):.0f}%", "Art.º 28 DP 117/20", f"Mulheres {self._num(esg.get('women_pct'), 0):.0f}% · Jovens {self._num(esg.get('youth_pct'), 0):.0f}%"],
+            [self._t("VAL — Valor Actual Líquido (NPV)", "NPV — Net Present Value"), self._money_safe(npv_raw, 0.0), self._t("VAL > 0", "NPV > 0"), self._t("Viável" if self._num(npv_raw, 0.0) > 0 else "Inviável", "Viable" if self._num(npv_raw, 0.0) > 0 else "Non-viable")],
+            [self._t("TIR — Taxa Interna de Rentabilidade (IRR)", "IRR — Internal Rate of Return"), self._pct(irr_raw), self._t("TIR > WACC", "IRR > WACC"), self._t("Atrativa", "Attractive") if (self._opt_num(irr_raw) or 0) > self._num((self.data.assumptions or {}).get("discount_rate"), 12.0) else self._t("Atenção", "Caution")],
+            [self._t("Payback Period (Recuperação do Investimento)", "Payback Period (Investment Recovery)"), f"{self._num(s.get('payback_years')):.2f} {self._t('anos', 'yrs')}" if self._opt_num(s.get("payback_years")) is not None else "—", f"<= {self._years_count()} {self._t('anos', 'yrs')}", self._t("Recuperável no horizonte", "Recovers in horizon")],
+            [self._t("Índice de Lucratividade (IL / PI)", "Profitability Index (PI)"), f"{self._num(pi_raw):.2f}x" if self._opt_num(pi_raw) is not None else "—", "PI > 1.0x" if self.lang == "en" else "IL > 1.0x", self._t("Criação de Valor" if self._num(pi_raw, 0.0) >= 1.0 else "Abaixo de 1.0x", "Value Creation" if self._num(pi_raw, 0.0) >= 1.0 else "Below 1.0x")],
+            [self._t("DSCR Mínimo / Médio (Rácio Cobertura Dívida)", "Min / Avg DSCR (Debt Service Coverage)"), f"{fin['dscr_min']:.2f}x / {fin['dscr_avg']:.2f}x" if fin["dscr_min"] is not None else "—", ">= 1.25x (BDA)", fin["debt_service_status"]],
+            [self._t("Net Debt / EBITDA (Alavancagem Ano 1)", "Net Debt / EBITDA (Year 1 Leverage)"), nd_ebitda, self._t("<= 4.0x (Referência BDA)", "<= 4.0x (BDA Benchmark)"), self._t("Sustentável" if (fin["net_debt_ebitda"] or 0) <= 4.0 else "Elevada", "Sustainable" if (fin["net_debt_ebitda"] or 0) <= 4.0 else "High")],
+            [self._t("Net Debt / Capitais Próprios", "Net Debt / Equity"), nd_eq, self._t("Estrutura Capital", "Capital Structure"), f"Eq: {fin['equity_ratio']:.1f}% | Debt: {fin['debt_ratio']:.1f}%"],
+            [self._t("Impacto Socioeconómico & ESG (Secção F)", "Socio-Economic Impact & ESG (Section F)"), f"{int(self._num(esg.get('jobs_created'), 12))} {self._t('empregos', 'jobs')} · Score {self._num(esg.get('esg_score_pct'), 0):.0f}%", "Art. 28 DP 117/20", f"{self._t('Mulheres', 'Women')} {self._num(esg.get('women_pct'), 0):.0f}% · {self._t('Jovens', 'Youth')} {self._num(esg.get('youth_pct'), 0):.0f}%"],
         ]
         self.add_table(
             [self._t("INDICADOR BDA", "BDA INDICATOR"), self._t("RESULTADO", "RESULT"), self._t("CRITÉRIO DE REFERÊNCIA", "BENCHMARK"), self._t("PARECER", "ASSESSMENT")],
@@ -1008,16 +1010,16 @@ class BdaReportPdf(PdfReportBuilder):
             ),
         )
         checklist_rows = [
-            ["I. Candidatura & Análise", "1. Carta de Solicitação de Crédito + Formulário BDA preenchido (Mín. 10% Recursos Próprios)", self._t("Obrigatório", "Mandatory")],
-            ["I. Candidatura & Análise", "2. EVTEF completo (8 Capítulos) + Facturas Pró-Forma de bens NOVOS", self._t("Incluído neste Dossiê", "Included")],
-            ["I. Candidatura & Análise", "3. Constituição, Estatutos (DR), Registo Comercial, NIF, Alvará e Cartão Estatístico", self._t("Anexar Cópia", "Attach")],
-            ["I. Candidatura & Análise", "4. BI, NIF e Registo Criminal dos Sócios/Gestores + CVs + Identificação Beneficiário Efectivo", self._t("Anexar Cópia", "Attach")],
-            ["I. Candidatura & Análise", "5. Certidão de Situação Fiscal (AGT) e Segurança Social (INSS) + DFs Históricas / Balancete", self._t("Anexar Original", "Attach")],
-            ["I. Candidatura & Análise", "6. Declaração de Conformidade Ambiental (Art.º 28.º do Dec. Pres. 117/20)", self._t("Quando Aplicável", "If Applicable")],
-            ["I. Candidatura & Análise", "7. Acta de Deliberação dos Sócios aprovando o recurso ao financiamento e garantias", self._t("Obrigatório", "Mandatory")],
-            ["II. Pré-Desembolso (Pós-Aprov.)", "8. Alvará Sectorial Específico (IDF, Pescas, Minas, Indústria, Transportes)", self._t("Pré-Desembolso", "Pre-Disbursement")],
-            ["II. Pré-Desembolso (Pós-Aprov.)", "9. Registo Definitivo de Hipoteca/Penhor + Avaliação Independente das Garantias", self._t("Pré-Desembolso", "Pre-Disbursement")],
-            ["II. Pré-Desembolso (Pós-Aprov.)", "10. Comprovativo de Aporte dos Recursos Próprios (>= 10%) e Conta Consignada (IBAN)", self._t("Pré-Desembolso", "Pre-Disbursement")],
+            [self._t("I. Candidatura & Análise", "I. Application & Appraisal"), self._t("1. Carta de Solicitação de Crédito + Formulário BDA preenchido (Mín. 10% Recursos Próprios)", "1. Credit Request Letter + Completed BDA Application Form (Min. 10% Equity)"), self._t("Obrigatório", "Mandatory")],
+            [self._t("I. Candidatura & Análise", "I. Application & Appraisal"), self._t("2. EVTEF completo (8 Capítulos) + Facturas Pró-Forma de bens NOVOS", "2. Full EVTEF Study (8 Chapters) + Pro-Forma Invoices for NEW Equipment"), self._t("Incluído neste Dossiê", "Included")],
+            [self._t("I. Candidatura & Análise", "I. Application & Appraisal"), self._t("3. Constituição, Estatutos (DR), Registo Comercial, NIF, Alvará e Cartão Estatístico", "3. Articles of Incorporation, Commercial Registry, Tax ID & Business License"), self._t("Anexar Cópia", "Attach")],
+            [self._t("I. Candidatura & Análise", "I. Application & Appraisal"), self._t("4. BI, NIF e Registo Criminal dos Sócios/Gestores + CVs + Beneficiário Efectivo", "4. ID, Tax ID & Police Clearance of Directors/UBO + Executive CVs"), self._t("Anexar Cópia", "Attach")],
+            [self._t("I. Candidatura & Análise", "I. Application & Appraisal"), self._t("5. Certidão de Situação Fiscal (AGT) e Segurança Social (INSS) + DFs Históricas / Balancete", "5. Tax Clearance (AGT) & Social Security (INSS) Certificates + Financial Statements"), self._t("Anexar Original", "Attach")],
+            [self._t("I. Candidatura & Análise", "I. Application & Appraisal"), self._t("6. Declaração de Conformidade Ambiental (Art.º 28.º do Dec. Pres. 117/20)", "6. Environmental Compliance Statement (Presidential Decree 117/20 Art. 28)"), self._t("Quando Aplicável", "If Applicable")],
+            [self._t("I. Candidatura & Análise", "I. Application & Appraisal"), self._t("7. Acta de Deliberação dos Sócios aprovando o recurso ao financiamento e garantias", "7. Shareholders Resolution Approving Debt Facility & Collateral"), self._t("Obrigatório", "Mandatory")],
+            [self._t("II. Pré-Desembolso (Pós-Aprov.)", "II. Pre-Disbursement"), self._t("8. Alvará Sectorial Específico (IDF, Pescas, Minas, Indústria, Transportes)", "8. Sector-Specific Operating License (Industry, Mining, Fisheries, Transport)"), self._t("Pré-Desembolso", "Pre-Disbursement")],
+            [self._t("II. Pré-Desembolso (Pós-Aprov.)", "II. Pre-Disbursement"), self._t("9. Registo Definitivo de Hipoteca/Penhor + Avaliação Independente das Garantias", "9. Registered Mortgage/Pledge + Independent Collateral Valuation"), self._t("Pré-Desembolso", "Pre-Disbursement")],
+            [self._t("II. Pré-Desembolso (Pós-Aprov.)", "II. Pre-Disbursement"), self._t("10. Comprovativo de Aporte dos Recursos Próprios (>= 10%) e Conta Consignada (IBAN)", "10. Proof of Equity Contribution (>= 10%) & Designated Bank Account (IBAN)"), self._t("Pré-Desembolso", "Pre-Disbursement")],
         ]
         self.add_table(
             [self._t("FASE BDA (MODELO 501)", "BDA STAGE"), self._t("DOCUMENTO EXIGIDO", "REQUIRED DOCUMENT"), self._t("ESTADO / ACÇÃO", "STATUS / ACTION")],

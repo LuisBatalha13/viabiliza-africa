@@ -1156,14 +1156,14 @@ class _InstitutionalDocxBuilder:
             province=getattr(self.data.project, "company_province", None),
         )
         op_drivers = (self.data.assumptions or {}).get("operational_drivers") if isinstance(self.data.assumptions, dict) else None
-        skpis = self.data.sector_kpis or compute_sector_specific_kpis(
+        skpis = compute_sector_specific_kpis(
             self.data.project.sector,
             op_drivers,
             cash_flows=self.data.cash_flows,
             indicators_summary=self.data.indicators_summary,
             currency=self.currency,
             language=self.lang,
-        )
+        ) or self.data.sector_kpis or []
         deliv = ReportDeliverable.resolve(getattr(self.data, "deliverable_format", None)).meta()
         deliv_lbl = deliv["label_en"] if self.lang == "en" else deliv["label_pt"]
 

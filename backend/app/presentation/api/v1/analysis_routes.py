@@ -24,9 +24,17 @@ def _validation_error(exc: MarshmallowValidationError):
 
 def _assumptions_dict(data: dict) -> dict | None:
     raw = data.get("assumptions")
-    if not raw:
+    if not raw or not isinstance(raw, dict):
         return None
-    return {k: str(v) if v is not None else None for k, v in raw.items()}
+    out: dict = {}
+    for k, v in raw.items():
+        if v is None:
+            out[k] = None
+        elif isinstance(v, (dict, list, bool)):
+            out[k] = v
+        else:
+            out[k] = str(v)
+    return out
 
 
 @analysis_bp.post("/<uuid:project_id>/analysis/indicators")
@@ -51,7 +59,10 @@ def calculate_indicators(project_id: UUID):
 @require_auth
 def list_analyses(project_id: UUID):
     container: Container = analysis_bp.container  # type: ignore[attr-defined]
-    limit = min(int(request.args.get("limit", 20)), 50)
+    try:
+        limit = max(1, min(int(request.args.get("limit", 20)), 50))
+    except (ValueError, TypeError):
+        return jsonify({"error": {"code": "validation_error", "message": "Parâmetro limit inválido"}}), 400
     result = container.list_analyses_use_case.execute(
         actor_id=g.current_user.id,
         project_id=project_id,
@@ -65,12 +76,18 @@ def list_analyses(project_id: UUID):
 def export_indicators(project_id: UUID):
     """UC23 — Exportar indicadores para Excel."""
     analysis_id = request.args.get("analysis_id")
+    parsed_aid: UUID | None = None
+    if analysis_id:
+        try:
+            parsed_aid = UUID(analysis_id)
+        except ValueError:
+            return jsonify({"error": {"code": "validation_error", "message": "analysis_id inválido"}}), 400
     language = request.args.get("lang", "pt")
     container: Container = analysis_bp.container  # type: ignore[attr-defined]
     content, filename = container.export_indicators_use_case.execute(
         actor_id=g.current_user.id,
         project_id=project_id,
-        analysis_id=UUID(analysis_id) if analysis_id else None,
+        analysis_id=parsed_aid,
         language=language,
     )
     return send_file(

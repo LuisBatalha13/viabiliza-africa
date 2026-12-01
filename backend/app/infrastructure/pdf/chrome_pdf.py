@@ -3,9 +3,38 @@
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 import tempfile
 from pathlib import Path
+
+
+_RE_SCRIPT_TAG = re.compile(r"<script\b[^>]*>[\s\S]*?</script>", re.IGNORECASE)
+_RE_DANGEROUS_TAGS = re.compile(
+    r"<(?:iframe|object|embed|applet|frame|frameset|base)\b[^>]*>[\s\S]*?</(?:iframe|object|embed|applet|frame|frameset)>|"
+    r"<(?:iframe|object|embed|applet|frame|frameset|base)\b[^>]*/?>|"
+    r"<meta\b[^>]*http-equiv\s*=\s*['\"]?refresh[^>]*>",
+    re.IGNORECASE,
+)
+_RE_EVENT_ATTR = re.compile(r"\s+on[a-z]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)", re.IGNORECASE)
+_RE_REMOTE_REF = re.compile(
+    r"(\b(?:src|href|action|poster|background)\s*=\s*[\"']?)\s*(?:https?:|file:|javascript:|vbscript:|//)[^\"'\s>]*",
+    re.IGNORECASE,
+)
+_RE_CSS_URL_REMOTE = re.compile(
+    r"url\(\s*['\"]?\s*(?:https?:|file:|javascript:|//)[^)'\"]*['\"]?\s*\)",
+    re.IGNORECASE,
+)
+
+
+def _sanitize_html_for_pdf(html: str) -> str:
+    """Remove scripts, handlers JS e referências remotas/file:// para prevenir SSRF em headless Chrome."""
+    clean = _RE_SCRIPT_TAG.sub("", html or "")
+    clean = _RE_DANGEROUS_TAGS.sub("", clean)
+    clean = _RE_EVENT_ATTR.sub("", clean)
+    clean = _RE_REMOTE_REF.sub(r"\1about:blank", clean)
+    clean = _RE_CSS_URL_REMOTE.sub("none", clean)
+    return clean
 
 
 def _browser_candidates() -> list[Path]:
@@ -42,7 +71,7 @@ def html_to_pdf(html: str, *, timeout_sec: int = 90) -> bytes:
         tmp_path = Path(tmp)
         html_path = tmp_path / "report.html"
         pdf_path = tmp_path / "report.pdf"
-        html_path.write_text(html, encoding="utf-8")
+        html_path.write_text(_sanitize_html_for_pdf(html), encoding="utf-8")
 
         # file:/// URL (Windows: file:///C:/...)
         uri = html_path.resolve().as_uri()
@@ -50,6 +79,9 @@ def html_to_pdf(html: str, *, timeout_sec: int = 90) -> bytes:
             str(browsers[0]),
             "--headless=new",
             "--disable-gpu",
+            "--disable-javascript",
+            "--proxy-server=direct://",
+            "--proxy-bypass-list=*",
             "--no-pdf-header-footer",
             "--no-first-run",
             "--disable-extensions",

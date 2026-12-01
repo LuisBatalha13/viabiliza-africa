@@ -1347,8 +1347,8 @@ class IndicatorsExcelExporter:
                 "—",
             ),
             (self._t("Margem Líquida (%)", "Net Margin (%)"), self._financial_meaning("margem_liq_pct"), net_m, "—"),
-            ("ROE Acumulado (%)", self._financial_meaning("roe"), [summary_roe or 0.0] * self.horizon, "—"),
-            ("ROI Anual s/ I₀ (%)", self._financial_meaning("roi"), roi if any(roi) else [summary_roi or 0.0] * self.horizon, "—"),
+            (self._t("ROE Acumulado (%)", "Cumulative ROE (%)"), self._financial_meaning("roe"), [summary_roe or 0.0] * self.horizon, "—"),
+            (self._t("ROI Anual s/ I₀ (%)", "Annual ROI on I₀ (%)"), self._financial_meaning("roi"), roi if any(roi) else [summary_roi or 0.0] * self.horizon, "—"),
         ]
         for label, meaning, series, bench in rows_data:
             ws.cell(row=row, column=1, value=label)
@@ -1471,10 +1471,10 @@ class IndicatorsExcelExporter:
             ("TIR" if self.lang == "pt" else "IRR", self._financial_meaning("tir"), tir_disp, f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc)),
             (self._t("Payback Simples", "Simple Payback"), self._financial_meaning("payback"), pb_disp, f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(payback is not None and payback <= self.horizon)),
             (self._t("Payback Descontado", "Discounted Payback"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery"), dpb_disp, f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(dpayback is not None and dpayback <= self.horizon)),
-            ("ROI Acumulado", self._financial_meaning("roi"), f"{roi:.2f}%", "> 0%", status_ok(roi > 0)),
+            (self._t("ROI Acumulado", "Cumulative ROI"), self._financial_meaning("roi"), f"{roi:.2f}%", "> 0%", status_ok(roi > 0)),
             (self._t("Índice de Lucratividade (IL/PI)", "Profitability Index (PI)"), self._financial_meaning("pi"), f"{pi_val:.2f}x", "> 1.00x", status_ok(pi_val > 1.0)),
             (self._t("DSCR Mínimo / Médio", "Min / Avg DSCR"), self._t("Cobertura mínima do serviço da dívida", "Minimum debt service coverage ratio"), f"{dscr_min:.2f}x / {dscr_avg:.2f}x" if dscr_min is not None and dscr_avg is not None else "—", ">= 1.20x", status_ok(dscr_min is None or dscr_min >= 1.20)),
-            (self._t("Veredicto", "Verdict"), self._financial_meaning("veredicto"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), "VPL>0, TIR>WACC, DSCR>=1.2", status_ok(is_viable)),
+            (self._t("Veredicto", "Verdict"), self._financial_meaning("veredicto"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), self._t("VPL>0, TIR>WACC, DSCR>=1.2", "NPV>0, IRR>WACC, DSCR>=1.2"), status_ok(is_viable)),
         ]
         for label, meaning, value, bench, st in rows:
             ws.cell(row=row, column=1, value=label)
@@ -1790,7 +1790,7 @@ class IndicatorsExcelExporter:
         pmp_d = self._opt_num(a.get("nfm_payable_days"))
         res_m = self._opt_num(a.get("treasury_reserve_months"))
         rows = [
-            (self._t("Inflação Anual", "Annual Inflation"), pct_disp("inflation_rate", 10.0), "Pressuposto macroeconómico"),
+            (self._t("Inflação Anual", "Annual Inflation"), pct_disp("inflation_rate", 10.0), self._t("Pressuposto macroeconómico", "Macroeconomic assumption")),
             (self._t("Taxa de Juro (Financiamento)", "Interest Rate (Financing)"), pct_disp("interest_rate", 15.0), self._t("Taxa contratual anual da dívida", "Contractual annual debt interest rate")),
             (self._t("Taxa de Imposto Industrial", "Corporate Tax Rate"), pct_disp("tax_rate", 25.0), self._t("Imposto sobre lucros tributáveis", "Tax on EBT")),
             (self._t("Taxa de Desconto (WACC)", "Discount Rate (WACC)"), f"{(wacc_v if wacc_v is not None else 12.0):g}%", self._t("Custo médio ponderado de capital", "Weighted average cost of capital")),
@@ -1841,7 +1841,22 @@ class IndicatorsExcelExporter:
                 self._style_body_row(ws, row, 3)
                 row += 1
 
-        sec_kpis = self.summary.get("sector_kpis") or []
+        from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
+        op_drivers = (self.assumptions or {}).get("operational_drivers") if isinstance(self.assumptions, dict) else None
+        cf_obj = getattr(self.analysis, "cash_flows", None)
+        cf_dict = (
+            cf_obj.to_dict()
+            if hasattr(cf_obj, "to_dict")
+            else (cf_obj if isinstance(cf_obj, dict) else None)
+        )
+        sec_kpis = compute_sector_specific_kpis(
+            self.raw_sector or self.sector,
+            op_drivers,
+            cash_flows=cf_dict,
+            indicators_summary=self.summary,
+            currency=self.currency,
+            language=self.lang,
+        ) or self.summary.get("sector_kpis") or []
         if sec_kpis:
             row += 1
             ws.cell(row=row, column=1, value=self._t("KPIs ESPECÍFICOS DO SECTOR (MANUAL BANCÁVEL)", "SECTOR-SPECIFIC KPIs")).font = self._styles["section"]

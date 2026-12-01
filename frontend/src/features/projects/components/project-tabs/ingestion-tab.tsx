@@ -350,15 +350,16 @@ export function IngestionTab({
     const unitPrice = parseMoneyInput(newItem.unit_price);
     const quantity = parseMoneyInput(newItem.quantity) || "1";
     const nif = newItem.supplier_nif.trim();
+    const isAngola = (project.country || "AO").toUpperCase() === "AO";
     if (!newItem.category.trim() || !newItem.description.trim() || !unitPrice) {
       toast.error(t("ingestion.fillRequired"));
       return;
     }
-    if (!nif) {
+    if (isAngola && !nif) {
       toast.error(t("ingestion.nifConsultRequired"));
       return;
     }
-    if (!supplierInfo) {
+    if (isAngola && !supplierInfo) {
       toast.error(t("ingestion.nifBeforeAdd"));
       return;
     }
@@ -369,8 +370,8 @@ export function IngestionTab({
         description: newItem.description,
         quantity,
         unit_price: unitPrice,
-        supplier_nif: nif,
-        supplier_name: supplierInfo.company_name,
+        supplier_nif: nif || undefined,
+        supplier_name: supplierInfo?.company_name || undefined,
         asset_class: newItem.item_type === "capex" ? newItem.asset_class || null : null,
         cost_center: newItem.cost_center || null,
       });
@@ -727,7 +728,9 @@ export function IngestionTab({
         ) : null}
         <Button variant="outline" size="sm" onClick={() => setLegalTableModal(true)}>
           <FileText className="h-4 w-4 text-teal-700" />
-          {locale === "en" ? "Legal Depreciation Table" : "Tabela Legal (DP 207/15)"}
+          {(project.country || "AO").toUpperCase() === "AO"
+            ? (locale === "en" ? "Legal Depreciation Table (DP 207/15)" : "Tabela Legal (DP 207/15)")
+            : (locale === "en" ? `Statutory Depreciation Table (${project.country || "SADC"})` : `Tabela Legal Amortizações (${project.country || "SADC"})`)}
         </Button>
       </div>
     </Card>
@@ -847,16 +850,26 @@ export function IngestionTab({
                         {typeof (item.metadata as Record<string, unknown> | undefined)?.cost_center === "string" ||
                         typeof (item.metadata as Record<string, unknown> | undefined)?.asset_class === "string" ? (
                           <div className="mt-1 flex flex-wrap gap-1">
-                            {typeof (item.metadata as Record<string, unknown> | undefined)?.cost_center === "string" ? (
-                              <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
-                                {String((item.metadata as Record<string, unknown>).cost_center)}
-                              </span>
-                            ) : null}
-                            {typeof (item.metadata as Record<string, unknown> | undefined)?.asset_class === "string" ? (
-                              <span className="inline-block rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800">
-                                {String((item.metadata as Record<string, unknown>).asset_class)}
-                              </span>
-                            ) : null}
+                            {typeof (item.metadata as Record<string, unknown> | undefined)?.cost_center === "string" ? (() => {
+                              const ccCode = String((item.metadata as Record<string, unknown>).cost_center);
+                              const ccObj = COST_CENTER_OPTIONS.find((c) => c.code === ccCode);
+                              const ccLbl = ccObj ? (locale === "en" ? ccObj.en : ccObj.pt) : ccCode;
+                              return (
+                                <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                  {ccLbl}
+                                </span>
+                              );
+                            })() : null}
+                            {typeof (item.metadata as Record<string, unknown> | undefined)?.asset_class === "string" ? (() => {
+                              const acCode = String((item.metadata as Record<string, unknown>).asset_class);
+                              const acObj = LEGAL_ASSET_CLASS_OPTIONS.find((a) => a.code === acCode);
+                              const acLbl = acObj ? (locale === "en" ? acObj.en : acObj.pt) : acCode;
+                              return (
+                                <span className="inline-block rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800">
+                                  {acLbl}
+                                </span>
+                              );
+                            })() : null}
                           </div>
                         ) : null}
                       </td>
@@ -1285,7 +1298,11 @@ export function IngestionTab({
           </Select>
           {editItem?.item_type === "capex" ? (
             <Select
-              label={locale === "en" ? "Statutory Asset Class" : "Classe Legal Amortização (DP 207/15)"}
+              label={
+                (project.country || "AO").toUpperCase() === "AO"
+                  ? (locale === "en" ? "Statutory Asset Class (DP 207/15)" : "Classe Legal Amortização (DP 207/15)")
+                  : (locale === "en" ? `Statutory Asset Class (${project.country || "SADC"} / IAS 16)` : `Classe Legal Amortização (${project.country || "SADC"})`)
+              }
               value={editForm.asset_class}
               onChange={(e) => setEditForm((p) => ({ ...p, asset_class: e.target.value }))}
             >
@@ -1515,7 +1532,11 @@ export function IngestionTab({
           </Select>
           {newItem.item_type === "capex" ? (
             <Select
-              label={locale === "en" ? "Statutory Asset Class (DP 207/15)" : "Classe Legal Amortização (DP 207/15)"}
+              label={
+                (project.country || "AO").toUpperCase() === "AO"
+                  ? (locale === "en" ? "Statutory Asset Class (DP 207/15)" : "Classe Legal Amortização (DP 207/15)")
+                  : (locale === "en" ? `Statutory Asset Class (${project.country || "SADC"} / IAS 16)` : `Classe Legal Amortização (${project.country || "SADC"})`)
+              }
               value={newItem.asset_class}
               onChange={(e) => setNewItem((p) => ({ ...p, asset_class: e.target.value }))}
             >
@@ -1528,8 +1549,12 @@ export function IngestionTab({
             </Select>
           ) : null}
           <Input
-            label={locale === "en" ? "Supplier NIF *" : "NIF do fornecedor *"}
-            placeholder="Ex: 5410003284"
+            label={
+              (project.country || "AO").toUpperCase() === "AO"
+                ? (locale === "en" ? "Supplier NIF *" : "NIF do fornecedor *")
+                : (locale === "en" ? "Supplier Tax ID (optional)" : "NIF / NUIT do fornecedor (opcional)")
+            }
+            placeholder={(project.country || "AO").toUpperCase() === "AO" ? "Ex: 5410003284" : "Optional Tax ID"}
             value={newItem.supplier_nif}
             onChange={(e) => {
               setSupplierInfo(null);
@@ -1545,7 +1570,9 @@ export function IngestionTab({
               onClick={() => void handleLookupSupplierNif()}
             >
               <Search className="h-4 w-4" />
-              {locale === "en" ? "AGT lookup" : "Buscar AGT"}
+              {(project.country || "AO").toUpperCase() === "AO"
+                ? (locale === "en" ? "AGT lookup" : "Buscar AGT")
+                : (locale === "en" ? "Lookup Tax ID" : "Consultar NIF")}
             </Button>
           </div>
           {supplierInfo ? (
@@ -1555,9 +1582,13 @@ export function IngestionTab({
             </div>
           ) : (
             <p className="sm:col-span-2 text-xs text-zinc-500">
-              {locale === "en"
-                ? "Look up the NIF on the AGT/MINFIN portal to auto-fill supplier details."
-                : "Consulte o NIF no portal AGT/MINFIN para preencher automaticamente os dados do fornecedor."}
+              {(project.country || "AO").toUpperCase() === "AO"
+                ? (locale === "en"
+                    ? "Look up the NIF on the AGT/MINFIN portal to auto-fill supplier details."
+                    : "Consulte o NIF no portal AGT/MINFIN para preencher automaticamente os dados do fornecedor.")
+                : (locale === "en"
+                    ? "For non-Angola SADC projects, supplier Tax ID lookup is optional."
+                    : "Para projectos SADC fora de Angola, a consulta fiscal do fornecedor é opcional.")}
             </p>
           )}
         </div>
@@ -1759,21 +1790,29 @@ export function IngestionTab({
         open={legalTableModal}
         onClose={() => setLegalTableModal(false)}
         title={
-          locale === "en"
-            ? "Statutory Depreciation & Amortization Schedule (DP 207/15 Angola & SADC)"
-            : "Tabela Legal Oficial de Reintegrações e Amortizações (DP 207/15 Angola & SADC)"
+          (project.country || "AO").toUpperCase() === "AO"
+            ? (locale === "en"
+                ? "Statutory Depreciation & Amortization Schedule (DP 207/15 Angola)"
+                : "Tabela Legal Oficial de Reintegrações e Amortizações (DP 207/15 Angola)")
+            : (locale === "en"
+                ? `Statutory Depreciation & Amortization Schedule (${project.country || "SADC"} / IAS 16)`
+                : `Tabela Legal de Reintegrações e Amortizações (${project.country || "SADC"} / IAS 16)`)
         }
         description={
-          locale === "en"
-            ? "Presidential Decree No. 207/15 tax rates per fixed-asset class, PGC account codes, and useful life years."
-            : "Taxas anuais oficiais do Decreto Presidencial n.º 207/15 por classe de imobilizado, conta PGC e vida útil fiscal."
+          (project.country || "AO").toUpperCase() === "AO"
+            ? (locale === "en"
+                ? "Presidential Decree No. 207/15 tax rates per fixed-asset class, PGC account codes, and useful life years."
+                : "Taxas anuais oficiais do Decreto Presidencial n.º 207/15 por classe de imobilizado, conta PGC e vida útil fiscal.")
+            : (locale === "en"
+                ? `Statutory straight-line rates & IAS 16 benchmarks aligned with ${project.country || "SADC"} national tax law.`
+                : `Taxas anuais lineares de referência fiscal alinhadas à norma IAS 16 e regime nacional (${project.country || "SADC"}).`)
         }
       >
         <div className="max-h-[60vh] overflow-auto">
           <table className="w-full text-xs">
             <thead className="bg-zinc-50 text-left text-[11px] uppercase text-zinc-500">
               <tr>
-                <th className="p-2">{locale === "en" ? "PGC" : "Conta"}</th>
+                <th className="p-2">{(project.country || "AO").toUpperCase() === "AO" ? (locale === "en" ? "PGC" : "Conta") : "IAS 16"}</th>
                 <th className="p-2">{locale === "en" ? "Asset Class" : "Classe de Activo"}</th>
                 <th className="p-2 text-right">{locale === "en" ? "Rate/Yr" : "Taxa/Ano"}</th>
                 <th className="p-2 text-right">{locale === "en" ? "Life (Yrs)" : "Vida Útil"}</th>

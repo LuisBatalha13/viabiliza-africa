@@ -21,7 +21,6 @@ from reportlab.platypus import (
     Image,
     KeepTogether,
     PageBreak,
-    Paragraph,
     SimpleDocTemplate,
     Spacer,
     Table,
@@ -32,7 +31,7 @@ from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
 from app.domain.catalog.sadc_sector_intelligence import classify_country_sector
 from app.domain.enums.project_sector import ProjectSector
-from app.infrastructure.pdf.pdf_base import PdfReportBuilder
+from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
     _fmt_compact,
     build_angola_location_map,
@@ -369,12 +368,10 @@ class InternationalReportPdf(PdfReportBuilder):
 
     @property
     def _sector_kpis_list(self) -> list[dict]:
-        if isinstance(self.data.sector_kpis, list) and self.data.sector_kpis:
-            return self.data.sector_kpis
         from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
 
         op_drivers = (self.data.assumptions or {}).get("operational_drivers") if isinstance(self.data.assumptions, dict) else None
-        return compute_sector_specific_kpis(
+        computed = compute_sector_specific_kpis(
             self.data.project.sector,
             op_drivers,
             cash_flows=self.data.cash_flows,
@@ -382,6 +379,11 @@ class InternationalReportPdf(PdfReportBuilder):
             currency=self.currency,
             language=self.lang,
         )
+        if computed:
+            return computed
+        if isinstance(self.data.sector_kpis, list) and self.data.sector_kpis:
+            return self.data.sector_kpis
+        return []
 
     @property
     def _economic_impact(self) -> dict:
@@ -1416,7 +1418,7 @@ class InternationalReportPdf(PdfReportBuilder):
             [self._t("DIMENSÃO VUIFF", "VUIFF DIMENSION"), self._t("SÍNTESE EXECUTIVA DO PROJECTO", "EXECUTIVE PROJECT SUMMARY"), self._t("ALINHAMENTO / ENQUADRAMENTO [1][2]", "ALIGNMENT / FRAMEWORK [1][2]")],
             [
                 [self._t("O Que É o Projecto", "Project Overview"), f"<b>{p.name}</b> ({p.company_name or p.name}) · {self._t('Sector', 'Sector')} {self._sector_pt}", f"{c_name} ({p.company_province or self._t('Sede', 'HQ')}) · {horizon} {yr_unit}"],
-                [self._t("Problema a Resolver", "Problem Addressed"), f"{(p.description or self._t('Défice de oferta qualificada, custo logístico/energético e necessidade de criação de valor local.', 'Supply deficit, logistics/energy bottlenecks, and need for local value addition.'))[:145]}", f"{self._t('Prioridade Nacional', 'National Priority')}: {(v_str.get('national_strategy') or cp['strategy'])[:65]}"],
+                [self._t("Problema a Resolver", "Problem Addressed"), f"{(p.description or self._t('Défice de oferta qualificada, custo logístico/energético e necessidade de criação de valor local.', 'Supply deficit, logistics/energy bottlenecks, and need for local value addition.'))[:145]}", f"{self._t('Prioridade Nacional', 'National Priority')}: {(v_str.get('national_strategy') or (cp.get('strategy_en') if self.lang == 'en' else cp['strategy']) or cp['strategy'])[:65]}"],
                 [self._t("Solução & Escala", "Solution & Scale"), f"{self._t('Investimento Global', 'Total Investment')} I<sub>0</sub>: <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)})", f"{self._t('Receita Acum.', 'Cum. Revenue')}: {self._safe_money(tot_rev_p3)} · OPEX: {self._safe_money(tot_opx_p3)}"],
             ],
             col_widths=[3.6 * cm, 7.6 * cm, 6.8 * cm],
@@ -1848,9 +1850,10 @@ class InternationalReportPdf(PdfReportBuilder):
         ine_ctx = getattr(self.data, "ine_import_context", None) or {}
         ine_cat = ine_ctx.get("primary_category") if isinstance(ine_ctx, dict) else None
         if isinstance(ine_cat, dict):
+            ine_nm = (ine_cat.get("name_en") or ine_cat.get("name_pt") or "") if self.lang == "en" else (ine_cat.get("name_pt") or "")
             impact_rows.append(
                 [
-                    f"Radar {cp['stats_agency']} ({ine_cat.get('latest_period', self._t('Actual', 'Latest'))}) · {ine_cat.get('name_pt', '')[:28]}",
+                    f"Radar {cp['stats_agency']} ({ine_cat.get('latest_period', self._t('Actual', 'Latest'))}) · {ine_nm[:28]}",
                     f"IMI <b>{float(ine_cat.get('imi_pct', 0)):.1f}%</b> · YoY {float(ine_cat.get('yoy_growth_pct', 0)):+.1f}%",
                     f"{self._t('Peso Import. Nacional (ICS)', 'Import Share (ICS)')}: {float(ine_cat.get('ics_pct', 0)):.1f}% · SCR: {float(ine_cat.get('scr_net_pct', 0)):.1f}%",
                 ]

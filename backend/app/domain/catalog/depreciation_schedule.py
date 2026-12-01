@@ -180,21 +180,46 @@ def get_country_depreciation_regime(country_code: str | None, language: str = "p
         return {
             "country": code,
             "statute": entry["statute_en"] if is_en else entry["statute_pt"],
+            "statute_pt": entry["statute_pt"],
+            "statute_en": entry["statute_en"],
         }
+    s_pt = f"IAS 16 / IFRS Activos Tangíveis & Regime Fiscal Nacional ({code})"
+    s_en = f"IAS 16 / IFRS Property, Plant & Equipment & {code} National Tax Allowances"
     return {
         "country": code,
-        "statute": (
-            f"IAS 16 / IFRS Property, Plant & Equipment & {code} National Tax Allowances"
-            if is_en
-            else f"IAS 16 / IFRS Activos Tangíveis & Regime Fiscal Nacional ({code})"
-        ),
+        "statute": s_en if is_en else s_pt,
+        "statute_pt": s_pt,
+        "statute_en": s_en,
     }
 
 
-def list_legal_asset_classes(language: str = "pt") -> list[dict[str, Any]]:
+def _country_legal_note(c_spec: dict[str, Any], country_code: str, is_en: bool) -> tuple[str, str]:
+    """Parametriza nota legal da classe de ativo por regime país (evita 'DP 207/15' fora de Angola)."""
+    note_pt = c_spec["legal_note_pt"]
+    note_en = c_spec["legal_note_en"]
+    if country_code != "AO":
+        tag_pt = "Regime Fiscal Local / IAS 16" if country_code != "MZ" else "Dec. 72/2013"
+        tag_en = "Local Tax Table / IAS 16"
+        if country_code == "MZ":
+            tag_en = "Decree 72/2013 (AT)"
+        elif country_code == "ZA":
+            tag_pt = "SARS Sec. 11(e)/12C"
+            tag_en = "SARS Sec. 11(e)/12C"
+        elif country_code == "NA":
+            tag_pt = "NamRA Sec. 17"
+            tag_en = "NamRA Sec. 17"
+        note_pt = note_pt.replace("Art. 5.º DP 207/15 / IAS 16", tag_pt).replace("DP 207/15", tag_pt)
+        note_en = note_en.replace("DP 207/15 / IAS 16", tag_en).replace("Statutory Table", tag_en)
+    return note_pt, note_en
+
+
+def list_legal_asset_classes(language: str = "pt", country: str | None = "AO") -> list[dict[str, Any]]:
     is_en = (language or "pt").lower().startswith("en")
-    return [
-        {
+    c_code = _ALIASES.get((country or "AO").strip().upper(), (country or "AO").strip().upper())
+    out: list[dict[str, Any]] = []
+    for c in LEGAL_ASSET_CLASSES:
+        note_pt, note_en = _country_legal_note(c, c_code, is_en)
+        out.append({
             "code": c["code"],
             "label_pt": c["label_pt"],
             "label_en": c["label_en"],
@@ -202,11 +227,12 @@ def list_legal_asset_classes(language: str = "pt") -> list[dict[str, Any]]:
             "rate_pct": c["rate_pct"],
             "useful_life_years": c["useful_life_years"],
             "depreciable": c["depreciable"],
-            "pgc_account": c["pgc_account"],
-            "legal_note": c["legal_note_en"] if is_en else c["legal_note_pt"],
-        }
-        for c in LEGAL_ASSET_CLASSES
-    ]
+            "pgc_account": c["pgc_account"] if c_code == "AO" else f"IAS 16 ({c['pgc_account']})",
+            "legal_note": note_en if is_en else note_pt,
+            "legal_note_pt": note_pt,
+            "legal_note_en": note_en,
+        })
+    return out
 
 
 def resolve_asset_class(code: str | None) -> dict[str, Any]:
@@ -334,9 +360,10 @@ def compute_legal_depreciation_schedule(
             cumulative_horizon_base = cum_c
 
         share_pct = round((gross_base / total_capex_base * 100.0), 1) if total_capex_base > 0 else 0.0
+        note_pt, note_en = _country_legal_note(c_spec, regime["country"], is_en)
         classes_out.append({
             "code": code,
-            "pgc_account": c_spec["pgc_account"],
+            "pgc_account": c_spec["pgc_account"] if regime["country"] == "AO" else f"IAS 16 ({c_spec['pgc_account']})",
             "label": c_spec["label_en"] if is_en else c_spec["label_pt"],
             "label_pt": c_spec["label_pt"],
             "label_en": c_spec["label_en"],
@@ -357,7 +384,9 @@ def compute_legal_depreciation_schedule(
             "cumulative_horizon": round(cumulative_horizon_base * fx, 2),
             "net_book_value_end_base": round(gross_base - cumulative_horizon_base, 2),
             "net_book_value_end": round((gross_base - cumulative_horizon_base) * fx, 2),
-            "legal_note": c_spec["legal_note_en"] if is_en else c_spec["legal_note_pt"],
+            "legal_note": note_en if is_en else note_pt,
+            "legal_note_pt": note_pt,
+            "legal_note_en": note_en,
         })
 
     total_depreciable_base = round(sum(c["depreciable_base_aoa"] for c in classes_out), 2)
@@ -369,6 +398,8 @@ def compute_legal_depreciation_schedule(
     return {
         "country": regime["country"],
         "statute": regime["statute"],
+        "statute_pt": regime["statute_pt"],
+        "statute_en": regime["statute_en"],
         "total_capex_base": total_capex_base,
         "total_capex": round(total_capex_base * fx, 2),
         "total_depreciable_base": total_depreciable_base,

@@ -280,7 +280,9 @@ class ViabilityCalculator(IFinancialCalculator):
         cash_flows: CashFlowProjection,
         initial_investment: float,
         horizon_years: int,
+        currency: str = "AOA",
     ) -> FinancialAnalysisResult:
+        ccy = (currency or "AOA").strip().upper() or "AOA"
         rate = float(assumptions.discount_rate) / 100
         tax_rate_f = float(assumptions.tax_rate) / 100
         fcff = cash_flows.free_cash_flow
@@ -387,14 +389,14 @@ class ViabilityCalculator(IFinancialCalculator):
             )
 
         # Viabilidade (10)
-        add("vpl", "VPL (Valor Presente Líquido)", vpl, "AOA", "viabilidade")
+        add("vpl", "VPL (Valor Presente Líquido)", vpl, ccy, "viabilidade")
         add("tir", "TIR (Taxa Interna de Retorno)", tir, "%", "viabilidade")
         add("mirr", "TIR Modificada (MIRR)", mirr_val, "%", "viabilidade")
         add("pi", "Índice de Rentabilidade (IL/PI)", pi, "x", "viabilidade")
         add("payback_simple", "Payback Simples", payback, "anos", "viabilidade")
         add("payback_discounted", "Payback Descontado", dpayback, "anos", "viabilidade")
         add("npv_investment_ratio", "VPL / Investimento (I0)", fm.safe_div(vpl, i0) * 100, "%", "viabilidade")
-        add("break_even_revenue", "Receita Break-Even Anual", break_even_rev, "AOA", "viabilidade")
+        add("break_even_revenue", "Receita Break-Even Anual", break_even_rev, ccy, "viabilidade")
         add("margin_of_safety", "Margem de Segurança", fm.safe_div(last_revenue - break_even_rev, last_revenue) * 100 if last_revenue else 0, "%", "viabilidade")
         add("viability_score", "Score de Viabilidade", min(100.0, max(0.0, (tir or 0.0) * 2.0 + (15.0 if vpl > 0 else 0.0))), "pontos", "viabilidade")
 
@@ -403,20 +405,20 @@ class ViabilityCalculator(IFinancialCalculator):
         add("roe", "ROE (Retorno sobre Capital Próprio)", roe, "%", "rentabilidade")
         add("roa", "ROA (Retorno sobre Activos)", roa, "%", "rentabilidade")
         add("roic", "ROIC (Retorno sobre Capital Investido)", roic, "%", "rentabilidade")
-        add("ebitda", "EBITDA Total", total_ebitda, "AOA", "rentabilidade")
+        add("ebitda", "EBITDA Total", total_ebitda, ccy, "rentabilidade")
         add("ebitda_margin", "Margem EBITDA", ebitda_margin, "%", "rentabilidade")
         add("ebitda_margin_year_n", "Margem EBITDA (Ano N)", fm.safe_div(last_ebitda, last_revenue) * 100 if last_revenue else 0, "%", "rentabilidade")
         add("net_margin", "Margem Líquida", net_margin, "%", "rentabilidade")
         add("gross_margin", "Margem Bruta", gross_margin, "%", "rentabilidade")
         add("operating_margin", "Margem Operacional", fm.safe_div(total_ebitda - total_dep, total_revenue) * 100, "%", "rentabilidade")
-        add("net_income_total", "Lucro Líquido Total", total_net_income, "AOA", "rentabilidade")
-        add("avg_annual_profit", "Lucro Médio Anual", total_net_income / horizon_years if horizon_years else 0, "AOA", "rentabilidade")
+        add("net_income_total", "Lucro Líquido Total", total_net_income, ccy, "rentabilidade")
+        add("avg_annual_profit", "Lucro Médio Anual", total_net_income / horizon_years if horizon_years else 0, ccy, "rentabilidade")
 
         # Liquidez e estrutura (8) — Derivados do Balanço Previsional PGC
         add("current_ratio", "Rácio de Liquidez Corrente", current_ratio, "x", "liquidez")
         add("quick_ratio", "Rácio de Liquidez Seca", quick_ratio, "x", "liquidez")
         add("cash_ratio", "Rácio de Caixa", cash_ratio, "x", "liquidez")
-        add("working_capital", "NFM Final", cash_flows.working_capital[-1] if cash_flows.working_capital else 0.0, "AOA", "liquidez")
+        add("working_capital", "NFM Final", cash_flows.working_capital[-1] if cash_flows.working_capital else 0.0, ccy, "liquidez")
         add("debt_ratio", "Rácio de Endividamento", eff_debt_ratio, "%", "liquidez")
         add("equity_ratio", "Rácio de Capital Próprio", 100.0 - eff_debt_ratio, "%", "liquidez")
         add("debt_to_equity", "Dívida / Capital Próprio", fm.safe_div(debt, equity), "x", "liquidez")
@@ -433,16 +435,16 @@ class ViabilityCalculator(IFinancialCalculator):
         add("tax_burden", "Carga Fiscal Efectiva", fm.safe_div(sum(cash_flows.tax[1:]), sum(cash_flows.ebt[1:])) * 100 if sum(cash_flows.ebt[1:]) > 0 else 0, "%", "eficiencia")
 
         # Fluxo de caixa (10)
-        add("fcf_total", "Fluxo de Caixa Livre Total (FCFF)", sum(fcff[1:]), "AOA", "fluxo_caixa")
-        add("fcf_avg", "FCFF Médio Anual", sum(fcff[1:]) / horizon_years if horizon_years else 0, "AOA", "fluxo_caixa")
-        add("fcf_year_n", "FCFF Ano N", fcff[-1] if fcff else 0, "AOA", "fluxo_caixa")
-        add("operating_cash_flow", "Fluxo Operacional (CFADS Total)", sum(cash_flows.cfads[1:]), "AOA", "fluxo_caixa")
-        add("capex_total", "CAPEX Total", initial_investment, "AOA", "fluxo_caixa")
-        add("opex_annual_avg", "OPEX Médio Anual", total_opex / horizon_years if horizon_years else 0, "AOA", "fluxo_caixa")
-        add("revenue_annual_avg", "Receita Média Anual", avg_rev, "AOA", "fluxo_caixa")
+        add("fcf_total", "Fluxo de Caixa Livre Total (FCFF)", sum(fcff[1:]), ccy, "fluxo_caixa")
+        add("fcf_avg", "FCFF Médio Anual", sum(fcff[1:]) / horizon_years if horizon_years else 0, ccy, "fluxo_caixa")
+        add("fcf_year_n", "FCFF Ano N", fcff[-1] if fcff else 0, ccy, "fluxo_caixa")
+        add("operating_cash_flow", "Fluxo Operacional (CFADS Total)", sum(cash_flows.cfads[1:]), ccy, "fluxo_caixa")
+        add("capex_total", "CAPEX Total", initial_investment, ccy, "fluxo_caixa")
+        add("opex_annual_avg", "OPEX Médio Anual", total_opex / horizon_years if horizon_years else 0, ccy, "fluxo_caixa")
+        add("revenue_annual_avg", "Receita Média Anual", avg_rev, ccy, "fluxo_caixa")
         add("fcf_margin", "Margem FCFF", fm.safe_div(sum(fcff[1:]), total_revenue) * 100, "%", "fluxo_caixa")
-        add("cumulative_fcf_final", "FCFF Acumulado Final", cash_flows.cumulative_fcf[-1] if cash_flows.cumulative_fcf else 0, "AOA", "fluxo_caixa")
-        add("discounted_fcf_total", "FCFF Descontado Total", vpl + i0, "AOA", "fluxo_caixa")
+        add("cumulative_fcf_final", "FCFF Acumulado Final", cash_flows.cumulative_fcf[-1] if cash_flows.cumulative_fcf else 0, ccy, "fluxo_caixa")
+        add("discounted_fcf_total", "FCFF Descontado Total", vpl + i0, ccy, "fluxo_caixa")
 
         # Risco e cenário (8)
         add("debt_service_coverage", "DSCR Médio", dscr_avg, "x", "risco")
@@ -450,23 +452,23 @@ class ViabilityCalculator(IFinancialCalculator):
         add("financial_leverage", "Alavancagem Financeira", fm.safe_div(i0, equity), "x", "risco")
         add("operating_leverage", "Alavancagem Operacional", fm.safe_div(total_ebitda, total_net_income) if total_net_income else 0, "x", "risco")
         add("breakeven_units_pct", "Break-Even (% receita)", breakeven_pct, "%", "risco")
-        add("sensitivity_discount_1pct", "Sensibilidade Taxa (+1%)", fm.npv(rate + 0.01, fcff) - vpl, "AOA", "risco")
-        add("sensitivity_revenue_minus_10", "Sensibilidade Receita (-10%)", sens_rev_minus_10, "AOA", "risco")
-        add("inflation_adjusted_npv", "VPL Ajustado Inflação", vpl / ((1 + float(assumptions.inflation_rate) / 100) ** horizon_years) if horizon_years else vpl, "AOA", "risco")
+        add("sensitivity_discount_1pct", "Sensibilidade Taxa (+1%)", fm.npv(rate + 0.01, fcff) - vpl, ccy, "risco")
+        add("sensitivity_revenue_minus_10", "Sensibilidade Receita (-10%)", sens_rev_minus_10, ccy, "risco")
+        add("inflation_adjusted_npv", "VPL Ajustado Inflação", vpl / ((1 + float(assumptions.inflation_rate) / 100) ** horizon_years) if horizon_years else vpl, ccy, "risco")
 
         # Indicadores anuais por ano (até 10 anos)
         for i in range(1, min(horizon_years + 1, 11)):
             if i < len(cash_flows.revenue):
-                add(f"revenue_year_{i}", f"Receita Ano {i}", cash_flows.revenue[i], "AOA", "anual")
-                add(f"ebitda_year_{i}", f"EBITDA Ano {i}", cash_flows.ebitda[i], "AOA", "anual")
-                add(f"fcf_year_{i}", f"FCFF Ano {i}", cash_flows.free_cash_flow[i], "AOA", "anual")
+                add(f"revenue_year_{i}", f"Receita Ano {i}", cash_flows.revenue[i], ccy, "anual")
+                add(f"ebitda_year_{i}", f"EBITDA Ano {i}", cash_flows.ebitda[i], ccy, "anual")
+                add(f"fcf_year_{i}", f"FCFF Ano {i}", cash_flows.free_cash_flow[i], ccy, "anual")
 
         # Indicadores complementares
-        add("eva", "EVA (Valor Económico Acrescentado)", vpl, "AOA", "valor")
-        add("economic_profit", "Lucro Económico", total_net_income - i0 * rate, "AOA", "valor")
-        add("residual_income", "Rendimento Residual", total_net_income - equity * rate, "AOA", "valor")
+        add("eva", "EVA (Valor Económico Acrescentado)", vpl, ccy, "valor")
+        add("economic_profit", "Lucro Económico", total_net_income - i0 * rate, ccy, "valor")
+        add("residual_income", "Rendimento Residual", total_net_income - equity * rate, ccy, "valor")
         add("capital_recovery_factor", "Factor de Recuperação", fm.safe_div(i0, sum(fcff[1:])) if sum(fcff[1:]) else 0, "x", "valor")
-        add("annuity_equivalent", "Anuidade Equivalente", fm.safe_div(vpl * rate * (1 + rate) ** horizon_years, ((1 + rate) ** horizon_years - 1)) if horizon_years and rate else 0, "AOA", "valor")
+        add("annuity_equivalent", "Anuidade Equivalente", fm.safe_div(vpl * rate * (1 + rate) ** horizon_years, ((1 + rate) ** horizon_years - 1)) if horizon_years and rate else 0, ccy, "valor")
         add("investment_turnover", "Giro do Investimento", fm.safe_div(total_revenue, i0), "x", "valor")
         add("profitability_index_adj", "Índice Lucratividade (IL)", pi, "x", "valor")
         add("sustainable_growth", "Crescimento Sustentável", roe * (1 - float(assumptions.tax_rate) / 100) if roe else 0, "%", "valor")
@@ -496,7 +498,7 @@ class ViabilityCalculator(IFinancialCalculator):
         # Value for Money (VfM): compara custo presente líquido ajustado do PSC público vs entrega PPP
         vfm_pct = round(max(-25.0, min(35.0, (enpv - vpl) / i0 * 12.0)) if (is_ppp and i0 > 0) else 0.0, 2)
 
-        add("enpv", "ENPV (VAL Económico-Social CBA 10%)", enpv, "AOA", "valor")
+        add("enpv", "ENPV (VAL Económico-Social CBA 10%)", enpv, ccy, "valor")
         add("eirr", "EIRR (TIR Económica Social CBA)", eirr, "%", "valor")
         add("bcr", "Rácio Benefício-Custo (BCR)", bcr, "x", "valor")
         if is_ppp:
@@ -529,9 +531,9 @@ class ViabilityCalculator(IFinancialCalculator):
         )
         add("llcr", "LLCR (Loan Life Coverage Ratio)", adv_vuiff["llcr"], "x", "risco")
         add("icr_min", "ICR Mínimo (Cobertura de Juros EBIT)", adv_vuiff["icr_min"], "x", "liquidez")
-        add("debt_capacity", "Capacidade Máx. Dívida (1.25x)", adv_vuiff["debt_capacity"], "AOA", "liquidez")
+        add("debt_capacity", "Capacidade Máx. Dívida (1.25x)", adv_vuiff["debt_capacity"], ccy, "liquidez")
         add("collateral_coverage", "Cobertura de Garantias (Activos)", adv_vuiff["collateral_coverage"], "x", "risco")
-        add("eva_avg", "EVA Médio Anual", adv_vuiff["eva_avg"], "AOA", "valor")
+        add("eva_avg", "EVA Médio Anual", adv_vuiff["eva_avg"], ccy, "valor")
 
         by_category: dict[str, list[dict]] = {}
         for ind in indicators:

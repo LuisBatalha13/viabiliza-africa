@@ -228,7 +228,14 @@ def build_academic_pedagogical_pack(
         cost_items=data.cost_items,
         bankable_diagnostics=diag,
         exchange_rate=fx,
+        language="en" if is_en else "pt",
     )
+
+    c_lbl_en = capm_ref["country_name_en"]
+    c_lbl_pt_ref = capm_ref["country_name_pt"]
+    reg_author_early = capm_ref["reg_ref"][0]
+    acc_std_en = "IFRS / PGC" if c_lbl_en == "Angola" else "IFRS / National GAAP"
+    acc_std_pt = "PGC/IFRS" if c_lbl_en == "Angola" else "IFRS / Normativo Nacional"
 
     if is_en:
         formulas_walkthrough = [
@@ -258,7 +265,7 @@ def build_academic_pedagogical_pack(
                 "formula": "Ke = Rf + βL×ERP + CRP  |  r_real = [(1 + WACC) / (1 + π)] - 1",
                 "variables": f"Market {capm_breakdown['country_label']}: Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%, π={inflation_pct:.1f}%.",
                 "substitution": f"Ke(USD) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | Real WACC (Fisher) = {wacc_real_pct:.2f}%",
-                "pedagogical_note": "Vital across African capital markets (South Africa, Nigeria, Angola): never mix nominal cash flows with a real discount rate.",
+                "pedagogical_note": f"Vital across African capital markets ({c_lbl_en}, regional peers): never mix nominal cash flows with a real discount rate.",
             },
             {
                 "topic": "5. Debt Coverage Ratio (DSCR)",
@@ -282,7 +289,7 @@ def build_academic_pedagogical_pack(
         didactic_callouts = [
             {
                 "title": "Key Concept 1: Accounting Profit ≠ Free Cash Flow (FCFF)",
-                "body": "Under IFRS/PGC, depreciation lowers Accounting Net Income without consuming cash. Valuation starts from EBITDA, deducts cash taxes and increases in Net Working Capital (ΔNWC) to arrive at CFADS and FCFF.",
+                "body": f"Under {acc_std_en}, depreciation lowers Accounting Net Income without consuming cash. Valuation starts from EBITDA, deducts cash taxes and increases in Net Working Capital (ΔNWC) to arrive at CFADS and FCFF.",
             },
             {
                 "title": "Key Concept 2: Why Debt Service is Excluded from FCFF",
@@ -307,7 +314,7 @@ def build_academic_pedagogical_pack(
             ("WACC / CAPM", "Weighted Average Cost of Capital", "Blended return hurdle combining cost of equity (Rf + β·ERP + CRP) and after-tax debt."),
             ("NPV / VAL", "Net Present Value", "Sum of discounted future FCFF minus initial investment I0."),
             ("IRR / TIR", "Internal Rate of Return", "Discount rate at which project NPV equals zero."),
-            ("DSCR", "Debt Service Coverage Ratio", "CFADS / Debt Service; typical DFI benchmark > 1.25x (BNA min >= 1.20x)."),
+            ("DSCR", "Debt Service Coverage Ratio", f"CFADS / Debt Service; typical DFI & {reg_author_early} benchmark > 1.20x–1.25x."),
             ("GVA / VAB", "Gross Value Added", "Economic wealth created locally (Wages + Taxes + Operating Surplus)."),
             ("ENPV / EIRR", "Economic NPV / IRR (CBA)", "Social cost-benefit return adjusting for shadow prices and public externalities."),
             ("MOIC", "Multiple on Invested Capital", "Total equity cash/exit value realized divided by initial equity invested."),
@@ -341,7 +348,7 @@ def build_academic_pedagogical_pack(
                 "formula": "Ke = Rf + βL×ERP + CRP  |  r_real = [(1 + WACC) / (1 + π)] - 1",
                 "variables": f"Mercado {capm_breakdown['country_label']}: Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%, π={inflation_pct:.1f}%.",
                 "substitution": f"Ke(USD) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | WACC Real (Fisher) = {wacc_real_pct:.2f}%",
-                "pedagogical_note": "Regra de ouro em África (Angola, Nigéria, África do Sul): manter coerência estrita entre fluxos nominais vs reais e incorporar o Risco País (CRP).",
+                "pedagogical_note": f"Regra de ouro em África ({c_lbl_pt_ref} e pares regionais): manter coerência estrita entre fluxos nominais vs reais e incorporar o Risco País (CRP).",
             },
             {
                 "topic": "5. Fluxo Operacional & Cobertura Bancária (DSCR)",
@@ -365,7 +372,7 @@ def build_academic_pedagogical_pack(
         didactic_callouts = [
             {
                 "title": "Conceito-Chave 1: Lucro Contabilístico ≠ Fluxo de Caixa Livre (FCFF)",
-                "body": "Na DRE (PGC/IFRS), as amortizações reduzem o Lucro Líquido sem representar saída real de dinheiro. Por isso, partimos do EBITDA, deduzimos Imposto efectivo e variação do Fundo de Maneio (ΔNFM) para apurar o CFADS e o FCFF.",
+                "body": f"Na DRE ({acc_std_pt}), as amortizações reduzem o Lucro Líquido sem representar saída real de dinheiro. Por isso, partimos do EBITDA, deduzimos Imposto efectivo e variação do Fundo de Maneio (ΔNFM) para apurar o CFADS e o FCFF.",
             },
             {
                 "title": "Conceito-Chave 2: Porque o Financiamento Não Entra no FCFF",
@@ -390,7 +397,7 @@ def build_academic_pedagogical_pack(
             ("WACC / CAPM", "Weighted Average Cost of Capital", "Taxa mínima exigida por credores e accionistas (Ke = Rf + β·ERP + CRP)."),
             ("VAL / NPV", "Net Present Value", "Soma actualizada de todos os fluxos futuros deduzida do investimento inicial I0."),
             ("TIR / IRR", "Internal Rate of Return", "Taxa de desconto intrínseca que iguala o VAL a zero."),
-            ("DSCR", "Debt Service Coverage Ratio", "Rácio CFADS / Serviço da Dívida; meta prudencial BNA >= 1.20x e IFC > 1.25x."),
+            ("DSCR", "Debt Service Coverage Ratio", f"Rácio CFADS / Serviço da Dívida; meta prudencial {reg_author_early} >= 1.20x e IFC > 1.25x."),
             ("VAB / GVA", "Gross Value Added", "Riqueza económica nova gerada na economia nacional (Salários + Impostos + Excedente Bruto)."),
             ("EVAL / ENPV", "Economic NPV / EIRR (CBA)", "Retorno económico-social descontado usando preços-sombra e benefícios públicos."),
             ("MOIC", "Multiple on Invested Capital", "Múltiplo de retorno total sobre o capital próprio investido em cenários de saída (Exit)."),

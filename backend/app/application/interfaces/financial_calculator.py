@@ -37,5 +37,6 @@ class IFinancialCalculator(ABC):
         cash_flows: CashFlowProjection,
         initial_investment: float,
         horizon_years: int,
+        currency: str = "AOA",
     ) -> FinancialAnalysisResult:
         ...

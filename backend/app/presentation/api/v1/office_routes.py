@@ -46,8 +46,15 @@ class AssignProjectsSchema(Schema):
 
 
 def _owner_id_param() -> UUID | None:
+    from app.domain.exceptions.domain_exceptions import ValidationError
+
     raw = request.args.get("owner_id")
-    return UUID(raw) if raw else None
+    if not raw:
+        return None
+    try:
+        return UUID(raw)
+    except ValueError as exc:
+        raise ValidationError("owner_id inválido") from exc
 
 
 @office_bp.get("/api/v1/office/dashboard")

@@ -263,6 +263,66 @@ class TestLegalDepreciationAndCostCenters(unittest.TestCase):
         self.assertIn("STATUTORY DEPRECIATION SCHEDULE", capex_sheet_txt)
         self.assertIn("ANALYTICAL ACCOUNTING", opex_sheet_txt)
 
+    def test_audit_fixes_assumptions_dict_xml_escape_chrome_ssrf_and_mz_en_clean(self):
+        import re
+        from app.infrastructure.pdf.chrome_pdf import _sanitize_html_for_pdf
+        from app.presentation.api.v1.analysis_routes import _assumptions_dict
+
+        preserved = _assumptions_dict({
+            "assumptions": {
+                "use_legal_depreciation_table": True,
+                "operational_drivers": {"units": 40, "yield_per_unit": 5},
+                "discount_rate": 14.5,
+            }
+        })
+        self.assertIsInstance(preserved["operational_drivers"], dict)
+        self.assertIs(preserved["use_legal_depreciation_table"], True)
+
+        builder = AnalysisContextBuilder()
+        project = SimpleNamespace(
+            sector="agriculture",
+            country="MZ",
+            project_horizon_years=5,
+            discount_rate=Decimal("12"),
+            investment_amount=Decimal("10000000"),
+        )
+        toggled_off = builder.build_assumptions(
+            project,
+            [],
+            overrides={"use_legal_depreciation_table": False, "annual_revenue_year1": "8000000"},
+            saved={"use_legal_depreciation_table": True, "depreciation_years": "12", "legal_depreciation_series": [0.0, 1.0]},
+        )
+        self.assertFalse(toggled_off.use_legal_depreciation_table)
+        self.assertIsNone(toggled_off.legal_depreciation_series)
+        self.assertEqual(int(toggled_off.depreciation_years), 5)
+
+        raw_html = (
+            '<html><body onload="fetch(1)"><script>alert(1)</script>'
+            '<img src="http://169.254.169.254/latest/meta-data/"/>'
+            '<img src="data:image/png;base64,AAA="/></body></html>'
+        )
+        clean_html = _sanitize_html_for_pdf(raw_html)
+        self.assertNotIn("<script", clean_html.lower())
+        self.assertNotIn("onload=", clean_html.lower())
+        self.assertNotIn("169.254.169.254", clean_html)
+        self.assertIn("data:image/png;base64,AAA=", clean_html)
+
+        vhash = "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+        for rt in (ReportType.INTERNATIONAL, ReportType.ACADEMIC, ReportType.ADB, ReportType.BFA):
+            b, _, _, _ = _build_bundle(currency="USD", verification_hash=vhash)
+            b.report_language = "en"
+            b.project.country = "MZ"
+            b.project.company_province = "Maputo"
+            pdf = ReportPdfGenerator().generate(rt, b, verification_url=verify_url, qr_image_b64=None)
+            txt = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf)).pages)
+            self.assertEqual(re.findall(r"[A-Za-z]+&[A-Za-z]+;", txt), [], f"XML leak in {rt.value}")
+            if rt == ReportType.ACADEMIC:
+                self.assertEqual(re.findall(r"\b(Angola|BNA)\b", txt), [])
+            if rt == ReportType.BFA:
+                self.assertIn("INVESTMENT PLAN", txt)
+                self.assertIn("PROJECTED INCOME STATEMENT", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

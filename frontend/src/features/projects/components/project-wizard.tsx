@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormStepper, type FormStep } from "@/components/ui/form-stepper";
@@ -261,6 +262,8 @@ interface ProjectWizardProps {
 export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProps) {
   const router = useRouter();
   const { user } = useAuth();
+  const { locale } = useI18n();
+  const isEn = locale === "en";
   const [step, setStep] = useState(0);
   const [metadata, setMetadata] = useState<ProjectMetadata | null>(null);
   const [municipalities, setMunicipalities] = useState<MetadataOption[]>([]);
@@ -889,27 +892,39 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
     setShowReviewModal(true);
   }
 
-  if (!metadata) return <PageLoader message="A preparar formulário..." />;
+  if (!metadata) return <PageLoader message={isEn ? "Preparing project wizard..." : "A preparar formulário..."} />;
 
-  const isLastStep = step === WIZARD_STEPS.length - 1;
+  const localizedSteps: FormStep[] = [
+    { ...WIZARD_STEPS[0], title: isEn ? "Representative" : "Representante", description: isEn ? "Sponsor rep & country" : "Dados do responsável" },
+    { ...WIZARD_STEPS[1], title: "Dossier", description: isEn ? "Incorporation & Pro-forma" : "Certidão e Pró-formas" },
+    { ...WIZARD_STEPS[2], title: isEn ? "Company" : "Empresa", description: isEn ? "Tax ID & headquarters" : ((w.country || "AO").toUpperCase() === "AO" ? "AGT, sede e contactos" : "Registo fiscal e sede") },
+    { ...WIZARD_STEPS[3], title: isEn ? "Project" : "Projecto", description: isEn ? "Investment & sector" : "Investimento e sector" },
+    { ...WIZARD_STEPS[4], title: isEn ? "Banking" : "Banco", description: isEn ? "Financing & rates" : "Financiamento e taxas" },
+  ];
+
+  const isLastStep = step === localizedSteps.length - 1;
 
   return (
     <div className="project-wizard-shell rounded-2xl border border-zinc-200/80 p-6 shadow-sm md:p-8">
-      <FormStepper steps={WIZARD_STEPS} currentStep={step} />
+      <FormStepper steps={localizedSteps} currentStep={step} />
 
       <form onSubmit={handleFormSubmit} onKeyDown={handleFormKeyDown}>
         <div key={step} className="wizard-step-enter min-h-[420px]">
           {step === 0 ? (
             <section className="space-y-6">
               <header className="space-y-1">
-                <h2 className="text-xl font-semibold text-zinc-900">Dados do representante & Jurisdição</h2>
+                <h2 className="text-xl font-semibold text-zinc-900">
+                  {isEn ? "Representative & Jurisdiction" : "Dados do representante & Jurisdição"}
+                </h2>
                 <p className="text-sm text-zinc-500">
-                  Identificação do responsável legal perante investidores, Governos, Universidades e bancos africanos.
+                  {isEn
+                    ? "Legal sponsor identification for investors, Governments, Universities and African DFIs/banks."
+                    : "Identificação do responsável legal perante investidores, Governos, Universidades e bancos africanos."}
                 </p>
               </header>
               <div className="grid gap-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 md:grid-cols-2">
                 <SearchableSelect
-                  label="País do Projecto *"
+                  label={isEn ? "Project Country *" : "País do Projecto *"}
                   value={w.country || "AO"}
                   onChange={(value) => {
                     const upper = value.toUpperCase();
@@ -928,18 +943,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   error={form.formState.errors.country?.message}
                 />
                 <SearchableSelect
-                  label="Perfil Institucional do Promotor"
+                  label={isEn ? "Sponsor Institutional Profile" : "Perfil Institucional do Promotor"}
                   value={w.promoter_type || "private_corporate"}
                   onChange={(value) => form.setValue("promoter_type", value, { shouldValidate: true })}
                   options={(
                     metadata.promoter_types ?? [
-                      { value: "private_corporate", label: "Empresa Privada / Sociedade Comercial" },
-                      { value: "government_public", label: "Governo / Ministério / Município" },
-                      { value: "ppp_concession", label: "Parceria Público-Privada (PPP) / SPV" },
-                      { value: "university_academic", label: "Universidade / Ensino Superior" },
-                      { value: "ngo_dfi", label: "ONG / Cooperativa / Agência DFI" },
+                      { value: "private_corporate", label: "Empresa Privada / Sociedade Comercial", label_en: "Private Corporate / SME" },
+                      { value: "government_public", label: "Governo / Ministério / Município", label_en: "Government / Ministry / Municipality" },
+                      { value: "ppp_concession", label: "Parceria Público-Privada (PPP) / SPV", label_en: "Public-Private Partnership (PPP) / SPV" },
+                      { value: "university_academic", label: "Universidade / Ensino Superior", label_en: "University / Academic Research" },
+                      { value: "ngo_dfi", label: "ONG / Cooperativa / Agência DFI", label_en: "NGO / Cooperative / DFI Agency" },
                     ]
-                  ).map((p) => ({ value: p.value, label: p.label }))}
+                  ).map((p) => ({ value: p.value, label: (isEn ? p.label_en : undefined) || p.label }))}
                 />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
@@ -1252,9 +1267,17 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           {step === 2 ? (
             <section className="space-y-6">
               <header className="space-y-1">
-                <h2 className="text-xl font-semibold text-zinc-900">Dados da empresa</h2>
+                <h2 className="text-xl font-semibold text-zinc-900">
+                  {isEn ? "Company & Legal Profile" : "Dados da empresa"}
+                </h2>
                 <p className="text-sm text-zinc-500">
-                  Consulta AGT, localização administrativa (província/município) e contactos oficiais.
+                  {(w.country || "AO").toUpperCase() === "AO"
+                    ? (isEn
+                        ? "AGT tax lookup, administrative location (province/municipality), and official contacts."
+                        : "Consulta AGT, localização administrativa (província/município) e contactos oficiais.")
+                    : (isEn
+                        ? `Tax registration, headquarters location (${w.country || "SADC"}), and corporate contacts.`
+                        : `Registo fiscal, localização da sede (${w.country || "SADC"}) e contactos oficiais.`)}
                 </p>
               </header>
 
@@ -1262,8 +1285,12 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 <div className="grid gap-4 md:grid-cols-[1fr_auto]">
                   <div className="space-y-1">
                     <Input
-                      label="NIF da empresa"
-                      placeholder="Ex: 5000450030"
+                      label={
+                        (w.country || "AO").toUpperCase() === "AO"
+                          ? (isEn ? "Company NIF (Tax ID)" : "NIF da empresa")
+                          : (isEn ? `Company Tax ID / Reg. No. (${w.country || "SADC"})` : `Identificador Fiscal / NUIT (${w.country || "SADC"})`)
+                      }
+                      placeholder={(w.country || "AO").toUpperCase() === "AO" ? "Ex: 5000450030" : "Ex: 400123456 / Reg. No."}
                       value={w.company_tax_id || ""}
                       onChange={(e) => {
                         const raw = e.target.value;
@@ -1271,13 +1298,16 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                           shouldDirty: true,
                           shouldValidate: true,
                         });
-                        const val = raw.replace(/\s+/g, "");
-                        if (val.length === 10 && val !== lastSearchedNif.current) {
-                          lastSearchedNif.current = val;
-                          void handleLookupNif(val);
+                        if ((w.country || "AO").toUpperCase() === "AO") {
+                          const val = raw.replace(/\s+/g, "");
+                          if (val.length === 10 && val !== lastSearchedNif.current) {
+                            lastSearchedNif.current = val;
+                            void handleLookupNif(val);
+                          }
                         }
                       }}
                       onBlur={(e) => {
+                        if ((w.country || "AO").toUpperCase() !== "AO") return;
                         const val = (e.target.value ?? "").replace(/\s+/g, "");
                         if (val.length >= 8 && val !== lastSearchedNif.current) {
                           lastSearchedNif.current = val;
@@ -1285,7 +1315,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                         }
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") {
+                        if (e.key === "Enter" && (w.country || "AO").toUpperCase() === "AO") {
                           e.preventDefault();
                           const val = (form.getValues("company_tax_id") ?? "").replace(/\s+/g, "");
                           if (val) {
@@ -1296,24 +1326,32 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                       }}
                     />
                     <p className="text-xs text-zinc-500">
-                      A busca é automática ao digitar os 10 dígitos do NIF ou ao mudar de campo.
+                      {(w.country || "AO").toUpperCase() === "AO"
+                        ? (isEn
+                            ? "Auto-lookup triggers on 10-digit NIF entry or blur."
+                            : "A busca é automática ao digitar os 10 dígitos do NIF ou ao mudar de campo.")
+                        : (isEn
+                            ? "Enter company registration / Tax ID for reporting."
+                            : "Introduza o identificador fiscal ou matrícula comercial para os relatórios.")}
                     </p>
                   </div>
-                  <div className="flex items-start md:items-end">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      loading={lookingUpNif}
-                      onClick={() => {
-                        const val = form.getValues("company_tax_id")?.trim();
-                        lastSearchedNif.current = val || null;
-                        void handleLookupNif(val);
-                      }}
-                    >
-                      <Search className="h-4 w-4" />
-                      Buscar na AGT
-                    </Button>
-                  </div>
+                  {(w.country || "AO").toUpperCase() === "AO" ? (
+                    <div className="flex items-start md:items-end">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        loading={lookingUpNif}
+                        onClick={() => {
+                          const val = form.getValues("company_tax_id")?.trim();
+                          lastSearchedNif.current = val || null;
+                          void handleLookupNif(val);
+                        }}
+                      >
+                        <Search className="h-4 w-4" />
+                        {isEn ? "AGT Lookup" : "Buscar na AGT"}
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
@@ -1860,18 +1898,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
             {step > 0 ? (
               <Button type="button" variant="outline" onClick={goBack} className="w-full sm:w-auto">
                 <ArrowLeft className="h-4 w-4" />
-                Anterior
+                {isEn ? "Previous" : "Anterior"}
               </Button>
             ) : project ? (
               <Button type="button" variant="outline" onClick={() => router.back()} className="w-full sm:w-auto">
-                Cancelar
+                {isEn ? "Cancel" : "Cancelar"}
               </Button>
             ) : null}
           </div>
           <div className="flex w-full gap-3 sm:w-auto">
             {!isLastStep ? (
               <Button type="button" onClick={() => void goNext()} className="w-full sm:w-auto">
-                Seguinte
+                {isEn ? "Next" : "Seguinte"}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
@@ -1884,7 +1922,9 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   void submitProject();
                 }}
               >
-                {project ? "Guardar alterações" : "Criar projecto"}
+                {project
+                  ? (isEn ? "Save changes" : "Guardar alterações")
+                  : (isEn ? "Create project" : "Criar projecto")}
               </Button>
             )}
           </div>

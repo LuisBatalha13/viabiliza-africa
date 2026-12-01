@@ -103,6 +103,18 @@ class AnalysisContextBuilder:
             base_data["legal_depreciation_series"] = sched["annual_series_base"]
             if "depreciation_years" not in override_keys and sched["weighted_useful_life_years"] > 0:
                 base_data["depreciation_years"] = max(1, round(sched["weighted_useful_life_years"]))
+        else:
+            # Limpa série legal obsoleta se o modo legal foi desligado
+            base_data.pop("legal_depreciation_series", None)
+            was_legal = bool(
+                isinstance(saved, dict)
+                and (
+                    saved.get("use_legal_depreciation_table") is True
+                    or str(saved.get("use_legal_depreciation_table") or "").strip().lower() in ("true", "1", "yes", "sim")
+                )
+            )
+            if was_legal and "depreciation_years" not in override_keys:
+                base_data["depreciation_years"] = "5"
 
         return FinancialAssumptions.from_dict(base_data)
 

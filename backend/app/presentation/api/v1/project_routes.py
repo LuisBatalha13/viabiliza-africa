@@ -47,8 +47,13 @@ def _client_meta() -> dict:
 
 
 def _parse_pagination() -> tuple[int, int]:
-    limit = min(int(request.args.get("limit", 20)), 100)
-    offset = max(int(request.args.get("offset", 0)), 0)
+    from app.domain.exceptions.domain_exceptions import ValidationError
+
+    try:
+        limit = max(1, min(int(request.args.get("limit", 20)), 100))
+        offset = max(int(request.args.get("offset", 0)), 0)
+    except (ValueError, TypeError) as exc:
+        raise ValidationError("Parâmetros limit/offset inválidos") from exc
     return limit, offset
 
 

@@ -27,18 +27,25 @@ export interface LegalDepreciationClassRow {
 export interface LegalDepreciationSchedule {
   country: string;
   statute: string;
+  statute_pt?: string;
+  statute_en?: string;
   total_capex_base: number;
   total_annual_depreciation_base: number;
   effective_annual_rate_pct: number;
   weighted_useful_life_years: number;
+  annual_series_base?: number[];
   classes: LegalDepreciationClassRow[];
 }
 
 export interface CostCenterRow {
   code: string;
   label: string;
+  label_pt?: string;
+  label_en?: string;
   nature: string;
   nature_label: string;
+  nature_label_pt?: string;
+  nature_label_en?: string;
   items_count: number;
   capex_base: number;
   capex_share_pct: number;

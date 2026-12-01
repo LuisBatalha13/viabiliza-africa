@@ -6,7 +6,7 @@ import io
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.units import cm
-from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import PageBreak, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.academic_didactic import build_academic_pedagogical_pack
@@ -14,6 +14,7 @@ from app.infrastructure.pdf.international_report import (
     InternationalNumberedCanvas,
     InternationalReportPdf,
 )
+from app.infrastructure.pdf.pdf_base import Paragraph
 
 
 class AcademicReportPdf(InternationalReportPdf):
@@ -105,7 +106,7 @@ class AcademicReportPdf(InternationalReportPdf):
                 else "Edição do Estudante (Inclui Exercícios — Sem Folha de Soluções)"
             )
             meta_rows = [
-                ["Disciplinas Recomendadas", "Finanças Corporativas · Avaliação de Projectos · Contabilidade (PGC/IFRS) · Economia Aplicada"],
+                ["Disciplinas Recomendadas", "Finanças Corporativas · Avaliação de Projectos · Contabilidade (IFRS / Normativo Nacional) · Economia Aplicada"],
                 ["Objecto de Estudo Real", f"{p.name} — {p.company_name or p.name} ({capm['country_label']}) · Horizonte {h} Anos"],
                 ["Modo de Distribuição", mode_lbl],
                 ["Competências Trabalhadas", "I0, CAPM Soberano (Ke) & Fisher, DRE, FCFF, Factor (1+r)^-t, VAL, TIR, DSCR, Risco e VAB"],
@@ -360,7 +361,7 @@ class AcademicReportPdf(InternationalReportPdf):
                 "(SSoT) computation by ViabilizA+ Africa, ensuring exact reproducibility for university teaching and research."
             )
         else:
-            self._footnote("[1]–[7] Fontes Académicas Internacionais e Quadro Normativo Africano / Angolano.")
+            self._footnote("[1]–[7] Fontes Académicas Internacionais e Quadro Normativo Nacional / Africano.")
             self.elements.append(
                 self._banner_header(
                     "BIBLIOGRAFIA",

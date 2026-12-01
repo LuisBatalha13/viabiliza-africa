@@ -1,7 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import type { CashFlowProjection, MonteCarloResult, ScenarioAnalysisResult } from "@/lib/types/analysis";
+import type {
+  CashFlowProjection,
+  CostCenterAnalytics,
+  LegalDepreciationSchedule,
+  MonteCarloResult,
+  ScenarioAnalysisResult,
+} from "@/lib/types/analysis";
 import { cn } from "@/lib/utils/cn";
 import { formatNumber } from "@/lib/utils/format";
 
@@ -496,7 +502,14 @@ export function MonteCarloChart({ runs }: { runs: MonteCarloResult[] }) {
   );
 }
 
-export function ScenarioCompareChart({ data }: { data: ScenarioAnalysisResult }) {
+export function ScenarioCompareChart({
+  data,
+  locale = "pt",
+}: {
+  data: ScenarioAnalysisResult;
+  locale?: string;
+}) {
+  const isEn = locale === "en";
   const scenarios = data.scenarios ?? [];
   if (!scenarios.length) return null;
 
@@ -506,7 +519,7 @@ export function ScenarioCompareChart({ data }: { data: ScenarioAnalysisResult })
   return (
     <div className="rounded-xl border border-zinc-100 bg-white p-4 shadow-sm">
       <p className="mb-3 text-xs font-bold uppercase tracking-wide text-zinc-500">
-        Cenários Angola/SADC — VPL & DSCR comparáveis
+        {isEn ? "SADC Macro Scenarios — Comparative NPV & DSCR" : "Cenários Macroeconómicos SADC — VPL & DSCR comparáveis"}
       </p>
       <div className="space-y-3">
         {scenarios.map((row, i) => {
@@ -522,12 +535,12 @@ export function ScenarioCompareChart({ data }: { data: ScenarioAnalysisResult })
                   {row.label}
                   {extra.revenue_growth_rate ? (
                     <span className="ml-1.5 text-[11px] font-normal text-zinc-500">
-                      (Cresc. {extra.revenue_growth_rate}% · Infl. {extra.inflation_rate ?? "—"}%)
+                      ({isEn ? "Growth" : "Cresc."} {extra.revenue_growth_rate}% · {isEn ? "Infl." : "Infl."} {extra.inflation_rate ?? "—"}%)
                     </span>
                   ) : null}
                 </span>
                 <span className="text-zinc-500">
-                  VPL {formatNumber(row.npv)} · TIR {row.irr != null ? `${formatNumber(row.irr)}%` : "—"}
+                  {isEn ? "NPV" : "VPL"} {formatNumber(row.npv)} · {isEn ? "IRR" : "TIR"} {row.irr != null ? `${formatNumber(row.irr)}%` : "—"}
                   {extra.dscr_min != null ? ` · DSCR ${formatNumber(extra.dscr_min, "x")}` : ""}
                 </span>
               </div>
@@ -564,5 +577,106 @@ export function CashFlowSparkline({ values, color = "#14b8a6" }: { values: numbe
     <svg width={w} height={h} className="overflow-visible">
       <polyline fill="none" stroke={color} strokeWidth="2" points={pts} className="va-chart-line-in" />
     </svg>
+  );
+}
+
+export function LegalDepreciationChart({
+  schedule,
+  currency,
+  locale = "pt",
+}: {
+  schedule: LegalDepreciationSchedule;
+  currency: string;
+  locale?: string;
+}) {
+  const isEn = locale === "en";
+  const classes = (schedule.classes ?? []).filter((c) => c.gross_value_base > 0);
+  if (!classes.length) return null;
+  const maxGross = Math.max(...classes.map((c) => c.gross_value_base), 1);
+
+  return (
+    <div className="mb-3 rounded-lg border border-emerald-100 bg-white p-3">
+      <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
+        <span>{isEn ? "Asset Class Capex vs Annual Depreciation" : "Imobilizado Bruto vs Quota Anual por Classe"}</span>
+        <span className="font-mono text-[10px] text-zinc-500">
+          {isEn ? "Weighted Life:" : "Vida Média:"} {schedule.weighted_useful_life_years.toFixed(1)} {isEn ? "yrs" : "anos"}
+        </span>
+      </div>
+      <div className="space-y-2">
+        {classes.map((c) => {
+          const lbl = isEn ? (c.label_en || c.label) : (c.label_pt || c.label);
+          const grossW = Math.max(4, Math.min(100, (c.gross_value_base / maxGross) * 100));
+          const depW = Math.max(c.annual_depreciation_base > 0 ? 3 : 0, Math.min(100, (c.annual_depreciation_base / maxGross) * 100));
+          return (
+            <div key={c.code} className="text-[11px]">
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-zinc-700">{lbl}</span>
+                <span className="shrink-0 tabular-nums text-zinc-600">
+                  {formatCompactMoney(c.gross_value_base, currency)} · {c.rate_pct.toFixed(1)}% ({formatCompactMoney(c.annual_depreciation_base, currency)}/{isEn ? "yr" : "ano"})
+                </span>
+              </div>
+              <div className="relative h-2 overflow-hidden rounded-full bg-zinc-100">
+                <div className="h-full rounded-full bg-emerald-200" style={{ width: `${grossW}%` }} />
+                {depW > 0 ? (
+                  <div className="absolute left-0 top-0 h-full rounded-full bg-emerald-700" style={{ width: `${depW}%` }} />
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function CostCenterBreakdownChart({
+  analytics,
+  currency,
+  locale = "pt",
+}: {
+  analytics: CostCenterAnalytics;
+  currency: string;
+  locale?: string;
+}) {
+  const isEn = locale === "en";
+  const centers = analytics.centers ?? [];
+  if (!centers.length) return null;
+  const maxVal = Math.max(...centers.map((c) => Math.max(c.capex_base, c.opex_base)), 1);
+
+  return (
+    <div className="mb-3 rounded-lg border border-slate-200 bg-white p-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-800">
+        <span>{isEn ? "CAPEX vs Annual OPEX by Cost Center" : "Distribuição CAPEX vs OPEX Anual por Centro de Custos"}</span>
+        <div className="flex items-center gap-3 text-[10px] font-medium normal-case text-zinc-500">
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-teal-600" /> CAPEX</span>
+          <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> OPEX</span>
+        </div>
+      </div>
+      <div className="space-y-2">
+        {centers.map((cc) => {
+          const lbl = isEn ? (cc.label_en || cc.label) : (cc.label_pt || cc.label);
+          const cW = cc.capex_base > 0 ? Math.max(3, Math.min(100, (cc.capex_base / maxVal) * 100)) : 0;
+          const oW = cc.opex_base > 0 ? Math.max(3, Math.min(100, (cc.opex_base / maxVal) * 100)) : 0;
+          return (
+            <div key={cc.code} className="text-[11px]">
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <span className="truncate font-medium text-zinc-700">{lbl}</span>
+                <span className="shrink-0 tabular-nums text-zinc-600">
+                  CAPEX {formatCompactMoney(cc.capex_base, currency)} · OPEX {formatCompactMoney(cc.opex_base, currency)}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-1">
+                <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                  <div className="h-full rounded-full bg-teal-600" style={{ width: `${cW}%` }} />
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-zinc-100">
+                  <div className="h-full rounded-full bg-amber-500" style={{ width: `${oW}%` }} />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 }

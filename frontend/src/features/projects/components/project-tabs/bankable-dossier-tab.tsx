@@ -1061,7 +1061,7 @@ export function BankableDossierTab({ project }: { project: Project }) {
                 <p className="text-xs font-bold text-teal-800">
                   {isEn ? ch.title_en : ch.title_pt}
                 </p>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-600">{ch.desc_pt}</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-600">{isEn ? (ch.desc_en || ch.desc_pt) : ch.desc_pt}</p>
               </div>
             ))}
           </div>

@@ -11,7 +11,6 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import (
     Image,
     PageBreak,
-    Paragraph,
     SimpleDocTemplate,
     Spacer,
     Table,
@@ -20,11 +19,13 @@ from reportlab.platypus import (
 
 from app.application.dto.report_data import ReportDataBundle
 from app.infrastructure.pdf.report_themes import (
+    Paragraph,
     ReportTheme,
     build_currency_table_banner,
     build_section_accent_heading,
     draw_page_chrome,
     draw_themed_cover_background,
+    escape_xml_amps,
     get_report_theme,
 )
 
@@ -43,7 +44,7 @@ class _ThemedNumberedCanvas(canvas.Canvas):
         self.sector: str | None = None
         self.promoter_type: str | None = None
         self.report_kind: str | None = None
-        self.normative_label: str = "PGC ANGOLA · IFC"
+        self.normative_label: str = "PGC ANGOLA · IFC" if str(getattr(self, "country", "AO") or "AO").upper() in ("AO", "ANGOLA") else "IFRS · SADC"
         self.left_doc_label: str = "VIABILIZA+ ÁFRICA · RELATO OFICIAL"
         self.footnotes_by_page: dict[int, list[str]] = {}
 
@@ -117,7 +118,8 @@ class PdfReportBuilder:
         self.styles = getSampleStyleSheet()
         self._setup_styles()
         self.elements: list = []
-        self._cover_normative = "PGC Angola · IFC"
+        _ctry = str(getattr(data.project, "country", "AO") or "AO").strip().upper()
+        self._cover_normative = "PGC Angola · IFC" if _ctry in ("AO", "ANGOLA") else f"IFRS · SADC ({_ctry})"
 
     def _setup_styles(self) -> None:
         self.styles.add(
