@@ -116,6 +116,14 @@ def get_metadata():
                 "app.domain.catalog.sadc_sector_intelligence",
                 fromlist=["build_sadc_metadata_payload"],
             ).build_sadc_metadata_payload(),
+            "legal_asset_classes": __import__(
+                "app.domain.catalog.depreciation_schedule",
+                fromlist=["list_legal_asset_classes"],
+            ).list_legal_asset_classes(),
+            "cost_centers": __import__(
+                "app.domain.catalog.cost_centers",
+                fromlist=["list_cost_centers"],
+            ).list_cost_centers(),
         }
     ), 200
 

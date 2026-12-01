@@ -107,6 +107,8 @@ def create_cost_item(project_id: UUID):
         unit_price=Decimal(str(data["unit_price"])),
         supplier_nif=data.get("supplier_nif"),
         supplier_name=data.get("supplier_name"),
+        asset_class=data.get("asset_class"),
+        cost_center=data.get("cost_center"),
         ip_address=_ip_address(),
     )
     return jsonify(to_dict(result)), 201
@@ -151,6 +153,8 @@ def update_cost_item(project_id: UUID, item_id: UUID):
         quantity=Decimal(str(data["quantity"])) if data.get("quantity") is not None else None,
         unit=data.get("unit"),
         unit_price=Decimal(str(data["unit_price"])) if data.get("unit_price") is not None else None,
+        asset_class=data.get("asset_class"),
+        cost_center=data.get("cost_center"),
         ip_address=_ip_address(),
     )
     return jsonify(to_dict(result)), 200

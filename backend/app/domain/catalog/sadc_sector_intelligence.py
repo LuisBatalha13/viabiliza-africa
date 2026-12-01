@@ -409,17 +409,27 @@ def classify_country_sector(country: str | None, sector: str | None) -> dict[str
             s_note = ""
 
         parts: list[str] = []
+        parts_en: list[str] = []
         if TAG_PROMOTED in tags:
             parts.append(
                 f"[{TAG_PROMOTED}] Prioridade {c_entry['agency_name']}: {p_note or 'elegível a incentivos/ZEE.'}"
+            )
+            parts_en.append(
+                f"[STATE_PROMOTED] {c_entry['agency_name']} Priority: eligible for SEZ, customs and fiscal incentives ({', '.join(p_niches) or sec})."
             )
         if TAG_STRUCTURAL_NEED in tags:
             parts.append(
                 f"[{TAG_STRUCTURAL_NEED}] Procura estrutural: {s_note or 'substituição de importações / infraestruturas.'}"
             )
+            parts_en.append(
+                f"[STRUCTURAL_NEED] Structural market deficit: import substitution & core infrastructure demand ({', '.join(s_niches) or sec})."
+            )
         if not parts:
             parts.append(
                 f"Enquadramento geral junto da {c_entry['agency_name']} ({c_entry['country_name_pt']}): elegível a regime padrão de investimento privado ou PPP sectorial."
+            )
+            parts_en.append(
+                f"General private-investment / PPP regime via {c_entry['agency_name']} ({c_entry['country_name_pt']})."
             )
 
         return {
@@ -439,6 +449,7 @@ def classify_country_sector(country: str | None, sector: str | None) -> dict[str
             "incentive_guidance_pt": p_note,
             "structural_guidance_pt": s_note,
             "advisory_summary_pt": " ".join(parts),
+            "advisory_summary_en": " ".join(parts_en),
         }
 
     agency_name, agency_url, def_ccy = PAN_AFRICAN_AGENCIES.get(
@@ -476,6 +487,7 @@ def classify_country_sector(country: str | None, sector: str | None) -> dict[str
         "incentive_guidance_pt": f"Incentivos ZEE / AfCFTA enquadrados pela {agency_name}." if TAG_PROMOTED in tags else "",
         "structural_guidance_pt": "Substituição de importações e reforço da capacidade produtiva/infraestrutural continental." if TAG_STRUCTURAL_NEED in tags else "",
         "advisory_summary_pt": f"Mercado Africano (AfCFTA) apoiado por {agency_name} — alinhado a prioridades de industrialização e segurança infraestrutural.",
+        "advisory_summary_en": f"African Market (AfCFTA) backed by {agency_name} — aligned with industrialization and infrastructure development priorities.",
     }
 
 

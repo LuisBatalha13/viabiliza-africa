@@ -89,6 +89,26 @@ class CalculateIndicatorsUseCase:
                 + "; ".join(reconciliation.errors[:3])
             )
 
+        from app.domain.catalog.cost_centers import compute_cost_center_analytics
+        from app.domain.catalog.depreciation_schedule import compute_legal_depreciation_schedule
+
+        country_code = ctx.project.country.value if hasattr(ctx.project.country, "value") else str(ctx.project.country or "AO")
+        legal_dep_sched = compute_legal_depreciation_schedule(
+            cost_items,
+            horizon_years=horizon,
+            construction_years=int(getattr(assumptions, "construction_years", 0) or 0),
+            salvage_value_pct=float(assumptions.salvage_value_pct),
+            fallback_capex=float(investment),
+            fallback_depreciation_years=int(assumptions.depreciation_years),
+            country=country_code,
+        )
+        cc_analytics = compute_cost_center_analytics(
+            cost_items,
+            annual_revenue_y1=float(assumptions.annual_revenue_year1),
+            fallback_capex=float(investment),
+            fallback_opex=float(assumptions.opex_annual or 0.0),
+        )
+
         assumptions_dict = assumptions.to_dict()
         self._assumptions_repo.upsert(project_id, assumptions_dict, actor_id)
 
@@ -111,6 +131,8 @@ class CalculateIndicatorsUseCase:
             "by_category": result.indicators_by_category,
             "summary": summary_with_rec,
             "reconciliation": reconciliation.to_dict(),
+            "legal_depreciation_schedule": legal_dep_sched,
+            "cost_center_analytics": cc_analytics,
         }
 
         hash_input = json.dumps(

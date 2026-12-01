@@ -1,0 +1,268 @@
+"""Testes da Tabela Legal de Reintegrações & Amortizações (DP 207/15 + SADC) e Centros de Custos Analíticos."""
+
+from __future__ import annotations
+
+import io
+from datetime import datetime, timezone
+from decimal import Decimal
+from types import SimpleNamespace
+import unittest
+from uuid import uuid4
+
+import openpyxl
+from docx import Document
+from pypdf import PdfReader
+
+from app.application.services.analysis_context_builder import AnalysisContextBuilder
+from app.application.use_cases.analysis.export_indicators import ExportIndicatorsUseCase
+from app.domain.catalog.cost_centers import compute_cost_center_analytics, list_cost_centers
+from app.domain.catalog.depreciation_schedule import (
+    LEGAL_ASSET_CLASSES,
+    compute_legal_depreciation_schedule,
+    list_legal_asset_classes,
+)
+from app.domain.enums.cost_item_type import CostItemType
+from app.domain.enums.report_type import ReportType
+from app.infrastructure.docx.report_docx_generator import ReportDocxGenerator
+from app.infrastructure.excel.indicators_exporter import IndicatorsExcelExporter
+from app.infrastructure.financial.reconciliation_engine import FinancialReconciliationEngine
+from app.infrastructure.financial.viability_calculator import ViabilityCalculator
+from app.infrastructure.pdf.report_generator import ReportPdfGenerator
+from app.presentation.schemas.ingestion_schemas import CreateCostItemSchema, UpdateCostItemSchema
+from tests.test_phase2_excel_pdf_ssot import _build_bundle
+
+
+class TestLegalDepreciationAndCostCenters(unittest.TestCase):
+    def test_dp207_15_catalog_classes_and_sadc_regimes(self):
+        self.assertEqual(len(LEGAL_ASSET_CLASSES), 11)
+        by_code = {c["code"]: c for c in list_legal_asset_classes("pt")}
+        self.assertEqual(by_code["land"]["rate_pct"], 0.0)
+        self.assertFalse(by_code["land"]["depreciable"])
+        self.assertEqual(by_code["buildings_industrial"]["rate_pct"], 4.0)
+        self.assertEqual(by_code["buildings_industrial"]["useful_life_years"], 25)
+        self.assertEqual(by_code["machinery_industrial"]["rate_pct"], 12.5)
+        self.assertEqual(by_code["vehicles_light"]["rate_pct"], 25.0)
+        self.assertEqual(by_code["it_software"]["useful_life_years"], 3)
+
+        self.assertEqual(len(list_cost_centers("en")), 6)
+
+    def test_ingestion_schemas_accept_asset_class_and_cost_center(self):
+        created = CreateCostItemSchema().load({
+            "item_type": "capex",
+            "category": "Terrenos",
+            "description": "Terreno Industrial ZEE",
+            "quantity": "1",
+            "unit_price": "15000000",
+            "asset_class": "land",
+            "cost_center": "CC-06",
+        })
+        self.assertEqual(created["asset_class"], "land")
+        self.assertEqual(created["cost_center"], "CC-06")
+
+        updated = UpdateCostItemSchema().load({
+            "asset_class": "machinery_industrial",
+            "cost_center": "CC-01",
+        })
+        self.assertEqual(updated["asset_class"], "machinery_industrial")
+        self.assertEqual(updated["cost_center"], "CC-01")
+
+    def test_legal_depreciation_ssot_reconciles_20_controls_across_mixed_assets(self):
+        items = [
+            SimpleNamespace(
+                item_type=CostItemType.CAPEX,
+                category="Terrenos",
+                description="Terreno Industrial",
+                total_amount=Decimal("10000000"),
+                metadata={"asset_class": "land", "cost_center": "CC-06"},
+            ),
+            SimpleNamespace(
+                item_type=CostItemType.CAPEX,
+                category="Maquinaria",
+                description="Linha de Produção",
+                total_amount=Decimal("20000000"),
+                metadata={"asset_class": "machinery_industrial", "cost_center": "CC-01"},
+            ),
+            SimpleNamespace(
+                item_type=CostItemType.CAPEX,
+                category="Tecnologia",
+                description="Sistema ERP & POS",
+                total_amount=Decimal("6000000"),
+                metadata={"asset_class": "it_software", "cost_center": "CC-04"},
+            ),
+            SimpleNamespace(
+                item_type=CostItemType.OPEX,
+                category="Insumos",
+                description="Matéria-Prima Directa",
+                total_amount=Decimal("8000000"),
+                metadata={"cost_center": "CC-01"},
+            ),
+            SimpleNamespace(
+                item_type=CostItemType.OPEX,
+                category="Administração",
+                description="Contabilidade & Gestão",
+                total_amount=Decimal("2000000"),
+                metadata={"cost_center": "CC-04"},
+            ),
+        ]
+        project = SimpleNamespace(
+            sector="manufacturing",
+            country="AO",
+            project_horizon_years=6,
+            discount_rate=Decimal("12"),
+            investment_amount=Decimal("36000000"),
+        )
+        builder = AnalysisContextBuilder()
+        assump = builder.build_assumptions(
+            project,
+            items,
+            overrides={"annual_revenue_year1": "25000000", "use_legal_depreciation_table": True},
+        )
+        self.assertTrue(assump.use_legal_depreciation_table)
+        self.assertIsNotNone(assump.legal_depreciation_series)
+
+        calc = ViabilityCalculator()
+        cf = calc.build_cash_flows(assump, 6, 36000000.0)
+        res = calc.calculate_indicators(assump, cf, 36000000.0, 6)
+
+        # Year 1 has IT (3y) + Machinery (8y); Year 4 drops IT depreciation -> strictly lower than Year 1!
+        self.assertGreater(cf.depreciation[1], cf.depreciation[4])
+        rec = FinancialReconciliationEngine().validate(
+            assumptions=assump,
+            cash_flows=cf,
+            summary=res.summary,
+            validated_capex_items_sum=36000000.0,
+            horizon_years=6,
+        )
+        self.assertTrue(rec.is_reconciled, f"Reconciliation errors: {rec.errors}")
+
+        cc = compute_cost_center_analytics(items, annual_revenue_y1=25000000.0, language="pt")
+        self.assertEqual(cc["direct_share_pct"], 80.0)
+        self.assertEqual(cc["overhead_share_pct"], 20.0)
+        self.assertEqual(cc["contribution_margin_base"], 17000000.0)
+
+    def test_pdf_docx_and_excel_surface_legal_depreciation_and_cost_centers_and_zero_amp_leaks(self):
+        vhash = "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff"
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+        bundle, assump, cf, res = _build_bundle(currency="USD", verification_hash=vhash)
+        bundle.report_language = "en"
+        bundle.project.country = "ZA"
+        bundle.project.company_province = "Gauteng"
+        bundle.cost_items = [
+            {
+                "type": "capex",
+                "category": "Terrenos",
+                "description": "Industrial Plot Gauteng",
+                "quantity": 1,
+                "unit": "un",
+                "unit_price": 8000000.0,
+                "total": 8000000.0,
+                "supplier": "LandDev ZA",
+                "asset_class": "land",
+                "cost_center": "CC-06",
+            },
+            {
+                "type": "capex",
+                "category": "Maquinaria",
+                "description": "CNC Manufacturing Line",
+                "quantity": 1,
+                "unit": "un",
+                "unit_price": 25201088.0,
+                "total": 25201088.0,
+                "supplier": "Siemens Industrial",
+                "asset_class": "machinery_industrial",
+                "cost_center": "CC-01",
+            },
+            {
+                "type": "opex",
+                "category": "Insumos",
+                "description": "Raw Steel Inputs",
+                "quantity": 12,
+                "unit": "mo",
+                "unit_price": 350000.0,
+                "total": 4200000.0,
+                "supplier": "ArcelorMittal",
+                "cost_center": "CC-01",
+            },
+            {
+                "type": "opex",
+                "category": "Administração",
+                "description": "HQ Audit & Governance",
+                "quantity": 12,
+                "unit": "mo",
+                "unit_price": 142772.0,
+                "total": 1713264.0,
+                "supplier": "AuditCo",
+                "cost_center": "CC-04",
+            },
+        ]
+
+        pdf_bytes = ReportPdfGenerator().generate(ReportType.INTERNATIONAL, bundle, verification_url=verify_url, qr_image_b64=None)
+        pdf_txt = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+        self.assertIn("4.4. Statutory Depreciation", pdf_txt)
+        self.assertIn("4.5. Analytical Accounting", pdf_txt)
+        self.assertIn("SARS Section 11(e)", pdf_txt)
+        self.assertIn("CC-01", pdf_txt)
+        self.assertNotIn("P&L;", pdf_txt)
+        self.assertNotIn("D&A;", pdf_txt)
+        self.assertNotIn("L&E;", pdf_txt)
+
+        docx_bytes = ReportDocxGenerator().generate(ReportType.INTERNATIONAL, bundle, verification_url=verify_url, qr_image_b64=None)
+        doc = Document(io.BytesIO(docx_bytes))
+        doc_txt = "\n".join(p.text for p in doc.paragraphs)
+        for tbl in doc.tables:
+            for r in tbl.rows:
+                doc_txt += "\n" + " ".join(c.text for c in r.cells)
+        self.assertIn("Statutory Depreciation & Amortization Schedule", doc_txt)
+        self.assertIn("Analytical Accounting by Cost Center", doc_txt)
+        self.assertIn("Year-1 Analytical Contribution Margin", doc_txt)
+
+        pid = bundle.project.id
+        actor_id = uuid4()
+        rec = FinancialReconciliationEngine().validate(assumptions=assump, cash_flows=cf, summary=res.summary, horizon_years=7)
+        saved_analysis = SimpleNamespace(
+            id=uuid4(),
+            project_id=pid,
+            assumptions=assump.to_dict(),
+            cash_flows=cf.to_dict(),
+            indicators={
+                "items": [{"key": i.key, "label": i.label, "value": i.value, "unit": i.unit, "category": i.category} for i in res.indicators],
+                "by_category": res.indicators_by_category,
+                "summary": res.summary,
+                "reconciliation": rec.to_dict(),
+            },
+            calculation_hash=vhash,
+            indicators_count=len(res.indicators),
+            created_at=datetime(2026, 12, 1, tzinfo=timezone.utc),
+        )
+        fake_proj = SimpleNamespace(
+            id=pid,
+            name="ZA Mfg",
+            company_name="ZA Mfg Ltd",
+            sector=SimpleNamespace(value="manufacturing"),
+            country=SimpleNamespace(value="ZA"),
+            currency=SimpleNamespace(value="USD"),
+            project_horizon_years=7,
+            investment_amount=Decimal("33201088"),
+        )
+        uc = ExportIndicatorsUseCase(
+            SimpleNamespace(resolve=lambda _a, _p: SimpleNamespace(project=fake_proj, actor=SimpleNamespace(id=actor_id))),
+            SimpleNamespace(can_execute_analysis=lambda _a, _p: True),
+            SimpleNamespace(find_by_project=lambda _pid, limit=1: [saved_analysis]),
+            IndicatorsExcelExporter(),
+            SimpleNamespace(find_by_project=lambda _pid: [
+                SimpleNamespace(item_type=CostItemType.CAPEX, category="Maquinaria", description="CNC Line", quantity=Decimal("1"), unit="un", unit_price=Decimal("25201088"), total_amount=Decimal("25201088"), supplier_name="Siemens", metadata={"asset_class": "machinery_industrial", "cost_center": "CC-01"}),
+                SimpleNamespace(item_type=CostItemType.OPEX, category="Insumos", description="Steel", quantity=Decimal("12"), unit="mo", unit_price=Decimal("492772"), total_amount=Decimal("5913264"), supplier_name="Mittal", metadata={"cost_center": "CC-01"}),
+            ]),
+            SimpleNamespace(find_by_project=lambda _pid, limit=1: []),
+        )
+        xlsx_bytes, _ = uc.execute(actor_id=actor_id, project_id=pid, language="en")
+        wb = openpyxl.load_workbook(io.BytesIO(xlsx_bytes), data_only=False)
+        self.assertEqual(len(wb.sheetnames), 12)
+        capex_sheet_txt = " ".join(str(wb["CAPEX"].cell(r, c).value or "") for r in range(1, wb["CAPEX"].max_row + 1) for c in range(1, 10))
+        opex_sheet_txt = " ".join(str(wb["OPEX"].cell(r, c).value or "") for r in range(1, wb["OPEX"].max_row + 1) for c in range(1, 10))
+        self.assertIn("STATUTORY DEPRECIATION SCHEDULE", capex_sheet_txt)
+        self.assertIn("ANALYTICAL ACCOUNTING", opex_sheet_txt)
+
+
+if __name__ == "__main__":
+    unittest.main()

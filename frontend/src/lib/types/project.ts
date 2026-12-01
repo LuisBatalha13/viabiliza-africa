@@ -260,6 +260,7 @@ export interface DeliverableFormatOption {
   badge_pt: string;
   badge_en: string;
   audience_pt: string;
+  audience_en?: string;
 }
 
 export interface AngolaSadcScenarioSpec {
@@ -300,6 +301,25 @@ export interface ProjectMetadata {
   standard_horizons?: number[];
 
   discount_rate_range?: number[];
+
+  legal_asset_classes?: Array<{
+    code: string;
+    label_pt: string;
+    label_en: string;
+    rate_pct: number;
+    useful_life_years: number;
+    depreciable: boolean;
+    pgc_account: string;
+    legal_note: string;
+  }>;
+
+  cost_centers?: Array<{
+    code: string;
+    label_pt: string;
+    label_en: string;
+    nature: string;
+    nature_label: string;
+  }>;
 
   sadc_intelligence?: {
     agencies: Record<

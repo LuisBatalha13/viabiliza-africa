@@ -757,17 +757,20 @@ export function BankableDossierTab({ project }: { project: Project }) {
           </div>
           {capexSum === 0 && effectiveCapex > 0 ? (
             <p className="mt-2 text-xs text-teal-700">
-              Derivado automaticamente da Ingestão / Fluxo de Caixa: Terreno{" "}
-              {formatNumber(diag.financial.capex_breakdown.land_aoa, project.currency, intlLocale)} ·
-              Infraestrutura {formatNumber(diag.financial.capex_breakdown.infrastructure_aoa, project.currency, intlLocale)} ·
-              Equipamentos {formatNumber(diag.financial.capex_breakdown.equipment_aoa, project.currency, intlLocale)} ·
-              Capital Circulante {formatNumber(diag.financial.capex_breakdown.working_capital_aoa, project.currency, intlLocale)}
+              {locale === "en" ? "Auto-derived from Ingestion / Cash Flow: Land" : "Derivado automaticamente da Ingestão / Fluxo de Caixa: Terreno"}{" "}
+              {formatNumber(diag.financial.capex_breakdown.land_aoa, project.currency, intlLocale)} ·{" "}
+              {locale === "en" ? "Infrastructure" : "Infraestrutura"}{" "}
+              {formatNumber(diag.financial.capex_breakdown.infrastructure_aoa, project.currency, intlLocale)} ·{" "}
+              {locale === "en" ? "Equipment" : "Equipamentos"}{" "}
+              {formatNumber(diag.financial.capex_breakdown.equipment_aoa, project.currency, intlLocale)} ·{" "}
+              {locale === "en" ? "Working Capital" : "Capital Circulante"}{" "}
+              {formatNumber(diag.financial.capex_breakdown.working_capital_aoa, project.currency, intlLocale)}
             </p>
           ) : null}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-4">
             <Input
-              label="Preço Unitário (Break-Even)"
+              label={locale === "en" ? "Unit Price (Break-Even)" : "Preço Unitário (Break-Even)"}
               type="number"
               disabled={!canEdit}
               value={String(draft.financial_structure.unit_price_aoa)}

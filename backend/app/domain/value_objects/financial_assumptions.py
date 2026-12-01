@@ -36,6 +36,9 @@ class FinancialAssumptions:
     vgf_grant_pct: Decimal = Decimal("0")             # % CAPEX financiada por subvenção pública VGF
     availability_payment_annual: Decimal = Decimal("0")
     economic_benefit_multiplier: Decimal = Decimal("1.35")
+    # Tabela Legal de Reintegrações & Amortizações (DP 207/15 + SADC)
+    use_legal_depreciation_table: bool = False
+    legal_depreciation_series: list[float] | None = None
 
     def to_dict(self) -> dict:
         data = {
@@ -66,7 +69,10 @@ class FinancialAssumptions:
             "vgf_grant_pct": str(self.vgf_grant_pct),
             "availability_payment_annual": str(self.availability_payment_annual),
             "economic_benefit_multiplier": str(self.economic_benefit_multiplier),
+            "use_legal_depreciation_table": self.use_legal_depreciation_table,
         }
+        if isinstance(self.legal_depreciation_series, list) and self.legal_depreciation_series:
+            data["legal_depreciation_series"] = list(self.legal_depreciation_series)
         if isinstance(self.operational_drivers, dict) and self.operational_drivers:
             data["operational_drivers"] = dict(self.operational_drivers)
         if self.sector:
@@ -87,6 +93,14 @@ class FinancialAssumptions:
             raw = data.get(key)
             return float(raw) if raw not in (None, "") else default
 
+        def opt_bool(key: str, default: bool = False) -> bool:
+            raw = data.get(key)
+            if raw is None or raw == "":
+                return default
+            if isinstance(raw, bool):
+                return raw
+            return str(raw).strip().lower() in ("true", "1", "yes", "sim")
+
         eq = data.get("equity_amount")
         capex = data.get("capex_total")
         opex = data.get("opex_annual")
@@ -94,6 +108,12 @@ class FinancialAssumptions:
         raw_drivers = data.get("operational_drivers")
         op_drivers = dict(raw_drivers) if isinstance(raw_drivers, dict) and raw_drivers else None
         raw_sector = data.get("sector")
+        raw_dep_series = data.get("legal_depreciation_series")
+        dep_series = (
+            [float(x) for x in raw_dep_series]
+            if isinstance(raw_dep_series, list) and raw_dep_series
+            else None
+        )
         return cls(
             annual_revenue_year1=dec("annual_revenue_year1"),
             revenue_growth_rate=dec("revenue_growth_rate", "8"),
@@ -120,10 +140,12 @@ class FinancialAssumptions:
             sector=str(raw_sector) if raw_sector else None,
             construction_years=max(0, min(5, opt_int("construction_years", 0))),
             sustaining_capex_pct=dec("sustaining_capex_pct", "0"),
-            is_public_ppp=bool(data.get("is_public_ppp", False)),
+            is_public_ppp=opt_bool("is_public_ppp", False),
             vgf_grant_pct=dec("vgf_grant_pct", "0"),
             availability_payment_annual=dec("availability_payment_annual", "0"),
             economic_benefit_multiplier=dec("economic_benefit_multiplier", "1.35"),
+            use_legal_depreciation_table=opt_bool("use_legal_depreciation_table", False),
+            legal_depreciation_series=dep_series,
         )
 
 

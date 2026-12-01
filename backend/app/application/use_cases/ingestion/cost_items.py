@@ -47,6 +47,8 @@ class CreateCostItemUseCase:
         unit_price: Decimal,
         supplier_nif: str | None = None,
         supplier_name: str | None = None,
+        asset_class: str | None = None,
+        cost_center: str | None = None,
         ip_address: str | None = None,
     ):
         ctx = self._ctx.resolve(actor_id, project_id)
@@ -91,6 +93,11 @@ class CreateCostItemUseCase:
                     raise ValidationError(
                         f"Falha ao consultar NIF do fornecedor na AGT: {exc}"
                     ) from exc
+
+        if asset_class and asset_class.strip():
+            metadata["asset_class"] = asset_class.strip()
+        if cost_center and cost_center.strip():
+            metadata["cost_center"] = cost_center.strip()
 
         item_type_enum = CostItemType(item_type)
         data_hash = self._hash_builder.build_hash(
@@ -330,6 +337,8 @@ class UpdateCostItemUseCase:
         quantity: Decimal | None = None,
         unit: str | None = None,
         unit_price: Decimal | None = None,
+        asset_class: str | None = None,
+        cost_center: str | None = None,
         ip_address: str | None = None,
     ):
         ctx = self._ctx.resolve(actor_id, project_id)
@@ -364,6 +373,16 @@ class UpdateCostItemUseCase:
 
         metadata = dict(item.metadata or {})
         metadata["last_manual_edit"] = True
+        if asset_class is not None:
+            if asset_class.strip():
+                metadata["asset_class"] = asset_class.strip()
+            else:
+                metadata.pop("asset_class", None)
+        if cost_center is not None:
+            if cost_center.strip():
+                metadata["cost_center"] = cost_center.strip()
+            else:
+                metadata.pop("cost_center", None)
 
         updated = self._items.update(
             item_id,

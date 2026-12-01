@@ -151,7 +151,10 @@ class ViabilityCalculator(IFinancialCalculator):
                 op_yr = year - constr_yrs
                 revenue = round(base_revenue * ((1 + rev_g) ** (op_yr - 1)) + avail_pay, 2)
                 opex = round(base_opex * ((1 + opex_g) ** (op_yr - 1)), 2)
-                if op_yr < dep_years:
+                legal_series = getattr(assumptions, "legal_depreciation_series", None)
+                if getattr(assumptions, "use_legal_depreciation_table", False) and isinstance(legal_series, list) and year < len(legal_series):
+                    depreciation = round(min(max(0.0, float(legal_series[year])), max(0.0, gross_fixed_t - cum_dep)), 2)
+                elif op_yr < dep_years:
                     depreciation = round(min(annual_dep, max(0.0, depreciable_base - cum_dep)), 2)
                 elif op_yr == dep_years:
                     depreciation = round(max(0.0, depreciable_base - cum_dep), 2)

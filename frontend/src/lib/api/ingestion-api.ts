@@ -36,6 +36,8 @@ export const ingestionApi = {
       unit_price: string;
       supplier_nif?: string;
       supplier_name?: string;
+      asset_class?: string | null;
+      cost_center?: string | null;
     },
   ) {
     return apiRequest<CostItem>(`/projects/${projectId}/cost-items`, "POST", payload);
@@ -66,6 +68,8 @@ export const ingestionApi = {
       quantity?: string;
       unit?: string;
       unit_price?: string;
+      asset_class?: string | null;
+      cost_center?: string | null;
     },
   ) {
     return apiRequest<CostItem>(

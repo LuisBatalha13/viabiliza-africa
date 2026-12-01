@@ -29,16 +29,31 @@ class ReportType(str, Enum):
     def is_institutional_model(self) -> bool:
         return self.value in self.institutional_values()
 
-    def label(self) -> str:
+    def label(self, language: str = "pt") -> str:
+        is_en = (language or "pt").strip().lower() == "en"
+        if is_en:
+            return {
+                ReportType.INTERNATIONAL: "Viabiliza+Africa Report (VUIFF v1.0)",
+                ReportType.ACADEMIC: "Academic & University Report (Didactic)",
+                ReportType.WORLD_BANK: "World Bank Module (PPP & Infrastructure)",
+                ReportType.IFC: "IFC Module (Project Finance, PE & PS1–PS8)",
+                ReportType.AFDB: "AfDB Module (African Development — High 5s)",
+                ReportType.ADB: "ADB Module (Economic Analysis CBA & Shadow Pricing)",
+                ReportType.UNIDO: "UNIDO Module (COMFAR III & IPPA Industrial)",
+                ReportType.MIT: "MIT Module (Academic Modelling & Real Options)",
+                ReportType.BFA: "BFA Report (BNA Notice 10/2020)",
+                ReportType.BDA: "BDA Official EVTEF Form",
+                ReportType.FADA: "FADA Official Agricultural Report",
+            }[self]
         return {
             ReportType.INTERNATIONAL: "Relatório Viabiliza+Africa (VUIFF v1.0)",
             ReportType.ACADEMIC: "Relatório Académico & Universitário (Didáctico)",
-            ReportType.WORLD_BANK: "Banco Mundial (World Bank — PPP & Infraestruturas)",
-            ReportType.IFC: "IFC (Project Finance, Private Equity & PS1–PS8)",
-            ReportType.AFDB: "AfDB / BAD (Desenvolvimento África — High 5s)",
-            ReportType.ADB: "ADB (Análise Económica CBA & Shadow Pricing)",
-            ReportType.UNIDO: "UNIDO (COMFAR Projetos Industriais & PME)",
-            ReportType.MIT: "MIT (Modelagem Académica & Opções Reais)",
+            ReportType.WORLD_BANK: "Módulo Banco Mundial (World Bank — PPP & Infraestruturas)",
+            ReportType.IFC: "Módulo IFC (Project Finance, Private Equity & PS1–PS8)",
+            ReportType.AFDB: "Módulo AfDB / BAD (Desenvolvimento África — High 5s)",
+            ReportType.ADB: "Módulo ADB (Análise Económica CBA & Shadow Pricing)",
+            ReportType.UNIDO: "Módulo UNIDO (COMFAR III & IPPA Industrial / PME)",
+            ReportType.MIT: "Módulo MIT (Modelagem Académica & Opções Reais)",
             ReportType.BFA: "Relatório BFA (Aviso BNA 10/2020)",
             ReportType.BDA: "Formulário BDA",
             ReportType.FADA: "Relatório Oficial FADA (Desenvolvimento Agrário)",

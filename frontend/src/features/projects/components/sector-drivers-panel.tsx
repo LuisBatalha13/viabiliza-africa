@@ -197,6 +197,9 @@ export function SectorDriversPanel({
   const [economicMult, setEconomicMult] = useState(() =>
     String(initialAssumptions?.economic_benefit_multiplier ?? 1.35),
   );
+  const [useLegalDepreciationTable, setUseLegalDepreciationTable] = useState<boolean>(() =>
+    Boolean(initialAssumptions?.use_legal_depreciation_table ?? false),
+  );
   const [sectorKpis, setSectorKpis] = useState<SectorKpiItem[]>([]);
 
   useEffect(() => {
@@ -301,6 +304,7 @@ export function SectorDriversPanel({
       vgf_grant_pct: Math.max(0, Math.min(100, parseIntOr(vgfGrantPct, 0))),
       availability_payment_annual: Math.max(0, parseIntOr(availabilityPayAnnual, 0)),
       economic_benefit_multiplier: Math.max(1, Math.min(5, parseIntOr(economicMult, 1.35))),
+      use_legal_depreciation_table: useLegalDepreciationTable,
       operational_drivers,
     });
   }
@@ -459,6 +463,17 @@ export function SectorDriversPanel({
                 onChange={(e) => setTreasuryMonths(e.target.value)}
               />
             </div>
+            <label className="mt-2.5 flex items-center gap-2 text-xs font-medium text-teal-900 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={useLegalDepreciationTable}
+                onChange={(e) => setUseLegalDepreciationTable(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-teal-500 text-teal-700"
+              />
+              {isEn
+                ? "Apply Statutory Depreciation & Amortization Table (DP 207/15 Angola / SADC Rates by Asset Class)"
+                : "Aplicar Tabela Legal de Reintegrações & Amortizações (Decreto Presidencial n.º 207/15 / SADC por Classe de Activo)"}
+            </label>
           </div>
 
           <div className="border-t border-zinc-200/70 pt-2.5">

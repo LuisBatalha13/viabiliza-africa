@@ -555,8 +555,8 @@ class IndicatorsExcelExporter:
                 "Projected Cash Flow (FCFF, FCFE, CFADS and DSCR)",
             )),
             ("5", self._t("Balanço", "Balance"), self._t(
-                "Balanço Patrimonial Previsional PGC",
-                "Projected PGC Balance Sheet",
+                "Balanço Patrimonial Previsional (IFRS / PGC)",
+                "Projected Balance Sheet (IFRS / Local GAAP)",
             )),
             ("6", "KPIs", self._t(
                 "Indicadores de Desempenho (Financeiros, Operacionais, ESG)",
@@ -727,6 +727,66 @@ class IndicatorsExcelExporter:
         self._capex_total = round(float(self.capex_initial or total), 2)
         self._amort_annual = round(float(amort_total), 2)
 
+        # Tabela Legal de Reintegrações & Amortizações por Classe de Activo (DP 207/15 + SADC)
+        from app.domain.catalog.depreciation_schedule import compute_legal_depreciation_schedule
+
+        dep_sched = compute_legal_depreciation_schedule(
+            self.cost_items,
+            horizon_years=self.horizon,
+            construction_years=int(self._num(self.assumptions.get("construction_years"))),
+            salvage_value_pct=self._opt_num(self.assumptions.get("salvage_value_pct")) or 10.0,
+            fallback_capex=self._capex_total,
+            fallback_depreciation_years=dep_years,
+            country=self.country,
+            language=self.lang,
+        )
+        if dep_sched.get("classes"):
+            row += 2
+            ws.cell(
+                row=row,
+                column=1,
+                value=self._t(
+                    f"TABELA LEGAL DE REINTEGRAÇÕES E AMORTIZAÇÕES ({dep_sched['statute']})",
+                    f"STATUTORY DEPRECIATION SCHEDULE ({dep_sched['statute']})",
+                ),
+            ).font = Font(name="Calibri", size=11, bold=True, color=self.NAVY)
+            row += 1
+            self._write_headers(
+                ws,
+                row,
+                [
+                    self._t("Conta / Classe Legal", "Account / Asset Class"),
+                    self._t("Itens", "Items"),
+                    self._t("Taxa Legal (%)", "Legal Rate (%)"),
+                    self._t("Vida Útil (Anos)", "Useful Life (Yrs)"),
+                    self._t("Valor Bruto CAPEX", "Gross CAPEX"),
+                    self._t("Valor Residual", "Residual Value"),
+                    self._t("Base Depreciável", "Depreciable Basis"),
+                    self._t("Quota Anual Legal", "Annual Legal Dep."),
+                    self._t("Enquadramento Legal", "Statutory Note"),
+                ],
+            )
+            row += 1
+            for cls_row in dep_sched["classes"]:
+                vals = [
+                    f"{cls_row['pgc_account']} · {cls_row['label']}",
+                    cls_row["items_count"],
+                    f"{cls_row['rate_pct']:.2f}%",
+                    cls_row["useful_life_years"] if cls_row["depreciable"] else 0,
+                    cls_row["gross_value_base"],
+                    cls_row["residual_value_base"],
+                    cls_row["depreciable_base_aoa"],
+                    cls_row["annual_depreciation_base"],
+                    cls_row["legal_note"],
+                ]
+                for c, v in enumerate(vals, 1):
+                    cell = ws.cell(row=row, column=c, value=v)
+                    if c in (5, 6, 7, 8):
+                        cell.number_format = self._money_fmt()
+                        cell.alignment = self._styles["right"]
+                self._style_body_row(ws, row, 9)
+                row += 1
+
     # ── 3. OPEX ─────────────────────────────────────────────────────────
 
     def _sheet_opex(self, ws) -> None:
@@ -860,6 +920,63 @@ class IndicatorsExcelExporter:
             cell.number_format = self._money_fmt()
         self._style_body_row(ws, row, cols, total=True)
         self._opex_by_year = totals
+
+        # Contabilidade Analítica por Centros de Custos
+        from app.domain.catalog.cost_centers import compute_cost_center_analytics
+
+        rev_y1 = self._num(self.assumptions.get("annual_revenue_year1"))
+        cc_data = compute_cost_center_analytics(
+            self.cost_items,
+            annual_revenue_y1=rev_y1,
+            fallback_capex=float(self.capex_initial or 0.0),
+            fallback_opex=totals[0] if totals else base,
+            language=self.lang,
+        )
+        if cc_data.get("centers"):
+            row += 2
+            ws.cell(
+                row=row,
+                column=1,
+                value=self._t(
+                    "CONTABILIDADE ANALÍTICA — CENTROS DE CUSTOS & MARGEM DE CONTRIBUIÇÃO",
+                    "ANALYTICAL ACCOUNTING — COST CENTERS & CONTRIBUTION MARGIN",
+                ),
+            ).font = Font(name="Calibri", size=11, bold=True, color=self.NAVY)
+            row += 1
+            self._write_headers(
+                ws,
+                row,
+                [
+                    self._t("Centro de Custos", "Cost Center"),
+                    self._t("Natureza Analítica", "Analytical Nature"),
+                    self._t("Nº Itens", "Items"),
+                    "CAPEX",
+                    "CAPEX (%)",
+                    self._t("OPEX Ano 1", "Year-1 OPEX"),
+                    "OPEX (%)",
+                ],
+            )
+            row += 1
+            for cc in cc_data["centers"]:
+                vals = [
+                    cc["label"],
+                    cc["nature_label"],
+                    cc["items_count"],
+                    cc["capex_base"],
+                    cc["capex_share_pct"] / 100.0,
+                    cc["opex_base"],
+                    cc["opex_share_pct"] / 100.0,
+                ]
+                for c, v in enumerate(vals, 1):
+                    cell = ws.cell(row=row, column=c, value=v)
+                    if c in (4, 6):
+                        cell.number_format = self._money_fmt()
+                        cell.alignment = self._styles["right"]
+                    elif c in (5, 7):
+                        cell.number_format = "0.0%"
+                        cell.alignment = self._styles["right"]
+                self._style_body_row(ws, row, 7)
+                row += 1
 
     # ── 4. DRE ──────────────────────────────────────────────────────────
 
@@ -1064,7 +1181,7 @@ class IndicatorsExcelExporter:
             (self._t("FCFF (Fluxo Livre do Projecto)", "FCFF (Unlevered Project FCF)"), self._financial_meaning("fcf"), True, fcf_ssot, "money"),
             (self._t("FCFF Acumulado", "Cumulative FCFF"), self._t("Evolução acumulada desde -I₀", "Cumulative cash balance from -I₀"), False, cum_fcf, "money"),
             (self._t("FCFE (Fluxo do Accionista)", "FCFE (Free Cash Flow to Equity)"), self._t("Fluxo após imposto, ΔNFM e serviço da dívida", "Cash flow after tax, ΔNFM and debt service"), True, fcfe_ssot, "money"),
-            (self._t("Saldo de Caixa de Fecho (Tesouraria)", "Closing Cash Balance (Treasury)"), self._t("Reconcilia com Caixa líquido do Balanço PGC", "Reconciles with Balance Sheet net cash"), True, closing_cash, "money"),
+            (self._t("Saldo de Caixa de Fecho (Tesouraria)", "Closing Cash Balance (Treasury)"), self._t("Reconcilia com Caixa líquido do Balanço", "Reconciles with Balance Sheet net cash"), True, closing_cash, "money"),
         ]
 
         for label, meaning, is_section, series, fmt_kind in sections:
@@ -1100,7 +1217,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, max(cols, 6))
         row = self._sheet_title(
             ws,
-            self._t("BALANÇO PATRIMONIAL PREVISIONAL (PGC)", "PROJECTED BALANCE SHEET (PGC)"),
+            self._t("BALANÇO PATRIMONIAL PREVISIONAL (IFRS / PGC)", "PROJECTED BALANCE SHEET (IFRS / LOCAL GAAP)"),
             cols=cols,
         )
         row = self._intro(
@@ -1123,8 +1240,8 @@ class IndicatorsExcelExporter:
                 row=row,
                 column=1,
                 value=self._t(
-                    "Sem Balanço PGC na análise armazenada — recalcule os indicadores.",
-                    "No PGC Balance Sheet in stored analysis — recalculate indicators.",
+                    "Sem Balanço na análise armazenada — recalcule os indicadores.",
+                    "No Balance Sheet in stored analysis — recalculate indicators.",
                 ),
             )
             self._style_body_row(ws, row, cols)
@@ -1765,8 +1882,8 @@ class IndicatorsExcelExporter:
             ws,
             row,
             self._t(
-                "Verifica automaticamente a coerência matemática e contabilística entre CAPEX, NFM, Financiamento, DRE, Fluxos de Caixa e Balanço PGC.",
-                "Automatically verifies mathematical and accounting consistency across CAPEX, WC, Financing, P&L, Cash Flow and PGC Balance Sheet.",
+                "Verifica automaticamente a coerência matemática e contabilística entre CAPEX, NFM, Financiamento, DRE, Fluxos de Caixa e Balanço.",
+                "Automatically verifies mathematical and accounting consistency across CAPEX, WC, Financing, P&L, Cash Flow and Balance Sheet.",
             ),
             cols=6,
         )

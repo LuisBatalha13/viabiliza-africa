@@ -82,6 +82,28 @@ class AnalysisContextBuilder:
         if project.discount_rate is not None and "discount_rate" not in base_data:
             base_data["discount_rate"] = str(project.discount_rate)
 
+        raw_legal = base_data.get("use_legal_depreciation_table")
+        use_legal = raw_legal if isinstance(raw_legal, bool) else str(raw_legal or "").strip().lower() in ("true", "1", "yes", "sim")
+        if use_legal:
+            from app.domain.catalog.depreciation_schedule import compute_legal_depreciation_schedule
+
+            salv_pct = float(_as_decimal(base_data.get("salvage_value_pct"), "10"))
+            constr_y = int(base_data.get("construction_years") or 0)
+            dep_y = int(base_data.get("depreciation_years") or 5)
+            country_val = project.country.value if hasattr(project.country, "value") else str(project.country or "AO")
+            sched = compute_legal_depreciation_schedule(
+                cost_items,
+                horizon_years=project.project_horizon_years,
+                construction_years=constr_y,
+                salvage_value_pct=salv_pct,
+                fallback_capex=float(capex_total or getattr(project, "investment_amount", 0) or 0),
+                fallback_depreciation_years=dep_y,
+                country=country_val,
+            )
+            base_data["legal_depreciation_series"] = sched["annual_series_base"]
+            if "depreciation_years" not in override_keys and sched["weighted_useful_life_years"] > 0:
+                base_data["depreciation_years"] = max(1, round(sched["weighted_useful_life_years"]))
+
         return FinancialAssumptions.from_dict(base_data)
 
     def resolve_investment_decimal(

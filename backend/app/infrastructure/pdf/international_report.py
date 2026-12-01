@@ -101,6 +101,8 @@ class InternationalNumberedCanvas(canvas.Canvas):
         self.sector = "other"
         self.promoter_type = "private_corporate"
         self.report_kind = "international"
+        self.lang = "pt"
+        self.normative_label = "IFC · IFRS · VUIFF v1.0"
         self.theme: ReportTheme = get_report_theme("classic")
         self.footnotes_by_page: dict[int, list[str]] = {}
 
@@ -122,6 +124,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
         super().save()
 
     def draw_page_decorations(self, page_count: int):
+        en = (getattr(self, "lang", "pt") or "pt").lower().startswith("en")
         if self._pageNumber == 1 and not getattr(self, "teaser_mode", False):
             draw_themed_cover_background(
                 self,
@@ -129,28 +132,36 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 company_tax_id=self.company_tax_id,
                 year_label=str(datetime.now().year),
                 currency=self.currency,
-                normative_label="IFC · PGC · BNA 10/2020",
+                normative_label=getattr(self, "normative_label", "IFC · IFRS · VUIFF v1.0"),
                 sector=getattr(self, "sector", None),
                 promoter_type=getattr(self, "promoter_type", None),
                 report_kind=getattr(self, "report_kind", None),
             )
             return
 
-        doc_lbl = (
-            "RESUMO EXECUTIVO (2 PÁGINAS) · MODELO IFC / BNA"
-            if getattr(self, "teaser_mode", False)
-            else "ESTUDO DE VIABILIDADE · MODELO GERAL (IFC / PGC)"
-        )
+        if getattr(self, "teaser_mode", False):
+            doc_lbl = (
+                "EXECUTIVE SUMMARY (2 PAGES) · VUIFF / IFC"
+                if en
+                else "RESUMO EXECUTIVO (2 PÁGINAS) · VUIFF / IFC"
+            )
+        else:
+            doc_lbl = (
+                "FEASIBILITY STUDY · VIABILIZA+AFRICA VUIFF v1.0"
+                if en
+                else "ESTUDO DE VIABILIDADE · VIABILIZA+AFRICA VUIFF v1.0"
+            )
         draw_page_chrome(
             self,
             self.theme,
             page_number=self._pageNumber,
             page_count=page_count,
-            header_title=self.project_name or "Estudo de Viabilidade",
+            header_title=self.project_name or ("Feasibility Study" if en else "Estudo de Viabilidade"),
             company_name=self.company_name or "",
-            footer_brand=f"VIABILIZA+ ÁFRICA · {self.theme.key.upper()}",
+            footer_brand=f"VIABILIZA+ {'AFRICA' if en else 'ÁFRICA'} · {self.theme.key.upper()}",
             left_doc_label=doc_lbl,
             page_footnotes=None if getattr(self, "teaser_mode", False) else self.footnotes_by_page.get(self._pageNumber),
+            language="en" if en else "pt",
         )
 
 
@@ -269,8 +280,12 @@ class InternationalReportPdf(PdfReportBuilder):
             return Spacer(1, 0.1 * cm)
         img_w = width - 0.35 * cm
         img = Image(str(path), width=img_w, height=img_h)
+        src_lbl = self._t(
+            "Fonte: Acervo Fotográfico Editorial ViabilizA+ África (300 DPI)",
+            "Source: ViabilizA+ Africa Editorial Photo Archive (300 DPI)",
+        )
         cap_p = Paragraph(
-            f"<b>{title}</b><br/><font size='6.8' color='{self.theme.text_muted_hex}'>{caption} · <i>Fonte: Acervo Fotográfico Editorial ViabilizA+ África (300 DPI)</i></font>",
+            f"<b>{title}</b><br/><font size='6.8' color='{self.theme.text_muted_hex}'>{caption} · <i>{src_lbl}</i></font>",
             self.styles["ExecCell"],
         )
         t_plate = Table([[img], [cap_p]], colWidths=[width])
@@ -293,24 +308,36 @@ class InternationalReportPdf(PdfReportBuilder):
         return KeepTogether(t_plate)
 
     @property
+    def _country_profile(self) -> dict[str, str]:
+        from app.domain.catalog.vuiff_framework import get_country_institutional_profile
+
+        return get_country_institutional_profile(getattr(self.data.project, "country", None))
+
+    @property
+    def _country_name(self) -> str:
+        cp = self._country_profile
+        return cp["name_en"] if self.lang == "en" else cp["name"]
+
+    @property
     def _rep_name(self) -> str:
         p = self.data.project
         return (
             getattr(p, "rep_full_name", None)
             or getattr(p, "owner_name", None)
-            or "Representante Legal"
+            or self._t("Representante Legal", "Legal Representative")
         )
 
     @property
     def _rep_role(self) -> str:
         p = self.data.project
-        return getattr(p, "rep_role", None) or "Sócio-Gerente / Director Geral"
+        return getattr(p, "rep_role", None) or self._t("Sócio-Gerente / Director Geral", "Managing Director / General Manager")
 
     @property
     def _sector_pt(self) -> str:
         raw = (self.data.project.sector or "other").lower()
         try:
-            return ProjectSector(raw).label_pt
+            sec = ProjectSector(raw)
+            return sec.label_en if self.lang == "en" else sec.label_pt
         except ValueError:
             return raw.replace("_", " ").capitalize()
 
@@ -353,6 +380,7 @@ class InternationalReportPdf(PdfReportBuilder):
             cash_flows=self.data.cash_flows,
             indicators_summary=self.data.indicators_summary,
             currency=self.currency,
+            language=self.lang,
         )
 
     @property
@@ -367,6 +395,7 @@ class InternationalReportPdf(PdfReportBuilder):
             cost_items=self.data.cost_items,
             bankable_diagnostics=self._bankable_diag,
             exchange_rate=float(self.data.exchange_rate or 1.0),
+            language=self.lang,
         )
 
     @property
@@ -378,6 +407,7 @@ class InternationalReportPdf(PdfReportBuilder):
             indicators_summary=self.data.indicators_summary,
             assumptions=self.data.assumptions,
             exchange_rate=float(self.data.exchange_rate or 1.0),
+            language=self.lang,
         )
 
     @property
@@ -396,6 +426,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 equity_valuation=self._equity_valuation,
                 monte_carlo=self.data.monte_carlo,
                 ine_import_context=self.data.ine_import_context,
+                language=self.lang,
             )
         return self._vuiff_cache
 
@@ -416,6 +447,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 economic_impact=self._economic_impact,
                 equity_valuation=self._equity_valuation,
                 cost_items=self.data.cost_items,
+                language=self.lang,
             )
         return self._inst_dossier_cache
 
@@ -468,42 +500,72 @@ class InternationalReportPdf(PdfReportBuilder):
         total_ebitda = sum(float(x) for x in ebitda_series[1:]) if len(ebitda_series) > 1 else self._safe_num(s.get("ebitda_margin"), 0.0)
         horizon = self._horizon
         dscr_ok = (dscr_min is None) or (float(dscr_min) >= 1.20)
+        cp = self._country_profile
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
 
         if vpl > 0 and dscr_ok:
             return (
-                "PROJECTO VIÁVEL",
-                "PARECER TÉCNICO CONCLUSIVO: PROJECTO ECONOMICAMENTE VIÁVEL — RECOMENDA-SE APROVAÇÃO",
-                (
-                    f"Com base na modelação económico-financeira desenvolvida sob as directrizes internacionais do IFC, PGC Angolano e Aviso BNA 10/2020, "
-                    f"o projecto apresenta VPL positivo ({self._safe_money(vpl)}), TIR de {float(tir):.2f}% superior ao custo de capital"
-                    + (f" e DSCR mínimo de {float(dscr_min):.2f}x (>= 1,20x exigido)." if dscr_min is not None else ".")
-                    + " Demonstra solidez operacional para honrar o serviço da dívida e remunerar os capitais próprios. <b>Recomenda-se a aprovação do financiamento.</b>"
-                ) if tir is not None else (
-                    f"Com VPL positivo ({self._safe_money(vpl)}) ao longo de {horizon} anos, o projecto cria valor líquido. <b>Recomenda-se a aprovação.</b>"
+                self._t("PROJECTO VIÁVEL", "VIABLE PROJECT"),
+                self._t(
+                    "PARECER TÉCNICO CONCLUSIVO: PROJECTO ECONOMICAMENTE VIÁVEL — RECOMENDA-SE APROVAÇÃO",
+                    "CONCLUSIVE TECHNICAL OPINION: ECONOMICALLY VIABLE PROJECT — APPROVAL RECOMMENDED",
+                ),
+                self._t(
+                    (
+                        f"Com base na modelação económico-financeira desenvolvida sob as directrizes internacionais do IFC, {acc_std} e {cp['central_bank']}, "
+                        f"o projecto apresenta VPL positivo ({self._safe_money(vpl)}), TIR de {float(tir):.2f}% superior ao custo de capital"
+                        + (f" e DSCR mínimo de {float(dscr_min):.2f}x (>= 1,20x exigido)." if dscr_min is not None else ".")
+                        + " Demonstra solidez operacional para honrar o serviço da dívida e remunerar os capitais próprios. <b>Recomenda-se a aprovação do financiamento.</b>"
+                    ) if tir is not None else (
+                        f"Com VPL positivo ({self._safe_money(vpl)}) ao longo de {horizon} anos, o projecto cria valor líquido. <b>Recomenda-se a aprovação.</b>"
+                    ),
+                    (
+                        f"Based on financial-economic modelling prepared under IFC guidelines, {acc_std} and {cp['central_bank']} standards, "
+                        f"the project delivers positive NPV ({self._safe_money(vpl)}), IRR of {float(tir):.2f}% above WACC"
+                        + (f", and minimum DSCR of {float(dscr_min):.2f}x (>= 1.20x required)." if dscr_min is not None else ".")
+                        + " It demonstrates operational resilience to service senior debt and reward equity. <b>Financing approval is recommended.</b>"
+                    ) if tir is not None else (
+                        f"With positive NPV ({self._safe_money(vpl)}) over {horizon} years, the project creates net economic value. <b>Approval is recommended.</b>"
+                    ),
                 ),
                 self.EMERALD_BG,
                 self.EMERALD,
             )
         if total_ebitda <= 0:
             return (
-                "INVIÁVEL OPERACIONAL",
-                "PARECER TÉCNICO CONCLUSIVO: PROJECTO INVIÁVEL OPERACIONALMENTE — RECEITAS INSUFICIENTES PARA COBRIR OPEX",
-                (
+                self._t("INVIÁVEL OPERACIONAL", "OPERATIONALLY UNVIABLE"),
+                self._t(
+                    "PARECER TÉCNICO CONCLUSIVO: PROJECTO INVIÁVEL OPERACIONALMENTE — RECEITAS INSUFICIENTES PARA COBRIR OPEX",
+                    "CONCLUSIVE TECHNICAL OPINION: OPERATIONALLY UNVIABLE — REVENUE INSUFFICIENT TO COVER OPEX",
+                ),
+                self._t(
                     f"A modelação demonstra que o EBITDA acumulado ao longo do horizonte de {horizon} anos é negativo ou nulo "
                     f"(VPL de {self._safe_money(vpl)}), evidenciando que a estrutura de receitas projectada não cobre integralmente os custos operacionais (OPEX). "
-                    f"<b>Não se recomenda a concessão de crédito na configuração actual.</b> Exige revisão imediata de escala, preços unitários ou estrutura de custos."
+                    f"<b>Não se recomenda a concessão de crédito na configuração actual.</b> Exige revisão imediata de escala, preços unitários ou estrutura de custos.",
+                    f"Financial modelling shows cumulative EBITDA over the {horizon}-year horizon is negative or zero "
+                    f"(NPV {self._safe_money(vpl)}), indicating projected revenue does not cover operating costs (OPEX). "
+                    f"<b>Credit approval is not recommended under the current setup.</b> Scale, pricing, or cost structure must be revised.",
                 ),
                 self.ROSE_BG,
                 self.ROSE,
             )
-        reason_dscr = f" e DSCR mínimo de {float(dscr_min):.2f}x abaixo do limiar bancário de 1,20x" if (dscr_min is not None and float(dscr_min) < 1.20) else ""
+        reason_dscr = self._t(
+            f" e DSCR mínimo de {float(dscr_min):.2f}x abaixo do limiar bancário de 1,20x",
+            f" and minimum DSCR of {float(dscr_min):.2f}x below the 1.20x banking covenant",
+        ) if (dscr_min is not None and float(dscr_min) < 1.20) else ""
         return (
-            "REQUER REESTRUTURAÇÃO",
-            "PARECER TÉCNICO CONCLUSIVO: PROJECTO INVIÁVEL NAS CONDIÇÕES ACTUAIS — REQUER REESTRUTURAÇÃO",
-            (
+            self._t("REQUER REESTRUTURAÇÃO", "REQUIRES RESTRUCTURING"),
+            self._t(
+                "PARECER TÉCNICO CONCLUSIVO: PROJECTO INVIÁVEL NAS CONDIÇÕES ACTUAIS — REQUER REESTRUTURAÇÃO",
+                "CONCLUSIVE TECHNICAL OPINION: NOT BANKABLE AS STRUCTURED — RESTRUCTURING REQUIRED",
+            ),
+            self._t(
                 f"Embora o projecto gere margem operacional bruta positiva (EBITDA acumulado positivo), os excedentes não amortizam integralmente o investimento "
                 f"global de {self._safe_money(self._i0_val)} no horizonte de {horizon} anos, resultando num VPL negativo de {self._safe_money(vpl)}{reason_dscr}. "
-                f"<b>Recomenda-se reestruturação de prazos, período de carência, redução de CAPEX ou reforço de capitais próprios antes da submissão bancária.</b>"
+                f"<b>Recomenda-se reestruturação de prazos, período de carência, redução de CAPEX ou reforço de capitais próprios antes da submissão bancária.</b>",
+                f"Although the project generates positive gross operating margin (cumulative EBITDA > 0), cash surpluses do not fully amortize the "
+                f"{self._safe_money(self._i0_val)} initial investment over {horizon} years, resulting in negative NPV of {self._safe_money(vpl)}{reason_dscr}. "
+                f"<b>Tenor extension, grace period adjustment, CAPEX optimization, or additional equity is recommended prior to submission.</b>",
             ),
             self.GOLD_BG,
             self.GOLD,
@@ -860,35 +922,57 @@ class InternationalReportPdf(PdfReportBuilder):
         i0_amt = self._i0_val
         vpl_val = self._safe_num(s.get("vpl"), 0.0)
         tir_raw = s.get("tir")
-        tir_str = f"{float(tir_raw):.2f}%" if tir_raw is not None else "Inviável (< 0%)"
+        tir_str = f"{float(tir_raw):.2f}%" if tir_raw is not None else self._t("Inviável (< 0%)", "Unviable (< 0%)")
         payback_val = s.get("payback_discounted_years") if s.get("payback_discounted_years") is not None else s.get("payback_years")
-        payback_str = f"{float(payback_val):.1f} Anos" if payback_val is not None else f"> {horizon} Anos"
+        yr_unit = self._t("Anos", "Years")
+        payback_str = f"{float(payback_val):.1f} {yr_unit}" if payback_val is not None else f"> {horizon} {yr_unit}"
         verdict_badge, _, _, _, _ = self._compute_verdict()
 
+        nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
         inv_label = (
-            f"<b>{self._safe_money(i0_amt)}</b> <font size='7' color='{t.text_muted_hex}'>(CAPEX {self._safe_money(capex_amt)} + NFM<sub>0</sub> {self._safe_money(nfm0_amt)})</font>"
+            f"<b>{self._safe_money(i0_amt)}</b> <font size='7' color='{t.text_muted_hex}'>(CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)})</font>"
             if nfm0_amt > 0
             else f"<b>{self._safe_money(i0_amt)}</b>"
         )
 
-        prov = p.company_province or "Luanda"
-        months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
-        date_cover_str = f"<b>{prov}</b>, aos <b>{now.day:02d}</b> de <b>{months[now.month - 1]}</b> de <b>{now.year}</b>"
+        prov = p.company_province or self._t("Sede", "HQ")
+        months_pt = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+        months_en = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        date_cover_str = (
+            f"<b>{prov}</b>, <b>{months_en[now.month - 1]} {now.day:02d}, {now.year}</b>"
+            if self.lang == "en"
+            else f"<b>{prov}</b>, aos <b>{now.day:02d}</b> de <b>{months_pt[now.month - 1]}</b> de <b>{now.year}</b>"
+        )
         vuiff_idx = self._vuiff.get("vuiff_index") or {}
         inst_d = self._inst_dossier
         inst_spec = inst_d.get("spec") if inst_d else None
         vuiff_score = float(inst_d.get("institutional_score") if inst_d else vuiff_idx.get("overall_score", 0.0))
-        vuiff_rating = str(inst_d.get("rating") if inst_d else vuiff_idx.get("rating", "Viável"))
+        vuiff_rating = str(inst_d.get("rating") if inst_d else vuiff_idx.get("rating", self._t("Viável", "Viable")))
         vuiff_decision = str(inst_d.get("decision") if inst_d else vuiff_idx.get("decision", verdict_badge))
-        cover_top_eye = inst_spec["cover_badge_pt"] if inst_spec else "RELATÓRIO VIABILIZA+AFRICA · VUIFF v1.0"
+        cover_top_eye = (
+            (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang == "en" else inst_spec["cover_badge_pt"]
+        ) if inst_spec else self._t("RELATÓRIO VIABILIZA+AFRICA · VUIFF v1.0", "VIABILIZA+AFRICA REPORT · VUIFF v1.0")
         cover_pill = f"{inst_spec['short_name'].upper()} {vuiff_score:.0f}/100" if inst_spec else f"VUIFF {vuiff_score:.0f}/100"
         promoter_lbl = p.company_name or p.owner_name or p.name
-        investors_lbl = f"Promotores ({promoter_lbl}) · {inst_spec['best_use_pt'] if inst_spec else 'Bancos / DFIs / Fundos (IFC, AfDB, BDA)'}"
-        vuiff_motto = (
-            f"Foco {inst_spec['short_name']}: {inst_spec['focus_pt']} · Risco: {inst_spec['risk_level']} · ESG: {inst_spec['esg_level']} · Stakeholder: {inst_spec['stakeholder_level']}"
-            if inst_spec
-            else "Um único modelo para decidir investimentos públicos, privados, PPPs, startups, infraestruturas, fundos de investimento e projetos de desenvolvimento."
-        )
+        best_use = (inst_spec.get("best_use_en") or inst_spec["best_use_pt"]) if (inst_spec and self.lang == "en") else (inst_spec["best_use_pt"] if inst_spec else self._t("Bancos / DFIs / Fundos (IFC, AfDB, BDA)", "Banks / DFIs / Funds (IFC, AfDB)"))
+        investors_lbl = f"{self._t('Promotores', 'Sponsors')} ({promoter_lbl}) · {best_use}"
+        if inst_spec:
+            sp_focus = (inst_spec.get("focus_en") or inst_spec["focus_pt"]) if self.lang == "en" else inst_spec["focus_pt"]
+            sp_risk = (inst_spec.get("risk_level_en") or inst_spec["risk_level"]) if self.lang == "en" else inst_spec["risk_level"]
+            sp_esg = (inst_spec.get("esg_level_en") or inst_spec["esg_level"]) if self.lang == "en" else inst_spec["esg_level"]
+            sp_stk = (inst_spec.get("stakeholder_level_en") or inst_spec["stakeholder_level"]) if self.lang == "en" else inst_spec["stakeholder_level"]
+            vuiff_motto = self._t(
+                f"Foco {inst_spec['short_name']}: {sp_focus} · Risco: {sp_risk} · ESG: {sp_esg} · Stakeholder: {sp_stk}",
+                f"{inst_spec['short_name']} Focus: {sp_focus} · Risk: {sp_risk} · ESG: {sp_esg} · Stakeholder: {sp_stk}",
+            )
+        else:
+            vuiff_motto = self._t(
+                "Um único modelo para decidir investimentos públicos, privados, PPPs, startups, infraestruturas, fundos de investimento e projetos de desenvolvimento.",
+                "A single framework to appraise public, private, PPP, startup, infrastructure, fund, and development investments.",
+            )
+        deliv_badge = self._deliverable_meta.get("badge_en") if self.lang == "en" else self._deliverable_meta["badge_pt"]
+        deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
+        c_name = self._country_name
 
         if t.cover_layout == "split_right":
             # Layout Assimétrico Clássico / Corporativo (inspirado directamente no PDF Contabiliza)
@@ -916,7 +1000,7 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(_wrap_left(top_split))
             self.elements.append(Spacer(1, 0.9 * cm))
 
-            self.elements.append(_wrap_left(Paragraph(f"<b>{self._deliverable_meta['badge_pt']} · VUIFF v1.0 (IFC / BM / AfDB / UNIDO / ADB)</b>", ParagraphStyle("SpOver", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, textColor=t.accent))))
+            self.elements.append(_wrap_left(Paragraph(f"<b>{deliv_badge} · VUIFF v1.0 (IFC / BM / AfDB / UNIDO / ADB)</b>", ParagraphStyle("SpOver", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, textColor=t.accent))))
             self.elements.append(Spacer(1, 0.18 * cm))
 
             comp_bar = Table(
@@ -943,16 +1027,16 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(_wrap_left(year_row))
             self.elements.append(Spacer(1, 0.16 * cm))
 
-            self.elements.append(_wrap_left(Paragraph(f"País: {p.country} · Setor: {self._sector_pt} · Horizonte {horizon} Anos · Viabiliza+ Africa VUIFF v1.0", ParagraphStyle("SpSub", fontName="Helvetica", fontSize=8.0, leading=11.0, textColor=t.text_muted))))
+            self.elements.append(_wrap_left(Paragraph(self._t(f"País: {c_name} · Setor: {self._sector_pt} · Horizonte {horizon} Anos · Viabiliza+ Africa VUIFF v1.0", f"Country: {c_name} · Sector: {self._sector_pt} · Horizon {horizon} Years · Viabiliza+ Africa VUIFF v1.0"), ParagraphStyle("SpSub", fontName="Helvetica", fontSize=8.0, leading=11.0, textColor=t.text_muted))))
             self.elements.append(Spacer(1, 0.4 * cm))
 
             info_split = [
-                [Paragraph("<b>Promotor</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} ({self._rep_name} · {self._rep_role})", self.styles["ExecCell"])],
-                [Paragraph("<b>Investidores</b>", self.styles["ExecCellBold"]), Paragraph(investors_lbl, self.styles["ExecCell"])],
-                [Paragraph("<b>País / Localização</b>", self.styles["ExecCellBold"]), Paragraph(f"{p.country} · {prov} / {p.company_municipality or prov}", self.styles["ExecCell"])],
-                [Paragraph("<b>Setor / Data</b>", self.styles["ExecCellBold"]), Paragraph(f"{self._sector_pt} · {now.strftime('%d/%m/%Y')}", self.styles["ExecCell"])],
-                [Paragraph("<b>Valor do Investimento</b>", self.styles["ExecCellBold"]), Paragraph(inv_label, self.styles["ExecCellBold"])],
-                [Paragraph("<b>Índice VUIFF v1.0</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{vuiff_score:.1f}/100 ({vuiff_rating})</b> · Decisão: <b>{vuiff_decision}</b>", self.styles["ExecCellBold"])],
+                [Paragraph(f"<b>{self._t('Promotor', 'Sponsor')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} ({self._rep_name} · {self._rep_role})", self.styles["ExecCell"])],
+                [Paragraph(f"<b>{self._t('Investidores', 'Investors')}</b>", self.styles["ExecCellBold"]), Paragraph(investors_lbl, self.styles["ExecCell"])],
+                [Paragraph(f"<b>{self._t('País / Localização', 'Country / Location')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{c_name} · {prov} / {p.company_municipality or prov}", self.styles["ExecCell"])],
+                [Paragraph(f"<b>{self._t('Setor / Data', 'Sector / Date')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{self._sector_pt} · {now.strftime('%d/%m/%Y')}", self.styles["ExecCell"])],
+                [Paragraph(f"<b>{self._t('Valor do Investimento', 'Investment Amount')}</b>", self.styles["ExecCellBold"]), Paragraph(inv_label, self.styles["ExecCellBold"])],
+                [Paragraph(f"<b>{self._t('Índice VUIFF v1.0', 'VUIFF v1.0 Index')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{vuiff_score:.1f}/100 ({vuiff_rating})</b> · {self._t('Decisão', 'Decision')}: <b>{vuiff_decision}</b>", self.styles["ExecCellBold"])],
             ]
             t_info_s = Table(info_split, colWidths=[4.2 * cm, 8.0 * cm])
             t_info_s.setStyle(TableStyle([
@@ -971,10 +1055,10 @@ class InternationalReportPdf(PdfReportBuilder):
 
             kpi_split = Table(
                 [[
-                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>VPL / VAL</b></font><br/><font size='9' color='{t.primary_hex}'><b>{self._safe_money(vpl_val)}</b></font>", ParagraphStyle("KS1", alignment=TA_CENTER, leading=11)),
-                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>TIR (FCFF)</b></font><br/><font size='9' color='{t.accent_hex}'><b>{tir_str}</b></font>", ParagraphStyle("KS2", alignment=TA_CENTER, leading=11)),
+                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>{self._t('VPL / VAL', 'NPV (DCF)')}</b></font><br/><font size='9' color='{t.primary_hex}'><b>{self._safe_money(vpl_val)}</b></font>", ParagraphStyle("KS1", alignment=TA_CENTER, leading=11)),
+                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>{self._t('TIR (FCFF)', 'IRR (FCFF)')}</b></font><br/><font size='9' color='{t.accent_hex}'><b>{tir_str}</b></font>", ParagraphStyle("KS2", alignment=TA_CENTER, leading=11)),
                     Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>PAYBACK</b></font><br/><font size='9' color='{t.primary_hex}'><b>{payback_str}</b></font>", ParagraphStyle("KS3", alignment=TA_CENTER, leading=11)),
-                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>PARECER</b></font><br/><font size='8' color='{t.accent_secondary_hex}'><b>{verdict_badge}</b></font>", ParagraphStyle("KS4", alignment=TA_CENTER, leading=10.5)),
+                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>{self._t('PARECER', 'OPINION')}</b></font><br/><font size='8' color='{t.accent_secondary_hex}'><b>{verdict_badge}</b></font>", ParagraphStyle("KS4", alignment=TA_CENTER, leading=10.5)),
                 ]],
                 colWidths=[3.3 * cm, 2.7 * cm, 2.8 * cm, 3.4 * cm],
             )
@@ -1008,13 +1092,14 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=345,
                 height=66,
                 theme=t,
+                language=self.lang,
             )
             self.elements.append(_wrap_left(infographic_split))
             self.elements.append(Spacer(1, 0.45 * cm))
 
             foot_split = Table(
                 [[
-                    Paragraph(f"<b>SEDE:</b> {prov}, {p.country} · {date_cover_str}", ParagraphStyle("FS1", fontName="Helvetica", fontSize=7.0, textColor=t.text_muted)),
+                    Paragraph(f"<b>{self._t('SEDE', 'HQ')}:</b> {prov}, {c_name} · {date_cover_str}", ParagraphStyle("FS1", fontName="Helvetica", fontSize=7.0, textColor=t.text_muted)),
                     Paragraph(f"<b>VIABILIZA+ · {self.currency}</b>", ParagraphStyle("FS2", fontName="Helvetica-Bold", fontSize=7.0, textColor=t.primary, alignment=TA_RIGHT)),
                 ]],
                 colWidths=[8.6 * cm, 3.6 * cm],
@@ -1054,7 +1139,7 @@ class InternationalReportPdf(PdfReportBuilder):
             [
                 [
                     Paragraph(f"<b>{cover_top_eye}</b> ({t.key.upper()})", ParagraphStyle("TBLeft", fontName="Helvetica-Bold", fontSize=7.4, leading=10, textColor=self.EMERALD_DARK)),
-                    Paragraph(inst_spec["normative_footer"] if inst_spec else "UNIVERSAL INVESTMENT FEASIBILITY FRAMEWORK · IFC / BM / AfDB", ParagraphStyle("TBRight", fontName="Helvetica", fontSize=6.8, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
+                    Paragraph(inst_spec["normative_footer"] if inst_spec else "UNIVERSAL INVESTMENT FEASIBILITY FRAMEWORK · IFC / WB / AfDB", ParagraphStyle("TBRight", fontName="Helvetica", fontSize=6.8, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
                 ]
             ],
             colWidths=[top_cov_w * 0.54, top_cov_w * 0.46],
@@ -1071,8 +1156,9 @@ class InternationalReportPdf(PdfReportBuilder):
         _place_top(top_bar)
         self.elements.append(Spacer(1, 0.45 * cm))
 
+        inst_nm = (inst_spec["name_en"] if self.lang == "en" else inst_spec["name_pt"]).upper() if inst_spec else deliv_badge
         badge = Table(
-            [[Paragraph(f"<b>{inst_spec['name_pt'].upper() if inst_spec else self._deliverable_meta['badge_pt']} · SCORE {vuiff_score:.1f}/100 ({vuiff_decision.upper()})</b>", ParagraphStyle("BText", fontName="Helvetica-Bold", fontSize=7.2, leading=10.5, textColor=colors.white, alignment=TA_CENTER))]],
+            [[Paragraph(f"<b>{inst_nm} · SCORE {vuiff_score:.1f}/100 ({vuiff_decision.upper()})</b>", ParagraphStyle("BText", fontName="Helvetica-Bold", fontSize=7.2, leading=10.5, textColor=colors.white, alignment=TA_CENTER))]],
             colWidths=[min(14.5 * cm, top_cov_w)],
         )
         badge.setStyle(
@@ -1091,20 +1177,23 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.25 * cm))
 
         _place_top(Paragraph(p.name, self.styles["DocMainTitle"]))
-        sub_desc = f"Relatório Viabiliza+Africa (VUIFF v1.0) · Setor de {self._sector_pt.upper()} — {p.country}"
+        sub_desc = self._t(
+            f"Relatório Viabiliza+Africa (VUIFF v1.0) · Setor de {self._sector_pt.upper()} — {c_name}",
+            f"Viabiliza+Africa Report (VUIFF v1.0) · {self._sector_pt.upper()} Sector — {c_name}",
+        )
         _place_top(Paragraph(sub_desc, self.styles["DocSubtitle"]))
         _place_top(Paragraph(f"<i>\"{vuiff_motto}\"</i>", ParagraphStyle("CovMotto", fontName="Helvetica-Oblique", fontSize=7.2, leading=9.5, textColor=self.TEXT_MUTED)))
         self.elements.append(Spacer(1, 0.35 * cm if t.cover_layout != "swiss_minimal" else 1.25 * cm))
 
         info_data = [
-            [Paragraph("<b>Promotor</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} (NIF: {p.company_tax_id or '—'})", self.styles["ExecCell"])],
-            [Paragraph("<b>Investidores</b>", self.styles["ExecCellBold"]), Paragraph(investors_lbl, self.styles["ExecCell"])],
-            [Paragraph("<b>País & Localização</b>", self.styles["ExecCellBold"]), Paragraph(f"{p.country} · {prov} / {p.company_municipality or prov}", self.styles["ExecCell"])],
-            [Paragraph("<b>Data de Emissão</b>", self.styles["ExecCellBold"]), Paragraph(now.strftime("%d/%m/%Y"), self.styles["ExecCell"])],
-            [Paragraph("<b>Setor de Actividade</b>", self.styles["ExecCellBold"]), Paragraph(self._sector_pt, self.styles["ExecCell"])],
-            [Paragraph("<b>Valor do Investimento (I<sub>0</sub>)</b>", self.styles["ExecCellBold"]), Paragraph(inv_label, ParagraphStyle("CapInv", fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY))],
-            [Paragraph("<b>Horizonte / WACC</b>", self.styles["ExecCellBold"]), Paragraph(f"{horizon} Anos · WACC {float(s.get('discount_rate') or p.discount_rate or 12.0):.2f}%", self.styles["ExecCell"])],
-            [Paragraph("<b>Score Universal VUIFF</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{vuiff_score:.1f}/100 ({vuiff_rating})</b> · Recomendação: <b>{vuiff_decision}</b>", self.styles["ExecCellBold"])],
+            [Paragraph(f"<b>{self._t('Promotor', 'Sponsor')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} ({self._t('NIF', 'Tax ID')}: {p.company_tax_id or '—'})", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Investidores', 'Investors')}</b>", self.styles["ExecCellBold"]), Paragraph(investors_lbl, self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('País & Localização', 'Country & Location')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{c_name} · {prov} / {p.company_municipality or prov}", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Data de Emissão', 'Issue Date')}</b>", self.styles["ExecCellBold"]), Paragraph(now.strftime("%d/%m/%Y"), self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Setor de Actividade', 'Business Sector')}</b>", self.styles["ExecCellBold"]), Paragraph(self._sector_pt, self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Valor do Investimento (I<sub>0</sub>)', 'Total Investment (I<sub>0</sub>)')}</b>", self.styles["ExecCellBold"]), Paragraph(inv_label, ParagraphStyle("CapInv", fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY))],
+            [Paragraph(f"<b>{self._t('Horizonte / WACC', 'Horizon / WACC')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{horizon} {yr_unit} · WACC {float(s.get('discount_rate') or p.discount_rate or 12.0):.2f}%", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Score Universal VUIFF', 'Universal VUIFF Score')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{vuiff_score:.1f}/100 ({vuiff_rating})</b> · {self._t('Recomendação', 'Recommendation')}: <b>{vuiff_decision}</b>", self.styles["ExecCellBold"])],
         ]
         t_cover_info = Table(info_data, colWidths=[cov_w * 0.36, cov_w * 0.64])
         cov_tbl_style = [
@@ -1130,10 +1219,10 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.35 * cm))
 
         kpi_cover = [
-            ("VALOR ACTUAL LÍQUIDO (VAL)", self._safe_money(vpl_val), f"Taxa WACC: {float(s.get('discount_rate') or p.discount_rate or 12.0):.1f}%"),
-            ("TAXA INTERNA DE RETORNO (TIR)", tir_str, "Rentabilidade Unlevered (FCFF)"),
-            ("PAYBACK DESCONTADO", payback_str, "Retorno do Investimento I<sub>0</sub>"),
-            ("PARECER CONCLUSIVO", verdict_badge, "Comité de Avaliação Técnica"),
+            (self._t("VALOR ACTUAL LÍQUIDO (VAL)", "NET PRESENT VALUE (NPV)"), self._safe_money(vpl_val), f"{self._t('Taxa WACC', 'WACC Rate')}: {float(s.get('discount_rate') or p.discount_rate or 12.0):.1f}%"),
+            (self._t("TAXA INTERNA DE RETORNO (TIR)", "INTERNAL RATE OF RETURN (IRR)"), tir_str, self._t("Rentabilidade Unlevered (FCFF)", "Unlevered Return (FCFF)")),
+            (self._t("PAYBACK DESCONTADO", "DISCOUNTED PAYBACK"), payback_str, self._t("Retorno do Investimento I<sub>0</sub>", "Investment Recovery I<sub>0</sub>")),
+            (self._t("PARECER CONCLUSIVO", "FINAL OPINION"), verdict_badge, self._t("Comité de Avaliação Técnica", "Technical Appraisal Committee")),
         ]
         if indent_left <= 0:
             self.elements.append(self._kpi_strip_4(kpi_cover))
@@ -1160,6 +1249,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=int(info_w / cm * 28.35),
             height=54 if t.cover_layout == "split_left" else 60,
             theme=t,
+            language=self.lang,
         )
         if t.cover_layout == "hero_banner":
             w_inf = Table([[infographic_full]], colWidths=[info_w], hAlign="LEFT")
@@ -1173,8 +1263,8 @@ class InternationalReportPdf(PdfReportBuilder):
         bottom_table = Table(
             [
                 [
-                    Paragraph(f"Local e Data: {date_cover_str}", ParagraphStyle("CovDate", fontName="Helvetica", fontSize=7.2, leading=9.5, textColor=self.NAVY)),
-                    Paragraph("Certificação Digital · SHA-256", ParagraphStyle("CovCert", fontName="Helvetica", fontSize=7.0, leading=9.5, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
+                    Paragraph(f"{self._t('Local e Data', 'Location & Date')}: {date_cover_str}", ParagraphStyle("CovDate", fontName="Helvetica", fontSize=7.2, leading=9.5, textColor=self.NAVY)),
+                    Paragraph(self._t("Certificação Digital · SHA-256", "Digital Certification · SHA-256"), ParagraphStyle("CovCert", fontName="Helvetica", fontSize=7.0, leading=9.5, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
                 ]
             ],
             colWidths=[bot_w * 0.62, bot_w * 0.38],
@@ -1200,26 +1290,28 @@ class InternationalReportPdf(PdfReportBuilder):
     # PÁGINA 2: ÍNDICE GERAL & FICHA TÉCNICA
     # -------------------------------------------------------------------------
     def _build_page2_toc_master_sheet(self) -> None:
-        from app.domain.catalog.vuiff_framework import VUIFF_22_CHAPTERS
+        from app.domain.catalog.vuiff_framework import VUIFF_22_CHAPTERS, VUIFF_22_CHAPTERS_EN
 
+        chapters_list = VUIFF_22_CHAPTERS_EN if self.lang == "en" else VUIFF_22_CHAPTERS
         self.elements.append(
             self._banner_header(
-                "ÍNDICE",
-                "ESTRUTURA UNIVERSAL VUIFF v1.0 (22 CAPÍTULOS) & FICHA TÉCNICA",
-                "Viabiliza+ Africa Universal Investment Feasibility Framework — IFC / Banco Mundial / AfDB / UNIDO / ADB",
+                self._t("ÍNDICE", "INDEX"),
+                self._t("ESTRUTURA UNIVERSAL VUIFF v1.0 (22 CAPÍTULOS) & FICHA TÉCNICA", "UNIVERSAL STRUCTURE VUIFF v1.0 (22 CHAPTERS) & TECHNICAL SHEET"),
+                "Viabiliza+ Africa Universal Investment Feasibility Framework — IFC / World Bank / AfDB / UNIDO / ADB",
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
 
+        cap_lbl = self._t("CAP.", "CH.")
         toc_rows = []
-        for idx_sec, (ch_num, sec, desc) in enumerate(VUIFF_22_CHAPTERS, 1):
+        for idx_sec, (ch_num, sec, desc) in enumerate(chapters_list, 1):
             toc_rows.append(
                 [
                     Paragraph(
                         f"<font color='{self.theme.accent_hex}'><b>{idx_sec:02d}</b></font>  <b>{sec}</b> — <font color='{self.theme.text_muted_hex}' size='6.2'>{desc}</font>",
                         self.styles["ExecCell"],
                     ),
-                    Paragraph(f"<b>CAP. {ch_num}</b>", ParagraphStyle(f"TocPg_{idx_sec}", parent=self.styles["Normal"], fontName="Helvetica-Bold", fontSize=6.5, textColor=colors.white, alignment=TA_CENTER)),
+                    Paragraph(f"<b>{cap_lbl} {ch_num}</b>", ParagraphStyle(f"TocPg_{idx_sec}", parent=self.styles["Normal"], fontName="Helvetica-Bold", fontSize=6.5, textColor=colors.white, alignment=TA_CENTER)),
                 ]
             )
         t_toc = Table(toc_rows, colWidths=[16.4 * cm, 1.6 * cm])
@@ -1243,14 +1335,15 @@ class InternationalReportPdf(PdfReportBuilder):
 
         # Ficha Técnica Institucional VUIFF v1.0
         v_idx = self._vuiff.get("vuiff_index") or {}
-        self.elements.append(build_section_accent_heading(self.theme, "FICHA TÉCNICA E RESPONSABILIDADE DE ELABORAÇÃO", width=18.0 * cm))
+        self.elements.append(build_section_accent_heading(self.theme, self._t("FICHA TÉCNICA E RESPONSABILIDADE DE ELABORAÇÃO", "TECHNICAL SHEET & PREPARATION RESPONSIBILITY"), width=18.0 * cm))
         self.elements.append(Spacer(1, 0.12 * cm))
+        deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
         sheet_data = [
-            [Paragraph("<b>Plataforma & Metodologia</b>", self.styles["ExecCellBold"]), Paragraph("Relatório Viabiliza+Africa — VUIFF v1.0 (IFC / BM / AfDB / UNIDO / ADB)", self.styles["ExecCell"])],
-            [Paragraph("<b>Score Universal VUIFF (0–100)</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{float(v_idx.get('overall_score', 0.0)):.1f} / 100</b> ({v_idx.get('rating', 'Viável')}) — Decisão: <b>{v_idx.get('decision', 'Aprovar')}</b>", self.styles["ExecCell"])],
-            [Paragraph("<b>Responsável pelo Projecto</b>", self.styles["ExecCellBold"]), Paragraph(f"{self._rep_name} ({self._rep_role})", self.styles["ExecCell"])],
-            [Paragraph("<b>Classificação do Documento</b>", self.styles["ExecCellBold"]), Paragraph(self._deliverable_meta["label_pt"], self.styles["ExecCell"])],
-            [Paragraph("<b>Data de Fecho e Validação</b>", self.styles["ExecCellBold"]), Paragraph(datetime.now().strftime("%d/%m/%Y às %H:%M UTC"), self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Plataforma & Metodologia', 'Platform & Methodology')}</b>", self.styles["ExecCellBold"]), Paragraph(self._t("Relatório Viabiliza+Africa — VUIFF v1.0 (IFC / BM / AfDB / UNIDO / ADB)", "Viabiliza+Africa Report — VUIFF v1.0 (IFC / WB / AfDB / UNIDO / ADB)"), self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Score Universal VUIFF (0–100)', 'Universal VUIFF Score (0–100)')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{float(v_idx.get('overall_score', 0.0)):.1f} / 100</b> ({v_idx.get('rating', self._t('Viável', 'Viable'))}) — {self._t('Decisão', 'Decision')}: <b>{v_idx.get('decision', self._t('Aprovar', 'Approve'))}</b>", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Responsável pelo Projecto', 'Project Sponsor / Lead')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{self._rep_name} ({self._rep_role})", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Classificação do Documento', 'Document Classification')}</b>", self.styles["ExecCellBold"]), Paragraph(deliv_label, self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Data de Fecho e Validação', 'Validation Timestamp')}</b>", self.styles["ExecCellBold"]), Paragraph(datetime.now().strftime(f"%d/%m/%Y {self._t('às', 'at')} %H:%M UTC"), self.styles["ExecCell"])],
         ]
         t_sheet = Table(sheet_data, colWidths=[6.0 * cm, 12.0 * cm])
         t_sheet.setStyle(
@@ -1284,8 +1377,21 @@ class InternationalReportPdf(PdfReportBuilder):
         tir_raw = s.get("tir")
         tir_val = float(tir_raw) if tir_raw is not None else None
         wacc_val = float(s.get("discount_rate") or p.discount_rate or 12.0)
+        cp = self._country_profile
+        c_name = self._country_name
+        yr_unit = self._t("Anos", "Years")
+        nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
 
-        self.elements.append(self._banner_header("1", "RESUMO EXECUTIVO & INDICADORES VUIFF v1.0", "1.1 Visão Geral · 1.2 Indicadores Principais (FCFF / WACC / Bancabilidade) · 1.3 Recomendação Final"))
+        self.elements.append(
+            self._banner_header(
+                "1",
+                self._t("RESUMO EXECUTIVO & INDICADORES VUIFF v1.0", "EXECUTIVE SUMMARY & VUIFF v1.0 INDICATORS"),
+                self._t(
+                    "1.1 Visão Geral · 1.2 Indicadores Principais (FCFF / WACC / Bancabilidade) · 1.3 Recomendação Final",
+                    "1.1 Overview · 1.2 Core Financial Metrics (FCFF / WACC / Bankability) · 1.3 Final Recommendation",
+                ),
+            )
+        )
         self.elements.append(Spacer(1, 0.22 * cm))
 
         vu = self._vuiff
@@ -1303,70 +1409,69 @@ class InternationalReportPdf(PdfReportBuilder):
         bcr_v = float(s.get("bcr") or 1.0)
 
         # 1.1 Visão Geral + Enquadramento Normativo
-        self.elements.append(Paragraph("<b>1.1. Visão Geral (O Que É, Problema a Resolver & Solução Proposta)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('1.1. Visão Geral (O Que É, Problema a Resolver & Solução Proposta)', '1.1. Overview (Project Scope, Problem Addressed & Proposed Solution)')}</b>", self.styles["ExecH2"]))
         self._footnote("[1] IFC / World Bank Group — Project Finance & Bankability Appraisal Standards (Washington, D.C.).")
-        self._footnote("[2] Banco Nacional de Angola (BNA) — Aviso N.º 10/2020 sobre Concessão de Crédito ao Sector Real.")
+        self._footnote(f"[2] {cp['central_bank']} — {self._t('Directrizes Prudenciais de Crédito Corporativo e Project Finance.', 'Prudential Guidelines for Corporate & Project Finance Credit.')}")
         exec_summary_tbl = self._exec_table(
-            ["DIMENSÃO VUIFF", "SÍNTESE EXECUTIVA DO PROJECTO", "ALINHAMENTO / ENQUADRAMENTO [1][2]"],
+            [self._t("DIMENSÃO VUIFF", "VUIFF DIMENSION"), self._t("SÍNTESE EXECUTIVA DO PROJECTO", "EXECUTIVE PROJECT SUMMARY"), self._t("ALINHAMENTO / ENQUADRAMENTO [1][2]", "ALIGNMENT / FRAMEWORK [1][2]")],
             [
-                ["O Que É o Projecto", f"<b>{p.name}</b> ({p.company_name or p.name}) · Sector {self._sector_pt}", f"{v_str.get('country_name', p.country)} ({p.company_province or 'Sede'}) · {horizon} Anos"],
-                ["Problema a Resolver", f"{(p.description or 'Défice de oferta qualificada, custo logístico/energético e necessidade de criação de valor local.')[:145]}", f"Prioridade Nacional: {(v_str.get('national_strategy') or 'PDN / SADC')[:65]}"],
-                ["Solução & Escala", f"Investimento Global I<sub>0</sub> de <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + NFM<sub>0</sub> {self._safe_money(nfm0_amt)})", f"Receita Acum.: {self._safe_money(tot_rev_p3)} · OPEX: {self._safe_money(tot_opx_p3)}"],
+                [self._t("O Que É o Projecto", "Project Overview"), f"<b>{p.name}</b> ({p.company_name or p.name}) · {self._t('Sector', 'Sector')} {self._sector_pt}", f"{c_name} ({p.company_province or self._t('Sede', 'HQ')}) · {horizon} {yr_unit}"],
+                [self._t("Problema a Resolver", "Problem Addressed"), f"{(p.description or self._t('Défice de oferta qualificada, custo logístico/energético e necessidade de criação de valor local.', 'Supply deficit, logistics/energy bottlenecks, and need for local value addition.'))[:145]}", f"{self._t('Prioridade Nacional', 'National Priority')}: {(v_str.get('national_strategy') or cp['strategy'])[:65]}"],
+                [self._t("Solução & Escala", "Solution & Scale"), f"{self._t('Investimento Global', 'Total Investment')} I<sub>0</sub>: <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)})", f"{self._t('Receita Acum.', 'Cum. Revenue')}: {self._safe_money(tot_rev_p3)} · OPEX: {self._safe_money(tot_opx_p3)}"],
             ],
             col_widths=[3.6 * cm, 7.6 * cm, 6.8 * cm],
         )
         self.elements.append(exec_summary_tbl)
         self.elements.append(Spacer(1, 0.22 * cm))
 
-        # 1.2 Indicadores Principais (CAPEX, OPEX, Receitas, EBITDA, FCF, NPV, IRR, MIRR, Payback, BCR, DSCR)
-        self.elements.append(Paragraph("<b>1.2. Indicadores Principais (CAPEX, OPEX, Receitas, EBITDA, FCF, NPV, IRR, Payback, BCR & DSCR)</b>", self.styles["ExecH2"]))
+        # 1.2 Indicadores Principais
+        self.elements.append(Paragraph(f"<b>{self._t('1.2. Indicadores Principais (CAPEX, OPEX, Receitas, EBITDA, FCF, NPV, IRR, Payback, BCR & DSCR)', '1.2. Core Indicators (CAPEX, OPEX, Revenue, EBITDA, FCF, NPV, IRR, Payback, BCR & DSCR)')}</b>", self.styles["ExecH2"]))
 
         dpayback = s.get("payback_discounted_years") if s.get("payback_discounted_years") is not None else s.get("payback_years")
-        payback_display = f"{float(dpayback):.1f} Anos" if dpayback is not None else f"> {horizon} Anos"
+        payback_display = f"{float(dpayback):.1f} {yr_unit}" if dpayback is not None else f"> {horizon} {yr_unit}"
         il_val = float(s["pi"]) if s.get("pi") is not None else ((vpl_val + i0_amt) / i0_amt if i0_amt > 0 else 0.0)
         dscr_min = s.get("dscr_min")
-        dscr_str = f"{float(dscr_min):.2f}x" if dscr_min is not None else "N/A (Sem Dívida)"
+        dscr_str = f"{float(dscr_min):.2f}x" if dscr_min is not None else self._t("N/A (Sem Dívida)", "N/A (Unlevered)")
         be_rev = self._safe_num(s.get("break_even_revenue"), 0.0)
         ebitda_margin_val = self._safe_num(s.get("ebitda_margin"), 0.0)
         llcr_v = v_bnk.get("llcr")
         llcr_str = f"{float(llcr_v):.2f}x" if llcr_v is not None else "N/A"
 
-        tir_display = f"{tir_val:.2f}%" if tir_val is not None else "Inviável (< 0%)"
-        vpl_verdict = "Aprovado" if vpl_val > 0 else "Reprovado"
-        vpl_interp = "Criação líquida de valor económico" if vpl_val > 0 else "Destruição de valor face ao WACC"
-        tir_verdict = "Aprovado" if (tir_val is not None and tir_val > wacc_val) else "Reprovado"
-        tir_interp = "Supera o custo de oportunidade do capital" if (tir_val is not None and tir_val > wacc_val) else "Inferior à taxa de desconto WACC (ou fluxos negativos)"
-        payback_verdict = "Aprovado" if dpayback is not None else "Excede Horizonte"
-        dscr_verdict = "N/A" if dscr_min is None else ("Aprovado" if float(dscr_min) >= 1.2 else "Insuficiente (<1.20x)")
+        tir_display = f"{tir_val:.2f}%" if tir_val is not None else self._t("Inviável (< 0%)", "Unviable (< 0%)")
+        vpl_verdict = self._t("Aprovado", "Passed") if vpl_val > 0 else self._t("Reprovado", "Failed")
+        vpl_interp = self._t("Criação líquida de valor económico", "Net economic value creation") if vpl_val > 0 else self._t("Destruição de valor face ao WACC", "Value destruction below WACC")
+        tir_verdict = self._t("Aprovado", "Passed") if (tir_val is not None and tir_val > wacc_val) else self._t("Reprovado", "Failed")
+        tir_interp = self._t("Supera o custo de oportunidade do capital", "Exceeds opportunity cost of capital") if (tir_val is not None and tir_val > wacc_val) else self._t("Inferior à taxa de desconto WACC (ou fluxos negativos)", "Below WACC hurdle rate (or negative cash flows)")
+        payback_verdict = self._t("Aprovado", "Passed") if dpayback is not None else self._t("Excede Horizonte", "Exceeds Horizon")
+        dscr_verdict = "N/A" if dscr_min is None else (self._t("Aprovado", "Passed") if float(dscr_min) >= 1.2 else self._t("Insuficiente (<1.20x)", "Insufficient (<1.20x)"))
 
         row1 = [
-            ("VALOR ACTUAL LÍQUIDO (NPV)", self._safe_money(vpl_val), f"Taxa WACC: {wacc_val:.1f}%"),
-            ("TIR (IRR) / MIRR", f"{tir_display}", f"MIRR Modificada: {mirr_str}"),
-            ("EBITDA / FCF ACUMULADO", self._safe_money(tot_ebitda_p3), f"FCF Livre: {self._safe_money(tot_fcf_p3)}"),
-            ("PAYBACK / ÍNDICE VUIFF", payback_display, f"VUIFF: {float(v_idx.get('overall_score', 0.0)):.1f}/100 ({v_idx.get('rating', 'Viável')})"),
+            (self._t("VALOR ACTUAL LÍQUIDO (NPV)", "NET PRESENT VALUE (NPV)"), self._safe_money(vpl_val), f"{self._t('Taxa WACC', 'WACC Rate')}: {wacc_val:.1f}%"),
+            (self._t("TIR (IRR) / MIRR", "IRR / MODIFIED IRR"), f"{tir_display}", f"{self._t('MIRR Modificada', 'Modified IRR')}: {mirr_str}"),
+            (self._t("EBITDA / FCF ACUMULADO", "CUMULATIVE EBITDA / FCF"), self._safe_money(tot_ebitda_p3), f"{self._t('FCF Livre', 'Free Cash Flow')}: {self._safe_money(tot_fcf_p3)}"),
+            (self._t("PAYBACK / ÍNDICE VUIFF", "PAYBACK / VUIFF SCORE"), payback_display, f"VUIFF: {float(v_idx.get('overall_score', 0.0)):.1f}/100 ({v_idx.get('rating', self._t('Viável', 'Viable'))})"),
         ]
         self.elements.append(self._kpi_strip_4(row1))
         self.elements.append(Spacer(1, 0.2 * cm))
 
         row2 = [
-            ("CAPEX / OPEX (TOTAL)", self._safe_money(capex_amt), f"OPEX Acum.: {self._safe_money(tot_opx_p3)}"),
-            ("MARGEM EBITDA / BREAK-EVEN", f"{ebitda_margin_val:.1f}%", f"P. Equilíbrio: {self._safe_money(be_rev)}"),
-            ("DSCR MÍN. / LLCR BANCÁRIO", dscr_str, f"LLCR: {llcr_str} · Mín. 1.20x"),
-            ("BCR ECONÓMICO / IL (PI)", f"{bcr_v:.2f}x", f"IL (PI): {il_val:.2f}x · WACC {wacc_val:.1f}%"),
+            ("CAPEX / OPEX (TOTAL)", self._safe_money(capex_amt), f"{self._t('OPEX Acum.', 'Cum. OPEX')}: {self._safe_money(tot_opx_p3)}"),
+            (self._t("MARGEM EBITDA / BREAK-EVEN", "EBITDA MARGIN / BREAK-EVEN"), f"{ebitda_margin_val:.1f}%", f"{self._t('P. Equilíbrio', 'Break-Even')}: {self._safe_money(be_rev)}"),
+            (self._t("DSCR MÍN. / LLCR BANCÁRIO", "MIN. DSCR / BANK LLCR"), dscr_str, f"LLCR: {llcr_str} · {self._t('Mín.', 'Min.')} 1.20x"),
+            (self._t("BCR ECONÓMICO / IL (PI)", "ECONOMIC BCR / PI"), f"{bcr_v:.2f}x", f"PI: {il_val:.2f}x · WACC {wacc_val:.1f}%"),
         ]
         self.elements.append(self._kpi_strip_4(row2))
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        # Tabela Formal de Diagnóstico de Indicadores
         table_ind_rows = [
-            ["VAL / VPL (Valor Actual Líquido)", self._safe_money(vpl_val), "> 0,00", vpl_interp, vpl_verdict],
-            ["TIR (IRR) / MIRR (Modificada)", f"{tir_display} / {mirr_str}", f"> {wacc_val:.1f}% (WACC)", tir_interp, tir_verdict],
-            ["Payback Descontado", payback_display, f"<= {horizon} Anos", "Tempo de recuperação do capital actualizado ao WACC", payback_verdict],
-            ["Rácio Benefício-Custo (BCR) & IL (PI)", f"BCR {bcr_v:.2f}x · IL {il_val:.2f}x", "> 1,00x", f"Retorno económico-social e financeiro por unidade investida", "Aprovado" if il_val > 1.0 else "Reprovado"],
-            ["DSCR Mínimo & LLCR (Bancabilidade)", f"DSCR {dscr_str} · LLCR {llcr_str}", ">= 1,20x (BNA/IFC)", "Capacidade do CFADS honrar capital e juros ao longo do prazo", dscr_verdict],
+            [self._t("VAL / VPL (Valor Actual Líquido)", "NPV (Net Present Value)"), self._safe_money(vpl_val), "> 0.00", vpl_interp, vpl_verdict],
+            [self._t("TIR (IRR) / MIRR (Modificada)", "IRR / MIRR (Modified)"), f"{tir_display} / {mirr_str}", f"> {wacc_val:.1f}% (WACC)", tir_interp, tir_verdict],
+            [self._t("Payback Descontado", "Discounted Payback"), payback_display, f"<= {horizon} {yr_unit}", self._t("Tempo de recuperação do capital actualizado ao WACC", "Capital recovery time discounted at WACC"), payback_verdict],
+            [self._t("Rácio Benefício-Custo (BCR) & IL (PI)", "Benefit-Cost Ratio (BCR) & PI"), f"BCR {bcr_v:.2f}x · PI {il_val:.2f}x", "> 1.00x", self._t("Retorno económico-social e financeiro por unidade investida", "Socio-economic and financial return per unit invested"), self._t("Aprovado", "Passed") if il_val > 1.0 else self._t("Reprovado", "Failed")],
+            [self._t("DSCR Mínimo & LLCR (Bancabilidade)", "Min. DSCR & LLCR (Bankability)"), f"DSCR {dscr_str} · LLCR {llcr_str}", ">= 1.20x (DFI/IFC)", self._t("Capacidade do CFADS honrar capital e juros ao longo do prazo", "CFADS capacity to cover principal and interest over tenor"), dscr_verdict],
         ]
         t_ind = self._exec_table(
-            ["INDICADOR FINANCEIRO", "VALOR APURADO", "CRITÉRIO DE ACEITAÇÃO", "INTERPRETAÇÃO ECONÓMICA", "VEREDICTO"],
+            [self._t("INDICADOR FINANCEIRO", "FINANCIAL INDICATOR"), self._t("VALOR APURADO", "MEASURED VALUE"), self._t("CRITÉRIO DE ACEITAÇÃO", "ACCEPTANCE HURDLE"), self._t("INTERPRETAÇÃO ECONÓMICA", "ECONOMIC INTERPRETATION"), self._t("VEREDICTO", "VERDICT")],
             table_ind_rows,
             col_widths=[5.0 * cm, 3.2 * cm, 3.0 * cm, 5.0 * cm, 1.8 * cm],
         )
@@ -1378,12 +1483,18 @@ class InternationalReportPdf(PdfReportBuilder):
         be_headroom = ((rev_y1_p3 - be_rev) / rev_y1_p3 * 100.0) if rev_y1_p3 > 0 else 0.0
         self.elements.append(
             self._insight_callout(
-                "O Que os Números Dizem (Interpretação Executiva)",
-                f"O projecto exige <b>{self._safe_money(i0_amt)}</b> e gera um VPL de <b>{self._safe_money(vpl_val)}</b> "
-                f"({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% de criação líquida de valor sobre I<sub>0</sub>). "
-                f"O spread da TIR face ao WACC ({wacc_val:.1f}%) é de <b>{tir_spread:+.2f} p.p.</b> (MIRR {mirr_str}), "
-                f"com margem de segurança de <b>{be_headroom:+.1f}%</b> sobre o ponto de equilíbrio logo no Ano 1 "
-                f"e cobertura DSCR mínima de <b>{dscr_str}</b>.",
+                self._t("O Que os Números Dizem (Interpretação Executiva)", "What the Numbers Say (Executive Interpretation)"),
+                self._t(
+                    f"O projecto exige <b>{self._safe_money(i0_amt)}</b> e gera um VPL de <b>{self._safe_money(vpl_val)}</b> "
+                    f"({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% de criação líquida de valor sobre I<sub>0</sub>). "
+                    f"O spread da TIR face ao WACC ({wacc_val:.1f}%) é de <b>{tir_spread:+.2f} p.p.</b> (MIRR {mirr_str}), "
+                    f"com margem de segurança de <b>{be_headroom:+.1f}%</b> sobre o ponto de equilíbrio logo no Ano 1 "
+                    f"e cobertura DSCR mínima de <b>{dscr_str}</b>.",
+                    f"The project requires <b>{self._safe_money(i0_amt)}</b> and delivers an NPV of <b>{self._safe_money(vpl_val)}</b> "
+                    f"({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% net value creation over I<sub>0</sub>). "
+                    f"The IRR spread over WACC ({wacc_val:.1f}%) stands at <b>{tir_spread:+.2f} pp</b> (MIRR {mirr_str}), "
+                    f"with a break-even safety margin of <b>{be_headroom:+.1f}%</b> in Year 1 and minimum DSCR of <b>{dscr_str}</b>.",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.16 * cm))
@@ -1391,19 +1502,20 @@ class InternationalReportPdf(PdfReportBuilder):
             build_vuiff_pillars_chart(
                 pillars=v_idx.get("pillars") or [],
                 overall_score=float(v_idx.get("overall_score") or 0.0),
-                decision=str(v_idx.get("decision") or "Aprovar"),
+                decision=str(v_idx.get("decision") or self._t("Aprovar", "Approve")),
                 width=510,
                 height=116,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.18 * cm))
 
-        # 1.3 Recomendação Final (Aprovar / Aprovar com Condições / Reestruturar / Rejeitar)
+        # 1.3 Recomendação Final
         _, verdict_title, verdict_body, verdict_bg, verdict_border = self._compute_verdict()
-        v_dec = str(v_idx.get("decision", "Aprovar"))
+        v_dec = str(v_idx.get("decision", self._t("Aprovar", "Approve")))
         verdict_text = (
-            f"<b>1.3. Recomendação Final VUIFF v1.0: [{v_dec.upper()}] — Score {float(v_idx.get('overall_score', 0.0)):.1f}/100 ({v_idx.get('rating', 'Viável')})</b><br/>"
+            f"<b>{self._t('1.3. Recomendação Final VUIFF v1.0', '1.3. Final Recommendation VUIFF v1.0')}: [{v_dec.upper()}] — Score {float(v_idx.get('overall_score', 0.0)):.1f}/100 ({v_idx.get('rating', self._t('Viável', 'Viable'))})</b><br/>"
             f"<b>{verdict_title}:</b> {verdict_body}"
         )
         t_verdict = Table([[Paragraph(verdict_text, self.styles["ExecBody"])]], colWidths=[18.0 * cm])
@@ -1427,89 +1539,123 @@ class InternationalReportPdf(PdfReportBuilder):
     # -------------------------------------------------------------------------
     def _build_page4_business_and_market(self) -> None:
         p = self.data.project
-        self.elements.append(self._banner_header("II", "CARACTERIZAÇÃO DO NEGÓCIO & ANÁLISE DE MERCADO", "Enquadramento Operacional, Proposta de Valor e Diagnóstico da Procura e Concorrência"))
+        cp = self._country_profile
+        c_name = self._country_name
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        labor_std = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
+
+        self.elements.append(
+            self._banner_header(
+                "II",
+                self._t("CARACTERIZAÇÃO DO NEGÓCIO & ANÁLISE DE MERCADO", "BUSINESS PROFILE & MARKET ANALYSIS"),
+                self._t(
+                    "Enquadramento Operacional, Proposta de Valor e Diagnóstico da Procura e Concorrência",
+                    "Operational Scope, Value Proposition, Demand Sizing & Competitive Diagnostics",
+                ),
+            )
+        )
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph("<b>2.1. Enquadramento Visual & Modelo Operacional do Negócio [3]</b>", self.styles["ExecH2"]))
-        self._footnote("[3] INE Angola — Estatísticas Económicas, Censos Empresariais e Contas Nacionais Trimestrais.")
-        self._footnote("[6] Ministério da Economia e Planeamento — PRODESI (Programa de Apoio à Produção Nacional).")
+        self.elements.append(Paragraph(f"<b>{self._t('2.1. Enquadramento Visual & Modelo Operacional do Negócio [3]', '2.1. Visual Profile & Business Operating Model [3]')}</b>", self.styles["ExecH2"]))
+        self._footnote(f"[3] {cp['stats_agency']} ({c_name}) — {self._t('Estatísticas Económicas, Censos Empresariais e Contas Nacionais.', 'Economic Statistics, Business Census & National Accounts.')}")
+        self._footnote(f"[6] {cp['investment_agency']} ({c_name}) — {strat}.")
         self.elements.append(
             self._photo_plate_card(
                 kind="sector",
-                title=f"Prancha Fotográfica Sectorial — {self._sector_pt} ({p.company_province or 'Angola'})",
-                caption=f"Representação operacional de referência para unidades do sector {self._sector_pt} em território angolano.",
+                title=self._t(
+                    f"Prancha Fotográfica Sectorial — {self._sector_pt} ({p.company_province or c_name})",
+                    f"Sector Editorial Plate — {self._sector_pt} ({p.company_province or c_name})",
+                ),
+                caption=self._t(
+                    f"Representação operacional de referência para unidades do sector {self._sector_pt} em {c_name}.",
+                    f"Reference operational facility for the {self._sector_pt} sector in {c_name}.",
+                ),
                 img_h=4.9 * cm,
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
         biz_model_rows = [
-            ["Proposta de Valor & Foco", f"{p.company_activity or p.name}", "Substituição activa de importações [6] e abastecimento B2B/B2C regular"],
-            ["Localização & Escoamento", f"{p.company_province or 'Luanda'} / {p.company_municipality or 'Sede'}", "Ligação directa aos corredores logísticos regionais e centros de consumo"],
-            ["Padrão de Qualidade & Fomento", "Certificação PGC / INSS / AGT", "Elegível a compras públicas PRODESI [6] e crédito bonificado BNA 10/2020 [2]"],
+            [
+                self._t("Proposta de Valor & Foco", "Value Proposition & Focus"),
+                f"{p.company_activity or p.name}",
+                self._t("Substituição activa de importações [6] e abastecimento B2B/B2C regular", "Active import substitution [6] and reliable B2B/B2C supply"),
+            ],
+            [
+                self._t("Localização & Escoamento", "Location & Distribution"),
+                f"{p.company_province or c_name} / {p.company_municipality or self._t('Sede', 'HQ')}",
+                self._t("Ligação directa aos corredores logísticos regionais e centros de consumo", "Direct link to regional SADC logistics corridors and demand hubs"),
+            ],
+            [
+                self._t("Padrão de Qualidade & Fomento", "Quality & Regulatory Alignment"),
+                f"{acc_std} · {labor_std}",
+                self._t(f"Elegível a fomento ({strat[:38]}) e linhas {cp['central_bank']} [2]", f"Aligned with {strat[:38]} and {cp['central_bank']} credit standards [2]"),
+            ],
         ]
         self.elements.append(
             self._exec_table(
-                ["PILAR DO MODELO DE NEGÓCIO", "ESPECIFICAÇÃO NO PROJECTO", "VANTAGEM COMPETITIVA / MERCADO [3][6]"],
+                [self._t("PILAR DO MODELO DE NEGÓCIO", "BUSINESS MODEL PILLAR"), self._t("ESPECIFICAÇÃO NO PROJECTO", "PROJECT SPECIFICATION"), self._t("VANTAGEM COMPETITIVA / MERCADO [3][6]", "COMPETITIVE ADVANTAGE / MARKET [3][6]")],
                 biz_model_rows,
                 col_widths=[4.4 * cm, 6.2 * cm, 7.4 * cm],
             )
         )
         self.elements.append(Spacer(1, 0.28 * cm))
 
-        self.elements.append(Paragraph("<b>2.2. Portfólio de Produtos / Serviços e Matriz de Facturação</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('2.2. Portfólio de Produtos / Serviços e Matriz de Facturação', '2.2. Product / Service Portfolio & Revenue Mix')}</b>", self.styles["ExecH2"]))
         prod_rows = [
-            ["Linha Principal de Produção / Serviços", "Vendas Directas a Retalho e Grosso", "Elevada (Diária)", "45.0%", "Mercado Regional"],
-            ["Serviços Especializados de Apoio Operacional", "Contratos Corporativos B2B", "Contínua", "30.0%", "Empresas e Cooperativas"],
-            ["Subprodutos e Derivados Secundários", "Canais de Distribuição Grossista", "Sazonal", "15.0%", "Mercado Municipal"],
-            ["Assistência Técnica e Serviços Pós-Venda", "Facturação por Serviço Concluído", "Sob Demanda", "10.0%", "Promotores Locais"],
+            [self._t("Linha Principal de Produção / Serviços", "Core Production / Service Line"), self._t("Vendas Directas a Retalho e Grosso", "Direct Retail & Wholesale"), self._t("Elevada (Diária)", "High (Daily)"), "45.0%", self._t("Mercado Regional", "Regional Market")],
+            [self._t("Serviços Especializados de Apoio Operacional", "Specialized Operating Support Services"), self._t("Contratos Corporativos B2B", "B2B Corporate Contracts"), self._t("Contínua", "Continuous"), "30.0%", self._t("Empresas e Cooperativas", "Corporates & Co-ops")],
+            [self._t("Subprodutos e Derivados Secundários", "By-Products & Secondary Streams"), self._t("Canais de Distribuição Grossista", "Wholesale Distribution"), self._t("Sazonal", "Seasonal"), "15.0%", self._t("Mercado Nacional / SADC", "Domestic / SADC Market")],
+            [self._t("Assistência Técnica e Serviços Pós-Venda", "Technical Support & After-Sales"), self._t("Facturação por Serviço Concluído", "Fee-for-Service Contracts"), self._t("Sob Demanda", "On Demand"), "10.0%", self._t("Clientes B2B Locais", "Local B2B Clients")],
         ]
         t_prod = self._exec_table(
-            ["LINHA DE PRODUTO / SERVIÇO", "MODELO DE COMERCIALIZAÇÃO", "FREQUÊNCIA DA PROCURA", "PART. FACTURAÇÃO", "SEGMENTO ALVO"],
+            [self._t("LINHA DE PRODUTO / SERVIÇO", "PRODUCT / SERVICE LINE"), self._t("MODELO DE COMERCIALIZAÇÃO", "COMMERCIAL MODEL"), self._t("FREQUÊNCIA DA PROCURA", "DEMAND FREQUENCY"), self._t("PART. FACTURAÇÃO", "REV. SHARE"), self._t("SEGMENTO ALVO", "TARGET SEGMENT")],
             prod_rows,
             col_widths=[5.0 * cm, 4.5 * cm, 3.0 * cm, 2.5 * cm, 3.0 * cm],
         )
         self.elements.append(t_prod)
         self.elements.append(Spacer(1, 0.35 * cm))
 
-        self.elements.append(Paragraph("<b>2.3. Benchmarking Setorial — Comparativo com Médias de Angola e África Subsaariana</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t(f'2.3. Benchmarking Setorial — Comparativo {c_name} & SADC', f'2.3. Sector Benchmarking — {c_name} & SADC Averages')}</b>", self.styles["ExecH2"]))
         benchmarks = self.data.benchmarks or []
         bench_rows = []
         if benchmarks:
             for b in benchmarks:
-                bench_rows.append([b.get("label", "Indicador"), str(b.get("value", "—")), b.get("unit", "—"), "Dentro do Intervalo Óptimo"])
+                bench_rows.append([b.get("label", self._t("Indicador", "Metric")), str(b.get("value", "—")), b.get("unit", "—"), self._t("Dentro do Intervalo Óptimo", "Within Optimal Range")])
         else:
             s = self.data.indicators_summary or {}
             ebitda_m = self._safe_num(s.get("ebitda_margin"), 0.0)
             debt_r = self._safe_num(s.get("debt_ratio"), 40.0)
             roi_v = self._safe_num(s.get("roi"), 0.0)
             bench_rows = [
-                ["Margem Bruta Média Setorial", "35.0% — 45.0%", "% Vendas", f"Projecto alinhado ao sector {self._sector_pt}"],
-                ["Margem EBITDA de Referência", "20.0% — 30.0%", "% Vendas", f"Projecto regista {ebitda_m:.1f}%"],
-                ["Rácio de Endividamento", "40.0% — 70.0%", "% Capital", f"Projecto parametrizado em {debt_r:.1f}%"],
-                ["Retorno sobre Investimento (ROI)", "18.0% — 28.0%", "Acumulado", f"ROI apurado de {roi_v:.1f}%"],
+                [self._t("Margem Bruta Média Setorial", "Sector Average Gross Margin"), "35.0% — 45.0%", self._t("% Vendas", "% Sales"), self._t(f"Projecto alinhado ao sector {self._sector_pt}", f"Aligned with {self._sector_pt} sector")],
+                [self._t("Margem EBITDA de Referência", "Benchmark EBITDA Margin"), "20.0% — 30.0%", self._t("% Vendas", "% Sales"), self._t(f"Projecto regista {ebitda_m:.1f}%", f"Project delivers {ebitda_m:.1f}%")],
+                [self._t("Rácio de Endividamento", "Debt Leverage Ratio"), "40.0% — 70.0%", self._t("% Capital", "% Capital"), self._t(f"Projecto parametrizado em {debt_r:.1f}%", f"Structured at {debt_r:.1f}% debt")],
+                [self._t("Retorno sobre Investimento (ROI)", "Return on Investment (ROI)"), "18.0% — 28.0%", self._t("Acumulado", "Cumulative"), self._t(f"ROI apurado de {roi_v:.1f}%", f"Measured ROI of {roi_v:.1f}%")],
             ]
         t_bench = self._exec_table(
-            ["INDICADOR DE BENCHMARKING", "MÉDIA SETORIAL ÁFRICA / ANGOLA", "UNIDADE", "DESEMPENHO RELATIVO DO PROJECTO"],
+            [self._t("INDICADOR DE BENCHMARKING", "BENCHMARK INDICATOR"), self._t(f"MÉDIA SETORIAL SADC / {c_name.upper()}", f"SADC / {c_name.upper()} BENCHMARK"), self._t("UNIDADE", "UNIT"), self._t("DESEMPENHO RELATIVO DO PROJECTO", "RELATIVE PROJECT PERFORMANCE")],
             bench_rows,
             col_widths=[5.5 * cm, 4.5 * cm, 2.5 * cm, 5.5 * cm],
         )
         self.elements.append(t_bench)
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        # 2.4 Viabilidade Comercial (A) & KPIs Específicos do Sector (Manual Profissional)
+        # 2.4 Viabilidade Comercial (A) & KPIs Específicos do Sector
         diag = self._bankable_diag
         comm = diag.get("commercial") or {}
         fx = float(self.data.exchange_rate or 1.0)
-        self.elements.append(Paragraph("<b>2.4. Viabilidade Comercial (TAM/SAM/SOM · CAGR · Clientes) & KPIs Específicos do Sector</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('2.4. Viabilidade Comercial (TAM/SAM/SOM · CAGR · Clientes) & KPIs Específicos do Sector', '2.4. Commercial Viability (TAM/SAM/SOM · CAGR · Customers) & Sector KPIs')}</b>", self.styles["ExecH2"]))
+        yr_short = self._t("ano", "yr")
         comm_rows = [
             [
-                "TAM / SAM / SOM (Mercado)",
+                self._t("TAM / SAM / SOM (Mercado)", "TAM / SAM / SOM (Market Sizing)"),
                 f"{self._safe_money(float(comm.get('tam_aoa', 0)) / max(fx, 1e-9))} / {self._safe_money(float(comm.get('sam_aoa', 0)) / max(fx, 1e-9))} / {self._safe_money(float(comm.get('som_aoa', 0)) / max(fx, 1e-9))}",
-                f"Quota de Mercado: <b>{float(comm.get('market_share_pct', 0)):.2f}%</b> · CAGR Mercado: <b>{float(comm.get('cagr_pct', 0)):.2f}%</b>",
+                f"{self._t('Quota de Mercado', 'Market Share')}: <b>{float(comm.get('market_share_pct', 0)):.2f}%</b> · {self._t('CAGR Mercado', 'Market CAGR')}: <b>{float(comm.get('cagr_pct', 0)):.2f}%</b>",
             ],
             [
-                "Clientes, Ticket & Lifetime Value",
-                f"{int(comm.get('buyers_count', 0)):,} clientes · Freq: {float(comm.get('purchase_frequency_annual', 12)):.0f}x/ano",
+                self._t("Clientes, Ticket & Lifetime Value", "Customers, Ticket & Lifetime Value"),
+                f"{int(comm.get('buyers_count', 0)):,} {self._t('clientes', 'clients')} · Freq: {float(comm.get('purchase_frequency_annual', 12)):.0f}x/{yr_short}",
                 f"Ticket: {self._safe_money(float(comm.get('avg_ticket_aoa', 0)) / max(fx, 1e-9))} · LTV: <b>{self._safe_money(float(comm.get('client_ltv_aoa', 0)) / max(fx, 1e-9))}</b>",
             ],
         ]
@@ -1523,16 +1669,16 @@ class InternationalReportPdf(PdfReportBuilder):
                     val_disp = f"{float(val_raw):,.2f} {unit_raw}".strip()
             else:
                 val_disp = str(val_raw or "—")
-            comm_rows.append([str(sk.get("label_pt") or sk.get("key")), f"<b>{val_disp}</b>", str(sk.get("formula") or "Indicador Sectorial SSOT")])
+            lbl_sk = str(sk.get("label_en") if (self.lang == "en" and sk.get("label_en")) else (sk.get("label_pt") or sk.get("key")))
+            comm_rows.append([lbl_sk, f"<b>{val_disp}</b>", str(sk.get("formula") or self._t("Indicador Sectorial SSOT", "SSOT Sector Metric"))])
         t_comm = self._exec_table(
-            ["DIMENSÃO / KPI DO SECTOR", "PARÂMETRO APURADO", "FÓRMULA / OBSERVAÇÃO BANCÁVEL"],
+            [self._t("DIMENSÃO / KPI DO SECTOR", "SECTOR DIMENSION / KPI"), self._t("PARÂMETRO APURADO", "MEASURED PARAMETER"), self._t("FÓRMULA / OBSERVAÇÃO BANCÁVEL", "FORMULA / BANKABLE NOTE")],
             comm_rows,
             col_widths=[5.2 * cm, 6.2 * cm, 6.6 * cm],
         )
         self.elements.append(t_comm)
         self.elements.append(Spacer(1, 0.18 * cm))
 
-        # Gráficos Lado a Lado: Funil TAM/SAM/SOM + Top Categorias de Custo & Interpretação Comercial
         cf_mkt = self.data.cash_flows or {}
         revs_mkt = cf_mkt.get("revenue") or []
         rev_y1_mkt = self._safe_num(revs_mkt[1] if len(revs_mkt) > 1 else 0.0) * fx
@@ -1548,6 +1694,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=132,
             theme=self.theme,
+            language=self.lang,
         )
         c_cost = build_opex_composition_chart(
             cost_items=self.data.cost_items or [],
@@ -1556,6 +1703,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=132,
             theme=self.theme,
+            language=self.lang,
         )
         t_mkt_viz = Table([[c_mkt, c_cost]], colWidths=[9.0 * cm, 9.0 * cm])
         t_mkt_viz.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
@@ -1564,11 +1712,16 @@ class InternationalReportPdf(PdfReportBuilder):
         mkt_share = (rev_y1_mkt / sam_v * 100.0) if sam_v > 0 else float(comm.get("market_share_pct", 0.0))
         self.elements.append(
             self._insight_callout(
-                "Leitura de Mercado & Benchmarking",
-                f"A receita prevista no Ano 1 ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) representa apenas <b>{mkt_share:.2f}%</b> "
-                f"do mercado endereçável (SAM), conferindo elevada margem realista de absorção sem saturação. "
-                f"Com CAGR de <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> e margem EBITDA média de "
-                f"<b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b>, o modelo posiciona-se competitivamente face ao benchmark regional.",
+                self._t("Leitura de Mercado & Benchmarking", "Market & Benchmarking Readout"),
+                self._t(
+                    f"A receita prevista no Ano 1 ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) representa apenas <b>{mkt_share:.2f}%</b> "
+                    f"do mercado endereçável (SAM), conferindo elevada margem realista de absorção sem saturação. "
+                    f"Com CAGR de <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> e margem EBITDA média de "
+                    f"<b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b>, o modelo posiciona-se competitivamente face ao benchmark regional.",
+                    f"Projected Year 1 revenue ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) captures just <b>{mkt_share:.2f}%</b> "
+                    f"of the Serviceable Addressable Market (SAM), providing realistic market-absorption headroom. "
+                    f"With <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> CAGR and <b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b> EBITDA margin, the project compares strongly against regional peers.",
+                ),
             )
         )
         self.elements.append(PageBreak())
@@ -1580,20 +1733,26 @@ class InternationalReportPdf(PdfReportBuilder):
         eco = self._economic_impact
         fx = float(self.data.exchange_rate or 1.0)
         horizon = int(eco.get("horizon_years") or 5)
+        cp = self._country_profile
+        c_name = self._country_name
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        yr_unit = self._t("Anos", "Years")
 
         self.elements.append(
             self._banner_header(
                 "2B",
-                "AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL) & VAB",
-                f"Contexto do Produto ({eco['product_focus']}), Valor Acrescentado Bruto e Substituição de Importações",
+                self._t("AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL) & VAB", "ECONOMIC ENVIRONMENT (GLOBAL · SECTOR · NATIONAL) & GVA"),
+                self._t(
+                    f"Contexto do Produto ({eco['product_focus']}), Valor Acrescentado Bruto e Substituição de Importações",
+                    f"Product Context ({eco['product_focus']}), Gross Value Added (GVA) & Import Substitution",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        # 2B.1 Ambiente Económico Contextualizado ao Produto
         self.elements.append(
             Paragraph(
-                "<b>2B.1. Ambiente Económico — Economia Internacional, Produto Mundial & Economia Nacional</b>",
+                f"<b>{self._t('2B.1. Ambiente Económico — Economia Internacional, Produto Mundial & Economia Nacional', '2B.1. Economic Environment — International Outlook, Global Market & Domestic Context')}</b>",
                 self.styles["ExecH2"],
             )
         )
@@ -1604,67 +1763,86 @@ class InternationalReportPdf(PdfReportBuilder):
         nat_text = (
             str(eco["national_economy_pt"])
             if str(getattr(self.data.project, "country", "AO")).upper() == "AO"
-            else f"{sadc_cls['country_name_pt']} ({sadc_cls['agency_name']}): {sadc_cls['advisory_summary_pt']}"
+            else (
+                f"{c_name} ({cp['investment_agency']}): {strat}. {self._t('Prioridade sectorial', 'Sector priority')}: {sadc_cls.get('advisory_summary_pt') if self.lang == 'pt' else sadc_cls.get('advisory_summary_en', sadc_cls.get('advisory_summary_pt'))}"
+            )
         )
         macro_rows = [
-            ["ECONOMIA INTERNACIONAL", Paragraph(str(eco["international_economy_pt"]), self.styles["ExecCell"])],
-            [f"PRODUTO MUNDIAL\n({eco['product_focus'][:26]})", Paragraph(str(eco["world_product_pt"]), self.styles["ExecCell"])],
-            [f"ECONOMIA NACIONAL\n({sadc_cls['country_name_pt']} · {sadc_cls['agency_name']})", Paragraph(nat_text, self.styles["ExecCell"])],
+            [self._t("ECONOMIA INTERNACIONAL", "GLOBAL ECONOMY"), Paragraph(str(eco["international_economy_pt"]), self.styles["ExecCell"])],
+            [f"{self._t('PRODUTO MUNDIAL', 'WORLD MARKET')}\n({eco['product_focus'][:26]})", Paragraph(str(eco["world_product_pt"]), self.styles["ExecCell"])],
+            [f"{self._t('ECONOMIA NACIONAL', 'NATIONAL ECONOMY')}\n({c_name} · {cp['investment_agency']})", Paragraph(nat_text, self.styles["ExecCell"])],
             [
-                f"PRIORIDADE SADC / IDE\n({', '.join(sadc_cls['tags']) or 'REGIME GERAL'})",
-                Paragraph(str(sadc_cls["advisory_summary_pt"]), self.styles["ExecCell"]),
+                f"{self._t('PRIORIDADE SADC / IDE', 'SADC / FDI PRIORITY')}\n({', '.join(sadc_cls['tags']) or self._t('REGIME GERAL', 'GENERAL REGIME')})",
+                Paragraph(str(sadc_cls.get("advisory_summary_en") if (self.lang == "en" and sadc_cls.get("advisory_summary_en")) else sadc_cls["advisory_summary_pt"]), self.styles["ExecCell"]),
             ],
         ]
         t_macro = self._exec_table(
-            ["ESFERA MACROECONÓMICA", "ANÁLISE CONTEXTUALIZADA AO PRODUTO / SECTOR EM ESTUDO"],
+            [self._t("ESFERA MACROECONÓMICA", "MACROECONOMIC LAYER"), self._t("ANÁLISE CONTEXTUALIZADA AO PRODUTO / SECTOR EM ESTUDO", "CONTEXTUAL ANALYSIS FOR TARGET PRODUCT & SECTOR")],
             macro_rows,
             col_widths=[4.8 * cm, 13.2 * cm],
         )
         self.elements.append(t_macro)
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        # 2B.2 Valor Acrescentado Bruto (VAB), Impacto Económico-Social & Substituição de Importações
         self.elements.append(
             Paragraph(
-                "<b>2B.2. Valor Acrescentado Bruto (VAB), Impacto Económico-Social & Substituição de Importações</b>",
+                f"<b>{self._t('2B.2. Valor Acrescentado Bruto (VAB), Impacto Económico-Social & Substituição de Importações', '2B.2. Gross Value Added (GVA), Socio-Economic Impact & Import Substitution')}</b>",
                 self.styles["ExecH2"],
             )
         )
         impact_rows = [
             [
-                "VAB — Ano 1 / Média Anual",
+                self._t("VAB — Ano 1 / Média Anual", "GVA — Year 1 / Annual Avg."),
                 f"{self._safe_money(eco.get('vab_year1', 0.0))} / {self._safe_money(eco.get('vab_avg_year', 0.0))}",
-                f"Rácio VAB / Receita: {float(eco.get('vab_over_rev_pct', 0.0)):.1f}% · VAB / Investimento (I0): {float(eco.get('vab_over_i0', 0.0)):.2f}x",
+                self._t(
+                    f"Rácio VAB / Receita: {float(eco.get('vab_over_rev_pct', 0.0)):.1f}% · VAB / Investimento (I0): {float(eco.get('vab_over_i0', 0.0)):.2f}x",
+                    f"GVA / Revenue: {float(eco.get('vab_over_rev_pct', 0.0)):.1f}% · GVA / Investment (I0): {float(eco.get('vab_over_i0', 0.0)):.2f}x",
+                ),
             ],
             [
-                f"VAB Acumulado ({horizon} Anos)",
+                self._t(f"VAB Acumulado ({horizon} Anos)", f"Cumulative GVA ({horizon} Years)"),
                 f"<b>{self._safe_money(eco.get('vab_total', 0.0))}</b>",
-                "Riqueza nova líquida gerada na economia nacional (Salários + EBITDA + Impostos)",
+                self._t("Riqueza nova líquida gerada na economia nacional (Salários + EBITDA + Impostos)", "Net new value created in domestic economy (Payroll + EBITDA + Taxes)"),
             ],
             [
-                "Emprego Directo & Indirecto",
-                f"{int(eco.get('direct_jobs', 0))} dir. + {int(eco.get('indirect_jobs', 0))} indir. = <b>{int(eco.get('total_jobs', 0))} postos</b>",
-                f"Multiplicador sectorial {float(eco.get('jobs_multiplier', 1.5)):.1f}x · Inclusão: {float(eco.get('women_pct', 0.0)):.0f}% mulheres · {float(eco.get('youth_pct', 0.0)):.0f}% jovens",
+                self._t("Emprego Directo & Indirecto", "Direct & Indirect Employment"),
+                f"{int(eco.get('direct_jobs', 0))} dir. + {int(eco.get('indirect_jobs', 0))} indir. = <b>{int(eco.get('total_jobs', 0))} {self._t('postos', 'jobs')}</b>",
+                self._t(
+                    f"Multiplicador sectorial {float(eco.get('jobs_multiplier', 1.5)):.1f}x · Inclusão: {float(eco.get('women_pct', 0.0)):.0f}% mulheres · {float(eco.get('youth_pct', 0.0)):.0f}% jovens",
+                    f"Sector multiplier {float(eco.get('jobs_multiplier', 1.5)):.1f}x · Inclusion: {float(eco.get('women_pct', 0.0)):.0f}% women · {float(eco.get('youth_pct', 0.0)):.0f}% youth",
+                ),
             ],
             [
-                "Massa Salarial & INSS (8% + 3%)",
+                self._t("Massa Salarial & Seg. Social (8% + 3%)", "Total Payroll & Social Security"),
                 self._safe_money(eco.get("payroll_total", 0.0)),
-                f"INSS Patronal (8%): {self._safe_money(eco.get('inss_patronal_total', 0.0))} · INSS Trab. (3%): {self._safe_money(eco.get('inss_trabalhador_total', 0.0))}",
+                self._t(
+                    f"Contribuição Patronal: {self._safe_money(eco.get('inss_patronal_total', 0.0))} · Trabalhador: {self._safe_money(eco.get('inss_trabalhador_total', 0.0))}",
+                    f"Employer Contrib.: {self._safe_money(eco.get('inss_patronal_total', 0.0))} · Employee: {self._safe_money(eco.get('inss_trabalhador_total', 0.0))}",
+                ),
             ],
             [
-                "Contribuição Fiscal & Parafiscal",
+                self._t("Contribuição Fiscal & Parafiscal", "Fiscal & Statutory Contribution"),
                 self._safe_money(eco.get("fiscal_contribution_total", 0.0)),
-                f"Imposto Industrial ({self._safe_money(eco.get('corp_tax_total', 0.0))}) + Segurança Social acumulada",
+                self._t(
+                    f"Imposto Corporativo ({self._safe_money(eco.get('corp_tax_total', 0.0))}) + Segurança Social acumulada",
+                    f"Corporate Income Tax ({self._safe_money(eco.get('corp_tax_total', 0.0))}) + Social Security",
+                ),
             ],
             [
-                "Substituição de Importações (Bruta)",
+                self._t("Substituição de Importações (Bruta)", "Gross Import Substitution"),
                 f"{self._safe_money(eco.get('gross_import_substitution', 0.0))} ({float(eco.get('import_subst_ratio_pct', 0.0)):.0f}%)",
-                f"Conteúdo Local no CAPEX: {float(eco.get('local_capex_pct', 0.0)):.0f}% · Insumos importados: {self._safe_money(eco.get('total_imported_outflows', 0.0))}",
+                self._t(
+                    f"Conteúdo Local no CAPEX: {float(eco.get('local_capex_pct', 0.0)):.0f}% · Insumos importados: {self._safe_money(eco.get('total_imported_outflows', 0.0))}",
+                    f"Local CAPEX Content: {float(eco.get('local_capex_pct', 0.0)):.0f}% · Imported inputs: {self._safe_money(eco.get('total_imported_outflows', 0.0))}",
+                ),
             ],
             [
-                "Poupança Líquida de Divisas (FX)",
+                self._t("Poupança Líquida de Divisas (FX)", "Net Foreign Exchange Savings (FX)"),
                 f"<b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b>",
-                f"Retenção cambial líquida de {float(eco.get('fx_savings_pct', 0.0)):.1f}% alinhada ao PRODESI & BNA",
+                self._t(
+                    f"Retenção cambial líquida de {float(eco.get('fx_savings_pct', 0.0)):.1f}% alinhada ao {cp['central_bank']}",
+                    f"Net FX retention of {float(eco.get('fx_savings_pct', 0.0)):.1f}% aligned with {cp['central_bank']}",
+                ),
             ],
         ]
         ine_ctx = getattr(self.data, "ine_import_context", None) or {}
@@ -1672,13 +1850,13 @@ class InternationalReportPdf(PdfReportBuilder):
         if isinstance(ine_cat, dict):
             impact_rows.append(
                 [
-                    f"Radar INE ({ine_cat.get('latest_period', 'Actual')}) · {ine_cat.get('name_pt', '')[:28]}",
+                    f"Radar {cp['stats_agency']} ({ine_cat.get('latest_period', self._t('Actual', 'Latest'))}) · {ine_cat.get('name_pt', '')[:28]}",
                     f"IMI <b>{float(ine_cat.get('imi_pct', 0)):.1f}%</b> · YoY {float(ine_cat.get('yoy_growth_pct', 0)):+.1f}%",
-                    f"Peso Import. Nacional (ICS): {float(ine_cat.get('ics_pct', 0)):.1f}% · SCR Líquido actual: {float(ine_cat.get('scr_net_pct', 0)):.1f}%",
+                    f"{self._t('Peso Import. Nacional (ICS)', 'Import Share (ICS)')}: {float(ine_cat.get('ics_pct', 0)):.1f}% · SCR: {float(ine_cat.get('scr_net_pct', 0)):.1f}%",
                 ]
             )
         t_impact = self._exec_table(
-            ["INDICADOR DE IMPACTO ECONÓMICO-SOCIAL", "VALOR APURADO", "DECOMPOSIÇÃO & ALINHAMENTO IFC / BNA"],
+            [self._t("INDICADOR DE IMPACTO ECONÓMICO-SOCIAL", "SOCIO-ECONOMIC IMPACT METRIC"), self._t("VALOR APURADO", "MEASURED VALUE"), self._t("DECOMPOSIÇÃO & ALINHAMENTO IFC / SADC", "BREAKDOWN & IFC / SADC ALIGNMENT")],
             impact_rows,
             col_widths=[5.6 * cm, 5.0 * cm, 7.4 * cm],
         )
@@ -1695,7 +1873,7 @@ class InternationalReportPdf(PdfReportBuilder):
         if ppp_ctx:
             self.elements.append(
                 Paragraph(
-                    "<b>2B.3. Avaliação Económico-Social (CBA) & Estrutura PPP / Infraestruturas</b>",
+                    f"<b>{self._t('2B.3. Avaliação Económico-Social (CBA) & Estrutura PPP / Infraestruturas', '2B.3. Socio-Economic Cost-Benefit Analysis (CBA) & PPP Structure')}</b>",
                     self.styles["ExecH2"],
                 )
             )
@@ -1703,51 +1881,51 @@ class InternationalReportPdf(PdfReportBuilder):
             vfm_str = (
                 f"{ppp_ctx['vfm_savings_pct']:+.2f}% vs PSC"
                 if ppp_ctx.get("vfm_savings_pct") is not None
-                else "N/A (Não PPP)"
+                else self._t("N/A (Não PPP)", "N/A (Non-PPP)")
             )
             cba_rows = [
                 [
-                    "Tipologia Institucional do Promotor",
-                    f"<b>{ppp_ctx['promoter_label_pt']}</b>",
-                    "Enquadramento legal (Lei PPP / Contratação Pública / Privado)",
+                    self._t("Tipologia Institucional do Promotor", "Sponsor Institutional Typology"),
+                    f"<b>{ppp_ctx.get('promoter_label_en') if (self.lang == 'en' and ppp_ctx.get('promoter_label_en')) else ppp_ctx['promoter_label_pt']}</b>",
+                    f"{self._t('Enquadramento legal', 'Legal framework')} ({cp['ppp_law_en'] if self.lang == 'en' else cp['ppp_law']})",
                 ],
                 [
-                    "ENPV — VAL Económico-Social (Taxa Social 10%)",
+                    self._t("ENPV — VAL Económico-Social (Taxa Social 10%)", "ENPV — Economic NPV (10% Social Rate)"),
                     f"<b>{self._safe_money(ppp_ctx.get('enpv') or 0.0)}</b>",
-                    "Inclui externalidades económicas & receita fiscal sombra (AfDB/BM) > 0",
+                    self._t("Inclui externalidades económicas & receita fiscal sombra (AfDB/BM) > 0", "Includes economic externalities & shadow fiscal revenue (AfDB/WB) > 0"),
                 ],
                 [
-                    "EIRR — TIR Económica & Rácio BCR",
+                    self._t("EIRR — TIR Económica & Rácio BCR", "EIRR — Economic IRR & BCR Ratio"),
                     f"<b>{eirr_str}</b> · BCR <b>{float(ppp_ctx.get('bcr') or 0.0):.2f}x</b>",
-                    "Critério Banco Mundial / AfDB: EIRR >= 10,0% e BCR >= 1,00x",
+                    self._t("Critério Banco Mundial / AfDB: EIRR >= 10,0% e BCR >= 1,00x", "World Bank / AfDB hurdle: EIRR >= 10.0% and BCR >= 1.00x"),
                 ],
                 [
-                    "Value for Money (VfM vs Comparador PSC)",
+                    self._t("Value for Money (VfM vs Comparador PSC)", "Value for Money (VfM vs PSC Benchmark)"),
                     f"<b>{vfm_str}</b>",
-                    "Poupança económica da entrega PPP face à execução pública tradicional",
+                    self._t("Poupança económica da entrega PPP face à execução pública tradicional", "Lifecycle value savings of PPP procurement vs traditional public delivery"),
                 ],
                 [
-                    "Subvenção Pública (VGF) & Cap. Privado Líquido",
+                    self._t("Subvenção Pública (VGF) & Cap. Privado Líquido", "Public Grant (VGF) & Net Private Capital"),
                     f"{self._safe_money(ppp_ctx['vgf_grant_amount'])} / {self._safe_money(ppp_ctx['net_private_investment'])}",
-                    "Viability Gap Funding (Fundo Perdido) + investimento líquido privado",
+                    self._t("Viability Gap Funding (Fundo Perdido) + investimento líquido privado", "Viability Gap Funding (VGF) + net private capital commitment"),
                 ],
                 [
-                    "Faseamento de Construção (Período EPC)",
-                    f"<b>{int(ppp_ctx['construction_years'])} Ano(s)</b>",
-                    "Desembolso faseado de CAPEX com carência operacional até conclusão",
+                    self._t("Faseamento de Construção (Período EPC)", "Construction Phasing (EPC Period)"),
+                    f"<b>{int(ppp_ctx['construction_years'])} {self._t('Ano(s)', 'Year(s)')}</b>",
+                    self._t("Desembolso faseado de CAPEX com carência operacional até conclusão", "Phased CAPEX disbursement with grace period through commissioning"),
                 ],
             ]
             t_cba = self._exec_table(
-                ["ANÁLISE CUSTO-BENEFÍCIO (CBA / PPP)", "VALOR APURADO", "CRITÉRIO AfDB / BANCO MUNDIAL"],
+                [self._t("ANÁLISE CUSTO-BENEFÍCIO (CBA / PPP)", "COST-BENEFIT ANALYSIS (CBA / PPP)"), self._t("VALOR APURADO", "MEASURED VALUE"), self._t("CRITÉRIO AfDB / BANCO MUNDIAL", "AfDB / WORLD BANK STANDARD")],
                 cba_rows,
                 col_widths=[5.8 * cm, 4.8 * cm, 7.4 * cm],
             )
             self.elements.append(t_cba)
             self.elements.append(Spacer(1, 0.25 * cm))
-            self._footnote("[8] Banco Africano de Desenvolvimento (AfDB) & World Bank PPP Reference Guide — Economic CBA.")
+            self._footnote("[8] African Development Bank (AfDB) & World Bank PPP Reference Guide — Economic CBA.")
 
-        self._footnote("[3] INE Angola — Folha de Informação Rápida do Comércio Externo & Contas Nacionais.")
-        self._footnote("[6] Ministério da Economia e Planeamento — PRODESI & Lei do Investimento Privado AIPEX [7].")
+        self._footnote(f"[3] {cp['stats_agency']} ({c_name}) — {self._t('Estatísticas do Comércio Externo & Contas Nacionais.', 'External Trade Statistics & National Accounts.')}")
+        self._footnote(f"[6] {cp['investment_agency']} — {strat} [7].")
         eco_chart = build_economic_impact_chart(
             vab_total=float(eco.get("vab_total", 0.0)) * fx,
             payroll_total=float(eco.get("payroll_total", 0.0)) * fx,
@@ -1757,6 +1935,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=148,
             theme=self.theme,
+            language=self.lang,
         )
         cf_2b = self.data.cash_flows or {}
         rev_sum_2b = sum(self._safe_num(x) for x in (cf_2b.get("revenue") or [])[1:]) * fx
@@ -1772,6 +1951,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=148,
             theme=self.theme,
+            language=self.lang,
         )
         t_eco_strip = Table(
             [[eco_chart, vab_waterfall]],
@@ -1790,9 +1970,14 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.2 * cm))
         self.elements.append(
             Paragraph(
-                f"<b>Síntese Macroeconómica [3][6]:</b> O projecto gera VAB acumulado de <b>{self._safe_money(eco.get('vab_total', 0.0))}</b> "
-                f"({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% das receitas), cria <b>{int(eco.get('total_jobs', 0))} empregos</b> "
-                f"e assegura poupança líquida de divisas de <b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b>.",
+                self._t(
+                    f"<b>Síntese Macroeconómica [3][6]:</b> O projecto gera VAB acumulado de <b>{self._safe_money(eco.get('vab_total', 0.0))}</b> "
+                    f"({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% das receitas), cria <b>{int(eco.get('total_jobs', 0))} empregos</b> "
+                    f"e assegura poupança líquida de divisas de <b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b>.",
+                    f"<b>Macroeconomic Synthesis [3][6]:</b> The project generates cumulative GVA of <b>{self._safe_money(eco.get('vab_total', 0.0))}</b> "
+                    f"({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% of revenue), creates <b>{int(eco.get('total_jobs', 0))} jobs</b>, "
+                    f"and delivers net FX savings of <b>{self._safe_money(eco.get('net_fx_savings', 0.0))}</b>.",
+                ),
                 self.styles["ExecBody"],
             )
         )
@@ -1803,14 +1988,26 @@ class InternationalReportPdf(PdfReportBuilder):
     # -------------------------------------------------------------------------
     def _build_page5_strategic_swot_regulatory(self) -> None:
         p = self.data.project
-        self.elements.append(self._banner_header("III", "DIAGNÓSTICO ESTRATÉGICO (SWOT) & POLÍTICAS DE FOMENTO", "Missão Organizacional, Análise de Forças Competitivas e Alinhamento Governamental"))
+        cp = self._country_profile
+        c_name = self._country_name
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+
+        self.elements.append(
+            self._banner_header(
+                "III",
+                self._t("DIAGNÓSTICO ESTRATÉGICO (SWOT) & POLÍTICAS DE FOMENTO", "STRATEGIC DIAGNOSTIC (SWOT) & POLICY ALIGNMENT"),
+                self._t("Missão Organizacional, Análise de Forças Competitivas e Alinhamento Governamental", "Corporate Mission, Competitive Forces & National Development Policy Alignment"),
+            )
+        )
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        mission_txt = getattr(p, "mission", None) or (
-            "Produzir e fornecer com excelência produtos e serviços de referência, promovendo o desenvolvimento sustentável e a criação de postos de trabalho."
+        mission_txt = getattr(p, "mission", None) or self._t(
+            "Produzir e fornecer com excelência produtos e serviços de referência, promovendo o desenvolvimento sustentável e a criação de postos de trabalho.",
+            "Deliver high-quality products and services reliably while driving sustainable economic growth and skilled local employment.",
         )
-        vision_txt = getattr(p, "vision", None) or (
-            "Consolidar-se como operador líder e referência de fiabilidade e eficiência técnica no seu sector de actuação."
+        vision_txt = getattr(p, "vision", None) or self._t(
+            "Consolidar-se como operador líder e referência de fiabilidade e eficiência técnica no seu sector de actuação.",
+            "Establish market leadership as a benchmark of operational reliability and technical efficiency across SADC.",
         )
         raw_values = getattr(p, "core_values", None)
         if isinstance(raw_values, (list, tuple)):
@@ -1818,13 +2015,16 @@ class InternationalReportPdf(PdfReportBuilder):
         else:
             values_txt = str(raw_values) if raw_values else ""
         if not values_txt:
-            values_txt = "Rigor técnico, integridade, sustentabilidade ambiental, valorização do capital humano e compromisso com os clientes e financiadores."
+            values_txt = self._t(
+                "Rigor técnico, integridade, sustentabilidade ambiental, valorização do capital humano e compromisso com os clientes e financiadores.",
+                "Technical rigor, integrity, ESG stewardship, human capital development, and transparent lender accountability.",
+            )
 
         mvv_data = [
             [
-                Paragraph(f"<b>MISSÃO CORPORATIVA</b><br/><font color='#1E293B' size='7.5'>{mission_txt}</font>", self.styles["ExecCell"]),
-                Paragraph(f"<b>VISÃO ESTRATÉGICA</b><br/><font color='#1E293B' size='7.5'>{vision_txt}</font>", self.styles["ExecCell"]),
-                Paragraph(f"<b>VALORES ESSENCIAIS</b><br/><font color='#1E293B' size='7.5'>{values_txt}</font>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('MISSÃO CORPORATIVA', 'CORPORATE MISSION')}</b><br/><font color='#1E293B' size='7.5'>{mission_txt}</font>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('VISÃO ESTRATÉGICA', 'STRATEGIC VISION')}</b><br/><font color='#1E293B' size='7.5'>{vision_txt}</font>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('VALORES ESSENCIAIS', 'CORE VALUES')}</b><br/><font color='#1E293B' size='7.5'>{values_txt}</font>", self.styles["ExecCell"]),
             ]
         ]
         t_mvv = Table(mvv_data, colWidths=[6.0 * cm, 6.0 * cm, 6.0 * cm])
@@ -1844,24 +2044,37 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_mvv)
         self.elements.append(Spacer(1, 0.4 * cm))
 
-        self.elements.append(Paragraph("<b>3.2. Matriz Estratégica SWOT (Forças, Fraquezas, Oportunidades e Ameaças)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('3.2. Matriz Estratégica SWOT (Forças, Fraquezas, Oportunidades e Ameaças)', '3.2. Strategic SWOT Matrix (Strengths, Weaknesses, Opportunities & Threats)')}</b>", self.styles["ExecH2"]))
         swot = p.swot_analysis or {}
-        forces = swot.get("strengths") or ["Domínio técnico da gestão", "Localização geográfica vantajosa", "Custos operacionais controlados"]
-        weaknesses = swot.get("weaknesses") or ["Necessidade de modernização de máquinas", "Dependência inicial de crédito", "Fundo de maneio limitado"]
-        opportunities = swot.get("opportunities") or ["Incentivos do Aviso BNA 10/2020", "Substituição activa de importações", "Crescimento da procura interna"]
-        threats = swot.get("threats") or ["Instabilidade cambial de insumos", "Atrasos logísticos na reposição", "Variação de preços no mercado"]
+        forces = swot.get("strengths") or self._t(
+            ["Domínio técnico da gestão", "Localização geográfica vantajosa", "Custos operacionais controlados"],
+            ["Experienced technical management", "Strategic logistics corridor access", "Competitive unit cost base"],
+        )
+        weaknesses = swot.get("weaknesses") or self._t(
+            ["Necessidade de modernização de máquinas", "Dependência inicial de crédito", "Fundo de maneio limitado"],
+            ["High upfront equipment CAPEX", "Initial senior debt reliance", "Working capital ramp-up buffer"],
+        )
+        opportunities = swot.get("opportunities") or [
+            self._t(f"Linhas de fomento ({cp['central_bank']} / DFIs)", f"Development finance facilities ({cp['central_bank']} / DFIs)"),
+            self._t("Substituição activa de importações", "Active regional import substitution"),
+            self._t("Crescimento da procura interna e SADC", "Growing domestic and SADC regional demand"),
+        ]
+        threats = swot.get("threats") or self._t(
+            ["Instabilidade cambial de insumos", "Atrasos logísticos na reposição", "Variação de preços no mercado"],
+            ["FX volatility on imported inputs", "Supply-chain lead-time variance", "Competitive market pricing pressure"],
+        )
 
         def _format_list(items: list) -> str:
             return "<br/>".join(f"• {it}" for it in items[:4])
 
         swot_table_data = [
             [
-                Paragraph(f"<b>FORÇAS (STRENGTHS) — INTERNAS</b><br/><font color='#1E293B' size='7.5'>{_format_list(forces)}</font>", self.styles["ExecCell"]),
-                Paragraph(f"<b>OPORTUNIDADES (OPPORTUNITIES) — EXTERNAS</b><br/><font color='#1E293B' size='7.5'>{_format_list(opportunities)}</font>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('FORÇAS (STRENGTHS) — INTERNAS', 'STRENGTHS — INTERNAL')}</b><br/><font color='#1E293B' size='7.5'>{_format_list(forces)}</font>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('OPORTUNIDADES (OPPORTUNITIES) — EXTERNAS', 'OPPORTUNITIES — EXTERNAL')}</b><br/><font color='#1E293B' size='7.5'>{_format_list(opportunities)}</font>", self.styles["ExecCell"]),
             ],
             [
-                Paragraph(f"<b>FRAQUEZAS (WEAKNESSES) — INTERNAS</b><br/><font color='#1E293B' size='7.5'>{_format_list(weaknesses)}</font>", self.styles["ExecCell"]),
-                Paragraph(f"<b>AMEAÇAS (THREATS) — EXTERNAS</b><br/><font color='#1E293B' size='7.5'>{_format_list(threats)}</font>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('FRAQUEZAS (WEAKNESSES) — INTERNAS', 'WEAKNESSES — INTERNAL')}</b><br/><font color='#1E293B' size='7.5'>{_format_list(weaknesses)}</font>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('AMEAÇAS (THREATS) — EXTERNAS', 'THREATS — EXTERNAL')}</b><br/><font color='#1E293B' size='7.5'>{_format_list(threats)}</font>", self.styles["ExecCell"]),
             ],
         ]
         t_swot = Table(swot_table_data, colWidths=[9.0 * cm, 9.0 * cm])
@@ -1884,28 +2097,43 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_swot)
         self.elements.append(Spacer(1, 0.4 * cm))
 
-        self.elements.append(Paragraph("<b>3.3. Análise PESTEL & Alinhamento Estratégico (ODS / Agenda 2063 / SADC)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('3.3. Análise PESTEL & Alinhamento Estratégico (ODS / Agenda 2063 / SADC)', '3.3. PESTEL Analysis & Strategic Alignment (SDGs / Agenda 2063 / SADC)')}</b>", self.styles["ExecH2"]))
         vu_s = self._vuiff
         st_al = vu_s.get("strategic_alignment") or {}
-        sdgs_str = " · ".join(st_al.get("sdgs") or ["ODS 8", "ODS 9", "ODS 12"])
+        sdgs_str = " · ".join(st_al.get("sdgs") or ["SDG 8", "SDG 9", "SDG 12"])
         pestel_rows = [[dim, detail] for dim, detail in (vu_s.get("pestel") or [])]
-        pestel_rows.append(["Agenda 2063 / SADC / ODS", f"{st_al.get('agenda_2063', '')} | {st_al.get('sadc_alignment', '')} | {sdgs_str}"])
+        pestel_rows.append([self._t("Agenda 2063 / SADC / ODS", "Agenda 2063 / SADC / SDGs"), f"{st_al.get('agenda_2063', '')} | {st_al.get('sadc_alignment', '')} | {sdgs_str}"])
         t_pestel = self._exec_table(
-            ["DIMENSÃO PESTEL / ESTRATÉGICA", "AVALIAÇÃO CONTEXTUAL E IMPACTOS NO PROJECTO"],
+            [self._t("DIMENSÃO PESTEL / ESTRATÉGICA", "PESTEL / STRATEGIC DIMENSION"), self._t("AVALIAÇÃO CONTEXTUAL E IMPACTOS NO PROJECTO", "CONTEXTUAL ASSESSMENT & PROJECT IMPACT")],
             pestel_rows,
             col_widths=[4.6 * cm, 13.4 * cm],
         )
         self.elements.append(t_pestel)
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        self.elements.append(Paragraph("<b>3.4. Enquadramento nos Programas de Fomento e Regime de Benefícios</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t(f'3.4. Enquadramento nos Programas de Fomento ({c_name}) & Regime de Benefícios', f'3.4. Development Finance & Incentive Regimes ({c_name})')}</b>", self.styles["ExecH2"]))
         reg_rows = [
-            ["Aviso BNA N.º 10/2020 & PAC", "Crédito Bancário Bonificado ao Sector Real", "Taxa bonificada (mín. 7.5% - máx. 10.0%) e prazos até 7 anos", "Cumpre integralmente"],
-            ["PRODESI (Produção Nacional)", "Prioridade nos Concursos e Aquisições do Estado", "Apoio à certificação e colocação no mercado interno", "Elegível"],
-            ["Regime de Incentivos Fiscais AIPEX", "Crédito Fiscal e Redução de Imposto Industrial", "Redução de até 50% da taxa de Imposto Industrial por 5 anos", "Candidatura pronta"],
+            [
+                f"{cp['central_bank']} / DFIs",
+                self._t("Linhas de Crédito Bancário ao Sector Real", "Development Credit Lines to Productive Sector"),
+                self._t("Taxas concessionais e carência operacional alinhadas ao ciclo do projecto", "Concessional credit pricing and grace periods aligned to ramp-up"),
+                self._t("Cumpre integralmente", "Fully Compliant"),
+            ],
+            [
+                strat[:42],
+                self._t("Prioridade Estratégica & Conteúdo Local", "Strategic Sector & Local Content Priority"),
+                self._t(f"Elegível a fomento produtivo, compras públicas e integração regional SADC ({c_name})", f"Eligible for productive incentives, public procurement, and SADC regional trade ({c_name})"),
+                self._t("Elegível", "Eligible"),
+            ],
+            [
+                f"{cp['investment_agency']} ({c_name})",
+                self._t("Regime de Incentivos Fiscais e Aduaneiros", "Private Investment Tax & Customs Incentives"),
+                self._t("Isenção aduaneira sobre bens de capital e incentivos fiscais em Imposto Corporativo", "Capital goods duty exemptions and corporate tax relief under investment code"),
+                self._t("Candidatura pronta", "Application Ready"),
+            ],
         ]
         t_reg = self._exec_table(
-            ["PROGRAMA / REGIME LEGAL", "NATUREZA DO INCENTIVO", "IMPACTO TÉCNICO E FINANCEIRO NO PROJECTO", "CONFORMIDADE"],
+            [self._t("PROGRAMA / REGIME LEGAL", "PROGRAM / LEGAL REGIME"), self._t("NATUREZA DO INCENTIVO", "INCENTIVE MECHANISM"), self._t("IMPACTO TÉCNICO E FINANCEIRO NO PROJECTO", "TECHNICAL & FINANCIAL IMPACT"), self._t("CONFORMIDADE", "STATUS")],
             reg_rows,
             col_widths=[4.5 * cm, 4.5 * cm, 6.5 * cm, 2.5 * cm],
         )
@@ -1913,15 +2141,20 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.2 * cm))
         self.elements.append(
             self._insight_callout(
-                "Leitura Estratégica (SWOT, PESTEL & Fomento)",
-                f"A matriz SWOT evidencia <b>{len(forces)} forças internas</b> e <b>{len(opportunities)} oportunidades externas</b> "
-                f"capazes de neutralizar os riscos macro/cambiais identificados na análise PESTEL ({st_al.get('country_name', p.country)}). "
-                f"A elegibilidade aos incentivos fiscais e linhas bonificadas de crédito ao sector real reduz o custo ponderado de capital (WACC) e protege a margem líquida.",
+                self._t("Leitura Estratégica (SWOT, PESTEL & Fomento)", "Strategic Readout (SWOT, PESTEL & Incentives)"),
+                self._t(
+                    f"A matriz SWOT evidencia <b>{len(forces)} forças internas</b> e <b>{len(opportunities)} oportunidades externas</b> "
+                    f"capazes de neutralizar os riscos macro/cambiais identificados na análise PESTEL ({c_name}). "
+                    f"A elegibilidade aos incentivos fiscais ({cp['investment_agency']}) e linhas de financiamento ao sector real reduz o custo ponderado de capital (WACC).",
+                    f"The SWOT matrix highlights <b>{len(forces)} internal strengths</b> and <b>{len(opportunities)} external opportunities</b> "
+                    f"capable of mitigating macro/FX risks identified under PESTEL ({c_name}). "
+                    f"Eligibility for investment incentives ({cp['investment_agency']}) and real-sector credit lines optimizes WACC and safeguards net margins.",
+                ),
             )
         )
         self.elements.append(PageBreak())
 
-        # Sub-página 5B: Mapa de Localização, Cronograma Visual Gantt, Arquitectura Técnica & 3.4 Viabilidade
+        # Sub-página 5B: Mapa de Localização, Cronograma Visual Gantt, Arquitectura Técnica & 3.5 Viabilidade
         diag = self._bankable_diag
         tech = diag.get("technical") or {}
         oper = diag.get("operational") or {}
@@ -1933,8 +2166,11 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "III-B",
-                "LOCALIZAÇÃO (MAPA), CRONOGRAMA VISUAL GANTT & ARQUITECTURA TÉCNICA",
-                "Mapa de Localização do Investimento em Angola, Cronograma de Execução e Fluxograma Técnico Sectorial",
+                self._t("LOCALIZAÇÃO (MAPA), CRONOGRAMA VISUAL GANTT & ARQUITECTURA TÉCNICA", "LOCATION MAP, IMPLEMENTATION GANTT & TECHNICAL ARCHITECTURE"),
+                self._t(
+                    f"Mapa de Localização do Investimento ({c_name}), Cronograma de Execução e Fluxograma Técnico Sectorial",
+                    f"Investment Location Map ({c_name}), Execution Schedule & Sector Technical Flow",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
@@ -1949,6 +2185,8 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=162,
             theme=self.theme,
+            language=self.lang,
+            country=getattr(p, "country", "AO"),
         )
         gantt_chart = build_implementation_gantt_chart(
             horizon_years=horizon_yrs,
@@ -1956,6 +2194,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=162,
             theme=self.theme,
+            language=self.lang,
         )
         t_geo_sched = Table([[map_chart, gantt_chart]], colWidths=[9.0 * cm, 9.0 * cm])
         t_geo_sched.setStyle(
@@ -1972,18 +2211,20 @@ class InternationalReportPdf(PdfReportBuilder):
 
         self.elements.append(
             Paragraph(
-                "<b>3.4. Arquitectura Técnica Operacional (Fluxo de Engenharia & Capacidade)</b>",
+                f"<b>{self._t('3.4. Arquitectura Técnica Operacional (Fluxo de Engenharia & Capacidade)', '3.4. Operational Technical Architecture (Engineering Flow & Capacity)')}</b>",
                 self.styles["ExecH2"],
             )
         )
         sec_diagram = build_sector_technical_diagram(
-            sector_label=str(eco.get("sector_label_pt") or p.sector or "Operação"),
+            sector_label=self._sector_pt,
             sector_code=str(p.sector or "other"),
             capacity_pct=float(tech.get("utilization_pct", 70.0)),
             workers_count=int(oper.get("workers_count", 12)),
             width=510,
             height=84,
             theme=self.theme,
+            language=self.lang,
+            country_name=c_name,
         )
         self.elements.append(sec_diagram)
         self.elements.append(Spacer(1, 0.25 * cm))
@@ -1991,34 +2232,41 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._photo_plate_card(
                 kind="infra",
-                title=f"Infraestrutura Regional, Acessos & Corredor Logístico ({p.company_province or 'Angola'})",
-                caption="Enquadramento logístico e portuário/rodoviário de suporte ao escoamento produtivo [5].",
+                title=self._t(
+                    f"Infraestrutura Regional, Acessos & Corredor Logístico ({p.company_province or c_name})",
+                    f"Regional Infrastructure, Access Roads & Logistics Corridor ({p.company_province or c_name})",
+                ),
+                caption=self._t(
+                    f"Enquadramento logístico e portuário/rodoviário de suporte ao escoamento produtivo em {c_name} [5].",
+                    f"Regional port, road, and logistics infrastructure supporting project distribution in {c_name} [5].",
+                ),
                 img_h=4.3 * cm,
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
 
         # 3.5 Viabilidade Técnica (B) & Viabilidade Operacional (C)
-        self.elements.append(Paragraph("<b>3.5. Viabilidade Técnica (Capacidade & Logística) e Viabilidade Operacional (Produtividade)</b>", self.styles["ExecH2"]))
+        yes_no = lambda cond: self._t("Sim", "Yes") if cond else self._t("Não", "No")
+        self.elements.append(Paragraph(f"<b>{self._t('3.5. Viabilidade Técnica (Capacidade & Logística) e Viabilidade Operacional (Produtividade)', '3.5. Technical Feasibility (Capacity & Logistics) & Operational Productivity')}</b>", self.styles["ExecH2"]))
         tech_op_rows = [
             [
-                "Localização & Infraestruturas (B)",
-                f"Energia: {'Sim' if tech.get('has_power') else 'Não'} · Água: {'Sim' if tech.get('has_water') else 'Não'} · Acessos: {'Sim' if tech.get('has_road_access') else 'Não'}",
-                f"Distância mercado: {float(tech.get('distance_to_market_km', 0)):.1f} km · Transporte: {float(tech.get('avg_transport_time_hours', 0)):.1f}h · Prontidão: <b>{float(tech.get('infra_readiness_pct', 100)):.0f}%</b>",
+                self._t("Localização & Infraestruturas (B)", "Location & Utilities (B)"),
+                f"{self._t('Energia', 'Power')}: {yes_no(tech.get('has_power'))} · {self._t('Água', 'Water')}: {yes_no(tech.get('has_water'))} · {self._t('Acessos', 'Roads')}: {yes_no(tech.get('has_road_access'))}",
+                f"{self._t('Distância mercado', 'Market dist.')}: {float(tech.get('distance_to_market_km', 0)):.1f} km · {self._t('Transporte', 'Transit')}: {float(tech.get('avg_transport_time_hours', 0)):.1f}h · {self._t('Prontidão', 'Readiness')}: <b>{float(tech.get('infra_readiness_pct', 100)):.0f}%</b>",
             ],
             [
-                "Capacidade & Taxa de Utilização (B)",
-                f"Instalada: {float(tech.get('installed_capacity', 0)):,.0f} · Utilizada: {float(tech.get('utilized_capacity', 0)):,.0f}",
-                f"Taxa Utilização: <b>{float(tech.get('utilization_pct', 0)):.1f}%</b> · Escalável: {'Sim' if tech.get('is_scalable') else 'Não'}",
+                self._t("Capacidade & Taxa de Utilização (B)", "Capacity & Utilization Rate (B)"),
+                f"{self._t('Instalada', 'Installed')}: {float(tech.get('installed_capacity', 0)):,.0f} · {self._t('Utilizada', 'Utilized')}: {float(tech.get('utilized_capacity', 0)):,.0f}",
+                f"{self._t('Taxa Utilização', 'Utilization Rate')}: <b>{float(tech.get('utilization_pct', 0)):.1f}%</b> · {self._t('Escalável', 'Scalable')}: {yes_no(tech.get('is_scalable'))}",
             ],
             [
-                "Viabilidade Operacional & RH (C)",
-                f"Trabalhadores: {int(oper.get('workers_count', 12))} · Output/Trab.: <b>{float(oper.get('productivity_per_worker', 0)):,.1f} un</b>",
-                f"Processos Documentados: {'Sim' if oper.get('processes_documented') else 'Não'} · Lead Time: {float(oper.get('lead_time_days', 5)):.1f} dias · Efic.: {float(oper.get('operational_efficiency_pct', 85)):.0f}%",
+                self._t("Viabilidade Operacional & RH (C)", "Operational Feasibility & HR (C)"),
+                f"{self._t('Trabalhadores', 'Headcount')}: {int(oper.get('workers_count', 12))} · {self._t('Output/Trab.', 'Output/Worker')}: <b>{float(oper.get('productivity_per_worker', 0)):,.1f} {self._t('un', 'units')}</b>",
+                f"{self._t('Processos Documentados', 'SOPs Documented')}: {yes_no(oper.get('processes_documented'))} · Lead Time: {float(oper.get('lead_time_days', 5)):.1f} {self._t('dias', 'days')} · {self._t('Efic.', 'Eff.')}: {float(oper.get('operational_efficiency_pct', 85)):.0f}%",
             ],
         ]
         t_tech_op = self._exec_table(
-            ["PILAR DE DIAGNÓSTICO", "PARÂMETROS VERIFICADOS", "INDICADORES & PRONTIDÃO"],
+            [self._t("PILAR DE DIAGNÓSTICO", "DIAGNOSTIC PILLAR"), self._t("PARÂMETROS VERIFICADOS", "VERIFIED PARAMETERS"), self._t("INDICADORES & PRONTIDÃO", "METRICS & READINESS")],
             tech_op_rows,
             col_widths=[5.0 * cm, 6.3 * cm, 6.7 * cm],
         )
@@ -2037,55 +2285,67 @@ class InternationalReportPdf(PdfReportBuilder):
         nfm0_val = self._nfm0_val
         i0_val = self._i0_val
         opex_val = self._safe_num(cf.get("opex", [0, 0])[1] if len(cf.get("opex", [])) > 1 else self.data.opex_total, capex_val * 0.25)
+        cp = self._country_profile
+        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
+        nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
 
-        self.elements.append(self._banner_header("IV", "INVESTIMENTO GLOBAL (I<sub>0</sub>), FINANCIAMENTO & PLANO DE RH", "Discriminação Orçamental (CAPEX 4.1), Fundo de Maneio (NFM<sub>0</sub>), Fontes e Encargos INSS"))
+        self.elements.append(
+            self._banner_header(
+                "IV",
+                self._t("INVESTIMENTO GLOBAL (I<sub>0</sub>), FINANCIAMENTO & PLANO DE RH", "INITIAL INVESTMENT (I<sub>0</sub>), FINANCING & HR PLAN"),
+                self._t(
+                    "Discriminação Orçamental (CAPEX 4.1), Fundo de Maneio (NFM<sub>0</sub>), Fontes e Encargos Sociais",
+                    "CAPEX Breakdown (4.1), Working Capital (NWC<sub>0</sub>), Funding Mix & Payroll Obligations",
+                ),
+            )
+        )
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        self.elements.append(Paragraph("<b>4.1. Discriminação Orçamental de Imobilizações (CAPEX)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('4.1. Discriminação Orçamental de Imobilizações (CAPEX)', '4.1. Capital Expenditure Schedule (CAPEX)')}</b>", self.styles["ExecH2"]))
         capex_items = [i for i in (self.data.cost_items or []) if str(i.get("type", "")).lower() == "capex"]
         if not capex_items:
             capex_items = self.data.cost_items or []
         capex_rows = []
         if capex_items:
             for item in capex_items:
-                cat = item.get("category") or "Equipamento / Infraestrutura"
-                desc = (item.get("description") or "Item de investimento")[:38]
+                cat = item.get("category") or self._t("Equipamento / Infraestrutura", "Equipment / Infrastructure")
+                desc = (item.get("description") or self._t("Item de investimento", "Investment item"))[:38]
                 val = self._safe_num(item.get("total_amount") or item.get("total"), 0.0)
                 pct = (val / capex_val * 100.0) if capex_val > 0 else 0.0
-                sup = (item.get("supplier") or "Mercado Nacional")[:20]
+                sup = (item.get("supplier") or self._t("Mercado Nacional", "Domestic Market"))[:20]
                 capex_rows.append([cat, desc, self._safe_money(val), f"{pct:.1f}%", sup])
         else:
-            capex_rows = [["Imobilizações Corpóreas", "Equipamentos, infraestruturas e apetrechamento base", self._safe_money(capex_val), "100.0%", "Orçamento Global"]]
+            capex_rows = [[self._t("Imobilizações Corpóreas", "Tangible Fixed Assets"), self._t("Equipamentos, infraestruturas e apetrechamento base", "Equipment, infrastructure, and core civil works"), self._safe_money(capex_val), "100.0%", self._t("Orçamento Global", "Master Budget")]]
 
         capex_rows.append(
             [
-                Paragraph("<b>SUBTOTAL CAPEX (TABELA 4.1)</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>100% da Capacidade Instalada</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('SUBTOTAL CAPEX (TABELA 4.1)', 'CAPEX SUBTOTAL (TABLE 4.1)')}</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('100% da Capacidade Instalada', '100% Installed Capacity')}</b>", self.styles["ExecCellBold"]),
                 Paragraph(f"<b>{self._safe_money(capex_val)}</b>", self.styles["ExecCellRightBold"]),
                 Paragraph("<b>100.0%</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>Validado</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('Validado', 'Verified')}</b>", self.styles["ExecCellBold"]),
             ]
         )
         capex_rows.append(
             [
-                Paragraph("<b>(+) NFM<sub>0</sub> (Fundo de Maneio Inicial)</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>Existências iniciais + Reserva de tesouraria operacional</b>", self.styles["ExecCell"]),
+                Paragraph(f"<b>(+) {nwc_lbl} ({self._t('Fundo de Maneio Inicial', 'Initial Working Capital')})</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('Existências iniciais + Reserva de tesouraria operacional', 'Initial inventory + Operating cash buffer')}</b>", self.styles["ExecCell"]),
                 Paragraph(f"<b>{self._safe_money(nfm0_val)}</b>", self.styles["ExecCellRightBold"]),
                 Paragraph(f"<b>{(nfm0_val / i0_val * 100.0 if i0_val > 0 else 0.0):.1f}%</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>Calculado</b>", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('Calculado', 'Computed')}</b>", self.styles["ExecCell"]),
             ]
         )
         capex_rows.append(
             [
-                Paragraph("<b>(=) INVESTIMENTO GLOBAL UNIFICADO (I<sub>0</sub>)</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>Single Source of Truth (CAPEX 4.1 + NFM<sub>0</sub>)</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>(=) {self._t('INVESTIMENTO GLOBAL UNIFICADO', 'UNIFIED INITIAL INVESTMENT')} (I<sub>0</sub>)</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>Single Source of Truth (CAPEX 4.1 + {nwc_lbl})</b>", self.styles["ExecCellBold"]),
                 Paragraph(f"<b>{self._safe_money(i0_val)}</b>", self.styles["ExecCellRightBold"]),
                 Paragraph("<b>100.0%</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>Ano 0 FCFF</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('Ano 0 FCFF', 'Year 0 FCFF')}</b>", self.styles["ExecCellBold"]),
             ]
         )
         t_capex = self._exec_table(
-            ["CATEGORIA DE ACTIVO", "DISCRIMINAÇÃO DO ITEM", "VALOR ORÇADO", "PART. (%)", "FONTE / FORNECEDOR"],
+            [self._t("CATEGORIA DE ACTIVO", "ASSET CATEGORY"), self._t("DISCRIMINAÇÃO DO ITEM", "ITEM DESCRIPTION"), self._t("VALOR ORÇADO", "BUDGET AMOUNT"), self._t("PART. (%)", "SHARE (%)"), self._t("FONTE / FORNECEDOR", "SOURCE / VENDOR")],
             capex_rows,
             col_widths=[4.3 * cm, 6.2 * cm, 3.4 * cm, 1.6 * cm, 2.5 * cm],
         )
@@ -2097,11 +2357,15 @@ class InternationalReportPdf(PdfReportBuilder):
         rec_days = int(assump.get("nfm_receivable_days") or 15)
         pay_days = int(assump.get("nfm_payable_days") or 30)
         res_months = float(assump.get("treasury_reserve_months") or 1.5)
-        self.elements.append(Paragraph("<b>4.2. Mapa de Necessidade de Fundo de Maneio (NFM) & Estrutura de Financiamento</b>", self.styles["ExecH2"]))
-        nfm_summary = (
-            f"<b>Parametrização NFM:</b> Prazo Médio de Existências: <b>{stock_days} dias</b> · "
-            f"Prazo Médio de Recebimento (PMR): <b>{rec_days} dias</b> · Prazo Médio de Pagamento (PMP): <b>{pay_days} dias</b> · "
-            f"Reserva de Tesouraria: <b>{res_months:.1f} meses OPEX</b>."
+        self.elements.append(Paragraph(f"<b>{self._t('4.2. Mapa de Necessidade de Fundo de Maneio (NFM) & Estrutura de Financiamento', '4.2. Working Capital (NWC) Cycle & Financing Structure')}</b>", self.styles["ExecH2"]))
+        d_u = self._t("dias", "days")
+        nfm_summary = self._t(
+            f"<b>Parametrização NFM:</b> Prazo Médio de Existências: <b>{stock_days} {d_u}</b> · "
+            f"Prazo Médio de Recebimento (PMR): <b>{rec_days} {d_u}</b> · Prazo Médio de Pagamento (PMP): <b>{pay_days} {d_u}</b> · "
+            f"Reserva de Tesouraria: <b>{res_months:.1f} meses OPEX</b>.",
+            f"<b>NWC Parameters:</b> Inventory Days (DIO): <b>{stock_days} {d_u}</b> · "
+            f"Receivables Days (DSO): <b>{rec_days} {d_u}</b> · Payables Days (DPO): <b>{pay_days} {d_u}</b> · "
+            f"Cash Buffer: <b>{res_months:.1f} months OPEX</b>.",
         )
         self.elements.append(Paragraph(nfm_summary, self.styles["ExecBody"]))
         self.elements.append(Spacer(1, 0.15 * cm))
@@ -2113,41 +2377,43 @@ class InternationalReportPdf(PdfReportBuilder):
         amort_sys = str(s.get("amortization_system") or assump.get("amortization_system") or "price").upper()
         loan_term = int(assump.get("loan_term_years") or self._horizon)
         int_rate = float(assump.get("interest_rate") or 15.0)
+        yr_lbl_s = self._t("ano", "yr")
+        yrs_lbl_s = self._t("anos", "years")
 
         fin_rows = [
-            ["Capitais Próprios (Promotor / Sócios)", self._safe_money(equity_val), f"{equity_pct:.1f}%", "Realização inicial sem encargos financeiros", "Disponível"],
-            [f"Financiamento Bancário ({amort_sys} · {int_rate:.1f}%/ano)", self._safe_money(debt_val), f"{debt_pct:.1f}%", f"Amortização {amort_sys} a {loan_term} anos (BNA 10/2020)", "Solicitado" if debt_val > 0 else "N/A"],
-            ["Subvenções / VGF Público", self._safe_money(s.get("vgf_grant_amount") or 0.0), "—", "Viability Gap Funding / subvenção pública de infraestruturas", "Aplicado" if float(s.get("vgf_grant_amount") or 0.0) > 0 else "Elegível"],
-            ["Blended / Green / Impact Finance", "Estruturado (DFIs)", "Tranche", "First-Loss DFI, Green Bonds (tCO2/água) e Impacto Social (IRIS+)", "Elegível VUIFF"],
+            [self._t("Capitais Próprios (Promotor / Sócios)", "Shareholders' Equity (Sponsors)"), self._safe_money(equity_val), f"{equity_pct:.1f}%", self._t("Realização inicial sem encargos financeiros", "Upfront equity injection without debt service"), self._t("Disponível", "Committed")],
+            [f"{self._t('Financiamento Bancário', 'Senior Bank Debt')} ({amort_sys} · {int_rate:.1f}%/{yr_lbl_s})", self._safe_money(debt_val), f"{debt_pct:.1f}%", f"{self._t('Amortização', 'Amortization')} {amort_sys} · {loan_term} {yrs_lbl_s} ({cp['central_bank']})", self._t("Solicitado", "Proposed") if debt_val > 0 else "N/A"],
+            [self._t("Subvenções / VGF Público", "Public Grants / VGF"), self._safe_money(s.get("vgf_grant_amount") or 0.0), "—", self._t("Viability Gap Funding / subvenção pública de infraestruturas", "Viability Gap Funding / public infrastructure grant"), self._t("Aplicado", "Applied") if float(s.get("vgf_grant_amount") or 0.0) > 0 else self._t("Elegível", "Eligible")],
+            ["Blended / Green / Impact Finance", self._t("Estruturado (DFIs)", "Structured (DFIs)"), self._t("Tranche", "Tranche"), self._t("First-Loss DFI, Green Bonds (tCO2/água) e Impacto Social (IRIS+)", "DFI First-Loss, Green Bonds (tCO2/water) & Impact Investing (IRIS+)"), self._t("Elegível VUIFF", "VUIFF Eligible")],
             [
-                Paragraph("<b>TOTAL DAS FONTES DE FINANCIAMENTO (I<sub>0</sub>)</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('TOTAL DAS FONTES DE FINANCIAMENTO', 'TOTAL FINANCING SOURCES')} (I<sub>0</sub>)</b>", self.styles["ExecCellBold"]),
                 Paragraph(f"<b>{self._safe_money(i0_val)}</b>", self.styles["ExecCellRightBold"]),
                 Paragraph("<b>100.0%</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>Cobertura Integral de CAPEX + NFM<sub>0</sub> (Fixos/Variáveis/Semi-variáveis)</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>Equilibrado</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('Cobertura Integral de CAPEX + NFM<sub>0</sub> (Fixos/Variáveis)', 'Full Coverage of CAPEX + NWC<sub>0</sub> (Fixed/Variable)')}</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('Equilibrado', 'Balanced')}</b>", self.styles["ExecCellBold"]),
             ],
         ]
         t_fin = self._exec_table(
-            ["FONTE DE RECURSOS", "MONTANTE", "PART. (%)", "MODALIDADE / CONDIÇÕES DE REEMBOLSO", "STATUS"],
+            [self._t("FONTE DE RECURSOS", "FUNDING SOURCE"), self._t("MONTANTE", "AMOUNT"), self._t("PART. (%)", "SHARE (%)"), self._t("MODALIDADE / CONDIÇÕES DE REEMBOLSO", "INSTRUMENT & REPAYMENT TERMS"), "STATUS"],
             fin_rows,
             col_widths=[5.8 * cm, 3.5 * cm, 1.8 * cm, 4.9 * cm, 2.0 * cm],
         )
         self.elements.append(t_fin)
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        # 4.3 Plano de RH e Encargos Sociais INSS (8% Empresa + 3% Trabalhador)
-        self.elements.append(Paragraph("<b>4.3. Plano de Recursos Humanos & Encargos Sociais (Lei Geral do Trabalho / INSS Angola)</b>", self.styles["ExecH2"]))
+        # 4.3 Plano de RH e Encargos Sociais
+        self.elements.append(Paragraph(f"<b>{self._t(f'4.3. Plano de Recursos Humanos & Encargos Sociais ({labor_fw})', f'4.3. Human Resources Plan & Statutory Payroll ({labor_fw})')}</b>", self.styles["ExecH2"]))
         hr_budget = opex_val * 0.3
         dir_sal = (hr_budget * 0.28) / 1.08
         tec_sal = (hr_budget * 0.42) / 1.08
         aux_sal = (hr_budget * 0.3) / 1.08
         hr_rows = [
-            ["Direcção & Gestão Executiva", "2", self._safe_money(dir_sal), self._safe_money(dir_sal * 0.08), self._safe_money(dir_sal * 0.03), self._safe_money(dir_sal * 1.08)],
-            ["Técnicos Especializados / Operadores", "4", self._safe_money(tec_sal), self._safe_money(tec_sal * 0.08), self._safe_money(tec_sal * 0.03), self._safe_money(tec_sal * 1.08)],
-            ["Auxiliares, Logística & Apoio Local", "6", self._safe_money(aux_sal), self._safe_money(aux_sal * 0.08), self._safe_money(aux_sal * 0.03), self._safe_money(aux_sal * 1.08)],
+            [self._t("Direcção & Gestão Executiva", "Executive Management & Finance"), "2", self._safe_money(dir_sal), self._safe_money(dir_sal * 0.08), self._safe_money(dir_sal * 0.03), self._safe_money(dir_sal * 1.08)],
+            [self._t("Técnicos Especializados / Operadores", "Skilled Technicians & Operators"), "4", self._safe_money(tec_sal), self._safe_money(tec_sal * 0.08), self._safe_money(tec_sal * 0.03), self._safe_money(tec_sal * 1.08)],
+            [self._t("Auxiliares, Logística & Apoio Local", "Logistics & Local Support Staff"), "6", self._safe_money(aux_sal), self._safe_money(aux_sal * 0.08), self._safe_money(aux_sal * 0.03), self._safe_money(aux_sal * 1.08)],
             [
-                Paragraph("<b>TOTAL MÃO-DE-OBRA LOCAL</b>", self.styles["ExecCellBold"]),
-                Paragraph("<b>12 postos</b>", self.styles["ExecCellCenter"]),
+                Paragraph(f"<b>{self._t('TOTAL MÃO-DE-OBRA LOCAL', 'TOTAL LOCAL WORKFORCE')}</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>12 {self._t('postos', 'jobs')}</b>", self.styles["ExecCellCenter"]),
                 Paragraph(f"<b>{self._safe_money(dir_sal + tec_sal + aux_sal)}</b>", self.styles["ExecCellRightBold"]),
                 Paragraph(f"<b>{self._safe_money((dir_sal + tec_sal + aux_sal) * 0.08)}</b>", self.styles["ExecCellRightBold"]),
                 Paragraph(f"<b>{self._safe_money((dir_sal + tec_sal + aux_sal) * 0.03)}</b>", self.styles["ExecCellRightBold"]),
@@ -2155,7 +2421,7 @@ class InternationalReportPdf(PdfReportBuilder):
             ],
         ]
         t_hr = self._exec_table(
-            ["CATEGORIA PROFISSIONAL", "POSTOS", "MASSA SALARIAL BASE", "INSS EMPRESA (8%)", "INSS TRAB. (3%)", "CUSTO TOTAL EMPRESA"],
+            [self._t("CATEGORIA PROFISSIONAL", "STAFF CATEGORY"), self._t("POSTOS", "HEADCOUNT"), self._t("MASSA SALARIAL BASE", "BASE PAYROLL"), self._t("ENCARGO PATRONAL (8%)", "EMPLOYER CONTRIB. (8%)"), self._t("RETENÇÃO TRAB. (3%)", "EMPLOYEE DED. (3%)"), self._t("CUSTO TOTAL EMPRESA", "TOTAL EMPLOYER COST")],
             hr_rows,
             col_widths=[4.6 * cm, 1.8 * cm, 3.1 * cm, 2.8 * cm, 2.7 * cm, 3.0 * cm],
             h_pad=2.0,
@@ -2174,19 +2440,164 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=118,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.15 * cm))
         nfm_share = (nfm0_val / i0_val * 100.0) if i0_val > 0 else 0.0
         self.elements.append(
             self._insight_callout(
-                "Leitura da Estrutura de Capital, NFM & Mão-de-Obra",
-                f"Do investimento global de <b>{self._safe_money(i0_val)}</b>, <b>{(100.0 - nfm_share):.1f}%</b> destina-se a CAPEX fixo "
-                f"e <b>{nfm_share:.1f}%</b> ({self._safe_money(nfm0_val)}) assegura fundo de maneio inicial (ciclo stock/PMR/PMP). "
-                f"A alavancagem de <b>{debt_pct:.1f}%</b> preserva autonomia sólida de <b>{equity_pct:.1f}%</b>, enquanto a folha salarial "
-                f"com INSS patronal (8%) absorve cerca de <b>30.0%</b> do OPEX anual.",
+                self._t("Leitura da Estrutura de Capital, NFM & Mão-de-Obra", "Capital Structure, Working Capital & Labor Readout"),
+                self._t(
+                    f"Do investimento global de <b>{self._safe_money(i0_val)}</b>, <b>{(100.0 - nfm_share):.1f}%</b> destina-se a CAPEX fixo "
+                    f"e <b>{nfm_share:.1f}%</b> ({self._safe_money(nfm0_val)}) assegura fundo de maneio inicial (ciclo stock/PMR/PMP). "
+                    f"A alavancagem de <b>{debt_pct:.1f}%</b> preserva autonomia sólida de <b>{equity_pct:.1f}%</b>, enquanto a folha salarial "
+                    f"com encargos sociais absorve cerca de <b>30.0%</b> do OPEX anual.",
+                    f"Out of total initial investment of <b>{self._safe_money(i0_val)}</b>, <b>{(100.0 - nfm_share):.1f}%</b> funds fixed CAPEX "
+                    f"and <b>{nfm_share:.1f}%</b> ({self._safe_money(nfm0_val)}) secures initial working capital (inventory/DSO/DPO cycle). "
+                    f"Debt leverage of <b>{debt_pct:.1f}%</b> maintains strong equity autonomy at <b>{equity_pct:.1f}%</b>, with payroll absorbing ~<b>30.0%</b> of annual OPEX.",
+                ),
             )
         )
+
+        # 4.4 Tabela Legal de Reintegrações e Amortizações (DP 207/15 + SADC)
+        from app.domain.catalog.cost_centers import compute_cost_center_analytics
+        from app.domain.catalog.depreciation_schedule import compute_legal_depreciation_schedule
+
+        dep_sched = compute_legal_depreciation_schedule(
+            self.data.cost_items,
+            horizon_years=self._horizon,
+            construction_years=int(assump.get("construction_years") or 0),
+            salvage_value_pct=float(self._safe_num(assump.get("salvage_value_pct"), 10.0)),
+            fallback_capex=capex_val,
+            fallback_depreciation_years=int(self._safe_num(assump.get("depreciation_years"), 5)),
+            country=str(getattr(self.data.project, "country", "AO") or "AO"),
+            language=self.lang,
+        )
+        if dep_sched.get("classes"):
+            self.elements.append(Spacer(1, 0.28 * cm))
+            self.elements.append(
+                Paragraph(
+                    f"<b>{self._t('4.4. Mapa Legal de Reintegrações e Amortizações por Classe de Activo', '4.4. Statutory Depreciation & Amortization Schedule by Asset Class')}</b> — {dep_sched['statute']}",
+                    self.styles["ExecH2"],
+                )
+            )
+            dep_rows = [
+                [
+                    Paragraph(f"{c['pgc_account']} · {c['label']}", self.styles["ExecCell"]),
+                    f"{c['rate_pct']:.2f}%" if c["depreciable"] else self._t("0% (Não Deprec.)", "0% (Land)"),
+                    f"{c['useful_life_years']} {self._t('anos', 'yrs')}" if c["depreciable"] else "—",
+                    self._safe_money_nowrap(c["gross_value_base"]),
+                    self._safe_money_nowrap(c["annual_depreciation_base"]),
+                    self._safe_money_nowrap(c["net_book_value_end_base"]),
+                ]
+                for c in dep_sched["classes"]
+            ]
+            dep_rows.append([
+                Paragraph(f"<b>{self._t('TOTAL LEGAL PONDERADO', 'WEIGHTED STATUTORY TOTAL')}</b>", self.styles["ExecCellBold"]),
+                f"{dep_sched['effective_annual_rate_pct']:.2f}%",
+                f"{dep_sched['weighted_useful_life_years']:.1f} {self._t('anos', 'yrs')}",
+                self._safe_money_nowrap(dep_sched["total_capex_base"]),
+                self._safe_money_nowrap(dep_sched["total_annual_depreciation_base"]),
+                self._safe_money_nowrap(sum(c["net_book_value_end_base"] for c in dep_sched["classes"])),
+            ])
+            self.elements.append(
+                self._exec_table(
+                    [
+                        self._t("CLASSE LEGAL DE ACTIVO", "STATUTORY ASSET CLASS"),
+                        self._t("TAXA/ANO", "RATE/YR"),
+                        self._t("VIDA ÚTIL", "USEFUL LIFE"),
+                        self._t("VALOR BRUTO", "GROSS VALUE"),
+                        self._t("QUOTA ANUAL", "ANNUAL QUOTA"),
+                        self._t(f"VAL. LÍQ. A{self._horizon}", f"NBV YR{self._horizon}"),
+                    ],
+                    dep_rows,
+                    col_widths=[6.0 * cm, 2.0 * cm, 2.0 * cm, 2.8 * cm, 2.6 * cm, 2.6 * cm],
+                    h_pad=1.6,
+                )
+            )
+            self.elements.append(
+                self._insight_callout(
+                    self._t("Leitura Fiscal das Amortizações", "Tax Shield & Depreciation Readout"),
+                    self._t(
+                        f"Sob o regime legal ({dep_sched['statute']}), a taxa efectiva ponderada do CAPEX é de "
+                        f"<b>{dep_sched['effective_annual_rate_pct']:.2f}%/ano</b> (vida útil média ponderada de "
+                        f"<b>{dep_sched['weighted_useful_life_years']:.1f} anos</b>), gerando quota anual de referência de "
+                        f"<b>{self._safe_money(dep_sched['total_annual_depreciation_base'])}</b> para escudo fiscal.",
+                        f"Under {dep_sched['statute']}, weighted effective CAPEX depreciation runs at "
+                        f"<b>{dep_sched['effective_annual_rate_pct']:.2f}%/yr</b> (weighted useful life of "
+                        f"<b>{dep_sched['weighted_useful_life_years']:.1f} years</b>), generating an annual tax-shield quota of "
+                        f"<b>{self._safe_money(dep_sched['total_annual_depreciation_base'])}</b>.",
+                    ),
+                )
+            )
+
+        # 4.5 Contabilidade Analítica por Centros de Custos
+        rev_y1_base = float((cf.get("revenue") or [0, 0])[1] if len(cf.get("revenue") or []) > 1 else assump.get("annual_revenue_year1") or 0.0)
+        cc_data = compute_cost_center_analytics(
+            self.data.cost_items,
+            annual_revenue_y1=rev_y1_base,
+            fallback_capex=capex_val,
+            fallback_opex=opex_val or float(assump.get("opex_annual") or 0.0),
+            language=self.lang,
+        )
+        if cc_data.get("centers"):
+            self.elements.append(Spacer(1, 0.25 * cm))
+            self.elements.append(
+                Paragraph(
+                    f"<b>{self._t('4.5. Contabilidade Analítica — Centros de Custos & Margem de Contribuição', '4.5. Analytical Accounting — Cost Centers & Contribution Margin')}</b>",
+                    self.styles["ExecH2"],
+                )
+            )
+            cc_rows = [
+                [
+                    Paragraph(c["label"], self.styles["ExecCell"]),
+                    c["nature_label"],
+                    self._safe_money_nowrap(c["capex_base"]),
+                    f"{c['capex_share_pct']:.1f}%",
+                    self._safe_money_nowrap(c["opex_base"]),
+                    f"{c['opex_share_pct']:.1f}%",
+                ]
+                for c in cc_data["centers"]
+            ]
+            cc_rows.append([
+                Paragraph(f"<b>{self._t('TOTAL CENTROS DE CUSTOS', 'TOTAL COST CENTERS')}</b>", self.styles["ExecCellBold"]),
+                self._t("100% Rastreável", "100% Tracked"),
+                self._safe_money_nowrap(cc_data["total_capex_base"]),
+                "100.0%",
+                self._safe_money_nowrap(cc_data["total_opex_base"]),
+                "100.0%",
+            ])
+            self.elements.append(
+                self._exec_table(
+                    [
+                        self._t("CENTRO DE CUSTOS", "COST CENTER"),
+                        self._t("NATUREZA", "COST NATURE"),
+                        "CAPEX",
+                        self._t("PESO CAPEX", "CAPEX %"),
+                        self._t("OPEX ANUAL", "ANNUAL OPEX"),
+                        self._t("PESO OPEX", "OPEX %"),
+                    ],
+                    cc_rows,
+                    col_widths=[5.6 * cm, 3.2 * cm, 2.8 * cm, 1.8 * cm, 2.8 * cm, 1.8 * cm],
+                    h_pad=1.6,
+                )
+            )
+            self.elements.append(
+                self._insight_callout(
+                    self._t("Leitura Analítica (Directos vs. Overheads)", "Analytical Cost Readout (Direct vs. Overheads)"),
+                    self._t(
+                        f"Os custos directos operacionais/logísticos representam <b>{cc_data['direct_share_pct']:.1f}%</b> do OPEX "
+                        f"({self._safe_money(cc_data['direct_opex_base'])}), deixando uma <b>Margem de Contribuição Analítica</b> no Ano 1 "
+                        f"de <b>{self._safe_money(cc_data['contribution_margin_base'])}</b> (<b>{cc_data['contribution_margin_pct']:.1f}%</b> da receita) "
+                        f"antes de estrutura e overheads (<b>{cc_data['overhead_share_pct']:.1f}%</b>).",
+                        f"Direct operating & logistics centers absorb <b>{cc_data['direct_share_pct']:.1f}%</b> of OPEX "
+                        f"({self._safe_money(cc_data['direct_opex_base'])}), yielding Year-1 <b>Analytical Contribution Margin</b> of "
+                        f"<b>{self._safe_money(cc_data['contribution_margin_base'])}</b> (<b>{cc_data['contribution_margin_pct']:.1f}%</b> of revenue) "
+                        f"prior to commercial & G & A overheads (<b>{cc_data['overhead_share_pct']:.1f}%</b>).",
+                    ),
+                )
+            )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -2200,13 +2611,27 @@ class InternationalReportPdf(PdfReportBuilder):
         if not op_years:
             op_years = list(range(1, horizon + 1))
         n_yrs = len(op_years)
+        cp = self._country_profile
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        yr_unit = self._t("Anos", "Years")
 
-        self.elements.append(self._banner_header("V", f"DEMONSTRAÇÃO DE RESULTADOS PREVISIONAL (DRE {n_yrs} ANOS)", "Projecções Financeiras de Receitas, OPEX, EBITDA, Amortizações, Juros e Resultado Líquido"))
+        self.elements.append(
+            self._banner_header(
+                "V",
+                self._t(f"DEMONSTRAÇÃO DE RESULTADOS PREVISIONAL (DRE {n_yrs} ANOS)", f"PROJECTED INCOME STATEMENT (P/L {n_yrs} YEARS)"),
+                self._t(
+                    "Projecções Financeiras de Receitas, OPEX, EBITDA, Amortizações, Juros e Resultado Líquido",
+                    "Multi-Year Forecast of Revenue, OPEX, EBITDA, Depreciation, Interest & Net Income",
+                ),
+            )
+        )
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        dre_intro = (
+        dre_intro = self._t(
             f"A Demonstração de Resultados do Exercício (DRE) previsional abrange o horizonte integral de <b>{n_yrs} anos</b>, "
-            f"estruturada segundo o Plano Geral de Contabilidade Angolano (PGC) e o Código do Imposto Industrial."
+            f"estruturada segundo o normativo <b>{acc_std}</b> e legislação fiscal de {self._country_name}.",
+            f"The projected Income Statement (P/L) spans the full <b>{n_yrs}-year</b> horizon, "
+            f"structured in accordance with <b>{acc_std}</b> and corporate tax regulations of {self._country_name}.",
         )
         self.elements.append(Paragraph(dre_intro, self.styles["ExecBody"]))
         assump_dre = self.data.assumptions or {}
@@ -2221,15 +2646,19 @@ class InternationalReportPdf(PdfReportBuilder):
                 rv = op_drivers_dre.get(fspec.key)
                 if rv is not None:
                     val_txt = self._safe_money(rv) if fspec.field_type == "currency" else f"{rv} {fspec.unit}"
-                    drv_parts.append(f"{fspec.label_pt}: <b>{val_txt}</b>")
+                    lbl_f = getattr(fspec, "label_en", None) if self.lang == "en" else fspec.label_pt
+                    drv_parts.append(f"{lbl_f or fspec.label_pt}: <b>{val_txt}</b>")
             if drv_parts:
                 self.elements.append(Spacer(1, 0.15 * cm))
+                spec_lbl = getattr(spec, "label_en", None) if self.lang == "en" else spec.label_pt
+                rev_formula = getattr(spec, "revenue_formula_en", None) if self.lang == "en" else spec.revenue_formula_pt
+                reg_fw = acc_std if str(getattr(self.data.project, "country", "AO")).upper() not in ("AO", "ANGOLA") else ", ".join(spec.regulatory_frameworks[:2])
                 self.elements.append(
                     Paragraph(
                         (
-                            f"<b>Modelo Operacional Sectorial ({spec.label_pt}):</b> "
+                            f"<b>{self._t('Modelo Operacional Sectorial', 'Sector Operating Drivers')} ({spec_lbl or spec.label_pt}):</b> "
                             + " · ".join(drv_parts)
-                            + f"<br/><font color='#475569'><i>Base técnica: {spec.revenue_formula_pt} ({', '.join(spec.regulatory_frameworks[:2])}).</i></font>"
+                            + f"<br/><font color='#475569'><i>{self._t('Base técnica', 'Technical formula')}: {rev_formula or spec.revenue_formula_pt} ({reg_fw}).</i></font>"
                         ),
                         self.styles["ExecBody"],
                     )
@@ -2260,7 +2689,7 @@ class InternationalReportPdf(PdfReportBuilder):
         for b_idx, idx_chunk in enumerate(dre_slices):
             if b_idx > 0:
                 self.elements.append(Spacer(1, 0.25 * cm))
-                self.elements.append(Paragraph(f"<b>5.1 (Cont.). DRE Previsional — Anos {op_years[idx_chunk[0]]} a {op_years[idx_chunk[-1]]}</b>", self.styles["ExecH2"]))
+                self.elements.append(Paragraph(f"<b>{self._t('5.1 (Cont.). DRE Previsional — Anos', '5.1 (Cont.). Projected P/L — Years')} {op_years[idx_chunk[0]]}–{op_years[idx_chunk[-1]]}</b>", self.styles["ExecH2"]))
             c_len = len(idx_chunk)
             num_style = self.styles["ExecNumCompact"] if c_len > 5 else self.styles["ExecNum"]
             num_bold_style = self.styles["ExecNumCompactBold"] if c_len > 5 else self.styles["ExecNumBold"]
@@ -2274,30 +2703,31 @@ class InternationalReportPdf(PdfReportBuilder):
                 return Paragraph(pct_str, num_style)
 
             dre_table_rows = [
-                ["Volume de Negócios / Receitas Brutas"] + [_dre_num(rev[i]) for i in idx_chunk],
-                ["(-) Custos Operacionais (OPEX)"] + [_dre_num(opx[i]) for i in idx_chunk],
-                [Paragraph("<b>(=) EBITDA (Resultado Oper. Bruto)</b>", self.styles["ExecCellBold"])] + [_dre_num(ebitda[i], bold=True) for i in idx_chunk],
-                ["Margem EBITDA (%)"] + [_dre_pct(f"{(ebitda[i] / rev[i] * 100.0):.1f}%" if rev[i] else "0.0%") for i in idx_chunk],
-                ["(-) Amortizações e Depreciações"] + [_dre_num(depr[i]) for i in idx_chunk],
-                [Paragraph("<b>(=) EBIT (Resultado Operacional)</b>", self.styles["ExecCellBold"])] + [_dre_num(ebit[i], bold=True) for i in idx_chunk],
-                ["(-) Juros Financeiros da Dívida"] + [_dre_num(interest[i]) for i in idx_chunk],
-                ["(=) Resultado Antes Impostos (EBT)"] + [_dre_num(ebt[i]) for i in idx_chunk],
-                ["(-) Imposto Industrial"] + [_dre_num(tax[i]) for i in idx_chunk],
-                [Paragraph("<b>(=) RESULTADO LÍQUIDO (LUCRO)</b>", self.styles["ExecCellBold"])] + [_dre_num(net_inc[i], bold=True) for i in idx_chunk],
-                ["Margem Líquida Previsional (%)"] + [_dre_pct(f"{(net_inc[i] / rev[i] * 100.0):.1f}%" if rev[i] else "0.0%") for i in idx_chunk],
+                [self._t("Volume de Negócios / Receitas Brutas", "Gross Operating Revenue")] + [_dre_num(rev[i]) for i in idx_chunk],
+                [self._t("(-) Custos Operacionais (OPEX)", "(-) Operating Expenses (OPEX)")] + [_dre_num(opx[i]) for i in idx_chunk],
+                [Paragraph(f"<b>(=) EBITDA ({self._t('Resultado Oper. Bruto', 'Operating Profit Before Deprec. & Amort.')})</b>", self.styles["ExecCellBold"])] + [_dre_num(ebitda[i], bold=True) for i in idx_chunk],
+                [self._t("Margem EBITDA (%)", "EBITDA Margin (%)")] + [_dre_pct(f"{(ebitda[i] / rev[i] * 100.0):.1f}%" if rev[i] else "0.0%") for i in idx_chunk],
+                [self._t("(-) Amortizações e Depreciações", "(-) Depreciation & Amortization")] + [_dre_num(depr[i]) for i in idx_chunk],
+                [Paragraph(f"<b>(=) EBIT ({self._t('Resultado Operacional', 'Operating Income')})</b>", self.styles["ExecCellBold"])] + [_dre_num(ebit[i], bold=True) for i in idx_chunk],
+                [self._t("(-) Juros Financeiros da Dívida", "(-) Debt Interest Expense")] + [_dre_num(interest[i]) for i in idx_chunk],
+                [self._t("(=) Resultado Antes Impostos (EBT)", "(=) Earnings Before Taxes (EBT)")] + [_dre_num(ebt[i]) for i in idx_chunk],
+                [self._t("(-) Imposto Corporativo / Industrial", "(-) Corporate Income Tax")] + [_dre_num(tax[i]) for i in idx_chunk],
+                [Paragraph(f"<b>(=) {self._t('RESULTADO LÍQUIDO (LUCRO)', 'NET INCOME (PROFIT AFTER TAX)')}</b>", self.styles["ExecCellBold"])] + [_dre_num(net_inc[i], bold=True) for i in idx_chunk],
+                [self._t("Margem Líquida Previsional (%)", "Net Profit Margin (%)")] + [_dre_pct(f"{(net_inc[i] / rev[i] * 100.0):.1f}%" if rev[i] else "0.0%") for i in idx_chunk],
             ]
 
             label_w = 4.5 * cm if c_len <= 5 else 3.8 * cm
             val_w = (18.0 * cm - label_w) / max(1, c_len)
             col_widths_dre = [label_w] + [val_w] * c_len
-            headers_dre = ["RUBRICA CONTABILÍSTICA"] + [f"ANO {op_years[i]}" for i in idx_chunk]
+            yr_col_p = self._t("ANO", "YEAR")
+            headers_dre = [self._t("RUBRICA CONTABILÍSTICA", "LINE ITEM")] + [f"{yr_col_p} {op_years[i]}" for i in idx_chunk]
             t_dre = self._exec_table(headers_dre, dre_table_rows, col_widths=col_widths_dre, h_pad=1.5 if c_len <= 5 else 1.0)
             self.elements.append(t_dre)
         self.elements.append(Spacer(1, 0.35 * cm))
 
         # Síntese Analítica DRE + Gráfico Minimalista de Break-Even
-        self._footnote("[4] Plano Geral de Contabilidade (PGC) Angolano — Decreto n.º 82/01 & Código do Imposto Industrial.")
-        self.elements.append(Paragraph("<b>5.2. Análise de Rentabilidade & Gráfico Linear de Ponto de Equilíbrio (Break-Even) [4]</b>", self.styles["ExecH2"]))
+        self._footnote(f"[4] {acc_std} — {self._t('Normativo Contabilístico e Fiscal Aplicável', 'Applicable Accounting & Corporate Tax Framework')} ({self._country_name}).")
+        self.elements.append(Paragraph(f"<b>{self._t('5.2. Análise de Rentabilidade & Gráfico Linear de Ponto de Equilíbrio (Break-Even) [4]', '5.2. Profitability Analysis & Linear Break-Even Chart [4]')}</b>", self.styles["ExecH2"]))
         total_ebitda = sum(ebitda)
         total_net = sum(net_inc)
         s_dre = self.data.indicators_summary or {}
@@ -2314,22 +2744,30 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=148,
             theme=self.theme,
+            language=self.lang,
         )
         if total_ebitda <= 0:
-            dre_notes = (
+            dre_notes = self._t(
                 f"<b>Alerta Operacional [4]:</b> EBITDA acumulado de <b>{self._safe_money(total_ebitda)}</b> "
-                f"e Resultado Líquido de <b>{self._safe_money(total_net)}</b>. Receitas insuficientes face ao OPEX projectado."
+                f"e Resultado Líquido de <b>{self._safe_money(total_net)}</b>. Receitas insuficientes face ao OPEX projectado.",
+                f"<b>Operating Alert [4]:</b> Cumulative EBITDA of <b>{self._safe_money(total_ebitda)}</b> "
+                f"and Net Income of <b>{self._safe_money(total_net)}</b>. Projected revenue does not cover OPEX.",
             )
         elif total_net <= 0:
-            dre_notes = (
+            dre_notes = self._t(
                 f"<b>Equilíbrio Parcial [4]:</b> EBITDA acumulado positivo de <b>{self._safe_money(total_ebitda)}</b>, "
-                f"mas encargos/amortizações levam a Resultado Líquido acumulado de <b>{self._safe_money(total_net)}</b>."
+                f"mas encargos/amortizações levam a Resultado Líquido acumulado de <b>{self._safe_money(total_net)}</b>.",
+                f"<b>Partial Break-Even [4]:</b> Positive cumulative EBITDA of <b>{self._safe_money(total_ebitda)}</b>, "
+                f"but depreciation and interest yield net cumulative result of <b>{self._safe_money(total_net)}</b>.",
             )
         else:
-            dre_notes = (
+            dre_notes = self._t(
                 f"<b>Desempenho Sustentável [4]:</b> EBITDA acumulado de <b>{self._safe_money(total_ebitda)}</b> e "
                 f"Resultado Líquido de <b>{self._safe_money(total_net)}</b> (margem líquida de {(net_inc[-1] / rev[-1] * 100.0 if rev[-1] else 0.0):.1f}% no Ano {op_years[-1]}).<br/><br/>"
-                f"<b>Cobertura Break-Even:</b> Ponto de equilíbrio médio de <b>{self._safe_money(self._safe_num(s_dre.get('break_even_revenue'), 0.0))}</b>/ano."
+                f"<b>Cobertura Break-Even:</b> Ponto de equilíbrio médio de <b>{self._safe_money(self._safe_num(s_dre.get('break_even_revenue'), 0.0))}</b>/ano.",
+                f"<b>Sustainable Performance [4]:</b> Cumulative EBITDA of <b>{self._safe_money(total_ebitda)}</b> and "
+                f"Net Income of <b>{self._safe_money(total_net)}</b> ({(net_inc[-1] / rev[-1] * 100.0 if rev[-1] else 0.0):.1f}% net margin in Year {op_years[-1]}).<br/><br/>"
+                f"<b>Break-Even Coverage:</b> Average break-even revenue of <b>{self._safe_money(self._safe_num(s_dre.get('break_even_revenue'), 0.0))}</b>/yr.",
             )
         t_dre_viz = Table([[bep_chart, Paragraph(dre_notes, self.styles["ExecCell"])]], colWidths=[9.1 * cm, 8.9 * cm])
         t_dre_viz.setStyle(
@@ -2360,11 +2798,21 @@ class InternationalReportPdf(PdfReportBuilder):
         n_cols = len(years)
         op_years = [int(y) for y in years if int(y) > 0]
         n_op = len(op_years)
+        cp = self._country_profile
 
-        self.elements.append(self._banner_header("VI", "MAPA DE FLUXOS DE CAIXA (FCFF/FCFE) & SERVIÇO DA DÍVIDA", f"Tesouraria Operacional ({horizon} Anos), CFADS, Tabela Bancária e Rácio DSCR Anual"))
+        self.elements.append(
+            self._banner_header(
+                "VI",
+                self._t("MAPA DE FLUXOS DE CAIXA (FCFF/FCFE) & SERVIÇO DA DÍVIDA", "CASH FLOW SCHEDULE (FCFF/FCFE) & DEBT SERVICE"),
+                self._t(
+                    f"Tesouraria Operacional ({horizon} Anos), CFADS, Tabela Bancária e Rácio DSCR Anual",
+                    f"Operating Cash Flow ({horizon} Years), CFADS, Senior Debt Schedule & Annual DSCR",
+                ),
+            )
+        )
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        self.elements.append(Paragraph(f"<b>6.1. Mapa de Cash Flow Projetado (Anos 0 a {horizon})</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t(f'6.1. Mapa de Cash Flow Projetado (Anos 0 a {horizon})', f'6.1. Projected Cash Flow Statement (Years 0 to {horizon})')}</b>", self.styles["ExecH2"]))
 
         def _get_series_full(key: str, default_val: float = 0.0) -> list[float]:
             arr = cf.get(key) or []
@@ -2378,12 +2826,14 @@ class InternationalReportPdf(PdfReportBuilder):
         fcfe_s = _get_series_full("fcfe")
         cum_fcf_s = _get_series_full("cumulative_fcf")
         inv_row = [-self._i0_val] + [0.0] * (n_cols - 1)
+        nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
+        dnwc_lbl = self._t("ΔNFM", "ΔNWC")
 
         cf_slices = self._chunk_list(list(range(n_cols)), 6) if n_cols > 7 else [list(range(n_cols))]
         for c_blk_i, idx_chunk in enumerate(cf_slices):
             if c_blk_i > 0:
                 self.elements.append(Spacer(1, 0.2 * cm))
-                self.elements.append(Paragraph(f"<b>6.1 (Cont.). Fluxos de Caixa — Anos {years[idx_chunk[0]]} a {years[idx_chunk[-1]]}</b>", self.styles["ExecH2"]))
+                self.elements.append(Paragraph(f"<b>{self._t('6.1 (Cont.). Fluxos de Caixa — Anos', '6.1 (Cont.). Cash Flows — Years')} {years[idx_chunk[0]]}–{years[idx_chunk[-1]]}</b>", self.styles["ExecH2"]))
             c_len = len(idx_chunk)
             num_style = self.styles["ExecNumCompact"] if c_len > 5 else self.styles["ExecNum"]
             num_bold = self.styles["ExecNumCompactBold"] if c_len > 5 else self.styles["ExecNumBold"]
@@ -2394,25 +2844,26 @@ class InternationalReportPdf(PdfReportBuilder):
                 return Paragraph(f"<b>{txt}</b>" if bold else txt, st)
 
             cf_table_rows = [
-                ["(-) Investimento Global (I<sub>0</sub> = CAPEX + NFM<sub>0</sub>)"] + [_cf_num(inv_row[i]) for i in idx_chunk],
-                ["(+) EBITDA Operacional"] + [_cf_num(ebitda_s[i]) for i in idx_chunk],
-                ["(-) Imposto Industrial"] + [_cf_num(tax_s[i]) for i in idx_chunk],
-                ["(-) Variação de Fundo de Maneio (ΔNFM)"] + [_cf_num(d_wc_s[i]) for i in idx_chunk],
-                [Paragraph("<b>(=) Fluxo Operacional Disponível (CFADS)</b>", self.styles["ExecCellBold"])] + [_cf_num(cfads_s[i], bold=True) for i in idx_chunk],
-                [Paragraph("<b>(=) Fluxo de Caixa Livre (FCFF — WACC)</b>", self.styles["ExecCellBold"])] + [_cf_num(fcff_s[i], bold=True) for i in idx_chunk],
-                ["(=) Fluxo Livre do Accionista (FCFE)"] + [_cf_num(fcfe_s[i]) for i in idx_chunk],
-                [Paragraph("<b>(=) Saldo FCFF Acumulado</b>", self.styles["ExecCellBold"])] + [_cf_num(cum_fcf_s[i], bold=True) for i in idx_chunk],
+                [f"(-) {self._t('Investimento Global', 'Initial Investment')} (I<sub>0</sub> = CAPEX + {nwc_lbl})"] + [_cf_num(inv_row[i]) for i in idx_chunk],
+                [f"(+) {self._t('EBITDA Operacional', 'Operating EBITDA')}"] + [_cf_num(ebitda_s[i]) for i in idx_chunk],
+                [f"(-) {self._t('Imposto Corporativo / Industrial', 'Corporate Income Tax')}"] + [_cf_num(tax_s[i]) for i in idx_chunk],
+                [f"(-) {self._t('Variação de Fundo de Maneio', 'Change in Working Capital')} ({dnwc_lbl})"] + [_cf_num(d_wc_s[i]) for i in idx_chunk],
+                [Paragraph(f"<b>(=) {self._t('Fluxo Operacional Disponível (CFADS)', 'Cash Flow Available for Debt Service (CFADS)')}</b>", self.styles["ExecCellBold"])] + [_cf_num(cfads_s[i], bold=True) for i in idx_chunk],
+                [Paragraph(f"<b>(=) {self._t('Fluxo de Caixa Livre (FCFF — WACC)', 'Unlevered Free Cash Flow (FCFF)')}</b>", self.styles["ExecCellBold"])] + [_cf_num(fcff_s[i], bold=True) for i in idx_chunk],
+                [f"(=) {self._t('Fluxo Livre do Accionista (FCFE)', 'Free Cash Flow to Equity (FCFE)')}"] + [_cf_num(fcfe_s[i]) for i in idx_chunk],
+                [Paragraph(f"<b>(=) {self._t('Saldo FCFF Acumulado', 'Cumulative FCFF Balance')}</b>", self.styles["ExecCellBold"])] + [_cf_num(cum_fcf_s[i], bold=True) for i in idx_chunk],
             ]
 
             lbl_w = 4.0 * cm if c_len <= 6 else 3.5 * cm
             val_w = (18.0 * cm - lbl_w) / max(1, c_len)
-            headers_cf = ["FLUXOS FINANCEIROS"] + [f"ANO {years[i]}" for i in idx_chunk]
+            yr_col_p = self._t("ANO", "YEAR")
+            headers_cf = [self._t("FLUXOS FINANCEIROS", "CASH FLOW LINE")] + [f"{yr_col_p} {years[i]}" for i in idx_chunk]
             t_cf = self._exec_table(headers_cf, cf_table_rows, col_widths=[lbl_w] + [val_w] * c_len, h_pad=1.2 if c_len <= 6 else 0.9)
             self.elements.append(t_cf)
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        # 6.2 Serviço da Dívida e Rácio DSCR (Bancário)
-        self.elements.append(Paragraph("<b>6.2. Cobertura do Serviço da Dívida (DSCR = CFADS / Serviço da Dívida)</b>", self.styles["ExecH2"]))
+        # 6.2 Serviço da Dívida e Rácio DSCR
+        self.elements.append(Paragraph(f"<b>{self._t('6.2. Cobertura do Serviço da Dívida (DSCR = CFADS / Serviço da Dívida)', '6.2. Debt Service Coverage Ratio (DSCR = CFADS / Debt Service)')}</b>", self.styles["ExecH2"]))
         op_indices = [i for i, y in enumerate(years) if int(y) > 0]
         cfads_op = [cfads_s[i] for i in op_indices]
         principal_s = _get_series_full("debt_principal")
@@ -2441,7 +2892,7 @@ class InternationalReportPdf(PdfReportBuilder):
         for d_blk_i, op_chunk in enumerate(dscr_slices):
             if d_blk_i > 0:
                 self.elements.append(Spacer(1, 0.18 * cm))
-                self.elements.append(Paragraph(f"<b>6.2 (Cont.). Serviço da Dívida & DSCR — Anos {op_years[op_chunk[0]]} a {op_years[op_chunk[-1]]}</b>", self.styles["ExecH2"]))
+                self.elements.append(Paragraph(f"<b>{self._t('6.2 (Cont.). Serviço da Dívida & DSCR — Anos', '6.2 (Cont.). Debt Service & DSCR — Years')} {op_years[op_chunk[0]]}–{op_years[op_chunk[-1]]}</b>", self.styles["ExecH2"]))
             d_len = len(op_chunk)
             d_num_style = self.styles["ExecNumCompact"] if d_len > 5 else self.styles["ExecNum"]
             d_num_bold = self.styles["ExecNumCompactBold"] if d_len > 5 else self.styles["ExecNumBold"]
@@ -2451,16 +2902,16 @@ class InternationalReportPdf(PdfReportBuilder):
                 return Paragraph(f"<b>{txt}</b>" if bold else txt, d_num_bold if bold else d_num_style)
 
             dscr_rows = [
-                ["CFADS (Tab. 6.1)"] + [_ds_num(cfads_op[i]) for i in op_chunk],
-                ["Amortização Capital"] + [_ds_num(principal_op[i]) for i in op_chunk],
-                ["Juros Financeiros"] + [_ds_num(interest_op[i]) for i in op_chunk],
-                [Paragraph("<b>Total Serviço da Dívida</b>", self.styles["ExecCellBold"])] + [_ds_num(ds_op[i], bold=True) for i in op_chunk],
-                [Paragraph("<b>RÁCIO DSCR ANUAL</b>", self.styles["ExecCellBold"])] + [Paragraph(f"<b>{dscr_strs[i]}</b>", self.styles["ExecCellCenter"]) for i in op_chunk],
-                ["Meta Bancável / BNA"] + ["> 1.25x (BNA 1.20x)" for _ in op_chunk],
+                [self._t("CFADS (Tab. 6.1)", "CFADS (Table 6.1)")] + [_ds_num(cfads_op[i]) for i in op_chunk],
+                [self._t("Amortização Capital", "Principal Repayment")] + [_ds_num(principal_op[i]) for i in op_chunk],
+                [self._t("Juros Financeiros", "Interest Expense")] + [_ds_num(interest_op[i]) for i in op_chunk],
+                [Paragraph(f"<b>{self._t('Total Serviço da Dívida', 'Total Debt Service')}</b>", self.styles["ExecCellBold"])] + [_ds_num(ds_op[i], bold=True) for i in op_chunk],
+                [Paragraph(f"<b>{self._t('RÁCIO DSCR ANUAL', 'ANNUAL DSCR RATIO')}</b>", self.styles["ExecCellBold"])] + [Paragraph(f"<b>{dscr_strs[i]}</b>", self.styles["ExecCellCenter"]) for i in op_chunk],
+                [self._t("Meta Bancável / DFI", "Banking / DFI Covenant")] + ["> 1.25x (Min 1.20x)" for _ in op_chunk],
             ]
             lbl_d_w = 4.4 * cm if d_len <= 5 else 3.6 * cm
             val_d_w = (18.0 * cm - lbl_d_w) / max(1, d_len)
-            t_dscr = self._exec_table(["SERVIÇO DA DÍVIDA"] + [f"ANO {op_years[i]}" for i in op_chunk], dscr_rows, col_widths=[lbl_d_w] + [val_d_w] * d_len, h_pad=1.2)
+            t_dscr = self._exec_table([self._t("SERVIÇO DA DÍVIDA", "DEBT SERVICE")] + [f"{yr_col_p} {op_years[i]}" for i in op_chunk], dscr_rows, col_widths=[lbl_d_w] + [val_d_w] * d_len, h_pad=1.2)
             self.elements.append(t_dscr)
         self.elements.append(Spacer(1, 0.25 * cm))
 
@@ -2468,22 +2919,31 @@ class InternationalReportPdf(PdfReportBuilder):
             dscr_min_val = min(valid_dscrs)
             dscr_avg_val = sum(valid_dscrs) / len(valid_dscrs)
             if dscr_min_val > 1.25:
-                dscr_comment = (
+                dscr_comment = self._t(
                     f"<b>Conclusão de Solvabilidade (Padrão DFI/Bancável):</b> O DSCR mínimo é de <b>{dscr_min_val:.2f}x</b> (média <b>{dscr_avg_val:.2f}x</b>), "
-                    f"superando a meta bancável internacional (> 1.25x) e o requisito prudencial BNA (>= 1.20x)."
+                    f"superando a meta bancável internacional (> 1.25x) e o requisito prudencial {cp['central_bank']} (>= 1.20x).",
+                    f"<b>Solvency Conclusion (DFI/Bankable Standard):</b> Minimum DSCR stands at <b>{dscr_min_val:.2f}x</b> (avg. <b>{dscr_avg_val:.2f}x</b>), "
+                    f"exceeding the international >1.25x DFI covenant and {cp['central_bank']} (>= 1.20x) threshold.",
                 )
             elif dscr_min_val >= 1.2:
-                dscr_comment = (
-                    f"<b>Conformidade Prudencial BNA (Atenção Bancabilidade):</b> O DSCR mínimo é de <b>{dscr_min_val:.2f}x</b> (média <b>{dscr_avg_val:.2f}x</b>), "
-                    f"cumprindo o mínimo legal BNA (1.20x), mas próximo ao limiar alvo de > 1.25x para Project Finance/DFIs."
+                dscr_comment = self._t(
+                    f"<b>Conformidade Prudencial {cp['central_bank']} (Atenção Bancabilidade):</b> O DSCR mínimo é de <b>{dscr_min_val:.2f}x</b> (média <b>{dscr_avg_val:.2f}x</b>), "
+                    f"cumprindo o mínimo prudencial (1.20x), próximo do limiar alvo > 1.25x para Project Finance/DFIs.",
+                    f"<b>Prudential Compliance {cp['central_bank']} (Bankability Watch):</b> Minimum DSCR is <b>{dscr_min_val:.2f}x</b> (avg. <b>{dscr_avg_val:.2f}x</b>), "
+                    f"clearing the 1.20x floor while tracking close to the >1.25x Project Finance/DFI target.",
                 )
             else:
-                dscr_comment = (
+                dscr_comment = self._t(
                     f"<b>Alerta de Solvabilidade:</b> O DSCR mínimo atinge <b>{dscr_min_val:.2f}x</b> (média <b>{dscr_avg_val:.2f}x</b>), "
-                    f"ficando abaixo do mínimo bancário de 1.20x e da meta de > 1.25x em pelo menos um exercício. Recomenda-se reestruturação do prazo ou redução da alavancagem."
+                    f"ficando abaixo do mínimo bancário de 1.20x em pelo menos um exercício. Recomenda-se reestruturação de prazo ou redução da alavancagem.",
+                    f"<b>Solvency Alert:</b> Minimum DSCR drops to <b>{dscr_min_val:.2f}x</b> (avg. <b>{dscr_avg_val:.2f}x</b>), "
+                    f"breaching the 1.20x banking covenant in at least one period. Tenor extension or equity injection is advised.",
                 )
         else:
-            dscr_comment = "<b>Financiamento Bancário Nulo:</b> O projecto é integralmente financiado por capitais próprios (0% dívida bancária)."
+            dscr_comment = self._t(
+                "<b>Financiamento Bancário Nulo:</b> O projecto é integralmente financiado por capitais próprios (0% dívida bancária).",
+                "<b>Unlevered Structure (Zero Debt):</b> The project is 100% equity-financed with no senior bank debt burden.",
+            )
         self.elements.append(Paragraph(dscr_comment, self.styles["ExecBody"]))
         ppp_cf_ctx = extract_ppp_cba_context(
             indicators_summary=self.data.indicators_summary,
@@ -2496,35 +2956,49 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(Spacer(1, 0.15 * cm))
             self.elements.append(
                 Paragraph(
-                    f"<b>Estrutura EPC & Mitigação VGF [8]:</b> O cronograma financeiro contempla <b>{int(ppp_cf_ctx['construction_years'])} ano(s) de construção/carência</b> "
-                    f"e subvenção pública VGF de <b>{self._safe_money(ppp_cf_ctx['vgf_grant_amount'])}</b>, reduzindo o investimento privado líquido para "
-                    f"<b>{self._safe_money(ppp_cf_ctx['net_private_investment'])}</b> e protegendo o DSCR durante o ramp-up.",
+                    self._t(
+                        f"<b>Estrutura EPC & Mitigação VGF [8]:</b> O cronograma financeiro contempla <b>{int(ppp_cf_ctx['construction_years'])} ano(s) de construção/carência</b> "
+                        f"e subvenção pública VGF de <b>{self._safe_money(ppp_cf_ctx['vgf_grant_amount'])}</b>, reduzindo o investimento privado líquido para "
+                        f"<b>{self._safe_money(ppp_cf_ctx['net_private_investment'])}</b> e protegendo o DSCR durante o ramp-up.",
+                        f"<b>EPC Phasing & VGF Mitigation [8]:</b> The financial schedule includes <b>{int(ppp_cf_ctx['construction_years'])} construction/grace year(s)</b> "
+                        f"and public VGF grant of <b>{self._safe_money(ppp_cf_ctx['vgf_grant_amount'])}</b>, lowering net private capital commitment to "
+                        f"<b>{self._safe_money(ppp_cf_ctx['net_private_investment'])}</b> and protecting DSCR during ramp-up.",
+                    ),
                     self.styles["ExecBody"],
                 )
             )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
-    # PÁGINA 8B: VII. BALANÇO PREVISIONAL PGC & PAINEL GRÁFICO DINÂMICO (FASE 3)
+    # PÁGINA 8B: VII. BALANÇO PREVISIONAL & PAINEL GRÁFICO DINÂMICO
     # -------------------------------------------------------------------------
     def _build_page8b_balance_sheet_and_charts(self) -> None:
         cf = self.data.cash_flows or {}
         bs_list = cf.get("balance_sheet") or []
         horizon = self._horizon
         years = cf.get("years") or list(range(horizon + 1))
+        cp = self._country_profile
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
 
-        self.elements.append(self._banner_header("VII", f"BALANÇO PREVISIONAL PGC ({horizon} ANOS) & PAINEL GRÁFICO", "Equilíbrio Patrimonial (PGC Angolano) e Visualização Dinâmica de Fluxos e CAPEX"))
+        self.elements.append(
+            self._banner_header(
+                "VII",
+                self._t(f"BALANÇO PREVISIONAL ({horizon} ANOS) & PAINEL GRÁFICO", f"PROJECTED BALANCE SHEET ({horizon} YEARS) & VISUAL CHARTS"),
+                self._t(f"Equilíbrio Patrimonial ({acc_std}) e Visualização Dinâmica de Fluxos e CAPEX", f"Balance Sheet Equilibrium ({acc_std}) and Dynamic Cash Flow & CAPEX Visuals"),
+            )
+        )
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        self.elements.append(Paragraph("<b>7.1. Balanço Previsional Consolidado (Modelo PGC Angolano)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t(f'7.1. Balanço Previsional Consolidado ({acc_std})', f'7.1. Projected Balance Sheet ({acc_std})')}</b>", self.styles["ExecH2"]))
         if bs_list:
             bs_years = [int(b.get("year", idx)) for idx, b in enumerate(bs_list)]
             n_cols = len(bs_years)
             bs_slices = self._chunk_list(list(range(n_cols)), 6) if n_cols > 7 else [list(range(n_cols))]
+            yr_col_p = self._t("ANO", "YEAR")
             for bs_blk_i, idx_chunk in enumerate(bs_slices):
                 if bs_blk_i > 0:
                     self.elements.append(Spacer(1, 0.2 * cm))
-                    self.elements.append(Paragraph(f"<b>7.1 (Cont.). Balanço Previsional PGC — Anos {bs_years[idx_chunk[0]]} a {bs_years[idx_chunk[-1]]}</b>", self.styles["ExecH2"]))
+                    self.elements.append(Paragraph(f"<b>{self._t('7.1 (Cont.). Balanço Previsional — Anos', '7.1 (Cont.). Balance Sheet — Years')} {bs_years[idx_chunk[0]]}–{bs_years[idx_chunk[-1]]}</b>", self.styles["ExecH2"]))
                 c_len = len(idx_chunk)
                 num_st = self.styles["ExecNumCompact"] if c_len > 5 else self.styles["ExecNum"]
                 num_bd = self.styles["ExecNumCompactBold"] if c_len > 5 else self.styles["ExecNumBold"]
@@ -2538,22 +3012,22 @@ class InternationalReportPdf(PdfReportBuilder):
                     return row
 
                 bs_rows = [
-                    ["Ativo Não Corrente Líquido"] + _bn("non_current_net"),
-                    ["Existências (Stocks)"] + _bn("inventory"),
-                    ["Clientes / Contas a Receber"] + _bn("receivables"),
-                    ["Disponibilidades / Caixa"] + _bn("cash"),
-                    [Paragraph("<b>TOTAL DO ATIVO</b>", self.styles["ExecCellBold"])] + _bn("total_assets", bold=True),
-                    ["Capital Social Realizado"] + _bn("share_capital"),
-                    ["Resultados Transitados"] + _bn("retained_earnings"),
-                    ["Resultado Líquido do Exercício"] + _bn("net_income_yr"),
-                    ["Empréstimos Bancários (L/P)"] + _bn("debt_long_term"),
-                    ["Passivo Corrente (Forn./Desc.)"] + _bn("current_liabilities"),
-                    [Paragraph("<b>TOTAL CAP. PRÓPRIO + PASSIVO</b>", self.styles["ExecCellBold"])] + _bn("total_equity_and_liabilities", bold=True),
-                    ["Controlo (Ativo - CP/Passivo)"] + _bn("balance_diff"),
+                    [self._t("Ativo Não Corrente Líquido", "Net Non-Current Assets")] + _bn("non_current_net"),
+                    [self._t("Existências (Stocks)", "Inventories")] + _bn("inventory"),
+                    [self._t("Clientes / Contas a Receber", "Trade Receivables")] + _bn("receivables"),
+                    [self._t("Disponibilidades / Caixa", "Cash & Equivalents")] + _bn("cash"),
+                    [Paragraph(f"<b>{self._t('TOTAL DO ATIVO', 'TOTAL ASSETS')}</b>", self.styles["ExecCellBold"])] + _bn("total_assets", bold=True),
+                    [self._t("Capital Social Realizado", "Paid-in Share Capital")] + _bn("share_capital"),
+                    [self._t("Resultados Transitados", "Retained Earnings")] + _bn("retained_earnings"),
+                    [self._t("Resultado Líquido do Exercício", "Current Year Net Income")] + _bn("net_income_yr"),
+                    [self._t("Empréstimos Bancários (L/P)", "Long-Term Debt")] + _bn("debt_long_term"),
+                    [self._t("Passivo Corrente (Forn./Desc.)", "Current Liabilities (Payables)")] + _bn("current_liabilities"),
+                    [Paragraph(f"<b>{self._t('TOTAL CAP. PRÓPRIO + PASSIVO', 'TOTAL EQUITY & LIABILITIES')}</b>", self.styles["ExecCellBold"])] + _bn("total_equity_and_liabilities", bold=True),
+                    [self._t("Controlo (Ativo - CP/Passivo)", "Balance Check (Assets - Liab. & Eq.)")] + _bn("balance_diff"),
                 ]
                 lbl_w = 4.0 * cm if c_len <= 6 else 3.5 * cm
                 val_w = (18.0 * cm - lbl_w) / max(1, c_len)
-                t_bs = self._exec_table(["RUBRICA PATRIMONIAL (PGC)"] + [f"ANO {bs_years[i]}" for i in idx_chunk], bs_rows, col_widths=[lbl_w] + [val_w] * c_len, h_pad=1.0)
+                t_bs = self._exec_table([self._t("RUBRICA PATRIMONIAL", "BALANCE SHEET LINE")] + [f"{yr_col_p} {bs_years[i]}" for i in idx_chunk], bs_rows, col_widths=[lbl_w] + [val_w] * c_len, h_pad=1.0)
                 self.elements.append(t_bs)
             self.elements.append(Spacer(1, 0.16 * cm))
             b_y0 = bs_list[0]
@@ -2567,18 +3041,23 @@ class InternationalReportPdf(PdfReportBuilder):
             d_end = self._safe_num(b_yn.get("debt_long_term"))
             self.elements.append(
                 self._insight_callout(
-                    "Leitura Patrimonial do Balanço (PGC)",
-                    f"O Activo Total evolui de <b>{self._safe_money(a0)}</b> (Ano {bs_years[0]}) para <b>{self._safe_money(an)}</b> (Ano {bs_years[-1]}). "
-                    f"No encerramento do horizonte, o Capital Próprio acumula <b>{self._safe_money(eq_n)}</b> "
-                    f"(<b>{aut_n:.1f}%</b> de autonomia patrimonial), com saldo remanescente de dívida LP de <b>{self._safe_money(d_end)}</b>.",
+                    self._t(f"Leitura Patrimonial do Balanço ({acc_std})", f"Balance Sheet Readout ({acc_std})"),
+                    self._t(
+                        f"O Activo Total evolui de <b>{self._safe_money(a0)}</b> (Ano {bs_years[0]}) para <b>{self._safe_money(an)}</b> (Ano {bs_years[-1]}). "
+                        f"No encerramento do horizonte, o Capital Próprio acumula <b>{self._safe_money(eq_n)}</b> "
+                        f"(<b>{aut_n:.1f}%</b> de autonomia patrimonial), com saldo remanescente de dívida LP de <b>{self._safe_money(d_end)}</b>.",
+                        f"Total Assets expand from <b>{self._safe_money(a0)}</b> (Year {bs_years[0]}) to <b>{self._safe_money(an)}</b> (Year {bs_years[-1]}). "
+                        f"At horizon close, Shareholders' Equity reaches <b>{self._safe_money(eq_n)}</b> "
+                        f"(<b>{aut_n:.1f}%</b> equity autonomy), with remaining long-term debt of <b>{self._safe_money(d_end)}</b>.",
+                    ),
                 )
             )
         else:
-            self.elements.append(Paragraph("Recalcule os indicadores financeiros na plataforma para emitir o Balanço Previsional PGC detalhado por exercício.", self.styles["ExecBody"]))
+            self.elements.append(Paragraph(self._t("Recalcule os indicadores financeiros na plataforma para emitir o Balanço Previsional detalhado por exercício.", "Recalculate project indicators to generate the multi-year projected balance sheet."), self.styles["ExecBody"]))
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        # 7.2 Gráficos Dinâmicos Vectoriais (ReportLab Drawing)
-        self.elements.append(Paragraph("<b>7.2. Painel Visual de Desempenho Operacional, CAPEX e Payback</b>", self.styles["ExecH2"]))
+        # 7.2 Gráficos Dinâmicos Vectoriais
+        self.elements.append(Paragraph(f"<b>{self._t('7.2. Painel Visual de Desempenho Operacional, CAPEX e Payback', '7.2. Visual Dashboard: Operating Performance, CAPEX & Payback')}</b>", self.styles["ExecH2"]))
         op_years = [int(y) for y in years if int(y) > 0]
         op_idx = [i for i, y in enumerate(years) if int(y) > 0]
         rev_arr = cf.get("revenue") or []
@@ -2591,26 +3070,25 @@ class InternationalReportPdf(PdfReportBuilder):
         opxs = [(float(opx_arr[i]) if i < len(opx_arr) else 0.0) * fx for i in op_idx]
         ebitdas = [(float(ebitda_arr[i]) if i < len(ebitda_arr) else 0.0) * fx for i in op_idx]
 
-        chart1 = build_revenue_opex_ebitda_chart(op_years, revs, opxs, ebitdas, currency=self.currency, width=508, height=145, theme=self.theme)
+        chart1 = build_revenue_opex_ebitda_chart(op_years, revs, opxs, ebitdas, currency=self.currency, width=508, height=145, theme=self.theme, language=self.lang)
         self.elements.append(chart1)
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        # CAPEX slices para Gráfico 2 (convertidos à moeda do relatório)
         capex_items = [i for i in (self.data.cost_items or []) if str(i.get("type", "")).lower() == "capex"]
         cat_totals: dict[str, float] = {}
         for it in (capex_items or self.data.cost_items or []):
-            cat = str(it.get("category") or "Equipamentos")
+            cat = str(it.get("category") or self._t("Equipamentos", "Equipment"))
             val_raw = self._safe_num(it.get("total") or it.get("total_amount"), 0.0)
             cat_totals[cat] = cat_totals.get(cat, 0.0) + val_raw * fx
         if not cat_totals:
-            cat_totals = {"CAPEX Imobilizado": float(self._capex_val) * fx}
+            cat_totals = {self._t("CAPEX Imobilizado", "Fixed CAPEX"): float(self._capex_val) * fx}
         if self._nfm0_val > 0:
-            cat_totals["NFM Inicial"] = float(self._nfm0_val) * fx
+            cat_totals[self._t("NFM Inicial", "Initial NWC")] = float(self._nfm0_val) * fx
         capex_slices = sorted(cat_totals.items(), key=lambda x: x[1], reverse=True)
 
         cum_scaled = [float(v) * fx for v in cum_arr[: len(years)]]
-        chart2 = build_capex_donut_chart(capex_slices, currency=self.currency, width=250, height=138, theme=self.theme)
-        chart3 = build_cumulative_cashflow_chart([int(y) for y in years], cum_scaled, currency=self.currency, width=250, height=138, theme=self.theme)
+        chart2 = build_capex_donut_chart(capex_slices, currency=self.currency, width=250, height=138, theme=self.theme, language=self.lang)
+        chart3 = build_cumulative_cashflow_chart([int(y) for y in years], cum_scaled, currency=self.currency, width=250, height=138, theme=self.theme, language=self.lang)
         chart_row = Table([[chart2, chart3]], colWidths=[9.0 * cm, 9.0 * cm])
         chart_row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
         self.elements.append(chart_row)
@@ -2628,14 +3106,19 @@ class InternationalReportPdf(PdfReportBuilder):
         if not op_years:
             op_years = list(range(1, self._horizon + 1))
             op_idx = list(range(1, self._horizon + 1))
+        cp = self._country_profile
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
 
-        self._footnote("[4] Plano Geral de Contabilidade (PGC Angola) & Normas Internacionais IAS/IFRS.")
-        self._footnote("[2] Banco Nacional de Angola (BNA) — Critérios Prudenciais de Solvabilidade & Liquidez.")
+        self._footnote(f"[4] {acc_std} & International Accounting Standards (IAS/IFRS).")
+        self._footnote(f"[2] {cp['central_bank']} — {self._t('Critérios Prudenciais de Solvabilidade & Liquidez.', 'Prudential Solvency & Liquidity Guidelines.')}")
         self.elements.append(
             self._banner_header(
                 "VII-B",
-                "RÁCIOS FINANCEIROS: LIQUIDEZ, SOLVÊNCIA & RENTABILIDADE",
-                "Diagnóstico Multianual da Capacidade de Pagamento, Autonomia Financeira, ROA e ROE [4]",
+                self._t("RÁCIOS FINANCEIROS: LIQUIDEZ, SOLVÊNCIA & RENTABILIDADE", "FINANCIAL RATIOS: LIQUIDITY, SOLVENCY & PROFITABILITY"),
+                self._t(
+                    "Diagnóstico Multianual da Capacidade de Pagamento, Autonomia Financeira, ROA e ROE [4]",
+                    "Multi-Year Assessment of Debt Capacity, Equity Autonomy, ROA & ROE [4]",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
@@ -2645,13 +3128,13 @@ class InternationalReportPdf(PdfReportBuilder):
         ebitda_arr = cf.get("ebitda") or []
         net_arr = cf.get("net_income") or []
 
-        liq_row = ["Liquidez Geral (AC / PC)"]
-        aut_row = ["Autonomia Financeira (CP / Ativo)"]
-        solv_row = ["Solvabilidade (CP / Passivo Total)"]
-        roa_row = ["ROA — Rentabilidade do Ativo"]
-        roe_row = ["ROE — Rentabilidade Cap. Próprio"]
-        m_eb_row = ["Margem EBITDA (%)"]
-        m_nl_row = ["Margem Líquida (%)"]
+        liq_row = [self._t("Liquidez Geral (AC / PC)", "Current Ratio (CA / CL)")]
+        aut_row = [self._t("Autonomia Financeira (CP / Ativo)", "Equity Ratio (Equity / Assets)")]
+        solv_row = [self._t("Solvabilidade (CP / Passivo Total)", "Solvency (Equity / Total Debt)")]
+        roa_row = [self._t("ROA — Rentabilidade do Ativo", "ROA — Return on Assets")]
+        roe_row = [self._t("ROE — Rentabilidade Cap. Próprio", "ROE — Return on Equity")]
+        m_eb_row = [self._t("Margem EBITDA (%)", "EBITDA Margin (%)")]
+        m_nl_row = [self._t("Margem Líquida (%)", "Net Margin (%)")]
 
         for idx, yr in zip(op_idx, op_years):
             b = bs_by_yr.get(yr, {})
@@ -2662,7 +3145,7 @@ class InternationalReportPdf(PdfReportBuilder):
             pc = self._safe_num(b.get("current_liabilities"))
             dlt = self._safe_num(b.get("debt_long_term"))
             tot_a = self._safe_num(b.get("total_assets"))
-            cp = self._safe_num(b.get("share_capital")) + self._safe_num(b.get("retained_earnings")) + self._safe_num(b.get("net_income_yr"))
+            cp_v = self._safe_num(b.get("share_capital")) + self._safe_num(b.get("retained_earnings")) + self._safe_num(b.get("net_income_yr"))
             passivo = pc + dlt
 
             rev_y = self._safe_num(rev_arr[idx] if idx < len(rev_arr) else 0.0)
@@ -2670,28 +3153,29 @@ class InternationalReportPdf(PdfReportBuilder):
             ni_y = self._safe_num(net_arr[idx] if idx < len(net_arr) else b.get("net_income_yr", 0.0))
 
             liq_row.append(f"{(ac / pc):.2f}x" if pc > 0 else "> 3.00x")
-            aut_row.append(f"{(cp / tot_a * 100.0):.1f}%" if tot_a > 0 else "N/A")
-            solv_row.append(f"{(cp / passivo):.2f}x" if passivo > 0 else "Sem Dívida")
+            aut_row.append(f"{(cp_v / tot_a * 100.0):.1f}%" if tot_a > 0 else "N/A")
+            solv_row.append(f"{(cp_v / passivo):.2f}x" if passivo > 0 else self._t("Sem Dívida", "No Debt"))
             roa_row.append(f"{(ni_y / tot_a * 100.0):.1f}%" if tot_a > 0 else "N/A")
-            roe_row.append(f"{(ni_y / cp * 100.0):.1f}%" if cp > 0 else "N/A")
+            roe_row.append(f"{(ni_y / cp_v * 100.0):.1f}%" if cp_v > 0 else "N/A")
             m_eb_row.append(f"{(eb_y / rev_y * 100.0):.1f}%" if rev_y > 0 else "0.0%")
             m_nl_row.append(f"{(ni_y / rev_y * 100.0):.1f}%" if rev_y > 0 else "0.0%")
 
         n_op = len(op_years)
-        self.elements.append(Paragraph("<b>7.3. Quadro Multianual de Indicadores Económico-Financeiros (PGC / IFRS)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('7.3. Quadro Multianual de Indicadores Económico-Financeiros (IFRS / Local GAAP)', '7.3. Multi-Year Financial Ratios Table (IFRS / Local GAAP)')}</b>", self.styles["ExecH2"]))
         all_ratio_rows = [liq_row, aut_row, solv_row, roa_row, roe_row, m_eb_row, m_nl_row]
         r_slices = self._chunk_list(list(range(n_op)), 6) if n_op > 7 else [list(range(n_op))]
+        yr_col_p = self._t("ANO", "YEAR")
         for r_blk_i, r_chunk in enumerate(r_slices):
             if r_blk_i > 0:
                 self.elements.append(Spacer(1, 0.16 * cm))
-                self.elements.append(Paragraph(f"<b>7.3 (Cont.). Rácios Financeiros — Anos {op_years[r_chunk[0]]} a {op_years[r_chunk[-1]]}</b>", self.styles["ExecH2"]))
+                self.elements.append(Paragraph(f"<b>{self._t('7.3 (Cont.). Rácios Financeiros — Anos', '7.3 (Cont.). Financial Ratios — Years')} {op_years[r_chunk[0]]}–{op_years[r_chunk[-1]]}</b>", self.styles["ExecH2"]))
             r_len = len(r_chunk)
             lbl_r = 4.6 * cm if r_len <= 5 else 3.8 * cm
             val_r = (18.0 * cm - lbl_r) / max(1, r_len)
             chunk_rows = [[rr[0]] + [rr[i + 1] for i in r_chunk] for rr in all_ratio_rows]
             self.elements.append(
                 self._exec_table(
-                    ["RÁCIO FINANCEIRO"] + [f"ANO {op_years[i]}" for i in r_chunk],
+                    [self._t("RÁCIO FINANCEIRO", "FINANCIAL RATIO")] + [f"{yr_col_p} {op_years[i]}" for i in r_chunk],
                     chunk_rows,
                     col_widths=[lbl_r] + [val_r] * r_len,
                     h_pad=1.2,
@@ -2699,25 +3183,27 @@ class InternationalReportPdf(PdfReportBuilder):
             )
         self.elements.append(Spacer(1, 0.35 * cm))
 
-        self.elements.append(Paragraph("<b>7.4. Avaliação para Bancos & Investimento (MIRR, EVA, DSCR, LLCR, ICR, Debt Capacity & Collateral)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('7.4. Avaliação para Bancos & Investimento (MIRR, EVA, DSCR, LLCR, ICR, Debt Capacity & Collateral)', '7.4. Bank & Lender Appraisal (MIRR, EVA, DSCR, LLCR, ICR, Debt Capacity & Collateral)')}</b>", self.styles["ExecH2"]))
         vu_8 = self._vuiff
         v_inv8 = vu_8.get("investment") or {}
         v_bnk8 = vu_8.get("banking") or {}
+        no_debt_lbl = self._t("N/A (Sem Dívida)", "N/A (Unlevered)")
+        avg_lbl = self._t("Méd.", "Avg.")
         mirr_8 = f"{float(v_inv8['mirr']):.2f}%" if v_inv8.get("mirr") is not None else "N/A"
-        llcr_8 = f"{float(v_bnk8['llcr']):.2f}x" if v_bnk8.get("llcr") is not None else "N/A (Sem Dívida)"
-        icr_8 = f"{float(v_bnk8['icr_min']):.2f}x (Méd. {float(v_bnk8['icr_avg']):.2f}x)" if v_bnk8.get("icr_min") is not None else "N/A (Sem Juros)"
-        coll_8 = f"{float(v_bnk8['collateral_coverage']):.2f}x" if v_bnk8.get("collateral_coverage") is not None else "N/A (100% Cap. Próprio)"
-        dscr_m8 = f"{float(v_bnk8['dscr_min']):.2f}x (Méd. {float(v_bnk8['dscr_avg']):.2f}x)" if v_bnk8.get("dscr_min") is not None else "N/A (Sem Dívida)"
+        llcr_8 = f"{float(v_bnk8['llcr']):.2f}x" if v_bnk8.get("llcr") is not None else no_debt_lbl
+        icr_8 = f"{float(v_bnk8['icr_min']):.2f}x ({avg_lbl} {float(v_bnk8['icr_avg']):.2f}x)" if v_bnk8.get("icr_min") is not None else self._t("N/A (Sem Juros)", "N/A (No Interest)")
+        coll_8 = f"{float(v_bnk8['collateral_coverage']):.2f}x" if v_bnk8.get("collateral_coverage") is not None else self._t("N/A (100% Cap. Próprio)", "N/A (100% Equity)")
+        dscr_m8 = f"{float(v_bnk8['dscr_min']):.2f}x ({avg_lbl} {float(v_bnk8['dscr_avg']):.2f}x)" if v_bnk8.get("dscr_min") is not None else no_debt_lbl
         bench_r_rows = [
-            ["MIRR (TIR Modificada) & EVA Médio Anual", f"MIRR {mirr_8} · EVA {self._safe_money(v_inv8.get('eva_avg', 0.0))}", "MIRR > WACC · EVA > 0", "Rentabilidade ajustada pela taxa real de reinvestimento (MIT / UNIDO)."],
-            ["DSCR (Debt Service Coverage Ratio)", dscr_m8, ">= 1,20x (BNA) / 1,25x (IFC)", "Cobertura anual do serviço de capital + juros pelo CFADS."],
-            ["LLCR (Loan Life Coverage Ratio)", llcr_8, ">= 1,25x (Bancos/DFIs)", "Valor Presente do CFADS ao longo da maturidade dividido pela dívida inicial."],
-            ["ICR (Interest Coverage Ratio — EBIT/Juros)", icr_8, ">= 2,00x", "Margem de segurança operacional face ao encargo de juros anuais."],
-            ["Debt Capacity & Collateral Coverage", f"Cap. Dívida {self._safe_money(v_bnk8.get('debt_capacity', 0.0))} · Garantias {coll_8}", "Garantia >= 1,20x", "Limite máximo bancável a DSCR 1.25x e rácio de activos corpóreos."],
+            [self._t("MIRR (TIR Modificada) & EVA Médio Anual", "MIRR & Average Annual EVA"), f"MIRR {mirr_8} · EVA {self._safe_money(v_inv8.get('eva_avg', 0.0))}", "MIRR > WACC · EVA > 0", self._t("Rentabilidade ajustada pela taxa real de reinvestimento (MIT / UNIDO).", "Return adjusted for realistic WACC reinvestment (MIT / UNIDO).")],
+            ["DSCR (Debt Service Coverage Ratio)", dscr_m8, ">= 1.20x (Min) / 1.25x (IFC)", self._t("Cobertura anual do serviço de capital + juros pelo CFADS.", "Annual principal + interest coverage from CFADS.")],
+            ["LLCR (Loan Life Coverage Ratio)", llcr_8, ">= 1.25x (DFI / Banks)", self._t("Valor Presente do CFADS ao longo da maturidade dividido pela dívida inicial.", "PV of CFADS over debt tenor divided by initial debt balance.")],
+            [self._t("ICR (Interest Coverage Ratio — EBIT/Juros)", "ICR (Interest Coverage — EBIT/Interest)"), icr_8, ">= 2.00x", self._t("Margem de segurança operacional face ao encargo de juros anuais.", "Operating profit cushion over annual interest charges.")],
+            [self._t("Debt Capacity & Collateral Coverage", "Debt Capacity & Collateral Coverage"), f"{self._t('Cap. Dívida', 'Debt Cap.')} {self._safe_money(v_bnk8.get('debt_capacity', 0.0))} · {self._t('Garantias', 'Collat.')} {coll_8}", self._t("Garantia >= 1,20x", "Coverage >= 1.20x"), self._t("Limite máximo bancável a DSCR 1.25x e rácio de activos corpóreos.", "Max bankable debt capacity at 1.25x DSCR and fixed-asset collateral.")],
         ]
         self.elements.append(
             self._exec_table(
-                ["MÉTRICA VUIFF (CAP. 9 & CAP. 18)", "VALOR APURADO", "REFERÊNCIA BANCÁRIA", "INTERPRETAÇÃO NO COMITÉ DE CRÉDITO"],
+                [self._t("MÉTRICA VUIFF (CAP. 9 & CAP. 18)", "VUIFF METRIC (CH. 9 & CH. 18)"), self._t("VALOR APURADO", "MEASURED VALUE"), self._t("REFERÊNCIA BANCÁRIA", "BANKING BENCHMARK"), self._t("INTERPRETAÇÃO NO COMITÉ DE CRÉDITO", "CREDIT COMMITTEE INTERPRETATION")],
                 bench_r_rows,
                 col_widths=[4.4 * cm, 4.4 * cm, 3.2 * cm, 6.0 * cm],
             )
@@ -2729,10 +3215,10 @@ class InternationalReportPdf(PdfReportBuilder):
         for idx, yr in zip(op_idx, op_years):
             b = bs_by_yr.get(yr, {})
             tot_a = self._safe_num(b.get("total_assets"))
-            cp = self._safe_num(b.get("share_capital")) + self._safe_num(b.get("retained_earnings")) + self._safe_num(b.get("net_income_yr"))
+            cp_v = self._safe_num(b.get("share_capital")) + self._safe_num(b.get("retained_earnings")) + self._safe_num(b.get("net_income_yr"))
             ni_y = self._safe_num(net_arr[idx] if idx < len(net_arr) else b.get("net_income_yr", 0.0))
-            aut_series.append(round((cp / tot_a * 100.0) if tot_a > 0 else 0.0, 1))
-            roe_series.append(round((ni_y / cp * 100.0) if cp > 0 else 0.0, 1))
+            aut_series.append(round((cp_v / tot_a * 100.0) if tot_a > 0 else 0.0, 1))
+            roe_series.append(round((ni_y / cp_v * 100.0) if cp_v > 0 else 0.0, 1))
 
         self.elements.append(
             build_balance_ratios_trend_chart(
@@ -2742,6 +3228,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=124,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.14 * cm))
@@ -2749,10 +3236,15 @@ class InternationalReportPdf(PdfReportBuilder):
         roe_avg = sum(roe_series) / len(roe_series) if roe_series else 0.0
         self.elements.append(
             self._insight_callout(
-                "Leitura de Bancabilidade, Liquidez & Retorno (Cap. 9 & 18)",
-                f"A Autonomia Financeira converge para <b>{aut_last:.1f}%</b> no Ano {op_years[-1] if op_years else self._horizon}, "
-                f"com ROE médio de <b>{roe_avg:.1f}%</b>/ano. Em óptica bancária, o projecto apresenta <b>MIRR {mirr_8}</b>, "
-                f"<b>LLCR {llcr_8}</b> e capacidade máxima de dívida de <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> a DSCR 1.25x.",
+                self._t("Leitura de Bancabilidade, Liquidez & Retorno (Cap. 9 & 18)", "Bankability, Liquidity & Return Readout (Ch. 9 & 18)"),
+                self._t(
+                    f"A Autonomia Financeira converge para <b>{aut_last:.1f}%</b> no Ano {op_years[-1] if op_years else self._horizon}, "
+                    f"com ROE médio de <b>{roe_avg:.1f}%</b>/ano. Em óptica bancária, o projecto apresenta <b>MIRR {mirr_8}</b>, "
+                    f"<b>LLCR {llcr_8}</b> e capacidade máxima de dívida de <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> a DSCR 1.25x.",
+                    f"Equity Autonomy converges to <b>{aut_last:.1f}%</b> in Year {op_years[-1] if op_years else self._horizon}, "
+                    f"with average ROE of <b>{roe_avg:.1f}%</b>/yr. From a lender perspective, the project achieves <b>MIRR {mirr_8}</b>, "
+                    f"<b>LLCR {llcr_8}</b>, and maximum bankable debt capacity of <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> at 1.25x DSCR.",
+                ),
             )
         )
         self.elements.append(PageBreak())
@@ -2765,12 +3257,24 @@ class InternationalReportPdf(PdfReportBuilder):
         s = self.data.indicators_summary or {}
         mc = self.data.monte_carlo or {}
         sens = self.data.sensitivity or {}
+        cp = self._country_profile
+        c_name = self._country_name
+        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
 
-        self.elements.append(self._banner_header("VIII", "RISCO, SENSIBILIDADE, MONTE CARLO & ESG (IFC)", "Simulação Estocástica, Diagrama Tornado, Gráficos de Risco e Classificação Ambiental IFC"))
+        self.elements.append(
+            self._banner_header(
+                "VIII",
+                self._t("RISCO, SENSIBILIDADE, MONTE CARLO & ESG (IFC)", "RISK, SENSITIVITY, MONTE CARLO & ESG (IFC)"),
+                self._t(
+                    "Simulação Estocástica, Diagrama Tornado, Gráficos de Risco e Classificação Ambiental IFC",
+                    "Stochastic Simulation, Tornado Diagram, Risk Charts & IFC Environmental/Social Categorization",
+                ),
+            )
+        )
         self.elements.append(Spacer(1, 0.25 * cm))
 
         # 8.1 Simulação Estocástica de Monte Carlo
-        self.elements.append(Paragraph("<b>8.1. Simulação Estocástica de Monte Carlo</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('8.1. Simulação Estocástica de Monte Carlo', '8.1. Monte Carlo Stochastic Simulation')}</b>", self.styles["ExecH2"]))
         mc_results = mc.get("results", {}) if isinstance(mc, dict) else {}
         iterations = int(mc.get("iterations") or 0) if isinstance(mc, dict) else 0
         prob_raw = mc_results.get("probability_npv_positive")
@@ -2786,28 +3290,37 @@ class InternationalReportPdf(PdfReportBuilder):
             p50_val = self._safe_money(pcts.get("p50", stats.get("median", 0.0)))
             p95_val = self._safe_money(pcts.get("p95", 0.0))
             mc_table_rows = [
-                ["Iterações Estocásticas Executadas", f"{iterations:,} Cenários", "Convergência estatística verificada"],
-                ["Probabilidade de Sucesso (VPL > 0)", f"<b>{prob_pct:.1f}%</b>", "Favorável" if prob_pct >= 65.0 else "Risco Elevado"],
-                ["Intervalo P5 a P95 do VPL", f"{p5_val} a {p95_val}", f"Mediana (P50): {p50_val}"],
-                ["Desvio Padrão do VPL", self._safe_money(stats.get("std", 0.0)), "Volatilidade sob choques de receita/OPEX/taxa"],
+                [self._t("Iterações Estocásticas Executadas", "Stochastic Iterations Executed"), f"{iterations:,} {self._t('Cenários', 'Trials')}", self._t("Convergência estatística verificada", "Statistical convergence verified")],
+                [self._t("Probabilidade de Sucesso (VPL > 0)", "Probability of Success (NPV > 0)"), f"<b>{prob_pct:.1f}%</b>", self._t("Favorável", "Favorable") if prob_pct >= 65.0 else self._t("Risco Elevado", "Elevated Risk")],
+                [self._t("Intervalo P5 a P95 do VPL", "NPV P5–P95 Confidence Band"), f"{p5_val} — {p95_val}", f"{self._t('Mediana', 'Median')} (P50): {p50_val}"],
+                [self._t("Desvio Padrão do VPL", "NPV Standard Deviation"), self._safe_money(stats.get("std", 0.0)), self._t("Volatilidade sob choques de receita/OPEX/taxa", "Volatility under revenue/OPEX/rate shocks")],
             ]
         else:
-            mc_table_rows = [["Simulação de Monte Carlo", "Não executada", "Execute a simulação no Módulo 4 para estatísticas estocásticas"]]
+            mc_table_rows = [[self._t("Simulação de Monte Carlo", "Monte Carlo Simulation"), self._t("Não executada", "Not executed"), self._t("Execute a simulação para estatísticas estocásticas detalhadas", "Run simulation to populate detailed stochastic distribution")]]
 
         t_mc = self._exec_table(
-            ["PARÂMETRO ESTATÍSTICO DE MONTE CARLO", "RESULTADO DA SIMULAÇÃO", "OBSERVAÇÃO TÉCNICA"],
+            [self._t("PARÂMETRO ESTATÍSTICO DE MONTE CARLO", "MONTE CARLO STATISTIC"), self._t("RESULTADO DA SIMULAÇÃO", "SIMULATION RESULT"), self._t("OBSERVAÇÃO TÉCNICA", "TECHNICAL NOTE")],
             mc_table_rows,
             col_widths=[6.0 * cm, 5.2 * cm, 6.8 * cm],
         )
         self.elements.append(t_mc)
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        # Gráficos Lado a Lado: Tornado de Sensibilidade & Histograma Monte Carlo
+        # Gráficos Tornado & Histograma Monte Carlo
         sens_results = sens.get("results", {}) if isinstance(sens, dict) else {}
         fx_chart = float(self.data.exchange_rate or 1.0)
+        _tornado_en = {
+            "Receita Ano 1": "Year-1 Revenue",
+            "OPEX Anual": "Annual OPEX",
+            "Taxa de Desconto": "Discount Rate (WACC)",
+            "CAPEX Total": "Total CAPEX",
+            "Inflação": "Inflation Rate",
+            "Taxa de Juro": "Interest Rate",
+        }
         tornado_npv = [
             {
                 **it,
+                "label": _tornado_en.get(str(it.get("label") or ""), it.get("label")) if self.lang == "en" else it.get("label"),
                 "low_npv": float(it.get("low_npv", 0.0)) * fx_chart,
                 "high_npv": float(it.get("high_npv", 0.0)) * fx_chart,
             }
@@ -2817,42 +3330,87 @@ class InternationalReportPdf(PdfReportBuilder):
         base_npv_raw = sens_results.get("base_npv") if sens_results.get("base_npv") is not None else self._safe_num(s.get("vpl"), 0.0)
         base_npv = float(base_npv_raw) * fx_chart
         npv_dist_scaled = [float(v) * fx_chart for v in npv_dist]
-        chart4 = build_tornado_sensitivity_chart(tornado_npv, base_npv, currency=self.currency, width=250, height=126, theme=self.theme)
-        chart5 = build_monte_carlo_histogram_chart(npv_dist_scaled, prob_pct, currency=self.currency, width=250, height=126, theme=self.theme)
+        chart4 = build_tornado_sensitivity_chart(tornado_npv, base_npv, currency=self.currency, width=250, height=126, theme=self.theme, language=self.lang)
+        chart5 = build_monte_carlo_histogram_chart(npv_dist_scaled, prob_pct, currency=self.currency, width=250, height=126, theme=self.theme, language=self.lang)
         risk_charts = Table([[chart4, chart5]], colWidths=[9.0 * cm, 9.0 * cm])
         risk_charts.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
         self.elements.append(risk_charts)
         self.elements.append(Spacer(1, 0.16 * cm))
-        top_t_lbl = str(tornado_npv[0].get("label") or tornado_npv[0].get("key") or "Receita") if tornado_npv else "Receita / OPEX"
+        top_t_lbl = str(tornado_npv[0].get("label") or tornado_npv[0].get("key") or self._t("Receita", "Revenue")) if tornado_npv else self._t("Receita / OPEX", "Revenue / OPEX")
         self.elements.append(
             self._insight_callout(
-                "Leitura Estocástica & Sensibilidade (Monte Carlo & Tornado)",
-                (
-                    f"Nas {iterations:,} simulações de Monte Carlo, a probabilidade de VPL positivo é de <b>{prob_pct:.1f}%</b> "
-                    f"(mediana P50 de <b>{self._safe_money(pcts.get('p50', stats.get('median', 0.0)))}</b>). "
-                    if iterations > 0 and mc_results
-                    else "Simulação estocástica complementar baseada nos desvios de volatilidade sectorial. "
-                )
-                + f"No diagrama Tornado, o factor com maior alavancagem sobre o VPL base ({self._safe_money(base_npv_raw)}) é <b>{top_t_lbl}</b>.",
+                self._t("Leitura Estocástica & Sensibilidade (Monte Carlo & Tornado)", "Stochastic & Sensitivity Readout (Monte Carlo & Tornado)"),
+                self._t(
+                    (
+                        f"Nas {iterations:,} simulações de Monte Carlo, a probabilidade de VPL positivo é de <b>{prob_pct:.1f}%</b> "
+                        f"(mediana P50 de <b>{self._safe_money(pcts.get('p50', stats.get('median', 0.0)))}</b>). "
+                        if iterations > 0 and mc_results
+                        else "Simulação estocástica complementar baseada nos desvios de volatilidade sectorial. "
+                    ) + f"No diagrama Tornado, o factor com maior alavancagem sobre o VPL base ({self._safe_money(base_npv_raw)}) é <b>{top_t_lbl}</b>.",
+                    (
+                        f"Across {iterations:,} Monte Carlo trials, probability of positive NPV stands at <b>{prob_pct:.1f}%</b> "
+                        f"(P50 median of <b>{self._safe_money(pcts.get('p50', stats.get('median', 0.0)))}</b>). "
+                        if iterations > 0 and mc_results
+                        else "Complementary stochastic stress testing based on sector volatility bounds. "
+                    ) + f"In the Tornado diagram, the primary value driver for base NPV ({self._safe_money(base_npv_raw)}) is <b>{top_t_lbl}</b>.",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        # 8.2 Enquadramento Ambiental, Social e Governação (ESG Quantitativo IFC + Angola/SADC)
-        self.elements.append(Paragraph("<b>8.2. Governação Corporativa (E), Métricas ESG (F) & Premissas Angola/SADC</b>", self.styles["ExecH2"]))
+        # 8.2 Enquadramento Ambiental, Social e Governação (ESG)
+        self.elements.append(Paragraph(f"<b>{self._t(f'8.2. Governação Corporativa (E), Métricas ESG (F) & Premissas {c_name}/SADC', f'8.2. Corporate Governance (G), ESG Metrics & {c_name}/SADC Assumptions')}</b>", self.styles["ExecH2"]))
         sec_low = (p.sector or "").lower()
-        ifc_cat = "Categoria A (Alto Impacto)" if sec_low in ("mining", "energy") else ("Categoria B (Impacto Moderado e Mitigável)" if sec_low in ("agriculture", "livestock", "fisheries", "agroindustry", "manufacturing", "construction", "transport") else "Categoria C (Impacto Mínimo)")
+        ifc_cat = (
+            self._t("Categoria A (Alto Impacto)", "Category A (High Impact)")
+            if sec_low in ("mining", "energy")
+            else (
+                self._t("Categoria B (Impacto Moderado e Mitigável)", "Category B (Moderate Mitigable Impact)")
+                if sec_low in ("agriculture", "livestock", "fisheries", "agroindustry", "manufacturing", "construction", "transport")
+                else self._t("Categoria C (Impacto Mínimo)", "Category C (Minimal Impact)")
+            )
+        )
         diag = self._bankable_diag
         gov_d = diag.get("governance") or {}
         esg_d = diag.get("esg") or {}
+        yr_u = self._t("ano", "yr")
+        yes_no = lambda cond: self._t("Sim", "Yes") if cond else self._t("Não", "No")
         esg_rows = [
-            ["Classificação & Ambiente (E)", ifc_cat, f"Emissões: {float(esg_d.get('co2_tons_year', 0)):,.0f} tCO2/ano · Água: {float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3 · Renováveis: {float(esg_d.get('renewable_energy_pct', 0)):.0f}%"],
-            ["Impacto Social & Inclusão (S)", f"{int(esg_d.get('jobs_created', 12))} empregos ({float(esg_d.get('women_pct', 0)):.0f}% mulheres · {float(esg_d.get('youth_pct', 0)):.0f}% jovens)", f"Treinamentos: {int(esg_d.get('annual_trainings', 4))}/ano · Conformidade HSE & Lei Geral do Trabalho"],
-            ["Governação & Compliance (G)", f"Conselho ({int(gov_d.get('directors_count', 3))} adm. · {int(gov_d.get('annual_board_meetings', 4))} reuniões/ano) · Score {float(gov_d.get('governance_score_pct', 100)):.0f}%", f"Auditoria: {'Sim' if gov_d.get('has_audit') else 'Não'} · Incidentes Compliance: {int(gov_d.get('compliance_incidents', 0))} · Código Ética: {'Sim' if esg_d.get('has_ethics_code') else 'Não'}"],
-            ["Cenários Angola / SADC", "Conservador (5% Cresc. / 12% Infl.) · Base (10% / 10%) · Optimista (15% / 8%)", "Taxa Desconto Privado: 12% a 18% · Horizontes padrão: 5 / 10 / 15 anos · DSCR > 1.25x"],
+            [
+                self._t("Classificação & Ambiente (E)", "Categorization & Environment (E)"),
+                ifc_cat,
+                self._t(
+                    f"Emissões: {float(esg_d.get('co2_tons_year', 0)):,.0f} tCO2/ano · Água: {float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3 · Renováveis: {float(esg_d.get('renewable_energy_pct', 0)):.0f}%",
+                    f"Emissions: {float(esg_d.get('co2_tons_year', 0)):,.0f} tCO2/yr · Water: {float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3 · Renewables: {float(esg_d.get('renewable_energy_pct', 0)):.0f}%",
+                ),
+            ],
+            [
+                self._t("Impacto Social & Inclusão (S)", "Social Impact & Inclusion (S)"),
+                self._t(
+                    f"{int(esg_d.get('jobs_created', 12))} empregos ({float(esg_d.get('women_pct', 0)):.0f}% mulheres · {float(esg_d.get('youth_pct', 0)):.0f}% jovens)",
+                    f"{int(esg_d.get('jobs_created', 12))} jobs ({float(esg_d.get('women_pct', 0)):.0f}% women · {float(esg_d.get('youth_pct', 0)):.0f}% youth)",
+                ),
+                self._t(
+                    f"Treinamentos: {int(esg_d.get('annual_trainings', 4))}/ano · Conformidade HSE & {labor_fw}",
+                    f"Training: {int(esg_d.get('annual_trainings', 4))}/yr · HSE & {labor_fw} Compliance",
+                ),
+            ],
+            [
+                self._t("Governação & Compliance (G)", "Governance & Compliance (G)"),
+                self._t(
+                    f"Conselho ({int(gov_d.get('directors_count', 3))} adm. · {int(gov_d.get('annual_board_meetings', 4))} reuniões/ano) · Score {float(gov_d.get('governance_score_pct', 100)):.0f}%",
+                    f"Board ({int(gov_d.get('directors_count', 3))} dir. · {int(gov_d.get('annual_board_meetings', 4))} meetings/yr) · Score {float(gov_d.get('governance_score_pct', 100)):.0f}%",
+                ),
+                f"{self._t('Auditoria', 'Audit')}: {yes_no(gov_d.get('has_audit'))} · {self._t('Incidentes Compliance', 'Compliance Incidents')}: {int(gov_d.get('compliance_incidents', 0))} · {self._t('Código Ética', 'Ethics Code')}: {yes_no(esg_d.get('has_ethics_code'))}",
+            ],
+            [
+                self._t(f"Cenários {c_name} / SADC", f"{c_name} / SADC Scenarios"),
+                self._t("Conservador (5% Cresc. / 12% Infl.) · Base (10% / 10%) · Optimista (15% / 8%)", "Conservative (5% Growth / 12% Infl.) · Base (10% / 10%) · Upside (15% / 8%)"),
+                self._t("Taxa Desconto Privado: 12% a 18% · Horizontes padrão: 5 / 10 / 15 anos · DSCR > 1.25x", "Private Discount Rate: 12%–18% · Standard horizons: 5 / 10 / 15 yrs · DSCR > 1.25x"),
+            ],
         ]
         t_esg = self._exec_table(
-            ["PILAR ESG / GOVERNAÇÃO / SADC", "MÉTRICAS QUANTIFICADAS DO PROJECTO", "ENQUADRAMENTO & CONFORMIDADE IFC / BNA"],
+            [self._t(f"PILAR ESG / GOVERNAÇÃO / {c_name.upper()}", f"ESG / GOVERNANCE / {c_name.upper()} PILLAR"), self._t("MÉTRICAS QUANTIFICADAS DO PROJECTO", "QUANTIFIED PROJECT METRICS"), self._t("ENQUADRAMENTO & CONFORMIDADE IFC", "IFC & REGULATORY COMPLIANCE")],
             esg_rows,
             col_widths=[4.8 * cm, 6.2 * cm, 7.0 * cm],
         )
@@ -2867,6 +3425,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=510,
             height=104,
             theme=self.theme,
+            language=self.lang,
         )
         self.elements.append(esg_bars)
         self.elements.append(PageBreak())
@@ -2875,16 +3434,19 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "VIII-B",
-                "SUSTENTABILIDADE ESG, CAPITAL HUMANO & GOVERNAÇÃO CORPORATIVA",
-                "Evidência Editorial de Inclusão Social, Radar Bancável (A–F) e Segurança Operacional [5]",
+                self._t("SUSTENTABILIDADE ESG, CAPITAL HUMANO & GOVERNAÇÃO CORPORATIVA", "ESG SUSTAINABILITY, HUMAN CAPITAL & CORPORATE GOVERNANCE"),
+                self._t("Evidência Editorial de Inclusão Social, Radar Bancável (A–F) e Segurança Operacional [5]", "Editorial Visuals of Social Inclusion, Bankability Radar (A–F) & HSE Safety [5]"),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
         self.elements.append(
             self._photo_plate_card(
                 kind="esg",
-                title="Governação Corporativa, Talento Qualificado & Práticas Sustentáveis (ESG)",
-                caption=f"Alinhamento aos Padrões de Desempenho IFC PS1–PS4, segurança laboral e inclusão de género/juventude ({int(esg_d.get('jobs_created', 12))} postos) [5].",
+                title=self._t("Governação Corporativa, Talento Qualificado & Práticas Sustentáveis (ESG)", "Corporate Governance, Skilled Workforce & Sustainable Operations (ESG)"),
+                caption=self._t(
+                    f"Alinhamento aos Padrões de Desempenho IFC PS1–PS4, segurança laboral e inclusão de género/juventude ({int(esg_d.get('jobs_created', 12))} postos) [5].",
+                    f"Aligned with IFC PS1–PS4 Performance Standards, workplace safety, and gender/youth inclusion ({int(esg_d.get('jobs_created', 12))} jobs) [5].",
+                ),
                 img_h=5.2 * cm,
             )
         )
@@ -2895,14 +3457,15 @@ class InternationalReportPdf(PdfReportBuilder):
             width=248,
             height=165,
             theme=self.theme,
+            language=self.lang,
         )
         esg_commit_tbl = self._exec_table(
-            ["PILAR ESG / IFC", "COMPROMISSO QUANTIFICADO"],
+            [self._t("PILAR ESG / IFC", "ESG / IFC PILLAR"), self._t("COMPROMISSO QUANTIFICADO", "QUANTIFIED COMMITMENT")],
             [
-                ["Ambiental (E)", f"{float(esg_d.get('renewable_energy_pct', 0)):.0f}% renovável · {float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3/ano"],
-                ["Social (S)", f"{float(esg_d.get('women_pct', 0)):.0f}% mulheres · {float(esg_d.get('youth_pct', 0)):.0f}% jovens · INSS"],
-                ["Governação (G)", f"{int(gov_d.get('directors_count', 3))} adm. · Ética {'Activa' if esg_d.get('has_ethics_code') else 'Planeada'}"],
-                ["Auditoria", "Relatório Anual ESMS · Monitorização BNA/IFC"],
+                [self._t("Ambiental (E)", "Environmental (E)"), f"{float(esg_d.get('renewable_energy_pct', 0)):.0f}% {self._t('renovável', 'renewables')} · {float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3/{yr_u}"],
+                ["Social (S)", self._t(f"{float(esg_d.get('women_pct', 0)):.0f}% mulheres · {float(esg_d.get('youth_pct', 0)):.0f}% jovens · {labor_fw}", f"{float(esg_d.get('women_pct', 0)):.0f}% women · {float(esg_d.get('youth_pct', 0)):.0f}% youth · {labor_fw}")],
+                [self._t("Governação (G)", "Governance (G)"), f"{int(gov_d.get('directors_count', 3))} {self._t('adm.', 'dir.')} · {self._t('Ética', 'Ethics')}: {self._t('Activa' if esg_d.get('has_ethics_code') else 'Planeada', 'Active' if esg_d.get('has_ethics_code') else 'Planned')}"],
+                [self._t("Auditoria", "Audit"), f"{self._t('Relatório Anual ESMS · Monitorização', 'Annual ESMS Audit · Monitoring')} ({cp['central_bank']}/IFC)"],
             ],
             col_widths=[2.8 * cm, 6.0 * cm],
         )
@@ -2920,47 +3483,53 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "IX",
-                "FUNDOS DE INVESTIMENTO: EQUITY VALUATION, MOIC, CAP TABLE & SAÍDA",
-                "Avaliação por Fluxos Descontados (DCF), Múltiplos EV/EBITDA, Diluição Accionista e Estratégia de Exit",
+                self._t("FUNDOS DE INVESTIMENTO: EQUITY VALUATION, MOIC, CAP TABLE & SAÍDA", "INVESTMENT FUNDS: EQUITY VALUATION, MOIC, CAP TABLE & EXIT"),
+                self._t(
+                    "Avaliação por Fluxos Descontados (DCF), Múltiplos EV/EBITDA, Diluição Accionista e Estratégia de Exit",
+                    "Discounted Cash Flow (DCF) Valuation, EV/EBITDA Exit Multiples, Cap Table & Exit Strategy",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
 
         irr_eq = eq.get("irr_equity_with_exit_pct")
         irr_eq_str = f"{float(irr_eq):.1f}%" if irr_eq is not None else "N/A"
+        yr_lbl = self._t("Ano", "Year")
         self.elements.append(
             self._kpi_strip_4(
                 [
                     ("ENTERPRISE VALUE (DCF)", self._safe_money(eq.get("dcf_enterprise_value", 0.0)), f"Equity Value DCF: {self._safe_money(eq.get('dcf_equity_value', 0.0))}"),
-                    ("EV SAÍDA (5.0x EBITDA)", self._safe_money(eq.get("base_ev_5x", 0.0)), f"EBITDA Ano {horizon}: {self._safe_money(eq.get('ebitda_final', 0.0))}"),
-                    ("MOIC BASE (5.0x)", f"{float(eq.get('base_moic_5x', 0.0)):.2f}x", f"Sobre Capital Próprio ({float(eq.get('equity_ratio_pct', 0.0)):.0f}%)"),
-                    ("TIR DO ACCIONISTA (EXIT)", irr_eq_str, f"FCFE Operac.: {self._safe_money(eq.get('fcfe_total_operational', 0.0))}"),
+                    (self._t("EV SAÍDA (5.0x EBITDA)", "EXIT EV (5.0x EBITDA)"), self._safe_money(eq.get("base_ev_5x", 0.0)), f"EBITDA {yr_lbl} {horizon}: {self._safe_money(eq.get('ebitda_final', 0.0))}"),
+                    ("MOIC BASE (5.0x)", f"{float(eq.get('base_moic_5x', 0.0)):.2f}x", f"{self._t('Sobre Capital Próprio', 'On Paid-in Equity')} ({float(eq.get('equity_ratio_pct', 0.0)):.0f}%)"),
+                    (self._t("TIR DO ACCIONISTA (EXIT)", "EQUITY IRR (WITH EXIT)"), irr_eq_str, f"{self._t('FCFE Operac.', 'Operating FCFE')}: {self._safe_money(eq.get('fcfe_total_operational', 0.0))}"),
                 ]
             )
         )
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph("<b>9.1. Avaliação Comparativa por Múltiplos de Saída (EV / EBITDA no Horizonte)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('9.1. Avaliação Comparativa por Múltiplos de Saída (EV / EBITDA no Horizonte)', '9.1. Comparative Exit Valuation by Multiples (EV / EBITDA at Horizon)')}</b>", self.styles["ExecH2"]))
+        mult_w = self._t("Múltiplo", "Multiple")
+        yr_s = self._t("ano", "yr")
         mult_rows = [
             [
-                f"Múltiplo {float(m['multiple']):.1f}x EBITDA",
+                f"{mult_w} {float(m['multiple']):.1f}x EBITDA",
                 self._safe_money(m["enterprise_value"]),
                 self._safe_money(m["equity_value_exit"]),
                 self._safe_money(m["total_cash_to_equity"]),
                 f"<b>{float(m['moic']):.2f}x</b>",
-                f"{float(m['avg_annual_return_pct']):.1f}%/ano",
+                f"{float(m['avg_annual_return_pct']):.1f}%/{yr_s}",
             ]
             for m in (eq.get("multiples_table") or [])
         ]
         t_mult = self._exec_table(
-            ["CENÁRIO MÚLTIPLO", "ENTERPRISE VALUE", "EQUITY VALUE SAÍDA", "FCFE + SAÍDA", "MOIC", "RETORNO/ANO"],
+            [self._t("CENÁRIO MÚLTIPLO", "MULTIPLE SCENARIO"), "ENTERPRISE VALUE", self._t("EQUITY VALUE SAÍDA", "EXIT EQUITY VALUE"), self._t("FCFE + SAÍDA", "FCFE + EXIT"), "MOIC", self._t("RETORNO/ANO", "RETURN/YR")],
             mult_rows,
             col_widths=[3.2 * cm, 3.3 * cm, 3.4 * cm, 3.5 * cm, 1.9 * cm, 2.7 * cm],
         )
         self.elements.append(t_mult)
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph("<b>9.2. Cap Table Pro-Forma & Estrutura de Participação Accionista</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('9.2. Cap Table Pro-Forma & Estrutura de Participação Accionista', '9.2. Pro-Forma Cap Table & Equity Ownership Structure')}</b>", self.styles["ExecH2"]))
         cap_rows = [
             [
                 c_row["stakeholder"],
@@ -2972,20 +3541,20 @@ class InternationalReportPdf(PdfReportBuilder):
             for c_row in (eq.get("cap_table") or [])
         ]
         t_cap = self._exec_table(
-            ["ACCIONISTA / INVESTIDOR", "INSTRUMENTO DE CAPITAL", "QUOTA (%)", "APORTE INICIAL", "RETORNO TOTAL (5.0x)"],
+            [self._t("ACCIONISTA / INVESTIDOR", "SHAREHOLDER / INVESTOR"), self._t("INSTRUMENTO DE CAPITAL", "EQUITY INSTRUMENT"), self._t("QUOTA (%)", "STAKE (%)"), self._t("APORTE INICIAL", "INITIAL EQUITY"), self._t("RETORNO TOTAL (5.0x)", "TOTAL EXIT (5.0x)")],
             cap_rows,
             col_widths=[5.2 * cm, 4.4 * cm, 1.8 * cm, 3.2 * cm, 3.4 * cm],
         )
         self.elements.append(t_cap)
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph("<b>9.3. Estratégias de Saída (Exit Strategy) & Liquidez para Fundos</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('9.3. Estratégias de Saída (Exit Strategy) & Liquidez para Fundos', '9.3. Exit Strategies & Liquidity Pathways for Funds')}</b>", self.styles["ExecH2"]))
         exit_rows = [
             [ex["strategy"], ex["target_year"], ex["valuation_basis"], ex["estimated_moic"]]
             for ex in (eq.get("exit_options") or [])
         ]
         t_exit = self._exec_table(
-            ["OPÇÃO DE DESINVESTIMENTO (EXIT)", "JANELA ALVO", "MÉTRICA DE VALUATION", "MOIC ESTIMADO"],
+            [self._t("OPÇÃO DE DESINVESTIMENTO (EXIT)", "EXIT ROUTE"), self._t("JANELA ALVO", "TARGET WINDOW"), self._t("MÉTRICA DE VALUATION", "VALUATION BASIS"), self._t("MOIC ESTIMADO", "EST. MOIC")],
             exit_rows,
             col_widths=[6.0 * cm, 2.4 * cm, 5.4 * cm, 4.2 * cm],
         )
@@ -3002,6 +3571,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=118,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.14 * cm))
@@ -3009,11 +3579,17 @@ class InternationalReportPdf(PdfReportBuilder):
         moic_max = float(mults[-1].get("moic", 0.0)) if mults else float(eq.get("base_moic_5x", 0.0))
         self.elements.append(
             self._insight_callout(
-                "Leitura para Fundos de Private Equity & Venture Capital",
-                f"O Enterprise Value DCF atinge <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
-                f"Em saída por múltiplos de EBITDA no Ano {horizon}, o retorno para o accionista varia entre "
-                f"<b>{moic_min:.2f}x</b> (conservador) e <b>{moic_max:.2f}x MOIC</b> (expansão), com múltiplo base de "
-                f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> e TIR do Accionista de <b>{irr_eq_str}</b>.",
+                self._t("Leitura para Fundos de Private Equity & Venture Capital", "Private Equity & Venture Capital Readout"),
+                self._t(
+                    f"O Enterprise Value DCF atinge <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
+                    f"Em saída por múltiplos de EBITDA no Ano {horizon}, o retorno para o accionista varia entre "
+                    f"<b>{moic_min:.2f}x</b> (conservador) e <b>{moic_max:.2f}x MOIC</b> (expansão), com múltiplo base de "
+                    f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> e TIR do Accionista de <b>{irr_eq_str}</b>.",
+                    f"DCF Enterprise Value reaches <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
+                    f"Under Year {horizon} EBITDA exit multiples, equity returns span "
+                    f"<b>{moic_min:.2f}x</b> (conservative) to <b>{moic_max:.2f}x MOIC</b> (upside), with a base case multiple of "
+                    f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> and Equity IRR of <b>{irr_eq_str}</b>.",
+                ),
             )
         )
         self.elements.append(PageBreak())
@@ -3029,6 +3605,7 @@ class InternationalReportPdf(PdfReportBuilder):
         op_idx = [i for i, y in enumerate(years) if int(y) > 0]
         bs_list = cf.get("balance_sheet") or []
         bs_by_yr = {int(b.get("year", i)): b for i, b in enumerate(bs_list)}
+        cp = self._country_profile
 
         amort_sys = str(s.get("amortization_system") or assump.get("amortization_system") or "PRICE").upper()
         int_rate = self._safe_num(assump.get("interest_rate"), 15.0)
@@ -3041,8 +3618,11 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "X",
-                "ANEXO A: CRONOGRAMA DETALHADO DE AMORTIZAÇÃO DA DÍVIDA",
-                f"Sistema {amort_sys} · Taxa Nominal {int_rate:.2f}% · Prazo {loan_term} Anos · Carência {grace_yrs} Ano(s)",
+                self._t("ANEXO A: CRONOGRAMA DETALHADO DE AMORTIZAÇÃO DA DÍVIDA", "ANNEX A: DETAILED SENIOR DEBT AMORTIZATION SCHEDULE"),
+                self._t(
+                    f"Sistema {amort_sys} · Taxa Nominal {int_rate:.2f}% · Prazo {loan_term} Anos · Carência {grace_yrs} Ano(s)",
+                    f"System {amort_sys} · Nominal Rate {int_rate:.2f}% · Tenor {loan_term} Years · Grace {grace_yrs} Year(s)",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
@@ -3058,6 +3638,7 @@ class InternationalReportPdf(PdfReportBuilder):
         tot_int = 0.0
         tot_ds = 0.0
         tot_shield = 0.0
+        yr_lbl = self._t("Ano", "Yr")
         for idx in op_idx:
             yr = int(years[idx])
             pr = self._safe_num(pr_arr[idx] if idx < len(pr_arr) else 0.0)
@@ -3069,7 +3650,7 @@ class InternationalReportPdf(PdfReportBuilder):
             dscr_s = f"{float(dscr_v):.2f}x" if dscr_v is not None else "N/A"
             debt_rows.append(
                 [
-                    f"Ano {yr}",
+                    f"{yr_lbl} {yr}",
                     self._safe_money(bal),
                     self._safe_money(pr),
                     self._safe_money(itr),
@@ -3098,14 +3679,14 @@ class InternationalReportPdf(PdfReportBuilder):
             ]
         )
         t_sched = self._exec_table(
-            ["EXERCÍCIO", "SALDO INICIAL", "AMORTIZAÇÃO", "JUROS", "PRESTAÇÃO", "ESCUDO FISCAL", "SALDO FINAL", "DSCR"],
+            [self._t("EXERCÍCIO", "PERIOD"), self._t("SALDO INICIAL", "OPENING BAL."), self._t("AMORTIZAÇÃO", "PRINCIPAL"), self._t("JUROS", "INTEREST"), self._t("PRESTAÇÃO", "DEBT SERVICE"), self._t("ESCUDO FISCAL", "TAX SHIELD"), self._t("SALDO FINAL", "CLOSING BAL."), "DSCR"],
             debt_rows,
             col_widths=[1.8 * cm, 2.4 * cm, 2.4 * cm, 2.3 * cm, 2.4 * cm, 2.4 * cm, 2.5 * cm, 1.8 * cm],
             h_pad=1.5,
         )
         self.elements.append(t_sched)
         self.elements.append(Spacer(1, 0.25 * cm))
-        self._footnote("[2] Banco Nacional de Angola (BNA) — Aviso N.º 10/2020 & Cálculo Financeiro Price/SAC.")
+        self._footnote(f"[2] {cp['central_bank']} — {self._t('Cálculo Financeiro Price/SAC & Critérios Prudenciais.', 'Price/SAC Amortization & Prudential Banking Guidelines.')}")
         fx_d = float(self.data.exchange_rate or 1.0)
         cfads_arr_d = cf.get("cfads") or []
         d_chart = build_debt_service_dscr_chart(
@@ -3118,16 +3699,21 @@ class InternationalReportPdf(PdfReportBuilder):
             width=508,
             height=145,
             theme=self.theme,
+            language=self.lang,
         )
         self.elements.append(d_chart)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        cov_note = (
-            f"<b>10.1. Notas de Serviço da Dívida & Covenants Bancários (BNA / DFI):</b> "
+        cov_note = self._t(
+            f"<b>10.1. Notas de Serviço da Dívida & Covenants Bancários ({cp['central_bank']} / DFI):</b> "
             f"O capital mutuado inicial de <b>{self._safe_money(opening_debt)}</b> gera encargos financeiros totais de "
-            f"<b>{self._safe_money(tot_int)}</b> ao longo do horizonte, com benefício fiscal acumulado (Imposto Industrial a 25%) "
+            f"<b>{self._safe_money(tot_int)}</b> ao longo do horizonte, com benefício fiscal acumulado (taxa 25%) "
             f"de <b>{self._safe_money(tot_shield)}</b>. Os pagamentos de capital e juros respeitam o período de carência de "
-            f"<b>{grace_yrs} ano(s)</b> e mantêm reserva de liquidez compatível com o rácio mínimo DSCR >= 1.20x (Aviso BNA 10/2020) e 1.25x (IFC/AfDB)."
+            f"<b>{grace_yrs} ano(s)</b> e mantêm reserva de liquidez compatível com o rácio mínimo DSCR >= 1.20x ({cp['central_bank']}) e 1.25x (IFC/AfDB).",
+            f"<b>10.1. Debt Service Notes & Banking Covenants ({cp['central_bank']} / DFI):</b> "
+            f"The initial principal facility of <b>{self._safe_money(opening_debt)}</b> generates total interest of "
+            f"<b>{self._safe_money(tot_int)}</b> over tenor, yielding a cumulative interest tax shield (25%) of <b>{self._safe_money(tot_shield)}</b>. "
+            f"Repayments observe the <b>{grace_yrs}-year</b> grace period and preserve liquidity compatible with min DSCR >= 1.20x ({cp['central_bank']}) and 1.25x (IFC/AfDB).",
         )
         self.elements.append(Paragraph(cov_note, self.styles["ExecBody"]))
         self.elements.append(PageBreak())
@@ -3136,31 +3722,39 @@ class InternationalReportPdf(PdfReportBuilder):
     # CAPÍTULO XI: ANEXO B — MATRIZ DE RISCOS & PADRÕES IFC PS1–PS8 (2 PÁGS)
     # -------------------------------------------------------------------------
     def _build_page9d_risk_matrix_ifc_esg(self) -> None:
-        p = self.data.project
         eco = self._economic_impact
         diag = self._bankable_diag
         esg_d = diag.get("esg") or {}
-        sec_label = str(eco.get("sector_label_pt") or self._sector_pt)
+        sec_label = self._sector_pt
+        cp = self._country_profile
+        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
 
         self.elements.append(
             self._banner_header(
                 "XI",
-                "ANEXO B: MATRIZ DETALHADA DE RISCOS & PLANO DE MITIGAÇÃO",
-                f"Mapeamento de Riscos Críticos (Mercado, Câmbio, Operação, Financiamento, Clima) — {sec_label}",
+                self._t("ANEXO B: MATRIZ DETALHADA DE RISCOS & PLANO DE MITIGAÇÃO", "ANNEX B: DETAILED RISK MATRIX & MITIGATION PLAN"),
+                self._t(
+                    f"Mapeamento de Riscos Críticos (Mercado, Câmbio, Operação, Financiamento, Clima) — {sec_label}",
+                    f"Critical Risk Mapping (Market, FX, Operations, Credit, Climate) — {sec_label}",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
-        self.elements.append(Paragraph("<b>11.1. Matriz Analítica de Riscos & Medidas Preventivas</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('11.1. Matriz Analítica de Riscos & Medidas Preventivas', '11.1. Analytical Risk Register & Preventive Controls')}</b>", self.styles["ExecH2"]))
+        p_med = self._t("Média", "Medium")
+        p_low = self._t("Baixa", "Low")
+        i_hi = self._t("Alto", "High")
+        i_med = self._t("Médio", "Medium")
         risk_rows = [
-            ["Risco de Procura / Preço", "Média", "Alto", "Contratos B2B/off-take antecipados, diversificação de carteira e reserva NFM de tesouraria.", "Controlado"],
-            ["Risco Cambial (FX / BNA)", "Média", "Alto", f"Substituição de importações ({float(eco.get('import_subst_ratio_pct', 0.0)):.0f}%) e retenção cambial de {self._safe_money(eco.get('net_fx_savings', 0.0))}.", "Mitigado"],
-            ["Risco Logístico & Energia", "Média", "Médio", "Grupos electrogéneos/híbridos de respaldo, stock de segurança e localização estratégica.", "Monitorizado"],
-            ["Risco Operacional / Qualidade", "Baixa", "Médio", "Procedimentos documentados, formação contínua (HSE) e manutenção preventiva periódica.", "Controlado"],
-            ["Risco de Crédito & Taxa Juro", "Baixa", "Médio", "Enquadramento em linhas bonificadas (Aviso BNA 10/2020 / PAC / BDA) e DSCR acima de 1.25x.", "Bancável"],
-            ["Risco Climático & Ambiental", "Baixa", "Médio", f"Eficiência hídrica ({float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3/ano) e {float(esg_d.get('renewable_energy_pct', 0)):.0f}% energia limpa.", "Conforme"],
+            [self._t("Risco de Procura / Preço", "Demand / Pricing Risk"), p_med, i_hi, self._t("Contratos B2B/off-take antecipados, diversificação de carteira e reserva NFM de tesouraria.", "Forward B2B off-take contracts, client diversification, and NWC liquidity reserve."), self._t("Controlado", "Controlled")],
+            [self._t(f"Risco Cambial (FX / {cp['central_bank']})", f"FX Risk ({cp['central_bank']})"), p_med, i_hi, self._t(f"Substituição de importações ({float(eco.get('import_subst_ratio_pct', 0.0)):.0f}%) e retenção cambial de {self._safe_money(eco.get('net_fx_savings', 0.0))}.", f"Import substitution ({float(eco.get('import_subst_ratio_pct', 0.0)):.0f}%) and net FX savings of {self._safe_money(eco.get('net_fx_savings', 0.0))}."), self._t("Mitigado", "Mitigated")],
+            [self._t("Risco Logístico & Energia", "Logistics & Power Risk"), p_med, i_med, self._t("Grupos electrogéneos/híbridos de respaldo, stock de segurança e localização estratégica.", "Hybrid backup generation, safety stock buffer, and corridor access."), self._t("Monitorizado", "Monitored")],
+            [self._t("Risco Operacional / Qualidade", "Operational & Quality Risk"), p_low, i_med, self._t("Procedimentos documentados, formação contínua (HSE) e manutenção preventiva periódica.", "Documented SOPs, continuous HSE training, and preventive maintenance."), self._t("Controlado", "Controlled")],
+            [self._t("Risco de Crédito & Taxa Juro", "Credit & Interest Rate Risk"), p_low, i_med, self._t(f"Enquadramento em linhas bonificadas ({cp['central_bank']} / DFIs) e DSCR acima de 1.25x.", f"Access to concessional lines ({cp['central_bank']} / DFIs) and min DSCR above 1.25x."), self._t("Bancável", "Bankable")],
+            [self._t("Risco Climático & Ambiental", "Climate & Environmental Risk"), p_low, i_med, self._t(f"Eficiência hídrica ({float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3/ano) e {float(esg_d.get('renewable_energy_pct', 0)):.0f}% energia limpa.", f"Water efficiency ({float(esg_d.get('water_consumption_m3_year', 0)):,.0f} m3/yr) and {float(esg_d.get('renewable_energy_pct', 0)):.0f}% clean energy."), self._t("Conforme", "Compliant")],
         ]
         t_rm = self._exec_table(
-            ["CATEGORIA DE RISCO", "PROB.", "IMPACTO", "PLANO DE MITIGAÇÃO & CONTROLO OPERACIONAL", "RESIDUAL"],
+            [self._t("CATEGORIA DE RISCO", "RISK CATEGORY"), self._t("PROB.", "LIKELIHOOD"), self._t("IMPACTO", "IMPACT"), self._t("PLANO DE MITIGAÇÃO & CONTROLO OPERACIONAL", "MITIGATION & OPERATIONAL CONTROLS"), "RESIDUAL"],
             risk_rows,
             col_widths=[3.6 * cm, 1.5 * cm, 1.6 * cm, 9.3 * cm, 2.0 * cm],
         )
@@ -3171,24 +3765,24 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "XI-B",
-                "ANEXO B (CONT.): PADRÕES DE DESEMPENHO AMBIENTAL E SOCIAL (IFC PS1–PS8)",
-                "Alinhamento Integral aos Critérios de Sustentabilidade da International Finance Corporation",
+                self._t("ANEXO B (CONT.): PADRÕES DE DESEMPENHO AMBIENTAL E SOCIAL (IFC PS1–PS8)", "ANNEX B (CONT.): IFC ENVIRONMENTAL & SOCIAL PERFORMANCE STANDARDS (PS1–PS8)"),
+                self._t("Alinhamento Integral aos Critérios de Sustentabilidade da International Finance Corporation", "Full Alignment with International Finance Corporation Sustainability Criteria"),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
-        self.elements.append(Paragraph("<b>11.2. Conformidade por Padrão de Desempenho IFC (Performance Standards)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('11.2. Conformidade por Padrão de Desempenho IFC (Performance Standards)', '11.2. Compliance by IFC Performance Standard (PS1–PS8)')}</b>", self.styles["ExecH2"]))
         ps_rows = [
-            ["PS1 · Gestão Ambiental e Social", "Sistema ESMS, triagem ambiental e código de ética activo" if esg_d.get("has_ethics_code") else "Implementação de ESMS antes do 1º desembolso", "Obrigatório (Pré-Desembolso)"],
-            ["PS2 · Condições Laborais & RH", f"{int(eco.get('direct_jobs', 12))} postos formais sob Lei Geral do Trabalho, INSS (8%/3%) e HSE", "Cumpre integralmente"],
-            ["PS3 · Eficiência de Recursos", f"Controlo de emissões ({float(esg_d.get('co2_tons_year', 0)):,.0f} tCO2/ano) e gestão de resíduos/água", "Monitorização Anual"],
-            ["PS4 · Saúde & Segurança Comunitária", "Protocolos de segurança logística, higiene industrial e resposta a emergências", "Conformidade Local"],
-            ["PS5 · Aquisição de Terras / Títulos", "Verificação de título fundiário/concessão sem deslocamento involuntário", "Documentação Legal"],
-            ["PS6 · Biodiversidade & Uso do Solo", "Operação em zona produtiva licenciada sem sobreposição a reservas protegidas", "Baixo Risco"],
-            ["PS7 · Comunidades Locais", f"Integração de fornecedores locais ({float(eco.get('local_capex_pct', 55)):.0f}% CAPEX local) e {float(eco.get('youth_pct', 45)):.0f}% jovens", "Impacto Positivo"],
-            ["PS8 · Património Cultural", "Cláusula de achados fortuitos aplicável na fase de obras civis (M3–M9)", "Cláusula Padrão"],
+            [self._t("PS1 · Gestão Ambiental e Social", "PS1 · Environmental & Social Mgmt"), self._t("Sistema ESMS, triagem ambiental e código de ética activo" if esg_d.get("has_ethics_code") else "Implementação de ESMS antes do 1º desembolso", "Active ESMS, environmental screening & ethics code" if esg_d.get("has_ethics_code") else "ESMS operational prior to first disbursement"), self._t("Obrigatório (Pré-Desembolso)", "Mandatory (Pre-Disbursement)")],
+            [self._t("PS2 · Condições Laborais & RH", "PS2 · Labor & Working Conditions"), self._t(f"{int(eco.get('direct_jobs', 12))} postos formais sob {labor_fw} e HSE", f"{int(eco.get('direct_jobs', 12))} formal jobs under {labor_fw} & HSE"), self._t("Cumpre integralmente", "Fully Compliant")],
+            [self._t("PS3 · Eficiência de Recursos", "PS3 · Resource Efficiency"), self._t(f"Controlo de emissões ({float(esg_d.get('co2_tons_year', 0)):,.0f} tCO2/ano) e gestão de resíduos/água", f"Emissions tracking ({float(esg_d.get('co2_tons_year', 0)):,.0f} tCO2/yr) & water/waste mgmt"), self._t("Monitorização Anual", "Annual Monitoring")],
+            [self._t("PS4 · Saúde & Segurança Comunitária", "PS4 · Community Health & Safety"), self._t("Protocolos de segurança logística, higiene industrial e resposta a emergências", "Fleet safety, industrial hygiene & emergency response protocols"), self._t("Conformidade Local", "Local Compliance")],
+            [self._t("PS5 · Aquisição de Terras / Títulos", "PS5 · Land Acquisition & Resettlement"), self._t("Verificação de título fundiário/concessão sem deslocamento involuntário", "Verified land title/concession with zero involuntary resettlement"), self._t("Documentação Legal", "Legal Documentation")],
+            [self._t("PS6 · Biodiversidade & Uso do Solo", "PS6 · Biodiversity & Land Use"), self._t("Operação em zona produtiva licenciada sem sobreposição a reservas protegidas", "Licensed site with no overlap on protected conservation zones"), self._t("Baixo Risco", "Low Risk")],
+            [self._t("PS7 · Comunidades Locais", "PS7 · Local Communities"), self._t(f"Integração de fornecedores locais ({float(eco.get('local_capex_pct', 55)):.0f}% CAPEX local) e {float(eco.get('youth_pct', 45)):.0f}% jovens", f"Local vendor sourcing ({float(eco.get('local_capex_pct', 55)):.0f}% local CAPEX) & {float(eco.get('youth_pct', 45)):.0f}% youth"), self._t("Impacto Positivo", "Positive Impact")],
+            [self._t("PS8 · Património Cultural", "PS8 · Cultural Heritage"), self._t("Cláusula de achados fortuitos aplicável na fase de obras civis (M3–M9)", "Chance-find procedure embedded in EPC civil works contracts (M3–M9)"), self._t("Cláusula Padrão", "Standard Clause")],
         ]
         t_ps = self._exec_table(
-            ["PADRÃO IFC", "EVIDÊNCIA & MEDIDA IMPLEMENTADA NO PROJECTO", "ESTADO AMBIENTAL / SOCIAL"],
+            [self._t("PADRÃO IFC", "IFC STANDARD"), self._t("EVIDÊNCIA & MEDIDA IMPLEMENTADA NO PROJECTO", "PROJECT EVIDENCE & IMPLEMENTED CONTROL"), self._t("ESTADO AMBIENTAL / SOCIAL", "E&S STATUS")],
             ps_rows,
             col_widths=[4.4 * cm, 9.8 * cm, 3.8 * cm],
         )
@@ -3206,12 +3800,16 @@ class InternationalReportPdf(PdfReportBuilder):
         op_idx = [i for i, y in enumerate(years) if int(y) > 0]
         wacc = max(0.01, self._safe_num(s_biv.get("discount_rate") or assump.get("discount_rate") or self.data.project.discount_rate, 12.0) / 100.0)
         i0 = self._i0_val
+        cp = self._country_profile
+        c_name = self._country_name
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
 
         rev_arr = cf.get("revenue") or []
         opx_arr = cf.get("opex") or []
         fcff_arr = cf.get("free_cash_flow") or cf.get("fcff") or cf.get("fcf") or []
 
-        # Calcula VPL sob choques combinados de Receita (r_shock) x OPEX (o_shock) preservando impostos a 25% sobre margem delta
         def _shock_npv(r_shock: float, o_shock: float) -> float:
             npv = -i0
             for pos, idx in enumerate(op_idx, start=1):
@@ -3226,24 +3824,28 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "XII",
-                "ANEXO C: SENSIBILIDADE BIVARIADA (VPL) & TESTES DE STRESS",
-                "Matriz Bidimensional Receita × OPEX ao WACC Base e Stress de Taxa de Actualização",
+                self._t("ANEXO C: SENSIBILIDADE BIVARIADA (VPL) & TESTES DE STRESS", "ANNEX C: BIVARIATE NPV SENSITIVITY & STRESS TESTING"),
+                self._t(
+                    "Matriz Bidimensional Receita × OPEX ao WACC Base e Stress de Taxa de Actualização",
+                    "Two-Way Revenue × OPEX Sensitivity Grid & Discount Rate Stress Testing",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
-        self.elements.append(Paragraph("<b>12.1. Matriz Bivariada do VPL — Choques de Receita (Linhas) vs OPEX (Colunas)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('12.1. Matriz Bivariada do VPL — Choques de Receita (Linhas) vs OPEX (Colunas)', '12.1. Bivariate NPV Matrix — Revenue Shocks (Rows) vs OPEX Shocks (Columns)')}</b>", self.styles["ExecH2"]))
         shocks_rev = [-0.15, -0.05, 0.0, 0.05, 0.15]
         shocks_opx = [-0.10, -0.05, 0.0, 0.05, 0.15]
         biv_rows = []
+        rev_lbl = self._t("Receita", "Revenue")
         for rs in shocks_rev:
-            row = [f"Receita {rs * 100:+.0f}%"]
+            row = [f"{rev_lbl} {rs * 100:+.0f}%"]
             for os_v in shocks_opx:
                 val = _shock_npv(rs, os_v)
                 txt = self._safe_money_nowrap(val)
                 row.append(Paragraph(f"<b>{txt}</b>" if (rs == 0.0 and os_v == 0.0) else txt, self.styles["ExecNumCompactBold"] if (rs == 0.0 and os_v == 0.0) else self.styles["ExecNumCompact"]))
             biv_rows.append(row)
         t_biv = self._exec_table(
-            ["CHOQUE RECEITA \\ OPEX"] + [f"OPEX {os_v * 100:+.0f}%" for os_v in shocks_opx],
+            [self._t("CHOQUE RECEITA \\ OPEX", "REVENUE \\ OPEX SHOCK")] + [f"OPEX {os_v * 100:+.0f}%" for os_v in shocks_opx],
             biv_rows,
             col_widths=[3.2 * cm] + [2.96 * cm] * 5,
             h_pad=1.5,
@@ -3251,7 +3853,7 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_biv)
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph("<b>12.2. Sensibilidade do VPL a Variações da Taxa de Desconto (WACC)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('12.2. Sensibilidade do VPL a Variações da Taxa de Desconto (WACC)', '12.2. NPV Sensitivity to Discount Rate (WACC) Shifts')}</b>", self.styles["ExecH2"]))
         wacc_rows = []
         wacc_rates_plot: list[float] = []
         wacc_npvs_plot: list[float] = []
@@ -3263,10 +3865,10 @@ class InternationalReportPdf(PdfReportBuilder):
             )
             wacc_rates_plot.append(round(r_test * 100.0, 1))
             wacc_npvs_plot.append(npv_w)
-            status_w = "Viável (VPL > 0)" if npv_w > 0 else "Abaixo do Hurdle"
-            wacc_rows.append([f"{r_test * 100:.1f}%", f"{delta_bp:+.1f} p.p.", self._safe_money(npv_w), status_w])
+            status_w = self._t("Viável (VPL > 0)", "Viable (NPV > 0)") if npv_w > 0 else self._t("Abaixo do Hurdle", "Below Hurdle")
+            wacc_rows.append([f"{r_test * 100:.1f}%", f"{delta_bp:+.1f} pp", self._safe_money(npv_w), status_w])
         t_w = self._exec_table(
-            ["TAXA WACC TESTADA", "DESVIO VS BASE", "VPL RESULTANTE", "VEREDICTO"],
+            [self._t("TAXA WACC TESTADA", "TESTED WACC RATE"), self._t("DESVIO VS BASE", "SPREAD VS BASE"), self._t("VPL RESULTANTE", "RESULTING NPV"), self._t("VEREDICTO", "VERDICT")],
             wacc_rows,
             col_widths=[4.0 * cm, 3.5 * cm, 6.0 * cm, 4.5 * cm],
         )
@@ -3283,6 +3885,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=120,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.14 * cm))
@@ -3291,10 +3894,15 @@ class InternationalReportPdf(PdfReportBuilder):
         high_wacc_v = wacc_npvs_plot[-1] if wacc_npvs_plot else 0.0
         self.elements.append(
             self._insight_callout(
-                "Leitura da Matriz Bivariada & Switching Value do WACC",
-                f"Mesmo sob choque adverso combinado (-15% Receita e +15% OPEX), o VPL resulta em <b>{self._safe_money(worst_biv)}</b>. "
-                f"Ao variar a taxa de desconto de <b>{wacc_rates_plot[0]:.1f}%</b> para <b>{wacc_rates_plot[-1]:.1f}%</b>, o VPL oscila de "
-                f"<b>{self._safe_money(best_wacc_v)}</b> a <b>{self._safe_money(high_wacc_v)}</b>, demonstrando a folga face ao custo de capital.",
+                self._t("Leitura da Matriz Bivariada & Switching Value do WACC", "Bivariate Matrix & WACC Switching Value Readout"),
+                self._t(
+                    f"Mesmo sob choque adverso combinado (-15% Receita e +15% OPEX), o VPL resulta em <b>{self._safe_money(worst_biv)}</b>. "
+                    f"Ao variar a taxa de desconto de <b>{wacc_rates_plot[0]:.1f}%</b> para <b>{wacc_rates_plot[-1]:.1f}%</b>, o VPL oscila de "
+                    f"<b>{self._safe_money(best_wacc_v)}</b> a <b>{self._safe_money(high_wacc_v)}</b>, demonstrando a folga face ao custo de capital.",
+                    f"Even under combined severe stress (-15% Revenue and +15% OPEX), NPV stands at <b>{self._safe_money(worst_biv)}</b>. "
+                    f"Sweeping WACC from <b>{wacc_rates_plot[0]:.1f}%</b> to <b>{wacc_rates_plot[-1]:.1f}%</b> moves NPV between "
+                    f"<b>{self._safe_money(best_wacc_v)}</b> and <b>{self._safe_money(high_wacc_v)}</b>, confirming cost-of-capital headroom.",
+                ),
             )
         )
         self.elements.append(PageBreak())
@@ -3303,20 +3911,23 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "XII-B",
-                "ANEXO C (CONT.): POSICIONAMENTO COMPETITIVO & VANTAGEM DEFENSIVA",
-                "Comparativo Estratégico face a Importações e Operadores Locais (Modelo Porter / PRODESI)",
+                self._t("ANEXO C (CONT.): POSICIONAMENTO COMPETITIVO & VANTAGEM DEFENSIVA", "ANNEX C (CONT.): COMPETITIVE POSITIONING & DEFENSIVE MOAT"),
+                self._t(
+                    f"Comparativo Estratégico face a Importações e Operadores Locais ({c_name} / SADC)",
+                    f"Strategic Comparison vs Imports and Informal Operators ({c_name} / SADC)",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
-        self.elements.append(Paragraph("<b>12.3. Benchmarking Competitivo Directo no Mercado Angolano</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t(f'12.3. Benchmarking Competitivo Directo no Mercado ({c_name})', f'12.3. Direct Competitive Benchmarking ({c_name} Market)')}</b>", self.styles["ExecH2"]))
         comp_rows = [
-            ["Estrutura de Preços & Margem", "Competitiva (produção local sem pauta aduaneira)", "Exposta a fretes marítimos e custos cambiais", "Baixa previsibilidade de entrega"],
-            ["Prazo de Reposição (Lead Time)", "Curto (abastecimento directo nacional)", "Longo (60–120 dias importação / porto)", "Irregular e informal"],
-            ["Conformidade Fiscal & Bancária", "100% Formal (PGC, INSS, AGT, SHA-256)", "Facturação em moeda externa", "Informal / Sem elegibilidade estatal"],
-            ["Alinhamento Compras Públicas", "Prioritário PRODESI & Conteúdo Local", "Secundário nas aquisições do Estado", "Excluído de concursos públicos"],
+            [self._t("Estrutura de Preços & Margem", "Pricing & Margin Structure"), self._t("Competitiva (produção local sem pauta aduaneira)", "Competitive (local production exempt from import tariffs)"), self._t("Exposta a fretes marítimos e custos cambiais", "Exposed to ocean freight & FX depreciation"), self._t("Baixa previsibilidade de entrega", "Low supply reliability")],
+            [self._t("Prazo de Reposição (Lead Time)", "Replenishment Lead Time"), self._t("Curto (abastecimento directo nacional)", "Short (direct domestic supply)"), self._t("Longo (60–120 dias importação / porto)", "Long (60–120 days import / port clearance)"), self._t("Irregular e informal", "Irregular & unstandardized")],
+            [self._t("Conformidade Fiscal & Bancária", "Fiscal & Banking Compliance"), f"100% Formal ({acc_std}, {labor_fw}, SHA-256)", self._t("Facturação em moeda externa", "Hard-currency invoicing"), self._t("Informal / Sem elegibilidade estatal", "Informal / No institutional eligibility")],
+            [self._t("Alinhamento Compras Públicas", "Public Procurement Alignment"), self._t(f"Prioritário ({strat[:34]})", f"Priority Status ({strat[:34]})"), self._t("Secundário nas aquisições do Estado", "Disfavored in public tenders"), self._t("Excluído de concursos públicos", "Excluded from public tenders")],
         ]
         t_cmp = self._exec_table(
-            ["DIMENSÃO COMPETITIVA", "PROJECTO EM ANÁLISE (PROMOTOR)", "PRODUTOS IMPORTADOS", "OPERADORES INFORMAIS"],
+            [self._t("DIMENSÃO COMPETITIVA", "COMPETITIVE DIMENSION"), self._t("PROJECTO EM ANÁLISE (PROMOTOR)", "THIS PROJECT (SPONSOR)"), self._t("PRODUTOS IMPORTADOS", "IMPORTED ALTERNATIVES"), self._t("OPERADORES INFORMAIS", "INFORMAL OPERATORS")],
             comp_rows,
             col_widths=[3.8 * cm, 5.2 * cm, 4.8 * cm, 4.2 * cm],
         )
@@ -3328,15 +3939,22 @@ class InternationalReportPdf(PdfReportBuilder):
     # -------------------------------------------------------------------------
     def _build_page9f_detailed_cost_inventory(self) -> None:
         items = self.data.cost_items or []
+        cp = self._country_profile
+        c_name = self._country_name
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+
         self.elements.append(
             self._banner_header(
                 "XIII",
-                "ANEXO D: INVENTÁRIO ANALÍTICO DE CAPEX, OPEX & ORIGEM CAMBIAL",
-                "Discriminação Item-a-Item das Cotações Registadas e Exposição a Insumos Locais vs Importados",
+                self._t("ANEXO D: INVENTÁRIO ANALÍTICO DE CAPEX, OPEX & ORIGEM CAMBIAL", "ANNEX D: DETAILED CAPEX, OPEX & FX ORIGIN SCHEDULE"),
+                self._t(
+                    "Discriminação Item-a-Item das Cotações Registadas e Exposição a Insumos Locais vs Importados",
+                    "Itemized Schedule of Budgeted CAPEX/OPEX and Domestic vs Imported Content Exposure",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
-        self.elements.append(Paragraph("<b>13.1. Lista Detalhada de Itens de Investimento (CAPEX) e Operação (OPEX)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('13.1. Lista Detalhada de Itens de Investimento (CAPEX) e Operação (OPEX)', '13.1. Itemized Investment (CAPEX) & Operating Cost (OPEX) Inventory')}</b>", self.styles["ExecH2"]))
 
         sorted_items = sorted(
             items,
@@ -3347,7 +3965,7 @@ class InternationalReportPdf(PdfReportBuilder):
         imp_sum = 0.0
         for idx, it in enumerate(sorted_items, start=1):
             itype = str(it.get("type") or it.get("item_type") or "capex").upper()
-            cat = str(it.get("category") or "Geral")[:18]
+            cat = str(it.get("category") or self._t("Geral", "General"))[:18]
             desc = str(it.get("description") or it.get("name") or f"Item {idx}")[:34]
             origin = str(it.get("origin") or "Local").capitalize()
             qty = self._safe_num(it.get("quantity"), 1.0)
@@ -3360,7 +3978,7 @@ class InternationalReportPdf(PdfReportBuilder):
             inv_rows.append([itype, cat, desc, origin, f"{qty:,.1f}", self._safe_money(unit_p), self._safe_money(tot)])
 
         if not inv_rows:
-            inv_rows = [["CAPEX", "Consolidado", "Investimento Produtivo Global (I0 - NFM0)", "Local / Misto", "1.0", self._safe_money(self._capex_val), self._safe_money(self._capex_val)]]
+            inv_rows = [["CAPEX", self._t("Consolidado", "Consolidated"), self._t("Investimento Produtivo Global (I0 - NFM0)", "Core Fixed CAPEX Package (I0 - NWC0)"), self._t("Local / Misto", "Local / Mixed"), "1.0", self._safe_money(self._capex_val), self._safe_money(self._capex_val)]]
             local_sum = self._capex_val
 
         row_chunks = self._chunk_list(inv_rows, 26)
@@ -3370,13 +3988,13 @@ class InternationalReportPdf(PdfReportBuilder):
                 self.elements.append(
                     self._banner_header(
                         "XIII-CONT",
-                        f"ANEXO D (CONT.): INVENTÁRIO ANALÍTICO — PARTE {ch_idx + 1}/{len(row_chunks)}",
-                        f"Continuação da Discriminação Item-a-Item ({len(inv_rows)} Itens Registados no Projecto)",
+                        self._t(f"ANEXO D (CONT.): INVENTÁRIO ANALÍTICO — PARTE {ch_idx + 1}/{len(row_chunks)}", f"ANNEX D (CONT.): ITEMIZED COST INVENTORY — PART {ch_idx + 1}/{len(row_chunks)}"),
+                        self._t(f"Continuação da Discriminação Item-a-Item ({len(inv_rows)} Itens Registados no Projecto)", f"Continuation of Itemized Schedule ({len(inv_rows)} Registered Items)"),
                     )
                 )
                 self.elements.append(Spacer(1, 0.25 * cm))
             t_inv = self._exec_table(
-                ["TIPO", "CATEGORIA", "DESCRIÇÃO DO ITEM", "ORIGEM", "QTD", "PREÇO UNIT.", "SUBTOTAL"],
+                [self._t("TIPO", "TYPE"), self._t("CATEGORIA", "CATEGORY"), self._t("DESCRIÇÃO DO ITEM", "DESCRIPTION"), self._t("ORIGEM", "ORIGIN"), self._t("QTD", "QTY"), self._t("PREÇO UNIT.", "UNIT COST"), "SUBTOTAL"],
                 chunk,
                 col_widths=[1.4 * cm, 2.7 * cm, 4.7 * cm, 1.9 * cm, 1.3 * cm, 2.9 * cm, 3.1 * cm],
                 h_pad=1.2,
@@ -3387,8 +4005,8 @@ class InternationalReportPdf(PdfReportBuilder):
         tot_listed = local_sum + imp_sum
         loc_pct = (local_sum / tot_listed * 100.0) if tot_listed > 0 else 100.0
         imp_pct = 100.0 - loc_pct
-        self._footnote("[6] PRODESI — Decreto Presidencial N.º 169/18 (Conteúdo Local & Substituição de Importações).")
-        self._footnote("[7] AGT — Pauta Aduaneira dos Direitos de Importação e Exportação da República de Angola.")
+        self._footnote(f"[6] {cp['investment_agency']} — {strat} ({c_name}).")
+        self._footnote(f"[7] {cp['regulator']} — {self._t('Regime Aduaneiro e Fiscal Aplicável', 'Applicable Customs & Tax Regime')} ({c_name}).")
         fx_c = float(self.data.exchange_rate or 1.0)
         top_cost_chart = build_opex_composition_chart(
             cost_items=sorted_items,
@@ -3397,13 +4015,18 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=140,
             theme=self.theme,
+            language=self.lang,
         )
         cost_summary_box = Paragraph(
-            (
+            self._t(
                 f"<b>13.2. Conteúdo Local vs Exposição Cambial [6][7]</b><br/><br/>"
                 f"Total discriminado: <b>{self._safe_money(tot_listed)}</b>.<br/>"
                 f"• Fornecimento Nacional: <b>{self._safe_money(local_sum)} ({loc_pct:.1f}%)</b>.<br/>"
-                f"• Componente Importada: <b>{self._safe_money(imp_sum)} ({imp_pct:.1f}%)</b>."
+                f"• Componente Importada: <b>{self._safe_money(imp_sum)} ({imp_pct:.1f}%)</b>.",
+                f"<b>13.2. Local Content vs FX Exposure [6][7]</b><br/><br/>"
+                f"Itemized total: <b>{self._safe_money(tot_listed)}</b>.<br/>"
+                f"• Domestic Sourcing: <b>{self._safe_money(local_sum)} ({loc_pct:.1f}%)</b>.<br/>"
+                f"• Imported Component: <b>{self._safe_money(imp_sum)} ({imp_pct:.1f}%)</b>.",
             ),
             self.styles["ExecCell"],
         )
@@ -3439,13 +4062,17 @@ class InternationalReportPdf(PdfReportBuilder):
         b_idx = diag.get("bankability_index") or {}
         fx = float(self.data.exchange_rate or 1.0)
         horizon = int(eco.get("horizon_years") or self._horizon)
+        cp = self._country_profile
+        c_name = self._country_name
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        yr_u = self._t("Anos", "Years")
 
-        # ── PÁGINA 1: TESE, KPIs, INFOGRÁFICO, AMBIENTE ECONÓMICO & VAB ──
+        # ── PÁGINA 1 ──
         self.elements.append(
             self._banner_header(
                 "2P",
-                f"RESUMO EXECUTIVO (2 PÁGINAS) — {p.name}",
-                f"{p.company_name or 'Promotor'} · {self._sector_pt} · {p.company_province or 'Luanda'}, {p.country} · Moeda: {self.currency}",
+                self._t(f"RESUMO EXECUTIVO (2 PÁGINAS) — {p.name}", f"EXECUTIVE SUMMARY (2-PAGE TEASER) — {p.name}"),
+                f"{p.company_name or self._t('Promotor', 'Sponsor')} · {self._sector_pt} · {p.company_province or c_name}, {c_name} · {self._t('Moeda', 'Currency')}: {self.currency}",
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
@@ -3458,19 +4085,19 @@ class InternationalReportPdf(PdfReportBuilder):
             if s.get("payback_discounted_years") is not None
             else (s.get("payback_discounted") or s.get("payback_years") or s.get("payback_simple"))
         )
-        pb_str = f"{float(pb_val):.1f} Anos" if pb_val is not None else f"> {horizon} Anos"
+        pb_str = f"{float(pb_val):.1f} {yr_u}" if pb_val is not None else f"> {horizon} {yr_u}"
         dscr_min = s.get("dscr_min")
         dscr_str = f"{float(dscr_min):.2f}x" if dscr_min is not None else "N/A"
         viable = vpl_val > 0 and (dscr_min is None or float(dscr_min) >= 1.2)
-        verdict = "VIÁVEL · BANCÁVEL" if viable else "REVER ESTRUTURA"
+        verdict = self._t("VIÁVEL · BANCÁVEL" if viable else "REVER ESTRUTURA", "VIABLE · BANKABLE" if viable else "REVIEW STRUCTURE")
 
         self.elements.append(
             self._kpi_strip_4(
                 [
-                    ("VALOR ACTUAL LÍQUIDO", self._safe_money(vpl_val), f"WACC: {self._safe_num((self.data.assumptions or {}).get('discount_rate'), 12):.1f}%"),
-                    ("TIR UNLEVERED (FCFF)", tir_str, f"Payback: {pb_str}"),
-                    ("DSCR MÍNIMO / SCORE", f"{dscr_str} · {float(b_idx.get('overall_score_pct', 0.0)):.0f}%", b_idx.get("tier_pt") or "Prontidão IFC"),
-                    ("PARECER EXECUTIVO", verdict, f"Investimento I0: {self._safe_money(self._i0_val)}"),
+                    (self._t("VALOR ACTUAL LÍQUIDO", "NET PRESENT VALUE (NPV)"), self._safe_money(vpl_val), f"WACC: {self._safe_num((self.data.assumptions or {}).get('discount_rate'), 12):.1f}%"),
+                    (self._t("TIR UNLEVERED (FCFF)", "UNLEVERED IRR (FCFF)"), tir_str, f"Payback: {pb_str}"),
+                    (self._t("DSCR MÍNIMO / SCORE", "MIN. DSCR / SCORE"), f"{dscr_str} · {float(b_idx.get('overall_score_pct', 0.0)):.0f}%", (b_idx.get("tier_en") if (self.lang == "en" and b_idx.get("tier_en")) else b_idx.get("tier_pt")) or self._t("Prontidão IFC", "IFC Readiness")),
+                    (self._t("PARECER EXECUTIVO", "EXECUTIVE OPINION"), verdict, f"{self._t('Investimento I0', 'Investment I0')}: {self._safe_money(self._i0_val)}"),
                 ]
             )
         )
@@ -3491,30 +4118,31 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=62,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("<b>1. Ambiente Económico (Internacional · Produto Mundial · Nacional) & Impacto VAB</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('1. Ambiente Económico (Internacional · Produto Mundial · Nacional) & Impacto VAB', '1. Economic Environment (Global · Sector · Domestic) & GVA Impact')}</b>", self.styles["ExecH2"]))
         t_2p_macro = self._exec_table(
-            ["EIXO MACROECONÓMICO / VAB", "ENQUADRAMENTO SINTÉTICO & QUANTIFICAÇÃO (SSoT)"],
+            [self._t("EIXO MACROECONÓMICO / VAB", "MACROECONOMIC / GVA AXIS"), self._t("ENQUADRAMENTO SINTÉTICO & QUANTIFICAÇÃO (SSoT)", "EXECUTIVE SUMMARY & QUANTIFICATION (SSoT)")],
             [
-                ["Economia Internacional & Produto Mundial", Paragraph(f"{eco['international_economy_pt']} <b>Produto ({eco['product_focus']}):</b> {eco['world_product_pt']}", self.styles["ExecCell"])],
-                ["Economia Nacional (Angola · PRODESI)", Paragraph(str(eco["national_economy_pt"]), self.styles["ExecCell"])],
-                ["VAB, Empregos & Contribuição Fiscal", f"VAB Acumulado: <b>{self._safe_money(eco.get('vab_total'))}</b> ({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% receita) · <b>{int(eco.get('total_jobs', 0))} empregos</b> · Fiscal+INSS: {self._safe_money(eco.get('fiscal_contribution_total'))}"],
-                ["Substituição de Importações & Divisas", f"Bruta: <b>{self._safe_money(eco.get('gross_import_substitution'))}</b> · Poupança Líquida FX: <b>{self._safe_money(eco.get('net_fx_savings'))}</b> ({float(eco.get('fx_savings_pct', 0.0)):.1f}% retenção)"],
+                [self._t("Economia Internacional & Produto Mundial", "Global Economy & World Market"), Paragraph(f"{eco['international_economy_pt']} <b>{self._t('Produto', 'Product')} ({eco['product_focus']}):</b> {eco['world_product_pt']}", self.styles["ExecCell"])],
+                [f"{self._t('Economia Nacional', 'National Economy')} ({c_name} · {cp['investment_agency']})", Paragraph(str(eco["national_economy_pt"]) if (getattr(p, "country", "AO") or "AO").upper() == "AO" else f"{c_name} ({cp['investment_agency']}): {strat}. {cp['gdp']} · {cp['inflation']}.", self.styles["ExecCell"])],
+                [self._t("VAB, Empregos & Contribuição Fiscal", "GVA, Jobs & Fiscal Contribution"), self._t(f"VAB Acumulado: <b>{self._safe_money(eco.get('vab_total'))}</b> ({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% receita) · <b>{int(eco.get('total_jobs', 0))} empregos</b> · Fiscal/SS: {self._safe_money(eco.get('fiscal_contribution_total'))}", f"Cumulative GVA: <b>{self._safe_money(eco.get('vab_total'))}</b> ({float(eco.get('vab_over_rev_pct', 0.0)):.1f}% revenue) · <b>{int(eco.get('total_jobs', 0))} jobs</b> · Fiscal/SS: {self._safe_money(eco.get('fiscal_contribution_total'))}")],
+                [self._t("Substituição de Importações & Divisas", "Import Substitution & FX Savings"), self._t(f"Bruta: <b>{self._safe_money(eco.get('gross_import_substitution'))}</b> · Poupança Líquida FX: <b>{self._safe_money(eco.get('net_fx_savings'))}</b> ({float(eco.get('fx_savings_pct', 0.0)):.1f}% retenção)", f"Gross: <b>{self._safe_money(eco.get('gross_import_substitution'))}</b> · Net FX Savings: <b>{self._safe_money(eco.get('net_fx_savings'))}</b> ({float(eco.get('fx_savings_pct', 0.0)):.1f}% retention)")],
             ],
             col_widths=[5.0 * cm, 13.0 * cm],
         )
         self.elements.append(t_2p_macro)
         self.elements.append(PageBreak())
 
-        # ── PÁGINA 2: PROJECÇÕES RESUMIDAS, EQUITY/ESG, GRÁFICOS & QR ────
+        # ── PÁGINA 2 ──
         self.elements.append(
             self._banner_header(
                 "2P-B",
-                "SÍNTESE FINANCEIRA, VALUATION EQUITY, ESG & CERTIFICAÇÃO",
-                "Resumo DRE / Cash Flow / DSCR, Retorno para Fundos (MOIC) e Selo Criptográfico SHA-256",
+                self._t("SÍNTESE FINANCEIRA, VALUATION EQUITY, ESG & CERTIFICAÇÃO", "FINANCIAL SUMMARY, EQUITY VALUATION, ESG & CERTIFICATION"),
+                self._t("Resumo DRE / Cash Flow / DSCR, Retorno para Fundos (MOIC) e Selo Criptográfico SHA-256", "P/L, Cash Flow & DSCR Summary, Fund MOIC & SHA-256 Cryptographic Seal"),
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
@@ -3524,14 +4152,15 @@ class InternationalReportPdf(PdfReportBuilder):
         op_yrs = [int(years[i]) for i in op_idx]
         fcff_2p = cf.get("free_cash_flow") or cf.get("fcff") or cf.get("fcf") or []
         dre_2p_rows = [
-            ["Receitas Brutas"] + [self._safe_money_nowrap(revs_arr[i] if i < len(revs_arr) else 0.0) for i in op_idx],
-            ["EBITDA Operacional"] + [self._safe_money_nowrap(ebitda_arr[i] if i < len(ebitda_arr) else 0.0) for i in op_idx],
-            ["Fluxo Livre (FCFF)"] + [self._safe_money_nowrap(fcff_2p[i] if i < len(fcff_2p) else 0.0) for i in op_idx],
-            ["DSCR Anual"] + [f"{float((cf.get('dscr_annual') or [])[i]):.2f}x" if (i < len(cf.get("dscr_annual") or []) and (cf.get("dscr_annual") or [])[i] is not None) else "N/A" for i in op_idx],
+            [self._t("Receitas Brutas", "Gross Revenue")] + [self._safe_money_nowrap(revs_arr[i] if i < len(revs_arr) else 0.0) for i in op_idx],
+            [self._t("EBITDA Operacional", "Operating EBITDA")] + [self._safe_money_nowrap(ebitda_arr[i] if i < len(ebitda_arr) else 0.0) for i in op_idx],
+            [self._t("Fluxo Livre (FCFF)", "Free Cash Flow (FCFF)")] + [self._safe_money_nowrap(fcff_2p[i] if i < len(fcff_2p) else 0.0) for i in op_idx],
+            [self._t("DSCR Anual", "Annual DSCR")] + [f"{float((cf.get('dscr_annual') or [])[i]):.2f}x" if (i < len(cf.get("dscr_annual") or []) and (cf.get("dscr_annual") or [])[i] is not None) else "N/A" for i in op_idx],
         ]
         lbl_2p = 3.4 * cm
         vw_2p = (18.0 * cm - lbl_2p) / max(1, len(op_yrs))
-        self.elements.append(self._exec_table(["RESUMO FINANCEIRO"] + [f"ANO {y}" for y in op_yrs], dre_2p_rows, col_widths=[lbl_2p] + [vw_2p] * len(op_yrs), h_pad=1.2))
+        yr_col_p = self._t("ANO", "YEAR")
+        self.elements.append(self._exec_table([self._t("RESUMO FINANCEIRO", "FINANCIAL SUMMARY")] + [f"{yr_col_p} {y}" for y in op_yrs], dre_2p_rows, col_widths=[lbl_2p] + [vw_2p] * len(op_yrs), h_pad=1.2))
         self.elements.append(Spacer(1, 0.2 * cm))
 
         c_eco_2p = build_economic_impact_chart(
@@ -3543,6 +4172,7 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=135,
             theme=self.theme,
+            language=self.lang,
         )
         c_esg_2p = build_esg_bankability_bars_chart(
             pillars=b_idx.get("pillar_scores") or {},
@@ -3550,16 +4180,20 @@ class InternationalReportPdf(PdfReportBuilder):
             width=250,
             height=135,
             theme=self.theme,
+            language=self.lang,
         )
         t_charts_2p = Table([[c_eco_2p, c_esg_2p]], colWidths=[9.0 * cm, 9.0 * cm])
         t_charts_2p.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
         self.elements.append(t_charts_2p)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        eq_sum = (
+        eq_sum = self._t(
             f"<b>Valuation para Fundos & Investidores:</b> EV (DCF FCFF) de <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b> · "
             f"EV Saída (5.0x EBITDA Ano {horizon}) de <b>{self._safe_money(eq.get('base_ev_5x', 0.0))}</b> · "
-            f"<b>MOIC Base: {float(eq.get('base_moic_5x', 0.0)):.2f}x</b> · Capital Próprio I<sub>0</sub>: {self._safe_money(eq.get('equity_invested', 0.0))}."
+            f"<b>MOIC Base: {float(eq.get('base_moic_5x', 0.0)):.2f}x</b> · Capital Próprio I<sub>0</sub>: {self._safe_money(eq.get('equity_invested', 0.0))}.",
+            f"<b>Fund & Investor Valuation:</b> DCF Enterprise Value of <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b> · "
+            f"Exit EV (5.0x Year {horizon} EBITDA) of <b>{self._safe_money(eq.get('base_ev_5x', 0.0))}</b> · "
+            f"<b>Base MOIC: {float(eq.get('base_moic_5x', 0.0)):.2f}x</b> · Initial Equity I<sub>0</sub>: {self._safe_money(eq.get('equity_invested', 0.0))}.",
         )
         self.elements.append(Paragraph(eq_sum, self.styles["ExecBody"]))
         self.elements.append(Spacer(1, 0.2 * cm))
@@ -3574,7 +4208,7 @@ class InternationalReportPdf(PdfReportBuilder):
             qr_flow = Paragraph("<b>[QR CODE]</b>", self.styles["ExecCellCenter"])
         v_hash = self.data.verification_hash or s.get("verification_hash") or "N/D"
         t_qr_2p = Table(
-            [[qr_flow, Paragraph(f"<b>AUTENTICAÇÃO SHA-256:</b> {v_hash}<br/><b>Validação Pública:</b> <u>{self.verification_url}</u><br/><b>Parecer Final:</b> {verdict} · Responsável: {self._rep_name}", self.styles["ExecCell"])]],
+            [[qr_flow, Paragraph(f"<b>{self._t('AUTENTICAÇÃO SHA-256', 'SHA-256 VERIFICATION')}:</b> {v_hash}<br/><b>{self._t('Validação Pública', 'Public Verification')}:</b> <u>{self.verification_url}</u><br/><b>{self._t('Parecer Final', 'Final Opinion')}:</b> {verdict} · {self._t('Responsável', 'Prepared by')}: {self._rep_name}", self.styles["ExecCell"])]],
             colWidths=[2.6 * cm, 15.4 * cm],
         )
         t_qr_2p.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("BACKGROUND", (0, 0), (-1, -1), self.CARD_BG), ("BOX", (0, 0), (-1, -1), 0.75, self.EMERALD), ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5)]))
@@ -3589,89 +4223,124 @@ class InternationalReportPdf(PdfReportBuilder):
         mc = self.data.monte_carlo or {}
         ind_count = int(s.get("indicators_count") or len(self.data.indicators) or 0)
         mc_iters = int(mc.get("iterations") or 0) if isinstance(mc, dict) else 0
+        cp = self._country_profile
+        c_name = self._country_name
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
 
-        self.elements.append(self._banner_header("XIV", "ORÇAMENTOS RASTREÁVEIS & AUDITORIA DE CONFORMIDADE", "Cotações Aprovadas, Ligação ao CAPEX (Tab. 4.1) e Trilha Criptográfica SHA-256"))
+        self.elements.append(
+            self._banner_header(
+                "XIV",
+                self._t("ORÇAMENTOS RASTREÁVEIS & AUDITORIA DE CONFORMIDADE", "TRACEABLE BUDGETS & COMPLIANCE AUDIT"),
+                self._t(
+                    "Cotações Aprovadas, Ligação ao CAPEX (Tab. 4.1) e Trilha Criptográfica SHA-256",
+                    "Approved Vendor Quotes, CAPEX Schedule Reconciliation & SHA-256 Audit Trail",
+                ),
+            )
+        )
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph("<b>14.1. Registo de Orçamentos Vinculados ao Investimento Global (I<sub>0</sub>)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('14.1. Registo de Orçamentos Vinculados ao Investimento Global (I<sub>0</sub>)', '14.1. Approved Budgets Linked to Initial Investment (I<sub>0</sub>)')}</b>", self.styles["ExecH2"]))
         b_rows = []
         if budgets:
             for b in budgets:
                 b_num = b.get("number") or "ORC-001"
-                b_title = (b.get("title") or "Orçamento Técnico")[:40]
+                b_title = (b.get("title") or self._t("Orçamento Técnico", "Technical Budget"))[:40]
                 b_val = self._safe_money(b.get("total") or b.get("total_amount") or 0.0)
-                b_stat = str(b.get("status") or "Aprovado").upper()
+                b_stat = str(b.get("status") or self._t("Aprovado", "Approved")).upper()
                 b_hash = (b.get("hash") or b.get("verification_hash") or "sha256")[:16] + "..."
                 b_rows.append([b_num, b_title, b_val, b_stat, b_hash])
         else:
             b_rows = [
-                ["ORC-CAPEX-4.1", "Orçamento Consolidado de CAPEX (Secção 4.1)", self._safe_money(self._capex_val), "VINCULADO", "hash-capex-4.1..."],
-                ["ORC-NFM-0", "Fundo de Maneio Operacional Inicial (Secção 4.2)", self._safe_money(self._nfm0_val), "CALCULADO", "hash-nfm0-base..."],
-                ["ORC-GLOBAL-I0", "Investimento Global Unificado (I<sub>0</sub> = CAPEX + NFM<sub>0</sub>)", self._safe_money(self._i0_val), "CONSOLIDADO", "single-source..."],
+                ["ORC-CAPEX-4.1", self._t("Orçamento Consolidado de CAPEX (Secção 4.1)", "Consolidated CAPEX Budget (Section 4.1)"), self._safe_money(self._capex_val), self._t("VINCULADO", "LINKED"), "hash-capex-4.1..."],
+                ["ORC-NFM-0", self._t("Fundo de Maneio Operacional Inicial (Secção 4.2)", "Initial Working Capital Buffer (Section 4.2)"), self._safe_money(self._nfm0_val), self._t("CALCULADO", "COMPUTED"), "hash-nfm0-base..."],
+                ["ORC-GLOBAL-I0", self._t("Investimento Global Unificado (I<sub>0</sub> = CAPEX + NFM<sub>0</sub>)", "Unified Initial Package (I<sub>0</sub> = CAPEX + NWC<sub>0</sub>)"), self._safe_money(self._i0_val), self._t("CONSOLIDADO", "CONSOLIDATED"), "single-source..."],
             ]
         t_b = self._exec_table(
-            ["N.º ORÇAMENTO", "DESCRIÇÃO DA COTAÇÃO TÉCNICA", "VALOR TOTAL", "ESTADO", "HASH DE RASTREIO"],
+            [self._t("N.º ORÇAMENTO", "BUDGET NO."), self._t("DESCRIÇÃO DA COTAÇÃO TÉCNICA", "TECHNICAL QUOTE DESCRIPTION"), self._t("VALOR TOTAL", "TOTAL AMOUNT"), self._t("ESTADO", "STATUS"), self._t("HASH DE RASTREIO", "AUDIT HASH")],
             b_rows,
             col_widths=[3.0 * cm, 6.5 * cm, 3.5 * cm, 2.2 * cm, 2.8 * cm],
         )
         self.elements.append(t_b)
         self.elements.append(Spacer(1, 0.4 * cm))
 
-        self.elements.append(Paragraph("<b>14.2. Registo de Auditoria e Controlo de Integridade Documental (Gatekeeper V2.0)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('14.2. Registo de Auditoria e Controlo de Integridade Documental (Gatekeeper V2.0)', '14.2. Audit Trail & Document Integrity Control (Gatekeeper V2.0)')}</b>", self.styles["ExecH2"]))
         audit_count = self.data.audit_trail_count or 1
+        yr_u = self._t("anos", "years")
+        done_lbl = self._t("Concluído", "Completed")
         audit_rows = [
-            ["Parametrização Inicial & Fontes Reais", "Administrador / Analista", f"Investimento Global I<sub>0</sub> = {self._safe_money(self._i0_val)}", "Concluído"],
-            ["Motor de Cálculo Financeiro (V2.0)", "ViabilizA+ Engine", f"{ind_count} indicadores + Balanço PGC {self._horizon} anos", "Concluído"],
-            ["Simulação de Monte Carlo", "Módulo de Risco", f"{mc_iters:,} iterações estocásticas" if mc_iters > 0 else "Não executada", "Concluído" if mc_iters > 0 else "Opcional"],
-            ["Gatekeeper StudyIntegrityValidator", "Validação Automática", "Equilíbrio Ativo=Passivo/CP & Coerência VPL/TIR/IL", "Aprovado"],
-            ["Selagem Criptográfica", "Certificação Digital", "Geração de hash SHA-256 e QR Code", "Concluído"],
+            [self._t("Parametrização Inicial & Fontes Reais", "Initial Setup & Source Data"), self._t("Administrador / Analista", "Administrator / Analyst"), f"{self._t('Investimento Global', 'Total Investment')} I<sub>0</sub> = {self._safe_money(self._i0_val)}", done_lbl],
+            [self._t("Motor de Cálculo Financeiro (V2.0)", "Financial Engine (V2.0)"), "ViabilizA+ Engine", f"{ind_count} {self._t('indicadores', 'indicators')} + {acc_std} ({self._horizon} {yr_u})", done_lbl],
+            [self._t("Simulação de Monte Carlo", "Monte Carlo Simulation"), self._t("Módulo de Risco", "Risk Module"), f"{mc_iters:,} {self._t('iterações estocásticas', 'stochastic trials')}" if mc_iters > 0 else self._t("Não executada", "Not executed"), done_lbl if mc_iters > 0 else self._t("Opcional", "Optional")],
+            ["Gatekeeper StudyIntegrityValidator", self._t("Validação Automática", "Automated Validation"), self._t("Equilíbrio Ativo=Passivo/CP & Coerência VPL/TIR/IL", "Balance Sheet Check & NPV/IRR/PI Consistency"), self._t("Aprovado", "Passed")],
+            [self._t("Selagem Criptográfica", "Cryptographic Sealing"), self._t("Certificação Digital", "Digital Certification"), self._t("Geração de hash SHA-256 e QR Code", "SHA-256 hash & QR Code seal generation"), done_lbl],
         ]
         t_audit = self._exec_table(
-            ["ETAPA DO PROCESSO DE AUDITORIA", "RESPONSÁVEL / AUTOR", "ÂMBITO DA CONFERÊNCIA", "STATUS"],
+            [self._t("ETAPA DO PROCESSO DE AUDITORIA", "AUDIT STAGE"), self._t("RESPONSÁVEL / AUTOR", "OWNER / ENGINE"), self._t("ÂMBITO DA CONFERÊNCIA", "VERIFICATION SCOPE"), "STATUS"],
             audit_rows,
             col_widths=[6.0 * cm, 4.5 * cm, 5.5 * cm, 2.0 * cm],
         )
         self.elements.append(t_audit)
         self.elements.append(Spacer(1, 0.35 * cm))
 
-        gov_text = (
+        gov_text = self._t(
             f"<b>Governança e Rastreabilidade Documental:</b> O presente documento foi processado pela plataforma "
             f"ViabilizA+ África sob registo de auditoria n.º {audit_count}, garantindo total rastreabilidade das fontes de dados, "
-            f"imutabilidade dos cálculos financeiros e estrita conformidade com os regulamentos bancários vigentes na República de Angola."
+            f"imutabilidade dos cálculos financeiros e estrita conformidade com os regulamentos bancários vigentes em {c_name}.",
+            f"<b>Governance & Document Traceability:</b> This report was compiled by the ViabilizA+ Africa platform under "
+            f"audit record #{audit_count}, guaranteeing end-to-end data traceability, immutable financial computation, "
+            f"and full alignment with banking and prudential regulations in {c_name}.",
         )
         self.elements.append(Paragraph(gov_text, self.styles["ExecBody"]))
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
-    # PÁGINA 11: X. TERMO DE RESPONSABILIDADE & CERTIFICAÇÃO DIGITAL
+    # PÁGINA 11: XV. TERMO DE RESPONSABILIDADE & CERTIFICAÇÃO DIGITAL
     # -------------------------------------------------------------------------
     def _build_page11_honor_declaration_and_certification(self) -> None:
         p = self.data.project
         now = datetime.now()
-        months = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
-        date_str = f"<b>{p.company_province or 'Luanda'}</b>, aos <b>{now.day:02d}</b> de <b>{months[now.month - 1]}</b> de <b>{now.year}</b>."
+        cp = self._country_profile
+        c_name = self._country_name
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        months_pt = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
+        months_en = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        loc_city = p.company_province or c_name
+        date_str = (
+            f"<b>{loc_city}, {c_name}</b>, <b>{months_en[now.month - 1]} {now.day:02d}, {now.year}</b>."
+            if self.lang == "en"
+            else f"<b>{loc_city}</b>, aos <b>{now.day:02d}</b> de <b>{months_pt[now.month - 1]}</b> de <b>{now.year}</b>."
+        )
 
-        self.elements.append(self._banner_header("XV", "TERMO DE RESPONSABILIDADE & CERTIFICAÇÃO DIGITAL", "Declaração Solene sob Compromisso de Honra, Assinaturas Formais e Autenticação SHA-256"))
+        self.elements.append(
+            self._banner_header(
+                "XV",
+                self._t("TERMO DE RESPONSABILIDADE & CERTIFICAÇÃO DIGITAL", "DECLARATION OF RESPONSIBILITY & DIGITAL CERTIFICATION"),
+                self._t("Declaração Solene sob Compromisso de Honra, Assinaturas Formais e Autenticação SHA-256", "Formal Sponsor Attestation, Official Signatures & SHA-256 Authentication"),
+            )
+        )
         self.elements.append(Spacer(1, 0.4 * cm))
 
-        decl_text = (
+        decl_text = self._t(
             f"O promotor «<b>{p.company_name or p.name}</b>», devidamente representado por <b>{self._rep_name}</b>, "
             f"na qualidade de {self._rep_role}, declara expressamente sob compromisso de honra que todas as informações, "
             f"dados patrimoniais, previsões operacionais e orçamentos constantes no presente Estudo de Viabilidade "
-            f"Económico-Financeira reflectem com veracidade, rigor e boa-fé a situação e as expectativas do projecto de investimento.<br/><br/>"
-            f"Mais se declara que o projecto cumpre integralmente os requisitos de elegibilidade para linhas de crédito ao sector "
-            f"produtivo, designadamente o <b>Aviso N.º 10/2020 do Banco Nacional de Angola (BNA)</b>, o <b>Programa de Apoio "
-            f"ao Crédito (PAC)</b> e o <b>Plano de Apoio à Produção Nacional (PRODESI)</b>, autorizando as entidades bancárias "
-            f"e financiadoras a realizarem as vistorias técnicas e financeiras consideradas necessárias."
+            f"Económico-Financeira reflectem com veracidade, rigor e boa-fé a situação e as expectativas do projecto de investimento em {c_name}.<br/><br/>"
+            f"Mais se declara que o projecto cumpre integralmente os requisitos prudenciais de financiamento produtivo "
+            f"(<b>{cp['central_bank']}</b>) e os eixos estratégicos nacionais (<b>{strat}</b> / <b>{cp['investment_agency']}</b>), "
+            f"autorizando as entidades bancárias e financiadoras a realizarem as vistorias técnicas e financeiras consideradas necessárias.",
+            f"The sponsor «<b>{p.company_name or p.name}</b>», duly represented by <b>{self._rep_name}</b> "
+            f"as {self._rep_role}, hereby solemnly attests in good faith that all financial, asset, operational forecasts, "
+            f"and capital expenditure schedules in this Economic and Financial Feasibility Study accurately reflect the project scope in {c_name}.<br/><br/>"
+            f"It is further declared that the project satisfies prudential credit standards overseen by <b>{cp['central_bank']}</b> "
+            f"and aligns with national development priorities (<b>{strat}</b> / <b>{cp['investment_agency']}</b>), "
+            f"authorizing lenders and development finance institutions to perform any required technical and due-diligence inspections.",
         )
         self.elements.append(Paragraph(decl_text, self.styles["ExecBody"]))
         self.elements.append(Spacer(1, 0.5 * cm))
 
-        # Local e Data
         self.elements.append(Paragraph(date_str, ParagraphStyle("DateLoc", fontName="Helvetica", fontSize=8.5, leading=11, textColor=self.NAVY)))
         self.elements.append(Spacer(1, 0.5 * cm))
 
-        # Bloco de Assinaturas Formais em 2 Colunas
         t_sign = Table(
             [
                 [
@@ -3680,15 +4349,15 @@ class InternationalReportPdf(PdfReportBuilder):
                 ],
                 [
                     Paragraph(f"<b>{p.company_name or p.name}</b>", ParagraphStyle("Sign1", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY)),
-                    Paragraph("<b>ViabilizA+ África — Direcção Técnica</b>", ParagraphStyle("Sign2", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY)),
+                    Paragraph(f"<b>ViabilizA+ {self._t('África — Direcção Técnica', 'Africa — Technical Advisory')}</b>", ParagraphStyle("Sign2", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY)),
                 ],
                 [
                     Paragraph(f"{self._rep_name} ({self._rep_role})", ParagraphStyle("Sign3", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_DARK)),
-                    Paragraph("Consultoria Financeira e Modelação Certificada", ParagraphStyle("Sign4", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_DARK)),
+                    Paragraph(self._t("Consultoria Financeira e Modelação Certificada", "Financial Advisory & Certified Modelling"), ParagraphStyle("Sign4", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_DARK)),
                 ],
                 [
-                    Paragraph(f"NIF: {p.company_tax_id or 'Não informado'}", ParagraphStyle("Sign5", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_MUTED)),
-                    Paragraph("Selo de Conformidade Analítica e Económica", ParagraphStyle("Sign6", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_MUTED)),
+                    Paragraph(f"{self._t('NIF', 'Tax ID')}: {p.company_tax_id or self._t('Não informado', 'Not provided')}", ParagraphStyle("Sign5", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_MUTED)),
+                    Paragraph(self._t("Selo de Conformidade Analítica e Económica", "Analytical & Economic Compliance Seal"), ParagraphStyle("Sign6", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_MUTED)),
                 ],
             ],
             colWidths=[9.0 * cm, 9.0 * cm],
@@ -3707,7 +4376,6 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_sign)
         self.elements.append(Spacer(1, 0.8 * cm))
 
-        # Bloco Oficial de Validação Digital com QR Code
         qr_flowable = None
         if self.qr_image_b64:
             try:
@@ -3717,11 +4385,11 @@ class InternationalReportPdf(PdfReportBuilder):
                 qr_flowable = None
 
         if qr_flowable is None:
-            qr_flowable = Paragraph("<b>[QR CODE OFICIAL]</b>", ParagraphStyle("QRP", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY))
+            qr_flowable = Paragraph(f"<b>[{self._t('QR CODE OFICIAL', 'OFFICIAL QR CODE')}]</b>", ParagraphStyle("QRP", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY))
 
         s_ind = self.data.indicators_summary or {}
         v_hash = self.data.verification_hash or s_ind.get("verification_hash") or "N/D"
-        qr_text_content = (
+        qr_text_content = self._t(
             f"<b>AUTENTICAÇÃO E RASTREABILIDADE DIGITAL CRIPTOGRÁFICA</b><br/>"
             f"<font size='7' color='#475569'>"
             f"Este documento foi gerado e autenticado digitalmente pelos servidores da plataforma ViabilizA+ África. "
@@ -3730,7 +4398,16 @@ class InternationalReportPdf(PdfReportBuilder):
             f"<b>URL Oficial de Verificação:</b> <font color='{self.theme.accent_hex}'><u>{self.verification_url}</u></font><br/>"
             f"<b>Hash Criptográfico SHA-256 do Estudo:</b><br/>"
             f"<font color='{self.theme.accent_hex}'><b>{v_hash}</b></font>"
-            f"</font>"
+            f"</font>",
+            f"<b>CRYPTOGRAPHIC DIGITAL AUTHENTICATION & TRACEABILITY</b><br/>"
+            f"<font size='7' color='#475569'>"
+            f"This report was compiled and digitally signed on ViabilizA+ Africa servers. "
+            f"Any lender, investor, or regulatory authority can immediately verify the integrity of this study "
+            f"by scanning the QR Code or visiting the public verification portal:<br/>"
+            f"<b>Official Verification URL:</b> <font color='{self.theme.accent_hex}'><u>{self.verification_url}</u></font><br/>"
+            f"<b>Study SHA-256 Cryptographic Hash:</b><br/>"
+            f"<font color='{self.theme.accent_hex}'><b>{v_hash}</b></font>"
+            f"</font>",
         )
 
         t_qr_box = Table(
@@ -3762,58 +4439,66 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._banner_header(
                 "5–7",
-                "ESTUDO INSTITUCIONAL, LEGAL/REGULATÓRIO & PLANO DE IMPLEMENTAÇÃO (WBS)",
-                "Cap. 5 Governança & Anti-Corrupção · Cap. 6 Licenças, PPPs & Fiscalidade · Cap. 7 WBS, Marcos & Responsáveis",
+                self._t("ESTUDO INSTITUCIONAL, LEGAL/REGULATÓRIO & PLANO DE IMPLEMENTAÇÃO (WBS)", "INSTITUTIONAL, LEGAL/REGULATORY STUDY & IMPLEMENTATION PLAN (WBS)"),
+                self._t(
+                    "Cap. 5 Governança & Anti-Corrupção · Cap. 6 Licenças, PPPs & Fiscalidade · Cap. 7 WBS, Marcos & Responsáveis",
+                    "Ch. 5 Governance & Anti-Corruption · Ch. 6 Permits, PPPs & Taxation · Ch. 7 WBS, Milestones & Owners",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.22 * cm))
 
-        self.elements.append(Paragraph("<b>5. Estudo Institucional e Governança (IFC + AfDB)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('5. Estudo Institucional e Governança (IFC + AfDB)', '5. Institutional & Governance Assessment (IFC + AfDB)')}</b>", self.styles["ExecH2"]))
         gov_rows = [[k, v] for k, v in (vu.get("institutional_governance") or [])]
         self.elements.append(
             self._exec_table(
-                ["PILAR INSTITUCIONAL", "ARQUITECTURA DE GOVERNANÇA, COMPLIANCE & ANTI-CORRUPÇÃO"],
+                [self._t("PILAR INSTITUCIONAL", "INSTITUTIONAL PILLAR"), self._t("ARQUITECTURA DE GOVERNANÇA, COMPLIANCE & ANTI-CORRUPÇÃO", "GOVERNANCE, COMPLIANCE & ANTI-CORRUPTION ARCHITECTURE")],
                 gov_rows,
                 col_widths=[4.6 * cm, 13.4 * cm],
             )
         )
         self.elements.append(Spacer(1, 0.24 * cm))
 
-        self.elements.append(Paragraph("<b>6. Estudo Legal, Regulatório, PPPs e Fiscalidade</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('6. Estudo Legal, Regulatório, PPPs e Fiscalidade', '6. Legal, Regulatory, PPP & Taxation Framework')}</b>", self.styles["ExecH2"]))
         leg_rows = [[k, v] for k, v in (vu.get("legal_regulatory") or [])]
         self.elements.append(
             self._exec_table(
-                ["DOMÍNIO JURÍDICO", "LICENÇAS, REGULADORES, CONTRATOS & REGIME FISCAL"],
+                [self._t("DOMÍNIO JURÍDICO", "LEGAL DOMAIN"), self._t("LICENÇAS, REGULADORES, CONTRATOS & REGIME FISCAL", "PERMITS, REGULATORS, CONTRACTS & TAXATION")],
                 leg_rows,
                 col_widths=[4.6 * cm, 13.4 * cm],
             )
         )
         self.elements.append(Spacer(1, 0.24 * cm))
 
-        self.elements.append(Paragraph("<b>7. Plano de Implementação (WBS, Marcos, Responsáveis & Alocação de Custos)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('7. Plano de Implementação (WBS, Marcos, Responsáveis & Alocação de Custos)', '7. Implementation Plan (WBS, Milestones, Owners & Budget)')}</b>", self.styles["ExecH2"]))
         i0_wbs = self._i0_val
         wbs_rows = [
-            ["WBS 1.0 · Engenharia & Licenciamento", "M1 – M3", "Estudos executivos, EIA/ESMS e alvarás sectoriais", "Direcção Técnica & Jurídico", self._safe_money(i0_wbs * 0.08)],
-            ["WBS 2.0 · Obras Civis & Infraestrutura", "M3 – M8", "Terraplanagem, edifícios, acessos e ligações eléctricas/hídricas", "Empreiteiro EPC & Fiscalização", self._safe_money(i0_wbs * 0.35)],
-            ["WBS 3.0 · Equipamentos & Tecnologia", "M6 – M10", "Aquisição, transporte, instalação e comissionamento", "Fornecedores EPC & Eng. Chefe", self._safe_money(i0_wbs * 0.42)],
-            ["WBS 4.0 · Capital de Giro & Arranque", "M10 – M12", "Recrutamento, formação HSE, existências iniciais e Go-Live", "Direcção Geral & RH", self._safe_money(i0_wbs * 0.15)],
+            [self._t("WBS 1.0 · Engenharia & Licenciamento", "WBS 1.0 · Engineering & Licensing"), "M1 – M3", self._t("Estudos executivos, EIA/ESMS e alvarás sectoriais", "Detailed engineering, ESIA/ESMS & operating permits"), self._t("Direcção Técnica & Jurídico", "Technical & Legal Lead"), self._safe_money(i0_wbs * 0.08)],
+            [self._t("WBS 2.0 · Obras Civis & Infraestrutura", "WBS 2.0 · Civil Works & Utilities"), "M3 – M8", self._t("Terraplanagem, edifícios, acessos e ligações eléctricas/hídricas", "Site prep, buildings, access roads & power/water tie-ins"), self._t("Empreiteiro EPC & Fiscalização", "EPC Contractor & Supervision"), self._safe_money(i0_wbs * 0.35)],
+            [self._t("WBS 3.0 · Equipamentos & Tecnologia", "WBS 3.0 · Equipment & Technology"), "M6 – M10", self._t("Aquisição, transporte, instalação e comissionamento", "Procurement, shipping, installation & commissioning"), self._t("Fornecedores EPC & Eng. Chefe", "OEM Vendors & Chief Eng."), self._safe_money(i0_wbs * 0.42)],
+            [self._t("WBS 4.0 · Capital de Giro & Arranque", "WBS 4.0 · Working Capital & Launch"), "M10 – M12", self._t("Recrutamento, formação HSE, existências iniciais e Go-Live", "Staffing, HSE training, initial inventory & commercial Go-Live"), self._t("Direcção Geral & RH", "General Mgmt & HR"), self._safe_money(i0_wbs * 0.15)],
         ]
         self.elements.append(
             self._exec_table(
-                ["PACOTE DE TRABALHO (WBS)", "JANELA", "ENTREGÁVEIS & MARCOS CRÍTICOS", "RESPONSÁVEL", "ORÇAMENTO ALOCADO"],
+                [self._t("PACOTE DE TRABALHO (WBS)", "WORK PACKAGE (WBS)"), self._t("JANELA", "WINDOW"), self._t("ENTREGÁVEIS & MARCOS CRÍTICOS", "DELIVERABLES & MILESTONES"), self._t("RESPONSÁVEL", "OWNER"), self._t("ORÇAMENTO ALOCADO", "ALLOCATED BUDGET")],
                 wbs_rows,
                 col_widths=[4.2 * cm, 1.8 * cm, 5.2 * cm, 3.6 * cm, 3.2 * cm],
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
-        self.elements.append(build_unido_cpm_network_chart(width=510, height=106, theme=self.theme))
+        self.elements.append(build_unido_cpm_network_chart(width=510, height=106, theme=self.theme, language=self.lang))
         self.elements.append(Spacer(1, 0.14 * cm))
         self.elements.append(
             self._insight_callout(
-                "Leitura de Governança, Licenciamento & Caminho Crítico (WBS)",
-                f"A execução integral de I<sub>0</sub> ({self._safe_money(i0_wbs)}) concentra <b>77%</b> do desembolso nos pacotes WBS 2.0 (Obras Civis) e "
-                f"WBS 3.0 (Equipamentos). No diagrama CPM, o caminho crítico de <b>205 dias</b> depende da sequência Engenharia → Terreno → Obras Civis → Montagem → Comissionamento, "
-                f"enquanto a importação de máquinas (D) dispõe de <b>30 dias de folga</b> sem atrasar o Go-Live.",
+                self._t("Leitura de Governança, Licenciamento & Caminho Crítico (WBS)", "Governance, Permitting & Critical Path Readout (WBS)"),
+                self._t(
+                    f"A execução integral de I<sub>0</sub> ({self._safe_money(i0_wbs)}) concentra <b>77%</b> do desembolso nos pacotes WBS 2.0 (Obras Civis) e "
+                    f"WBS 3.0 (Equipamentos). No diagrama CPM, o caminho crítico de <b>205 dias</b> depende da sequência Engenharia → Terreno → Obras Civis → Montagem → Comissionamento, "
+                    f"enquanto a importação de máquinas (D) dispõe de <b>30 dias de folga</b> sem atrasar o Go-Live.",
+                    f"Full deployment of I<sub>0</sub> ({self._safe_money(i0_wbs)}) concentrates <b>77%</b> of capital in WBS 2.0 (Civil Works) and "
+                    f"WBS 3.0 (Equipment). On the CPM network, the <b>205-day</b> critical path runs through Engineering → Site Prep → Civil Works → Installation → Commissioning, "
+                    f"while imported equipment procurement (D) carries a <b>30-day float</b> without delaying commercial launch.",
+                ),
             )
         )
         self.elements.append(PageBreak())
@@ -3825,50 +4510,53 @@ class InternationalReportPdf(PdfReportBuilder):
         vu = self._vuiff
         v_idx = vu.get("vuiff_index") or {}
         mc_sum = vu.get("monte_carlo_summary") or {}
+        yr_u = self._t("Anos", "Yrs")
 
-        # PÁGINA A: Cap. 13 (9 Riscos), Cap. 14 (Sensibilidade 7+ Variáveis), Cap. 15 (4 Cenários IFC) & Cap. 16 (Monte Carlo)
         self.elements.append(
             self._banner_header(
                 "13–16",
-                "ANÁLISE DE RISCO (9 DIMENSÕES), SENSIBILIDADE, 4 CENÁRIOS IFC & MONTE CARLO",
-                "Cap. 13 Matriz 9 Riscos · Cap. 14 Choques Receita/Custos/WACC/Inflação/Câmbio · Cap. 15 Base/Optimista/Conservador/Stress",
+                self._t("ANÁLISE DE RISCO (9 DIMENSÕES), SENSIBILIDADE, 4 CENÁRIOS IFC & MONTE CARLO", "9-DIMENSION RISK ANALYSIS, SENSITIVITY, 4 IFC SCENARIOS & MONTE CARLO"),
+                self._t(
+                    "Cap. 13 Matriz 9 Riscos · Cap. 14 Choques Receita/Custos/WACC/Inflação/Câmbio · Cap. 15 Base/Optimista/Conservador/Stress",
+                    "Ch. 13 9-Risk Matrix · Ch. 14 Revenue/Cost/WACC/Inflation/FX Shocks · Ch. 15 Base/Upside/Conservative/Stress",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("<b>13. Matriz Integrada dos 9 Riscos VUIFF (Banco Mundial + IFC)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('13. Matriz Integrada dos 9 Riscos VUIFF (Banco Mundial + IFC)', '13. Integrated 9-Dimension VUIFF Risk Matrix (World Bank + IFC)')}</b>", self.styles["ExecH2"]))
         r9_rows = [[cat, prob, imp, mit, res] for cat, prob, imp, mit, res in (vu.get("risk_9_dimensions") or [])]
         self.elements.append(
             self._exec_table(
-                ["CATEGORIA DE RISCO", "PROB.", "IMPACTO", "ESTRATÉGIA DE MITIGAÇÃO", "RESIDUAL"],
+                [self._t("CATEGORIA DE RISCO", "RISK CATEGORY"), self._t("PROB.", "LIKELIHOOD"), self._t("IMPACTO", "IMPACT"), self._t("ESTRATÉGIA DE MITIGAÇÃO", "MITIGATION STRATEGY"), "RESIDUAL"],
                 r9_rows,
                 col_widths=[3.4 * cm, 1.4 * cm, 1.6 * cm, 9.6 * cm, 2.0 * cm],
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("<b>14. Análise de Sensibilidade (Receita ±10%/±20%, Custos ±10%/±20%, Taxa, Inflação & Câmbio)</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('14. Análise de Sensibilidade (Receita ±10%/±20%, Custos ±10%/±20%, Taxa, Inflação & Câmbio)', '14. Sensitivity Analysis (Revenue ±10%/±20%, Costs ±10%/±20%, Discount Rate, Inflation & FX)')}</b>", self.styles["ExecH2"]))
         sens_rows = [
             [
                 sr["variable"],
                 sr["detail"],
                 self._safe_money(sr["npv"]),
                 f"{float(sr['irr']):.2f}%" if sr.get("irr") is not None else "< 0%",
-                f"{float(sr['payback']):.1f} Anos" if sr.get("payback") is not None else "> Horiz.",
-                "Viável" if sr["viable"] else "Sensível",
+                f"{float(sr['payback']):.1f} {yr_u}" if sr.get("payback") is not None else "> Horiz.",
+                self._t("Viável", "Viable") if sr["viable"] else self._t("Sensível", "Sensitive"),
             ]
             for sr in (vu.get("sensitivity_7_vars") or [])[:11]
         ]
         self.elements.append(
             self._exec_table(
-                ["VARIÁVEL DE CHOQUE", "PARÂMETRO", "NPV RESULTANTE", "IRR", "PAYBACK", "ESTADO"],
+                [self._t("VARIÁVEL DE CHOQUE", "SHOCK VARIABLE"), self._t("PARÂMETRO", "PARAMETER"), self._t("NPV RESULTANTE", "RESULTING NPV"), "IRR", "PAYBACK", self._t("ESTADO", "STATUS")],
                 sens_rows,
                 col_widths=[3.9 * cm, 4.4 * cm, 3.3 * cm, 1.8 * cm, 2.4 * cm, 2.2 * cm],
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("<b>15. Cenários IFC (Base, Optimista, Conservador & Stress) · 16. Síntese Monte Carlo</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('15. Cenários IFC (Base, Optimista, Conservador & Stress) · 16. Síntese Monte Carlo', '15. IFC Scenarios (Base, Upside, Conservative & Stress) · 16. Monte Carlo Summary')}</b>", self.styles["ExecH2"]))
         scen_rows = [
             [
                 sc["name"],
@@ -3882,17 +4570,17 @@ class InternationalReportPdf(PdfReportBuilder):
         ]
         scen_rows.append(
             [
-                "Cap. 16 Monte Carlo",
+                self._t("Cap. 16 Monte Carlo", "Ch. 16 Monte Carlo"),
                 f"Prob. NPV > 0: {float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}% · Prob. NPV < 0: {float(mc_sum.get('prob_npv_negative_pct', 0)):.1f}%",
-                "Estocástico",
+                self._t("Estocástico", "Stochastic"),
                 f"IRR P5: {float(mc_sum.get('irr_min_p5_pct', 0)):.1f}%",
                 "—",
-                "Concluído",
+                self._t("Concluído", "Completed"),
             ]
         )
         self.elements.append(
             self._exec_table(
-                ["CENÁRIO / SIMULAÇÃO", "PREMISSAS APLICADAS", "NPV", "IRR", "DSCR MÍN.", "PARECER"],
+                [self._t("CENÁRIO / SIMULAÇÃO", "SCENARIO / TRIAL"), self._t("PREMISSAS APLICADAS", "ASSUMPTIONS APPLIED"), "NPV", "IRR", self._t("DSCR MÍN.", "MIN DSCR"), self._t("PARECER", "OUTCOME")],
                 scen_rows,
                 col_widths=[3.4 * cm, 6.2 * cm, 3.0 * cm, 1.8 * cm, 1.8 * cm, 1.8 * cm],
             )
@@ -3908,6 +4596,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=118,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.12 * cm))
@@ -3916,40 +4605,54 @@ class InternationalReportPdf(PdfReportBuilder):
         stress_sc = sc4_list[-1] if sc4_list else None
         self.elements.append(
             self._insight_callout(
-                "Leitura de Sensibilidade & Resiliência ao Stress (Cap. 14–16)",
-                (
-                    f"Entre os 11 choques simulados, a variável mais sensível é <b>{worst_sens['variable']}</b> "
-                    f"(VPL ajustado para <b>{self._safe_money(worst_sens['npv'])}</b>). "
-                    if worst_sens
-                    else ""
-                )
-                + (
-                    f"No <b>Cenário Stress Severo</b> (-25% Receita / +15% Custos), o projecto apresenta VPL de "
-                    f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), enquanto o Monte Carlo "
-                    f"indica <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> de probabilidade de NPV positivo."
-                    if stress_sc
-                    else ""
+                self._t("Leitura de Sensibilidade & Resiliência ao Stress (Cap. 14–16)", "Sensitivity & Stress Resilience Readout (Ch. 14–16)"),
+                self._t(
+                    (
+                        f"Entre os 11 choques simulados, a variável mais sensível é <b>{worst_sens['variable']}</b> "
+                        f"(VPL ajustado para <b>{self._safe_money(worst_sens['npv'])}</b>). "
+                        if worst_sens else ""
+                    ) + (
+                        f"No <b>Cenário Stress Severo</b> (-25% Receita / +15% Custos), o projecto apresenta VPL de "
+                        f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), enquanto o Monte Carlo "
+                        f"indica <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> de probabilidade de NPV positivo."
+                        if stress_sc else ""
+                    ),
+                    (
+                        f"Across the 11 simulated shocks, the highest sensitivity is on <b>{worst_sens['variable']}</b> "
+                        f"(adjusted NPV of <b>{self._safe_money(worst_sens['npv'])}</b>). "
+                        if worst_sens else ""
+                    ) + (
+                        f"Under the <b>Severe Stress Case</b> (-25% Revenue / +15% Costs), NPV reaches "
+                        f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), while Monte Carlo "
+                        f"shows a <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> probability of positive NPV."
+                        if stress_sc else ""
+                    ),
                 ),
             )
         )
         self.elements.append(PageBreak())
 
-        # PÁGINA B: Cap. 11 Social, Cap. 19 Doadores/Cooperação, Cap. 20 Índice Universal VUIFF (0–100) & Cap. 21 Decisão Final
+        # PÁGINA B: Cap. 11, 19, 20 & 21
         self.elements.append(
             self._banner_header(
                 "19–21",
-                "IMPACTO SOCIAL, DOADORES, ÍNDICE UNIVERSAL VUIFF (0–100) & DECISÃO FINAL",
-                "Cap. 11 Análise Social · Cap. 19 Doadores & Cooperação · Cap. 20 Score Ponderado 8 Pilares · Cap. 21 Recomendação Final",
+                self._t("IMPACTO SOCIAL, DOADORES, ÍNDICE UNIVERSAL VUIFF (0–100) & DECISÃO FINAL", "SOCIAL IMPACT, DONORS, UNIVERSAL VUIFF INDEX (0–100) & FINAL DECISION"),
+                self._t(
+                    "Cap. 11 Análise Social · Cap. 19 Doadores & Cooperação · Cap. 20 Score Ponderado 8 Pilares · Cap. 21 Recomendação Final",
+                    "Ch. 11 Social Impact · Ch. 19 Donors & Development Aid · Ch. 20 8-Pillar VUIFF Score · Ch. 21 Final Decision",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("<b>11. Análise Social & 19. Avaliação para Doadores e Cooperação Internacional</b>", self.styles["ExecH2"]))
-        soc_don_rows = [[f"Social · {k}", v, e] for k, v, e in (vu.get("social_impact") or [])[:4]]
-        soc_don_rows += [[f"Doadores · {k}", v, e] for k, v, e in (vu.get("donor_cooperation") or [])[:5]]
+        self.elements.append(Paragraph(f"<b>{self._t('11. Análise Social & 19. Avaliação para Doadores e Cooperação Internacional', '11. Social Analysis & 19. Donor and Development Cooperation Appraisal')}</b>", self.styles["ExecH2"]))
+        soc_p = self._t("Social", "Social")
+        don_p = self._t("Doadores", "Donors")
+        soc_don_rows = [[f"{soc_p} · {k}", v, e] for k, v, e in (vu.get("social_impact") or [])[:4]]
+        soc_don_rows += [[f"{don_p} · {k}", v, e] for k, v, e in (vu.get("donor_cooperation") or [])[:5]]
         self.elements.append(
             self._exec_table(
-                ["DIMENSÃO SOCIAL / DOADORES", "EVIDÊNCIA QUANTIFICADA", "IMPACTO & REPLICABILIDADE SADC"],
+                [self._t("DIMENSÃO SOCIAL / DOADORES", "SOCIAL / DONOR DIMENSION"), self._t("EVIDÊNCIA QUANTIFICADA", "QUANTIFIED EVIDENCE"), self._t("IMPACTO & REPLICABILIDADE SADC", "SADC IMPACT & REPLICABILITY")],
                 soc_don_rows,
                 col_widths=[4.4 * cm, 6.8 * cm, 6.8 * cm],
             )
@@ -3957,11 +4660,11 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.24 * cm))
 
         overall_s = float(v_idx.get("overall_score", 0.0))
-        rating_s = str(v_idx.get("rating", "Viável"))
-        decision_s = str(v_idx.get("decision", "Aprovar com Condições"))
+        rating_s = str(v_idx.get("rating", self._t("Viável", "Viable")))
+        decision_s = str(v_idx.get("decision", self._t("Aprovar com Condições", "Approve with Conditions")))
         self.elements.append(
             Paragraph(
-                f"<b>20. Índice Universal de Viabilidade VUIFF v1.0 — Pontuação Consolidada: {overall_s:.1f} / 100 ({rating_s})</b>",
+                f"<b>{self._t('20. Índice Universal de Viabilidade VUIFF v1.0 — Pontuação Consolidada', '20. Universal Feasibility Index VUIFF v1.0 — Consolidated Score')}: {overall_s:.1f} / 100 ({rating_s})</b>",
                 self.styles["ExecH2"],
             )
         )
@@ -3981,7 +4684,7 @@ class InternationalReportPdf(PdfReportBuilder):
             )
         pillar_rows.append(
             [
-                Paragraph("<b>ÍNDICE UNIVERSAL DE VIABILIDADE (VUIFF SCORE TOTAL)</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"<b>{self._t('ÍNDICE UNIVERSAL DE VIABILIDADE (VUIFF SCORE TOTAL)', 'UNIVERSAL FEASIBILITY INDEX (VUIFF TOTAL SCORE)')}</b>", self.styles["ExecCellBold"]),
                 Paragraph("<b>100%</b>", self.styles["ExecCellCenter"]),
                 Paragraph(f"<b>{overall_s:.1f} / 100</b>", self.styles["ExecCellCenter"]),
                 Paragraph(f"<b>{rating_s.upper()}</b>", self.styles["ExecCellCenter"]),
@@ -3990,7 +4693,7 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         self.elements.append(
             self._exec_table(
-                ["PILAR DE AVALIAÇÃO VUIFF (8 PILARES)", "PESO", "NOTA (0–100)", "ESCALA VISUAL", "PONDERAÇÃO"],
+                [self._t("PILAR DE AVALIAÇÃO VUIFF (8 PILARES)", "VUIFF APPRAISAL PILLAR (8 PILLARS)"), self._t("PESO", "WEIGHT"), self._t("NOTA (0–100)", "SCORE (0–100)"), self._t("ESCALA VISUAL", "VISUAL BAR"), self._t("PONDERAÇÃO", "WEIGHTED PTS")],
                 pillar_rows,
                 col_widths=[5.8 * cm, 1.6 * cm, 2.8 * cm, 4.6 * cm, 3.2 * cm],
             )
@@ -4005,6 +4708,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=118,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(Spacer(1, 0.12 * cm))
@@ -4013,10 +4717,15 @@ class InternationalReportPdf(PdfReportBuilder):
             low_p = min(p_list, key=lambda x: float(x.get("score") or 0.0))
             self.elements.append(
                 self._insight_callout(
-                    "Leitura dos 8 Pilares VUIFF",
-                    f"O projecto atinge o seu melhor desempenho no pilar <b>{best_p['label']}</b> (<b>{best_p['score']:.1f}/100</b>), "
-                    f"enquanto o pilar com maior margem de reforço pré-desembolso é <b>{low_p['label']}</b> "
-                    f"(<b>{low_p['score']:.1f}/100</b>). Escala VUIFF: 90–100 Excelente · 80–89 Muito Bom · 70–79 Viável · 60–69 Condicional · <60 Não Recomendado.",
+                    self._t("Leitura dos 8 Pilares VUIFF", "VUIFF 8-Pillar Readout"),
+                    self._t(
+                        f"O projecto atinge o seu melhor desempenho no pilar <b>{best_p['label']}</b> (<b>{best_p['score']:.1f}/100</b>), "
+                        f"enquanto o pilar com maior margem de reforço pré-desembolso é <b>{low_p['label']}</b> "
+                        f"(<b>{low_p['score']:.1f}/100</b>). Escala VUIFF: 90–100 Excelente · 80–89 Muito Bom · 70–79 Viável · 60–69 Condicional · <60 Não Recomendado.",
+                        f"Strongest score is achieved on <b>{best_p['label']}</b> (<b>{best_p['score']:.1f}/100</b>), "
+                        f"while the pillar with highest pre-disbursement upside is <b>{low_p['label']}</b> "
+                        f"(<b>{low_p['score']:.1f}/100</b>). VUIFF Scale: 90–100 Excellent · 80–89 Very Good · 70–79 Viable · 60–69 Conditional · <60 Not Recommended.",
+                    ),
                 )
             )
         self.elements.append(Spacer(1, 0.14 * cm))
@@ -4026,10 +4735,10 @@ class InternationalReportPdf(PdfReportBuilder):
         dec_box = Table(
             [[
                 Paragraph(
-                    f"<b>21. RECOMENDAÇÃO FINAL DO COMITÉ VUIFF v1.0: [{decision_s.upper()}]</b><br/>"
-                    f"<b>Investir?</b> {'SIM — Recomendado para aprovação / estruturação financeira' if overall_s >= 70.0 else 'CONDICIONAL / REESTRUTURAR ANTES DO DESEMBOLSO'}<br/><br/>"
-                    f"<b>Condições Precedentes:</b><br/>{cond_html}<br/><br/>"
-                    f"<b>Próximos Passos Executivos:</b><br/>{next_html}",
+                    f"<b>{self._t('21. RECOMENDAÇÃO FINAL DO COMITÉ VUIFF v1.0', '21. FINAL VUIFF v1.0 COMMITTEE RECOMMENDATION')}: [{decision_s.upper()}]</b><br/>"
+                    f"<b>{self._t('Investir?', 'Invest?')}</b> {self._t('SIM — Recomendado para aprovação / estruturação financeira' if overall_s >= 70.0 else 'CONDICIONAL / REESTRUTURAR ANTES DO DESEMBOLSO', 'YES — Recommended for investment approval / structuring' if overall_s >= 70.0 else 'CONDITIONAL / RESTRUCTURE PRIOR TO DISBURSEMENT')}<br/><br/>"
+                    f"<b>{self._t('Condições Precedentes:', 'Conditions Precedent:')}</b><br/>{cond_html}<br/><br/>"
+                    f"<b>{self._t('Próximos Passos Executivos:', 'Next Execution Steps:')}</b><br/>{next_html}",
                     self.styles["ExecBody"],
                 )
             ]],
@@ -4058,11 +4767,21 @@ class InternationalReportPdf(PdfReportBuilder):
         if not inst:
             return
         spec = inst["spec"]
+        sp_name = spec["name_en"] if self.lang == "en" else spec["name_pt"]
+        sp_focus = (spec.get("focus_en") or spec["focus_pt"]) if self.lang == "en" else spec["focus_pt"]
+        sp_best = (spec.get("best_use_en") or spec["best_use_pt"]) if self.lang == "en" else spec["best_use_pt"]
+        sp_risk = (spec.get("risk_level_en") or spec["risk_level"]) if self.lang == "en" else spec["risk_level"]
+        sp_esg = (spec.get("esg_level_en") or spec["esg_level"]) if self.lang == "en" else spec["esg_level"]
+        sp_stk = (spec.get("stakeholder_level_en") or spec["stakeholder_level"]) if self.lang == "en" else spec["stakeholder_level"]
+
         self.elements.append(
             self._banner_header(
                 spec["short_name"].upper(),
                 inst["section_title"],
-                f"Metodologia Dedicada {spec['name_pt']} · Risco: {spec['risk_level']} · ESG: {spec['esg_level']} · Stakeholder: {spec['stakeholder_level']}",
+                self._t(
+                    f"Metodologia Dedicada {sp_name} · Risco: {sp_risk} · ESG: {sp_esg} · Stakeholder: {sp_stk}",
+                    f"Dedicated {sp_name} Methodology · Risk: {sp_risk} · ESG: {sp_esg} · Stakeholder: {sp_stk}",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.22 * cm))
@@ -4070,16 +4789,16 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             self._kpi_strip_4(
                 [
-                    (f"SCORE {spec['short_name'].upper()}", f"{inst['institutional_score']:.1f} / 100", f"Classificação: {inst['rating']}"),
-                    ("DECISÃO INSTITUCIONAL", inst["decision"].upper(), f"Foco: {spec['focus_pt']}"),
-                    ("EXIGÊNCIA RISCO / ESG", f"{spec['risk_level']} / {spec['esg_level']}", f"Stakeholder: {spec['stakeholder_level']}"),
-                    ("MELHOR ENQUADRAMENTO", spec["short_name"], spec["best_use_pt"][:34]),
+                    (f"SCORE {spec['short_name'].upper()}", f"{inst['institutional_score']:.1f} / 100", f"{self._t('Classificação', 'Rating')}: {inst['rating']}"),
+                    (self._t("DECISÃO INSTITUCIONAL", "INSTITUTIONAL DECISION"), inst["decision"].upper(), f"{self._t('Foco', 'Focus')}: {sp_focus}"),
+                    (self._t("EXIGÊNCIA RISCO / ESG", "RISK / ESG RIGOR"), f"{sp_risk} / {sp_esg}", f"Stakeholder: {sp_stk}"),
+                    (self._t("MELHOR ENQUADRAMENTO", "BEST FIT"), spec["short_name"], sp_best[:34]),
                 ]
             )
         )
         self.elements.append(Spacer(1, 0.25 * cm))
 
-        self.elements.append(Paragraph(f"<b>Matriz Especializada — {spec['name_pt']}</b>", self.styles["ExecH2"]))
+        self.elements.append(Paragraph(f"<b>{self._t('Matriz Especializada', 'Specialized Appraisal Matrix')} — {sp_name}</b>", self.styles["ExecH2"]))
         t_inst = self._exec_table(
             inst["table_headers"],
             inst["table_rows"],
@@ -4090,7 +4809,7 @@ class InternationalReportPdf(PdfReportBuilder):
 
         self.elements.append(
             self._insight_callout(
-                f"O Que os Números Dizem ({spec['short_name']})",
+                self._t(f"O Que os Números Dizem ({spec['short_name']})", f"What the Numbers Say ({spec['short_name']})"),
                 inst["commentary"],
             )
         )
@@ -4104,6 +4823,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 width=510,
                 height=130,
                 theme=self.theme,
+                language=self.lang,
             )
         )
         self.elements.append(PageBreak())
@@ -4111,12 +4831,11 @@ class InternationalReportPdf(PdfReportBuilder):
         unido = inst.get("unido_dossier")
         if unido:
             fx_u = float(self.data.exchange_rate or 1.0)
-            # PÁGINA UNIDO-2: Diagrama Fluxo Financeiro COMFAR & 3Es + Pacote Investimento + Ciclo Pré-Investimento + Ramp-up OEE
             self.elements.append(
                 self._banner_header(
                     "UNIDO-2",
-                    "METODOLOGIA UNIDO IPPA & COMFAR III: PACOTE DE INVESTIMENTO, FLUXO & RAMP-UP",
-                    f"{unido['project_mode']} · 3Es UNIDO (Economia · Ambiente · Emprego)",
+                    self._t("METODOLOGIA UNIDO IPPA & COMFAR III: PACOTE DE INVESTIMENTO, FLUXO & RAMP-UP", "UNIDO IPPA & COMFAR III METHODOLOGY: INVESTMENT PACKAGE, FLOW & RAMP-UP"),
+                    f"{unido['project_mode']} · 3Es UNIDO ({self._t('Economia · Ambiente · Emprego', 'Economy · Environment · Employment')})",
                 )
             )
             self.elements.append(Spacer(1, 0.2 * cm))
@@ -4135,11 +4854,12 @@ class InternationalReportPdf(PdfReportBuilder):
                     width=510,
                     height=122,
                     theme=self.theme,
+                    language=self.lang,
                 )
             )
             self.elements.append(Spacer(1, 0.2 * cm))
 
-            self.elements.append(Paragraph("<b>1. Pacote de Investimento Inicial COMFAR (Fixos + Pré-Operacionais + NFM<sub>0</sub>) & Calibração Pré-Investimento</b>", self.styles["ExecH2"]))
+            self.elements.append(Paragraph(f"<b>{self._t('1. Pacote de Investimento Inicial COMFAR (Fixos + Pré-Operacionais + NFM<sub>0</sub>) & Calibração Pré-Investimento', '1. COMFAR Initial Investment Package (Fixed + Pre-Prod + NWC<sub>0</sub>) & Pre-Investment Cycle')}</b>", self.styles["ExecH2"]))
             pkg_rows = []
             for lbl_r, raw_amt_s, share_s, note_s in unido["investment_package_rows"]:
                 try:
@@ -4150,7 +4870,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 pkg_rows.append([lbl_r, amt_disp, share_s, note_s])
             self.elements.append(
                 self._exec_table(
-                    ["COMPONENTE DO PACOTE UNIDO", f"VALOR ({self.currency})", "PESO", "COMPOSIÇÃO MOEDA LOCAL / FX & COMFAR"],
+                    [self._t("COMPONENTE DO PACOTE UNIDO", "UNIDO PACKAGE COMPONENT"), f"{self._t('VALOR', 'VALUE')} ({self.currency})", self._t("PESO", "SHARE"), self._t("COMPOSIÇÃO MOEDA LOCAL / FX & COMFAR", "LOCAL / FX SPLIT & COMFAR BASIS")],
                     pkg_rows,
                     col_widths=[5.6 * cm, 3.4 * cm, 1.5 * cm, 7.5 * cm],
                 )
@@ -4158,14 +4878,14 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(Spacer(1, 0.14 * cm))
             self.elements.append(
                 self._exec_table(
-                    ["FASE DO CICLO PRÉ-INVESTIMENTO UNIDO", "PRECISÃO ALVO", "CUSTO REFERÊNCIA (% I₀)", "ÂMBITO ANALÍTICO"],
+                    [self._t("FASE DO CICLO PRÉ-INVESTIMENTO UNIDO", "UNIDO PRE-INVESTMENT CYCLE PHASE"), self._t("PRECISÃO ALVO", "ACCURACY TARGET"), self._t("CUSTO REFERÊNCIA (% I₀)", "BENCHMARK COST (% I₀)"), self._t("ÂMBITO ANALÍTICO", "ANALYTICAL SCOPE")],
                     unido["study_cycle_rows"],
                     col_widths=[4.8 * cm, 2.2 * cm, 3.6 * cm, 7.4 * cm],
                 )
             )
             self.elements.append(Spacer(1, 0.2 * cm))
 
-            self.elements.append(Paragraph("<b>2. Programa de Produção & Curva de Ramp-Up Industrial (Capacidade, OEE & Break-Even)</b>", self.styles["ExecH2"]))
+            self.elements.append(Paragraph(f"<b>{self._t('2. Programa de Produção & Curva de Ramp-Up Industrial (Capacidade, OEE & Break-Even)', '2. Production Schedule & Industrial Ramp-Up Curve (Capacity, OEE & Break-Even)')}</b>", self.styles["ExecH2"]))
             self.elements.append(
                 build_unido_rampup_oee_chart(
                     rampup_points=unido["rampup_chart_points"],
@@ -4174,6 +4894,7 @@ class InternationalReportPdf(PdfReportBuilder):
                     width=510,
                     height=126,
                     theme=self.theme,
+                    language=self.lang,
                 )
             )
             self.elements.append(Spacer(1, 0.14 * cm))
@@ -4188,48 +4909,57 @@ class InternationalReportPdf(PdfReportBuilder):
             for chunk_ramp in self._chunk_list(fmt_ramp, 10):
                 self.elements.append(
                     self._exec_table(
-                        ["EXERCÍCIO", "CAPAC.", "OEE", "RECEITA", "OPEX / COGS", "EBITDA %", "VS BREAK-EVEN"],
+                        [self._t("EXERCÍCIO", "PERIOD"), self._t("CAPAC.", "CAPAC."), "OEE", self._t("RECEITA", "REVENUE"), "OPEX / COGS", "EBITDA %", self._t("VS BREAK-EVEN", "VS BREAK-EVEN")],
                         chunk_ramp,
                         col_widths=[1.7 * cm, 1.5 * cm, 1.5 * cm, 3.6 * cm, 3.6 * cm, 1.9 * cm, 4.2 * cm],
                         h_pad=1.2,
                     )
                 )
             self.elements.append(Spacer(1, 0.14 * cm))
+            yr_s = self._t("ano", "yr")
             self.elements.append(
                 self._insight_callout(
-                    "Leitura Industrial UNIDO COMFAR (Ramp-Up & Break-Even)",
-                    f"Na rampa de capacidade <b>65% → 82% → 95%</b> (OEE de <b>62% → 82%</b>), o projecto supera o ponto de equilíbrio de "
-                    f"<b>{self._safe_money(unido['be_rev'])}/ano</b> com margem de segurança operacional crescente, combinando <b>{unido['local_pct']:.1f}%</b> "
-                    f"de insumos locais com <b>{unido['fx_pct']:.1f}%</b> em componente externa (FX).",
+                    self._t("Leitura Industrial UNIDO COMFAR (Ramp-Up & Break-Even)", "UNIDO COMFAR Industrial Readout (Ramp-Up & Break-Even)"),
+                    self._t(
+                        f"Na rampa de capacidade <b>65% → 82% → 95%</b> (OEE de <b>62% → 82%</b>), o projecto supera o ponto de equilíbrio de "
+                        f"<b>{self._safe_money(unido['be_rev'])}/{yr_s}</b> com margem de segurança operacional crescente, combinando <b>{unido['local_pct']:.1f}%</b> "
+                        f"de insumos locais com <b>{unido['fx_pct']:.1f}%</b> em componente externa (FX).",
+                        f"Across the <b>65% → 82% → 95%</b> capacity ramp-up (OEE <b>62% → 82%</b>), the plant clears break-even revenue of "
+                        f"<b>{self._safe_money(unido['be_rev'])}/{yr_s}</b> with expanding safety margin, blending <b>{unido['local_pct']:.1f}%</b> "
+                        f"domestic inputs with <b>{unido['fx_pct']:.1f}%</b> foreign-exchange exposure.",
+                    ),
                 )
             )
             self.elements.append(PageBreak())
 
-            # PÁGINA UNIDO-3: Módulo 6 (Expansão vs Greenfield) + Módulo 7 (Matriz 5 Participantes + Investidor Estrangeiro IDE)
+            # PÁGINA UNIDO-3
             self.elements.append(
                 self._banner_header(
                     "UNIDO-3",
-                    "MÓDULO 6 (EXPANSÃO VS GREENFIELD) & MÓDULO 7 (MATRIZ DOS 5 PARTICIPANTES)",
-                    "Perspectivas de Investidor, Financiador, Regulador, Garante & Fornecedor + Análise de Investidor Estrangeiro (IDE)",
+                    self._t("MÓDULO 6 (EXPANSÃO VS GREENFIELD) & MÓDULO 7 (MATRIZ DOS 5 PARTICIPANTES)", "MODULE 6 (EXPANSION VS GREENFIELD) & MODULE 7 (5-STAKEHOLDER MATRIX)"),
+                    self._t(
+                        "Perspectivas de Investidor, Financiador, Regulador, Garante & Fornecedor + Análise de Investidor Estrangeiro (IDE)",
+                        "Sponsor, Lender, Regulator, Guarantor & Vendor Perspectives + Foreign Direct Investor (FDI) Appraisal",
+                    ),
                 )
             )
             self.elements.append(Spacer(1, 0.2 * cm))
             self.elements.append(Paragraph(f"<b>3. {unido['module6_title']}</b>", self.styles["ExecH2"]))
             self.elements.append(
                 self._exec_table(
-                    ["DIMENSÃO UNIDO MÓDULO 6", "VALOR / PARÂMETRO APURADO", "LEITURA TÉCNICA & ECONÓMICA"],
+                    [self._t("DIMENSÃO UNIDO MÓDULO 6", "UNIDO MODULE 6 DIMENSION"), self._t("VALOR / PARÂMETRO APURADO", "MEASURED VALUE / PARAMETER"), self._t("LEITURA TÉCNICA & ECONÓMICA", "TECHNICAL & ECONOMIC READOUT")],
                     unido["module6_rows"],
                     col_widths=[5.4 * cm, 4.4 * cm, 8.2 * cm],
                 )
             )
             self.elements.append(Spacer(1, 0.12 * cm))
-            self.elements.append(self._insight_callout("Parecer UNIDO — Enquadramento Greenfield vs Expansão", unido["module6_comment"]))
+            self.elements.append(self._insight_callout(self._t("Parecer UNIDO — Enquadramento Greenfield vs Expansão", "UNIDO Opinion — Greenfield vs Expansion Framing"), unido["module6_comment"]))
             self.elements.append(Spacer(1, 0.22 * cm))
 
-            self.elements.append(Paragraph("<b>4. Matriz de Preocupações dos 5 Participantes (UNIDO Módulo 7: 1=Muito Imp. · 2=Imp. · 3=Sec.)</b>", self.styles["ExecH2"]))
+            self.elements.append(Paragraph(f"<b>{self._t('4. Matriz de Preocupações dos 5 Participantes (UNIDO Módulo 7: 1=Muito Imp. · 2=Imp. · 3=Sec.)', '4. 5-Participant Priority Matrix (UNIDO Module 7: 1=Critical · 2=Important · 3=Secondary)')}</b>", self.styles["ExecH2"]))
             self.elements.append(
                 self._exec_table(
-                    ["CRITÉRIO", "INVESTIDOR", "FINANCIADOR", "REGULADOR", "GARANTE", "FORNECEDOR", "EVIDÊNCIA NO PROJECTO"],
+                    [self._t("CRITÉRIO", "CRITERION"), self._t("INVESTIDOR", "INVESTOR"), self._t("FINANCIADOR", "LENDER"), self._t("REGULADOR", "REGULATOR"), self._t("GARANTE", "GUARANTOR"), self._t("FORNECEDOR", "SUPPLIER"), self._t("EVIDÊNCIA NO PROJECTO", "PROJECT EVIDENCE")],
                     unido["participants_rows"],
                     col_widths=[2.7 * cm, 2.0 * cm, 2.0 * cm, 2.0 * cm, 1.9 * cm, 2.0 * cm, 5.4 * cm],
                     h_pad=1.2,
@@ -4237,10 +4967,10 @@ class InternationalReportPdf(PdfReportBuilder):
             )
             self.elements.append(Spacer(1, 0.2 * cm))
 
-            self.elements.append(Paragraph("<b>5. Preocupações do Investidor Estrangeiro (IDE / Parceiro Internacional — Módulo 7)</b>", self.styles["ExecH2"]))
+            self.elements.append(Paragraph(f"<b>{self._t('5. Preocupações do Investidor Estrangeiro (IDE / Parceiro Internacional — Módulo 7)', '5. Foreign Investor Concerns & FDI Readiness (UNIDO Module 7)')}</b>", self.styles["ExecH2"]))
             self.elements.append(
                 self._exec_table(
-                    ["FACTOR DE ATRACÇÃO IDE (UNIDO MÓD. 7)", "CONDIÇÕES VERIFICADAS NO PAÍS / PROJECTO", "NÍVEL DE RISCO"],
+                    [self._t("FACTOR DE ATRACÇÃO IDE (UNIDO MÓD. 7)", "FDI ATTRACTION FACTOR (UNIDO MOD. 7)"), self._t("CONDIÇÕES VERIFICADAS NO PAÍS / PROJECTO", "VERIFIED COUNTRY / PROJECT CONDITIONS"), self._t("NÍVEL DE RISCO", "RISK LEVEL")],
                     unido["foreign_concerns_rows"],
                     col_widths=[5.4 * cm, 9.6 * cm, 3.0 * cm],
                 )
@@ -4248,40 +4978,48 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(Spacer(1, 0.14 * cm))
             self.elements.append(
                 self._insight_callout(
-                    "Leitura Multi-Stakeholder (Módulo 7 UNIDO)",
-                    "O Investidor prioriza Mercado, Tecnologia e Retorno (nível 1), enquanto Financiador e Garante concentram o escrutínio em "
-                    "<b>Liquidez (NFM₀) e Serviço da Dívida (DSCR)</b>, e o Regulador avalia o impacto macroeconómico (<b>VAB e BCR</b>). "
-                    "O projecto equilibra todos os cinco vértices decisórios acima do limiar crítico.",
+                    self._t("Leitura Multi-Stakeholder (Módulo 7 UNIDO)", "Multi-Stakeholder Readout (UNIDO Module 7)"),
+                    self._t(
+                        "O Investidor prioriza Mercado, Tecnologia e Retorno (nível 1), enquanto Financiador e Garante concentram o escrutínio em "
+                        "<b>Liquidez (NFM₀) e Serviço da Dívida (DSCR)</b>, e o Regulador avalia o impacto macroeconómico (<b>VAB e BCR</b>). "
+                        "O projecto equilibra todos os cinco vértices decisórios acima do limiar crítico.",
+                        "Sponsors prioritize Market, Technology, and Return (priority 1), whereas Lenders and Guarantors focus on "
+                        "<b>Liquidity (NWC₀) and Debt Service (DSCR)</b>, and Regulators evaluate macroeconomic impact (<b>GVA and BCR</b>). "
+                        "The project balances all five stakeholder perspectives above critical hurdles.",
+                    ),
                 )
             )
             self.elements.append(PageBreak())
 
-            # PÁGINA UNIDO-4: CPM + Matriz Responsabilidades A-G + Auditoria dos 12 Alertas do Avaliador ("Caveats for the Appraiser")
+            # PÁGINA UNIDO-4
             self.elements.append(
                 self._banner_header(
                     "UNIDO-4",
-                    "CAMINHO CRÍTICO (CPM), MATRIZ A–G & 12 ALERTAS DO AVALIADOR UNIDO",
-                    "Controlo de Implantação (Módulo 3) e Verificação Automática dos 12 Riscos Clássicos de Falha (Módulo 7)",
+                    self._t("CAMINHO CRÍTICO (CPM), MATRIZ A–G & 12 ALERTAS DO AVALIADOR UNIDO", "CRITICAL PATH (CPM), A–G MATRIX & 12 UNIDO APPRAISER CAVEATS"),
+                    self._t(
+                        "Controlo de Implantação (Módulo 3) e Verificação Automática dos 12 Riscos Clássicos de Falha (Módulo 7)",
+                        "Implementation Control (Module 3) & Automated Audit of 12 Classical Failure Caveats (Module 7)",
+                    ),
                 )
             )
             self.elements.append(Spacer(1, 0.2 * cm))
-            self.elements.append(Paragraph("<b>6. Estrutura WBS, Caminho Crítico (CPM) & Matriz de Responsabilidades UNIDO (Códigos A–G)</b>", self.styles["ExecH2"]))
+            self.elements.append(Paragraph(f"<b>{self._t('6. Estrutura WBS, Caminho Crítico (CPM) & Matriz de Responsabilidades UNIDO (Códigos A–G)', '6. WBS, Critical Path Method (CPM) & UNIDO A–G Responsibility Matrix')}</b>", self.styles["ExecH2"]))
             self.elements.append(
                 self._exec_table(
-                    ["ACTIVIDADE WBS (MÓD. 3)", "PRECED.", "DURAÇÃO", "JANELA ES → EF", "CRÍTICO / FOLGA", "MATRIZ UNIDO (A–G)"],
+                    [self._t("ACTIVIDADE WBS (MÓD. 3)", "WBS ACTIVITY (MOD. 3)"), self._t("PRECED.", "PRED."), self._t("DURAÇÃO", "DURATION"), self._t("JANELA ES → EF", "ES → EF WINDOW"), self._t("CRÍTICO / FOLGA", "CRITICAL / FLOAT"), self._t("MATRIZ UNIDO (A–G)", "UNIDO A–G MATRIX")],
                     unido["cpm_wbs_rows"],
                     col_widths=[4.4 * cm, 1.5 * cm, 1.8 * cm, 2.8 * cm, 2.7 * cm, 4.8 * cm],
                     h_pad=1.2,
                 )
             )
             self.elements.append(Spacer(1, 0.12 * cm))
-            self.elements.append(Paragraph("<font size='6.8' color='#475569'><i>Legenda Matriz UNIDO (Mód. 1/3): A=Resp. Geral · B=Operacional · C=Específica · D=Deve Consultar · E=Pode Consultar · F=Notificar · G=Aprovação Final.</i></font>", self.styles["ExecCell"]))
+            self.elements.append(Paragraph(f"<font size='6.8' color='#475569'><i>{self._t('Legenda Matriz UNIDO (Mód. 1/3): A=Resp. Geral · B=Operacional · C=Específica · D=Deve Consultar · E=Pode Consultar · F=Notificar · G=Aprovação Final.', 'UNIDO A–G Legend (Mod. 1/3): A=Overall Resp. · B=Operating · C=Specific · D=Must Consult · E=May Consult · F=Notify · G=Final Approval.')}</i></font>", self.styles["ExecCell"]))
             self.elements.append(Spacer(1, 0.2 * cm))
 
-            self.elements.append(Paragraph("<b>7. Auditoria Automática aos 12 Alertas Clássicos do Avaliador UNIDO (Caveats for the Appraiser)</b>", self.styles["ExecH2"]))
+            self.elements.append(Paragraph(f"<b>{self._t('7. Auditoria Automática aos 12 Alertas Clássicos do Avaliador UNIDO (Caveats for the Appraiser)', '7. Automated Audit of 12 Classical UNIDO Appraiser Caveats')}</b>", self.styles["ExecH2"]))
             self.elements.append(
                 self._exec_table(
-                    ["ALERTA CLÁSSICO UNIDO (MÓDULO 7)", "EVIDÊNCIA QUANTITATIVA", "ESTADO", "ACÇÃO PREVENTIVA / MITIGAÇÃO"],
+                    [self._t("ALERTA CLÁSSICO UNIDO (MÓDULO 7)", "UNIDO CLASSICAL CAVEAT (MODULE 7)"), self._t("EVIDÊNCIA QUANTITATIVA", "QUANTITATIVE EVIDENCE"), self._t("ESTADO", "STATUS"), self._t("ACÇÃO PREVENTIVA / MITIGAÇÃO", "PREVENTIVE / MITIGATION ACTION")],
                     unido["caveats_12_rows"],
                     col_widths=[4.7 * cm, 4.1 * cm, 1.9 * cm, 7.3 * cm],
                     h_pad=1.2,
@@ -4290,11 +5028,17 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(Spacer(1, 0.14 * cm))
             self.elements.append(
                 self._insight_callout(
-                    "Veredicto Técnico Final (UNIDO IPPA & COMFAR III)",
-                    f"Dos <b>12 critérios de falha clássicos</b> catalogados pela UNIDO, <b>{12 - unido['alerts_count']}/12</b> estão em conformidade plena "
-                    f"com apenas <b>{unido['alerts_count']} ponto(s) de atenção</b> endereçáveis via condições precedentes. "
-                    f"A conjugação de viabilidade microeconómica (comercial/financeira) com impacto macroeconómico (3Es: VAB, Ambiente e Emprego) "
-                    f"fundamenta a decisão institucional: <b>{inst['decision'].upper()}</b> (Score UNIDO {inst['institutional_score']:.1f}/100).",
+                    self._t("Veredicto Técnico Final (UNIDO IPPA & COMFAR III)", "Final Technical Verdict (UNIDO IPPA & COMFAR III)"),
+                    self._t(
+                        f"Dos <b>12 critérios de falha clássicos</b> catalogados pela UNIDO, <b>{12 - unido['alerts_count']}/12</b> estão em conformidade plena "
+                        f"com apenas <b>{unido['alerts_count']} ponto(s) de atenção</b> endereçáveis via condições precedentes. "
+                        f"A conjugação de viabilidade microeconómica (comercial/financeira) com impacto macroeconómico (3Es: VAB, Ambiente e Emprego) "
+                        f"fundamenta a decisão institucional: <b>{inst['decision'].upper()}</b> (Score UNIDO {inst['institutional_score']:.1f}/100).",
+                        f"Out of the <b>12 classical failure caveats</b> defined by UNIDO, <b>{12 - unido['alerts_count']}/12</b> pass fully, "
+                        f"with only <b>{unido['alerts_count']} watch item(s)</b> manageable through conditions precedent. "
+                        f"Combining microeconomic viability with macroeconomic 3Es impact (GVA, Environment & Employment) supports the decision: "
+                        f"<b>{inst['decision'].upper()}</b> (UNIDO Score {inst['institutional_score']:.1f}/100).",
+                    ),
                 )
             )
             self.elements.append(PageBreak())
@@ -4303,28 +5047,38 @@ class InternationalReportPdf(PdfReportBuilder):
     # CAPÍTULO XVI: REFERÊNCIAS BIBLIOGRÁFICAS, FONTES & QUADRO NORMATIVO
     # -------------------------------------------------------------------------
     def _build_page12_references_bibliography(self) -> None:
+        cp = self._country_profile
+        c_name = self._country_name
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
+        ppp_law = cp["ppp_law_en"] if self.lang == "en" else cp["ppp_law"]
+
         self.elements.append(
             self._banner_header(
                 "XVI",
-                "REFERÊNCIAS BIBLIOGRÁFICAS, FONTES ESTATÍSTICAS & QUADRO NORMATIVO",
-                "Compêndio Auditável das Citações de Rodapé [1]–[8] Utilizadas ao Longo do Estudo",
+                self._t("REFERÊNCIAS BIBLIOGRÁFICAS, FONTES ESTATÍSTICAS & QUADRO NORMATIVO", "REFERENCES, STATISTICAL SOURCES & REGULATORY FRAMEWORK"),
+                self._t(
+                    "Compêndio Auditável das Citações de Rodapé [1]–[8] Utilizadas ao Longo do Estudo",
+                    "Auditable Compendium of Normative References & Footnotes [1]–[8]",
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.3 * cm))
 
         bib_rows = [
-            ["[1]", "International Finance Corporation (IFC) / World Bank", "Project Finance & Bankability Appraisal Guidelines · Washington D.C.", "Metodologia de fluxos FCFF, DSCR > 1.25x e estruturação de dossiês bancáveis."],
-            ["[2]", "Banco Nacional de Angola (BNA)", "Aviso N.º 10/2020 · Crédito ao Sector Real & Estabilidade Cambial", "Condições prudenciais de crédito, taxas bonificadas e rácio DSCR >= 1.20x."],
-            ["[3]", "Instituto Nacional de Estatística (INE Angola)", "Folha de Informação Rápida do Comércio Externo & Contas Nacionais", "Séries de importação (ICS, ITI), IPC, PIB sectorial e divisão administrativa."],
-            ["[4]", "República de Angola — PGC / Finanças", "Decreto N.º 82/01 (Plano Geral de Contabilidade) & Código Imposto Industrial", "Estrutura da DRE, Balanço Previsional, depreciações e tributação (25% / INSS)."],
-            ["[5]", "IFC Sustainability Framework", "Performance Standards on Environmental & Social Sustainability (PS1–PS8)", "Matriz ambiental, segurança laboral, eficiência energética e governação ESG."],
-            ["[6]", "Ministério da Economia e Planeamento (PRODESI)", "Decreto Presidencial N.º 169/18 — Apoio à Produção Nacional", "Critérios de conteúdo local, compras públicas e substituição de importações."],
-            ["[7]", "Administração Geral Tributária (AGT) & AIPEX", "Pauta Aduaneira (SH/HS) & Lei do Investimento Privado N.º 10/18", "Validação de NIF, enquadramento aduaneiro e incentivos fiscais ao investimento."],
-            ["[8]", "INSS & Lei Geral do Trabalho", "Lei N.º 12/23 & Regime Contributivo Segurança Social (8% + 3%)", "Dimensionamento de encargos patronais (8%) e retenções dos trabalhadores (3%)."],
+            ["[1]", "International Finance Corporation (IFC) / World Bank", "Project Finance & Bankability Appraisal Guidelines · Washington D.C.", self._t("Metodologia de fluxos FCFF, DSCR > 1.25x e estruturação de dossiês bancáveis.", "FCFF modelling methodology, DSCR > 1.25x covenants & bankable dossier structuring.")],
+            ["[2]", f"{cp['central_bank']} ({c_name})", self._t("Regulamentação Prudencial de Crédito & Estabilidade Cambial", "Prudential Credit Regulation & FX Monetary Policy"), self._t("Condições prudenciais de crédito, taxas de referência e rácio DSCR >= 1.20x.", "Prudential credit conditions, reference rates, and minimum DSCR >= 1.20x.")],
+            ["[3]", f"{cp['stats_agency']} ({c_name})", self._t("Comércio Externo, IPC & Contas Nacionais Trimestrais", "External Trade, CPI & National Accounts Statistics"), self._t("Séries macroeconómicas (PIB, inflação, balança comercial) e demografia regional.", "Macroeconomic series (GDP, inflation, trade balance) and regional demographics.")],
+            ["[4]", f"{c_name} — {acc_std}", self._t(f"Normativo Contabilístico ({acc_std}) & Fiscalidade Corporativa", f"Accounting Standard ({acc_std}) & Corporate Tax Code"), self._t("Estrutura da DRE, Balanço Previsional, depreciações e tributação aplicável.", "Income Statement, Projected Balance Sheet, depreciation schedules, and statutory taxation.")],
+            ["[5]", "IFC Sustainability Framework", "Performance Standards on Environmental & Social Sustainability (PS1–PS8)", self._t("Matriz ambiental, segurança laboral, eficiência energética e governação ESG.", "Environmental & social matrix, workplace safety, energy efficiency & ESG governance.")],
+            ["[6]", f"{cp['investment_agency']} ({c_name})", strat, self._t("Critérios de conteúdo local, incentivos sectoriais e prioridade de desenvolvimento.", "Local content rules, sector tax incentives, and national development priorities.")],
+            ["[7]", f"{cp['regulator']} ({c_name})", self._t(f"Regime Fiscal, Aduaneiro & {ppp_law}", f"Taxation, Customs Regime & {ppp_law}"), self._t("Enquadramento tributário, pauta aduaneira e concessões / PPPs aplicáveis.", "Tax registration, customs tariff classification, and concession / PPP legal regime.")],
+            ["[8]", f"{labor_fw} & UNIDO / AfDB", self._t("Legislação Laboral SADC, UNIDO COMFAR III & AfDB High 5s", "SADC Labor Law, UNIDO COMFAR III & AfDB High 5s"), self._t("Dimensionamento de encargos sociais, matriz 3Es e análise CBA económica.", "Payroll & social security modelling, UNIDO 3Es matrix, and economic CBA.")],
         ]
         self.elements.append(
             self._exec_table(
-                ["REF.", "ENTIDADE / AUTORIDADE", "PUBLICAÇÃO / DIPLOMA LEGAL", "ÂMBITO DE APLICAÇÃO NESTE ESTUDO"],
+                [self._t("REF.", "REF."), self._t("ENTIDADE / AUTORIDADE", "AUTHORITY / INSTITUTION"), self._t("PUBLICAÇÃO / DIPLOMA LEGAL", "PUBLICATION / LEGAL FRAMEWORK"), self._t("ÂMBITO DE APLICAÇÃO NESTE ESTUDO", "SCOPE APPLIED IN THIS STUDY")],
                 bib_rows,
                 col_widths=[1.1 * cm, 4.4 * cm, 5.8 * cm, 6.7 * cm],
             )
@@ -4332,9 +5086,14 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.35 * cm))
         self.elements.append(
             Paragraph(
-                "<b>Nota Metodológica Final:</b> Todas as tabelas, gráficos vectoriais minimalistas e pranchas fotográficas deste documento "
-                "são gerados em regime Single Source of Truth (SSoT) pela plataforma ViabilizA+ África, assegurando correspondência directa entre "
-                "os mapas previsionais, os orçamentos auditados e as referências normativas acima listadas.",
+                self._t(
+                    "<b>Nota Metodológica Final:</b> Todas as tabelas, gráficos vectoriais minimalistas e pranchas fotográficas deste documento "
+                    "são gerados em regime Single Source of Truth (SSoT) pela plataforma ViabilizA+ África, assegurando correspondência directa entre "
+                    "os mapas previsionais, os orçamentos auditados e as referências normativas acima listadas.",
+                    "<b>Final Methodological Note:</b> All tables, vector charts, and editorial plates in this report are compiled under "
+                    "Single Source of Truth (SSoT) integrity on the ViabilizA+ Africa platform, guaranteeing full numerical consistency between "
+                    "financial projections, audited budgets, and the regulatory standards cited above.",
+                ),
                 self.styles["ExecBody"],
             )
         )
@@ -4352,8 +5111,8 @@ class InternationalReportPdf(PdfReportBuilder):
             rightMargin=1.5 * cm,
             topMargin=1.4 * cm,
             bottomMargin=2.15 * cm,
-            title=f"Estudo de Viabilidade — {self.data.project.name}",
-            author="ViabilizA+ África",
+            title=f"{self._t('Estudo de Viabilidade', 'Feasibility Study')} — {self.data.project.name}",
+            author=self._t("ViabilizA+ África", "ViabilizA+ Africa"),
         )
 
         if self.summary_2p:
@@ -4384,6 +5143,9 @@ class InternationalReportPdf(PdfReportBuilder):
             self._build_page11_honor_declaration_and_certification()
             self._build_page12_references_bibliography()
 
+        cp = self._country_profile
+        norm_lbl = f"IFC · IFRS · {cp['central_bank']}" if (self.data.project.country or "AO").upper() != "AO" else "IFC · PGC · BNA 10/2020"
+
         def make_canvas(*args, **kwargs):
             c = InternationalNumberedCanvas(*args, **kwargs)
             c.theme = self.theme
@@ -4395,6 +5157,8 @@ class InternationalReportPdf(PdfReportBuilder):
             c.promoter_type = getattr(self.data.project, "promoter_type", None)
             c.report_kind = self.institutional_model or getattr(self, "_report_kind", "international")
             c.teaser_mode = self.summary_2p
+            c.lang = self.lang
+            c.normative_label = norm_lbl
             return c
 
         doc.build(self.elements, canvasmaker=make_canvas)

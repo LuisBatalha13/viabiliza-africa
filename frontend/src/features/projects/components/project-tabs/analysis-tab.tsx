@@ -553,6 +553,116 @@ export function AnalysisTab({ project }: { project: Project }) {
                 </div>
               ) : null}
 
+              {latest?.indicators?.legal_depreciation_schedule?.classes?.length ? (
+                <div className="mb-4 rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
+                        {locale === "en"
+                          ? "Statutory Depreciation & Amortization Schedule (DP 207/15 / SADC)"
+                          : "Mapa Legal de Reintegrações & Amortizações (DP 207/15 / SADC)"}
+                      </p>
+                      <p className="text-[11px] text-emerald-800">
+                        {latest.indicators.legal_depreciation_schedule.statute}
+                      </p>
+                    </div>
+                    <Badge variant="success">
+                      {latest.indicators.legal_depreciation_schedule.effective_annual_rate_pct.toFixed(2)}%{" "}
+                      {locale === "en" ? "/ yr" : "/ ano"} ·{" "}
+                      {latest.indicators.legal_depreciation_schedule.weighted_useful_life_years.toFixed(1)}{" "}
+                      {locale === "en" ? "yrs" : "anos"}
+                    </Badge>
+                  </div>
+                  <div className="overflow-x-auto rounded-lg border border-emerald-100 bg-white">
+                    <table className="w-full text-xs">
+                      <thead className="bg-zinc-50 text-left text-[10px] uppercase text-zinc-500">
+                        <tr>
+                          <th className="p-2">{locale === "en" ? "Asset Class" : "Classe Legal"}</th>
+                          <th className="p-2 text-right">{locale === "en" ? "Rate" : "Taxa"}</th>
+                          <th className="p-2 text-right">{locale === "en" ? "Life" : "Vida Útil"}</th>
+                          <th className="p-2 text-right">{locale === "en" ? "Gross CAPEX" : "Valor Bruto"}</th>
+                          <th className="p-2 text-right">{locale === "en" ? "Annual Quota" : "Quota Anual"}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {latest.indicators.legal_depreciation_schedule.classes.map((cls) => (
+                          <tr key={cls.code} className="border-t border-zinc-100">
+                            <td className="p-2 font-medium text-zinc-800">
+                              <span className="mr-1.5 font-mono text-[10px] text-zinc-400">{cls.pgc_account}</span>
+                              {cls.label}
+                            </td>
+                            <td className="p-2 text-right tabular-nums">{cls.rate_pct.toFixed(2)}%</td>
+                            <td className="p-2 text-right tabular-nums">
+                              {cls.depreciable ? `${cls.useful_life_years} ${locale === "en" ? "yrs" : "a"}` : "—"}
+                            </td>
+                            <td className="p-2 text-right tabular-nums">
+                              {formatIndicatorValue(cls.gross_value_base, project.currency, intlLocale)}
+                            </td>
+                            <td className="p-2 text-right font-semibold tabular-nums text-emerald-800">
+                              {formatIndicatorValue(cls.annual_depreciation_base, project.currency, intlLocale)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+
+              {latest?.indicators?.cost_center_analytics?.centers?.length ? (
+                <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+                      {locale === "en"
+                        ? "Analytical Accounting — Cost Centers & Contribution Margin"
+                        : "Contabilidade Analítica — Centros de Custos & Margem de Contribuição"}
+                    </p>
+                    <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
+                      <Badge variant="info">
+                        {locale === "en" ? "Direct OPEX:" : "Custos Directos:"}{" "}
+                        {latest.indicators.cost_center_analytics.direct_share_pct.toFixed(1)}%
+                      </Badge>
+                      <Badge variant="default">
+                        {locale === "en" ? "Contribution Margin:" : "Margem Contribuição:"}{" "}
+                        {latest.indicators.cost_center_analytics.contribution_margin_pct.toFixed(1)}%
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                    <table className="w-full text-xs">
+                      <thead className="bg-zinc-50 text-left text-[10px] uppercase text-zinc-500">
+                        <tr>
+                          <th className="p-2">{locale === "en" ? "Cost Center" : "Centro de Custos"}</th>
+                          <th className="p-2">{locale === "en" ? "Nature" : "Natureza"}</th>
+                          <th className="p-2 text-right">CAPEX</th>
+                          <th className="p-2 text-right">CAPEX %</th>
+                          <th className="p-2 text-right">{locale === "en" ? "Annual OPEX" : "OPEX Anual"}</th>
+                          <th className="p-2 text-right">OPEX %</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {latest.indicators.cost_center_analytics.centers.map((cc) => (
+                          <tr key={cc.code} className="border-t border-zinc-100">
+                            <td className="p-2 font-medium text-zinc-800">{cc.label}</td>
+                            <td className="p-2 text-zinc-500">{cc.nature_label}</td>
+                            <td className="p-2 text-right tabular-nums">
+                              {formatIndicatorValue(cc.capex_base, project.currency, intlLocale)}
+                            </td>
+                            <td className="p-2 text-right tabular-nums text-zinc-500">{cc.capex_share_pct.toFixed(1)}%</td>
+                            <td className="p-2 text-right tabular-nums">
+                              {formatIndicatorValue(cc.opex_base, project.currency, intlLocale)}
+                            </td>
+                            <td className="p-2 text-right font-semibold tabular-nums text-slate-800">
+                              {cc.opex_share_pct.toFixed(1)}%
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+
               <div className="grid gap-4 lg:grid-cols-2">
                 {Object.entries(groupedIndicators).map(([category, items]) => (
                   <div key={category} className="rounded-xl border border-zinc-100 bg-zinc-50/50 p-4">

@@ -16,6 +16,10 @@ VUIFF_MOTTO = (
     "Um único modelo para decidir investimentos públicos, privados, PPPs, "
     "startups, infraestruturas, fundos de investimento e projetos de desenvolvimento."
 )
+VUIFF_MOTTO_EN = (
+    "One unified framework to evaluate public, private, PPP, startup, "
+    "infrastructure, investment fund and development projects across Africa."
+)
 
 # 8 Pilares exactos do Índice Universal de Viabilidade (soma = 100%)
 VUIFF_PILLARS_WEIGHTS: tuple[tuple[str, str, float], ...] = (
@@ -28,6 +32,17 @@ VUIFF_PILLARS_WEIGHTS: tuple[tuple[str, str, float], ...] = (
     ("risk", "Gestão de Risco & Resiliência", 0.15),
     ("implementation", "Implementação & Governança", 0.10),
 )
+
+PILLAR_LABELS_EN: dict[str, str] = {
+    "market": "Market & Demand",
+    "technical": "Technical & Operational",
+    "financial": "Financial & Bankability",
+    "economic": "Economic & Macro Impact",
+    "social": "Social Impact & Inclusion",
+    "esg": "Environmental & ESG (IFC)",
+    "risk": "Risk & Resilience",
+    "implementation": "Implementation & Governance",
+}
 
 VUIFF_22_CHAPTERS: tuple[tuple[str, str, str], ...] = (
     ("1", "1. Resumo Executivo", "Visão Geral, Indicadores Principais & Recomendação Final"),
@@ -54,44 +69,167 @@ VUIFF_22_CHAPTERS: tuple[tuple[str, str, str], ...] = (
     ("22", "22. Anexos & Certificação", "Cronograma Dívida, Riscos IFC, Bivariada, CAPEX, Orçamentos, SHA-256 & Referências"),
 )
 
+VUIFF_22_CHAPTERS_EN: tuple[tuple[str, str, str], ...] = (
+    ("1", "1. Executive Summary", "Project Overview, Core KPIs & Investment Recommendation"),
+    ("2", "2. Strategic Alignment", "Macroeconomic Context, SDGs / Agenda 2063 / SADC & Rationale"),
+    ("3", "3. Market Analysis", "Market Definition, Demand, Supply, SWOT & PESTEL Analysis"),
+    ("4", "4. Technical Appraisal", "Technology Alternatives, Process Flow, Layout, Resources & Schedule"),
+    ("5", "5. Institutional & Governance Study", "Org Structure, Governance, Compliance, Audit, Controls & Anti-Corruption"),
+    ("6", "6. Legal & Regulatory Study", "Licenses, Permits, Regulators, Contracts, PPPs & Tax Regime"),
+    ("7", "7. Implementation Plan", "WBS, Gantt, CPM Critical Path, Responsibilities & Capex Schedule"),
+    ("8", "8. Financial Analysis", "CAPEX/WC, Financing (Equity/Debt/Blended/Green), P/L, Balance Sheet & Cash Flow"),
+    ("9", "9. Investment Appraisal", "NPV, IRR, MIRR, Profitability Index, Simple/Discounted Payback, EVA & FCF"),
+    ("10", "10. Economic Analysis", "Economic NPV, Economic IRR, Shadow Pricing, Externalities, Jobs & Value Chain"),
+    ("11", "11. Social Analysis", "Beneficiaries, Inclusion, Gender, Youth, Communities & Human Development"),
+    ("12", "12. Environmental & ESG Appraisal", "IFC PS1–PS8, Carbon Footprint, Water, Biodiversity, Waste & Ethics"),
+    ("13", "13. Risk Analysis", "9 Risk Dimensions: Technical, Financial, Operational, Legal, ESG, Political, FX, Credit & Market"),
+    ("14", "14. Sensitivity Analysis", "Revenue ±10%/±20%, Costs ±10%/±20%, Discount Rate, Inflation & FX Shocks"),
+    ("15", "15. Scenario Analysis (IFC)", "Base, Optimistic, Conservative & Severe Stress Scenarios"),
+    ("16", "16. Monte Carlo Simulation", "Probability of NPV > 0, NPV < 0 & IRR Tail Distribution"),
+    ("17", "17. Investment Fund Appraisal", "Investment Readiness Score, Exit Strategy, DCF/EV Valuation & MOIC"),
+    ("18", "18. Banking & Debt Appraisal", "DSCR, LLCR, ICR, Debt Capacity & Collateral Coverage"),
+    ("19", "19. Donor & Cooperation Appraisal", "Development Impact, Sustainability, Scalability, Replicability & Social Transformation"),
+    ("20", "20. Universal VUIFF Index (0–100)", "Weighted 8-Pillar Scoring & Institutional Rating"),
+    ("21", "21. Final Recommendation", "Go/No-Go Decision, Conditions Precedent & Execution Next Steps"),
+    ("22", "22. Annexes & Certification", "Debt Schedule, IFC PS1–PS8, Bivariate Stress, Cost Inventory, Audits, SHA-256 & Sources"),
+)
+
 _COUNTRY_PROFILES: dict[str, dict[str, str]] = {
     "AO": {
         "name": "Angola",
+        "name_en": "Angola",
         "strategy": "PDN 2023–2027 · PRODESI · Plano de Desenvolvimento Económico",
-        "regulator": "AIPEX, AGT, BNA, INACOM/ANE/MINAGRIF/MIREMPET (conforme sector)",
+        "strategy_en": "NDP 2023–2027 · PRODESI · Economic Diversification Plan",
+        "regulator": "AIPEX, AGT, BNA, INACOM/ANE/MINAGRIF/MIREMPET",
+        "central_bank": "Banco Nacional de Angola (BNA — Aviso N.º 10/2020)",
+        "accounting_pt": "PGC Angolano (Decreto N.º 82/01) & Código Imposto Industrial",
+        "accounting_en": "Angolan PGC (Decree 82/01) & Corporate Income Tax Code",
+        "labor_pt": "INSS & Lei Geral do Trabalho (Lei N.º 12/23 · 8% + 3%)",
+        "labor_en": "INSS Social Security & General Labor Law (8% + 3%)",
+        "investment_agency": "AIPEX & PRODESI (Lei N.º 10/18)",
+        "stats_agency": "INE Angola",
         "ppp_law": "Lei das Parcerias Público-Privadas (Lei n.º 11/19) & Lei da Contratação Pública (Lei n.º 41/20)",
-        "gdp": "2.6%–3.5% (crescimento não-petrolífero > 4.2%)",
-        "inflation": "~18%–24% (desinflação gradual BNA)",
-        "fx_env": "AOA / BNA Mercado Cambial Interbancário & Regimes PRODESI",
+        "ppp_law_en": "Public-Private Partnership Law (Law 11/19) & Public Procurement Law (Law 41/20)",
+        "gdp": "2.6%–3.5% (non-oil growth > 4.2%)",
+        "inflation": "~18%–24% (gradual disinflation)",
+        "fx_env": "AOA / BNA Interbank FX Market & PRODESI Regimes",
     },
     "MZ": {
         "name": "Moçambique",
+        "name_en": "Mozambique",
         "strategy": "ENDE 2025–2044 · Programa Quinquenal do Governo · Corredores SADC",
+        "strategy_en": "ENDE 2025–2044 · Five-Year Government Plan · SADC Corridors",
         "regulator": "APIEX, Autoridade Tributária (AT), Banco de Moçambique, MITADER",
+        "central_bank": "Banco de Moçambique (BM)",
+        "accounting_pt": "PGC-NIRF Moçambique (Decreto N.º 70/2009) & Código IRPC",
+        "accounting_en": "PGC-NIRF Mozambique (IFRS-aligned) & Corporate Tax Code (IRPC)",
+        "labor_pt": "INSS Moçambique & Lei do Trabalho (Lei N.º 13/2023 · 4% + 3%)",
+        "labor_en": "INSS Mozambique & Labor Law (Law 13/2023)",
+        "investment_agency": "APIEX Moçambique & ZEE Nacala / Beluluane",
+        "stats_agency": "INE Moçambique",
         "ppp_law": "Lei n.º 15/2011 (PPPs, Projectos de Grande Dimensão e Concessões Empresariais)",
-        "gdp": "4.5%–5.5% (impulsionado por energia, logística e agronegócio)",
-        "inflation": "~5.0%–7.5% (estabilidade relativa MZN)",
-        "fx_env": "MZN / Banco de Moçambique & Zona Franca / ZEE Nacala-Beluluane",
+        "ppp_law_en": "PPP, Mega-Projects & Business Concessions Law (Law 15/2011)",
+        "gdp": "4.5%–5.5% (energy, logistics corridors & agribusiness)",
+        "inflation": "~5.0%–7.5% (relative MZN stability)",
+        "fx_env": "MZN / Banco de Moçambique & Nacala-Beluluane SEZ",
     },
     "ZA": {
         "name": "África do Sul",
+        "name_en": "South Africa",
         "strategy": "NDP Vision 2030 · Operation Vulindlela · Just Energy Transition (JET-IP)",
+        "strategy_en": "NDP Vision 2030 · Operation Vulindlela · Just Energy Transition (JET-IP)",
         "regulator": "InvestSA (dtic), SARS, SARB, NERSA / DFFE / CIPC",
+        "central_bank": "South African Reserve Bank (SARB)",
+        "accounting_pt": "IFRS Pleno (Companies Act 71 of 2008) & Imposto Corporativo SARS",
+        "accounting_en": "Full IFRS (Companies Act 71 of 2008) & SARS Corporate Tax",
+        "labor_pt": "BCEA / UIF / Skills Levy (SDL) & Conformidade B-BBEE",
+        "labor_en": "BCEA / UIF / Skills Development Levy & B-BBEE Compliance",
+        "investment_agency": "InvestSA (dtic) & Industrial Development Corporation (IDC)",
+        "stats_agency": "Stats SA",
         "ppp_law": "Treasury Regulation 16 (PFMA) & Municipal PPP Regulations",
-        "gdp": "1.6%–2.4% (recuperação logística, energia limpa e serviços)",
-        "inflation": "~4.5%–5.5% (banda alvo SARB 3%–6%)",
-        "fx_env": "ZAR / Mercado líquido de capitais JSE & instrumentos Green Finance",
+        "ppp_law_en": "Treasury Regulation 16 (PFMA) & Municipal PPP Regulations",
+        "gdp": "1.6%–2.4% (logistics, clean energy & GBS recovery)",
+        "inflation": "~4.5%–5.5% (SARB target band 3%–6%)",
+        "fx_env": "ZAR / Liquid JSE Capital Markets & Green Finance Instruments",
     },
     "NA": {
         "name": "Namíbia",
+        "name_en": "Namibia",
         "strategy": "Vision 2030 · Harambee Prosperity Plan · Green Hydrogen Strategy",
+        "strategy_en": "Vision 2030 · Harambee Prosperity Plan · Green Hydrogen Strategy",
         "regulator": "NIPDB, NamRA, Bank of Namibia (BoN), ECB / MME / MEFT",
+        "central_bank": "Bank of Namibia (BoN)",
+        "accounting_pt": "IFRS / Namibian GAAP & Regime Fiscal NamRA",
+        "accounting_en": "IFRS / Namibian GAAP & NamRA Tax Regime",
+        "labor_pt": "Namibia Labour Act (2007) & Social Security Commission (SSC)",
+        "labor_en": "Namibia Labour Act (2007) & Social Security Commission (SSC)",
+        "investment_agency": "NIPDB (Namibia Investment Promotion and Development Board)",
+        "stats_agency": "Namibia Statistics Agency (NSA)",
         "ppp_law": "Public Private Partnership Act No. 4 of 2017",
-        "gdp": "3.4%–4.2% (minerais críticos, hidrogénio verde e Walvis Bay)",
-        "inflation": "~4.5%–5.5% (CMA peg ZAR 1:1)",
-        "fx_env": "NAD (Common Monetary Area 1:1 ZAR) & incentivos exportação EPZ/SEZ",
+        "ppp_law_en": "Public Private Partnership Act No. 4 of 2017",
+        "gdp": "3.4%–4.2% (critical minerals, green hydrogen & Walvis Bay)",
+        "inflation": "~4.5%–5.5% (CMA 1:1 peg with ZAR)",
+        "fx_env": "NAD (Common Monetary Area 1:1 ZAR) & EPZ/SEZ Export Incentives",
     },
 }
+
+
+_COUNTRY_ALIASES: dict[str, str] = {
+    "AO": "AO",
+    "ANGOLA": "AO",
+    "MZ": "MZ",
+    "MOCAMBIQUE": "MZ",
+    "MOÇAMBIQUE": "MZ",
+    "MOZAMBIQUE": "MZ",
+    "ZA": "ZA",
+    "AFRICA DO SUL": "ZA",
+    "ÁFRICA DO SUL": "ZA",
+    "SOUTH AFRICA": "ZA",
+    "NA": "NA",
+    "NAMIBIA": "NA",
+    "NAMÍBIA": "NA",
+}
+
+
+def get_country_institutional_profile(country_code: str | None) -> dict[str, str]:
+    raw = (country_code or "AO").strip().upper()
+    code = _COUNTRY_ALIASES.get(raw, raw)
+    if code in _COUNTRY_PROFILES:
+        return _COUNTRY_PROFILES[code]
+    from app.domain.catalog.sadc_sector_intelligence import (
+        PAN_AFRICAN_AGENCIES,
+        SADC_COUNTRY_SECTOR_CATALOG,
+    )
+
+    if code in SADC_COUNTRY_SECTOR_CATALOG:
+        info = SADC_COUNTRY_SECTOR_CATALOG[code]
+        cname = info.get("country_name_pt") or code
+        agency = info.get("agency_name") or "National Investment Agency"
+        curr = info.get("default_currency") or "USD"
+    else:
+        agency, _, curr = PAN_AFRICAN_AGENCIES.get(
+            code, ("National Investment Agency (AfCFTA)", "https://au-afcfta.org/", "USD")
+        )
+        cname = code
+    return {
+        "name": cname,
+        "name_en": cname,
+        "strategy": f"Estratégia Nacional de Industrialização & SADC Vision 2050 ({cname})",
+        "strategy_en": f"National Industrialization Strategy & SADC Vision 2050 ({cname})",
+        "regulator": f"{agency}, Banco Central, Autoridade Tributária & Regulador Ambiental",
+        "central_bank": f"Banco Central de {cname} / SADC Prudential Standards",
+        "accounting_pt": f"Normas Internacionais IFRS / Contabilidade Nacional ({cname})",
+        "accounting_en": f"International Financial Reporting Standards (IFRS — {cname})",
+        "labor_pt": f"Segurança Social & Código do Trabalho ({cname})",
+        "labor_en": f"National Social Security & Labor Code ({cname})",
+        "investment_agency": f"{agency} & Protocolo SADC FIP",
+        "stats_agency": f"Instituto Nacional de Estatística ({cname}) & SADC Statistics",
+        "ppp_law": f"Quadro Legal de PPPs e Concessões Públicas ({cname} / SADC)",
+        "ppp_law_en": f"Public-Private Partnership & Concession Legal Framework ({cname} / SADC)",
+        "gdp": "3.5%–5.0% (SADC regional integration & real sector diversification)",
+        "inflation": "5.0%–10.0% (central bank monetary policy band)",
+        "fx_env": f"{curr} / SADC Banking & AfCFTA Trade Framework",
+    }
 
 _SECTOR_SDGS: dict[str, list[str]] = {
     "agriculture": ["ODS 2 (Fome Zero)", "ODS 8 (Emprego Digno)", "ODS 12 (Produção Sustentável)", "ODS 13 (Acção Climática)"],
@@ -122,16 +260,17 @@ def _clamp(val: float, lo: float = 0.0, hi: float = 100.0) -> float:
     return max(lo, min(hi, float(val)))
 
 
-def _vuiff_rating_and_decision(score: float) -> tuple[str, str]:
+def _vuiff_rating_and_decision(score: float, *, language: str = "pt") -> tuple[str, str]:
+    is_en = (language or "pt").strip().lower() == "en"
     if score >= 90.0:
-        return "Excelente", "Aprovar"
+        return ("Excellent", "Approve") if is_en else ("Excelente", "Aprovar")
     if score >= 80.0:
-        return "Muito Bom", "Aprovar"
+        return ("Very Good", "Approve") if is_en else ("Muito Bom", "Aprovar")
     if score >= 70.0:
-        return "Viável", "Aprovar com Condições"
+        return ("Viable", "Approve with Conditions") if is_en else ("Viável", "Aprovar com Condições")
     if score >= 60.0:
-        return "Condicional", "Reestruturar"
-    return "Não Recomendado", "Rejeitar"
+        return ("Conditional", "Restructure") if is_en else ("Condicional", "Reestruturar")
+    return ("Not Recommended", "Reject") if is_en else ("Não Recomendado", "Rejeitar")
 
 
 def compute_institutional_banking_and_investment_metrics(
@@ -225,11 +364,13 @@ def _build_sensitivity_7_vars(
     tax: list[float],
     discount_rate_pct: float,
     initial_investment: float,
+    language: str = "pt",
 ) -> list[dict[str, Any]]:
     """Simula os 7+ choques solicitados no Cap. 14 VUIFF directamente sobre a série FCFF."""
     if len(free_cash_flow) < 2:
         return []
 
+    is_en = (language or "pt").strip().lower() == "en"
     wacc = max(0.01, discount_rate_pct / 100.0)
     tax_eff = 0.25
 
@@ -261,17 +402,17 @@ def _build_sensitivity_7_vars(
         return out
 
     cases: list[tuple[str, str, list[float], float]] = [
-        ("Receita +10%", "+10% Preço / Volume", _shock_rev(0.10), wacc),
-        ("Receita -10%", "-10% Preço / Volume", _shock_rev(-0.10), wacc),
-        ("Receita +20%", "+20% Expansão Procura", _shock_rev(0.20), wacc),
-        ("Receita -20%", "-20% Quebra Procura", _shock_rev(-0.20), wacc),
-        ("Custos +10%", "+10% OPEX / Insumos", _shock_cost(0.10), wacc),
-        ("Custos -10%", "-10% Eficiência OPEX", _shock_cost(-0.10), wacc),
-        ("Custos +20%", "+20% Inflação Custos", _shock_cost(0.20), wacc),
-        ("Custos -20%", "-20% Otimização OPEX", _shock_cost(-0.20), wacc),
-        ("Taxa de Desconto (+3 pp)", f"WACC {discount_rate_pct + 3.0:.1f}%", list(free_cash_flow), wacc + 0.03),
-        ("Inflação (+4 pp nos Custos)", "Pressão de custos sem repasse total", _shock_cost(0.08), wacc + 0.015),
-        ("Câmbio (+15% Desvalorização)", "Impacto em insumos importados (+12% OPEX / +5% CAPEX)", [-initial_investment * 1.05] + _shock_cost(0.12)[1:], wacc + 0.01),
+        ("Revenue +10%" if is_en else "Receita +10%", "+10% Price / Volume" if is_en else "+10% Preço / Volume", _shock_rev(0.10), wacc),
+        ("Revenue -10%" if is_en else "Receita -10%", "-10% Price / Volume" if is_en else "-10% Preço / Volume", _shock_rev(-0.10), wacc),
+        ("Revenue +20%" if is_en else "Receita +20%", "+20% Demand Expansion" if is_en else "+20% Expansão Procura", _shock_rev(0.20), wacc),
+        ("Revenue -20%" if is_en else "Receita -20%", "-20% Demand Drop" if is_en else "-20% Quebra Procura", _shock_rev(-0.20), wacc),
+        ("Costs +10%" if is_en else "Custos +10%", "+10% OPEX / Inputs" if is_en else "+10% OPEX / Insumos", _shock_cost(0.10), wacc),
+        ("Costs -10%" if is_en else "Custos -10%", "-10% OPEX Efficiency" if is_en else "-10% Eficiência OPEX", _shock_cost(-0.10), wacc),
+        ("Costs +20%" if is_en else "Custos +20%", "+20% Cost Inflation" if is_en else "+20% Inflação Custos", _shock_cost(0.20), wacc),
+        ("Costs -20%" if is_en else "Custos -20%", "-20% OPEX Optimization" if is_en else "-20% Otimização OPEX", _shock_cost(-0.20), wacc),
+        ("Discount Rate (+3 pp)" if is_en else "Taxa de Desconto (+3 pp)", f"WACC {discount_rate_pct + 3.0:.1f}%", list(free_cash_flow), wacc + 0.03),
+        ("Inflation (+4 pp on Costs)" if is_en else "Inflação (+4 pp nos Custos)", "Cost pressure without full pass-through" if is_en else "Pressão de custos sem repasse total", _shock_cost(0.08), wacc + 0.015),
+        ("FX (+15% Depreciation)" if is_en else "Câmbio (+15% Desvalorização)", "Imported input shock (+12% OPEX / +5% CAPEX)" if is_en else "Impacto em insumos importados (+12% OPEX / +5% CAPEX)", [-initial_investment * 1.05] + _shock_cost(0.12)[1:], wacc + 0.01),
     ]
     rows: list[dict[str, Any]] = []
     for label, detail, cf_mod, r_dec in cases:
@@ -289,18 +430,20 @@ def _build_scenarios_4(
     cfads: list[float],
     discount_rate_pct: float,
     initial_investment: float,
+    language: str = "pt",
 ) -> list[dict[str, Any]]:
     """Calcula os 4 cenários IFC: Base, Optimista, Conservador e Stress."""
     if len(free_cash_flow) < 2:
         return []
+    is_en = (language or "pt").strip().lower() == "en"
     wacc = max(0.01, discount_rate_pct / 100.0)
     tax_eff = 0.25
 
     defs = [
-        ("Cenário Base", 0.0, 0.0, 0.0, "Premissas aprovadas do modelo"),
-        ("Cenário Optimista", 0.15, -0.05, 0.0, "Receita +15%, OPEX -5%"),
-        ("Cenário Conservador", -0.12, 0.08, 0.01, "Receita -12%, OPEX +8%, WACC +1pp"),
-        ("Cenário Stress (Severo)", -0.25, 0.15, 0.025, "Receita -25%, OPEX +15%, WACC +2.5pp"),
+        ("Base Scenario" if is_en else "Cenário Base", 0.0, 0.0, 0.0, "Approved model baseline assumptions" if is_en else "Premissas aprovadas do modelo"),
+        ("Optimistic Scenario" if is_en else "Cenário Optimista", 0.15, -0.05, 0.0, "Revenue +15%, OPEX -5%" if is_en else "Receita +15%, OPEX -5%"),
+        ("Conservative Scenario" if is_en else "Cenário Conservador", -0.12, 0.08, 0.01, "Revenue -12%, OPEX +8%, WACC +1pp" if is_en else "Receita -12%, OPEX +8%, WACC +1pp"),
+        ("Severe Stress Scenario" if is_en else "Cenário Stress (Severo)", -0.25, 0.15, 0.025, "Revenue -25%, OPEX +15%, WACC +2.5pp" if is_en else "Receita -25%, OPEX +15%, WACC +2.5pp"),
     ]
     out: list[dict[str, Any]] = []
     for name, rev_s, opex_s, w_s, note in defs:
@@ -320,6 +463,10 @@ def _build_scenarios_4(
         irr_v = fm.irr(cf_s)
         pb_v = fm.payback_period(cf_s)
         dscr_min = round(min(dscr_list), 2) if dscr_list else None
+        if is_en:
+            verdict = "Viable" if npv_v > 0 and (dscr_min is None or dscr_min >= 1.15) else ("Tight Margin" if npv_v > 0 else "Vulnerable")
+        else:
+            verdict = "Viável" if npv_v > 0 and (dscr_min is None or dscr_min >= 1.15) else ("Margem Apertada" if npv_v > 0 else "Vulnerável")
         out.append(
             {
                 "name": name,
@@ -328,7 +475,7 @@ def _build_scenarios_4(
                 "irr": round(irr_v, 2) if irr_v is not None else None,
                 "payback": round(pb_v, 1) if pb_v is not None else None,
                 "dscr_min": dscr_min,
-                "verdict": "Viável" if npv_v > 0 and (dscr_min is None or dscr_min >= 1.15) else ("Margem Apertada" if npv_v > 0 else "Vulnerável"),
+                "verdict": verdict,
             }
         )
     return out
@@ -346,29 +493,33 @@ def compute_vuiff_assessment(
     equity_valuation: dict | None = None,
     monte_carlo: dict | None = None,
     ine_import_context: dict | None = None,
+    language: str = "pt",
 ) -> dict[str, Any]:
     """Constrói o pacote analítico completo VUIFF v1.0 (22 capítulos + Índice Universal 0–100)."""
+    is_en = (language or "pt").strip().lower() == "en"
     s = indicators_summary or {}
     cf = cash_flows or {}
     assump = assumptions or {}
     country = str(getattr(project, "country", "AO") or "AO").upper()
     sector = str(getattr(project, "sector", "other") or "other").lower()
     promoter_type = str(getattr(project, "promoter_type", "private_corporate") or "private_corporate")
-    c_prof = _COUNTRY_PROFILES.get(country, _COUNTRY_PROFILES["AO"])
+    c_prof = get_country_institutional_profile(country)
 
     diag = bankable_diagnostics or {}
     eco = economic_impact or compute_economic_impact_metrics(
         sector=sector,
-        product_name=getattr(project, "company_activity", None) or getattr(project, "name", "Projeto"),
+        product_name=getattr(project, "company_activity", None) or getattr(project, "name", "Project" if is_en else "Projeto"),
         cash_flows=cf,
         indicators_summary=s,
         cost_items=cost_items,
         bankable_diagnostics=diag,
+        language=language,
     )
     eq = equity_valuation or compute_equity_valuation_metrics(
         cash_flows=cf,
         indicators_summary=s,
         assumptions=assump,
+        language=language,
     )
 
     fcff = [_f(x) for x in (cf.get("free_cash_flow") or [])]
@@ -488,35 +639,55 @@ def compute_vuiff_assessment(
         pillar_rows.append(
             {
                 "key": key,
-                "label": label,
+                "label": PILLAR_LABELS_EN.get(key, label) if is_en else label,
                 "weight_pct": int(round(weight * 100)),
                 "score": sc,
                 "weighted_points": contrib,
             }
         )
     overall_score = round(_clamp(overall_score), 1)
-    rating, decision = _vuiff_rating_and_decision(overall_score)
+    rating, decision = _vuiff_rating_and_decision(overall_score, language=language)
 
-    conditions = [
-        "Auditoria de pré-desembolso aos licenciamentos sectoriais, ambientais (AIA/ESMS) e títulos fundiários.",
-        f"Manutenção de covenant DSCR >= 1.25x (actual mín.: {float(dscr_min):.2f}x) e conta reserva de serviço da dívida (DSRA 6 meses)."
-        if dscr_min is not None
-        else "Manutenção de cobertura de liquidez operacional mínima equivalente a 3 meses de OPEX.",
-        "Contratos vinculativos de fornecimento (off-take / PPA) cobrindo >= 60% da capacidade projectada do Ano 1–3.",
-    ]
-    if decision == "Reestruturar":
-        conditions.insert(0, "Reforçar capital próprio / subvenção VGF ou alongar maturidade da dívida para elevar VUIFF >= 70.")
-    elif decision == "Rejeitar":
+    if is_en:
         conditions = [
-            "O projecto não atinge limiar mínimo bancável (VUIFF < 60). Rever modelo de receitas, CAPEX e estrutura de financiamento."
+            "Pre-disbursement audit of sector licenses, environmental permits (EIA/ESMS) and land titles.",
+            f"Maintain covenant DSCR >= 1.25x (actual min: {float(dscr_min):.2f}x) and 6-month Debt Service Reserve Account (DSRA)."
+            if dscr_min is not None
+            else "Maintain minimum operating liquidity buffer equivalent to 3 months of OPEX.",
+            "Binding off-take / PPA supply agreements covering >= 60% of projected Year 1–3 capacity.",
         ]
-
-    next_steps = [
-        "Submissão do Dossiê Executivo VUIFF v1.0 ao Comité de Crédito / Investidores.",
-        "Formalização do Term Sheet de Dívida / Blended Finance e Termos de Contratação EPC.",
-        "Constituição da conta escrow / DSRA e activação do Plano de Gestão Ambiental e Social (ESMS).",
-        "Arranque do cronograma WBS (Marcos M1–M12) com monitorização trimestral de KPIs na plataforma.",
-    ]
+        if decision == "Restructure":
+            conditions.insert(0, "Increase equity / VGF grant or extend debt tenor to raise VUIFF score >= 70.")
+        elif decision == "Reject":
+            conditions = [
+                "Project fails to meet minimum bankability threshold (VUIFF < 60). Revise revenue model, CAPEX and capital structure."
+            ]
+        next_steps = [
+            "Submit VUIFF v1.0 Executive Dossier to Credit Committee / Investment Board.",
+            "Execute Debt / Blended Finance Term Sheet and EPC Turnkey Contract.",
+            "Fund Escrow / DSRA reserve and activate Environmental & Social Management System (ESMS).",
+            "Launch WBS implementation schedule (Milestones M1–M12) with quarterly platform KPI tracking.",
+        ]
+    else:
+        conditions = [
+            "Auditoria de pré-desembolso aos licenciamentos sectoriais, ambientais (AIA/ESMS) e títulos fundiários.",
+            f"Manutenção de covenant DSCR >= 1.25x (actual mín.: {float(dscr_min):.2f}x) e conta reserva de serviço da dívida (DSRA 6 meses)."
+            if dscr_min is not None
+            else "Manutenção de cobertura de liquidez operacional mínima equivalente a 3 meses de OPEX.",
+            "Contratos vinculativos de fornecimento (off-take / PPA) cobrindo >= 60% da capacidade projectada do Ano 1–3.",
+        ]
+        if decision == "Reestruturar":
+            conditions.insert(0, "Reforçar capital próprio / subvenção VGF ou alongar maturidade da dívida para elevar VUIFF >= 70.")
+        elif decision == "Rejeitar":
+            conditions = [
+                "O projecto não atinge limiar mínimo bancável (VUIFF < 60). Rever modelo de receitas, CAPEX e estrutura de financiamento."
+            ]
+        next_steps = [
+            "Submissão do Dossiê Executivo VUIFF v1.0 ao Comité de Crédito / Investidores.",
+            "Formalização do Term Sheet de Dívida / Blended Finance e Termos de Contratação EPC.",
+            "Constituição da conta escrow / DSRA e activação do Plano de Gestão Ambiental e Social (ESMS).",
+            "Arranque do cronograma WBS (Marcos M1–M12) com monitorização trimestral de KPIs na plataforma.",
+        ]
 
     sensitivity_rows = _build_sensitivity_7_vars(
         free_cash_flow=fcff,
@@ -525,6 +696,7 @@ def compute_vuiff_assessment(
         tax=tax,
         discount_rate_pct=disc_rate,
         initial_investment=i0,
+        language=language,
     )
     scenarios_4 = _build_scenarios_4(
         free_cash_flow=fcff,
@@ -534,82 +706,144 @@ def compute_vuiff_assessment(
         cfads=cfads,
         discount_rate_pct=disc_rate,
         initial_investment=i0,
+        language=language,
     )
 
     sdgs = _SECTOR_SDGS.get(sector, ["ODS 8 (Crescimento Económico)", "ODS 9 (Infraestrutura & Indústria)", "ODS 12 (Sustentabilidade)"])
+    if is_en:
+        sdgs = [s_it.replace("ODS ", "SDG ").replace("(Fome Zero)", "(Zero Hunger)").replace("(Emprego Digno)", "(Decent Work)").replace("(Produção Sustentável)", "(Responsible Production)").replace("(Acção Climática)", "(Climate Action)").replace("(Segurança Alimentar)", "(Food Security)").replace("(Industrialização)", "(Industry & Innovation)").replace("(Energia Limpa)", "(Clean Energy)").replace("(Infraestrutura)", "(Infrastructure)").replace("(Descarbonização)", "(Climate Action)").replace("(Crescimento)", "(Economic Growth)").replace("(Crescimento Económico)", "(Economic Growth)").replace("(Sustentabilidade)", "(Sustainability)") for s_it in sdgs]
 
-    pestel = [
-        ("Político (P)", f"Estabilidade institucional e prioridade governamental sob {c_prof['strategy']}. Risco mitigado por enquadramento sectorial oficial."),
-        ("Económico (E)", f"PIB: {c_prof['gdp']} · Inflação: {c_prof['inflation']} · Ambiente cambial: {c_prof['fx_env']}."),
-        ("Social (S)", f"Geração de {total_jobs} empregos totais, inclusão ({women_pct:.0f}% mulheres, {youth_pct:.0f}% jovens) e capacitação local."),
-        ("Tecnológico (T)", "Adopção de equipamentos modernos com eficiência energética, rastreabilidade digital e manutenção preventiva."),
-        ("Ambiental (A)", f"Conformidade IFC PS1–PS8, pegada estimada de {_f(esg_d.get('co2_tons_year'), 180):,.0f} tCO2/ano e gestão hídrica/resíduos."),
-        ("Legal (L)", f"Regulação sob {c_prof['regulator']}; enquadramento contratual e fiscal auditado."),
-    ]
+    strat_lbl = c_prof["strategy_en"] if is_en else c_prof["strategy"]
+    ppp_lbl = c_prof["ppp_law_en"] if is_en else c_prof["ppp_law"]
+    c_name = c_prof["name_en"] if is_en else c_prof["name"]
 
-    institutional_gov = [
-        ("Estrutura Organizacional", f"Assembleia Geral, Conselho de Administração ({int(_f(gov_d.get('directors_count'), 3))} membros) e Direcção Executiva por área técnica/financeira."),
-        ("Governance Framework", "Separação clara entre propriedade, gestão executiva e fiscalização em linha com princípios OCDE / King IV / IFC."),
-        ("Compliance & Regulação", f"Cumprimento integral de KYC/AML, segurança social (INSS), normas fiscais e obrigações de reporte perante {c_prof['regulator']}."),
-        ("Auditoria", "Auditoria financeira anual independente + Auditoria técnica/ESMS anual para financiadores e cooperantes."),
-        ("Controlo Interno", "20 controlos automáticos Single Source of Truth (reconciliação CAPEX-DRE-Balanço-Fluxos) e segregação de funções."),
-        ("Política Anti-Corrupção", "Tolerância zero (ISO 37001 / Convenção UA), canal de denúncia confidencial e registo de partes relacionadas."),
-    ]
+    if is_en:
+        pestel = [
+            ("Political (P)", f"Institutional stability and government priority under {strat_lbl}. Regulatory risk mitigated by official sector framework."),
+            ("Economic (E)", f"GDP: {c_prof['gdp']} · Inflation: {c_prof['inflation']} · FX regime: {c_prof['fx_env']}."),
+            ("Social (S)", f"Creation of {total_jobs} total jobs, inclusion ({women_pct:.0f}% women, {youth_pct:.0f}% youth) and local skills transfer."),
+            ("Technological (T)", "Deployment of modern energy-efficient equipment, digital traceability and preventive maintenance."),
+            ("Environmental (E)", f"IFC PS1–PS8 compliance, estimated footprint of {_f(esg_d.get('co2_tons_year'), 180):,.0f} tCO2/year and water/waste stewardship."),
+            ("Legal (L)", f"Supervised under {c_prof['regulator']}; contracts and fiscal regime verified."),
+        ]
+        institutional_gov = [
+            ("Organizational Structure", f"General Assembly, Board of Directors ({int(_f(gov_d.get('directors_count'), 3))} directors) and Executive Management across technical & finance functions."),
+            ("Governance Framework", "Clear separation between ownership, executive management and internal audit aligned with OECD / King IV / IFC principles."),
+            ("Compliance & Regulation", f"Full KYC/AML, social security ({c_prof['labor_en']}), tax filings and regulatory reporting to {c_prof['regulator']}."),
+            ("Audit", "Annual independent statutory financial audit + annual technical/ESMS audit for lenders and DFIs."),
+            ("Internal Control", "20 automated Single Source of Truth (SSoT) controls reconciling CAPEX, P/L, Balance Sheet and Cash Flows with segregation of duties."),
+            ("Anti-Corruption Policy", "Zero tolerance (ISO 37001 / African Union Convention), confidential whistleblower channel and related-party register."),
+        ]
+        legal_reg = [
+            ("Licenses & Permits", "Commercial/industrial sector license, operating permits and valid tax clearance certificates."),
+            ("Environmental Approvals", "Environmental License / EIA clearance and land/water usage authorizations."),
+            ("Regulators", c_prof["regulator"]),
+            ("Core Contracts", "EPC Turnkey Contract, B2B Off-take / PPA, O & M SLA and Shareholders' Agreement."),
+            ("PPPs & Concessions", ppp_lbl if ("ppp" in promoter_type or "public" in promoter_type) else "Applicable if structured as public concession; full private-law regime."),
+            ("Taxation & Incentives", f"Corporate income tax ({tax_pct:.1f}%), VAT/indirect taxes and Investment Agency incentives ({c_prof['investment_agency']})."),
+        ]
+        financing_instruments = [
+            ("Sponsor Equity", f"{round((equity_amt / i0) * 100, 1) if i0 > 0 else 100.0:.1f}% ({equity_amt:,.2f})", "Capital contributed by sponsors and private co-investors / PE funds."),
+            ("Senior Bank Debt", f"{round((debt_amt / i0) * 100, 1) if i0 > 0 else 0.0:.1f}% ({debt_amt:,.2f})", f"Tenor {term_y}Y at {kd_pct:.2f}%/yr · Min DSCR {float(dscr_min):.2f}x" if dscr_min is not None else f"Zero bank debt contracted (Est. Debt Capacity: {adv_metrics['debt_capacity']:,.2f})."),
+            ("Public Grants / VGF", f"{vgf_amt:,.2f}" if vgf_amt > 0 else "Eligible / Not Applied", "Viability Gap Funding or public capital grant supporting economic viability."),
+            ("Blended Finance (DFIs)", "Concessional Layer (First-Loss / Guarantees)", "Risk-mitigation tranche mobilizing commercial capital (AfDB, IFC, DBSA, BDA, FADA)."),
+            ("Green Finance", f"{_f(esg_d.get('renewable_energy_pct'), 25):.0f}% clean component", "Eligible for Green Bonds / climate credit lines tied to tCO2 abatement & water efficiency."),
+            ("Impact Investing", f"{total_jobs} jobs · BCR {bcr:.2f}x", "Verifiable gender, youth employment and community outcomes (IRIS+ / GIIN)."),
+        ]
+        risk_9 = [
+            ("1. Technical Risk", "Medium", "High", "Detailed front-end engineering, EPC performance bonds and independent commissioning.", "Controlled"),
+            ("2. Financial Risk", "Medium", "High", f"6-month DSRA liquidity buffer, covenant monitoring and NPV cushion ({vpl:,.0f}).", "Monitored"),
+            ("3. Operational Risk", "Low", "Medium", "Continuous technical training, sector KPI tracking and preventive O & M schedule.", "Controlled"),
+            ("4. Legal Risk", "Low", "Medium", "Land title due diligence, pre-disbursement licensing and international arbitration clauses.", "Low"),
+            ("5. Environmental Risk", "Low", "Medium", "IFC PS1–PS8 ESMS management system, water efficiency and emissions control.", "Compliant"),
+            ("6. Political / Regulatory", "Low", "High", f"Alignment with {strat_lbl}, bilateral investment treaties and MIGA cover.", "Mitigated"),
+            ("7. FX Currency Risk", "Medium", "High", f"Import substitution ({_f(eco.get('import_subst_ratio_pct'), 0):.0f}%) and partial hard-currency revenue indexing.", "Mitigated"),
+            ("8. Credit Risk", "Low", "Medium", f"Min DSCR {float(dscr_min):.2f}x and LLCR {adv_metrics['llcr']}x ensure robust debt service coverage." if dscr_min else "Low leverage with strong balance-sheet asset coverage.", "Bankable"),
+            ("9. Market Risk", "Medium", "High", "Pre-signed off-take contracts, commercial diversification and competitive unit pricing.", "Controlled"),
+        ]
+        social_impact = [
+            ("Direct & Indirect Beneficiaries", f"{total_jobs} direct/indirect workers and ~{total_jobs * 5} household dependents.", "Direct household income creation and poverty reduction."),
+            ("Economic Inclusion", f"Local SME supply-chain integration ({_f(eco.get('local_capex_pct'), 55):.0f}% local content).", "Strengthening domestic industrial & supplier ecosystem."),
+            ("Gender Equality", f"{women_pct:.0f}% female participation target across workforce and management.", "Aligned with SADC & AfDB Gender Policy."),
+            ("Youth Employment", f"{youth_pct:.0f}% youth workforce with structured apprenticeships & skills transfer.", "Addressing structural youth unemployment."),
+            ("Local Communities", "Community engagement, road/industrial safety and CSR initiatives (IFC PS4/PS7).", "Strengthened social license to operate."),
+            ("Human Capital Development", "Annual technical training, HSE protocols and vocational certification.", "Permanent uplift in workforce productivity."),
+        ]
+        donor_cooperation = [
+            ("Measurable Impact", f"Cumulative VAB {eco.get('vab_total', 0.0):,.0f}, Economic BCR {bcr:.2f}x & {total_jobs} jobs.", "Socioeconomic return above AfDB / World Bank hurdle rates."),
+            ("Post-Support Sustainability", f"{ebitda_margin:.1f}% EBITDA margin ensures full self-sustainability without subsidies.", "Financially self-sustaining post commissioning."),
+            ("Scalability", "Modular capacity expansion architecture for Phases II/III.", "Phased scaling funded by operating cash generation."),
+            ("SADC Replicability", f"Structured blueprint replicable across 16 SADC member states ({c_name} anchor).", "Transferable across regional investment agencies & DFIs."),
+            ("Social Transformation", f"Direct contribution to {', '.join(sdgs[:3])} and AU Agenda 2063.", "Structural value-chain upgrading."),
+        ]
+    else:
+        pestel = [
+            ("Político (P)", f"Estabilidade institucional e prioridade governamental sob {strat_lbl}. Risco mitigado por enquadramento sectorial oficial."),
+            ("Económico (E)", f"PIB: {c_prof['gdp']} · Inflação: {c_prof['inflation']} · Ambiente cambial: {c_prof['fx_env']}."),
+            ("Social (S)", f"Geração de {total_jobs} empregos totais, inclusão ({women_pct:.0f}% mulheres, {youth_pct:.0f}% jovens) e capacitação local."),
+            ("Tecnológico (T)", "Adopção de equipamentos modernos com eficiência energética, rastreabilidade digital e manutenção preventiva."),
+            ("Ambiental (A)", f"Conformidade IFC PS1–PS8, pegada estimada de {_f(esg_d.get('co2_tons_year'), 180):,.0f} tCO2/ano e gestão hídrica/resíduos."),
+            ("Legal (L)", f"Regulação sob {c_prof['regulator']}; enquadramento contratual e fiscal auditado."),
+        ]
+        institutional_gov = [
+            ("Estrutura Organizacional", f"Assembleia Geral, Conselho de Administração ({int(_f(gov_d.get('directors_count'), 3))} membros) e Direcção Executiva por área técnica/financeira."),
+            ("Governance Framework", "Separação clara entre propriedade, gestão executiva e fiscalização em linha com princípios OCDE / King IV / IFC."),
+            ("Compliance & Regulação", f"Cumprimento integral de KYC/AML, segurança social ({c_prof['labor_pt']}), normas fiscais e obrigações de reporte perante {c_prof['regulator']}."),
+            ("Auditoria", "Auditoria financeira anual independente + Auditoria técnica/ESMS anual para financiadores e cooperantes."),
+            ("Controlo Interno", "20 controlos automáticos Single Source of Truth (reconciliação CAPEX-DRE-Balanço-Fluxos) e segregação de funções."),
+            ("Política Anti-Corrupção", "Tolerância zero (ISO 37001 / Convenção UA), canal de denúncia confidencial e registo de partes relacionadas."),
+        ]
+        legal_reg = [
+            ("Licenças & Alvarás", "Alvará comercial/industrial sectorial, licença de operação técnica e certidão fiscal regularizada."),
+            ("Autorizações Ambientais", "Licença Ambiental / Estudo de Impacto Ambiental (EIA) e autorização de uso de solo/água."),
+            ("Entidades Reguladoras", c_prof["regulator"]),
+            ("Contratos Críticos", "Contratos EPC / Chave-na-Mão, Off-take B2B / PPA, SLA de manutenção e Acordo Parassocial."),
+            ("PPPs & Concessões", ppp_lbl if ("ppp" in promoter_type or "public" in promoter_type) else "Aplicável se estruturado em concessão pública; regime privado pleno."),
+            ("Fiscalidade & Incentivos", f"Imposto sobre o rendimento ({tax_pct:.1f}%), IVA/Impostos indirectos e benefícios via {c_prof['investment_agency']}."),
+        ]
+        financing_instruments = [
+            ("Capital Próprio (Equity)", f"{round((equity_amt / i0) * 100, 1) if i0 > 0 else 100.0:.1f}% ({equity_amt:,.2f})", "Aporte de accionistas promotores e co-investidores privados / fundos PE."),
+            ("Dívida Bancária Sénior", f"{round((debt_amt / i0) * 100, 1) if i0 > 0 else 0.0:.1f}% ({debt_amt:,.2f})", f"Prazo {term_y} anos a {kd_pct:.2f}%/ano · DSCR mín. {float(dscr_min):.2f}x" if dscr_min is not None else f"Sem dívida bancária contratada (Capacidade estimada: {adv_metrics['debt_capacity']:,.2f})."),
+            ("Subvenções / VGF Público", f"{vgf_amt:,.2f}" if vgf_amt > 0 else "Elegível / Não aplicado", "Viability Gap Funding ou subvenção a fundo perdido para componente de interesse público."),
+            ("Blended Finance (DFIs)", "Camada concessional (First-Loss / Garantias)", "Redução do risco para mobilizar capital comercial (AfDB, IFC, DBSA, BDA, FADA)."),
+            ("Green Finance", f"{_f(esg_d.get('renewable_energy_pct'), 25):.0f}% componente sustentável", "Elegível para linhas verdes / Green Bonds mediante metas de redução de tCO2 e eficiência hídrica."),
+            ("Impact Investing", f"{total_jobs} empregos · BCR {bcr:.2f}x", "Métricas verificáveis de género, juventude e desenvolvimento comunitário (IRIS+ / GIIN)."),
+        ]
+        risk_9 = [
+            ("1. Risco Técnico", "Média", "Alto", "Engenharia detalhada pré-obra, contratos EPC com garantias de desempenho e comissionamento independente.", "Controlado"),
+            ("2. Risco Financeiro", "Média", "Alto", f"Reserva DSRA (6 meses), controlo de liquidez e margem de VPL ({vpl:,.0f}).", "Monitorizado"),
+            ("3. Risco Operacional", "Baixa", "Médio", "Formação técnica contínua, KPIs de produtividade sectorial e manutenção preventiva.", "Controlado"),
+            ("4. Risco Jurídico", "Baixa", "Médio", "Due diligence fundiária, licenciamento integral pré-desembolso e cláusulas arbitrais.", "Baixo"),
+            ("5. Risco Ambiental", "Baixa", "Médio", "Sistema ESMS alinhado ao IFC PS1–PS8, gestão hídrica e eficiência energética.", "Conforme"),
+            ("6. Risco Político / Regulatório", "Baixa", "Alto", f"Alinhamento com {strat_lbl} e protecção de acordos bilaterais/garantias MIGA.", "Mitigado"),
+            ("7. Risco Cambial (FX)", "Média", "Alto", f"Substituição de importações ({_f(eco.get('import_subst_ratio_pct'), 0):.0f}%) e indexação parcial de receitas a divisas.", "Mitigado"),
+            ("8. Risco de Crédito", "Baixa", "Médio", f"DSCR mín. {float(dscr_min):.2f}x e LLCR {adv_metrics['llcr']}x asseguram cobertura robusta." if dscr_min else "Baixo endividamento e elevada cobertura patrimonial.", "Bancável"),
+            ("9. Risco de Mercado", "Média", "Alto", "Contratos off-take antecipados, diversificação comercial e política de preços competitiva.", "Controlado"),
+        ]
+        social_impact = [
+            ("Beneficiários Directos & Indirectos", f"{total_jobs} trabalhadores directos/indirectos e ~{total_jobs * 5} dependentes familiares.", "Impacto directo no rendimento familiar e redução da pobreza."),
+            ("Inclusão Económica", f"Integração de PMEs locais na cadeia de fornecimento ({_f(eco.get('local_capex_pct'), 55):.0f}% conteúdo local).", "Fomento da rede empresarial doméstica."),
+            ("Igualdade de Género", f"{women_pct:.0f}% de participação feminina meta na força de trabalho e gestão.", "Alinhado à Política de Género da SADC e AfDB."),
+            ("Emprego Jovem", f"{youth_pct:.0f}% de jovens capacitados com programas de estágio e transferência tecnológica.", "Combate ao desemprego jovem estrutural."),
+            ("Comunidades Locais", "Programas de responsabilidade social, segurança rodoviária/comunitária (IFC PS4/PS7).", "Licença social para operar fortalecida."),
+            ("Desenvolvimento Humano", "Plano anual de formação técnica, HSE e certificação profissional.", "Elevação permanente da produtividade do capital humano."),
+        ]
+        donor_cooperation = [
+            ("Impacto Mensurável", f"VAB acumulado de {eco.get('vab_total', 0.0):,.0f}, BCR Económico de {bcr:.2f}x e {total_jobs} empregos.", "Retorno económico-social acima do limiar AfDB/Banco Mundial."),
+            ("Sustentabilidade Pós-Apoio", f"Margem EBITDA operacional de {ebitda_margin:.1f}% assegura autonomia sem subsídios recorrentes.", "Auto-sustentação após fase de implantação."),
+            ("Escalabilidade", "Arquitectura modular replicável para fases II/III com ganhos de escala.", "Expansão faseada suportada por fluxos gerados."),
+            ("Replicabilidade SADC", f"Modelo estruturado para replicação transfronteiriça nos 16 países da SADC ({c_name} como âncora).", "Transferível entre agências de investimento e DFIs."),
+            ("Transformação Social", f"Contribuição directa para {', '.join(sdgs[:3])} e Agenda 2063 da União Africana.", "Mudança estrutural na cadeia de valor."),
+        ]
 
-    legal_reg = [
-        ("Licenças & Alvarás", f"Alvará comercial/industrial sectorial, licença de operação técnica e certidão fiscal regularizada."),
-        ("Autorizações Ambientais", "Licença Ambiental / Estudo de Impacto Ambiental (EIA) e autorização de uso de solo/água."),
-        ("Entidades Reguladoras", c_prof["regulator"]),
-        ("Contratos Críticos", "Contratos EPC / Chave-na-Mão, Off-take B2B / PPA, SLA de manutenção e Acordo Parassocial."),
-        ("PPPs & Concessões", c_prof["ppp_law"] if ("ppp" in promoter_type or "public" in promoter_type) else "Aplicável se estruturado em concessão pública; regime privado pleno."),
-        ("Fiscalidade & Incentivos", f"Imposto sobre o rendimento ({tax_pct:.1f}%), IVA/Impostos indirectos e benefícios da Lei de Investimento Privado."),
-    ]
-
-    financing_instruments = [
-        ("Capital Próprio (Equity)", f"{round((equity_amt / i0) * 100, 1) if i0 > 0 else 100.0:.1f}% ({equity_amt:,.2f})", "Aporte de accionistas promotores e co-investidores privados / fundos PE."),
-        ("Dívida Bancária Sénior", f"{round((debt_amt / i0) * 100, 1) if i0 > 0 else 0.0:.1f}% ({debt_amt:,.2f})", f"Prazo {term_y} anos a {kd_pct:.2f}%/ano · DSCR mín. {float(dscr_min):.2f}x" if dscr_min is not None else f"Sem dívida bancária contratada (Capacidade estimada: {adv_metrics['debt_capacity']:,.2f})."),
-        ("Subvenções / VGF Público", f"{vgf_amt:,.2f}" if vgf_amt > 0 else "Elegível / Não aplicado", "Viability Gap Funding ou subvenção a fundo perdido para componente de interesse público."),
-        ("Blended Finance (DFIs)", "Camada concessional (First-Loss / Garantias)", "Redução do risco para mobilizar capital comercial (AfDB, IFC, DBSA, BDA, FADA)."),
-        ("Green Finance", f"{_f(esg_d.get('renewable_energy_pct'), 25):.0f}% componente sustentável", "Elegível para linhas verdes / Green Bonds mediante metas de redução de tCO2 e eficiência hídrica."),
-        ("Impact Investing", f"{total_jobs} empregos · BCR {bcr:.2f}x", "Métricas verificáveis de género, juventude e desenvolvimento comunitário (IRIS+ / GIIN)."),
-    ]
-
-    risk_9 = [
-        ("1. Risco Técnico", "Média", "Alto", "Engenharia detalhada pré-obra, contratos EPC com garantias de desempenho e comissionamento independente.", "Controlado"),
-        ("2. Risco Financeiro", "Média", "Alto", f"Reserva DSRA (6 meses), controlo de liquidez e margem de VPL ({vpl:,.0f}).", "Monitorizado"),
-        ("3. Risco Operacional", "Baixa", "Médio", "Formação técnica contínua, KPIs de produtividade sectorial e manutenção preventiva.", "Controlado"),
-        ("4. Risco Jurídico", "Baixa", "Médio", "Due diligence fundiária, licenciamento integral pré-desembolso e cláusulas arbitrais.", "Baixo"),
-        ("5. Risco Ambiental", "Baixa", "Médio", "Sistema ESMS alinhado ao IFC PS1–PS8, gestão hídrica e eficiência energética.", "Conforme"),
-        ("6. Risco Político / Regulatório", "Baixa", "Alto", f"Alinhamento com {c_prof['strategy']} e protecção de acordos bilaterais/garantias MIGA.", "Mitigado"),
-        ("7. Risco Cambial (FX)", "Média", "Alto", f"Substituição de importações ({_f(eco.get('import_subst_ratio_pct'), 0):.0f}%) e indexação parcial de receitas a divisas.", "Mitigado"),
-        ("8. Risco de Crédito", "Baixa", "Médio", f"DSCR mín. {float(dscr_min):.2f}x e LLCR {adv_metrics['llcr']}x asseguram cobertura robusta." if dscr_min else "Baixo endividamento e elevada cobertura patrimonial.", "Bancável"),
-        ("9. Risco de Mercado", "Média", "Alto", "Contratos off-take antecipados, diversificação comercial e política de preços competitiva.", "Controlado"),
-    ]
-
-    social_impact = [
-        ("Beneficiários Directos & Indirectos", f"{total_jobs} trabalhadores directos/indirectos e ~{total_jobs * 5} dependentes familiares.", "Impacto directo no rendimento familiar e redução da pobreza."),
-        ("Inclusão Económica", f"Integração de PMEs locais na cadeia de fornecimento ({_f(eco.get('local_capex_pct'), 55):.0f}% conteúdo local).", "Fomento da rede empresarial doméstica."),
-        ("Igualdade de Género", f"{women_pct:.0f}% de participação feminina meta na força de trabalho e gestão.", "Alinhado à Política de Género da SADC e AfDB."),
-        ("Emprego Jovem", f"{youth_pct:.0f}% de jovens capacitados com programas de estágio e transferência tecnológica.", "Combate ao desemprego jovem estrutural."),
-        ("Comunidades Locais", "Programas de responsabilidade social, segurança rodoviária/comunitária (IFC PS4/PS7).", "Licença social para operar fortalecida."),
-        ("Desenvolvimento Humano", "Plano anual de formação técnica, HSE e certificação profissional.", "Elevação permanente da produtividade do capital humano."),
-    ]
-
-    donor_cooperation = [
-        ("Impacto Mensurável", f"VAB acumulado de {eco.get('vab_total', 0.0):,.0f}, BCR Económico de {bcr:.2f}x e {total_jobs} empregos.", "Retorno económico-social acima do limiar AfDB/Banco Mundial."),
-        ("Sustentabilidade Pós-Apoio", f"Margem EBITDA operacional de {ebitda_margin:.1f}% assegura autonomia sem subsídios recorrentes.", "Auto-sustentação após fase de implantação."),
-        ("Escalabilidade", "Arquitectura modular replicável para fases II/III com ganhos de escala.", "Expansão faseada suportada por fluxos gerados."),
-        ("Replicabilidade SADC", f"Modelo estruturado para replicação transfronteiriça nos 16 países da SADC ({c_prof['name']} como âncora).", "Transferível entre agências de investimento e DFIs."),
-        ("Transformação Social", f"Contribuição directa para {', '.join(sdgs[:3])} e Agenda 2063 da União Africana.", "Mudança estrutural na cadeia de valor."),
-    ]
-
+    chapters_active = VUIFF_22_CHAPTERS_EN if is_en else VUIFF_22_CHAPTERS
     return {
         "framework": {
             "name": VUIFF_NAME,
             "version": VUIFF_VERSION,
-            "motto": VUIFF_MOTTO,
-            "chapters_count": len(VUIFF_22_CHAPTERS),
-            "chapters": VUIFF_22_CHAPTERS,
+            "motto": VUIFF_MOTTO_EN if is_en else VUIFF_MOTTO,
+            "chapters_count": len(chapters_active),
+            "chapters": chapters_active,
         },
         "banking": {
             "dscr_avg": round(_f(dscr_avg), 2) if dscr_avg is not None else None,
@@ -632,13 +866,14 @@ def compute_vuiff_assessment(
             "fcf_total": adv_metrics["fcf_total"],
         },
         "strategic_alignment": {
-            "country_name": c_prof["name"],
+            "country_name": c_name,
             "gdp": c_prof["gdp"],
             "inflation": c_prof["inflation"],
             "fx_env": c_prof["fx_env"],
-            "national_strategy": c_prof["strategy"],
-            "agenda_2063": "Aspiração 1 (África Próspera) · Aspiração 4 (Paz & Estabilidade) · Aspiração 6 (Desenvolvimento Centrado nas Pessoas)",
-            "sadc_alignment": "Protocolo SADC de Finanças e Investimento (FIP) & Estratégia de Industrialização SADC (2015–2063)",
+            "national_strategy": strat_lbl,
+            "country_profile": c_prof,
+            "agenda_2063": "Aspiration 1 (Prosperous Africa) · Aspiration 4 (Peace & Security) · Aspiration 6 (People-Driven Development)" if is_en else "Aspiração 1 (África Próspera) · Aspiração 4 (Paz & Estabilidade) · Aspiração 6 (Desenvolvimento Centrado nas Pessoas)",
+            "sadc_alignment": "SADC Finance & Investment Protocol (FIP) & SADC Industrialization Strategy (2015–2063)" if is_en else "Protocolo SADC de Finanças e Investimento (FIP) & Estratégia de Industrialização SADC (2015–2063)",
             "sdgs": sdgs,
         },
         "pestel": pestel,

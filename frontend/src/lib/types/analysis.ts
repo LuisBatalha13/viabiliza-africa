@@ -6,10 +6,65 @@ export interface IndicatorItem {
   category?: string;
 }
 
+export interface LegalDepreciationClassRow {
+  code: string;
+  pgc_account: string;
+  label: string;
+  label_pt?: string;
+  label_en?: string;
+  items_count: number;
+  gross_value_base: number;
+  share_pct: number;
+  depreciable: boolean;
+  rate_pct: number;
+  useful_life_years: number;
+  residual_value_base: number;
+  depreciable_base_aoa: number;
+  annual_depreciation_base: number;
+  legal_note: string;
+}
+
+export interface LegalDepreciationSchedule {
+  country: string;
+  statute: string;
+  total_capex_base: number;
+  total_annual_depreciation_base: number;
+  effective_annual_rate_pct: number;
+  weighted_useful_life_years: number;
+  classes: LegalDepreciationClassRow[];
+}
+
+export interface CostCenterRow {
+  code: string;
+  label: string;
+  nature: string;
+  nature_label: string;
+  items_count: number;
+  capex_base: number;
+  capex_share_pct: number;
+  opex_base: number;
+  opex_share_pct: number;
+  cost_to_revenue_pct: number;
+}
+
+export interface CostCenterAnalytics {
+  total_capex_base: number;
+  total_opex_base: number;
+  direct_opex_base: number;
+  overhead_opex_base: number;
+  direct_share_pct: number;
+  overhead_share_pct: number;
+  contribution_margin_base: number;
+  contribution_margin_pct: number;
+  centers: CostCenterRow[];
+}
+
 export interface FinancialIndicators {
   items?: IndicatorItem[];
   by_category?: Record<string, IndicatorItem[]>;
   summary?: Record<string, number | string | boolean | null>;
+  legal_depreciation_schedule?: LegalDepreciationSchedule;
+  cost_center_analytics?: CostCenterAnalytics;
 }
 
 export interface FinancialAnalysis {

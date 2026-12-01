@@ -61,12 +61,12 @@ class TestInstitutionalModelsSuite(unittest.TestCase):
         vhash = "1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"
         verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
         expected_markers = {
-            "world_bank": "LENTE BANCO MUNDIAL (WORLD BANK)",
-            "ifc": "LENTE IFC: PROJECT FINANCE RING-FENCED",
-            "afdb": "LENTE AfDB (BANCO AFRICANO DE DESENVOLVIMENTO)",
-            "adb": "LENTE ADB: ANÁLISE ECONÓMICA CBA",
-            "unido": "LENTE UNIDO (COMFAR III & IPPA)",
-            "mit": "LENTE MIT: MODELAGEM QUANTITATIVA",
+            "world_bank": "MÓDULO BANCO MUNDIAL (WORLD BANK)",
+            "ifc": "MÓDULO IFC: PROJECT FINANCE RING-FENCED",
+            "afdb": "MÓDULO AfDB (BANCO AFRICANO DE DESENVOLVIMENTO)",
+            "adb": "MÓDULO ADB: ANÁLISE ECONÓMICA CBA",
+            "unido": "MÓDULO UNIDO (COMFAR III & IPPA)",
+            "mit": "MÓDULO MIT: MODELAGEM QUANTITATIVA",
         }
         sectors = {
             "world_bank": "roads_bridges",
@@ -201,6 +201,73 @@ class TestInstitutionalModelsSuite(unittest.TestCase):
 
         large_docx = docx_gen.generate(ReportType.UNIDO, large_bundle, verification_url=verify_url, qr_image_b64=None)
         self.assertGreater(len(large_docx), 20_000)
+
+    def test_english_translation_and_sadc_country_parametrization(self):
+        vhash = "9999888877776666555544443333222211110000aaaabbbbccccddddeeeeffff"
+        verify_url = f"https://app.viabiliza-africa.com/verify/report/{vhash}"
+        pdf_gen = ReportPdfGenerator()
+        docx_gen = ReportDocxGenerator()
+        pptx_gen = PitchDeckPptxGenerator()
+
+        en_markers = {
+            "ifc": "IFC MODULE",
+            "unido": "UNIDO MODULE (COMFAR III & IPPA)",
+            "world_bank": "WORLD BANK MODULE",
+        }
+
+        for code, marker in en_markers.items():
+            bundle, _, _, _ = _build_bundle(currency="USD", verification_hash=vhash)
+            bundle.report_language = "en"
+            bundle.project.country = "ZA"
+            bundle.project.company_province = "Gauteng"
+            bundle.project.company_municipality = "Johannesburg"
+            bundle.project.sector = "energy" if code != "unido" else "manufacturing"
+            rtype = ReportType(code)
+
+            pdf_bytes = pdf_gen.generate(rtype, bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern")
+            reader = PdfReader(io.BytesIO(pdf_bytes))
+            pdf_txt = "\n".join((p.extract_text() or "") for p in reader.pages)
+            self.assertIn(marker.lower(), pdf_txt.lower(), f"EN marker missing in PDF for {code}")
+            self.assertIn("What the Numbers Say", pdf_txt)
+            self.assertIn("South Africa", pdf_txt)
+            self.assertIn("SARB", pdf_txt)
+            self.assertNotIn("O Que os Números Dizem", pdf_txt)
+            self.assertNotIn("PGC Angolano", pdf_txt)
+            self.assertNotIn("BNA 10/2020", pdf_txt)
+            self.assertNotIn("LENTE ", pdf_txt)
+
+            docx_bytes = docx_gen.generate(rtype, bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern")
+            doc = Document(io.BytesIO(docx_bytes))
+            doc_txt = "\n".join(p.text for p in doc.paragraphs)
+            for tbl in doc.tables:
+                for row in tbl.rows:
+                    doc_txt += "\n" + " ".join(c.text for c in row.cells)
+            self.assertIn(marker.lower(), doc_txt.lower(), f"EN marker missing in DOCX for {code}")
+            self.assertIn("executive summary", doc_txt.lower())
+            self.assertIn("South Africa", doc_txt)
+            self.assertNotIn("Sumário Executivo", doc_txt)
+            self.assertNotIn("PGC Angolano", doc_txt)
+            self.assertNotIn("LENTE ", doc_txt)
+
+            pptx_bytes = pptx_gen.generate(bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern", institutional_model=code)
+            prs = Presentation(io.BytesIO(pptx_bytes))
+            slide_txt = "\n".join(sh.text for sl in prs.slides for sh in sl.shapes if getattr(sh, "has_text_frame", False))
+            self.assertIn("EXECUTIVE SUMMARY", slide_txt.upper())
+            self.assertIn("South Africa", slide_txt)
+            self.assertNotIn("SUMÁRIO EXECUTIVO", slide_txt.upper())
+            self.assertNotIn("LENTE ", slide_txt.upper())
+
+        # Mozambique parametrization check
+        mz_bundle, _, _, _ = _build_bundle(currency="USD", verification_hash=vhash)
+        mz_bundle.report_language = "en"
+        mz_bundle.project.country = "MZ"
+        mz_bundle.project.company_province = "Maputo"
+        mz_bundle.project.company_municipality = "Matola"
+        mz_pdf = pdf_gen.generate(ReportType.INTERNATIONAL, mz_bundle, verification_url=verify_url, qr_image_b64=None)
+        mz_txt = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(mz_pdf)).pages)
+        self.assertIn("Mozambique", mz_txt)
+        self.assertIn("Banco de Moçambique", mz_txt)
+        self.assertNotIn("PGC Angolano", mz_txt)
 
 
 if __name__ == "__main__":

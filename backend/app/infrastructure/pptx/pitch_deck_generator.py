@@ -84,6 +84,19 @@ class PitchDeckPptxGenerator:
                 return f"{sign}{av / 1_000:.1f}K {currency}"
             return f"{sign}{av:,.0f} {currency}"
 
+        is_en_doc = (lang or "pt").strip().lower().startswith("en")
+
+        def _t(pt: str, en: str) -> str:
+            return en if is_en_doc else pt
+
+        from app.domain.catalog.vuiff_framework import compute_vuiff_assessment, get_country_institutional_profile
+
+        cp = get_country_institutional_profile(getattr(p, "country", None))
+        c_name = cp["name_en"] if is_en_doc else cp["name"]
+        c_strat = cp["strategy_en"] if is_en_doc else cp["strategy"]
+        c_acc = cp["accounting_en"] if is_en_doc else cp["accounting_pt"]
+        c_labor = cp["labor_en"] if is_en_doc else cp["labor_pt"]
+
         diag = data.bankable_diagnostics or compute_bankable_diagnostic_metrics(
             sector=p.sector,
             dossier=getattr(p, "bankable_dossier", None),
@@ -101,16 +114,16 @@ class PitchDeckPptxGenerator:
             cost_items=data.cost_items,
             bankable_diagnostics=diag,
             exchange_rate=fx,
+            language=lang,
         )
         eq = compute_equity_valuation_metrics(
             cash_flows=cf,
             indicators_summary=s,
             assumptions=assump,
             exchange_rate=fx,
+            language=lang,
         )
         deliv_meta = ReportDeliverable.resolve(getattr(data, "deliverable_format", None)).meta()
-
-        from app.domain.catalog.vuiff_framework import compute_vuiff_assessment
 
         vuiff = compute_vuiff_assessment(
             project=p,
@@ -123,6 +136,7 @@ class PitchDeckPptxGenerator:
             equity_valuation=eq,
             monte_carlo=data.monte_carlo,
             ine_import_context=getattr(data, "ine_import_context", None),
+            language=lang,
         )
         from app.domain.catalog.institutional_models import compute_institutional_dossier
 
@@ -136,6 +150,8 @@ class PitchDeckPptxGenerator:
                 vuiff_data=vuiff,
                 economic_impact=eco,
                 equity_valuation=eq,
+                cost_items=data.cost_items,
+                language=lang,
             )
             if institutional_model
             else {}
@@ -175,14 +191,15 @@ class PitchDeckPptxGenerator:
             if s.get("payback_discounted_years") is not None
             else (s.get("payback_discounted") or s.get("payback_years") or s.get("payback_simple"))
         )
-        pb_str = f"{_num(payback):.1f} Anos" if payback is not None else f"> {horizon} Anos"
+        yr_u = _t("Anos", "Years")
+        pb_str = f"{_num(payback):.1f} {yr_u}" if payback is not None else f"> {horizon} {yr_u}"
         dscr_min = s.get("dscr_min")
-        dscr_str = f"{_num(dscr_min):.2f}x" if dscr_min is not None else "N/A (0% Dívida)"
+        dscr_str = f"{_num(dscr_min):.2f}x" if dscr_min is not None else _t("N/A (0% Dívida)", "N/A (0% Debt)")
         il_val = _num(s.get("pi") or s.get("profitability_index"), 0.0)
         b_idx = diag.get("bankability_index") or {}
         bank_score = _num(b_idx.get("overall_score_pct"), 0.0)
         viable = vpl > 0 and (dscr_min is None or _num(dscr_min) >= 1.2)
-        verdict = "PROJECTO VIÁVEL · BANCÁVEL" if viable else "ANÁLISE RECOMENDADA / REESTRUTURAÇÃO"
+        verdict = _t("PROJECTO VIÁVEL · BANCÁVEL", "VIABLE · BANKABLE PROJECT") if viable else _t("ANÁLISE RECOMENDADA / REESTRUTURAÇÃO", "REVIEW / RESTRUCTURING ADVISED")
 
         def _set_slide_bg(slide, color: RGBColor) -> None:
             fill = slide.background.fill
@@ -217,7 +234,7 @@ class PitchDeckPptxGenerator:
             ft = slide.shapes.add_textbox(Inches(0.55), Inches(7.12), Inches(12.2), Inches(0.3))
             ftf = ft.text_frame
             fp = ftf.paragraphs[0]
-            fp.text = f"ViabilizA+ África  ·  {p.name} ({p.company_name or 'Promotor'})  ·  Moeda: {currency}  ·  Slide {num_label}/12"
+            fp.text = f"ViabilizA+ {_t('África', 'Africa')}  ·  {p.name} ({p.company_name or _t('Promotor', 'Sponsor')})  ·  {_t('Moeda', 'Currency')}: {currency}  ·  Slide {num_label}/12"
             fp.font.size = Pt(9.5)
             fp.font.color.rgb = c_muted
 
@@ -678,9 +695,10 @@ class PitchDeckPptxGenerator:
         bp = btf.paragraphs[0]
         if inst_info:
             sp_p = inst_info["spec"]
-            bp.text = f"  PITCH DECK {sp_p['short_name'].upper()}  ·  {sp_p['focus_pt'].upper()} ({inst_info['institutional_score']:.1f}/100 · {inst_info['decision'].upper()})"
+            sp_foc = (sp_p.get("focus_en") or sp_p["focus_pt"]) if is_en_doc else sp_p["focus_pt"]
+            bp.text = f"  {sp_p['short_name'].upper()} PITCH DECK  ·  {sp_foc.upper()} ({inst_info['institutional_score']:.1f}/100 · {inst_info['decision'].upper()})"
         else:
-            bp.text = f"  PITCH DECK INVESTIDORES  ·  VUIFF v1.0 ({vu_idx['overall_score']:.1f}/100 · {vu_idx['decision'].upper()})"
+            bp.text = f"  {_t('PITCH DECK INVESTIDORES', 'INVESTOR PITCH DECK')}  ·  VUIFF v1.0 ({vu_idx['overall_score']:.1f}/100 · {vu_idx['decision'].upper()})"
         bp.font.bold = True
         bp.font.size = Pt(11)
         bp.font.color.rgb = c_white
@@ -694,42 +712,46 @@ class PitchDeckPptxGenerator:
         tp1.font.size = Pt(36)
         tp1.font.color.rgb = c_white
         tp2 = ttf.add_paragraph()
-        tp2.text = f"{p.company_name or 'Entidade Promotora'}  ·  Sector: {eco['sector_label_pt']}"
+        tp2.text = f"{p.company_name or _t('Entidade Promotora', 'Project Sponsor')}  ·  {_t('Sector', 'Sector')}: {eco['sector_label_pt']}"
         tp2.font.size = Pt(18)
         tp2.font.color.rgb = RGBColor(200, 230, 225)
         tp2.space_before = Pt(10)
         tp3 = ttf.add_paragraph()
-        tp3.text = f"{p.company_province or 'Luanda'}, {p.country}  ·  Horizonte: {horizon} Anos  ·  Normas IFC / PGC / Aviso BNA 10/2020"
+        tp3.text = f"{p.company_province or c_name}, {c_name}  ·  {_t('Horizonte', 'Horizon')}: {horizon} {yr_u}  ·  IFC / {c_acc} / {cp['central_bank']}"
         tp3.font.size = Pt(13)
         tp3.font.color.rgb = RGBColor(180, 200, 215)
         tp3.space_before = Pt(8)
 
-        # Strip inferior de 4 métricas na capa
         cover_metrics = [
-            ("INVESTIMENTO GLOBAL (I0)", _compact(i0_val), f"CAPEX {_compact(capex_val)}"),
-            ("VALOR ACTUAL LÍQUIDO (VAL)", _compact(vpl), f"WACC {_num(assump.get('discount_rate'), 12):.1f}%"),
-            ("RENTABILIDADE (TIR FCFF)", tir_str, f"Payback {pb_str}"),
-            ("VAB & PRONTIDÃO BANCÁVEL", _compact(eco["vab_total"]), f"Score IFC {bank_score:.0f}/100"),
+            (_t("INVESTIMENTO GLOBAL (I0)", "TOTAL INVESTMENT (I0)"), _compact(i0_val), f"CAPEX {_compact(capex_val)}"),
+            (_t("VALOR ACTUAL LÍQUIDO (VAL)", "NET PRESENT VALUE (NPV)"), _compact(vpl), f"WACC {_num(assump.get('discount_rate'), 12):.1f}%"),
+            (_t("RENTABILIDADE (TIR FCFF)", "RETURN (FCFF IRR)"), tir_str, f"Payback {pb_str}"),
+            (_t("VAB & PRONTIDÃO BANCÁVEL", "GVA & BANKABILITY SCORE"), _compact(eco["vab_total"]), f"Score IFC {bank_score:.0f}/100"),
         ]
         for idx, (m_t, m_v, m_s) in enumerate(cover_metrics):
             _card(s1, 0.75 + idx * 3.02, 4.45, 2.85, 1.55, m_t, m_v, m_s, accent=c_accent if idx % 2 else c_sec)
 
         f1 = s1.shapes.add_textbox(Inches(0.75), Inches(6.55), Inches(11.8), Inches(0.5))
         f1p = f1.text_frame.paragraphs[0]
-        f1p.text = f"Emissão: {datetime.now().strftime('%d/%m/%Y')}  ·  Selo SHA-256: {(data.verification_hash or '')[:24]}...  ·  {verdict}"
+        f1p.text = f"{_t('Emissão', 'Issued')}: {datetime.now().strftime('%d/%m/%Y')}  ·  {_t('Selo SHA-256', 'SHA-256 Seal')}: {(data.verification_hash or '')[:24]}...  ·  {verdict}"
         f1p.font.size = Pt(11)
         f1p.font.color.rgb = RGBColor(210, 225, 235)
 
         # ── SLIDE 2: SUMÁRIO EXECUTIVO & SCORE DE VIABILIDADE ────────────
         s2 = prs.slides.add_slide(blank)
-        _header_footer(s2, "02", "SUMÁRIO EXECUTIVO & PAINEL DE VIABILIDADE", "Síntese de Decisão Bancária (FCFF / WACC), DSCR e Prontidão Bancável 0–100")
+        _header_footer(
+            s2, "02",
+            _t("SUMÁRIO EXECUTIVO & PAINEL DE VIABILIDADE", "EXECUTIVE SUMMARY & FEASIBILITY SCORECARD"),
+            _t("Síntese de Decisão Bancária (FCFF / WACC), DSCR e Prontidão Bancável 0–100", "Banking Decision Synthesis (FCFF / WACC), DSCR & Bankability Readiness 0–100"),
+        )
+        tier_lbl = (b_idx.get("tier_en") if (is_en_doc and b_idx.get("tier_en")) else b_idx.get("tier_pt")) or verdict
         kpis_s2 = [
-            ("VALOR ACTUAL LÍQUIDO", _compact(vpl), "Criação líquida acima do WACC"),
-            ("TIR UNLEVERED (FCFF)", tir_str, "Retorno anual composto"),
-            ("PAYBACK DESCONTADO", pb_str, f"Horizonte de {horizon} anos"),
-            ("COBERTURA DSCR MÍN.", dscr_str, "Meta IFC > 1.25x / BNA 1.20x"),
-            ("ÍNDICE LUCRATIVIDADE", f"{il_val:.2f}x", "Benefício actualizado / I0"),
-            ("SCORE BANCÁVEL (A–F)", f"{bank_score:.1f}/100", b_idx.get("tier_pt") or verdict),
+            (_t("VALOR ACTUAL LÍQUIDO", "NET PRESENT VALUE (NPV)"), _compact(vpl), _t("Criação líquida acima do WACC", "Net value creation above WACC")),
+            (_t("TIR UNLEVERED (FCFF)", "UNLEVERED IRR (FCFF)"), tir_str, _t("Retorno anual composto", "Compound annual return")),
+            (_t("PAYBACK DESCONTADO", "DISCOUNTED PAYBACK"), pb_str, _t(f"Horizonte de {horizon} anos", f"{horizon}-year horizon")),
+            (_t("COBERTURA DSCR MÍN.", "MIN. DSCR COVERAGE"), dscr_str, _t("Meta IFC > 1.25x / Min. 1.20x", "IFC Target > 1.25x / Min. 1.20x")),
+            (_t("ÍNDICE LUCRATIVIDADE", "PROFITABILITY INDEX (PI)"), f"{il_val:.2f}x", _t("Benefício actualizado / I0", "PV of cash flows / I0")),
+            (_t("SCORE BANCÁVEL (A–F)", "BANKABILITY SCORE (A–F)"), f"{bank_score:.1f}/100", tier_lbl),
         ]
         for idx, (kt, kv, kn) in enumerate(kpis_s2):
             row, col = divmod(idx, 3)
@@ -742,15 +764,19 @@ class PitchDeckPptxGenerator:
         ttf2 = thesis_box.text_frame
         ttf2.word_wrap = True
         tp = ttf2.paragraphs[0]
-        tp.text = f"PARECER CONCLUSIVO: {verdict}"
+        tp.text = f"{_t('PARECER CONCLUSIVO', 'EXECUTIVE OPINION')}: {verdict}"
         tp.font.bold = True
         tp.font.size = Pt(13)
         tp.font.color.rgb = c_accent
         tp_b = ttf2.add_paragraph()
-        tp_b.text = (
-            f"O projecto «{p.name}» requer I0 de {_money(i0_val)} e projecta EBITDA acumulado de {_money(sum(_num(cf.get('ebitda')[i]) for i in op_idx) if cf.get('ebitda') else 0.0)} "
+        cum_eb_s2 = _money(sum(_num(cf.get("ebitda")[i]) for i in op_idx) if cf.get("ebitda") else 0.0)
+        tp_b.text = _t(
+            f"O projecto «{p.name}» requer I0 de {_money(i0_val)} e projecta EBITDA acumulado de {cum_eb_s2} "
             f"em {horizon} anos. Gera {eco['total_jobs']} empregos totais ({eco['direct_jobs']} directos + {eco['indirect_jobs']} indirectos) "
-            f"e VAB nacional de {_compact(eco['vab_total'])}."
+            f"e VAB nacional de {_compact(eco['vab_total'])}.",
+            f"«{p.name}» requires I0 of {_money(i0_val)} and projects cumulative EBITDA of {cum_eb_s2} "
+            f"over {horizon} years. It creates {eco['total_jobs']} total jobs ({eco['direct_jobs']} direct + {eco['indirect_jobs']} indirect) "
+            f"and national GVA of {_compact(eco['vab_total'])}.",
         )
         tp_b.font.size = Pt(11.5)
         tp_b.font.color.rgb = c_dark
@@ -758,37 +784,49 @@ class PitchDeckPptxGenerator:
 
         # ── SLIDE 3: MERCADO & VIABILIDADE COMERCIAL ─────────────────────
         s3 = prs.slides.add_slide(blank)
-        _header_footer(s3, "03", "OPORTUNIDADE DE MERCADO & ESTRATÉGIA COMERCIAL", "Dimensionamento TAM / SAM / SOM, CAGR e Proposta de Valor Competitiva")
+        _header_footer(
+            s3, "03",
+            _t("OPORTUNIDADE DE MERCADO & ESTRATÉGIA COMERCIAL", "MARKET OPPORTUNITY & COMMERCIAL STRATEGY"),
+            _t("Dimensionamento TAM / SAM / SOM, CAGR e Proposta de Valor Competitiva", "TAM / SAM / SOM Market Sizing, CAGR & Competitive Value Proposition"),
+        )
         comm = diag.get("commercial") or {}
-        _card(s3, 0.55, 1.25, 2.9, 1.6, "TAM (MERCADO TOTAL)", _compact(_num(comm.get("tam_aoa")) / fx), "Procura total endereçável")
-        _card(s3, 3.65, 1.25, 2.9, 1.6, "SAM (SERVÍVEL)", _compact(_num(comm.get("sam_aoa")) / fx), "Segmento geográfico Angola")
-        _card(s3, 6.75, 1.25, 2.9, 1.6, "SOM (OBJECTIVO)", _compact(_num(comm.get("som_aoa")) / fx), f"Quota alvo: {_num(comm.get('market_share_pct')):.2f}%")
-        _card(s3, 9.85, 1.25, 2.9, 1.6, "CAGR DO MERCADO", f"{_num(comm.get('cagr_pct')):.1f}%/ano", f"LTV Cliente: {_compact(_num(comm.get('client_ltv_aoa')) / fx)}")
+        _card(s3, 0.55, 1.25, 2.9, 1.6, _t("TAM (MERCADO TOTAL)", "TAM (TOTAL MARKET)"), _compact(_num(comm.get("tam_aoa")) / fx), _t("Procura total endereçável", "Total addressable demand"))
+        _card(s3, 3.65, 1.25, 2.9, 1.6, _t("SAM (SERVÍVEL)", "SAM (SERVICEABLE)"), _compact(_num(comm.get("sam_aoa")) / fx), f"{_t('Segmento geográfico', 'Geographic focus')}: {c_name}")
+        _card(s3, 6.75, 1.25, 2.9, 1.6, _t("SOM (OBJECTIVO)", "SOM (TARGET SHARE)"), _compact(_num(comm.get("som_aoa")) / fx), f"{_t('Quota alvo', 'Target share')}: {_num(comm.get('market_share_pct')):.2f}%")
+        _card(s3, 9.85, 1.25, 2.9, 1.6, _t("CAGR DO MERCADO", "MARKET CAGR"), f"{_num(comm.get('cagr_pct')):.1f}%/{_t('ano', 'yr')}", f"{_t('LTV Cliente', 'Client LTV')}: {_compact(_num(comm.get('client_ltv_aoa')) / fx)}")
 
         mkt_rows = [
-            ["Compradores Alvo", str(comm.get("target_buyers") or "Distribuidores regionais e clientes institucionais B2B/B2C"), f"{int(_num(comm.get('buyers_count'), 1200)):,} clientes potenciais"],
-            ["Frequência & Ticket Médio", f"Ticket: {_compact(_num(comm.get('avg_ticket_aoa')) / fx)} · Freq.: {_num(comm.get('purchase_frequency_annual'), 12):.0f}x/ano", f"Retenção média: {_num(comm.get('customer_lifetime_years'), 3):.1f} anos"],
-            ["Risco de Substitutos", "Importados expostos a câmbio/frete" if comm.get("has_substitutes") else "Baixa concorrência", str(comm.get("substitutes_note") or "Vantagem de fornecimento local")[:70]],
-            ["Enquadramento PRODESI / PAC", "Elegível a compras públicas e crédito bonificado", "Aviso BNA N.º 10/2020 & AIPEX"],
+            [_t("Compradores Alvo", "Target Buyers"), str(comm.get("target_buyers") or _t("Distribuidores regionais e clientes institucionais B2B/B2C", "Regional distributors & B2B/B2C institutional off-takers")), f"{int(_num(comm.get('buyers_count'), 1200)):,} {_t('clientes potenciais', 'target customers')}"],
+            [_t("Frequência & Ticket Médio", "Purchase Freq. & Ticket"), f"Ticket: {_compact(_num(comm.get('avg_ticket_aoa')) / fx)} · Freq.: {_num(comm.get('purchase_frequency_annual'), 12):.0f}x/{_t('ano', 'yr')}", f"{_t('Retenção média', 'Avg. retention')}: {_num(comm.get('customer_lifetime_years'), 3):.1f} {yr_u.lower()}"],
+            [_t("Risco de Substitutos", "Substitute Threat"), _t("Importados expostos a câmbio/frete", "Imports exposed to FX & freight") if comm.get("has_substitutes") else _t("Baixa concorrência", "Low competition"), str(comm.get("substitutes_note") or _t("Vantagem de fornecimento local", "Local supply cost advantage"))[:70]],
+            [_t(f"Enquadramento {c_name}", f"{c_name} Policy Fit"), _t(f"Elegível a fomento ({c_strat[:34]})", f"Aligned with {c_strat[:34]}"), f"{cp['central_bank']} & {cp['investment_agency']}"],
         ]
-        _table(s3, 0.55, 3.15, 12.22, 3.6, ["DIMENSÃO COMERCIAL", "CARACTERIZAÇÃO NO PROJECTO", "MÉTRICA / VANTAGEM COMPETITIVA"], mkt_rows, [3.0, 5.4, 3.82])
+        _table(s3, 0.55, 3.15, 12.22, 3.6, [_t("DIMENSÃO COMERCIAL", "COMMERCIAL DIMENSION"), _t("CARACTERIZAÇÃO NO PROJECTO", "PROJECT PROFILE"), _t("MÉTRICA / VANTAGEM COMPETITIVA", "METRIC / COMPETITIVE EDGE")], mkt_rows, [3.0, 5.4, 3.82])
 
-        # ── SLIDE 4: AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL)
+        # ── SLIDE 4: AMBIENTE ECONÓMICO ──
         s4 = prs.slides.add_slide(blank)
-        _header_footer(s4, "04", "AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL)", f"Enquadramento Macroeconómico Contextualizado ao Produto: {eco['product_focus']}")
+        _header_footer(
+            s4, "04",
+            _t("AMBIENTE ECONÓMICO (INTERNACIONAL · MUNDIAL · NACIONAL)", "ECONOMIC ENVIRONMENT (GLOBAL · SECTOR · NATIONAL)"),
+            _t(f"Enquadramento Macroeconómico Contextualizado ao Produto: {eco['product_focus']}", f"Macroeconomic Context Tailored to Product: {eco['product_focus']}"),
+        )
         ine_ctx = getattr(data, "ine_import_context", None) or {}
         ine_cat = ine_ctx.get("primary_category") if isinstance(ine_ctx, dict) else None
-        national_eco_text = eco["national_economy_pt"]
+        national_eco_text = (
+            eco["national_economy_pt"]
+            if (getattr(p, "country", "AO") or "AO").upper() == "AO"
+            else f"{c_name} ({cp['investment_agency']}): {c_strat}. {cp['gdp']} · {cp['inflation']} · {cp['fx_env']}."
+        )
         if isinstance(ine_cat, dict):
             national_eco_text += (
-                f"\n\nRadar INE ({ine_cat.get('latest_period', '')}): "
-                f"{ine_cat.get('name_pt', '')} representa {float(ine_cat.get('ics_pct', 0)):.1f}% das importações "
-                f"(+{float(ine_cat.get('yoy_growth_pct', 0)):.1f}% homólogo) com lacuna IMI de {float(ine_cat.get('imi_pct', 0)):.1f}%."
+                f"\n\nRadar {cp['stats_agency']} ({ine_cat.get('latest_period', '')}): "
+                f"{ine_cat.get('name_pt', '')} ({float(ine_cat.get('ics_pct', 0)):.1f}% {_t('das importações', 'import share')}, "
+                f"+{float(ine_cat.get('yoy_growth_pct', 0)):.1f}% YoY, IMI {float(ine_cat.get('imi_pct', 0)):.1f}%)."
             )
         eco_cards = [
-            ("ECONOMIA INTERNACIONAL", "Macro & Capital DFI", eco["international_economy_pt"], c_primary),
-            ("PRODUTO MUNDIAL", eco["product_focus"][:28], eco["world_product_pt"], c_sec),
-            ("ECONOMIA NACIONAL (ANGOLA)", "PDN · PRODESI · SADC", national_eco_text, c_accent),
+            (_t("ECONOMIA INTERNACIONAL", "GLOBAL ECONOMY"), _t("Macro & Capital DFI", "Macro & DFI Capital"), eco["international_economy_pt"], c_primary),
+            (_t("PRODUTO MUNDIAL", "WORLD SECTOR MARKET"), eco["product_focus"][:28], eco["world_product_pt"], c_sec),
+            (f"{_t('ECONOMIA NACIONAL', 'NATIONAL ECONOMY')} ({c_name.upper()})", f"{cp['investment_agency']} · SADC", national_eco_text, c_accent),
         ]
         for idx, (et, es, eb, ecol) in enumerate(eco_cards):
             x = 0.55 + idx * 4.15
@@ -823,55 +861,71 @@ class PitchDeckPptxGenerator:
 
         # ── SLIDE 5: LOCALIZAÇÃO, PRONTIDÃO & ARQUITECTURA TÉCNICA ────────
         s5 = prs.slides.add_slide(blank)
-        _header_footer(s5, "05", "LOCALIZAÇÃO ESTRATÉGICA & ARQUITECTURA TÉCNICA", "Infraestruturas, Capacidade Produtiva e Fluxo Operacional de Engenharia")
+        _header_footer(
+            s5, "05",
+            _t("LOCALIZAÇÃO ESTRATÉGICA & ARQUITECTURA TÉCNICA", "STRATEGIC LOCATION & TECHNICAL ARCHITECTURE"),
+            _t("Infraestruturas, Capacidade Produtiva e Fluxo Operacional de Engenharia", "Utilities, Installed Capacity & Engineering Operating Flow"),
+        )
         tech = diag.get("technical") or {}
         oper = diag.get("operational") or {}
-        _card(s5, 0.55, 1.25, 2.9, 1.55, "LOCALIZAÇÃO ACTIVA", f"{p.company_province or 'Luanda'}", f"Município: {p.company_municipality or 'Sede'} · Dist. {_num(tech.get('distance_to_market_km')):.0f} km")
-        _card(s5, 3.65, 1.25, 2.9, 1.55, "PRONTIDÃO INFRA", f"{_num(tech.get('infra_readiness_pct'), 100):.0f}%", "Energia, Água & Acessos")
-        _card(s5, 6.75, 1.25, 2.9, 1.55, "CAPACIDADE UTILIZADA", f"{_num(tech.get('utilization_pct'), 70):.1f}%", f"Instalada: {_num(tech.get('installed_capacity')):,.0f} un/ano")
-        _card(s5, 9.85, 1.25, 2.9, 1.55, "EQUIPA & PRODUTIVIDADE", f"{int(_num(oper.get('workers_count'), 12))} Colabs.", f"Output/Trab.: {_num(oper.get('productivity_per_worker')):,.0f} un")
+        _card(s5, 0.55, 1.25, 2.9, 1.55, _t("LOCALIZAÇÃO ACTIVA", "PROJECT LOCATION"), f"{p.company_province or c_name}", f"{_t('Município', 'City')}: {p.company_municipality or _t('Sede', 'HQ')} · Dist. {_num(tech.get('distance_to_market_km')):.0f} km")
+        _card(s5, 3.65, 1.25, 2.9, 1.55, _t("PRONTIDÃO INFRA", "INFRA READINESS"), f"{_num(tech.get('infra_readiness_pct'), 100):.0f}%", _t("Energia, Água & Acessos", "Power, Water & Road Access"))
+        _card(s5, 6.75, 1.25, 2.9, 1.55, _t("CAPACIDADE UTILIZADA", "CAPACITY UTILIZATION"), f"{_num(tech.get('utilization_pct'), 70):.1f}%", f"{_t('Instalada', 'Installed')}: {_num(tech.get('installed_capacity')):,.0f}/{_t('ano', 'yr')}")
+        _card(s5, 9.85, 1.25, 2.9, 1.55, _t("EQUIPA & PRODUTIVIDADE", "WORKFORCE & OUTPUT"), f"{int(_num(oper.get('workers_count'), 12))} {_t('Colabs.', 'Staff')}", f"{_t('Output/Trab.', 'Output/Worker')}: {_num(oper.get('productivity_per_worker')):,.0f}")
 
         stages = [
-            ("1. INSUMOS & CAPEX", "Fornecimento Local + Equipamentos", "Controlo de origem e facturas pró-forma"),
-            ("2. UNIDADE CORE", f"Operação a {_num(tech.get('utilization_pct'), 70):.0f}% da capacidade", f"{int(_num(oper.get('workers_count'), 12))} trabalhadores (INSS)"),
-            ("3. QUALIDADE & HSE", "Normas IFC · AGT · PGC", f"Lead Time: {_num(oper.get('lead_time_days'), 5):.1f} dias · Efic. {_num(oper.get('operational_efficiency_pct'), 85):.0f}%"),
-            ("4. MERCADO & SUBST.", "Escoamento Nacional / SADC", "Redução de importações e entrada de receita"),
+            (_t("1. INSUMOS & CAPEX", "1. INPUTS & CAPEX"), _t("Fornecimento Local + Equipamentos", "Domestic + Equipment CAPEX"), _t("Controlo de origem e facturas pró-forma", "Origin tracking & vendor quotes")),
+            (_t("2. UNIDADE CORE", "2. CORE OPERATIONS"), _t(f"Operação a {_num(tech.get('utilization_pct'), 70):.0f}% da capacidade", f"Operating at {_num(tech.get('utilization_pct'), 70):.0f}% capacity"), f"{int(_num(oper.get('workers_count'), 12))} {_t('trabalhadores', 'employees')} ({c_labor[:18]})"),
+            (_t("3. QUALIDADE & HSE", "3. QUALITY & HSE"), f"IFC · {c_acc}", f"Lead Time: {_num(oper.get('lead_time_days'), 5):.1f} {_t('dias', 'days')} · {_t('Efic.', 'Eff.')} {_num(oper.get('operational_efficiency_pct'), 85):.0f}%"),
+            (_t("4. MERCADO & SUBST.", "4. MARKET & SADC"), _t("Escoamento Nacional / SADC", "Domestic / SADC Off-take"), _t("Substituição de importações e receitas", "Import substitution & FX retention")),
         ]
         for idx, (st_t, st_m, st_b) in enumerate(stages):
             _card(s5, 0.55 + idx * 3.1, 3.25, 2.92, 3.35, st_t, st_m, st_b, accent=c_primary if idx % 2 == 0 else c_accent)
 
         # ── SLIDE 6: CRONOGRAMA DE IMPLEMENTAÇÃO ─────────────────────────
         s6 = prs.slides.add_slide(blank)
-        _header_footer(s6, "06", "CRONOGRAMA VISUAL DE IMPLEMENTAÇÃO (M1–M24+)", "Fases de Licenciamento, Obras, CAPEX, Montagem e Arranque Operacional")
+        _header_footer(
+            s6, "06",
+            _t("CRONOGRAMA VISUAL DE IMPLEMENTAÇÃO (M1–M24+)", "IMPLEMENTATION SCHEDULE (M1–M24+)"),
+            _t("Fases de Licenciamento, Obras, CAPEX, Montagem e Arranque Operacional", "Permitting, Civil Works, CAPEX Procurement, Commissioning & Launch"),
+        )
         gantt_rows = [
-            ["Fase 1: Licenciamento, AIPEX & Fecho Bancário", "Meses 1 a 4", "100% Marcos Legais", "Contrato de financiamento e licenças"],
-            ["Fase 2: Obras Civis & Adequação Infraestrutural", "Meses 3 a 9", "Engenharia Civil", "Energia, água, acessos e armazéns"],
-            ["Fase 3: Aquisição & Importação de Equipamentos", "Meses 4 a 11", "Execução CAPEX", "Desalfandegamento e recepção técnica"],
-            ["Fase 4: Montagem, Testes, RH & Treinamento", "Meses 9 a 14", "Comissionamento", "Contratação INSS e certificação HSE"],
-            [f"Fase 5: Operação Comercial Plena & Serviço Dívida", f"M12 a Ano {horizon}", f"Carência {int(_num(assump.get('grace_years'), 1))} ano(s)", "Facturação recorrente e CFADS"],
+            [_t(f"Fase 1: Licenciamento, {cp['investment_agency']} & Fecho Bancário", f"Phase 1: Licensing, {cp['investment_agency']} & Financial Close"), _t("Meses 1 a 4", "Months 1–4"), _t("100% Marcos Legais", "100% Permits"), _t("Contrato de financiamento e licenças", "Credit facility & regulatory approvals")],
+            [_t("Fase 2: Obras Civis & Adequação Infraestrutural", "Phase 2: Civil Works & Site Infrastructure"), _t("Meses 3 a 9", "Months 3–9"), _t("Engenharia Civil", "Civil Engineering"), _t("Energia, água, acessos e armazéns", "Power, water tie-ins, roads & plant")],
+            [_t("Fase 3: Aquisição & Importação de Equipamentos", "Phase 3: Equipment Procurement & Logistics"), _t("Meses 4 a 11", "Months 4–11"), _t("Execução CAPEX", "CAPEX Delivery"), _t("Desalfandegamento e recepção técnica", "Customs clearance & OEM inspection")],
+            [_t("Fase 4: Montagem, Testes, RH & Treinamento", "Phase 4: Installation, Staffing & Commissioning"), _t("Meses 9 a 14", "Months 9–14"), _t("Comissionamento", "Commissioning"), _t("Contratação formal e certificação HSE", "Formal hiring & HSE certification")],
+            [_t("Fase 5: Operação Comercial Plena & Serviço Dívida", "Phase 5: Full Commercial Operations & Debt Service"), _t(f"M12 a Ano {horizon}", f"M12 to Year {horizon}"), _t(f"Carência {int(_num(assump.get('grace_years'), 1))} ano(s)", f"Grace {int(_num(assump.get('grace_years'), 1))} yr(s)"), _t("Facturação recorrente e CFADS", "Recurring revenue & CFADS generation")],
         ]
-        _table(s6, 0.55, 1.35, 12.22, 5.2, ["ETAPA DO CRONOGRAMA", "JANELA TEMPORAL", "MARCO CRÍTICO", "ENTREGÁVEL DE CONTROLO"], gantt_rows, [4.2, 2.0, 2.2, 3.82])
+        _table(s6, 0.55, 1.35, 12.22, 5.2, [_t("ETAPA DO CRONOGRAMA", "SCHEDULE PHASE"), _t("JANELA TEMPORAL", "TIMEFRAME"), _t("MARCO CRÍTICO", "MILESTONE"), _t("ENTREGÁVEL DE CONTROLO", "KEY DELIVERABLE")], gantt_rows, [4.2, 2.0, 2.2, 3.82])
 
         # ── SLIDE 7: INVESTIMENTO GLOBAL (I0) & FINANCIAMENTO ────────────
         s7 = prs.slides.add_slide(blank)
-        _header_footer(s7, "07", "PLANO DE INVESTIMENTO (I0 = CAPEX + NFM0) & FINANCIAMENTO", "Aplicações de Capital, Estrutura de Financiamento e Custo de Capital")
+        _header_footer(
+            s7, "07",
+            _t("PLANO DE INVESTIMENTO (I0 = CAPEX + NFM0) & FINANCIAMENTO", "INVESTMENT PLAN (I0 = CAPEX + NWC0) & FINANCING"),
+            _t("Aplicações de Capital, Estrutura de Financiamento e Custo de Capital", "Capital Uses, Debt/Equity Structure & Cost of Capital"),
+        )
         debt_val = _num(eq["debt_initial"])
         eq_val = _num(eq["equity_invested"])
         inv_rows = [
-            ["CAPEX (Imobilizações & Activos Produtivos)", _money(capex_val), f"{(capex_val / i0_val * 100.0 if i0_val else 0):.1f}%", "Base física instalada (100%)"],
-            ["NFM0 (Capital Circulante / Fundo de Maneio Inicial)", _money(nfm0_val), f"{(nfm0_val / i0_val * 100.0 if i0_val else 0):.1f}%", "Reserva operacional de arranque"],
-            ["INVESTIMENTO GLOBAL UNIFICADO (I0)", _money(i0_val), "100.0%", "Single Source of Truth Ano 0"],
-            ["(-) Financiamento Bancário / Terceiros", _money(debt_val), f"{(debt_val / i0_val * 100.0 if i0_val else 0):.1f}%", f"{str(assump.get('amortization_system') or 'PRICE').upper()} · Juros {_num(assump.get('interest_rate'), 15):.1f}%/ano"],
-            ["(-) Capitais Próprios (Promotor / Sócios)", _money(eq_val), f"{(eq_val / i0_val * 100.0 if i0_val else 0):.1f}%", "Realização directa sem encargos"],
+            [_t("CAPEX (Imobilizações & Activos Produtivos)", "CAPEX (Fixed Assets & Equipment)"), _money(capex_val), f"{(capex_val / i0_val * 100.0 if i0_val else 0):.1f}%", _t("Base física instalada (100%)", "Installed physical asset base (100%)")],
+            [_t("NFM0 (Capital Circulante / Fundo de Maneio Inicial)", "NWC0 (Initial Permanent Working Capital)"), _money(nfm0_val), f"{(nfm0_val / i0_val * 100.0 if i0_val else 0):.1f}%", _t("Reserva operacional de arranque", "Start-up operating cash buffer")],
+            [_t("INVESTIMENTO GLOBAL UNIFICADO (I0)", "UNIFIED INITIAL INVESTMENT (I0)"), _money(i0_val), "100.0%", _t("Single Source of Truth Ano 0", "Single Source of Truth Year 0")],
+            [_t("(-) Financiamento Bancário / Terceiros", "(-) Senior Bank Debt / DFIs"), _money(debt_val), f"{(debt_val / i0_val * 100.0 if i0_val else 0):.1f}%", f"{str(assump.get('amortization_system') or 'PRICE').upper()} · {_num(assump.get('interest_rate'), 15):.1f}%/{_t('ano', 'yr')}"],
+            [_t("(-) Capitais Próprios (Promotor / Sócios)", "(-) Shareholders' Equity (Sponsors)"), _money(eq_val), f"{(eq_val / i0_val * 100.0 if i0_val else 0):.1f}%", _t("Realização directa sem encargos", "Direct upfront equity injection")],
         ]
-        _table(s7, 0.55, 1.3, 12.22, 5.3, ["RUBRICA DE INVESTIMENTO & ORIGEM DE FUNDOS", f"MONTANTE ({currency})", "PESO (%)", "NOTAS TÉCNICAS"], inv_rows, [4.8, 2.8, 1.4, 3.22])
+        _table(s7, 0.55, 1.3, 12.22, 5.3, [_t("RUBRICA DE INVESTIMENTO & ORIGEM DE FUNDOS", "INVESTMENT ITEM & FUNDING SOURCE"), f"{_t('MONTANTE', 'AMOUNT')} ({currency})", _t("PESO (%)", "SHARE (%)"), _t("NOTAS TÉCNICAS", "TECHNICAL NOTES")], inv_rows, [4.8, 2.8, 1.4, 3.22])
 
         # ── SLIDE 8: PROJECÇÕES FINANCEIRAS (DRE + GRÁFICO NATIVO) ───────
         s8 = prs.slides.add_slide(blank)
-        _header_footer(s8, "08", f"PROJECÇÕES FINANCEIRAS & DESEMPENHO ({horizon} ANOS)", "Evolução de Receitas, OPEX, EBITDA e Fluxo Operacional Livre (FCFF)")
+        _header_footer(
+            s8, "08",
+            _t(f"PROJECÇÕES FINANCEIRAS & DESEMPENHO ({horizon} ANOS)", f"FINANCIAL FORECAST & PERFORMANCE ({horizon} YEARS)"),
+            _t("Evolução de Receitas, OPEX, EBITDA e Fluxo Operacional Livre (FCFF)", "Revenue, OPEX, EBITDA & Unlevered Free Cash Flow (FCFF) Trajectory"),
+        )
         chart_data = CategoryChartData()
-        chart_data.categories = [f"Ano {y}" for y in op_years]
-        chart_data.add_series("Receitas", [round(_num(cf.get("revenue")[i]) * fx, 2) for i in op_idx] if cf.get("revenue") else [0.0] * len(op_idx))
+        chart_data.categories = [f"{_t('Ano', 'Year')} {y}" for y in op_years]
+        chart_data.add_series(_t("Receitas", "Revenue"), [round(_num(cf.get("revenue")[i]) * fx, 2) for i in op_idx] if cf.get("revenue") else [0.0] * len(op_idx))
         chart_data.add_series("OPEX", [round(_num(cf.get("opex")[i]) * fx, 2) for i in op_idx] if cf.get("opex") else [0.0] * len(op_idx))
         chart_data.add_series("EBITDA", [round(_num(cf.get("ebitda")[i]) * fx, 2) for i in op_idx] if cf.get("ebitda") else [0.0] * len(op_idx))
         chart_frame = s8.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.55), Inches(1.25), Inches(6.6), Inches(5.55), chart_data)
@@ -879,30 +933,33 @@ class PitchDeckPptxGenerator:
         ch.has_legend = True
         ch.legend.position = XL_LEGEND_POSITION.BOTTOM
 
-        # Tabela resumo ao lado direito
         revs_op = [_num(cf.get("revenue")[i]) for i in op_idx] if cf.get("revenue") else [0.0] * len(op_idx)
         ebits_op = [_num(cf.get("ebitda")[i]) for i in op_idx] if cf.get("ebitda") else [0.0] * len(op_idx)
         nets_op = [_num(cf.get("net_income")[i]) for i in op_idx] if cf.get("net_income") else [0.0] * len(op_idx)
         fcff_src = cf.get("free_cash_flow") or cf.get("fcff") or cf.get("fcf")
         fcff_op = [_num(fcff_src[i]) for i in op_idx] if fcff_src else [0.0] * len(op_idx)
         fin_sum_rows = [
-            ["Receitas Brutas (Ano 1 / Último)", f"{_compact(revs_op[0])} / {_compact(revs_op[-1])}"],
-            ["Receitas Acumuladas", _compact(sum(revs_op))],
-            ["EBITDA Acumulado", _compact(sum(ebits_op))],
-            ["Margem EBITDA Média", f"{(sum(ebits_op) / sum(revs_op) * 100.0 if sum(revs_op) else 0):.1f}%"],
-            ["Resultado Líquido Acumulado", _compact(sum(nets_op))],
-            ["FCFF Operacional Acumulado", _compact(sum(fcff_op))],
-            ["DSCR Mínimo", dscr_str],
+            [_t("Receitas Brutas (Ano 1 / Último)", "Gross Revenue (Yr 1 / Final Yr)"), f"{_compact(revs_op[0])} / {_compact(revs_op[-1])}"],
+            [_t("Receitas Acumuladas", "Cumulative Revenue"), _compact(sum(revs_op))],
+            [_t("EBITDA Acumulado", "Cumulative EBITDA"), _compact(sum(ebits_op))],
+            [_t("Margem EBITDA Média", "Average EBITDA Margin"), f"{(sum(ebits_op) / sum(revs_op) * 100.0 if sum(revs_op) else 0):.1f}%"],
+            [_t("Resultado Líquido Acumulado", "Cumulative Net Income"), _compact(sum(nets_op))],
+            [_t("FCFF Operacional Acumulado", "Cumulative Operating FCFF"), _compact(sum(fcff_op))],
+            [_t("DSCR Mínimo", "Minimum DSCR"), dscr_str],
         ]
-        _table(s8, 7.35, 1.25, 5.42, 5.55, ["INDICADOR ACUMULADO / SÍNTESE", f"VALOR ({currency})"], fin_sum_rows, [3.1, 2.32])
+        _table(s8, 7.35, 1.25, 5.42, 5.55, [_t("INDICADOR ACUMULADO / SÍNTESE", "CUMULATIVE METRIC / SUMMARY"), f"{_t('VALOR', 'VALUE')} ({currency})"], fin_sum_rows, [3.1, 2.32])
 
         # ── SLIDE 9: VAB, IMPACTO SOCIAL & SUBSTITUIÇÃO DE IMPORTAÇÕES ──
         s9 = prs.slides.add_slide(blank)
-        _header_footer(s9, "09", "VAB, IMPACTO ECONÓMICO-SOCIAL & SUBSTITUIÇÃO DE IMPORTAÇÕES", "Criação de Riqueza Nacional, Emprego Formal (INSS) e Poupança de Divisas")
-        _card(s9, 0.55, 1.25, 2.9, 1.55, "VAB ACUMULADO", _compact(eco["vab_total"]), f"{eco['vab_over_rev_pct']:.1f}% das receitas · {eco['vab_over_i0']:.2f}x I0")
-        _card(s9, 3.65, 1.25, 2.9, 1.55, "EMPREGOS TOTAIS", f"{eco['total_jobs']} Postos", f"{eco['direct_jobs']} Dir. + {eco['indirect_jobs']} Indir. ({eco['jobs_multiplier']:.1f}x)")
-        _card(s9, 6.75, 1.25, 2.9, 1.55, "CONTRIBUIÇÃO FISCAL", _compact(eco["fiscal_contribution_total"]), "Imposto Industrial + INSS")
-        _card(s9, 9.85, 1.25, 2.9, 1.55, "POUPANÇA DIVISAS (FX)", _compact(eco["net_fx_savings"]), f"Retenção líquida {eco['fx_savings_pct']:.1f}%")
+        _header_footer(
+            s9, "09",
+            _t("VAB, IMPACTO ECONÓMICO-SOCIAL & SUBSTITUIÇÃO DE IMPORTAÇÕES", "GVA, SOCIO-ECONOMIC IMPACT & IMPORT SUBSTITUTION"),
+            _t("Criação de Riqueza Nacional, Emprego Formal e Poupança de Divisas", "Domestic Value Creation, Formal Jobs & Foreign Exchange Savings"),
+        )
+        _card(s9, 0.55, 1.25, 2.9, 1.55, _t("VAB ACUMULADO", "CUMULATIVE GVA"), _compact(eco["vab_total"]), f"{eco['vab_over_rev_pct']:.1f}% {_t('das receitas', 'of rev.')} · {eco['vab_over_i0']:.2f}x I0")
+        _card(s9, 3.65, 1.25, 2.9, 1.55, _t("EMPREGOS TOTAIS", "TOTAL JOBS"), f"{eco['total_jobs']} {_t('Postos', 'Jobs')}", f"{eco['direct_jobs']} Dir. + {eco['indirect_jobs']} Indir. ({eco['jobs_multiplier']:.1f}x)")
+        _card(s9, 6.75, 1.25, 2.9, 1.55, _t("CONTRIBUIÇÃO FISCAL", "FISCAL TAX IMPACT"), _compact(eco["fiscal_contribution_total"]), _t("Imposto + Seg. Social", "Corporate Tax + Soc. Sec."))
+        _card(s9, 9.85, 1.25, 2.9, 1.55, _t("POUPANÇA DIVISAS (FX)", "NET FX SAVINGS"), _compact(eco["net_fx_savings"]), f"{_t('Retenção líquida', 'Net retention')} {eco['fx_savings_pct']:.1f}%")
 
         from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
         ppp_ctx = extract_ppp_cba_context(
@@ -913,9 +970,9 @@ class PitchDeckPptxGenerator:
             promoter_type=getattr(p, "promoter_type", None),
         )
         cd9 = CategoryChartData()
-        cd9.categories = ["VAB Gerado", "Poupança Divisas", "Contribuição Fiscal", "Massa Salarial"]
+        cd9.categories = [_t("VAB Gerado", "Gross Value Added"), _t("Poupança Divisas", "FX Savings"), _t("Contribuição Fiscal", "Fiscal Tax"), _t("Massa Salarial", "Total Payroll")]
         cd9.add_series(
-            f"Impacto ({currency})",
+            f"{_t('Impacto', 'Impact')} ({currency})",
             [
                 round(_num(eco["vab_total"]) * fx, 2),
                 round(_num(eco["net_fx_savings"]) * fx, 2),
@@ -935,25 +992,29 @@ class PitchDeckPptxGenerator:
                 6.15,
                 12.22,
                 0.82,
-                ["ENPV (VAL SOCIAL 10%)", "EIRR (TIR ECON.)", "RÁCIO BCR", "VfM vs PSC", "SUBVENÇÃO VGF / EPC"],
+                [_t("ENPV (VAL SOCIAL 10%)", "ENPV (10% SOCIAL RATE)"), _t("EIRR (TIR ECON.)", "EIRR (ECON. IRR)"), _t("RÁCIO BCR", "BCR RATIO"), "VfM vs PSC", _t("SUBVENÇÃO VGF / EPC", "VGF GRANT / EPC")],
                 [[
                     _compact(ppp_ctx.get("enpv") or 0.0),
                     eirr_s9,
                     f"{float(ppp_ctx.get('bcr') or 0.0):.2f}x",
                     vfm_s9,
-                    f"{_compact(ppp_ctx['vgf_grant_amount'])} · {int(ppp_ctx['construction_years'])}a",
+                    f"{_compact(ppp_ctx['vgf_grant_amount'])} · {int(ppp_ctx['construction_years'])}{_t('a', 'y')}",
                 ]],
                 [2.6, 2.1, 1.8, 2.3, 3.42],
             )
 
         # ── SLIDE 10: EQUITY VALUATION, MOIC, CAP TABLE & EXIT (FUNDOS) ──
         s10 = prs.slides.add_slide(blank)
-        _header_footer(s10, "10", "AVALIAÇÃO PARA FUNDOS (EQUITY VALUATION · MOIC · EXIT)", "Enterprise Value (DCF & EV/EBITDA), Retorno do Accionista, Cap Table e Saída")
+        _header_footer(
+            s10, "10",
+            _t("AVALIAÇÃO PARA FUNDOS (EQUITY VALUATION · MOIC · EXIT)", "INVESTMENT FUNDS VALUATION (DCF · MOIC · EXIT)"),
+            _t("Enterprise Value (DCF & EV/EBITDA), Retorno do Accionista, Cap Table e Saída", "Enterprise Value (DCF & EV/EBITDA), Equity IRR, Cap Table & Exit"),
+        )
         irr_eq_str = f"{_num(eq['irr_equity_with_exit_pct']):.1f}%" if eq.get("irr_equity_with_exit_pct") is not None else tir_str
         _card(s10, 0.55, 1.25, 2.9, 1.5, "EV (DCF FCFF)", _compact(eq["dcf_enterprise_value"]), f"Equity Value DCF: {_compact(eq['dcf_equity_value'])}")
-        _card(s10, 3.65, 1.25, 2.9, 1.5, "EV SAÍDA (5.0x EBITDA)", _compact(eq["base_ev_5x"]), f"EBITDA Estabilizado: {_compact(eq['ebitda_final'])}")
-        _card(s10, 6.75, 1.25, 2.9, 1.5, "MOIC BASE (5.0x)", f"{eq['base_moic_5x']:.2f}x", "Sobre Capital Próprio I0")
-        _card(s10, 9.85, 1.25, 2.9, 1.5, "TIR ACCIONISTA (C/ EXIT)", irr_eq_str, f"FCFE Operac.: {_compact(eq['fcfe_total_operational'])}")
+        _card(s10, 3.65, 1.25, 2.9, 1.5, _t("EV SAÍDA (5.0x EBITDA)", "EXIT EV (5.0x EBITDA)"), _compact(eq["base_ev_5x"]), f"{_t('EBITDA Estabilizado', 'Steady EBITDA')}: {_compact(eq['ebitda_final'])}")
+        _card(s10, 6.75, 1.25, 2.9, 1.5, "MOIC BASE (5.0x)", f"{eq['base_moic_5x']:.2f}x", _t("Sobre Capital Próprio I0", "On Paid-in Equity I0"))
+        _card(s10, 9.85, 1.25, 2.9, 1.5, _t("TIR ACCIONISTA (C/ EXIT)", "EQUITY IRR (WITH EXIT)"), irr_eq_str, f"{_t('FCFE Operac.', 'Operating FCFE')}: {_compact(eq['fcfe_total_operational'])}")
 
         mult_rows = [
             [
@@ -961,18 +1022,22 @@ class PitchDeckPptxGenerator:
                 _compact(m["enterprise_value"]),
                 _compact(m["equity_value_exit"]),
                 f"{m['moic']:.2f}x",
-                f"{m['avg_annual_return_pct']:.1f}%/ano",
+                f"{m['avg_annual_return_pct']:.1f}%/{_t('ano', 'yr')}",
             ]
             for m in eq["multiples_table"]
         ]
-        _table(s10, 0.55, 2.95, 6.5, 3.85, ["MÚLTIPLO", "EV SAÍDA", "EQUITY EXIT", "MOIC", "RETORNO/ANO"], mult_rows, [1.3, 1.55, 1.55, 0.9, 1.2])
+        _table(s10, 0.55, 2.95, 6.5, 3.85, [_t("MÚLTIPLO", "MULTIPLE"), _t("EV SAÍDA", "EXIT EV"), "EQUITY EXIT", "MOIC", _t("RETORNO/ANO", "RETURN/YR")], mult_rows, [1.3, 1.55, 1.55, 0.9, 1.2])
 
         exit_rows = [[ex["strategy"], ex["target_year"], ex["estimated_moic"]] for ex in eq["exit_options"]]
-        _table(s10, 7.25, 2.95, 5.52, 3.85, ["ESTRATÉGIA DE SAÍDA (EXIT)", "HORIZONTE", "MOIC ESTIMADO"], exit_rows, [2.7, 1.15, 1.67])
+        _table(s10, 7.25, 2.95, 5.52, 3.85, [_t("ESTRATÉGIA DE SAÍDA (EXIT)", "EXIT STRATEGY"), _t("HORIZONTE", "HORIZON"), _t("MOIC ESTIMADO", "EST. MOIC")], exit_rows, [2.7, 1.15, 1.67])
 
-        # ── SLIDE 11: RISCO (MONTE CARLO) & ESG QUANTITATIVO IFC ─────────
+        # ── SLIDE 11: RISCO (MONTE CARLO) & ÍNDICE VUIFF v1.0 ─────────
         s11 = prs.slides.add_slide(blank)
-        _header_footer(s11, "11", "ANÁLISE DE RISCO, CENÁRIO STRESS & ÍNDICE VUIFF v1.0", "Monte Carlo, Bancabilidade (MIRR/LLCR/ICR) e Score nos 8 Pilares VUIFF (0–100)")
+        _header_footer(
+            s11, "11",
+            _t("ANÁLISE DE RISCO, CENÁRIO STRESS & ÍNDICE VUIFF v1.0", "RISK ANALYSIS, STRESS TESTING & VUIFF v1.0 INDEX"),
+            _t("Monte Carlo, Bancabilidade (MIRR/LLCR/ICR) e Score nos 8 Pilares VUIFF (0–100)", "Monte Carlo, Bankability (MIRR/LLCR/ICR) & 8-Pillar VUIFF Score (0–100)"),
+        )
         mc = data.monte_carlo or {}
         mc_res = mc.get("results") or {} if isinstance(mc, dict) else {}
         prob_raw = mc_res.get("probability_npv_positive") or mc_res.get("probability_viable") or 0.0
@@ -980,21 +1045,25 @@ class PitchDeckPptxGenerator:
 
         mirr_s = f"{vu_inv['mirr']:.1f}%" if vu_inv.get("mirr") is not None else "N/A"
         llcr_s = f"{vu_bnk['llcr']:.2f}x" if vu_bnk.get("llcr") is not None else "N/A"
-        _card(s11, 0.55, 1.25, 3.9, 1.55, "MONTE CARLO P(VPL > 0)", f"{prob_pct:.1f}%" if mc_res else f"{vuiff['monte_carlo_summary']['prob_npv_positive_pct']:.1f}%", f"{int(mc.get('iterations') or 0):,} cenários simulados")
-        _card(s11, 4.7, 1.25, 3.9, 1.55, "BANCABILIDADE (MIRR / LLCR)", f"{mirr_s} / {llcr_s}", f"DSCR Mín: {dscr_str} · IFC PS1–PS8")
-        _card(s11, 8.85, 1.25, 3.9, 1.55, "ÍNDICE VUIFF v1.0 (0–100)", f"{vu_idx['overall_score']:.1f} / 100", f"{vu_idx['rating']} · {vu_idx['decision']}")
+        _card(s11, 0.55, 1.25, 3.9, 1.55, _t("MONTE CARLO P(VPL > 0)", "MONTE CARLO P(NPV > 0)"), f"{prob_pct:.1f}%" if mc_res else f"{vuiff['monte_carlo_summary']['prob_npv_positive_pct']:.1f}%", f"{int(mc.get('iterations') or 0):,} {_t('cenários simulados', 'simulated trials')}")
+        _card(s11, 4.7, 1.25, 3.9, 1.55, _t("BANCABILIDADE (MIRR / LLCR)", "BANKABILITY (MIRR / LLCR)"), f"{mirr_s} / {llcr_s}", f"{_t('DSCR Mín', 'Min DSCR')}: {dscr_str} · IFC PS1–PS8")
+        _card(s11, 8.85, 1.25, 3.9, 1.55, _t("ÍNDICE VUIFF v1.0 (0–100)", "VUIFF v1.0 INDEX (0–100)"), f"{vu_idx['overall_score']:.1f} / 100", f"{vu_idx['rating']} · {vu_idx['decision']}")
 
         esg_rows = [
             [pr["label"], f"{pr['weight_pct']}%", f"{pr['score']:.1f}/100 ({pr['weighted_points']:.1f} pts)"]
             for pr in vu_idx["pillars"]
         ]
-        _table(s11, 0.55, 3.05, 12.22, 3.85, ["PILAR UNIVERSAL VUIFF (8 PILARES)", "PESO", "PONTUAÇÃO & CONTRIBUIÇÃO"], esg_rows, [6.4, 1.8, 4.02])
+        _table(s11, 0.55, 3.05, 12.22, 3.85, [_t("PILAR UNIVERSAL VUIFF (8 PILARES)", "UNIVERSAL VUIFF PILLAR (8 PILLARS)"), _t("PESO", "WEIGHT"), _t("PONTUAÇÃO & CONTRIBUIÇÃO", "SCORE & CONTRIBUTION")], esg_rows, [6.4, 1.8, 4.02])
 
         # ── SLIDE 12: TESE FINAL, VEREDICTO & CERTIFICAÇÃO SHA-256 ───────
         s12 = prs.slides.add_slide(blank)
-        _header_footer(s12, "12", "RECOMENDAÇÃO FINAL VUIFF v1.0 & CERTIFICAÇÃO SHA-256", "Decisão de Investimento, Condições Precedentes e Validação Online via QR Code")
-        _card(s12, 0.55, 1.35, 8.2, 2.35, f"DECISÃO FINAL VUIFF: {vu_idx['decision'].upper()}", f"{vu_idx['overall_score']:.1f}/100 ({vu_idx['rating']}) — {verdict}", f"VAL: {_money(vpl)} | TIR: {tir_str} | MIRR: {mirr_s} | LLCR: {llcr_s} | MOIC: {eq['base_moic_5x']:.2f}x", accent=c_accent)
-        _card(s12, 0.55, 3.95, 8.2, 2.8, "RASTREABILIDADE CRIPTOGRÁFICA (IMUTÁVEL)", f"SHA-256: {(data.verification_hash or '')[:32]}...", f"Verificação pública: {verification_url}", accent=c_primary)
+        _header_footer(
+            s12, "12",
+            _t("RECOMENDAÇÃO FINAL VUIFF v1.0 & CERTIFICAÇÃO SHA-256", "FINAL VUIFF v1.0 RECOMMENDATION & SHA-256 SEAL"),
+            _t("Decisão de Investimento, Condições Precedentes e Validação Online via QR Code", "Investment Decision, Conditions Precedent & Online QR Verification"),
+        )
+        _card(s12, 0.55, 1.35, 8.2, 2.35, f"{_t('DECISÃO FINAL VUIFF', 'FINAL VUIFF DECISION')}: {vu_idx['decision'].upper()}", f"{vu_idx['overall_score']:.1f}/100 ({vu_idx['rating']}) — {verdict}", f"{_t('VAL', 'NPV')}: {_money(vpl)} | {_t('TIR', 'IRR')}: {tir_str} | MIRR: {mirr_s} | LLCR: {llcr_s} | MOIC: {eq['base_moic_5x']:.2f}x", accent=c_accent)
+        _card(s12, 0.55, 3.95, 8.2, 2.8, _t("RASTREABILIDADE CRIPTOGRÁFICA (IMUTÁVEL)", "CRYPTOGRAPHIC TRACEABILITY (IMMUTABLE)"), f"SHA-256: {(data.verification_hash or '')[:32]}...", f"{_t('Verificação pública', 'Public verification')}: {verification_url}", accent=c_primary)
 
         qr_box = s12.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(9.05), Inches(1.35), Inches(3.72), Inches(5.4))
         qr_box.fill.solid()
@@ -1003,7 +1072,7 @@ class PitchDeckPptxGenerator:
         qt = qr_box.text_frame
         qt.word_wrap = True
         qp = qt.paragraphs[0]
-        qp.text = "AUTENTICAÇÃO QR CODE OFICIAL"
+        qp.text = _t("AUTENTICAÇÃO QR CODE OFICIAL", "OFFICIAL QR AUTHENTICATION")
         qp.font.bold = True
         qp.font.size = Pt(11)
         qp.font.color.rgb = c_primary
@@ -1020,7 +1089,7 @@ class PitchDeckPptxGenerator:
             q_note = s12.shapes.add_textbox(Inches(9.35), Inches(3.0), Inches(3.1), Inches(1.2))
             q_note.text_frame.word_wrap = True
             qnp = q_note.text_frame.paragraphs[0]
-            qnp.text = "QR Code gerado no portal ViabilizA+ África"
+            qnp.text = _t("QR Code gerado no portal ViabilizA+ África", "QR Code generated on ViabilizA+ Africa portal")
             qnp.alignment = PP_ALIGN.CENTER
             qnp.font.size = Pt(11)
             qnp.font.color.rgb = c_muted

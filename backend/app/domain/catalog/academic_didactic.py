@@ -484,6 +484,15 @@ def build_academic_pedagogical_pack(
         ]
 
     reg_author, reg_title, reg_scope = capm_ref["reg_ref"]
+    c_lbl_pt = capm_ref["country_name_pt"]
+    if not is_en:
+        # Atualiza questões 5 e 6 para refletir o enquadramento do país do projeto
+        case_study_questions[-2]["question"] = (
+            f"Avalie a bancabilidade em comité de crédito ({reg_author} / IFC): considere a alavancagem "
+            f"({debt_ratio_pct:.0f}% dívida) e DSCR mínimo de {dscr_str}. Que carência ou covenants recomendaria?"
+        )
+        case_study_questions[-1]["objective"] = f"Integrar finanças corporativas, impacto macro (AfDB / {c_lbl_pt}) e ESG."
+
     if is_en:
         bibliography = [
             ("1", "Brealey, R. A., Myers, S. C., & Allen, F.", "Principles of Corporate Finance (McGraw-Hill Education)", "NPV, IRR, WACC, CAPM, real vs nominal discounting & capital structure."),
@@ -501,7 +510,7 @@ def build_academic_pedagogical_pack(
             ("3", "Ross, S. A., Westerfield, R. W., & Jaffe, J.", "Corporate Finance (McGraw-Hill)", "Break-Even, alavancagem financeira, Fundo de Maneio (NFM) e Monte Carlo."),
             ("4", "International Finance Corporation (IFC)", "Performance Standards on Environmental & Social Sustainability (PS1–PS8)", "Padrões bancáveis internacionais de gestão ambiental, laboral e ESG."),
             ("5", "Banco Africano de Desenvolvimento (AfDB / BAD)", "Economic Appraisal & PPP Value-for-Money Reference Guide", "ENPV, EIRR, Análise Custo-Benefício (CBA) e concessões PPP em África."),
-            ("6", "IASB & Normalização Contabilística", "IFRS / IAS (IAS 16, 36, 41, IFRS 15) & PGC Angolano", "Convergência contabilística africana e demonstrações financeiras auditáveis."),
+            ("6", "IASB & Normalização Contabilística", f"IFRS / IAS (IAS 16, 36, 41, IFRS 15) & Quadro Contabilístico ({c_lbl_pt})", "Convergência contabilística africana e demonstrações financeiras auditáveis."),
             ("7", reg_author, reg_title, reg_scope),
         ]
 

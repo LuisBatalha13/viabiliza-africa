@@ -166,15 +166,29 @@ function TemplateMiniCover({ colors }: { colors: ReportTemplateOption["colors"] 
 const INSTITUTIONAL_META: Partial<
   Record<
     ReportType,
-    { focus_pt: string; focus_en: string; risk: string; esg: string; stakeholder: string; use_pt: string; use_en: string }
+    {
+      focus_pt: string;
+      focus_en: string;
+      risk: string;
+      risk_en: string;
+      esg: string;
+      esg_en: string;
+      stakeholder: string;
+      stakeholder_en: string;
+      use_pt: string;
+      use_en: string;
+    }
   >
 > = {
   world_bank: {
     focus_pt: "PPP e infraestruturas (VfM, VGF, Riscos PPP & ESF)",
     focus_en: "PPP & infrastructure (VfM, VGF, PPP Risk & ESF)",
     risk: "Alto",
+    risk_en: "High",
     esg: "Alto",
+    esg_en: "High",
     stakeholder: "Alto",
+    stakeholder_en: "High",
     use_pt: "Projectos públicos e concessões",
     use_en: "Public projects & concessions",
   },
@@ -182,8 +196,11 @@ const INSTITUTIONAL_META: Partial<
     focus_pt: "Private Equity / Project Finance (PS1–PS8, DSCR/LLCR & MOIC)",
     focus_en: "Private Equity / Project Finance (PS1–PS8, DSCR/LLCR & MOIC)",
     risk: "Alto",
+    risk_en: "High",
     esg: "Muito Alto",
+    esg_en: "Very High",
     stakeholder: "Médio",
+    stakeholder_en: "Medium",
     use_pt: "Projectos privados e banca DFI",
     use_en: "Private projects & DFI debt",
   },
@@ -191,8 +208,11 @@ const INSTITUTIONAL_META: Partial<
     focus_pt: "Desenvolvimento África (High 5s, ADOA, Agenda 2063 & SADC)",
     focus_en: "Africa Development (High 5s, ADOA, Agenda 2063 & SADC)",
     risk: "Alto",
+    risk_en: "High",
     esg: "Médio",
+    esg_en: "Medium",
     stakeholder: "Alto",
+    stakeholder_en: "High",
     use_pt: "Projectos públicos África & corredores",
     use_en: "African public projects & corridors",
   },
@@ -200,8 +220,11 @@ const INSTITUTIONAL_META: Partial<
     focus_pt: "Análise Económica (Shadow Pricing SCF/SWRF, ENPV/EIRR & O&M)",
     focus_en: "Economic Analysis (Shadow Pricing SCF/SWRF, ENPV/EIRR & O&M)",
     risk: "Alto",
+    risk_en: "High",
     esg: "Médio",
+    esg_en: "Medium",
     stakeholder: "Médio",
+    stakeholder_en: "Medium",
     use_pt: "Infraestruturas económicas",
     use_en: "Economic infrastructure",
   },
@@ -209,8 +232,11 @@ const INSTITUTIONAL_META: Partial<
     focus_pt: "Projectos industriais (COMFAR, Ramp-up, OEE & Break-Even)",
     focus_en: "Industrial projects (COMFAR, Ramp-up, OEE & Break-Even)",
     risk: "Médio",
+    risk_en: "Medium",
     esg: "Médio",
+    esg_en: "Medium",
     stakeholder: "Baixo",
+    stakeholder_en: "Low",
     use_pt: "Indústria e PMEs",
     use_en: "Industry & SMEs",
   },
@@ -218,8 +244,11 @@ const INSTITUTIONAL_META: Partial<
     focus_pt: "Avaliação académica (Opções Reais, CAPM, MIRR & Monte Carlo)",
     focus_en: "Academic appraisal (Real Options, CAPM, MIRR & Monte Carlo)",
     risk: "Alto",
+    risk_en: "High",
     esg: "Médio",
+    esg_en: "Medium",
     stakeholder: "Médio",
+    stakeholder_en: "Medium",
     use_pt: "Ensino, MBA e modelagem avançada",
     use_en: "University teaching & modelling",
   },
@@ -296,7 +325,8 @@ export function ReportsTab({ project }: { project: Project }) {
       label_en: "Feasibility Study",
       badge_pt: "ESTUDO DE VIABILIDADE",
       badge_en: "FEASIBILITY STUDY",
-      audience_pt: "Análise integral em 13 capítulos",
+      audience_pt: "Análise integral VUIFF em 22 capítulos",
+      audience_en: "Full 22-chapter VUIFF feasibility analysis",
     },
     {
       id: "investment_memo",
@@ -305,6 +335,7 @@ export function ReportsTab({ project }: { project: Project }) {
       badge_pt: "INVESTMENT MEMORANDUM",
       badge_en: "INVESTMENT MEMORANDUM",
       audience_pt: "Fundos privados e investidores",
+      audience_en: "Private equity funds and institutional investors",
     },
     {
       id: "business_case",
@@ -313,6 +344,7 @@ export function ReportsTab({ project }: { project: Project }) {
       badge_pt: "BUSINESS CASE EXECUTIVO",
       badge_en: "EXECUTIVE BUSINESS CASE",
       audience_pt: "Comités executivos e sócios",
+      audience_en: "Executive boards and shareholders",
     },
     {
       id: "bank_financing",
@@ -320,7 +352,8 @@ export function ReportsTab({ project }: { project: Project }) {
       label_en: "Bank Financing Request",
       badge_pt: "PEDIDO DE FINANCIAMENTO BANCÁRIO",
       badge_en: "BANK FINANCING REQUEST",
-      audience_pt: "Banca comercial (BAI, BFA, BPC)",
+      audience_pt: "Banca comercial e crédito de investimento",
+      audience_en: "Commercial banks and credit committees",
     },
     {
       id: "ppp_project",
@@ -329,6 +362,7 @@ export function ReportsTab({ project }: { project: Project }) {
       badge_pt: "PARCERIA PÚBLICO-PRIVADA (PPP)",
       badge_en: "PPP PROJECT DOSSIER",
       audience_pt: "Concessões públicas e infraestruturas",
+      audience_en: "Public concessions and infrastructure authorities",
     },
     {
       id: "project_finance",
@@ -337,6 +371,7 @@ export function ReportsTab({ project }: { project: Project }) {
       badge_pt: "ESTRUTURAÇÃO PROJECT FINANCE",
       badge_en: "PROJECT FINANCE DOSSIER",
       audience_pt: "SPVs com garantia em fluxo de caixa",
+      audience_en: "Ring-fenced SPVs and non-recourse lenders",
     },
     {
       id: "ifc_afdb_bda_dossier",
@@ -345,6 +380,7 @@ export function ReportsTab({ project }: { project: Project }) {
       badge_pt: "DOSSIÊ IFC / AfDB / BDA / BADEA",
       badge_en: "IFC / AfDB / BDA / BADEA DOSSIER",
       audience_pt: "Bancos de desenvolvimento multilateral",
+      audience_en: "Multilateral and regional development banks",
     },
     {
       id: "executive_summary_2p",
@@ -353,6 +389,7 @@ export function ReportsTab({ project }: { project: Project }) {
       badge_pt: "RESUMO EXECUTIVO · TEASER (2 PÁGINAS)",
       badge_en: "EXECUTIVE SUMMARY · 2-PAGE TEASER",
       audience_pt: "Triagem rápida para bancos e investidores",
+      audience_en: "Rapid screening for banks and investors",
     },
   ]);
   const [templateStyle, setTemplateStyle] = useState<ReportTemplateStyle>("classic");
@@ -648,7 +685,9 @@ export function ReportsTab({ project }: { project: Project }) {
                         title={locale === "en" ? "2-Page Executive Summary PDF" : "Resumo Executivo (2 Páginas PDF)"}
                       >
                         <FileText className="h-4 w-4 text-emerald-700" />
-                        <span className="ml-1 text-[11px] font-semibold text-emerald-800">2 Págs</span>
+                        <span className="ml-1 text-[11px] font-semibold text-emerald-800">
+                          {locale === "en" ? "2 Pages" : "2 Págs"}
+                        </span>
                       </Button>
                       <Button
                         variant="outline"
@@ -937,9 +976,25 @@ export function ReportsTab({ project }: { project: Project }) {
                 </p>
                 <p>
                   <strong>{locale === "en" ? "Profile:" : "Perfil:"}</strong>{" "}
-                  {locale === "en" ? "Risk" : "Risco"}: <b>{INSTITUTIONAL_META[reportType]!.risk}</b> · ESG:{" "}
-                  <b>{INSTITUTIONAL_META[reportType]!.esg}</b> · Stakeholder:{" "}
-                  <b>{INSTITUTIONAL_META[reportType]!.stakeholder}</b> ·{" "}
+                  {locale === "en" ? "Risk" : "Risco"}:{" "}
+                  <b>
+                    {locale === "en"
+                      ? INSTITUTIONAL_META[reportType]!.risk_en
+                      : INSTITUTIONAL_META[reportType]!.risk}
+                  </b>{" "}
+                  · ESG:{" "}
+                  <b>
+                    {locale === "en"
+                      ? INSTITUTIONAL_META[reportType]!.esg_en
+                      : INSTITUTIONAL_META[reportType]!.esg}
+                  </b>{" "}
+                  · Stakeholder:{" "}
+                  <b>
+                    {locale === "en"
+                      ? INSTITUTIONAL_META[reportType]!.stakeholder_en
+                      : INSTITUTIONAL_META[reportType]!.stakeholder}
+                  </b>{" "}
+                  ·{" "}
                   {locale === "en" ? "Best for:" : "Melhor Uso:"}{" "}
                   <b>
                     {locale === "en"
@@ -988,7 +1043,8 @@ export function ReportsTab({ project }: { project: Project }) {
           >
             {deliverableOptions.map((item) => (
               <option key={item.id} value={item.id}>
-                {locale === "en" ? item.label_en : item.label_pt} — {item.audience_pt}
+                {locale === "en" ? item.label_en : item.label_pt} —{" "}
+                {locale === "en" ? (item.audience_en ?? item.audience_pt) : item.audience_pt}
               </option>
             ))}
           </Select>

@@ -192,6 +192,7 @@ def compute_economic_impact_metrics(
     cost_items: list[dict[str, Any]] | None,
     bankable_diagnostics: dict[str, Any] | None,
     exchange_rate: float = 1.0,
+    language: str = "pt",
 ) -> dict[str, Any]:
     """Calcula VAB, Impacto Económico-Social, Contribuição Fiscal e Substituição de Importações (SSoT)."""
     cf = cash_flows or {}
@@ -280,17 +281,57 @@ def compute_economic_impact_metrics(
     fx_savings_pct = (net_fx_savings / gross_import_substitution * 100.0) if gross_import_substitution > 0 else 0.0
     fiscal_contribution_total = round(total_corp_tax + inss_patronal_total + inss_trabalhador_total, 2)
 
+    is_en = (language or "pt").strip().lower() == "en"
+    sector_en_map = {
+        "agriculture": "Agriculture & Food Crops",
+        "agroindustry": "Agro-industry & Food Processing",
+        "livestock": "Livestock & Animal Protein",
+        "fisheries": "Fisheries, Aquaculture & Cold Chain",
+        "manufacturing": "Manufacturing & Industrial Goods",
+        "energy": "Power Generation & Renewable Energy",
+        "construction": "Civil Construction & Infrastructure",
+        "transport": "Transport, Logistics & Cold Chains",
+        "mining": "Mining & Mineral Processing",
+        "services": "Corporate & Technical Services",
+        "health": "Healthcare & Medical Diagnostics",
+        "education": "Education & Technical Training",
+        "roads_bridges": "Roads, Bridges & Transport Corridors",
+        "ports_maritime": "Ports & Maritime Terminals",
+        "airports": "Airports, Aviation & Air Cargo",
+        "water_sanitation": "Water Supply, Sanitation & Utilities",
+        "tourism": "Tourism, Hospitality & Eco-Resorts",
+        "technology": "Technology, Fintech & SaaS",
+        "retail": "Modern Retail & Distribution",
+        "real_estate": "Commercial & Logistics Real Estate",
+    }
+    sector_label = sector_en_map.get((sector or "services").lower().strip(), prof["product_name_pt"]) if is_en else prof["product_name_pt"]
+
     return {
         "sector_label_pt": prof["product_name_pt"],
-        "product_focus": product_name or prof["product_name_pt"],
+        "sector_label": sector_label,
+        "product_focus": product_name or sector_label,
         "international_economy_pt": (
-            "A economia mundial atravessa um ciclo de reconfiguração das cadeias produtivas e forte "
+            "The global economy is undergoing supply-chain reconfiguration with strong capital selectivity "
+            "(elevated interest rates and strict climate/ESG underwriting). DFIs such as IFC, World Bank, AfDB and UNIDO "
+            "prioritize real-economy investments delivering formal jobs, local value chains and measurable ESG impact."
+            if is_en
+            else "A economia mundial atravessa um ciclo de reconfiguração das cadeias produtivas e forte "
             "selectividade no acesso a capital internacional (taxas de juro globais elevadas e foco "
             "em projectos resilientes ao clima). Instituições como a IFC, o Banco Mundial e o AfDB "
             "priorizam investimentos reais que geram emprego formal, cadeias de valor locais e impacto ESG mensurável."
         ),
-        "world_product_pt": prof["world_product_pt"],
-        "national_economy_pt": prof["national_economy_pt"],
+        "world_product_pt": (
+            f"Global demand in {sector_label} shows resilient long-term growth driven by regional value-chain integration, "
+            "efficiency gains, decarbonization and multilateral development financing."
+            if is_en
+            else prof["world_product_pt"]
+        ),
+        "national_economy_pt": (
+            f"Across African and SADC markets, {sector_label} is prioritized to strengthen domestic supply resilience, "
+            "replace costly imports, preserve foreign exchange reserves and expand formal skilled employment."
+            if is_en
+            else prof["national_economy_pt"]
+        ),
         "horizon_years": horizon,
         "direct_jobs": direct_jobs,
         "indirect_jobs": indirect_jobs,
@@ -352,6 +393,7 @@ def compute_equity_valuation_metrics(
     indicators_summary: dict[str, Any] | None,
     assumptions: dict[str, Any] | None = None,
     exchange_rate: float = 1.0,
+    language: str = "pt",
 ) -> dict[str, Any]:
     """Avaliação Equity / Private Equity (EV DCF, múltiplos EV/EBITDA, MOIC, Cap Table e Exit)."""
     cf = cash_flows or {}
@@ -421,17 +463,19 @@ def compute_equity_valuation_metrics(
     # Cap Table Pro-Forma (Referência para entrada de Fundo / Parceiro Estratégico em 30% do Equity)
     promoter_eq_pct = 70.0
     fund_eq_pct = 30.0
+    is_en = (language or "pt").strip().lower() == "en"
+    yr_lbl = "Year" if is_en else "Ano"
     cap_table = [
         {
-            "stakeholder": "Promotor Principal / Sócios Fundadores",
-            "instrument": "Acções Ordinárias (Classe A)",
+            "stakeholder": "Lead Sponsor / Founding Shareholders" if is_en else "Promotor Principal / Sócios Fundadores",
+            "instrument": "Common Shares (Class A)" if is_en else "Acções Ordinárias (Classe A)",
             "share_pct": promoter_eq_pct,
             "capital_amount": round(equity_invested * (promoter_eq_pct / 100.0), 2),
             "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (promoter_eq_pct / 100.0), 2),
         },
         {
-            "stakeholder": "Fundo de Investimento / Parceiro Estratégico (Pro-Forma)",
-            "instrument": "Capital Preferencial / Participação Minoritária",
+            "stakeholder": "Private Equity Fund / Strategic Co-Investor (Pro-Forma)" if is_en else "Fundo de Investimento / Parceiro Estratégico (Pro-Forma)",
+            "instrument": "Preferred Equity / Minority Stake" if is_en else "Capital Preferencial / Participação Minoritária",
             "share_pct": fund_eq_pct,
             "capital_amount": round(equity_invested * (fund_eq_pct / 100.0), 2),
             "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (fund_eq_pct / 100.0), 2),
@@ -440,22 +484,22 @@ def compute_equity_valuation_metrics(
 
     exit_options = [
         {
-            "strategy": "Venda Estratégica (Fusão e Aquisição / Regional SADC)",
-            "target_year": f"Ano {horizon}",
-            "valuation_basis": f"5.0x–6.0x EV/EBITDA ({horizon}º exercício)",
+            "strategy": "Strategic Trade Sale (M&A / Regional SADC)" if is_en else "Venda Estratégica (Fusão e Aquisição / Regional SADC)",
+            "target_year": f"{yr_lbl} {horizon}",
+            "valuation_basis": f"5.0x–6.0x EV/EBITDA ({yr_lbl} {horizon})" if is_en else f"5.0x–6.0x EV/EBITDA ({horizon}º exercício)",
             "estimated_moic": f"{base_case['moic']:.2f}x – {multiples[2]['moic']:.2f}x",
         },
         {
-            "strategy": "Recompra pelos Promotores (Management Buyout — MBO)",
-            "target_year": f"Ano {max(3, horizon - 1)}",
-            "valuation_basis": "4.0x–5.0x EV/EBITDA via caixa acumulado",
+            "strategy": "Sponsor Buyback (Management Buyout — MBO)" if is_en else "Recompra pelos Promotores (Management Buyout — MBO)",
+            "target_year": f"{yr_lbl} {max(3, horizon - 1)}",
+            "valuation_basis": "4.0x–5.0x EV/EBITDA funded via retained cash" if is_en else "4.0x–5.0x EV/EBITDA via caixa acumulado",
             "estimated_moic": f"{multiples[0]['moic']:.2f}x – {base_case['moic']:.2f}x",
         },
         {
-            "strategy": "Recapitalização & Distribuição Contínua de Dividendos",
-            "target_year": f"Ano {max(3, horizon - 2)}–{horizon}",
-            "valuation_basis": "Cash Yield FCFE recorrente após amortização parcial",
-            "estimated_moic": f"{(fcfe_total_op / equity_invested if equity_invested > 0 else 0.0):.2f}x (Dividendos puros)",
+            "strategy": "Recapitalization & Recurring Dividend Yield" if is_en else "Recapitalização & Distribuição Contínua de Dividendos",
+            "target_year": f"{yr_lbl} {max(3, horizon - 2)}–{horizon}",
+            "valuation_basis": "Recurring FCFE Cash Yield post debt amortization" if is_en else "Cash Yield FCFE recorrente após amortização parcial",
+            "estimated_moic": f"{(fcfe_total_op / equity_invested if equity_invested > 0 else 0.0):.2f}x ({'Pure Dividends' if is_en else 'Dividendos puros'})",
         },
     ]
 

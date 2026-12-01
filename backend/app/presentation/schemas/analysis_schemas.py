@@ -30,6 +30,7 @@ class FinancialAssumptionsSchema(Schema):
     vgf_grant_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=100))
     availability_payment_annual = fields.Decimal(required=False, validate=validate.Range(min=0))
     economic_benefit_multiplier = fields.Decimal(required=False, validate=validate.Range(min=1, max=5))
+    use_legal_depreciation_table = fields.Boolean(required=False)
 
 
 class CalculateIndicatorsSchema(Schema):

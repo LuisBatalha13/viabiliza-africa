@@ -165,7 +165,7 @@ class TestBankableManualFramework(unittest.TestCase):
 
         pdf_bytes = InternationalReportPdf(bundle, verification_url=verify_url, qr_image_b64=None, template_style="classic").build()
         pdf_text = "\n".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
-        self.assertIn("IFC / AfDB / BAD / BADEA / BDA", pdf_text)
+        self.assertIn("IFC / AfDB / WORLD BANK / UNIDO", pdf_text)
         self.assertIn("Viabilidade Comercial", pdf_text)
         self.assertIn("Governa", pdf_text)
         self.assertIn("DSCR", pdf_text)

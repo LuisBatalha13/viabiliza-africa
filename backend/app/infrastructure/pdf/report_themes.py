@@ -543,6 +543,7 @@ def draw_page_chrome(
     footer_brand: str = "VIABILIZA+ ÁFRICA",
     left_doc_label: str = "ESTUDO DE VIABILIDADE",
     page_footnotes: list[str] | None = None,
+    language: str = "pt",
 ) -> None:
     """Desenha fundo (sob o conteúdo), barra lateral, cabeçalho com badge de página e rodapé com citações."""
     W, H = A4
@@ -602,7 +603,8 @@ def draw_page_chrome(
 
     c.setFont("Helvetica-Bold", 7.2)
     c.setFillColor(theme.primary)
-    c.drawRightString(W - margin_x, 0.72 * cm, f"{footer_brand} · Pág. {page_number}/{page_count}")
+    pg_lbl = "Page" if (language or "pt").lower().startswith("en") else "Pág."
+    c.drawRightString(W - margin_x, 0.72 * cm, f"{footer_brand} · {pg_lbl} {page_number}/{page_count}")
 
     c.restoreState()
 

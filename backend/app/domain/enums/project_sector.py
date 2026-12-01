@@ -60,3 +60,30 @@ class ProjectSector(str, Enum):
             ProjectSector.OTHER: "Outro",
         }
         return labels.get(self, self.value)
+
+    @property
+    def label_en(self) -> str:
+        labels = {
+            ProjectSector.AGRICULTURE: "Agriculture",
+            ProjectSector.LIVESTOCK: "Livestock",
+            ProjectSector.FISHERIES: "Fisheries & Aquaculture",
+            ProjectSector.MINING: "Mining",
+            ProjectSector.AGROINDUSTRY: "Agro-industry",
+            ProjectSector.MANUFACTURING: "Manufacturing",
+            ProjectSector.SERVICES: "Services",
+            ProjectSector.ENERGY: "Energy & Renewables",
+            ProjectSector.CONSTRUCTION: "Construction & Public Works",
+            ProjectSector.ROADS_BRIDGES: "Roads, Bridges & Highways",
+            ProjectSector.PORTS_MARITIME: "Ports & Maritime Terminals",
+            ProjectSector.AIRPORTS: "Airports & Aviation Infrastructure",
+            ProjectSector.WATER_SANITATION: "Water, Sanitation & Utilities",
+            ProjectSector.TOURISM: "Tourism & Hospitality",
+            ProjectSector.TECHNOLOGY: "Technology & Fintech",
+            ProjectSector.HEALTH: "Healthcare & Clinics",
+            ProjectSector.EDUCATION: "Education & Universities",
+            ProjectSector.RETAIL: "Retail & Commerce",
+            ProjectSector.TRANSPORT: "Aviation, Transport & Logistics",
+            ProjectSector.REAL_ESTATE: "Real Estate",
+            ProjectSector.OTHER: "Other",
+        }
+        return labels.get(self, self.value)

@@ -17,6 +17,97 @@ def _n(data: dict[str, Any] | None, key: str, default: float = 0.0) -> float:
         return default
 
 
+_FORMULA_EN_MAP: dict[str, str] = {
+    "Área produtiva (ha)": "Productive area (ha)",
+    "Produtividade agronómica por ciclo": "Agronomic yield per cycle",
+    "Hectares × Produtividade × Ciclos × (1 − Perdas%)": "Hectares × Yield × Cycles × (1 − Loss%)",
+    "Quebra técnica entre colheita e escoamento": "Technical loss between harvest and delivery",
+    "Receita Anual / Hectares": "Annual Revenue / Hectares",
+    "Toneladas × Preço/Tonelada": "Tonnes × Price/Tonne",
+    "Número de animais em produção": "Producing herd headcount",
+    "Perda biológica anual do efectivo": "Annual biological mortality loss",
+    "Taxa anual de nascimentos viáveis": "Annual viable birth rate",
+    "Peso vivo/carcaça médio por animal": "Average live/carcass weight per animal",
+    "Receita Total / Cabeças": "Total Revenue / Herd Size",
+    "Embarcações × Captura Média × Saídas": "Vessels × Avg Catch × Trips",
+    "Tanques/Gaiolas × Densidade × Ciclos": "Ponds/Cages × Density × Cycles",
+    "(Captura + Aquacultura) × (1 − Quebra%)": "(Wild Catch + Aquaculture) × (1 − Loss%)",
+    "Receita Total / Toneladas": "Total Revenue / Tonnes",
+    "Reservas economicamente lavráveis": "Economically mineable reserves",
+    "Recursos medidos + indicados": "Measured + indicated mineral resources",
+    "Concentração mineral útil por tonelada": "Payable ore concentration per tonne",
+    "Frentes × Volume × Campanhas × (1 − Refugo%)": "Faces × Volume × Campaigns × (1 − Waste%)",
+    "Custo operacional directo de extracção e tratamento": "Direct mining & processing cash operating cost",
+    "Cash Cost + CAPEX sustentação + G&A + Royalties": "Cash Cost + Sustaining CAPEX + G&A + Royalties",
+    "Produção Final × (1 + Quebra Técnica%)": "Final Output × (1 + Process Loss%)",
+    "Capacidade nominal da linha agroindustrial": "Nominal agro-industrial line capacity",
+    "Capacidade Utilizada / Capacidade Instalada": "Utilized Capacity / Installed Capacity",
+    "Capacidade Instalada × Taxa Utilização": "Installed Capacity × Utilization Rate",
+    "Produção Anual / 300 dias úteis": "Annual Output / 300 operating days",
+    "Capacidade nominal fabril": "Nominal plant capacity",
+    "BOM + Desperdício Técnico + Custos Fixos": "BOM + Technical Scrap + Fixed Overheads",
+    "Receita de Alojamento / Diárias Vendidas": "Room Revenue / Occupied Room-Nights",
+    "ADR × Taxa de Ocupação": "ADR × Occupancy Rate",
+    "Diárias Ocupadas / 365 dias": "Occupied Nights / 365 days",
+    "Receita Total / Número Estimado de Hóspedes": "Total Revenue / Estimated Guests",
+    "Capacidade utilizada / Capacidade instalada": "Utilized Capacity / Installed Capacity",
+    "Pacientes/mês × Meses de operação": "Patients/mo × Operating months",
+    "Receita Total / Pacientes Anuais": "Total Revenue / Annual Patients",
+    "SLA médio entre triagem e atendimento": "Avg SLA from triage to consultation",
+    "Capacidade lectiva preenchida": "Enrolled academic capacity",
+    "Alunos renovados / Alunos matriculados": "Retained students / Total enrolled",
+    "Diplomados colocados em 6 meses": "Graduates placed within 6 months",
+    "Propina Mensal × Meses Lectivos": "Monthly Tuition × Academic Months",
+    "Capacidade nominal da central": "Nominal plant capacity",
+    "MW × 8.760h × Capacity Factor": "MW × 8,760h × Capacity Factor",
+    "Energia Real / Energia Máxima Teórica": "Actual Generation / Theoretical Max Output",
+    "(CAPEX + OPEX Vida Útil) / Total kWh": "(CAPEX + Lifetime OPEX) / Total kWh",
+    "CFADS / Serviço da Dívida (Meta > 1.25x)": "CFADS / Debt Service (Target > 1.25x)",
+    "Passageiros-Km / Assentos-Km Disponíveis": "Revenue Passenger-Km / Available Seat-Km",
+    "Capacidade × Distância Total": "Capacity × Total Distance",
+    "Tráfego Pago × Distância": "Paid Traffic × Distance",
+    "Receita / RPK": "Revenue / RPK",
+    "Custos Operacionais / ASK": "Operating Costs / ASK",
+    "Receita Operacional / ASK": "Operating Revenue / ASK",
+    "Clientes Activos × ARPU Mensal": "Active Customers × Monthly ARPU",
+    "Despesa Marketing / Novos Clientes": "Marketing Spend / New Customers",
+    "Cancelamentos / Base Inicial": "Cancellations / Starting Base",
+    "Saídas mensais de tesouraria (OPEX + Infra)": "Monthly cash burn (OPEX + Infra)",
+    "Extensão total pavimentada / obra de arte": "Total paved / bridge length",
+    "Contagem diária ponderada ligeiros + pesados": "Weighted daily count (light + heavy)",
+    "Investimento Global I0 / Extensão (km)": "Total Investment I0 / Length (km)",
+    "Receita Portagens + Disponibilidade / km": "Tolls + Availability Payment / km",
+    "Volume anual movimentado no terminal": "Annual terminal container volume",
+    "Tonelagem anual não contentorizada": "Annual non-containerized tonnage",
+    "Horas navio atracado / Disponibilidade de cais": "Vessel berth hours / Total berth availability",
+    "Receita Operacional / TEUs": "Operating Revenue / TEUs",
+    "% sobre receita bruta de concessão": "% of gross concession revenue",
+    "Embarques + desembarques totais": "Total arrivals + departures",
+    "Aterragens e descolagens anuais": "Annual aircraft takeoffs & landings",
+    "Retalho/Duty-Free/Estacionamento / Receita Total": "Retail/Duty-Free/Parking / Total Revenue",
+    "Taxa Aeronáutica + Receita Comercial / PAX": "Aero Fee + Commercial Revenue / PAX",
+    "Contadores / ligações servidas pela rede": "Active metered network connections",
+    "Volume Produzido × (1 − Perdas NRW%)": "Produced Volume × (1 − NRW Loss%)",
+    "(Produzido − Facturado) / Produzido": "(Produced − Billed) / Produced",
+    "Investimento Global / N.º Ligações": "Total Investment / Connections",
+    "Capacidade de Obra × Taxa Execução": "Contract Capacity × Execution Rate",
+    "Facturação Média por m² construído": "Avg Billing per sqm built",
+    "(Preço/m² − Materiais/Subemp.) / Preço/m²": "(Price/sqm − Materials/Subcontr.) / Price/sqm",
+    "CAPEX Estaleiro & Frota / Área Anual": "Yard & Fleet CAPEX / Annual Area",
+    "Clientes/mês × 12 meses": "Customers/mo × 12 months",
+    "Receita Bruta / Transacções": "Gross Revenue / Transactions",
+    "100% − Custo Mercadorias Vendidas%": "100% − Cost of Goods Sold%",
+    "CFADS / Serviço da Dívida": "CFADS / Debt Service",
+    "Inventário imobiliário total": "Total real estate inventory",
+    "Receita Operacional − OPEX Predial": "Operating Revenue − Property OPEX",
+    "NOI Anual / Investimento Total I0": "Annual NOI / Total Investment I0",
+    "Renda Bruta Anual / Investimento I0": "Annual Gross Rent / Total Investment I0",
+    "Derivada dos drivers operacionais SSOT": "Derived from SSOT operating drivers",
+    "Custos Variáveis + Custos Fixos": "Variable Costs + Fixed Overheads",
+    "EBITDA / Receita": "EBITDA / Revenue",
+}
+
+
 def compute_sector_specific_kpis(
     sector: str,
     drivers: dict[str, Any] | None,
@@ -24,9 +115,11 @@ def compute_sector_specific_kpis(
     cash_flows: dict[str, Any] | None = None,
     indicators_summary: dict[str, Any] | None = None,
     currency: str = "AOA",
+    language: str = "pt",
 ) -> list[dict[str, Any]]:
     """Devolve os KPIs específicos calculados e respectivas fórmulas para qualquer dos 12+ sectores."""
     sec = (sector or "other").lower().strip()
+    is_en = (language or "pt").lower().startswith("en")
     d = drivers or {}
     cf = cash_flows or {}
     ind = indicators_summary or {}
@@ -39,13 +132,16 @@ def compute_sector_specific_kpis(
     dscr_min = ind.get("dscr_min")
 
     def item(key: str, label_pt: str, label_en: str, val: float | str, unit: str, formula: str) -> dict[str, Any]:
+        resolved_val = "No Debt" if (is_en and val == "Sem Dívida") else val
+        f_en = _FORMULA_EN_MAP.get(formula, formula.replace(" meses", " months") if "meses" in formula else formula)
+        unit_en = unit.replace("/ano", "/yr").replace("/mês", "/mo").replace("/cabeça", "/head").replace("/aluno", "/student").replace("/hóspede", "/guest").replace("/ligação", "/conn").replace("/dia", "/day").replace("veículos/dia", "veh/day").replace("cabeças", "heads").replace("voos/ano", "flights/yr").replace("pacientes/ano", "patients/yr").replace("alunos", "students").replace("minutos", "min").replace("ligações", "connections").replace("fracções", "units").replace("vendas/ano", "sales/yr")
         return {
             "key": key,
             "label_pt": label_pt,
             "label_en": label_en,
-            "value": round(val, 2) if isinstance(val, (int, float)) else val,
-            "unit": unit,
-            "formula": formula,
+            "value": round(resolved_val, 2) if isinstance(resolved_val, (int, float)) else resolved_val,
+            "unit": unit_en if is_en else unit,
+            "formula": f_en if is_en else formula,
         }
 
     # 1. Agricultura

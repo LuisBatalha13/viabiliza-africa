@@ -1,0 +1,385 @@
+"""Tabela Legal de Reintegrações e Amortizações (Angola Decreto Presidencial n.º 207/15 + Perfis SADC).
+
+Fornece o catálogo fiscal oficial por classe de activo imobilizado, inferência
+automática para itens de CAPEX e cálculo ponderado ano-a-ano em regime SSoT.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+# Base legal principal: Decreto Presidencial n.º 207/15 (Angola) e equivalentes fiscais SADC
+LEGAL_ASSET_CLASSES: list[dict[str, Any]] = [
+    {
+        "code": "land",
+        "label_pt": "Terrenos, Solos e Recursos Naturais",
+        "label_en": "Land & Natural Resource Sites",
+        "rate_pct": 0.0,
+        "useful_life_years": 0,
+        "depreciable": False,
+        "pgc_account": "11.1",
+        "legal_note_pt": "Não amortizável (Art. 5.º DP 207/15 / IAS 16)",
+        "legal_note_en": "Non-depreciable asset (DP 207/15 / IAS 16)",
+    },
+    {
+        "code": "buildings_commercial",
+        "label_pt": "Edifícios Comerciais, Escritórios & Habitação",
+        "label_en": "Commercial, Office & Residential Buildings",
+        "rate_pct": 2.0,
+        "useful_life_years": 50,
+        "depreciable": True,
+        "pgc_account": "11.2.1",
+        "legal_note_pt": "Taxa anual de 2% (50 anos — Anexo DP 207/15)",
+        "legal_note_en": "2.0% annual straight-line (50 yrs — Statutory Table)",
+    },
+    {
+        "code": "buildings_industrial",
+        "label_pt": "Edifícios Industriais, Armazéns & Agrícolas",
+        "label_en": "Industrial Buildings, Warehouses & Agro-Structures",
+        "rate_pct": 4.0,
+        "useful_life_years": 25,
+        "depreciable": True,
+        "pgc_account": "11.2.2",
+        "legal_note_pt": "Taxa anual de 4% (25 anos — Anexo DP 207/15)",
+        "legal_note_en": "4.0% annual straight-line (25 yrs — Statutory Table)",
+    },
+    {
+        "code": "heavy_infrastructure",
+        "label_pt": "Obras Civis, Redes, Energia, Estradas & Regadio",
+        "label_en": "Civil Works, Power/Water Networks & Roads",
+        "rate_pct": 5.0,
+        "useful_life_years": 20,
+        "depreciable": True,
+        "pgc_account": "11.2.5",
+        "legal_note_pt": "Taxa anual de 5% (20 anos — Infraestruturas Permanentes)",
+        "legal_note_en": "5.0% annual straight-line (20 yrs — Heavy Infrastructure)",
+    },
+    {
+        "code": "machinery_industrial",
+        "label_pt": "Máquinas, Aparelhos & Instalações Industriais",
+        "label_en": "Industrial Machinery & Manufacturing Plant",
+        "rate_pct": 12.5,
+        "useful_life_years": 8,
+        "depreciable": True,
+        "pgc_account": "11.3.1",
+        "legal_note_pt": "Taxa anual de 12,5% (8 anos — Grupo I Máquinas DP 207/15)",
+        "legal_note_en": "12.5% annual straight-line (8 yrs — Industrial Plant)",
+    },
+    {
+        "code": "equipment_general",
+        "label_pt": "Equipamentos Operacionais, Frio, Geradores & Clínicos",
+        "label_en": "Operating Equipment, Cold-Chain & Generators",
+        "rate_pct": 20.0,
+        "useful_life_years": 5,
+        "depreciable": True,
+        "pgc_account": "11.3.4",
+        "legal_note_pt": "Taxa anual de 20% (5 anos — Equipamento Diverso DP 207/15)",
+        "legal_note_en": "20.0% annual straight-line (5 yrs — General Equipment)",
+    },
+    {
+        "code": "vehicles_heavy",
+        "label_pt": "Viaturas Pesadas, Camiões, Tractores & Máquinas de Obra",
+        "label_en": "Heavy Vehicles, Trucks, Tractors & Earthmoving",
+        "rate_pct": 20.0,
+        "useful_life_years": 5,
+        "depreciable": True,
+        "pgc_account": "11.4.1",
+        "legal_note_pt": "Taxa anual de 20% (5 anos — Transporte de Carga DP 207/15)",
+        "legal_note_en": "20.0% annual straight-line (5 yrs — Heavy Transport)",
+    },
+    {
+        "code": "vehicles_light",
+        "label_pt": "Viaturas Ligeiras de Serviço & Passageiros",
+        "label_en": "Light Commercial & Passenger Vehicles",
+        "rate_pct": 25.0,
+        "useful_life_years": 4,
+        "depreciable": True,
+        "pgc_account": "11.4.2",
+        "legal_note_pt": "Taxa anual de 25% (4 anos — Viaturas Ligeiras DP 207/15)",
+        "legal_note_en": "25.0% annual straight-line (4 yrs — Light Vehicles)",
+    },
+    {
+        "code": "furniture",
+        "label_pt": "Mobiliário & Equipamento Administrativo",
+        "label_en": "Office Furniture & Administrative Fixtures",
+        "rate_pct": 10.0,
+        "useful_life_years": 10,
+        "depreciable": True,
+        "pgc_account": "11.5.1",
+        "legal_note_pt": "Taxa anual de 10% (10 anos — Mobiliário DP 207/15)",
+        "legal_note_en": "10.0% annual straight-line (10 yrs — Furniture & Fixtures)",
+    },
+    {
+        "code": "it_software",
+        "label_pt": "Equipamento Informático, POS, Telecom & Software",
+        "label_en": "IT Hardware, POS, Telecom & Software",
+        "rate_pct": 33.33,
+        "useful_life_years": 3,
+        "depreciable": True,
+        "pgc_account": "11.5.3 / 12.2",
+        "legal_note_pt": "Taxa anual de 33,33% (3 anos — Informática & Software DP 207/15)",
+        "legal_note_en": "33.33% annual straight-line (3 yrs — IT & Software)",
+    },
+    {
+        "code": "intangibles",
+        "label_pt": "Despesas de Instalação, Licenças & Activos Intangíveis",
+        "label_en": "Pre-Operating Costs, Licenses & Intangibles",
+        "rate_pct": 20.0,
+        "useful_life_years": 5,
+        "depreciable": True,
+        "pgc_account": "12.1",
+        "legal_note_pt": "Taxa anual de 20% (5 anos — Activos Intangíveis DP 207/15)",
+        "legal_note_en": "20.0% annual straight-line (5 yrs — Intangibles & Licenses)",
+    },
+]
+
+_ASSET_CLASS_MAP: dict[str, dict[str, Any]] = {c["code"]: c for c in LEGAL_ASSET_CLASSES}
+
+_COUNTRY_DEP_REGIME: dict[str, dict[str, str]] = {
+    "AO": {
+        "statute_pt": "Decreto Presidencial n.º 207/15 (Regime Jurídico das Reintegrações e Amortizações — AGT)",
+        "statute_en": "Presidential Decree No. 207/15 (Angola Statutory Depreciation & Amortization Regime — AGT)",
+    },
+    "MZ": {
+        "statute_pt": "Decreto n.º 72/2013 (Regime das Amortizações do IRPC/IRPS — Autoridade Tributária MZ)",
+        "statute_en": "Decree No. 72/2013 (Mozambique Corporate Tax Depreciation Schedule — AT)",
+    },
+    "ZA": {
+        "statute_pt": "Income Tax Act No. 58 of 1962 (SARS Section 11(e), 12C & 13 — Wear & Tear Allowances)",
+        "statute_en": "Income Tax Act No. 58 of 1962 (SARS Section 11(e), 12C & 13 Allowances)",
+    },
+    "NA": {
+        "statute_pt": "Income Tax Act 24 of 1981 (NamRA Section 17 — Capital & Wear-and-Tear Allowances)",
+        "statute_en": "Income Tax Act 24 of 1981 (NamRA Section 17 — Capital & Wear-and-Tear Allowances)",
+    },
+}
+
+_ALIASES = {
+    "AO": "AO",
+    "ANGOLA": "AO",
+    "MZ": "MZ",
+    "MOCAMBIQUE": "MZ",
+    "MOÇAMBIQUE": "MZ",
+    "MOZAMBIQUE": "MZ",
+    "ZA": "ZA",
+    "AFRICA DO SUL": "ZA",
+    "ÁFRICA DO SUL": "ZA",
+    "SOUTH AFRICA": "ZA",
+    "NA": "NA",
+    "NAMIBIA": "NA",
+    "NAMÍBIA": "NA",
+}
+
+
+def get_country_depreciation_regime(country_code: str | None, language: str = "pt") -> dict[str, str]:
+    raw = (country_code or "AO").strip().upper()
+    code = _ALIASES.get(raw, raw)
+    is_en = (language or "pt").lower().startswith("en")
+    entry = _COUNTRY_DEP_REGIME.get(code)
+    if entry:
+        return {
+            "country": code,
+            "statute": entry["statute_en"] if is_en else entry["statute_pt"],
+        }
+    return {
+        "country": code,
+        "statute": (
+            f"IAS 16 / IFRS Property, Plant & Equipment & {code} National Tax Allowances"
+            if is_en
+            else f"IAS 16 / IFRS Activos Tangíveis & Regime Fiscal Nacional ({code})"
+        ),
+    }
+
+
+def list_legal_asset_classes(language: str = "pt") -> list[dict[str, Any]]:
+    is_en = (language or "pt").lower().startswith("en")
+    return [
+        {
+            "code": c["code"],
+            "label_pt": c["label_pt"],
+            "label_en": c["label_en"],
+            "label": c["label_en"] if is_en else c["label_pt"],
+            "rate_pct": c["rate_pct"],
+            "useful_life_years": c["useful_life_years"],
+            "depreciable": c["depreciable"],
+            "pgc_account": c["pgc_account"],
+            "legal_note": c["legal_note_en"] if is_en else c["legal_note_pt"],
+        }
+        for c in LEGAL_ASSET_CLASSES
+    ]
+
+
+def resolve_asset_class(code: str | None) -> dict[str, Any]:
+    if code and code.strip() in _ASSET_CLASS_MAP:
+        return _ASSET_CLASS_MAP[code.strip()]
+    return _ASSET_CLASS_MAP["equipment_general"]
+
+
+def infer_asset_class(category: str | None, description: str | None) -> str:
+    """Infere a classe legal do activo a partir da categoria e descrição CAPEX."""
+    text = f"{category or ''} {description or ''}".lower()
+    if any(k in text for k in ("terreno", "lote", "solo", "parcela", "land", "plot")):
+        return "land"
+    if any(k in text for k in ("software", "erp", "pos ", "comput", "servidor", "informátic", "informatic", "it ", "telecom", "cloud", "sistema")):
+        return "it_software"
+    if any(k in text for k in ("licença", "licenca", "alvará", "alvara", "estudo", "constitui", "intang", "marca", "eia", "licensing", "patent")):
+        return "intangibles"
+    if any(k in text for k in ("tractor", "trator", "camião", "camiao", "pesad", "empilhador", "escavadora", "forklift", "truck", "heavy")):
+        return "vehicles_heavy"
+    if any(k in text for k in ("viatura", "carro", "carrinha", "pickup", "frota", "automóvel", "vehicle", "fleet")):
+        return "vehicles_light"
+    if any(k in text for k in ("mobili", "secretária", "cadeira", "escritório", "furniture", "office fixture")):
+        return "furniture"
+    if any(k in text for k in ("armazém", "armazem", "nave", "fábrica", "fabrica", "galpão", "silo", "estufa", "warehouse", "industrial building", "plant")):
+        return "buildings_industrial"
+    if any(k in text for k in ("escritório", "edifício", "edificio", "hotel", "clínica", "escola", "building", "loja")):
+        return "buildings_commercial"
+    if any(k in text for k in ("obra civil", "terraplan", "estrada", "ponte", "rede eléctrica", "rega", "pivô", "subestação", "cais", "infraestrutura", "civil", "infrastructure")):
+        return "heavy_infrastructure"
+    if any(k in text for k in ("linha", "máquina", "maquina", "industrial", "turbina", "painel solar", "inversor", "moagem", "machinery")):
+        return "machinery_industrial"
+    return "equipment_general"
+
+
+def compute_legal_depreciation_schedule(
+    cost_items: list[dict[str, Any]] | list[Any] | None,
+    *,
+    horizon_years: int = 5,
+    construction_years: int = 0,
+    salvage_value_pct: float = 10.0,
+    fallback_capex: float = 0.0,
+    fallback_depreciation_years: int = 5,
+    country: str = "AO",
+    exchange_rate: float = 1.0,
+    language: str = "pt",
+) -> dict[str, Any]:
+    """Calcula o Mapa Legal de Reintegrações e Amortizações por classe de activo (DP 207/15 + SADC)."""
+    is_en = (language or "pt").lower().startswith("en")
+    horizon = max(1, int(horizon_years or 5))
+    constr = max(0, min(max(0, horizon - 1), int(construction_years or 0)))
+    salv_pct = max(0.0, float(salvage_value_pct or 0.0)) / 100.0
+    fx = float(exchange_rate or 1.0)
+    regime = get_country_depreciation_regime(country, language=language)
+
+    capex_rows: list[dict[str, Any]] = []
+    for raw in (cost_items or []):
+        if isinstance(raw, dict):
+            itype = str(raw.get("type") or raw.get("item_type") or "").lower()
+            cat = str(raw.get("category") or "")
+            desc = str(raw.get("description") or "")
+            tot = float(raw.get("total") or raw.get("total_amount") or 0.0)
+            meta = raw.get("metadata") if isinstance(raw.get("metadata"), dict) else {}
+            explicit_cls = raw.get("asset_class") or meta.get("asset_class")
+        else:
+            itype = str(getattr(getattr(raw, "item_type", None), "value", getattr(raw, "item_type", ""))).lower()
+            cat = str(getattr(raw, "category", "") or "")
+            desc = str(getattr(raw, "description", "") or "")
+            tot = float(getattr(raw, "total_amount", 0.0) or 0.0)
+            meta = getattr(raw, "metadata", None) or {}
+            explicit_cls = meta.get("asset_class") if isinstance(meta, dict) else None
+        if itype == "capex" and tot > 0:
+            cls_code = str(explicit_cls).strip() if (explicit_cls and str(explicit_cls).strip() in _ASSET_CLASS_MAP) else infer_asset_class(cat, desc)
+            capex_rows.append({"asset_class": cls_code, "total": tot, "category": cat, "description": desc})
+
+    if not capex_rows and fallback_capex > 0:
+        capex_rows.append({
+            "asset_class": "machinery_industrial" if fallback_depreciation_years >= 8 else "equipment_general",
+            "total": float(fallback_capex),
+            "category": "CAPEX",
+            "description": "Global CAPEX",
+        })
+
+    grouped: dict[str, float] = {}
+    items_count: dict[str, int] = {}
+    for row in capex_rows:
+        code = row["asset_class"]
+        grouped[code] = grouped.get(code, 0.0) + row["total"]
+        items_count[code] = items_count.get(code, 0) + 1
+
+    total_capex_base = round(sum(grouped.values()), 2)
+    annual_series_base = [0.0 for _ in range(horizon + 1)]
+    classes_out: list[dict[str, Any]] = []
+
+    for c_spec in LEGAL_ASSET_CLASSES:
+        code = c_spec["code"]
+        gross_base = round(grouped.get(code, 0.0), 2)
+        if gross_base <= 0:
+            continue
+        depreciable = bool(c_spec["depreciable"])
+        life = int(c_spec["useful_life_years"])
+        rate_pct = float(c_spec["rate_pct"])
+
+        if not depreciable or life <= 0:
+            residual_base = gross_base
+            dep_base = 0.0
+            annual_dep_base = 0.0
+            cumulative_horizon_base = 0.0
+        else:
+            residual_base = round(gross_base * salv_pct, 2)
+            dep_base = max(0.0, round(gross_base - residual_base, 2))
+            annual_dep_base = round(dep_base / life, 2)
+            cum_c = 0.0
+            for y in range(1, horizon + 1):
+                if y <= constr:
+                    continue
+                op_y = y - constr
+                if op_y < life:
+                    d_y = round(min(annual_dep_base, max(0.0, dep_base - cum_c)), 2)
+                elif op_y == life:
+                    d_y = round(max(0.0, dep_base - cum_c), 2)
+                else:
+                    d_y = 0.0
+                annual_series_base[y] = round(annual_series_base[y] + d_y, 2)
+                cum_c = round(cum_c + d_y, 2)
+            cumulative_horizon_base = cum_c
+
+        share_pct = round((gross_base / total_capex_base * 100.0), 1) if total_capex_base > 0 else 0.0
+        classes_out.append({
+            "code": code,
+            "pgc_account": c_spec["pgc_account"],
+            "label": c_spec["label_en"] if is_en else c_spec["label_pt"],
+            "label_pt": c_spec["label_pt"],
+            "label_en": c_spec["label_en"],
+            "items_count": items_count.get(code, 0),
+            "gross_value_base": gross_base,
+            "gross_value": round(gross_base * fx, 2),
+            "share_pct": share_pct,
+            "depreciable": depreciable,
+            "rate_pct": rate_pct,
+            "useful_life_years": life,
+            "residual_value_base": residual_base,
+            "residual_value": round(residual_base * fx, 2),
+            "depreciable_base_aoa": dep_base,
+            "depreciable_base": round(dep_base * fx, 2),
+            "annual_depreciation_base": annual_dep_base,
+            "annual_depreciation": round(annual_dep_base * fx, 2),
+            "cumulative_horizon_base": cumulative_horizon_base,
+            "cumulative_horizon": round(cumulative_horizon_base * fx, 2),
+            "net_book_value_end_base": round(gross_base - cumulative_horizon_base, 2),
+            "net_book_value_end": round((gross_base - cumulative_horizon_base) * fx, 2),
+            "legal_note": c_spec["legal_note_en"] if is_en else c_spec["legal_note_pt"],
+        })
+
+    total_depreciable_base = round(sum(c["depreciable_base_aoa"] for c in classes_out), 2)
+    total_annual_base = round(sum(c["annual_depreciation_base"] for c in classes_out), 2)
+    total_residual_base = round(sum(c["residual_value_base"] for c in classes_out), 2)
+    effective_rate_pct = round((total_annual_base / total_capex_base * 100.0), 2) if total_capex_base > 0 else 0.0
+    weighted_life_years = round((total_depreciable_base / total_annual_base), 1) if total_annual_base > 0 else float(fallback_depreciation_years)
+
+    return {
+        "country": regime["country"],
+        "statute": regime["statute"],
+        "total_capex_base": total_capex_base,
+        "total_capex": round(total_capex_base * fx, 2),
+        "total_depreciable_base": total_depreciable_base,
+        "total_depreciable": round(total_depreciable_base * fx, 2),
+        "total_residual_base": total_residual_base,
+        "total_residual": round(total_residual_base * fx, 2),
+        "total_annual_depreciation_base": total_annual_base,
+        "total_annual_depreciation": round(total_annual_base * fx, 2),
+        "effective_annual_rate_pct": effective_rate_pct,
+        "weighted_useful_life_years": weighted_life_years,
+        "annual_series_base": annual_series_base,
+        "annual_series": [round(v * fx, 2) for v in annual_series_base],
+        "classes": classes_out,
+    }

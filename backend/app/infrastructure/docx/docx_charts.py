@@ -37,6 +37,14 @@ def _compact(v: float) -> str:
     return f"{v:.0f}"
 
 
+def _is_en(language: str | None) -> bool:
+    return (language or "pt").strip().lower().startswith("en")
+
+
+def _t(language: str | None, pt: str, en: str) -> str:
+    return en if _is_en(language) else pt
+
+
 def render_dre_chart_png(
     *,
     years: list[int],
@@ -47,6 +55,7 @@ def render_dre_chart_png(
     primary_hex: str,
     accent_hex: str,
     muted_hex: str = "#64748B",
+    language: str = "pt",
 ) -> bytes:
     """Gráfico agrupado de Receitas, OPEX e EBITDA em PNG de alta nitidez."""
     W, H = 1080, 380
@@ -58,10 +67,15 @@ def render_dre_chart_png(
     c_grid = (226, 232, 240)
 
     draw.rectangle([1, 1, W - 2, H - 2], outline=c_grid, width=2)
-    draw.text((28, 18), f"Evolução Operacional DRE: Receita, OPEX e EBITDA ({currency})", fill=c_pri, font=_font(20))
+    draw.text(
+        (28, 18),
+        _t(language, f"Evolução Operacional DRE: Receita, OPEX e EBITDA ({currency})", f"Income Statement Trend: Revenue, OPEX & EBITDA ({currency})"),
+        fill=c_pri,
+        font=_font(20),
+    )
 
     # Legenda
-    for idx, (lbl, col) in enumerate([("Receita", c_pri), ("OPEX", c_mut), ("EBITDA", c_acc)]):
+    for idx, (lbl, col) in enumerate([(_t(language, "Receita", "Revenue"), c_pri), ("OPEX", c_mut), ("EBITDA", c_acc)]):
         lx = W - 360 + idx * 115
         draw.rectangle([lx, 22, lx + 14, 36], fill=col)
         draw.text((lx + 20, 19), lbl, fill=c_pri, font=_font(16))
@@ -77,6 +91,7 @@ def render_dre_chart_png(
 
     slot = pw / n
     bw = max(10, int(min(30, slot * 0.24)))
+    yr_prefix = _t(language, "Ano", "Year")
     for idx, yr in enumerate(years):
         cx = x0 + (idx + 0.5) * slot
         vals = [
@@ -89,7 +104,7 @@ def render_dre_chart_png(
             bh = max(3, int((max(0.0, val) / vmax) * ph))
             by = y0 + ph - bh
             draw.rectangle([bx, by, bx + bw, y0 + ph], fill=col)
-        draw.text((int(cx - 22), y0 + ph + 10), f"Ano {yr}", fill=c_pri, font=_font(15))
+        draw.text((int(cx - 22), y0 + ph + 10), f"{yr_prefix} {yr}", fill=c_pri, font=_font(15))
 
     out = io.BytesIO()
     im.save(out, format="PNG")
@@ -105,6 +120,7 @@ def render_cashflow_dscr_png(
     currency: str,
     primary_hex: str,
     accent_hex: str,
+    language: str = "pt",
 ) -> bytes:
     """Gráfico de Fluxo Livre (FCFF) vs FCFF Acumulado (Payback) em PNG."""
     W, H = 1080, 360
@@ -116,7 +132,12 @@ def render_cashflow_dscr_png(
     c_grid = (226, 232, 240)
 
     draw.rectangle([1, 1, W - 2, H - 2], outline=c_grid, width=2)
-    draw.text((28, 18), f"Perfil de Fluxos FCFF & Payback Acumulado ({currency})", fill=c_pri, font=_font(20))
+    draw.text(
+        (28, 18),
+        _t(language, f"Perfil de Fluxos FCFF & Payback Acumulado ({currency})", f"Free Cash Flow (FCFF) & Cumulative Payback ({currency})"),
+        fill=c_pri,
+        font=_font(20),
+    )
 
     vals = fcf + cumulative + [0.0]
     vmax = max(vals)
@@ -130,6 +151,7 @@ def render_cashflow_dscr_png(
     slot = pw / n
     bw = max(14, int(min(36, slot * 0.44)))
     line_pts: list[tuple[int, int]] = []
+    yr_short = _t(language, "A", "Y")
     for idx, yr in enumerate(years):
         cx = int(x0 + (idx + 0.5) * slot)
         v = fcf[idx] if idx < len(fcf) else 0.0
@@ -141,7 +163,7 @@ def render_cashflow_dscr_png(
         yc = int(y0 + ph - ((cv - vmin) / span) * ph)
         line_pts.append((cx, yc))
         d_s = f" ({dscr_vals[idx]:.2f}x)" if (idx < len(dscr_vals) and dscr_vals[idx] is not None) else ""
-        draw.text((cx - 22, y0 + ph + 10), f"A{yr}{d_s}", fill=c_pri, font=_font(13))
+        draw.text((cx - 22, y0 + ph + 10), f"{yr_short}{yr}{d_s}", fill=c_pri, font=_font(13))
 
     if len(line_pts) >= 2:
         draw.line(line_pts, fill=c_pri, width=3)
@@ -160,6 +182,7 @@ def render_vuiff_pillars_png(
     decision: str,
     primary_hex: str,
     accent_hex: str,
+    language: str = "pt",
 ) -> bytes:
     """Gráfico horizontal dos 8 Pilares VUIFF v1.0 (0–100) em PNG para Word (.docx)."""
     W, H = 1080, 380
@@ -174,7 +197,11 @@ def render_vuiff_pillars_png(
     draw.rectangle([1, 1, W - 2, H - 2], outline=c_grid, width=2)
     draw.text(
         (28, 16),
-        f"Índice Universal de Viabilidade VUIFF v1.0 — Score {overall_score:.1f}/100 ({decision})",
+        _t(
+            language,
+            f"Índice Universal de Viabilidade VUIFF v1.0 — Score {overall_score:.1f}/100 ({decision})",
+            f"Universal Feasibility Index VUIFF v1.0 — Score {overall_score:.1f}/100 ({decision})",
+        ),
         fill=c_pri,
         font=_font(20),
     )

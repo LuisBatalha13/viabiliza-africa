@@ -42,6 +42,29 @@ import type {
 import type { CompanyNifLookup, Project } from "@/lib/types/project";
 import type { MySubscriptionResponse } from "@/lib/types/subscription";
 
+const LEGAL_ASSET_CLASS_OPTIONS = [
+  { code: "land", pt: "Terrenos & Solos (0% · Não Deprec.)", en: "Land & Sites (0% · Non-Deprec.)", rate: "0%", life: "—", pgc: "11.1" },
+  { code: "buildings_commercial", pt: "Edifícios Comerciais / Escritórios (2% · 50 anos)", en: "Commercial / Office Buildings (2% · 50 yrs)", rate: "2.0%", life: "50", pgc: "11.2.1" },
+  { code: "buildings_industrial", pt: "Edifícios Industriais & Armazéns (4% · 25 anos)", en: "Industrial Buildings & Warehouses (4% · 25 yrs)", rate: "4.0%", life: "25", pgc: "11.2.2" },
+  { code: "heavy_infrastructure", pt: "Infraestruturas & Obras Civis (5% · 20 anos)", en: "Civil Works & Infrastructure (5% · 20 yrs)", rate: "5.0%", life: "20", pgc: "11.2.5" },
+  { code: "machinery_industrial", pt: "Máquinas & Equip. Industriais (12,5% · 8 anos)", en: "Industrial Machinery & Plant (12.5% · 8 yrs)", rate: "12.5%", life: "8", pgc: "11.3.1" },
+  { code: "equipment_general", pt: "Equipamentos Operacionais & Frio (20% · 5 anos)", en: "Operating Equipment & Cold-Chain (20% · 5 yrs)", rate: "20.0%", life: "5", pgc: "11.3.4" },
+  { code: "vehicles_heavy", pt: "Viaturas Pesadas & Tractores (20% · 5 anos)", en: "Heavy Trucks & Tractors (20% · 5 yrs)", rate: "20.0%", life: "5", pgc: "11.4.1" },
+  { code: "vehicles_light", pt: "Viaturas Ligeiras de Serviço (25% · 4 anos)", en: "Light Commercial Vehicles (25% · 4 yrs)", rate: "25.0%", life: "4", pgc: "11.4.2" },
+  { code: "furniture", pt: "Mobiliário & Equip. Administrativo (10% · 10 anos)", en: "Office Furniture & Fixtures (10% · 10 yrs)", rate: "10.0%", life: "10", pgc: "11.5.1" },
+  { code: "it_software", pt: "Informática, POS & Software (33,3% · 3 anos)", en: "IT Hardware, POS & Software (33.3% · 3 yrs)", rate: "33.33%", life: "3", pgc: "11.5.3 / 12.2" },
+  { code: "intangibles", pt: "Despesas Instalação & Intangíveis (20% · 5 anos)", en: "Pre-Operating & Intangibles (20% · 5 yrs)", rate: "20.0%", life: "5", pgc: "12.1" },
+] as const;
+
+const COST_CENTER_OPTIONS = [
+  { code: "CC-01", pt: "CC-01 · Produção & Operações Directas", en: "CC-01 · Production & Direct Operations" },
+  { code: "CC-02", pt: "CC-02 · Logística, Frota & Abastecimento", en: "CC-02 · Logistics, Fleet & Supply Chain" },
+  { code: "CC-03", pt: "CC-03 · Comercial, Vendas & Marketing", en: "CC-03 · Commercial, Sales & Marketing" },
+  { code: "CC-04", pt: "CC-04 · Administração, Finanças & Estrutura Geral", en: "CC-04 · Administration, Finance & General Overhead" },
+  { code: "CC-05", pt: "CC-05 · Manutenção, Engenharia, Qualidade & HSE", en: "CC-05 · Maintenance, Engineering, QA & HSE" },
+  { code: "CC-06", pt: "CC-06 · Infraestrutura, Obras Civis & Expansão", en: "CC-06 · Infrastructure, Civil Works & Expansion" },
+] as const;
+
 function formatMoney(
   amount: string | number | undefined,
   currency = "AOA",
@@ -175,7 +198,10 @@ export function IngestionTab({
     quantity: "1",
     unit_price: "",
     supplier_nif: "",
+    asset_class: "",
+    cost_center: "",
   });
+  const [legalTableModal, setLegalTableModal] = useState(false);
 
   const [scrapingSources, setScrapingSources] = useState<ScrapingSource[]>([]);
   const [scrapeQuery, setScrapeQuery] = useState("");
@@ -201,6 +227,8 @@ export function IngestionTab({
     description: "",
     quantity: "",
     unit_price: "",
+    asset_class: "",
+    cost_center: "",
   });
   const [savingEdit, setSavingEdit] = useState(false);
   const [qrBudget, setQrBudget] = useState<Budget | null>(null);
@@ -312,6 +340,8 @@ export function IngestionTab({
       quantity: "1",
       unit_price: "",
       supplier_nif: "",
+      asset_class: "",
+      cost_center: "",
     });
     setSupplierInfo(null);
   }
@@ -341,6 +371,8 @@ export function IngestionTab({
         unit_price: unitPrice,
         supplier_nif: nif,
         supplier_name: supplierInfo.company_name,
+        asset_class: newItem.item_type === "capex" ? newItem.asset_class || null : null,
+        cost_center: newItem.cost_center || null,
       });
       toast.success(t("ingestion.itemAdded"));
       setAddModal(false);
@@ -363,12 +395,15 @@ export function IngestionTab({
   }
 
   function openEditItem(item: CostItem) {
+    const meta = (item.metadata ?? {}) as Record<string, unknown>;
     setEditItem(item);
     setEditForm({
       category: item.category,
       description: item.description,
       quantity: item.quantity,
       unit_price: item.unit_price,
+      asset_class: typeof meta.asset_class === "string" ? meta.asset_class : "",
+      cost_center: typeof meta.cost_center === "string" ? meta.cost_center : "",
     });
   }
 
@@ -387,6 +422,8 @@ export function IngestionTab({
         description: editForm.description,
         quantity,
         unit_price: unitPrice,
+        asset_class: editItem.item_type === "capex" ? editForm.asset_class : undefined,
+        cost_center: editForm.cost_center,
       });
       toast.success(t("ingestion.itemUpdated"));
       setEditItem(null);
@@ -688,6 +725,10 @@ export function IngestionTab({
             {locale === "en" ? "Audit trail" : "Audit trail"}
           </Button>
         ) : null}
+        <Button variant="outline" size="sm" onClick={() => setLegalTableModal(true)}>
+          <FileText className="h-4 w-4 text-teal-700" />
+          {locale === "en" ? "Legal Depreciation Table" : "Tabela Legal (DP 207/15)"}
+        </Button>
       </div>
     </Card>
   ) : (
@@ -801,7 +842,24 @@ export function IngestionTab({
                           {item.item_type.toUpperCase()}
                         </Badge>
                       </td>
-                      <td className="p-2">{item.category}</td>
+                      <td className="p-2">
+                        <p className="font-medium text-zinc-900">{item.category}</p>
+                        {typeof (item.metadata as Record<string, unknown> | undefined)?.cost_center === "string" ||
+                        typeof (item.metadata as Record<string, unknown> | undefined)?.asset_class === "string" ? (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {typeof (item.metadata as Record<string, unknown> | undefined)?.cost_center === "string" ? (
+                              <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
+                                {String((item.metadata as Record<string, unknown>).cost_center)}
+                              </span>
+                            ) : null}
+                            {typeof (item.metadata as Record<string, unknown> | undefined)?.asset_class === "string" ? (
+                              <span className="inline-block rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800">
+                                {String((item.metadata as Record<string, unknown>).asset_class)}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </td>
                       <td className="max-w-xs truncate p-2">{item.description}</td>
                       <td className="p-2 tabular-nums">{item.quantity}</td>
                       <td className="p-2 tabular-nums">
@@ -1213,6 +1271,32 @@ export function IngestionTab({
             value={editForm.unit_price}
             onValueChange={(raw) => setEditForm((p) => ({ ...p, unit_price: raw }))}
           />
+          <Select
+            label={locale === "en" ? "Cost Center (Analytical)" : "Centro de Custos (Analítica)"}
+            value={editForm.cost_center}
+            onChange={(e) => setEditForm((p) => ({ ...p, cost_center: e.target.value }))}
+          >
+            <option value="">{locale === "en" ? "Auto-classify by category" : "Automático por categoria"}</option>
+            {COST_CENTER_OPTIONS.map((cc) => (
+              <option key={cc.code} value={cc.code}>
+                {locale === "en" ? cc.en : cc.pt}
+              </option>
+            ))}
+          </Select>
+          {editItem?.item_type === "capex" ? (
+            <Select
+              label={locale === "en" ? "Statutory Asset Class" : "Classe Legal Amortização (DP 207/15)"}
+              value={editForm.asset_class}
+              onChange={(e) => setEditForm((p) => ({ ...p, asset_class: e.target.value }))}
+            >
+              <option value="">{locale === "en" ? "Auto-infer from asset" : "Automático por activo"}</option>
+              {LEGAL_ASSET_CLASS_OPTIONS.map((ac) => (
+                <option key={ac.code} value={ac.code}>
+                  {locale === "en" ? ac.en : ac.pt}
+                </option>
+              ))}
+            </Select>
+          ) : null}
         </div>
       </Modal>
 
@@ -1417,6 +1501,32 @@ export function IngestionTab({
             value={newItem.unit_price}
             onValueChange={(raw) => setNewItem((p) => ({ ...p, unit_price: raw }))}
           />
+          <Select
+            label={locale === "en" ? "Cost Center (Analytical)" : "Centro de Custos (Analítica)"}
+            value={newItem.cost_center}
+            onChange={(e) => setNewItem((p) => ({ ...p, cost_center: e.target.value }))}
+          >
+            <option value="">{locale === "en" ? "Auto-classify by category" : "Automático por categoria"}</option>
+            {COST_CENTER_OPTIONS.map((cc) => (
+              <option key={cc.code} value={cc.code}>
+                {locale === "en" ? cc.en : cc.pt}
+              </option>
+            ))}
+          </Select>
+          {newItem.item_type === "capex" ? (
+            <Select
+              label={locale === "en" ? "Statutory Asset Class (DP 207/15)" : "Classe Legal Amortização (DP 207/15)"}
+              value={newItem.asset_class}
+              onChange={(e) => setNewItem((p) => ({ ...p, asset_class: e.target.value }))}
+            >
+              <option value="">{locale === "en" ? "Auto-infer from asset" : "Automático por activo"}</option>
+              {LEGAL_ASSET_CLASS_OPTIONS.map((ac) => (
+                <option key={ac.code} value={ac.code}>
+                  {locale === "en" ? ac.en : ac.pt}
+                </option>
+              ))}
+            </Select>
+          ) : null}
           <Input
             label={locale === "en" ? "Supplier NIF *" : "NIF do fornecedor *"}
             placeholder="Ex: 5410003284"
@@ -1643,6 +1753,44 @@ export function IngestionTab({
             </ol>
           </div>
         ) : null}
+      </Modal>
+
+      <Modal
+        open={legalTableModal}
+        onClose={() => setLegalTableModal(false)}
+        title={
+          locale === "en"
+            ? "Statutory Depreciation & Amortization Schedule (DP 207/15 Angola & SADC)"
+            : "Tabela Legal Oficial de Reintegrações e Amortizações (DP 207/15 Angola & SADC)"
+        }
+        description={
+          locale === "en"
+            ? "Presidential Decree No. 207/15 tax rates per fixed-asset class, PGC account codes, and useful life years."
+            : "Taxas anuais oficiais do Decreto Presidencial n.º 207/15 por classe de imobilizado, conta PGC e vida útil fiscal."
+        }
+      >
+        <div className="max-h-[60vh] overflow-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-zinc-50 text-left text-[11px] uppercase text-zinc-500">
+              <tr>
+                <th className="p-2">{locale === "en" ? "PGC" : "Conta"}</th>
+                <th className="p-2">{locale === "en" ? "Asset Class" : "Classe de Activo"}</th>
+                <th className="p-2 text-right">{locale === "en" ? "Rate/Yr" : "Taxa/Ano"}</th>
+                <th className="p-2 text-right">{locale === "en" ? "Life (Yrs)" : "Vida Útil"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {LEGAL_ASSET_CLASS_OPTIONS.map((row) => (
+                <tr key={row.code} className="border-t border-zinc-100">
+                  <td className="p-2 font-mono text-zinc-500">{row.pgc}</td>
+                  <td className="p-2 font-medium text-zinc-800">{locale === "en" ? row.en : row.pt}</td>
+                  <td className="p-2 text-right font-semibold tabular-nums text-teal-800">{row.rate}</td>
+                  <td className="p-2 text-right tabular-nums text-zinc-600">{row.life}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Modal>
     </div>
   );
