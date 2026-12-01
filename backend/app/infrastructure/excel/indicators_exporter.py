@@ -5,6 +5,7 @@ from io import BytesIO
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.chart import BarChart, DoughnutChart, LineChart, Reference
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
@@ -94,7 +95,7 @@ class IndicatorsExcelExporter:
         self._styles = self._build_styles()
         wb = Workbook()
 
-        self._sheet_index(wb.active)
+        idx_ws = wb.active
         self._sheet_capex(wb.create_sheet("CAPEX"))
         self._sheet_opex(wb.create_sheet("OPEX"))
         self._sheet_dre(wb.create_sheet("DRE"))
@@ -106,6 +107,7 @@ class IndicatorsExcelExporter:
         self._sheet_financing(wb.create_sheet("Financiamento" if self.lang == "pt" else "Financing"))
         self._sheet_assumptions(wb.create_sheet("Premissas" if self.lang == "pt" else "Assumptions"))
         self._sheet_reconciliation(wb.create_sheet("Reconciliação" if self.lang == "pt" else "Reconciliation"))
+        self._sheet_index(idx_ws)
 
         buffer = BytesIO()
         wb.save(buffer)
@@ -517,6 +519,114 @@ class IndicatorsExcelExporter:
             return list(range(0, self.horizon + 1))
         return [int(y) for y in years]
 
+    def _style_chart(
+        self,
+        chart,
+        *,
+        title: str,
+        width: float = 16.5,
+        height: float = 9.2,
+        palette: tuple[str, ...] = ("0B1F3A", "C6973F", "2E75D3", "94A3B8", "166534", "475569"),
+        legend_pos: str = "b",
+        is_line: bool = False,
+        is_pie: bool = False,
+    ) -> None:
+        """Aplica estética minimalista institucional aos gráficos nativos Excel."""
+        chart.title = title
+        chart.style = 2
+        chart.width = width
+        chart.height = height
+        if hasattr(chart, "legend") and chart.legend is not None:
+            chart.legend.position = "r" if is_pie else legend_pos
+        if is_pie:
+            return
+        for idx, s in enumerate(getattr(chart, "series", []) or []):
+            clr = palette[idx % len(palette)]
+            if is_line:
+                s.graphicalProperties.line.solidFill = clr
+                s.graphicalProperties.line.width = 24000
+            else:
+                s.graphicalProperties.solidFill = clr
+                s.graphicalProperties.line.solidFill = clr
+
+    def _kpi_formula_hint(self, key: str) -> str:
+        k = (key or "").lower().strip()
+        hints = {
+            "vpl": "=NPV(WACC, FCFF_1..N) - I0",
+            "tir": "=IRR(FCFF_0..N)",
+            "mirr": "=MIRR(FCFF_0..N, WACC, Reinvest)",
+            "pi": "=(VPL + I0) / I0",
+            "payback_simple": "min t : Sum(FCFF_1..t) >= I0",
+            "payback_discounted": "min t : Sum(PV_FCFF_1..t) >= I0",
+            "npv_investment_ratio": "=VPL / I0 * 100",
+            "break_even_revenue": "=(OPEX + Deprec) / Horizon",
+            "margin_of_safety": "=(Receita_N - BreakEven) / Receita_N * 100",
+            "viability_score": "min(100, TIR*2 + 15*[VPL>0])",
+            "roi": "=Lucro_Liquido_Total / I0 * 100",
+            "roe": "=Lucro_Liquido_Medio / Equity * 100",
+            "roa": "=Lucro_Liquido_Medio / Activo_Medio * 100",
+            "roic": "=SUM(NOPAT) / I0 * 100",
+            "ebitda": "=SUM(DRE!EBITDA_1..N)",
+            "ebitda_margin": "=EBITDA_Total / Receita_Total * 100",
+            "ebitda_margin_year_n": "=EBITDA_N / Receita_N * 100",
+            "net_margin": "=Lucro_Liquido_Total / Receita_Total * 100",
+            "gross_margin": "=(Receita - OPEX) / Receita * 100",
+            "operating_margin": "=(EBITDA - Deprec) / Receita * 100",
+            "net_income_total": "=SUM(DRE!NetIncome_1..N)",
+            "avg_annual_profit": "=AVERAGE(DRE!NetIncome_1..N)",
+            "current_ratio": "=Activo_Corrente / Passivo_Corrente",
+            "quick_ratio": "=(Activo_Corrente - Existencias) / Passivo_Corrente",
+            "cash_ratio": "=Caixa / Passivo_Corrente",
+            "working_capital": "=Existencias + Clientes - Fornecedores",
+            "debt_ratio": "=Divida / I0 * 100",
+            "equity_ratio": "=100 - Debt_Ratio",
+            "debt_to_equity": "=Divida / Capital_Proprio",
+            "interest_coverage": "=EBITDA_Total / Juros_Totais",
+            "asset_turnover": "=Receita_Total / I0",
+            "revenue_per_investment": "=Receita_Total / I0",
+            "opex_efficiency": "=Receita_Total / OPEX_Total",
+            "capex_intensity": "=CAPEX / Receita_Total * 100",
+            "revenue_growth_cagr": "=Revenue_Growth_Rate (%)",
+            "opex_ratio": "=OPEX_Total / Receita_Total * 100",
+            "depreciation_ratio": "=Deprec_Total / Receita_Total * 100",
+            "tax_burden": "=Imposto_Total / EBT_Total * 100",
+            "fcf_total": "=SUM(FCFF_1..N)",
+            "fcf_avg": "=AVERAGE(FCFF_1..N)",
+            "fcf_year_n": "=FCFF_Ano_N",
+            "operating_cash_flow": "=SUM(CFADS_1..N)",
+            "capex_total": "=SUM(CAPEX!Total)",
+            "opex_annual_avg": "=AVERAGE(OPEX!Total_1..N)",
+            "revenue_annual_avg": "=AVERAGE(DRE!Receita_1..N)",
+            "fcf_margin": "=SUM(FCFF_1..N) / Receita_Total * 100",
+            "cumulative_fcf_final": "=FCFF_Acumulado_Ano_N",
+            "discounted_fcf_total": "=VPL + I0",
+            "debt_service_coverage": "=AVERAGE(DSCR_1..N)",
+            "debt_service_coverage_min": "=MIN(DSCR_1..N)",
+            "financial_leverage": "=I0 / Capital_Proprio",
+            "operating_leverage": "=EBITDA_Total / Lucro_Liquido",
+            "breakeven_units_pct": "=BreakEven_Rev / Receita_Media * 100",
+            "sensitivity_discount_1pct": "=NPV(WACC+1%) - VPL",
+            "sensitivity_revenue_minus_10": "=NPV(Rev*-10%) - VPL",
+            "inflation_adjusted_npv": "=VPL / (1 + pi)^N",
+            "enpv": "=NPV(10%, Econ_CF_1..N) - I0",
+            "eirr": "=IRR(Econ_CF_0..N)",
+            "bcr": "=PV_Beneficios / PV_Custos",
+            "llcr": "=PV_CFADS / Divida_Inicial",
+            "icr_min": "=MIN(EBIT_t / Juros_t)",
+            "debt_capacity": "=PV_CFADS / 1.25",
+            "collateral_coverage": "=Activo_Nao_Corrente / Divida",
+            "eva_avg": "=AVERAGE(Lucro_Liquido_t - I0*WACC)",
+        }
+        if k in hints:
+            return hints[k]
+        if k.startswith("revenue_year_"):
+            return f"=DRE!{k.split('_')[-1]}_Receita"
+        if k.startswith("ebitda_year_"):
+            return f"=DRE!{k.split('_')[-1]}_EBITDA"
+        if k.startswith("fcf_year_"):
+            return f"='Cash Flow'!{k.split('_')[-1]}_FCFF"
+        return self._t("Motor SSoT (ViabilizA+)", "SSoT Engine (ViabilizA+)")
+
     # ── 1. Índice ───────────────────────────────────────────────────────
 
     def _sheet_index(self, ws) -> None:
@@ -600,6 +710,112 @@ class IndicatorsExcelExporter:
             row += 1
 
         row += 2
+        # Executive KPI Summary Scorecard + Dashboard Charts (referencing computed sheets)
+        ws.cell(
+            row=row,
+            column=1,
+            value=self._t("PAINEL EXECUTIVO DE KPIs & VEREDICTO (SSOT)", "EXECUTIVE KPI SCORECARD & VERDICT (SSOT)"),
+        ).font = self._styles["section"]
+        row += 1
+        self._write_headers(
+            ws,
+            row,
+            [
+                self._t("Dimensão", "Dimension"),
+                self._t("KPI Principal", "Key KPI"),
+                self._t("Valor / Fórmula", "Value / Formula"),
+                self._t("Meta / Critério", "Target / Criterion"),
+            ],
+        )
+        row += 1
+
+        dre_t = self._dre_coords.get("ws_title", "DRE")
+        cf_t = self._cf_coords.get("ws_title", "Cash Flow")
+        viab_t = self._t("Viabilidade", "Feasibility")
+        wacc_v = self._opt_num(self.assumptions.get("discount_rate"))
+        if wacc_v is None:
+            wacc_v = self._opt_num(self.summary.get("discount_rate"))
+        wacc_val = wacc_v if wacc_v is not None else 12.0
+        vpl_val = self._num(self.summary.get("vpl"))
+        tir_val = self._opt_num(self.summary.get("tir"))
+        i0_val = float(self.global_i0 or self.investment or 0.0)
+        pi_opt = self._opt_num(self.summary.get("pi"))
+        pi_val = pi_opt if pi_opt is not None else ((1.0 + vpl_val / i0_val) if i0_val else 0.0)
+        rev_sum = sum(self._dre.get("revenue", [0.0]))
+        ebt_sum = sum(self._dre.get("ebitda", [0.0]))
+        dscr_min = self._opt_num(self.summary.get("dscr_min"))
+        is_viable = bool(self.summary.get("is_viable"))
+
+        exec_cards = [
+            (self._t("Viabilidade", "Feasibility"), f"VPL ({self.currency})" if self.lang == "pt" else f"NPV ({self.currency})", f"='{viab_t}'!C{getattr(self, '_viab_vpl_row', 9)}" if hasattr(self, "_viab_vpl_row") else vpl_val, "> 0", "money"),
+            (self._t("Viabilidade", "Feasibility"), "TIR vs WACC" if self.lang == "pt" else "IRR vs WACC", f"{tir_val:.2f}% / {wacc_val:.2f}%" if tir_val is not None else self._t(f"Inviável vs {wacc_val:.2f}%", f"Unviable vs {wacc_val:.2f}%"), f"> {wacc_val:.2f}%", "text"),
+            (self._t("Valor / EVA", "Value / EVA"), self._t("Índice de Rentabilidade (IL)", "Profitability Index (PI)"), f"='{viab_t}'!C{getattr(self, '_viab_pi_row', 14)}" if hasattr(self, "_viab_pi_row") else round(pi_val, 2), "> 1.00x", "ratio"),
+            (self._t("Rentabilidade", "Profitability"), self._t("Receita Total / EBITDA Acum.", "Total Revenue / Cum. EBITDA"), f"='{dre_t}'!{get_column_letter(3 + self.horizon)}{self._dre_coords['rev']}" if self._dre_coords.get("rev") else rev_sum, f"EBITDA: {ebt_sum:,.0f}", "money"),
+            (self._t("Liquidez & Dívida", "Liquidity & Debt"), self._t("DSCR Mínimo", "Minimum DSCR"), round(float(dscr_min), 2) if dscr_min is not None else "—", ">= 1.20x", "ratio"),
+            (self._t("Decisão SSOT", "SSOT Verdict"), self._t("Veredicto do Projecto", "Project Verdict"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), self._t("Critérios Banco / UNIDO", "Bank / UNIDO Criteria"), "text"),
+        ]
+        for dim_name, kpi_lbl, val, target_lbl, kind in exec_cards:
+            ws.cell(row=row, column=1, value=dim_name)
+            ws.cell(row=row, column=2, value=kpi_lbl)
+            vc = ws.cell(row=row, column=3, value=val)
+            if kind == "money" and (isinstance(val, (int, float)) or (isinstance(val, str) and val.startswith("="))):
+                vc.number_format = self._money_fmt()
+                vc.alignment = self._styles["right"]
+            elif kind == "ratio" and (isinstance(val, (int, float)) or (isinstance(val, str) and val.startswith("="))):
+                vc.number_format = '0.00"x"'
+                vc.alignment = self._styles["right"]
+            else:
+                vc.alignment = self._styles["center"]
+            ws.cell(row=row, column=4, value=target_lbl).alignment = self._styles["center"]
+            self._style_body_row(ws, row, 4)
+            row += 1
+
+        chart_row = row + 2
+        if self._dre_coords.get("rev") and self._dre_coords.get("ebitda"):
+            dre_ws = ws.parent[dre_t]
+            idx_bar = BarChart()
+            idx_bar.type = "col"
+            idx_bar.grouping = "clustered"
+            for r_idx in (self._dre_coords["rev"], self._dre_coords["ebitda"], self._dre_coords["net"]):
+                idx_bar.add_data(
+                    Reference(dre_ws, min_col=3, max_col=2 + self.horizon, min_row=r_idx, max_row=r_idx),
+                    from_rows=True,
+                )
+                if idx_bar.series:
+                    idx_bar.series[-1].name = str(dre_ws.cell(row=r_idx, column=1).value or "")
+            idx_bar.set_categories(Reference(dre_ws, min_col=3, max_col=2 + self.horizon, min_row=self._dre_coords["hdr_row"], max_row=self._dre_coords["hdr_row"]))
+            self._style_chart(
+                idx_bar,
+                title=self._t("1. Evolução Financeira Anual: Receita, EBITDA & Resultado", "1. Annual Financial Evolution: Revenue, EBITDA & Net Income"),
+                width=16.5,
+                height=9.2,
+            )
+            ws.add_chart(idx_bar, f"A{chart_row}")
+
+        if self._cf_coords.get("fcff") and self._cf_coords.get("cum_fcf"):
+            cf_ws = ws.parent[cf_t]
+            idx_line = LineChart()
+            for k_r in ("fcff", "cum_fcf"):
+                r_idx = self._cf_coords[k_r]
+                idx_line.add_data(
+                    Reference(cf_ws, min_col=self._cf_coords["first_col"], max_col=self._cf_coords["last_col"], min_row=r_idx, max_row=r_idx),
+                    from_rows=True,
+                )
+                if idx_line.series:
+                    idx_line.series[-1].name = str(cf_ws.cell(row=r_idx, column=1).value or "")
+            idx_line.set_categories(
+                Reference(cf_ws, min_col=self._cf_coords["first_col"], max_col=self._cf_coords["last_col"], min_row=self._cf_coords["hdr_row"], max_row=self._cf_coords["hdr_row"])
+            )
+            self._style_chart(
+                idx_line,
+                title=self._t("2. Tendência de Liquidez & Valor: FCFF vs FCFF Acumulado", "2. Liquidity & Value Trend: FCFF vs Cumulative FCFF"),
+                width=16.5,
+                height=9.2,
+                is_line=True,
+            )
+            ws.add_chart(idx_line, f"D{chart_row}")
+
+        row = chart_row + 19
         conf = ws.cell(
             row=row,
             column=1,
@@ -661,6 +877,7 @@ class IndicatorsExcelExporter:
             amort = round(dep_base / dep_years, 2) if dep_years else 0.0
             total = cap_base
             amort_total = amort
+            amort_formula = f"=IF(G{row}>0,F{row}*(1-{salvage_pct:.4f})/G{row},0)"
             vals = [
                 self._t("Investimento Global CAPEX", "Global CAPEX Investment"),
                 self._t(
@@ -672,7 +889,7 @@ class IndicatorsExcelExporter:
                 cap_base,
                 cap_base,
                 dep_years,
-                amort,
+                amort_formula if cap_base else amort,
                 self._t("Base imobilizada oficial do motor financeiro (SSOT)", "Authoritative fixed-asset base (SSOT)"),
             ]
             for c, v in enumerate(vals, 1):
@@ -700,7 +917,7 @@ class IndicatorsExcelExporter:
                     unit_price,
                     f"=D{row}*E{row}" if qty and unit_price and abs(qty * unit_price - amount) < 0.02 else amount,
                     dep_years,
-                    amort,
+                    f"=IF(G{row}>0,F{row}*(1-{salvage_pct:.4f})/G{row},0)",
                     meaning,
                 ]
                 for c, v in enumerate(vals, 1):
@@ -767,6 +984,7 @@ class IndicatorsExcelExporter:
                 ],
             )
             row += 1
+            dep_start = row
             for cls_row in dep_sched["classes"]:
                 vals = [
                     f"{cls_row['pgc_account']} · {cls_row['label']}",
@@ -774,9 +992,9 @@ class IndicatorsExcelExporter:
                     f"{cls_row['rate_pct']:.2f}%",
                     cls_row["useful_life_years"] if cls_row["depreciable"] else 0,
                     cls_row["gross_value_base"],
-                    cls_row["residual_value_base"],
-                    cls_row["depreciable_base_aoa"],
-                    cls_row["annual_depreciation_base"],
+                    f"=E{row}*{salvage_pct:.4f}" if cls_row["depreciable"] else cls_row["residual_value_base"],
+                    f"=MAX(0,E{row}-F{row})" if cls_row["depreciable"] else 0.0,
+                    f"=IF(D{row}>0,G{row}/D{row},0)",
                     cls_row["legal_note"],
                 ]
                 for c, v in enumerate(vals, 1):
@@ -786,6 +1004,31 @@ class IndicatorsExcelExporter:
                         cell.alignment = self._styles["right"]
                 self._style_body_row(ws, row, 9)
                 row += 1
+            dep_end = row - 1
+            ws.cell(row=row, column=1, value=self._t("TOTAL DEPRECIAÇÃO LEGAL", "TOTAL STATUTORY DEPRECIATION"))
+            ws.cell(row=row, column=2, value=f"=SUM(B{dep_start}:B{dep_end})")
+            for col_i in (5, 6, 7, 8):
+                c_ltr = get_column_letter(col_i)
+                cell = ws.cell(row=row, column=col_i, value=f"=SUM({c_ltr}{dep_start}:{c_ltr}{dep_end})")
+                cell.number_format = self._money_fmt()
+                cell.alignment = self._styles["right"]
+            ws.cell(row=row, column=9, value=self._t("Fórmula: Quota Anual = (Bruto − Residual) / Vida Útil", "Formula: Annual Quota = (Gross − Residual) / Useful Life"))
+            self._style_body_row(ws, row, 9, total=True)
+            self._capex_chart_coords = (dep_start, dep_end)
+
+            chart_cap = DoughnutChart()
+            chart_cap.add_data(Reference(ws, min_col=5, min_row=dep_start - 1, max_row=dep_end), titles_from_data=True)
+            chart_cap.set_categories(Reference(ws, min_col=1, min_row=dep_start, max_row=dep_end))
+            self._style_chart(
+                chart_cap,
+                title=self._t("Estrutura Sectorial do CAPEX por Classe Legal", "CAPEX Breakdown by Statutory Asset Class"),
+                width=16.0,
+                height=9.0,
+                legend_pos="r",
+            )
+            ws.add_chart(chart_cap, f"A{row + 2}")
+        else:
+            self._capex_chart_coords = None
 
     # ── 3. OPEX ─────────────────────────────────────────────────────────
 
@@ -820,11 +1063,13 @@ class IndicatorsExcelExporter:
             *[self._t(f"Ano {y}", f"Year {y}") for y in range(1, n_years + 1)],
         ]
         self._write_headers(ws, row, headers)
+        opex_hdr_row = row
         row += 1
 
         opex_items = [i for i in self.cost_items if str(i.get("item_type", "")).lower() == "opex"]
         growth = self._num(self.assumptions.get("opex_growth_rate")) / 100.0
         totals = [0.0] * n_years
+        opex_start = row
 
         if opex_items:
             for item in opex_items:
@@ -898,6 +1143,7 @@ class IndicatorsExcelExporter:
                 self._style_body_row(ws, row, cols)
                 row += 1
 
+        opex_end = max(opex_start, row - 1)
         ws.cell(row=row, column=1, value=self._t("TOTAL OPEX", "TOTAL OPEX"))
         ws.cell(
             row=row,
@@ -915,10 +1161,12 @@ class IndicatorsExcelExporter:
                 "Cost base for P&L and operating cash flow",
             ),
         )
-        for y, val in enumerate(totals):
-            cell = ws.cell(row=row, column=4 + y, value=val)
+        for y in range(len(totals)):
+            col_ltr = get_column_letter(4 + y)
+            cell = ws.cell(row=row, column=4 + y, value=f"=SUM({col_ltr}{opex_start}:{col_ltr}{opex_end})")
             cell.number_format = self._money_fmt()
         self._style_body_row(ws, row, cols, total=True)
+        opex_tot_row = row
         self._opex_by_year = totals
 
         # Contabilidade Analítica por Centros de Custos
@@ -957,15 +1205,17 @@ class IndicatorsExcelExporter:
                 ],
             )
             row += 1
+            cc_start = row
+            cc_tot_row = cc_start + len(cc_data["centers"])
             for cc in cc_data["centers"]:
                 vals = [
                     cc["label"],
                     cc["nature_label"],
                     cc["items_count"],
                     cc["capex_base"],
-                    cc["capex_share_pct"] / 100.0,
+                    f"=IF($D${cc_tot_row}>0,D{row}/$D${cc_tot_row},0)",
                     cc["opex_base"],
-                    cc["opex_share_pct"] / 100.0,
+                    f"=IF($F${cc_tot_row}>0,F{row}/$F${cc_tot_row},0)",
                 ]
                 for c, v in enumerate(vals, 1):
                     cell = ws.cell(row=row, column=c, value=v)
@@ -977,16 +1227,54 @@ class IndicatorsExcelExporter:
                         cell.alignment = self._styles["right"]
                 self._style_body_row(ws, row, 7)
                 row += 1
+            cc_end = row - 1
+            ws.cell(row=row, column=1, value=self._t("TOTAL CENTROS DE CUSTOS", "TOTAL COST CENTERS"))
+            ws.cell(row=row, column=2, value=self._t("Contabilidade Analítica SSoT", "Analytical Accounting SSoT"))
+            ws.cell(row=row, column=3, value=f"=SUM(C{cc_start}:C{cc_end})")
+            ws.cell(row=row, column=4, value=f"=SUM(D{cc_start}:D{cc_end})").number_format = self._money_fmt()
+            ws.cell(row=row, column=5, value=f"=SUM(E{cc_start}:E{cc_end})").number_format = "0.0%"
+            ws.cell(row=row, column=6, value=f"=SUM(F{cc_start}:F{cc_end})").number_format = self._money_fmt()
+            ws.cell(row=row, column=7, value=f"=SUM(G{cc_start}:G{cc_end})").number_format = "0.0%"
+            self._style_body_row(ws, row, 7, total=True)
+
+            # Minimalist Cost Center CAPEX vs OPEX BarChart + OPEX Trend LineChart
+            cc_chart = BarChart()
+            cc_chart.type = "col"
+            cc_chart.grouping = "clustered"
+            cc_chart.add_data(Reference(ws, min_col=4, min_row=cc_start - 1, max_row=cc_end), titles_from_data=True)
+            cc_chart.add_data(Reference(ws, min_col=6, min_row=cc_start - 1, max_row=cc_end), titles_from_data=True)
+            cc_chart.set_categories(Reference(ws, min_col=1, min_row=cc_start, max_row=cc_end))
+            self._style_chart(
+                cc_chart,
+                title=self._t("CAPEX vs OPEX Ano 1 por Centro de Custos", "CAPEX vs Year-1 OPEX by Cost Center"),
+                width=16.5,
+                height=9.0,
+            )
+            ws.add_chart(cc_chart, f"A{row + 2}")
+
+            opex_trend = LineChart()
+            opex_trend.add_data(Reference(ws, min_col=4, max_col=3 + n_years, min_row=opex_tot_row, max_row=opex_tot_row), from_rows=True)
+            opex_trend.set_categories(Reference(ws, min_col=4, max_col=3 + n_years, min_row=opex_hdr_row, max_row=opex_hdr_row))
+            if opex_trend.series:
+                opex_trend.series[0].name = "TOTAL OPEX"
+            self._style_chart(
+                opex_trend,
+                title=self._t("Tendência Anual do OPEX Total", "Annual Total OPEX Trend"),
+                width=15.5,
+                height=9.0,
+                is_line=True,
+            )
+            ws.add_chart(opex_trend, f"F{row + 2}")
 
     # ── 4. DRE ──────────────────────────────────────────────────────────
 
     def _sheet_dre(self, ws) -> None:
-        cols = 2 + self.horizon  # rubrica + desc + anos
+        cols = 2 + self.horizon + 1  # rubrica + desc + anos + Total
         widths = {"A": 32, "B": 52}
         for i in range(3, cols + 1):
-            widths[get_column_letter(i)] = 12
+            widths[get_column_letter(i)] = 13
         self._set_widths(ws, widths)
-        self._paint_header(ws, max(cols, 6))
+        self._paint_header(ws, max(cols, 7))
         row = self._sheet_title(
             ws,
             self._t("DEMONSTRAÇÃO DE RESULTADOS (DRE)", "INCOME STATEMENT (P&L)"),
@@ -997,13 +1285,13 @@ class IndicatorsExcelExporter:
             row,
             self._t(
                 "A DRE mostra como a receita (vendas) se transforma em resultado líquido. "
-                "Leia a coluna «Descrição / Significado» para compreender cada rubrica.",
-                "The P&L shows how revenue (sales) turns into net income. "
-                "Read the «Description / Meaning» column to understand each line.",
+                "Cada linha apresenta fórmulas dinâmicas e totalização no horizonte.",
+                "The P&L shows how revenue (sales) turns into net income with live Excel formulas and horizon totals.",
             ),
             cols=cols,
         )
-        self._write_headers(ws, row, self._year_headers(False, with_desc=True))
+        dre_hdr_row = row
+        self._write_headers(ws, row, self._year_headers(False, with_desc=True) + [self._t("Total Horizonte", "Horizon Total")])
         row += 1
 
         revenue = self._cf_series("revenue")
@@ -1054,6 +1342,7 @@ class IndicatorsExcelExporter:
             (self._t(f"(-) Impostos ({tax_rate:g}%)", f"(-) Taxes ({tax_rate:g}%)"), self._financial_meaning("impostos"), tax_s, False, None),
             (self._t("Resultado Líquido", "Net Income"), self._financial_meaning("liquido"), net_s, True, lambda col: f"={col}{ebt_r}-{col}{tax_r}"),
         ]
+        last_yr_ltr = get_column_letter(2 + self.horizon)
         for label, meaning, series, is_total, formula_fn in lines:
             ws.cell(row=row, column=1, value=label)
             ws.cell(row=row, column=2, value=meaning)
@@ -1064,8 +1353,41 @@ class IndicatorsExcelExporter:
                 cell = ws.cell(row=row, column=col_idx, value=cell_val)
                 cell.number_format = self._money_fmt()
                 cell.alignment = self._styles["right"]
+            tot_cell = ws.cell(row=row, column=cols, value=f"=SUM(C{row}:{last_yr_ltr}{row})")
+            tot_cell.number_format = self._money_fmt()
+            tot_cell.alignment = self._styles["right"]
             self._style_body_row(ws, row, cols, total=is_total)
             row += 1
+
+        net_r = row - 1
+        self._dre_coords = {
+            "hdr_row": dre_hdr_row,
+            "rev": rev_r,
+            "opx": opx_r,
+            "ebitda": ebitda_r,
+            "net": net_r,
+            "last_col": 2 + self.horizon,
+        }
+
+        # Skip col 2 (Description) by referencing years row for categories (col 3..last)
+        dre_chart = BarChart()
+        dre_chart.type = "col"
+        dre_chart.grouping = "clustered"
+        for r_idx in (rev_r, ebitda_r, net_r):
+            dre_chart.add_data(
+                Reference(ws, min_col=3, max_col=2 + self.horizon, min_row=r_idx, max_row=r_idx),
+                from_rows=True,
+            )
+            if dre_chart.series:
+                dre_chart.series[-1].name = str(ws.cell(row=r_idx, column=1).value or "")
+        dre_chart.set_categories(Reference(ws, min_col=3, max_col=2 + self.horizon, min_row=dre_hdr_row, max_row=dre_hdr_row))
+        self._style_chart(
+            dre_chart,
+            title=self._t("Evolução Anual DRE: Receita, EBITDA & Resultado Líquido", "Annual P&L Trend: Revenue, EBITDA & Net Income"),
+            width=18.0,
+            height=9.5,
+        )
+        ws.add_chart(dre_chart, f"A{row + 2}")
 
         self._dre = {
             "revenue": rev,
@@ -1081,12 +1403,13 @@ class IndicatorsExcelExporter:
     # ── 5. Cash Flow ────────────────────────────────────────────────────
 
     def _sheet_cash_flow(self, ws) -> None:
-        cols = 2 + self.horizon + 1  # rubrica + desc + ano0..N
+        n_pts = self.horizon + 1
+        cols = 2 + n_pts + 1  # rubrica + desc + ano0..N + Total
         widths = {"A": 38, "B": 48}
         for i in range(3, cols + 1):
             widths[get_column_letter(i)] = 13
         self._set_widths(ws, widths)
-        self._paint_header(ws, max(cols, 6))
+        self._paint_header(ws, max(cols, 7))
         row = self._sheet_title(
             ws,
             self._t("FLUXO DE CAIXA PROJETADO (SSOT)", "PROJECTED CASH FLOW (SSOT)"),
@@ -1096,15 +1419,14 @@ class IndicatorsExcelExporter:
             ws,
             row,
             self._t(
-                "Consome directamente o motor financeiro oficial (FCFF, FCFE, CFADS, Serviço da Dívida, DSCR e Saldo de Caixa).",
-                "Consumes directly from the authoritative financial engine (FCFF, FCFE, CFADS, Debt Service, DSCR, Closing Cash).",
+                "Consome directamente o motor financeiro oficial com fórmulas dinâmicas Excel (FCFF, FCFE, CFADS, Serviço da Dívida, DSCR e Saldo de Caixa).",
+                "Consumes directly from the authoritative financial engine with live Excel formulas (FCFF, FCFE, CFADS, Debt Service, DSCR, Closing Cash).",
             ),
             cols=cols,
         )
-        self._write_headers(ws, row, self._year_headers(True, with_desc=True))
+        cf_hdr_row = row
+        self._write_headers(ws, row, self._year_headers(True, with_desc=True) + [self._t("Total / Média", "Total / Avg")])
         row += 1
-
-        n_pts = self.horizon + 1
 
         def pad0(attr: str) -> list[float]:
             s = self._cf_series(attr)
@@ -1150,10 +1472,11 @@ class IndicatorsExcelExporter:
         prin_out_series = [0.0] + [-v for v in prin[1:]]
 
         sections = [
-            (self._t("FLUXO OPERACIONAL & CFADS", "OPERATING FLOW & CFADS"), "", True, None, "money"),
-            ("EBITDA", self._financial_meaning("ebitda"), False, ebitda, "money"),
-            (self._t("(-) Impostos", "(-) Taxes"), self._financial_meaning("impostos"), False, [-v for v in tax], "money"),
+            ("sec_op", self._t("FLUXO OPERACIONAL & CFADS", "OPERATING FLOW & CFADS"), "", True, None, "money"),
+            ("ebitda", "EBITDA", self._financial_meaning("ebitda"), False, ebitda, "money"),
+            ("tax", self._t("(-) Impostos", "(-) Taxes"), self._financial_meaning("impostos"), False, [-v for v in tax], "money"),
             (
+                "dwc",
                 self._t("(-) Variação de Fundo de Maneio (ΔNFM)", "(-) Working Capital Change (ΔNFM)"),
                 self._financial_meaning("wc"),
                 False,
@@ -1161,30 +1484,33 @@ class IndicatorsExcelExporter:
                 "money",
             ),
             (
+                "cfads",
                 self._t("CFADS (Disponível p/ Serviço da Dívida)", "CFADS (Cash Available for Debt Service)"),
                 self._t("EBITDA - Impostos - ΔNFM (Ano 1..N)", "EBITDA - Taxes - ΔNFM (Year 1..N)"),
                 True,
                 cfads,
                 "money",
             ),
-            (self._t("INVESTIMENTO INICIAL (I₀ = CAPEX + NFM₀)", "INITIAL INVESTMENT (I₀ = CAPEX + NFM₀)"), "", True, None, "money"),
-            (self._t("(-) CAPEX Imobilizado", "(-) Fixed CAPEX"), self._financial_meaning("capex_cf"), False, capex_series, "money"),
-            (self._t("(-) NFM Inicial (NFM₀)", "(-) Initial Working Capital (NFM₀)"), self._t("Fundo de maneio + reserva inicial de tesouraria", "Initial working capital + cash reserve"), False, nfm_inv_series, "money"),
-            (self._t("FINANCIAMENTO & SERVIÇO DA DÍVIDA", "FINANCING & DEBT SERVICE"), "", True, None, "money"),
-            (self._t("Entrada Capital Próprio", "Equity Inflow"), self._financial_meaning("equity"), False, eq_in_series, "money"),
-            (self._t("Desembolso Dívida Bancária", "Debt Drawdown"), self._financial_meaning("divida"), False, debt_in_series, "money"),
-            (self._t("(-) Amortização Capital", "(-) Principal Repayment"), self._financial_meaning("amort_divida"), False, prin_out_series, "money"),
-            (self._t("(-) Juros Bancários", "(-) Debt Interest"), self._financial_meaning("juros"), False, [-v for v in intr], "money"),
-            (self._t("Serviço Total da Dívida", "Total Debt Service"), self._t("Amortização + Juros", "Principal + Interest"), True, ds_ssot, "money"),
-            (self._t("DSCR Anual (x)", "Annual DSCR (x)"), self._t("Rácio de cobertura: CFADS / Serviço da Dívida", "Coverage ratio: CFADS / Debt Service"), False, dscr, "ratio"),
-            (self._t("FLUXOS LIVRES & TESOURARIA", "FREE CASH FLOWS & CLOSING CASH"), "", True, None, "money"),
-            (self._t("FCFF (Fluxo Livre do Projecto)", "FCFF (Unlevered Project FCF)"), self._financial_meaning("fcf"), True, fcf_ssot, "money"),
-            (self._t("FCFF Acumulado", "Cumulative FCFF"), self._t("Evolução acumulada desde -I₀", "Cumulative cash balance from -I₀"), False, cum_fcf, "money"),
-            (self._t("FCFE (Fluxo do Accionista)", "FCFE (Free Cash Flow to Equity)"), self._t("Fluxo após imposto, ΔNFM e serviço da dívida", "Cash flow after tax, ΔNFM and debt service"), True, fcfe_ssot, "money"),
-            (self._t("Saldo de Caixa de Fecho (Tesouraria)", "Closing Cash Balance (Treasury)"), self._t("Reconcilia com Caixa líquido do Balanço", "Reconciles with Balance Sheet net cash"), True, closing_cash, "money"),
+            ("sec_inv", self._t("INVESTIMENTO INICIAL (I₀ = CAPEX + NFM₀)", "INITIAL INVESTMENT (I₀ = CAPEX + NFM₀)"), "", True, None, "money"),
+            ("capex0", self._t("(-) CAPEX Imobilizado", "(-) Fixed CAPEX"), self._financial_meaning("capex_cf"), False, capex_series, "money"),
+            ("nfm0", self._t("(-) NFM Inicial (NFM₀)", "(-) Initial Working Capital (NFM₀)"), self._t("Fundo de maneio + reserva inicial de tesouraria", "Initial working capital + cash reserve"), False, nfm_inv_series, "money"),
+            ("sec_fin", self._t("FINANCIAMENTO & SERVIÇO DA DÍVIDA", "FINANCING & DEBT SERVICE"), "", True, None, "money"),
+            ("eq_in", self._t("Entrada Capital Próprio", "Equity Inflow"), self._financial_meaning("equity"), False, eq_in_series, "money"),
+            ("debt_in", self._t("Desembolso Dívida Bancária", "Debt Drawdown"), self._financial_meaning("divida"), False, debt_in_series, "money"),
+            ("prin", self._t("(-) Amortização Capital", "(-) Principal Repayment"), self._financial_meaning("amort_divida"), False, prin_out_series, "money"),
+            ("intr", self._t("(-) Juros Bancários", "(-) Debt Interest"), self._financial_meaning("juros"), False, [-v for v in intr], "money"),
+            ("ds", self._t("Serviço Total da Dívida", "Total Debt Service"), self._t("Amortização + Juros", "Principal + Interest"), True, ds_ssot, "money"),
+            ("dscr", self._t("DSCR Anual (x)", "Annual DSCR (x)"), self._t("Rácio de cobertura: CFADS / Serviço da Dívida", "Coverage ratio: CFADS / Debt Service"), False, dscr, "ratio"),
+            ("sec_fcf", self._t("FLUXOS LIVRES & TESOURARIA", "FREE CASH FLOWS & CLOSING CASH"), "", True, None, "money"),
+            ("fcff", self._t("FCFF (Fluxo Livre do Projecto)", "FCFF (Unlevered Project FCF)"), self._financial_meaning("fcf"), True, fcf_ssot, "money"),
+            ("cum_fcf", self._t("FCFF Acumulado", "Cumulative FCFF"), self._t("Evolução acumulada desde -I₀", "Cumulative cash balance from -I₀"), False, cum_fcf, "money"),
+            ("fcfe", self._t("FCFE (Fluxo do Accionista)", "FCFE (Free Cash Flow to Equity)"), self._financial_meaning("fcfe") or self._t("Fluxo após imposto, ΔNFM e serviço da dívida", "Cash flow after tax, ΔNFM and debt service"), True, fcfe_ssot, "money"),
+            ("closing", self._t("Saldo de Caixa de Fecho (Tesouraria)", "Closing Cash Balance (Treasury)"), self._t("Reconcilia com Caixa líquido do Balanço", "Reconciles with Balance Sheet net cash"), True, closing_cash, "money"),
         ]
 
-        for label, meaning, is_section, series, fmt_kind in sections:
+        row_map: dict[str, int] = {}
+        last_cf_col = get_column_letter(2 + n_pts)
+        for key, label, meaning, is_section, series, fmt_kind in sections:
             if is_section and series is None:
                 ws.cell(row=row, column=1, value=label)
                 ws.cell(row=row, column=2, value=meaning or self._t("Secção", "Section"))
@@ -1192,15 +1518,105 @@ class IndicatorsExcelExporter:
                 row += 1
                 continue
 
+            row_map[key] = row
             ws.cell(row=row, column=1, value=label)
             ws.cell(row=row, column=2, value=meaning)
             for y, val in enumerate(series or []):
-                cell = ws.cell(row=row, column=3 + y, value="—" if val is None else float(val))
-                if val is not None:
+                col_idx = 3 + y
+                col_ltr = get_column_letter(col_idx)
+                cell_val: object
+                if key == "cfads" and y >= 1:
+                    cell_val = f"={col_ltr}{row_map['ebitda']}+{col_ltr}{row_map['tax']}+{col_ltr}{row_map['dwc']}"
+                elif key == "ds":
+                    cell_val = f"=-({col_ltr}{row_map['prin']}+{col_ltr}{row_map['intr']})"
+                elif key == "dscr" and y >= 1:
+                    cell_val = f'=IF({col_ltr}{row_map["ds"]}>0,{col_ltr}{row_map["cfads"]}/{col_ltr}{row_map["ds"]},"—")'
+                elif key == "cum_fcf":
+                    if y == 0:
+                        cell_val = f"={col_ltr}{row_map['fcff']}"
+                    else:
+                        prev_ltr = get_column_letter(col_idx - 1)
+                        cell_val = f"={prev_ltr}{row}+{col_ltr}{row_map['fcff']}"
+                else:
+                    cell_val = "—" if val is None else float(val)
+
+                cell = ws.cell(row=row, column=col_idx, value=cell_val)
+                if isinstance(cell_val, str) and cell_val.startswith("="):
                     cell.number_format = "0.00" if fmt_kind == "ratio" else self._money_fmt()
-                cell.alignment = self._styles["right"] if val is not None else self._styles["center"]
+                    cell.alignment = self._styles["right"]
+                elif val is not None:
+                    cell.number_format = "0.00" if fmt_kind == "ratio" else self._money_fmt()
+                    cell.alignment = self._styles["right"]
+                else:
+                    cell.alignment = self._styles["center"]
+
+            # Horizon total / average column
+            tot_cell = ws.cell(row=row, column=cols)
+            if fmt_kind == "ratio":
+                tot_cell.value = f'=IFERROR(AVERAGE(D{row}:{last_cf_col}{row}),"—")'
+                tot_cell.number_format = "0.00"
+                tot_cell.alignment = self._styles["right"]
+            elif key in ("cum_fcf", "closing"):
+                tot_cell.value = f"={last_cf_col}{row}"
+                tot_cell.number_format = self._money_fmt()
+                tot_cell.alignment = self._styles["right"]
+            else:
+                tot_cell.value = f"=SUM(C{row}:{last_cf_col}{row})"
+                tot_cell.number_format = self._money_fmt()
+                tot_cell.alignment = self._styles["right"]
+
             self._style_body_row(ws, row, cols, total=is_section)
             row += 1
+
+        self._cf_coords = {
+            "ws_title": ws.title,
+            "hdr_row": cf_hdr_row,
+            "first_col": 3,
+            "yr1_col": 4,
+            "last_col": 2 + n_pts,
+            **row_map,
+        }
+
+        # Minimalist Cash Flow Trend & Debt Coverage Charts
+        cf_trend = LineChart()
+        for k_row in ("fcff", "cum_fcf", "fcfe"):
+            r_idx = row_map[k_row]
+            cf_trend.add_data(
+                Reference(ws, min_col=3, max_col=2 + n_pts, min_row=r_idx, max_row=r_idx),
+                from_rows=True,
+            )
+            if cf_trend.series:
+                cf_trend.series[-1].name = str(ws.cell(row=r_idx, column=1).value or "")
+        cf_trend.set_categories(Reference(ws, min_col=3, max_col=2 + n_pts, min_row=cf_hdr_row, max_row=cf_hdr_row))
+        self._style_chart(
+            cf_trend,
+            title=self._t("Tendência de Fluxos: FCFF, FCFF Acumulado & FCFE", "Cash Flow Trend: FCFF, Cumulative FCFF & FCFE"),
+            width=16.5,
+            height=9.2,
+            is_line=True,
+        )
+        ws.add_chart(cf_trend, f"A{row + 2}")
+
+        if self.horizon >= 1:
+            ds_chart = BarChart()
+            ds_chart.type = "col"
+            ds_chart.grouping = "clustered"
+            for k_row in ("cfads", "ds"):
+                r_idx = row_map[k_row]
+                ds_chart.add_data(
+                    Reference(ws, min_col=4, max_col=2 + n_pts, min_row=r_idx, max_row=r_idx),
+                    from_rows=True,
+                )
+                if ds_chart.series:
+                    ds_chart.series[-1].name = str(ws.cell(row=r_idx, column=1).value or "")
+            ds_chart.set_categories(Reference(ws, min_col=4, max_col=2 + n_pts, min_row=cf_hdr_row, max_row=cf_hdr_row))
+            self._style_chart(
+                ds_chart,
+                title=self._t("Cobertura da Dívida: CFADS vs Serviço da Dívida", "Debt Coverage: CFADS vs Total Debt Service"),
+                width=15.5,
+                height=9.2,
+            )
+            ws.add_chart(ds_chart, f"G{row + 2}")
 
         self._debt0 = debt0
         self._equity0 = equity0
@@ -1294,77 +1710,245 @@ class IndicatorsExcelExporter:
     # ── 7. KPIs ─────────────────────────────────────────────────────────
 
     def _sheet_kpis(self, ws) -> None:
-        cols = 2 + self.horizon + 1  # rubrica + desc + anos + benchmark
-        widths = {"A": 28, "B": 48}
+        cols = 2 + self.horizon + 2  # rubrica + desc + anos + media + benchmark
+        widths = {"A": 30, "B": 46}
         for i in range(3, cols + 1):
             widths[get_column_letter(i)] = 11
-        widths[get_column_letter(cols)] = 12
+        widths[get_column_letter(cols - 1)] = 12
+        widths[get_column_letter(cols)] = 13
         self._set_widths(ws, widths)
         self._paint_header(ws, max(cols, 7))
         row = self._sheet_title(
             ws,
             self._t("INDICADORES DE DESEMPENHO (KPIs)", "PERFORMANCE INDICATORS (KPIs)"),
-            cols=cols,
+            cols=max(cols, 7),
         )
         row = self._intro(
             ws,
             row,
             self._t(
-                "KPIs traduzem os valores financeiros em percentagens e rácios. "
-                "A descrição indica o que cada indicador mede (margem, retorno, etc.).",
-                "KPIs translate financial values into percentages and ratios. "
-                "The description states what each indicator measures (margin, return, etc.).",
+                "KPIs organizados por tendência, comparação sectorial e arquitectura por dimensão, com fórmulas dinâmicas ligadas à DRE.",
+                "KPIs structured by trend, sector benchmark, and dimension architecture with live formulas linked to the P&L.",
             ),
-            cols=cols,
+            cols=max(cols, 7),
         )
-        headers = self._year_headers(False, with_desc=True) + ["Benchmark"]
+        kpi_hdr_row = row
+        headers = self._year_headers(False, with_desc=True) + [
+            self._t("Média", "Average"),
+            "Benchmark (%)",
+        ]
         self._write_headers(ws, row, headers)
         row += 1
 
         rev = self._dre.get("revenue", [0.0] * self.horizon)
-        opx = self._dre.get("opex", [0.0] * self.horizon)
         ebitda = self._dre.get("ebitda", [0.0] * self.horizon)
         net = self._dre.get("net", [0.0] * self.horizon)
         inv = self.global_i0 or self.investment or 1.0
-
-        def pct(vals, base):
-            return [(v / b * 100 if b else 0.0) for v, b in zip(vals, base)]
-
-        gross_m = pct([r - o for r, o in zip(rev, opx)], rev)
-        ebitda_m = pct(ebitda, rev)
-        net_m = pct(net, rev)
-        roi = [(n / inv * 100.0) for n in net]
         summary_roe = self._opt_num(self.summary.get("roe"))
         summary_roi = self._opt_num(self.summary.get("roi"))
         summary_ebitda = self._opt_num(self.summary.get("ebitda_margin"))
 
+        dre_title = self._dre_coords.get("ws_title", "DRE")
+        dre_rev = self._dre_coords.get("rev")
+        dre_opx = self._dre_coords.get("opx")
+        dre_ebt = self._dre_coords.get("ebitda")
+        dre_net = self._dre_coords.get("net")
+        last_yr_ltr = get_column_letter(2 + self.horizon)
+
         rows_data = [
-            (self._t("Margem Operacional Bruta (%)", "Gross Operating Margin (%)"), self._financial_meaning("margem_bruta_pct"), gross_m, "—"),
             (
+                "gross_m",
+                self._t("Margem Operacional Bruta (%)", "Gross Operating Margin (%)"),
+                self._financial_meaning("margem_bruta_pct"),
+                [round(((r - o) / r * 100.0) if r else 0.0, 2) for r, o in zip(rev, self._dre.get("opex", [0.0] * self.horizon))],
+                40.0,
+            ),
+            (
+                "ebitda_m",
                 self._t("Margem EBITDA (%)", "EBITDA Margin (%)"),
                 self._financial_meaning("margem_ebitda_pct"),
-                ebitda_m if any(ebitda_m) else [summary_ebitda or 0.0] * self.horizon,
-                "—",
+                [round((e / r * 100.0) if r else 0.0, 2) for e, r in zip(ebitda, rev)] if any(rev) else [summary_ebitda or 0.0] * self.horizon,
+                25.0,
             ),
-            (self._t("Margem Líquida (%)", "Net Margin (%)"), self._financial_meaning("margem_liq_pct"), net_m, "—"),
-            (self._t("ROE Acumulado (%)", "Cumulative ROE (%)"), self._financial_meaning("roe"), [summary_roe or 0.0] * self.horizon, "—"),
-            (self._t("ROI Anual s/ I₀ (%)", "Annual ROI on I₀ (%)"), self._financial_meaning("roi"), roi if any(roi) else [summary_roi or 0.0] * self.horizon, "—"),
+            (
+                "net_m",
+                self._t("Margem Líquida (%)", "Net Margin (%)"),
+                self._financial_meaning("margem_liq_pct"),
+                [round((n / r * 100.0) if r else 0.0, 2) for n, r in zip(net, rev)],
+                10.0,
+            ),
+            (
+                "roi",
+                self._t("ROI Anual s/ I₀ (%)", "Annual ROI on I₀ (%)"),
+                self._financial_meaning("roi"),
+                [round((n / inv * 100.0), 2) for n in net] if any(net) else [summary_roi or 0.0] * self.horizon,
+                20.0,
+            ),
+            (
+                "roe",
+                self._t("ROE Acumulado (%)", "Cumulative ROE (%)"),
+                self._financial_meaning("roe"),
+                [summary_roe or 0.0] * self.horizon,
+                18.0,
+            ),
         ]
-        for label, meaning, series, bench in rows_data:
+
+        kpi_start = row
+        kpi_row_map: dict[str, int] = {}
+        for key, label, meaning, series, bench in rows_data:
+            kpi_row_map[key] = row
             ws.cell(row=row, column=1, value=label)
             ws.cell(row=row, column=2, value=meaning)
             for y, val in enumerate(series[: self.horizon]):
-                cell = ws.cell(row=row, column=3 + y, value=round(float(val), 4))
+                col_idx = 3 + y
+                col_ltr = get_column_letter(col_idx)
+                cell_val: object = round(float(val), 2)
+                if key == "gross_m" and dre_rev and dre_opx:
+                    cell_val = f"=IF('{dre_title}'!{col_ltr}{dre_rev}>0,('{dre_title}'!{col_ltr}{dre_rev}-'{dre_title}'!{col_ltr}{dre_opx})/'{dre_title}'!{col_ltr}{dre_rev}*100,0)"
+                elif key == "ebitda_m" and dre_rev and dre_ebt:
+                    cell_val = f"=IF('{dre_title}'!{col_ltr}{dre_rev}>0,'{dre_title}'!{col_ltr}{dre_ebt}/'{dre_title}'!{col_ltr}{dre_rev}*100,0)"
+                elif key == "net_m" and dre_rev and dre_net:
+                    cell_val = f"=IF('{dre_title}'!{col_ltr}{dre_rev}>0,'{dre_title}'!{col_ltr}{dre_net}/'{dre_title}'!{col_ltr}{dre_rev}*100,0)"
+                elif key == "roi" and dre_net and inv > 0:
+                    cell_val = f"='{dre_title}'!{col_ltr}{dre_net}/{inv:.2f}*100"
+                cell = ws.cell(row=row, column=col_idx, value=cell_val)
                 cell.number_format = self._pct_fmt()
                 cell.alignment = self._styles["right"]
-            ws.cell(row=row, column=cols, value=bench).alignment = self._styles["center"]
+
+            avg_cell = ws.cell(row=row, column=cols - 1, value=f"=AVERAGE(C{row}:{last_yr_ltr}{row})")
+            avg_cell.number_format = self._pct_fmt()
+            avg_cell.alignment = self._styles["right"]
+
+            bench_cell = ws.cell(row=row, column=cols, value=float(bench))
+            bench_cell.number_format = self._pct_fmt()
+            bench_cell.alignment = self._styles["right"]
             self._style_body_row(ws, row, cols)
             row += 1
+        kpi_end = row - 1
 
-        # Indicator catalog from analysis (ALL indicators, no truncation)
-        row += 1
-        ws.cell(row=row, column=1, value=self._t("Indicadores calculados", "Calculated indicators")).font = self._styles["section"]
+        # Sectoral KPI Architecture Summary by Dimension (live COUNTIF over full catalog below)
         row += 2
+        ws.cell(row=row, column=1, value=self._t("Arquitectura Sectorial dos KPIs por Dimensão", "KPI Architecture by Dimension")).font = self._styles["section"]
+        row += 1
+        dim_hdr = row
+        self._write_headers(
+            ws,
+            row,
+            [
+                self._t("Dimensão", "Dimension"),
+                self._t("Chave Categoria", "Category Key"),
+                self._t("Qtd KPIs", "KPI Count"),
+                self._t("Peso (%)", "Weight (%)"),
+            ],
+        )
+        row += 1
+
+        seen_cats: list[str] = []
+        for ind in self.analysis.indicators:
+            cat = str(ind.category or "outros")
+            if cat not in seen_cats:
+                seen_cats.append(cat)
+        if not seen_cats:
+            seen_cats = ["viabilidade", "rentabilidade", "eficiencia", "liquidez", "fluxo_caixa", "risco"]
+
+        dim_labels = {
+            "viabilidade": self._t("Viabilidade", "Viability"),
+            "rentabilidade": self._t("Rentabilidade", "Profitability"),
+            "eficiencia": self._t("Eficiência", "Efficiency"),
+            "liquidez": self._t("Liquidez & Dívida", "Liquidity & Debt"),
+            "fluxo_caixa": self._t("Fluxo de Caixa", "Cash Flow"),
+            "risco": self._t("Risco & Sensibilidade", "Risk & Sensitivity"),
+            "valor": self._t("Valor / EVA", "Value / EVA"),
+            "operacional": self._t("Operacional", "Operational"),
+            "esg": "ESG",
+            "outros": self._t("Outros", "Others"),
+        }
+        dim_start = row
+        dim_tot_row = dim_start + len(seen_cats)
+        # Catalog starts cleanly below the 2-row dashboard chart block
+        chart_anchor_top = dim_start
+        chart_bottom_row = max(dim_tot_row + 20, chart_anchor_top + 36)
+        cat_hdr_row = chart_bottom_row + 2
+        cat_start = cat_hdr_row + 1
+        cat_end = max(cat_start, cat_start + len(self.analysis.indicators) - 1)
+
+        for cat_key in seen_cats:
+            ws.cell(row=row, column=1, value=dim_labels.get(cat_key, cat_key.replace("_", " ").title()))
+            ws.cell(row=row, column=2, value=cat_key)
+            cnt_cell = ws.cell(row=row, column=3, value=f'=COUNTIF($F${cat_start}:$F${cat_end},B{row})')
+            cnt_cell.alignment = self._styles["right"]
+            pct_cell = ws.cell(row=row, column=4, value=f"=IF($C${dim_tot_row}>0,C{row}/$C${dim_tot_row},0)")
+            pct_cell.number_format = "0.0%"
+            pct_cell.alignment = self._styles["right"]
+            self._style_body_row(ws, row, 4)
+            row += 1
+        dim_end = row - 1
+        ws.cell(row=row, column=1, value=self._t("TOTAL KPIs", "TOTAL KPIs"))
+        ws.cell(row=row, column=2, value=self._t(f"{len(seen_cats)} Dimensões", f"{len(seen_cats)} Dimensions"))
+        ws.cell(row=row, column=3, value=f"=SUM(C{dim_start}:C{dim_end})").alignment = self._styles["right"]
+        tot_pct = ws.cell(row=row, column=4, value=f"=SUM(D{dim_start}:D{dim_end})")
+        tot_pct.number_format = "0.0%"
+        tot_pct.alignment = self._styles["right"]
+        self._style_body_row(ws, row, 4, total=True)
+
+        # Chart 1: Horizontal Grouped Bar (Margins & ROI: Year 1 vs Year N vs Benchmark)
+        bench_bar = BarChart()
+        bench_bar.type = "bar"
+        bench_bar.grouping = "clustered"
+        for col_pick in (3, 2 + self.horizon, cols):
+            bench_bar.add_data(
+                Reference(ws, min_col=col_pick, max_col=col_pick, min_row=kpi_start, max_row=kpi_row_map["roi"]),
+                from_rows=False,
+            )
+            if bench_bar.series:
+                bench_bar.series[-1].name = str(ws.cell(row=kpi_hdr_row, column=col_pick).value or "")
+        bench_bar.set_categories(Reference(ws, min_col=1, max_col=1, min_row=kpi_start, max_row=kpi_row_map["roi"]))
+        self._style_chart(
+            bench_bar,
+            title=self._t(f"Margens & Retorno (%): Ano 1 vs Ano {self.horizon} vs Benchmark", f"Margins & Return (%): Year 1 vs Year {self.horizon} vs Benchmark"),
+            width=16.5,
+            height=8.8,
+        )
+        ws.add_chart(bench_bar, f"F{chart_anchor_top}")
+
+        # Chart 2: Doughnut (Sectoral KPI Architecture by Dimension)
+        dim_donut = DoughnutChart()
+        dim_donut.holeSize = 58
+        dim_donut.add_data(Reference(ws, min_col=3, min_row=dim_hdr, max_row=dim_end), titles_from_data=True)
+        dim_donut.set_categories(Reference(ws, min_col=1, min_row=dim_start, max_row=dim_end))
+        self._style_chart(
+            dim_donut,
+            title=self._t("Arquitectura dos KPIs por Dimensão", "KPI Architecture by Dimension"),
+            width=13.5,
+            height=9.2,
+            is_pie=True,
+        )
+        ws.add_chart(dim_donut, f"A{dim_tot_row + 2}")
+
+        # Chart 3: Line Trend (Gross, EBITDA, Net Margin & ROI Trajectory)
+        if self.horizon >= 2:
+            kpi_line = LineChart()
+            for r_idx in range(kpi_start, kpi_row_map["roi"] + 1):
+                kpi_line.add_data(
+                    Reference(ws, min_col=3, max_col=2 + self.horizon, min_row=r_idx, max_row=r_idx),
+                    from_rows=True,
+                )
+                if kpi_line.series:
+                    kpi_line.series[-1].name = str(ws.cell(row=r_idx, column=1).value or "")
+            kpi_line.set_categories(Reference(ws, min_col=3, max_col=2 + self.horizon, min_row=kpi_hdr_row, max_row=kpi_hdr_row))
+            self._style_chart(
+                kpi_line,
+                title=self._t("Tendência Anual de Margens & ROI (%)", "Annual Margin & ROI Trend (%)"),
+                width=16.5,
+                height=9.2,
+                is_line=True,
+            )
+            ws.add_chart(kpi_line, f"F{dim_tot_row + 2}")
+
+        # Indicator catalog from analysis (ALL indicators, no truncation + Formula column)
+        row = chart_bottom_row
+        ws.cell(row=row, column=1, value=self._t("Catálogo Completo de Indicadores Calculados (SSOT)", "Full Calculated Indicators Catalog (SSOT)")).font = self._styles["section"]
+        row = cat_hdr_row
         self._write_headers(
             ws,
             row,
@@ -1375,6 +1959,7 @@ class IndicatorsExcelExporter:
                 self._t("Valor", "Value"),
                 self._t("Unidade", "Unit"),
                 self._t("Categoria", "Category"),
+                self._t("Fórmula / Base de Cálculo", "Formula / Calculation Basis"),
             ],
         )
         row += 1
@@ -1392,27 +1977,28 @@ class IndicatorsExcelExporter:
                 cell.number_format = self._money_fmt() if ind.unit in (self.currency, "AOA", "USD", "EUR") else self._pct_fmt()
             ws.cell(row=row, column=5, value=ind.unit)
             ws.cell(row=row, column=6, value=ind.category)
-            self._style_body_row(ws, row, 6)
+            ws.cell(row=row, column=7, value=self._kpi_formula_hint(str(ind.key or "")))
+            self._style_body_row(ws, row, 7)
             row += 1
 
     # ── 8. Viabilidade ──────────────────────────────────────────────────
 
     def _sheet_viability(self, ws) -> None:
-        self._set_widths(ws, {"A": 34, "B": 52, "C": 20, "D": 18, "E": 12})
+        self._set_widths(ws, {"A": 34, "B": 48, "C": 20, "D": 18, "E": 12, "F": 44})
         self._paint_header(ws, 6)
         row = self._sheet_title(
             ws,
             self._t("ANÁLISE DE VIABILIDADE ECONÓMICA", "ECONOMIC FEASIBILITY ANALYSIS"),
-            cols=5,
+            cols=6,
         )
         row = self._intro(
             ws,
             row,
             self._t(
-                "Indicadores-chave oficiais (SSOT). Valores não convergentes (TIR/Payback) são sinalizados claramente sem mascarar como 0.",
-                "Official SSOT decision metrics. Non-convergent values (IRR/Payback) are flagged explicitly without masking as 0.",
+                "Indicadores-chave oficiais (SSOT) com fórmulas dinâmicas ligadas ao Fluxo de Caixa. Valores não convergentes (TIR/Payback) são sinalizados claramente sem mascarar como 0.",
+                "Official SSOT decision metrics with live Excel formulas linked to Cash Flow. Non-convergent values (IRR/Payback) are flagged explicitly without masking as 0.",
             ),
-            cols=5,
+            cols=6,
         )
         self._write_headers(
             ws,
@@ -1423,6 +2009,7 @@ class IndicatorsExcelExporter:
                 self._t("Valor", "Value"),
                 "Benchmark",
                 "Status",
+                self._t("Fórmula Excel / Regra", "Excel Formula / Rule"),
             ],
         )
         row += 1
@@ -1447,7 +2034,7 @@ class IndicatorsExcelExporter:
             return "OK" if cond else self._t("Rever", "Review")
 
         tir_disp = (
-            f"{tir:.2f}%"
+            round(float(tir), 2)
             if tir is not None
             else self._t("Inviável (< 0% / n.c.)", "Unviable (< 0% / n.c.)")
         )
@@ -1462,35 +2049,77 @@ class IndicatorsExcelExporter:
             else f"> {self.horizon} {self._t('anos', 'years')}"
         )
 
+        capex_r = row
+        nfm_r = row + 1
+        i0_r = row + 2
+        wacc_r = row + 3
+        vpl_r = row + 4
+        pi_r = row + 9
+        self._viab_vpl_row = vpl_r
+        self._viab_pi_row = pi_r
+
+        cf_t = self._cf_coords.get("ws_title", "Cash Flow")
+        fcff_r = self._cf_coords.get("fcff")
+        cf_yr1_ltr = get_column_letter(self._cf_coords.get("yr1_col", 4))
+        cf_last_ltr = get_column_letter(self._cf_coords.get("last_col", 3 + self.horizon))
+        vpl_formula = (
+            f"=NPV(C{wacc_r}/100,'{cf_t}'!{cf_yr1_ltr}{fcff_r}:{cf_last_ltr}{fcff_r})+'{cf_t}'!C{fcff_r}"
+            if fcff_r
+            else vpl
+        )
+
         rows = [
-            (self._t("CAPEX Inicial (4.1)", "Initial CAPEX"), self._t("Soma dos activos fixos", "Sum of fixed assets"), float(self.capex_initial or 0.0), "—", "OK"),
-            (self._t("NFM Inicial (NFM₀)", "Initial Working Capital (NFM₀)"), self._t("Fundo de maneio + reserva tesouraria", "Working capital + reserve"), float(self.nfm_initial or 0.0), "—", "OK"),
-            (self._t("Investimento Global (I₀ = CAPEX + NFM₀)", "Global Investment (I₀)"), self._t("Base descontada no Ano 0 (FCFF[0])", "Discounted Year-0 capital outflow"), i0_val, "—", "OK"),
-            (self._t("WACC (Custo de Capital)", "WACC (Cost of Capital)"), self._financial_meaning("wacc"), f"{wacc:.2f}%", f"{wacc:.2f}%", "OK"),
-            ("VPL" if self.lang == "pt" else "NPV", self._financial_meaning("vpl"), vpl, "> 0", status_ok(vpl > 0)),
-            ("TIR" if self.lang == "pt" else "IRR", self._financial_meaning("tir"), tir_disp, f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc)),
-            (self._t("Payback Simples", "Simple Payback"), self._financial_meaning("payback"), pb_disp, f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(payback is not None and payback <= self.horizon)),
-            (self._t("Payback Descontado", "Discounted Payback"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery"), dpb_disp, f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(dpayback is not None and dpayback <= self.horizon)),
-            (self._t("ROI Acumulado", "Cumulative ROI"), self._financial_meaning("roi"), f"{roi:.2f}%", "> 0%", status_ok(roi > 0)),
-            (self._t("Índice de Lucratividade (IL/PI)", "Profitability Index (PI)"), self._financial_meaning("pi"), f"{pi_val:.2f}x", "> 1.00x", status_ok(pi_val > 1.0)),
-            (self._t("DSCR Mínimo / Médio", "Min / Avg DSCR"), self._t("Cobertura mínima do serviço da dívida", "Minimum debt service coverage ratio"), f"{dscr_min:.2f}x / {dscr_avg:.2f}x" if dscr_min is not None and dscr_avg is not None else "—", ">= 1.20x", status_ok(dscr_min is None or dscr_min >= 1.20)),
-            (self._t("Veredicto", "Verdict"), self._financial_meaning("veredicto"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), self._t("VPL>0, TIR>WACC, DSCR>=1.2", "NPV>0, IRR>WACC, DSCR>=1.2"), status_ok(is_viable)),
+            (self._t("CAPEX Inicial (4.1)", "Initial CAPEX"), self._t("Soma dos activos fixos", "Sum of fixed assets"), float(self.capex_initial or 0.0), "money", "—", "OK", self._t("Total CAPEX (Planilha 2)", "CAPEX Total (Sheet 2)")),
+            (self._t("NFM Inicial (NFM₀)", "Initial Working Capital (NFM₀)"), self._t("Fundo de maneio + reserva tesouraria", "Working capital + reserve"), float(self.nfm_initial or 0.0), "money", "—", "OK", self._t("Fundo de Maneio inicial", "Initial working capital")),
+            (self._t("Investimento Global (I₀ = CAPEX + NFM₀)", "Global Investment (I₀)"), self._t("Base descontada no Ano 0 (FCFF[0])", "Discounted Year-0 capital outflow"), f"=C{capex_r}+C{nfm_r}", "money", "—", "OK", f"=C{capex_r}+C{nfm_r}"),
+            (self._t("WACC (Custo de Capital)", "WACC (Cost of Capital)"), self._financial_meaning("wacc"), round(float(wacc), 2), "pct", f"{wacc:.2f}%", "OK", self._kpi_formula_hint("wacc")),
+            ("VPL" if self.lang == "pt" else "NPV", self._financial_meaning("vpl"), vpl_formula, "money", "> 0", status_ok(vpl > 0), self._kpi_formula_hint("vpl")),
+            ("TIR" if self.lang == "pt" else "IRR", self._financial_meaning("tir"), tir_disp, "pct" if tir is not None else "text", f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc), self._kpi_formula_hint("tir")),
+            (self._t("Payback Simples", "Simple Payback"), self._financial_meaning("payback"), pb_disp, "text", f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(payback is not None and payback <= self.horizon), self._kpi_formula_hint("payback")),
+            (self._t("Payback Descontado", "Discounted Payback"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery"), dpb_disp, "text", f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(dpayback is not None and dpayback <= self.horizon), self._kpi_formula_hint("discounted_payback")),
+            (self._t("ROI Acumulado", "Cumulative ROI"), self._financial_meaning("roi"), round(float(roi), 2), "pct", "> 0%", status_ok(roi > 0), self._kpi_formula_hint("roi")),
+            (self._t("Índice de Lucratividade (IL/PI)", "Profitability Index (PI)"), self._financial_meaning("pi"), f"=IF(C{i0_r}>0,1+C{vpl_r}/C{i0_r},0)" if i0_val > 0 else round(float(pi_val), 2), "ratio", "> 1.00x", status_ok(pi_val > 1.0), f"=1+C{vpl_r}/C{i0_r}"),
+            (self._t("DSCR Mínimo / Médio", "Min / Avg DSCR"), self._t("Cobertura mínima do serviço da dívida", "Minimum debt service coverage ratio"), f"{dscr_min:.2f}x / {dscr_avg:.2f}x" if dscr_min is not None and dscr_avg is not None else "—", "text", ">= 1.20x", status_ok(dscr_min is None or dscr_min >= 1.20), self._kpi_formula_hint("dscr")),
+            (self._t("Veredicto", "Verdict"), self._financial_meaning("veredicto"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), "text", self._t("VPL>0, TIR>WACC, DSCR>=1.2", "NPV>0, IRR>WACC, DSCR>=1.2"), status_ok(is_viable), self._t("VPL>0 AND TIR>WACC AND DSCR>=1.2", "NPV>0 AND IRR>WACC AND DSCR>=1.2")),
         ]
-        for label, meaning, value, bench, st in rows:
+        viab_start = row
+        for label, meaning, value, fmt_kind, bench, st, f_hint in rows:
             ws.cell(row=row, column=1, value=label)
             ws.cell(row=row, column=2, value=meaning)
             cell = ws.cell(row=row, column=3, value=value)
-            if isinstance(value, (int, float)):
+            if fmt_kind == "money":
                 cell.number_format = self._money_fmt()
+                cell.alignment = self._styles["right"]
+            elif fmt_kind == "pct":
+                cell.number_format = self._pct_fmt()
+                cell.alignment = self._styles["right"]
+            elif fmt_kind == "ratio":
+                cell.number_format = '0.00"x"'
+                cell.alignment = self._styles["right"]
             ws.cell(row=row, column=4, value=bench)
             st_cell = ws.cell(row=row, column=5, value=st)
             st_cell.font = self._styles["ok"] if st == "OK" else Font(name="Calibri", size=10, bold=True, color=self.DANGER)
             st_cell.alignment = self._styles["center"]
-            self._style_body_row(ws, row, 5)
+            ws.cell(row=row, column=6, value=f_hint).font = self._styles["muted"]
+            self._style_body_row(ws, row, 6)
             row += 1
 
+        # Minimalist Feasibility Capital vs VPL Chart
+        viab_chart = BarChart()
+        viab_chart.type = "col"
+        viab_chart.add_data(Reference(ws, min_col=3, min_row=viab_start - 1, max_row=viab_start + 2), titles_from_data=True)
+        viab_chart.set_categories(Reference(ws, min_col=1, min_row=viab_start, max_row=viab_start + 2))
+        self._style_chart(
+            viab_chart,
+            title=self._t("Composição do Investimento Global (I₀)", "Global Investment Composition (I₀)"),
+            width=15.0,
+            height=8.6,
+        )
+        ws.add_chart(viab_chart, f"A{row + 2}")
+        row += 19
+
         if self.hash:
-            row += 2
+            row += 1
             ws.cell(row=row, column=1, value="Hash SHA-256").font = self._styles["muted"]
             ws.merge_cells(start_row=row + 1, start_column=1, end_row=row + 1, end_column=5)
             ws.cell(row=row + 1, column=1, value=self.hash).font = Font(name="Consolas", size=8, color=self.MUTED)
@@ -1533,18 +2162,41 @@ class IndicatorsExcelExporter:
                 ],
             )
             row += 1
+            t_npv_hdr = row - 1
+            t_npv_start = row
             for item in tornado_npv:
                 label = item.get("label") or item.get("key") or "—"
                 ws.cell(row=row, column=1, value=label)
                 ws.cell(row=row, column=2, value=self._t(f"Sensibilidade recalculada do VPL face a variação em {label}.", f"Recalculated NPV sensitivity to {label}."))
                 for c_idx, k in enumerate(("low_npv", "base_npv", "high_npv", "impact"), 3):
                     val = item.get(k)
-                    cell = ws.cell(row=row, column=c_idx, value=float(val) if val is not None else "—")
-                    if val is not None:
+                    if k == "impact" and item.get("low_npv") is not None and item.get("high_npv") is not None:
+                        cell = ws.cell(row=row, column=c_idx, value=f"=ABS(E{row}-C{row})")
                         cell.number_format = self._money_fmt()
                         cell.alignment = self._styles["right"]
+                    else:
+                        cell = ws.cell(row=row, column=c_idx, value=float(val) if val is not None else "—")
+                        if val is not None:
+                            cell.number_format = self._money_fmt()
+                            cell.alignment = self._styles["right"]
                 self._style_body_row(ws, row, 6)
                 row += 1
+            t_npv_end = row - 1
+            if t_npv_end >= t_npv_start:
+                torn_chart = BarChart()
+                torn_chart.type = "bar"
+                torn_chart.grouping = "clustered"
+                torn_chart.add_data(Reference(ws, min_col=3, min_row=t_npv_hdr, max_row=t_npv_end), titles_from_data=True)
+                torn_chart.add_data(Reference(ws, min_col=5, min_row=t_npv_hdr, max_row=t_npv_end), titles_from_data=True)
+                torn_chart.set_categories(Reference(ws, min_col=1, min_row=t_npv_start, max_row=t_npv_end))
+                self._style_chart(
+                    torn_chart,
+                    title=self._t("Gráfico Tornado: Impacto no VPL (Choque Baixo vs Alto)", "Tornado Chart: NPV Impact (Low vs High Shock)"),
+                    width=16.5,
+                    height=8.8,
+                )
+                ws.add_chart(torn_chart, f"A{row + 1}")
+                row += 19
 
         if tornado_irr:
             row += 1
@@ -1672,14 +2324,16 @@ class IndicatorsExcelExporter:
             (self._t("Capital Próprio", "Equity"), self._financial_meaning("fonte_equity"), equity_amt, wacc),
             (self._t(f"Dívida Bancária ({amort_sys})", f"Bank Debt ({amort_sys})"), self._financial_meaning("fonte_divida"), debt_amt, interest),
         ]
+        src_hdr = row - 1
         src_start = row
+        src_tot_row = src_start + len(sources)
         for name, meaning, amount, cost in sources:
-            pct = (amount / total * 100.0) if total else 0.0
             ws.cell(row=row, column=1, value=name)
             ws.cell(row=row, column=2, value=meaning)
             cell = ws.cell(row=row, column=3, value=round(float(amount), 2))
             cell.number_format = self._money_fmt()
-            ws.cell(row=row, column=4, value=round(pct, 2)).number_format = self._pct_fmt()
+            pct_c = ws.cell(row=row, column=4, value=f"=IF($C${src_tot_row}>0,C{row}/$C${src_tot_row}*100,0)")
+            pct_c.number_format = self._pct_fmt()
             ws.cell(row=row, column=5, value=round(float(cost), 2)).number_format = self._pct_fmt()
             self._style_body_row(ws, row, 5)
             row += 1
@@ -1694,7 +2348,20 @@ class IndicatorsExcelExporter:
         self._style_body_row(ws, row, 5, total=True)
         row += 1
 
-        row += 2
+        cap_donut = DoughnutChart()
+        cap_donut.holeSize = 58
+        cap_donut.add_data(Reference(ws, min_col=3, min_row=src_hdr, max_row=src_end), titles_from_data=True)
+        cap_donut.set_categories(Reference(ws, min_col=1, min_row=src_start, max_row=src_end))
+        self._style_chart(
+            cap_donut,
+            title=self._t("Estrutura de Capital (Capital Próprio vs Dívida)", "Capital Structure (Equity vs Bank Debt)"),
+            width=13.5,
+            height=8.4,
+            is_pie=True,
+        )
+        ws.add_chart(cap_donut, f"A{row + 1}")
+        row += 18
+
         ws.cell(row=row, column=1, value=self._t(f"Tabela de Amortização Bancária ({amort_sys})", f"Debt Amortization Schedule ({amort_sys})")).font = self._styles["section"]
         row += 1
         row = self._intro(
@@ -1706,6 +2373,7 @@ class IndicatorsExcelExporter:
             ),
             cols=6,
         )
+        am_hdr = row
         self._write_headers(
             ws,
             row,
@@ -1725,12 +2393,13 @@ class IndicatorsExcelExporter:
         cf_bal = self._cf_series("debt_balance")
         open_bal = float(cf_bal[0]) if cf_bal else float(debt_amt or 0.0)
 
+        am_start = row
         for y in range(1, self.horizon + 1):
             prin_y = float(cf_prin[y]) if y < len(cf_prin) else 0.0
             int_y = float(cf_int[y]) if y < len(cf_int) else 0.0
             close_y = float(cf_bal[y]) if y < len(cf_bal) else max(0.0, round(open_bal - prin_y, 2))
             ws.cell(row=row, column=1, value=self._t(f"Ano {y}", f"Year {y}"))
-            c_open = ws.cell(row=row, column=2, value=round(open_bal, 2))
+            c_open = ws.cell(row=row, column=2, value=round(open_bal, 2) if y == 1 else f"=F{row - 1}")
             c_prin = ws.cell(row=row, column=3, value=round(prin_y, 2))
             c_int = ws.cell(row=row, column=4, value=round(int_y, 2))
             c_pay = ws.cell(row=row, column=5, value=f"=C{row}+D{row}")
@@ -1740,6 +2409,41 @@ class IndicatorsExcelExporter:
             self._style_body_row(ws, row, 6)
             open_bal = close_y
             row += 1
+        am_end = row - 1
+        ws.cell(row=row, column=1, value=self._t("TOTAL SERVIÇO DA DÍVIDA", "TOTAL DEBT SERVICE"))
+        ws.cell(row=row, column=2, value="—").alignment = self._styles["center"]
+        for c_i in (3, 4, 5):
+            col_l = get_column_letter(c_i)
+            tot_c = ws.cell(row=row, column=c_i, value=f"=SUM({col_l}{am_start}:{col_l}{am_end})")
+            tot_c.number_format = self._money_fmt()
+        ws.cell(row=row, column=6, value=f"=F{am_end}").number_format = self._money_fmt()
+        self._style_body_row(ws, row, 6, total=True)
+
+        if am_end >= am_start:
+            ds_bar = BarChart()
+            ds_bar.type = "col"
+            ds_bar.grouping = "stacked"
+            ds_bar.add_data(Reference(ws, min_col=3, max_col=4, min_row=am_hdr, max_row=am_end), titles_from_data=True)
+            ds_bar.set_categories(Reference(ws, min_col=1, min_row=am_start, max_row=am_end))
+            self._style_chart(
+                ds_bar,
+                title=self._t("Serviço Anual da Dívida: Amortização + Juros", "Annual Debt Service: Principal + Interest"),
+                width=15.5,
+                height=8.8,
+            )
+            ws.add_chart(ds_bar, f"A{row + 2}")
+
+            bal_line = LineChart()
+            bal_line.add_data(Reference(ws, min_col=6, min_row=am_hdr, max_row=am_end), titles_from_data=True)
+            bal_line.set_categories(Reference(ws, min_col=1, min_row=am_start, max_row=am_end))
+            self._style_chart(
+                bal_line,
+                title=self._t("Evolução do Saldo Devedor Bancário", "Bank Debt Closing Balance Trend"),
+                width=15.5,
+                height=8.8,
+                is_line=True,
+            )
+            ws.add_chart(bal_line, f"D{row + 2}")
 
     # ── 11. Premissas ───────────────────────────────────────────────────
 

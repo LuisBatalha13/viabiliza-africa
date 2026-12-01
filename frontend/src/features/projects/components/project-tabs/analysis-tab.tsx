@@ -15,6 +15,7 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
 import {
   CostCenterBreakdownChart,
+  ExecutiveKpiDashboard,
   LegalDepreciationChart,
   MonteCarloChart,
   ScenarioCompareChart,
@@ -75,6 +76,7 @@ export function AnalysisTab({ project }: { project: Project }) {
   const [scenarios, setScenarios] = useState<ScenarioAnalysisResult | null>(null);
   const [runningScenarios, setRunningScenarios] = useState(false);
   const [section, setSection] = useState("summary");
+  const [selectedKpiCategory, setSelectedKpiCategory] = useState<string>("all");
 
   const canRun = user?.role === "admin" || (user?.role === "financial" && project.is_owner);
 
@@ -363,6 +365,15 @@ export function AnalysisTab({ project }: { project: Project }) {
             />
           ) : (
             <>
+              <ExecutiveKpiDashboard
+                projectName={project.name}
+                sector={project.sector}
+                currency={project.currency}
+                analysis={latest}
+                locale={locale}
+                intlLocale={intlLocale}
+              />
+
               <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {summaryEntries.map(({ key, label, value }, index) => (
                   <article
@@ -686,22 +697,66 @@ export function AnalysisTab({ project }: { project: Project }) {
                 </div>
               ) : null}
 
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+                  {locale === "en"
+                    ? "KPI Catalog Organized by Dimension"
+                    : "Catálogo de KPIs Organizado por Dimensão"}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedKpiCategory("all")}
+                    className={cn(
+                      "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                      selectedKpiCategory === "all"
+                        ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
+                        : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50",
+                    )}
+                  >
+                    {locale === "en" ? "All" : "Todos"} ({indicatorCount})
+                  </button>
+                  {Object.entries(groupedIndicators).map(([cat, list]) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedKpiCategory(cat)}
+                      className={cn(
+                        "rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors",
+                        selectedKpiCategory === cat
+                          ? "border-[#0B1F3A] bg-[#0B1F3A] text-white"
+                          : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50",
+                      )}
+                    >
+                      {t(`analysis.categories.${CATEGORY_LABELS[cat] ?? "outros"}`)} ({list.length})
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid gap-4 lg:grid-cols-2">
-                {Object.entries(groupedIndicators).map(([category, items]) => (
-                  <div key={category} className="rounded-xl border border-zinc-100 bg-zinc-50/50 p-4">
-                    <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-teal-800">
-                      {t(`analysis.categories.${CATEGORY_LABELS[category] ?? "outros"}`)}
-                    </h3>
+                {Object.entries(groupedIndicators)
+                  .filter(([category]) => selectedKpiCategory === "all" || selectedKpiCategory === category)
+                  .map(([category, items]) => (
+                  <div key={category} className="rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-4">
+                    <div className="mb-3 flex items-center justify-between border-b border-zinc-200/70 pb-1.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-[#0B1F3A]">
+                        {t(`analysis.categories.${CATEGORY_LABELS[category] ?? "outros"}`)}
+                      </h3>
+                      <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-[#9A6F20]">
+                        {items.length} KPIs
+                      </span>
+                    </div>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {items.map((item) => (
                         <div
                           key={item.key}
-                          className="rounded-lg border border-white bg-white p-2.5 shadow-sm"
+                          className="rounded-lg border border-zinc-200/60 bg-white p-2.5 shadow-sm"
                         >
                           <p className="text-[10px] font-medium uppercase text-zinc-500">
                             {item.label}
                           </p>
-                          <p className="mt-0.5 text-sm font-bold text-zinc-900">
+                          <p className="mt-0.5 text-sm font-bold tabular-nums text-zinc-900">
                             {formatIndicatorValue(item.value, item.unit, intlLocale)}
                           </p>
                         </div>

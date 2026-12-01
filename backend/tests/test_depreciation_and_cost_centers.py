@@ -263,6 +263,26 @@ class TestLegalDepreciationAndCostCenters(unittest.TestCase):
         self.assertIn("STATUTORY DEPRECIATION SCHEDULE", capex_sheet_txt)
         self.assertIn("ANALYTICAL ACCOUNTING", opex_sheet_txt)
 
+        # Native minimalist Excel charts across sheets + live formulas on KPIs/CF/OPEX/Feasibility
+        self.assertGreaterEqual(len(wb["Index"]._charts), 2)
+        self.assertGreaterEqual(len(wb["CAPEX"]._charts), 1)
+        self.assertGreaterEqual(len(wb["OPEX"]._charts), 2)
+        self.assertGreaterEqual(len(wb["DRE"]._charts), 1)
+        self.assertGreaterEqual(len(wb["Cash Flow"]._charts), 2)
+        self.assertGreaterEqual(len(wb["KPIs"]._charts), 3)
+        self.assertGreaterEqual(len(wb["Feasibility"]._charts), 1)
+        self.assertGreaterEqual(len(wb["Financing"]._charts), 3)
+
+        kpi_txt = " ".join(str(wb["KPIs"].cell(r, c).value or "") for r in range(1, wb["KPIs"].max_row + 1) for c in range(1, 8))
+        cf_txt = " ".join(str(wb["Cash Flow"].cell(r, c).value or "") for r in range(1, wb["Cash Flow"].max_row + 1) for c in range(1, 14))
+        feas_txt = " ".join(str(wb["Feasibility"].cell(r, c).value or "") for r in range(1, wb["Feasibility"].max_row + 1) for c in range(1, 7))
+        self.assertIn("COUNTIF(", kpi_txt)
+        self.assertIn("AVERAGE(", kpi_txt)
+        self.assertIn("'DRE'!", kpi_txt)
+        self.assertIn("=SUM(", opex_sheet_txt)
+        self.assertIn("=NPV(", feas_txt)
+        self.assertIn("=SUM(", cf_txt)
+
     def test_audit_fixes_assumptions_dict_xml_escape_chrome_ssrf_and_mz_en_clean(self):
         import re
         from app.infrastructure.pdf.chrome_pdf import _sanitize_html_for_pdf
