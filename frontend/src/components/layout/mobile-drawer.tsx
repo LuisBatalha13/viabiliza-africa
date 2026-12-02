@@ -16,6 +16,12 @@ type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  children?: Array<{
+    href: string;
+    label: string;
+    icon?: LucideIcon;
+    isCta?: boolean;
+  }>;
 };
 
 interface MobileDrawerProps {
@@ -105,7 +111,7 @@ export function MobileDrawer({
 
         {/* Links de Navegação com Scroll */}
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-          {user.role !== "bank" ? (
+          {user.role !== "bank" && user.role !== "admin" && user.role !== "financial" ? (
             <div>
               <Link
                 href="/projects/new"
@@ -128,20 +134,46 @@ export function MobileDrawer({
                 const Icon = item.icon;
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={onClose}
-                    className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
-                      active
-                        ? "bg-teal-800 text-white shadow-sm"
-                        : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900",
-                    )}
-                  >
-                    <Icon className={cn("h-4 w-4", active ? "text-white" : "text-zinc-500")} />
-                    {item.label}
-                  </Link>
+                  <div key={item.href} className="space-y-1">
+                    <Link
+                      href={item.href}
+                      onClick={onClose}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
+                        active
+                          ? "bg-teal-800 text-white shadow-sm"
+                          : "text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900",
+                      )}
+                    >
+                      <Icon className={cn("h-4 w-4", active ? "text-white" : "text-zinc-500")} />
+                      {item.label}
+                    </Link>
+                    {item.children?.length ? (
+                      <div className="ml-4 space-y-1 border-l-2 border-teal-100 pl-3">
+                        {item.children.map((child) => {
+                          const ChildIcon = child.icon;
+                          return (
+                            <Link
+                              key={child.href}
+                              href={child.href}
+                              onClick={onClose}
+                              className={cn(
+                                "flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold transition",
+                                child.isCta
+                                  ? "bg-[#0B1F3A] text-white"
+                                  : pathname === child.href
+                                    ? "bg-teal-50 text-teal-900"
+                                    : "text-zinc-600 hover:bg-zinc-100",
+                              )}
+                            >
+                              {ChildIcon ? <ChildIcon className="h-3.5 w-3.5" /> : null}
+                              {child.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
                 );
               })}
             </nav>

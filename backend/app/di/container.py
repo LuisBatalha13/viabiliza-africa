@@ -232,13 +232,19 @@ from app.application.services.study_integrity_validator import StudyIntegrityVal
 from app.application.use_cases.projects.update_project import UpdateProjectUseCase
 from app.application.use_cases.office.office_use_cases import (
     AdminListOfficesUseCase,
+    ArchiveOfficeClientUseCase,
     ArchiveOfficeMemberUseCase,
     AssignOfficeMemberProjectsUseCase,
+    CreateOfficeClientUseCase,
     CreateOfficeMemberUseCase,
+    GetOfficeClientUseCase,
     GetOfficeDashboardUseCase,
+    ListOfficeClientsUseCase,
     ListOfficeMemberAccessUseCase,
     ListOfficeMembersUseCase,
     OfficeAccessPolicy,
+    SyncOfficeClientsFromProjectsUseCase,
+    UpdateOfficeClientUseCase,
     UpdateOfficeMemberUseCase,
 )
 from app.application.use_cases.reports.generate_report import GenerateReportUseCase
@@ -370,6 +376,7 @@ from app.infrastructure.supabase.project_financing_repository import (
 )
 from app.infrastructure.supabase.project_repository import SupabaseProjectRepository
 from app.infrastructure.supabase.analyst_office_repository import SupabaseAnalystOfficeRepository
+from app.infrastructure.supabase.office_client_company_repository import SupabaseOfficeClientCompanyRepository
 from app.infrastructure.supabase.erp_billing_repository import SupabaseAccountErpBillingRepository
 from app.application.services.erp_billing_entitlement import ErpBillingEntitlementService
 from app.application.use_cases.erp_billing.erp_billing_use_cases import (
@@ -410,6 +417,12 @@ class Container:
     assign_office_member_projects_use_case: AssignOfficeMemberProjectsUseCase
     list_office_member_access_use_case: ListOfficeMemberAccessUseCase
     admin_list_offices_use_case: AdminListOfficesUseCase
+    list_office_clients_use_case: ListOfficeClientsUseCase
+    get_office_client_use_case: GetOfficeClientUseCase
+    create_office_client_use_case: CreateOfficeClientUseCase
+    update_office_client_use_case: UpdateOfficeClientUseCase
+    archive_office_client_use_case: ArchiveOfficeClientUseCase
+    sync_office_clients_from_projects_use_case: SyncOfficeClientsFromProjectsUseCase
     cost_item_repository: ICostItemRepository
     scraping_repository: IScrapingRepository
     budget_repository: IBudgetRepository
@@ -669,6 +682,7 @@ def build_container(config: Config | None = None) -> Container:
     project_repository = SupabaseProjectRepository(supabase)
     project_share_repository = SupabaseProjectShareRepository(supabase)
     analyst_office_repository = SupabaseAnalystOfficeRepository(supabase)
+    office_client_company_repository = SupabaseOfficeClientCompanyRepository(supabase)
     shared_project_capability_policy = SharedProjectCapabilityPolicy(project_share_repository)
     office_access_policy = OfficeAccessPolicy()
     cost_item_repository = SupabaseCostItemRepository(supabase)
@@ -1079,6 +1093,7 @@ def build_container(config: Config | None = None) -> Container:
             project_share_repository,
             analyst_office_repository,
             office_access_policy,
+            office_client_company_repository,
         ),
         list_office_members_use_case=ListOfficeMembersUseCase(
             user_repository,
@@ -1130,6 +1145,39 @@ def build_container(config: Config | None = None) -> Container:
             user_repository,
             analyst_office_repository,
             project_repository,
+        ),
+        list_office_clients_use_case=ListOfficeClientsUseCase(
+            user_repository,
+            office_client_company_repository,
+            project_repository,
+            office_access_policy,
+        ),
+        get_office_client_use_case=GetOfficeClientUseCase(
+            user_repository,
+            office_client_company_repository,
+            project_repository,
+            office_access_policy,
+        ),
+        create_office_client_use_case=CreateOfficeClientUseCase(
+            user_repository,
+            office_client_company_repository,
+            office_access_policy,
+        ),
+        update_office_client_use_case=UpdateOfficeClientUseCase(
+            user_repository,
+            office_client_company_repository,
+            office_access_policy,
+        ),
+        archive_office_client_use_case=ArchiveOfficeClientUseCase(
+            user_repository,
+            office_client_company_repository,
+            office_access_policy,
+        ),
+        sync_office_clients_from_projects_use_case=SyncOfficeClientsFromProjectsUseCase(
+            user_repository,
+            office_client_company_repository,
+            project_repository,
+            office_access_policy,
         ),
         lookup_company_by_nif_use_case=LookupCompanyByNifUseCase(nif_lookup_service),
         list_financing_banks_use_case=ListFinancingBanksUseCase(bank_rate_scraper),

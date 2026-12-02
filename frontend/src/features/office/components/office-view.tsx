@@ -4,30 +4,44 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
+  Building2,
   FolderKanban,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   Share2,
+  Sparkles,
+  Trash2,
   UserPlus,
   Users,
 } from "lucide-react";
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
-import { OfficeAssignWizard, type ProjectAssignmentPayload } from "@/features/office/components/office-assign-wizard";
+import { PageLoader } from "@/components/ui/spinner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
-import { officeApi } from "@/lib/api/office-api";
-import { ApiError } from "@/lib/api/http-client";
-import type { OfficeDashboard, OfficeMember, OfficeProjectRow } from "@/lib/types/office";
-import { PageLoader } from "@/components/ui/spinner";
 import { useInView } from "@/hooks/use-in-view";
+import { ClientCompanyFormModal } from "@/features/office/components/office-client-modal";
+import {
+  OfficeAssignWizard,
+  type ProjectAssignmentPayload,
+} from "@/features/office/components/office-assign-wizard";
+import { ApiError } from "@/lib/api/http-client";
+import { officeApi, type OfficeClientPayload } from "@/lib/api/office-api";
+import type {
+  OfficeClientCompany,
+  OfficeDashboard,
+  OfficeMember,
+  OfficeProjectRow,
+} from "@/lib/types/office";
 import { cn } from "@/lib/utils/cn";
-import { toast } from "sonner";
+import { formatNumber } from "@/lib/utils/format";
 
-type Tab = "team" | "projects";
+type Tab = "clients" | "projects" | "team";
 
 function initials(name: string) {
   return name
@@ -38,33 +52,66 @@ function initials(name: string) {
     .join("");
 }
 
-export function OfficeView({ ownerId }: { ownerId?: string }) {
+const PROMOTER_BADGE: Record<string, { pt: string; en: string }> = {
+  private_corporate: { pt: "Privada", en: "Private" },
+  government_public: { pt: "Pública", en: "Public" },
+  ppp_concession: { pt: "PPP / SPV", en: "PPP / SPV" },
+  university_academic: { pt: "Ensino / I&D", en: "Academic" },
+  ngo_dfi: { pt: "ONG / DFI", en: "NGO / DFI" },
+};
+
+export function OfficeView({
+  ownerId,
+  initialTab,
+}: {
+  ownerId?: string;
+  initialTab?: Tab;
+}) {
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
+  const isEn = locale === "en";
   const { ref: shellRef, inView } = useInView(0.06);
+
   const [dashboard, setDashboard] = useState<OfficeDashboard | null>(null);
   const [members, setMembers] = useState<OfficeMember[]>([]);
+  const [clients, setClients] = useState<OfficeClientCompany[]>([]);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<Tab>("team");
+  const [tab, setTab] = useState<Tab>(initialTab ?? "clients");
+
+  const [clientQuery, setClientQuery] = useState("");
+  const [clientModalOpen, setClientModalOpen] = useState(false);
+  const [editingClient, setEditingClient] = useState<OfficeClientCompany | null>(null);
+  const [clientSubmitting, setClientSubmitting] = useState(false);
+  const [syncingClients, setSyncingClients] = useState(false);
+
   const [projectQuery, setProjectQuery] = useState("");
+  const [projectClientFilter, setProjectClientFilter] = useState<string>("all");
+
   const [memberModal, setMemberModal] = useState(false);
   const [editMember, setEditMember] = useState<OfficeMember | null>(null);
   const [assignModal, setAssignModal] = useState<OfficeMember | null>(null);
   const [assignInitialProjects, setAssignInitialProjects] = useState<string[] | undefined>();
   const [assignSubmitting, setAssignSubmitting] = useState(false);
-  const [form, setForm] = useState({ email: "", full_name: "", job_title: "Colaborador", notes: "" });
+  const [form, setForm] = useState({
+    email: "",
+    full_name: "",
+    job_title: "Colaborador",
+    notes: "",
+  });
 
   const canManage = user?.role === "admin" || user?.role === "financial";
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [dash, mem] = await Promise.all([
+      const [dash, mem, cli] = await Promise.all([
         officeApi.dashboard(ownerId),
         officeApi.members(ownerId),
+        officeApi.listClients(ownerId),
       ]);
       setDashboard(dash);
       setMembers(mem.items);
+      setClients(cli.items);
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : t("common.error"));
     } finally {
@@ -78,21 +125,97 @@ export function OfficeView({ ownerId }: { ownerId?: string }) {
 
   const catalog = useMemo(() => dashboard?.capability_catalog ?? [], [dashboard]);
 
+  const filteredClients = useMemo(() => {
+    const q = clientQuery.trim().toLowerCase();
+    if (!q) return clients;
+    return clients.filter(
+      (c) =>
+        c.company_name.toLowerCase().includes(q) ||
+        (c.company_tax_id ?? "").toLowerCase().includes(q) ||
+        (c.company_province ?? "").toLowerCase().includes(q) ||
+        (c.rep_full_name ?? "").toLowerCase().includes(q) ||
+        (c.sector ?? "").toLowerCase().includes(q),
+    );
+  }, [clients, clientQuery]);
+
   const filteredProjects = useMemo(() => {
     if (!dashboard) return [];
+    let rows = dashboard.projects;
+    if (projectClientFilter === "unlinked") {
+      rows = rows.filter((p) => !p.client_company_id);
+    } else if (projectClientFilter !== "all") {
+      const targetClient = clients.find((c) => c.id === projectClientFilter);
+      rows = rows.filter(
+        (p) =>
+          p.client_company_id === projectClientFilter ||
+          (targetClient &&
+            !p.client_company_id &&
+            p.company_name.trim().toLowerCase() ===
+              targetClient.company_name.trim().toLowerCase()),
+      );
+    }
     const q = projectQuery.trim().toLowerCase();
-    if (!q) return dashboard.projects;
-    return dashboard.projects.filter(
+    if (!q) return rows;
+    return rows.filter(
       (p) =>
         p.name.toLowerCase().includes(q) ||
         p.company_name.toLowerCase().includes(q) ||
+        (p.client_company_name ?? "").toLowerCase().includes(q) ||
         p.status.toLowerCase().includes(q),
     );
-  }, [dashboard, projectQuery]);
+  }, [clients, dashboard, projectClientFilter, projectQuery]);
 
   function openAssign(member: OfficeMember, initialProjects?: string[]) {
     setAssignInitialProjects(initialProjects ?? member.project_ids);
     setAssignModal(member);
+  }
+
+  async function saveClientCompany(payload: OfficeClientPayload) {
+    setClientSubmitting(true);
+    try {
+      if (editingClient) {
+        await officeApi.updateClient(editingClient.id, payload);
+        toast.success(t("office.clientUpdated"));
+      } else {
+        await officeApi.createClient(payload, ownerId);
+        toast.success(t("office.clientCreated"));
+      }
+      setClientModalOpen(false);
+      setEditingClient(null);
+      await load();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : t("common.error"));
+    } finally {
+      setClientSubmitting(false);
+    }
+  }
+
+  async function archiveClientCompany(client: OfficeClientCompany) {
+    try {
+      await officeApi.archiveClient(client.id);
+      toast.success(t("office.clientArchived"));
+      await load();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : t("common.error"));
+    }
+  }
+
+  async function syncFromExistingProjects() {
+    setSyncingClients(true);
+    try {
+      const res = await officeApi.syncClientsFromProjects(ownerId);
+      toast.success(
+        t("office.syncClientsDone", {
+          created: res.created,
+          linked: res.linked_projects,
+        }),
+      );
+      await load();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : t("common.error"));
+    } finally {
+      setSyncingClients(false);
+    }
   }
 
   async function createMember() {
@@ -155,17 +278,27 @@ export function OfficeView({ ownerId }: { ownerId?: string }) {
   }
 
   const stats = dashboard?.stats;
+  const clientsCount = stats?.clients_count ?? clients.length;
+  const unlinkedCompanies = stats?.unlinked_companies_count ?? 0;
 
   return (
-    <div ref={shellRef} className={cn("office-shell", inView && "office-shell--ready")}>
+    <div ref={shellRef} className={cn("office-shell space-y-4", inView && "office-shell--ready")}>
+      {/* Torre de Controlo Header */}
       <header className="office-hero office-hero--compact office-rise" style={{ animationDelay: "40ms" }}>
         <div className="office-hero-inner">
           <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-[#C6973F]">
+              {isEn
+                ? "VIABILIZA+ OFFICE · CONTROL TOWER & CLIENTS"
+                : "ESCRITÓRIO VIABILIZA+ · TORRE DE CONTROLO & CLIENTES"}
+            </p>
             <h1 className="font-[family-name:var(--font-poppins)] text-lg font-bold tracking-tight text-white sm:text-xl">
               {t("office.title")}
+              {dashboard?.owner?.full_name ? ` — ${dashboard.owner.full_name}` : ""}
             </h1>
             {stats ? (
               <p className="mt-0.5 text-xs text-white/75">
+                {clientsCount} {isEn ? "promoter companies" : "empresas promotoras"} ·{" "}
                 {t("office.statsBrief", {
                   projects: stats.projects_count,
                   members: stats.members_count,
@@ -174,7 +307,7 @@ export function OfficeView({ ownerId }: { ownerId?: string }) {
               </p>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5 sm:gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -188,49 +321,458 @@ export function OfficeView({ ownerId }: { ownerId?: string }) {
             {canManage ? (
               <Button
                 size="sm"
-                className="h-8 bg-white px-2.5 text-[#011636] hover:bg-teal-50 sm:px-3"
-                aria-label={t("office.addProfessional")}
+                className="h-8 bg-[#C6973F] px-2.5 text-[#0B1F3A] font-semibold hover:bg-amber-400 sm:px-3"
                 onClick={() => {
-                  setForm({ email: "", full_name: "", job_title: "Colaborador", notes: "" });
-                  setMemberModal(true);
+                  setEditingClient(null);
+                  setClientModalOpen(true);
                 }}
               >
-                <UserPlus className="h-4 w-4 sm:mr-1.5" />
-                <span className="hidden sm:inline">{t("office.addProfessional")}</span>
+                <Building2 className="h-4 w-4 sm:mr-1.5" />
+                <span>{t("office.addClient")}</span>
               </Button>
             ) : null}
+            <Link
+              href={
+                projectClientFilter !== "all" && projectClientFilter !== "unlinked"
+                  ? `/projects/new?client_id=${projectClientFilter}`
+                  : "/projects/new"
+              }
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-[#011636] shadow-sm transition hover:bg-teal-50"
+            >
+              <Plus className="h-4 w-4" />
+              <span>{t("office.newProject")}</span>
+            </Link>
           </div>
         </div>
       </header>
 
-      <div className="office-workspace">
-        <nav className="office-rail office-rise" style={{ animationDelay: "100ms" }} aria-label={t("office.navLabel")}>
+      {/* Torre de Controlo KPI Bento Strip */}
+      {stats ? (
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
-            className={cn("office-rail-link mb-1", tab === "team" && "office-rail-link--active")}
-            onClick={() => setTab("team")}
+            onClick={() => setTab("clients")}
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#0B1F3A] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
           >
-            <Users className="h-4 w-4 shrink-0" />
-            {t("office.tabTeam")}
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              {isEn ? "PROMOTER COMPANIES" : "EMPRESAS PROMOTORAS"}
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">{clientsCount}</p>
+            <p className="mt-0.5 text-[11px] text-zinc-500">
+              {isEn ? "Registered office clients" : "Clientes cadastrados no escritório"}
+            </p>
           </button>
           <button
             type="button"
-            className={cn("office-rail-link", tab === "projects" && "office-rail-link--active")}
+            onClick={() => setTab("projects")}
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#C6973F] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
+          >
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              {isEn ? "PORTFOLIO STUDIES" : "PROJECTOS NA CARTEIRA"}
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">
+              {stats.projects_count}
+            </p>
+            <p className="mt-0.5 text-[11px] text-zinc-500">
+              {isEn ? "Managed under this office" : "Estudos geridos no escritório"}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("projects")}
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#2E75D3] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
+          >
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              {isEn ? "ACTIVE / ANALYZED" : "ACTIVOS / ANALISADOS"}
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-[#2E75D3]">
+              {stats.active_projects_count ?? 0}
+            </p>
+            <p className="mt-0.5 text-[11px] text-zinc-500">
+              {isEn ? "Ready or in bank review" : "Em análise ou aprovação bancária"}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("team")}
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-teal-600 bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
+          >
+            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+              {isEn ? "TEAM & SHARES" : "EQUIPA & PARTILHAS"}
+            </p>
+            <p className="mt-1 text-2xl font-bold tabular-nums text-teal-800">
+              {stats.members_count} <span className="text-sm font-medium text-zinc-400">/ {stats.shared_slots}</span>
+            </p>
+            <p className="mt-0.5 text-[11px] text-zinc-500">
+              {isEn ? "Consultants & shared slots" : "Analistas e acessos activos"}
+            </p>
+          </button>
+        </section>
+      ) : null}
+
+      <div className="office-workspace">
+        <nav
+          className="office-rail office-rise"
+          style={{ animationDelay: "100ms" }}
+          aria-label={t("office.navLabel")}
+        >
+          <button
+            type="button"
+            className={cn("office-rail-link mb-1", tab === "clients" && "office-rail-link--active")}
+            onClick={() => setTab("clients")}
+          >
+            <Building2 className="h-4 w-4 shrink-0" />
+            <span>{t("office.tabClients")}</span>
+          </button>
+          <button
+            type="button"
+            className={cn("office-rail-link mb-1", tab === "projects" && "office-rail-link--active")}
             onClick={() => setTab("projects")}
           >
             <FolderKanban className="h-4 w-4 shrink-0" />
-            {t("office.tabProjects")}
+            <span>{t("office.tabProjects")}</span>
           </button>
-          <div className="mt-4 border-t border-[var(--border)] pt-3">
-            <Link href="/projects/new" className="office-rail-link text-[var(--brand-teal)]">
-              <Plus className="h-4 w-4" />
-              {t("office.newProject")}
+          <button
+            type="button"
+            className={cn("office-rail-link", tab === "team" && "office-rail-link--active")}
+            onClick={() => setTab("team")}
+          >
+            <Users className="h-4 w-4 shrink-0" />
+            <span>{t("office.tabTeam")}</span>
+          </button>
+          <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-3">
+            <Link
+              href={
+                projectClientFilter !== "all" && projectClientFilter !== "unlinked"
+                  ? `/projects/new?client_id=${projectClientFilter}`
+                  : "/projects/new"
+              }
+              className="flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
+            >
+              <Plus className="h-4 w-4 shrink-0 text-[#C6973F]" />
+              <span>{t("office.newProject")}</span>
             </Link>
+            {canManage ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingClient(null);
+                  setClientModalOpen(true);
+                }}
+                className="flex w-full items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+                <span>{t("office.addClient")}</span>
+              </button>
+            ) : null}
           </div>
         </nav>
 
         <div className="office-panel office-rise min-w-0" style={{ animationDelay: "160ms" }}>
-          {tab === "team" ? (
+          {tab === "clients" ? (
+            <>
+              <div className="office-panel-head flex-wrap gap-3">
+                <div>
+                  <h2 className="font-[family-name:var(--font-poppins)] text-base font-bold text-[var(--brand-navy)]">
+                    {t("office.tabClients")}
+                  </h2>
+                  <p className="text-xs text-[var(--muted)]">{t("office.clientsHint")}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="office-search-wrap">
+                    <Search />
+                    <input
+                      type="search"
+                      className="office-search !w-64"
+                      placeholder={t("office.searchClients")}
+                      value={clientQuery}
+                      onChange={(e) => setClientQuery(e.target.value)}
+                    />
+                  </div>
+                  {canManage && unlinkedCompanies > 0 ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      loading={syncingClients}
+                      onClick={() => void syncFromExistingProjects()}
+                      className="gap-1.5 border-amber-300 bg-amber-50 text-[#9A6F20] hover:bg-amber-100"
+                    >
+                      <Sparkles className="h-3.5 w-3.5" />
+                      <span>
+                        {t("office.syncClients")} ({unlinkedCompanies})
+                      </span>
+                    </Button>
+                  ) : null}
+                  {canManage ? (
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        setEditingClient(null);
+                        setClientModalOpen(true);
+                      }}
+                    >
+                      <Plus className="mr-1.5 h-3.5 w-3.5" />
+                      {t("office.addClient")}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+
+              {filteredClients.length === 0 ? (
+                <OfficeEmpty
+                  icon={Building2}
+                  title={t("office.emptyClientsTitle")}
+                  hint={t("office.emptyClientsHint")}
+                  action={
+                    canManage ? (
+                      <div className="flex flex-wrap justify-center gap-2">
+                        <Button
+                          onClick={() => {
+                            setEditingClient(null);
+                            setClientModalOpen(true);
+                          }}
+                          className="gap-2"
+                        >
+                          <Plus className="h-4 w-4" />
+                          {t("office.addClient")}
+                        </Button>
+                        {unlinkedCompanies > 0 ? (
+                          <Button
+                            variant="outline"
+                            loading={syncingClients}
+                            onClick={() => void syncFromExistingProjects()}
+                            className="gap-2"
+                          >
+                            <Sparkles className="h-4 w-4" />
+                            {t("office.syncClients")} ({unlinkedCompanies})
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null
+                  }
+                />
+              ) : (
+                <div className="grid gap-4 md:grid-cols-2">
+                  {filteredClients.map((client) => {
+                    const ptMeta = PROMOTER_BADGE[client.promoter_type] ?? PROMOTER_BADGE.private_corporate!;
+                    const promoterLbl = isEn ? ptMeta.en : ptMeta.pt;
+                    return (
+                      <article
+                        key={client.id}
+                        className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-teal-400 hover:shadow-md"
+                      >
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="rounded bg-[#0B1F3A] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                {promoterLbl}
+                              </span>
+                              {client.sector ? (
+                                <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-[#9A6F20]">
+                                  {client.sector.replace(/_/g, " ")}
+                                </span>
+                              ) : null}
+                              {client.company_tax_id ? (
+                                <span className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-semibold tabular-nums text-zinc-600">
+                                  NIF {client.company_tax_id}
+                                </span>
+                              ) : null}
+                            </div>
+                            {canManage ? (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingClient(client);
+                                    setClientModalOpen(true);
+                                  }}
+                                  className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                                  title={t("office.editClient")}
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void archiveClientCompany(client)}
+                                  className="rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-600"
+                                  title={t("office.archive")}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+
+                          <h3 className="mt-2.5 text-sm font-bold text-[#0B1F3A]">
+                            {client.company_name}
+                          </h3>
+                          <p className="mt-0.5 text-xs text-zinc-500">
+                            {[client.company_municipality, client.company_province, client.country]
+                              .filter(Boolean)
+                              .join(" · ") || client.country}
+                            {client.rep_full_name
+                              ? ` · ${isEn ? "Rep.:" : "Resp.:"} ${client.rep_full_name}`
+                              : ""}
+                          </p>
+
+                          <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-zinc-100 bg-slate-50/80 p-2.5">
+                            <div>
+                              <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                                {isEn ? "Studies" : "Estudos"}
+                              </p>
+                              <p className="text-sm font-bold tabular-nums text-[#0B1F3A]">
+                                {client.projects_count}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                                {isEn ? "Total Investment" : "Investimento Total"}
+                              </p>
+                              <p className="text-sm font-bold tabular-nums text-teal-800">
+                                {formatNumber(client.total_investment, undefined, intlLocale)}{" "}
+                                {client.investment_currency}
+                              </p>
+                            </div>
+                          </div>
+
+                          {client.projects.length > 0 ? (
+                            <div className="mt-2.5 flex flex-wrap gap-1.5">
+                              {client.projects.slice(0, 3).map((proj) => (
+                                <Link
+                                  key={proj.id}
+                                  href={`/projects/${proj.id}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-zinc-200 bg-white px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:border-teal-500 hover:text-teal-800"
+                                >
+                                  <span className="max-w-[140px] truncate">{proj.name}</span>
+                                  <ArrowUpRight className="h-3 w-3 shrink-0" />
+                                </Link>
+                              ))}
+                            </div>
+                          ) : null}
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setProjectClientFilter(client.id);
+                              setTab("projects");
+                            }}
+                            className="text-xs font-semibold text-teal-800 hover:underline"
+                          >
+                            {isEn
+                              ? `View Projects (${client.projects_count})`
+                              : `Ver Projectos (${client.projects_count})`}
+                          </button>
+                          <Link
+                            href={`/projects/new?client_id=${client.id}`}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#0B1F3A] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-teal-800"
+                          >
+                            <Plus className="h-3 w-3 text-[#C6973F]" />
+                            <span>
+                              {isEn ? "New Project" : "Novo Projecto desta Empresa"}
+                            </span>
+                          </Link>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          ) : tab === "projects" ? (
+            <>
+              <div className="office-panel-head flex-wrap gap-3">
+                <div>
+                  <h2 className="font-[family-name:var(--font-poppins)] text-base font-bold text-[var(--brand-navy)]">
+                    {t("office.myProjects")}
+                  </h2>
+                  <p className="text-xs text-[var(--muted)]">{t("office.projectsHint")}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={projectClientFilter}
+                    onChange={(e) => setProjectClientFilter(e.target.value)}
+                    className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800"
+                  >
+                    <option value="all">
+                      {isEn ? "All promoter companies" : "Todas as empresas promotoras"}
+                    </option>
+                    {clients.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.company_name} ({c.projects_count})
+                      </option>
+                    ))}
+                    <option value="unlinked">
+                      {isEn ? "Unlinked projects" : "Sem empresa cadastrada"}
+                    </option>
+                  </select>
+                  <div className="office-search-wrap">
+                    <Search />
+                    <input
+                      type="search"
+                      className="office-search !w-60"
+                      placeholder={t("office.searchProjects")}
+                      value={projectQuery}
+                      onChange={(e) => setProjectQuery(e.target.value)}
+                    />
+                  </div>
+                  <Link
+                    href={
+                      projectClientFilter !== "all" && projectClientFilter !== "unlinked"
+                        ? `/projects/new?client_id=${projectClientFilter}`
+                        : "/projects/new"
+                    }
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0B1F3A] px-3 text-xs font-semibold text-white hover:bg-teal-800"
+                  >
+                    <Plus className="h-3.5 w-3.5 text-[#C6973F]" />
+                    <span>{t("office.newProject")}</span>
+                  </Link>
+                </div>
+              </div>
+              {filteredProjects.length === 0 ? (
+                <OfficeEmpty
+                  icon={FolderKanban}
+                  title={t("office.emptyProjectsTitle")}
+                  hint={t("office.emptyProjects")}
+                  action={
+                    <Link
+                      href={
+                        projectClientFilter !== "all" && projectClientFilter !== "unlinked"
+                          ? `/projects/new?client_id=${projectClientFilter}`
+                          : "/projects/new"
+                      }
+                    >
+                      <Button className="gap-2">
+                        <Plus className="h-4 w-4" />
+                        {t("office.newProject")}
+                      </Button>
+                    </Link>
+                  }
+                />
+              ) : (
+                <div className="office-table-wrap">
+                  <table className="office-table">
+                    <thead>
+                      <tr>
+                        <th>{t("office.colProject")}</th>
+                        <th>{t("office.colCompany")}</th>
+                        <th>{isEn ? "Sector / Investment" : "Sector / Investimento"}</th>
+                        <th>{t("office.colStatus")}</th>
+                        <th>{t("office.collaborators")}</th>
+                        <th className="text-right">{t("office.colActions")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredProjects.map((p) => (
+                        <ProjectRow key={p.id} project={p} t={t} intlLocale={intlLocale} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
+          ) : (
             <>
               <div className="office-panel-head">
                 <div>
@@ -239,6 +781,18 @@ export function OfficeView({ ownerId }: { ownerId?: string }) {
                   </h2>
                   <p className="text-xs text-[var(--muted)]">{t("office.teamHint")}</p>
                 </div>
+                {canManage ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setForm({ email: "", full_name: "", job_title: "Colaborador", notes: "" });
+                      setMemberModal(true);
+                    }}
+                  >
+                    <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+                    {t("office.addProfessional")}
+                  </Button>
+                ) : null}
               </div>
               {members.length === 0 ? (
                 <OfficeEmpty
@@ -324,66 +878,20 @@ export function OfficeView({ ownerId }: { ownerId?: string }) {
                 </div>
               )}
             </>
-          ) : (
-            <>
-              <div className="office-panel-head">
-                <div>
-                  <h2 className="font-[family-name:var(--font-poppins)] text-base font-bold text-[var(--brand-navy)]">
-                    {t("office.myProjects")}
-                  </h2>
-                  <p className="text-xs text-[var(--muted)]">{t("office.projectsHint")}</p>
-                </div>
-                <div className="office-toolbar">
-                  <div className="office-search-wrap">
-                    <Search />
-                    <input
-                      type="search"
-                      className="office-search"
-                      placeholder={t("office.searchProjects")}
-                      value={projectQuery}
-                      onChange={(e) => setProjectQuery(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-              {filteredProjects.length === 0 ? (
-                <OfficeEmpty
-                  icon={FolderKanban}
-                  title={t("office.emptyProjectsTitle")}
-                  hint={t("office.emptyProjects")}
-                  action={
-                    <Link href="/projects/new">
-                      <Button className="gap-2">
-                        <Plus className="h-4 w-4" />
-                        {t("office.newProject")}
-                      </Button>
-                    </Link>
-                  }
-                />
-              ) : (
-                <div className="office-table-wrap">
-                  <table className="office-table">
-                    <thead>
-                      <tr>
-                        <th>{t("office.colProject")}</th>
-                        <th>{t("office.colCompany")}</th>
-                        <th>{t("office.colStatus")}</th>
-                        <th>{t("office.collaborators")}</th>
-                        <th className="text-right">{t("office.colActions")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredProjects.map((p) => (
-                        <ProjectRow key={p.id} project={p} t={t} />
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
           )}
         </div>
       </div>
+
+      <ClientCompanyFormModal
+        open={clientModalOpen}
+        onClose={() => {
+          setClientModalOpen(false);
+          setEditingClient(null);
+        }}
+        editing={editingClient}
+        onSubmit={saveClientCompany}
+        submitting={clientSubmitting}
+      />
 
       <MemberFormModal
         open={memberModal}
@@ -425,16 +933,35 @@ export function OfficeView({ ownerId }: { ownerId?: string }) {
 function ProjectRow({
   project: p,
   t,
+  intlLocale,
 }: {
   project: OfficeProjectRow;
   t: (key: string) => string;
+  intlLocale: string;
 }) {
   return (
     <tr>
       <td className="font-semibold text-[var(--foreground)]">{p.name}</td>
-      <td className="text-[var(--muted)]">{p.company_name || "—"}</td>
+      <td className="text-[var(--muted)]">
+        <div className="flex flex-col">
+          <span>{p.client_company_name || p.company_name || "—"}</span>
+          {p.company_tax_id ? (
+            <span className="text-[10px] text-zinc-400">NIF {p.company_tax_id}</span>
+          ) : null}
+        </div>
+      </td>
       <td>
-        <span className="office-badge office-badge--active">{p.status}</span>
+        <div className="flex flex-col text-xs">
+          <span className="text-zinc-700">{p.sector_label || p.sector || "—"}</span>
+          {p.investment_amount ? (
+            <span className="font-semibold tabular-nums text-[#0B1F3A]">
+              {formatNumber(Number(p.investment_amount), undefined, intlLocale)} {p.currency || "AOA"}
+            </span>
+          ) : null}
+        </div>
+      </td>
+      <td>
+        <span className="office-badge office-badge--active">{p.status_label || p.status}</span>
       </td>
       <td className="tabular-nums">{p.shares_count}</td>
       <td className="text-right">

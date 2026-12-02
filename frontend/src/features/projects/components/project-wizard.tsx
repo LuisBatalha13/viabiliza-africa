@@ -40,7 +40,9 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import { ProjectReviewModal } from "@/features/projects/components/project-review-modal";
 import { ProformaGeneratorModal } from "@/features/projects/components/proforma-generator-modal";
 import { ApiError } from "@/lib/api/http-client";
+import { officeApi } from "@/lib/api/office-api";
 import { projectsApi } from "@/lib/api/projects-api";
+import type { OfficeClientCompany } from "@/lib/types/office";
 import type { ExtractedCompanyFields, MetadataOption, Project, ProjectMetadata } from "@/lib/types/project";
 import {
   formatBiInput,
@@ -255,6 +257,7 @@ interface ProjectWizardProps {
     province?: string;
     commodity?: string;
     importCategory?: string;
+    clientId?: string;
   };
   onSuccess?: (project: Project) => void;
 }
@@ -279,6 +282,10 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const [validatingBi, setValidatingBi] = useState(false);
   const [biVerified, setBiVerified] = useState(!!project?.rep_id_number);
   const [phoneOperator, setPhoneOperator] = useState<string | null>(null);
+  const [officeClients, setOfficeClients] = useState<OfficeClientCompany[]>([]);
+  const [selectedClientId, setSelectedClientId] = useState<string>(
+    project?.client_company_id ?? prefill?.clientId ?? "",
+  );
   const [sectorFilter, setSectorFilter] = useState<SadcSectorFilter>("all");
   const [rateInfo, setRateInfo] = useState<string | null>(
     project?.bank_rate_label
@@ -369,6 +376,45 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   useEffect(() => {
     void projectsApi.metadata().then(setMetadata);
   }, []);
+
+  const applyClientCompany = useCallback(
+    (client: OfficeClientCompany) => {
+      setSelectedClientId(client.id);
+      if (client.country) form.setValue("country", client.country.toUpperCase(), { shouldValidate: true });
+      if (client.currency) form.setValue("currency", client.currency.toUpperCase(), { shouldValidate: true });
+      if (client.promoter_type) form.setValue("promoter_type", client.promoter_type);
+      if (client.sector) form.setValue("sector", client.sector);
+      form.setValue("company_name", client.company_name, { shouldValidate: true });
+      if (client.company_tax_id) form.setValue("company_tax_id", client.company_tax_id);
+      if (client.company_province) form.setValue("company_province", client.company_province);
+      if (client.company_municipality) form.setValue("company_municipality", client.company_municipality);
+      if (client.company_address) form.setValue("company_address", client.company_address);
+      if (client.company_activity) form.setValue("company_activity", client.company_activity);
+      if (client.company_phone) form.setValue("company_phone", client.company_phone);
+      if (client.company_email) form.setValue("company_email", client.company_email);
+      if (client.company_website) form.setValue("company_website", client.company_website);
+      if (client.rep_full_name) form.setValue("rep_full_name", client.rep_full_name, { shouldValidate: true });
+      if (client.rep_email) form.setValue("rep_email", client.rep_email, { shouldValidate: true });
+      if (client.rep_id_number) form.setValue("rep_id_number", client.rep_id_number, { shouldValidate: true });
+      if (client.rep_phone) form.setValue("rep_phone", client.rep_phone, { shouldValidate: true });
+      if (client.rep_role) form.setValue("rep_role", client.rep_role);
+    },
+    [form],
+  );
+
+  useEffect(() => {
+    if (!user || (user.role !== "admin" && user.role !== "financial")) return;
+    void officeApi
+      .listClients()
+      .then((res) => {
+        setOfficeClients(res.items);
+        if (prefill?.clientId && !project) {
+          const found = res.items.find((c) => c.id === prefill.clientId);
+          if (found) applyClientCompany(found);
+        }
+      })
+      .catch(() => {});
+  }, [applyClientCompany, prefill?.clientId, project, user]);
 
   useEffect(() => {
     if (!selectedBankCode || !province) {
@@ -784,6 +830,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         country: values.country,
         currency: values.currency,
         promoter_type: values.promoter_type || "private_corporate",
+        client_company_id: selectedClientId || undefined,
         investment_amount: parseMoneyInput(values.investment_amount) || values.investment_amount,
         project_horizon_years: values.project_horizon_years,
         discount_rate: optionalText(values.discount_rate),
@@ -922,6 +969,56 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     : "Identificação do responsável legal perante investidores, Governos, Universidades e bancos africanos."}
                 </p>
               </header>
+              {officeClients.length > 0 ? (
+                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wide text-[#0B1F3A]">
+                        {isEn
+                          ? "Office Client / Promoter Company Registry"
+                          : "Empresa Promotora Cadastrada no Escritório"}
+                      </p>
+                      <p className="text-[11px] text-zinc-600">
+                        {isEn
+                          ? "Select a registered client company to auto-fill entity and representative details."
+                          : "Seleccione um cliente cadastrado no seu escritório para preencher automaticamente empresa, NIF, morada e representante."}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-2.5">
+                    <select
+                      value={selectedClientId}
+                      onChange={(e) => {
+                        const cid = e.target.value;
+                        setSelectedClientId(cid);
+                        const match = officeClients.find((c) => c.id === cid);
+                        if (match) {
+                          applyClientCompany(match);
+                          toast.success(
+                            isEn
+                              ? `Client "${match.company_name}" loaded`
+                              : `Empresa promotora "${match.company_name}" pré-preenchida`,
+                          );
+                        }
+                      }}
+                      className="w-full rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-medium text-zinc-900 focus:border-[#0B1F3A] focus:outline-none"
+                    >
+                      <option value="">
+                        {isEn
+                          ? "— Fill manually or select a registered promoter company —"
+                          : "— Preencher manualmente ou escolher empresa promotora do escritório —"}
+                      </option>
+                      {officeClients.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.company_name}
+                          {c.company_tax_id ? ` · NIF ${c.company_tax_id}` : ""}
+                          {c.company_province ? ` (${c.company_province})` : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              ) : null}
               <div className="grid gap-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 md:grid-cols-2">
                 <SearchableSelect
                   label={isEn ? "Project Country *" : "País do Projecto *"}

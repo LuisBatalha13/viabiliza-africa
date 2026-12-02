@@ -112,6 +112,7 @@ class IProjectRepository(ABC):
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
         promoter_type: str | None = None,
+        client_company_id: UUID | None = None,
     ) -> Project:
         ...
 
@@ -158,6 +159,7 @@ class IProjectRepository(ABC):
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
         promoter_type: str | None = None,
+        client_company_id: UUID | None = None,
     ) -> Project:
         ...
 

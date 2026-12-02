@@ -86,6 +86,7 @@ def map_project_row(row: dict) -> Project:
         commodity_tags=list(row.get("commodity_tags") or []),
         hs_code=row.get("hs_code"),
         promoter_type=row.get("promoter_type") or "private_corporate",
+        client_company_id=UUID(row["client_company_id"]) if row.get("client_company_id") else None,
     )
 
 

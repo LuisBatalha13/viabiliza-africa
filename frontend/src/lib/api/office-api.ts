@@ -1,8 +1,35 @@
 import { apiRequest } from "@/lib/api/http-client";
-import type { AdminOfficeSummary, OfficeDashboard, OfficeMember } from "@/lib/types/office";
+import type {
+  AdminOfficeSummary,
+  OfficeClientCompany,
+  OfficeDashboard,
+  OfficeMember,
+} from "@/lib/types/office";
 
 function ownerQuery(ownerId?: string) {
   return ownerId ? `?owner_id=${encodeURIComponent(ownerId)}` : "";
+}
+
+export interface OfficeClientPayload {
+  company_name: string;
+  company_tax_id?: string | null;
+  promoter_type?: string;
+  sector?: string | null;
+  country?: string;
+  currency?: string;
+  company_province?: string | null;
+  company_municipality?: string | null;
+  company_address?: string | null;
+  company_activity?: string | null;
+  company_phone?: string | null;
+  company_email?: string | null;
+  company_website?: string | null;
+  rep_full_name?: string | null;
+  rep_email?: string | null;
+  rep_id_number?: string | null;
+  rep_phone?: string | null;
+  rep_role?: string | null;
+  notes?: string | null;
 }
 
 export const officeApi = {
@@ -69,6 +96,36 @@ export const officeApi = {
       }[];
       total: number;
     }>(`/office/members/${memberId}/access`, "GET");
+  },
+
+  listClients(ownerId?: string) {
+    return apiRequest<{ items: OfficeClientCompany[]; total: number }>(
+      `/office/clients${ownerQuery(ownerId)}`,
+      "GET",
+    );
+  },
+
+  getClient(clientId: string) {
+    return apiRequest<OfficeClientCompany>(`/office/clients/${clientId}`, "GET");
+  },
+
+  createClient(payload: OfficeClientPayload, ownerId?: string) {
+    return apiRequest<OfficeClientCompany>(`/office/clients${ownerQuery(ownerId)}`, "POST", payload);
+  },
+
+  updateClient(clientId: string, payload: Partial<OfficeClientPayload>) {
+    return apiRequest<OfficeClientCompany>(`/office/clients/${clientId}`, "PATCH", payload);
+  },
+
+  archiveClient(clientId: string) {
+    return apiRequest<OfficeClientCompany>(`/office/clients/${clientId}`, "DELETE");
+  },
+
+  syncClientsFromProjects(ownerId?: string) {
+    return apiRequest<{ created: number; linked_projects: number }>(
+      `/office/clients/sync-from-projects${ownerQuery(ownerId)}`,
+      "POST",
+    );
   },
 
   adminListOffices() {

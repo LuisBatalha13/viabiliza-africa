@@ -46,6 +46,7 @@ class CreateProjectInput:
     commodity_tags: list[str] | None = None
     hs_code: str | None = None
     promoter_type: str = "private_corporate"
+    client_company_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -91,6 +92,7 @@ class UpdateProjectInput:
     commodity_tags: list[str] | None = None
     hs_code: str | None = None
     promoter_type: str | None = None
+    client_company_id: UUID | None = None
 
 
 @dataclass(frozen=True)
@@ -223,6 +225,7 @@ class ProjectOutput:
     commodity_tags: list[str] | None = None
     hs_code: str | None = None
     promoter_type: str = "private_corporate"
+    client_company_id: UUID | None = None
     my_access: dict | None = None
 
 

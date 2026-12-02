@@ -237,6 +237,7 @@ def create_project():
             commodity_tags=data.get("commodity_tags"),
             hs_code=data.get("hs_code"),
             promoter_type=data.get("promoter_type", "private_corporate"),
+            client_company_id=data.get("client_company_id"),
             **_client_meta(),
         )
     )
@@ -342,6 +343,7 @@ def update_project(project_id: UUID):
             commodity_tags=data.get("commodity_tags"),
             hs_code=data.get("hs_code"),
             promoter_type=data.get("promoter_type", "private_corporate"),
+            client_company_id=data.get("client_company_id"),
             **_client_meta(),
         )
     )

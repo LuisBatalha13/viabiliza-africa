@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Building2,
   CreditCard,
   Briefcase,
   FolderKanban,
@@ -11,6 +12,7 @@ import {
   LayoutDashboard,
   Megaphone,
   Menu,
+  Plus,
   ScrollText,
   Settings,
   Users,
@@ -46,15 +48,31 @@ export default function ProtectedLayout({
     if (user?.role === "bank") {
       return [{ href: "/financiador", label: t("nav.financier"), icon: Landmark }];
     }
-    const items = [
-      { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
-      { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
-      { href: "/importacoes", label: t("nav.imports"), icon: Globe2 },
-    ];
-    if (user?.role === "financial") {
-      items.push({ href: "/escritorio", label: t("nav.myOffice"), icon: Briefcase });
+    const isOfficeUser = user?.role === "financial" || user?.role === "admin";
+    const items: Array<{
+      href: string;
+      label: string;
+      icon: typeof LayoutDashboard;
+      children?: Array<{ href: string; label: string; icon?: typeof LayoutDashboard; isCta?: boolean }>;
+    }> = [{ href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard }];
+
+    if (isOfficeUser) {
+      items.push({
+        href: "/escritorio",
+        label: t("nav.myOffice"),
+        icon: Briefcase,
+        children: [
+          { href: "/escritorio", label: t("nav.officeClients"), icon: Building2 },
+          { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
+          { href: "/projects/new", label: t("projects.newProject"), icon: Plus, isCta: true },
+        ],
+      });
+    } else {
+      items.push({ href: "/projects", label: t("nav.projects"), icon: FolderKanban });
     }
-    if (user?.role === "admin" || user?.role === "financial") {
+
+    items.push({ href: "/importacoes", label: t("nav.imports"), icon: Globe2 });
+    if (isOfficeUser) {
       items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark });
     }
     items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard });

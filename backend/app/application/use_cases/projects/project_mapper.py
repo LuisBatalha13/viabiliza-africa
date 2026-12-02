@@ -140,6 +140,7 @@ def to_project_output(
         commodity_tags=list(getattr(project, "commodity_tags", None) or []),
         hs_code=getattr(project, "hs_code", None),
         promoter_type=getattr(project, "promoter_type", None) or "private_corporate",
+        client_company_id=getattr(project, "client_company_id", None),
         my_access=my_access,
     )
 

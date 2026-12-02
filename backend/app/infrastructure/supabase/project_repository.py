@@ -231,6 +231,7 @@ class SupabaseProjectRepository(IProjectRepository):
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
         promoter_type: str | None = None,
+        client_company_id: UUID | None = None,
     ) -> Project:
         payload = {
             "owner_id": str(owner_id),
@@ -254,6 +255,7 @@ class SupabaseProjectRepository(IProjectRepository):
             "commodity_tags": commodity_tags or [],
             "hs_code": hs_code,
             "promoter_type": promoter_type or "private_corporate",
+            "client_company_id": str(client_company_id) if client_company_id else None,
             **_extended_payload(
                 rep_full_name=rep_full_name,
                 rep_email=rep_email,
@@ -324,8 +326,11 @@ class SupabaseProjectRepository(IProjectRepository):
         commodity_tags: list[str] | None = None,
         hs_code: str | None = None,
         promoter_type: str | None = None,
+        client_company_id: UUID | None = None,
     ) -> Project:
         payload: dict = {}
+        if client_company_id is not None:
+            payload["client_company_id"] = str(client_company_id)
         if promoter_type is not None:
             payload["promoter_type"] = promoter_type
         if name is not None:

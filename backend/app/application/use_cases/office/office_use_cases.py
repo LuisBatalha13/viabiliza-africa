@@ -14,6 +14,7 @@ from app.domain.exceptions.domain_exceptions import (
     ValidationError,
 )
 from app.domain.repositories.analyst_office_repository import IAnalystOfficeRepository
+from app.domain.repositories.office_client_company_repository import IOfficeClientCompanyRepository
 from app.domain.repositories.project_repository import IProjectRepository, ProjectFilters
 from app.domain.repositories.project_share_repository import IProjectShareRepository
 from app.domain.repositories.user_repository import IUserRepository
@@ -23,9 +24,7 @@ from app.domain.services.share_capabilities import capability_labels_pt, merge_c
 class OfficeAccessPolicy:
     def resolve_owner_id(self, actor, requested_owner_id: UUID | None) -> UUID:
         if actor.role == UserRole.ADMIN:
-            if requested_owner_id is None:
-                raise ValidationError("Indique o analista (owner_id) para consulta administrativa.")
-            return requested_owner_id
+            return requested_owner_id or actor.id
         if actor.role != UserRole.FINANCIAL:
             raise AuthorizationError("Apenas analistas gerem o escritório.")
         return actor.id
@@ -54,6 +53,68 @@ def _member_output(member, *, project_ids: list[str] | None = None) -> dict:
     }
 
 
+def _client_matches_project(client, project) -> bool:
+    pid_link = getattr(project, "client_company_id", None)
+    if pid_link is not None:
+        return pid_link == client.id
+    c_nif = (client.company_tax_id or "").strip().lower()
+    p_nif = (getattr(project, "company_tax_id", None) or "").strip().lower()
+    if c_nif and p_nif and c_nif == p_nif:
+        return True
+    c_name = (client.company_name or "").strip().lower()
+    p_name = (getattr(project, "company_name", None) or "").strip().lower()
+    return bool(c_name and p_name and c_name == p_name)
+
+
+def _client_output(client, *, projects: list | None = None) -> dict:
+    linked = projects or []
+    currencies: dict[str, float] = {}
+    for p in linked:
+        cur = p.currency.value if hasattr(p.currency, "value") else str(p.currency or "AOA")
+        currencies[cur] = currencies.get(cur, 0.0) + float(p.investment_amount or 0)
+    primary_cur = max(currencies.items(), key=lambda kv: kv[1])[0] if currencies else client.currency
+    return {
+        "id": str(client.id),
+        "owner_id": str(client.owner_id),
+        "company_name": client.company_name,
+        "company_tax_id": client.company_tax_id,
+        "promoter_type": client.promoter_type,
+        "sector": client.sector,
+        "country": client.country,
+        "currency": client.currency,
+        "company_province": client.company_province,
+        "company_municipality": client.company_municipality,
+        "company_address": client.company_address,
+        "company_activity": client.company_activity,
+        "company_phone": client.company_phone,
+        "company_email": client.company_email,
+        "company_website": client.company_website,
+        "rep_full_name": client.rep_full_name,
+        "rep_email": client.rep_email,
+        "rep_id_number": client.rep_id_number,
+        "rep_phone": client.rep_phone,
+        "rep_role": client.rep_role,
+        "notes": client.notes,
+        "status": client.status,
+        "projects_count": len(linked),
+        "total_investment": round(currencies.get(primary_cur, 0.0), 2),
+        "investment_currency": primary_cur,
+        "projects": [
+            {
+                "id": str(p.id),
+                "name": p.name,
+                "status": p.status.value,
+                "sector": p.sector.value,
+                "currency": p.currency.value,
+                "investment_amount": str(p.investment_amount),
+            }
+            for p in linked[:8]
+        ],
+        "created_at": client.created_at.isoformat(),
+        "updated_at": client.updated_at.isoformat(),
+    }
+
+
 class GetOfficeDashboardUseCase:
     def __init__(
         self,
@@ -62,12 +123,14 @@ class GetOfficeDashboardUseCase:
         shares: IProjectShareRepository,
         office: IAnalystOfficeRepository,
         policy: OfficeAccessPolicy,
+        clients: IOfficeClientCompanyRepository | None = None,
     ) -> None:
         self._users = users
         self._projects = projects
         self._shares = shares
         self._office = office
         self._policy = policy
+        self._clients = clients
 
     def execute(self, *, actor_id: UUID, owner_id: UUID | None = None) -> dict:
         actor = self._users.find_by_id(actor_id)
@@ -84,6 +147,22 @@ class GetOfficeDashboardUseCase:
         project_ids = [p.id for p in project_rows]
         share_counts = self._shares.count_by_projects(project_ids)
         members = self._office.find_by_owner(resolved_owner)
+        client_rows = self._clients.find_by_owner(resolved_owner) if self._clients else []
+
+        client_outputs = [
+            _client_output(c, projects=[p for p in project_rows if _client_matches_project(c, p)])
+            for c in client_rows
+        ]
+        client_by_id = {c.id: c.company_name for c in client_rows}
+
+        unlinked_companies: list[str] = []
+        seen_names = {c.company_name.strip().lower() for c in client_rows}
+        for p in project_rows:
+            if getattr(p, "client_company_id", None) is None and (p.company_name or "").strip():
+                low = p.company_name.strip().lower()
+                if low not in seen_names:
+                    seen_names.add(low)
+                    unlinked_companies.append(p.company_name.strip())
 
         return {
             "owner": {
@@ -92,7 +171,10 @@ class GetOfficeDashboardUseCase:
                 "email": owner.email if owner else "",
             },
             "stats": {
+                "clients_count": len(client_rows),
+                "unlinked_companies_count": len(unlinked_companies),
                 "projects_count": len(project_rows),
+                "active_projects_count": sum(1 for p in project_rows if p.status.value in ("in_progress", "under_review", "approved")),
                 "members_count": len(members),
                 "shared_slots": sum(share_counts.values()),
             },
@@ -100,13 +182,25 @@ class GetOfficeDashboardUseCase:
                 {"key": k, "label_pt": capability_labels_pt()[k]}
                 for k in ProjectCapability.keys()
             ],
+            "client_companies": client_outputs,
             "projects": [
                 {
                     "id": str(p.id),
                     "name": p.name,
                     "company_name": p.company_name,
+                    "company_tax_id": p.company_tax_id,
+                    "client_company_id": str(p.client_company_id) if getattr(p, "client_company_id", None) else None,
+                    "client_company_name": client_by_id.get(getattr(p, "client_company_id", None)) or p.company_name,
+                    "sector": p.sector.value,
+                    "sector_label": p.sector.label_pt,
+                    "country": p.country.value,
+                    "currency": p.currency.value,
+                    "investment_amount": str(p.investment_amount),
+                    "promoter_type": getattr(p, "promoter_type", None) or "private_corporate",
                     "status": p.status.value,
+                    "status_label": p.status.label_pt,
                     "shares_count": share_counts.get(p.id, 0),
+                    "updated_at": p.updated_at.isoformat(),
                 }
                 for p in project_rows
             ],
@@ -478,7 +572,7 @@ class AdminListOfficesUseCase:
             oid = UUID(row["owner_id"])
             seen_owners.add(row["owner_id"])
             owner = self._users.find_by_id(oid)
-            if owner is None or owner.role != UserRole.FINANCIAL:
+            if owner is None or owner.role not in (UserRole.FINANCIAL, UserRole.ADMIN):
                 continue
             owned = self._projects.find_all(ProjectFilters(owner_id=oid), limit=500, offset=0)
             items.append(
@@ -491,20 +585,244 @@ class AdminListOfficesUseCase:
                 }
             )
 
-        financials = self._users.find_all(role=UserRole.FINANCIAL, limit=300, offset=0)
-        for fin in financials:
+        analysts = self._users.find_all(role=UserRole.FINANCIAL, limit=300, offset=0)
+        admins = self._users.find_all(role=UserRole.ADMIN, limit=100, offset=0)
+        for fin in analysts + admins:
             if str(fin.id) in seen_owners:
                 continue
             owned = self._projects.find_all(ProjectFilters(owner_id=fin.id), limit=500, offset=0)
+            members_cnt = self._office.count_by_owner(fin.id)
+            if fin.role == UserRole.ADMIN and not owned and members_cnt == 0:
+                continue
+            seen_owners.add(str(fin.id))
             items.append(
                 {
                     "owner_id": str(fin.id),
                     "owner_name": fin.full_name,
                     "owner_email": fin.email,
-                    "active_members": self._office.count_by_owner(fin.id),
+                    "active_members": members_cnt,
                     "projects_count": len(owned),
                 }
             )
 
         items.sort(key=lambda x: x["owner_name"].lower())
         return {"items": items, "total": len(items)}
+
+
+class ListOfficeClientsUseCase:
+    def __init__(
+        self,
+        users: IUserRepository,
+        clients: IOfficeClientCompanyRepository,
+        projects: IProjectRepository,
+        policy: OfficeAccessPolicy,
+    ) -> None:
+        self._users = users
+        self._clients = clients
+        self._projects = projects
+        self._policy = policy
+
+    def execute(self, *, actor_id: UUID, owner_id: UUID | None = None) -> dict:
+        actor = self._users.find_by_id(actor_id)
+        if actor is None:
+            raise EntityNotFoundError("Utilizador", str(actor_id))
+        resolved_owner = self._policy.resolve_owner_id(actor, owner_id)
+        if not self._policy.can_manage_office(actor, resolved_owner):
+            raise AuthorizationError("Sem acesso")
+
+        client_rows = self._clients.find_by_owner(resolved_owner)
+        project_rows = self._projects.find_all(ProjectFilters(owner_id=resolved_owner), limit=500, offset=0)
+        items = [
+            _client_output(c, projects=[p for p in project_rows if _client_matches_project(c, p)])
+            for c in client_rows
+        ]
+        return {"items": items, "total": len(items)}
+
+
+class GetOfficeClientUseCase:
+    def __init__(
+        self,
+        users: IUserRepository,
+        clients: IOfficeClientCompanyRepository,
+        projects: IProjectRepository,
+        policy: OfficeAccessPolicy,
+    ) -> None:
+        self._users = users
+        self._clients = clients
+        self._projects = projects
+        self._policy = policy
+
+    def execute(self, *, actor_id: UUID, client_id: UUID) -> dict:
+        actor = self._users.find_by_id(actor_id)
+        if actor is None:
+            raise EntityNotFoundError("Utilizador", str(actor_id))
+        client = self._clients.find_by_id(client_id)
+        if client is None or not client.is_active:
+            raise EntityNotFoundError("Empresa Promotora", str(client_id))
+        if not self._policy.can_manage_office(actor, client.owner_id):
+            raise AuthorizationError("Sem acesso")
+        project_rows = self._projects.find_all(ProjectFilters(owner_id=client.owner_id), limit=500, offset=0)
+        linked = [p for p in project_rows if _client_matches_project(client, p)]
+        return _client_output(client, projects=linked)
+
+
+class CreateOfficeClientUseCase:
+    def __init__(
+        self,
+        users: IUserRepository,
+        clients: IOfficeClientCompanyRepository,
+        policy: OfficeAccessPolicy,
+    ) -> None:
+        self._users = users
+        self._clients = clients
+        self._policy = policy
+
+    def execute(self, *, actor_id: UUID, owner_id: UUID | None = None, **fields) -> dict:
+        actor = self._users.find_by_id(actor_id)
+        if actor is None:
+            raise EntityNotFoundError("Utilizador", str(actor_id))
+        resolved_owner = self._policy.resolve_owner_id(actor, owner_id)
+        if not self._policy.can_manage_office(actor, resolved_owner):
+            raise AuthorizationError("Sem acesso")
+
+        name = (fields.get("company_name") or "").strip()
+        if len(name) < 2:
+            raise ValidationError("Nome da empresa promotora deve ter pelo menos 2 caracteres.")
+
+        nif = (fields.get("company_tax_id") or "").strip()
+        if nif and self._clients.find_by_owner_and_tax_id(resolved_owner, nif):
+            raise ConflictError("Já existe uma empresa activa com este NIF na carteira do escritório.")
+
+        created = self._clients.create(owner_id=resolved_owner, **fields)
+        return _client_output(created)
+
+
+class UpdateOfficeClientUseCase:
+    def __init__(
+        self,
+        users: IUserRepository,
+        clients: IOfficeClientCompanyRepository,
+        policy: OfficeAccessPolicy,
+    ) -> None:
+        self._users = users
+        self._clients = clients
+        self._policy = policy
+
+    def execute(self, *, actor_id: UUID, client_id: UUID, **fields) -> dict:
+        actor = self._users.find_by_id(actor_id)
+        if actor is None:
+            raise EntityNotFoundError("Utilizador", str(actor_id))
+        client = self._clients.find_by_id(client_id)
+        if client is None:
+            raise EntityNotFoundError("Empresa Promotora", str(client_id))
+        if not self._policy.can_manage_office(actor, client.owner_id):
+            raise AuthorizationError("Sem acesso")
+
+        nif = (fields.get("company_tax_id") or "").strip() if "company_tax_id" in fields else ""
+        if nif:
+            existing = self._clients.find_by_owner_and_tax_id(client.owner_id, nif)
+            if existing and existing.id != client.id:
+                raise ConflictError("Já existe outra empresa activa com este NIF no escritório.")
+
+        updated = self._clients.update(client_id, **fields)
+        return _client_output(updated)
+
+
+class ArchiveOfficeClientUseCase:
+    def __init__(
+        self,
+        users: IUserRepository,
+        clients: IOfficeClientCompanyRepository,
+        policy: OfficeAccessPolicy,
+    ) -> None:
+        self._users = users
+        self._clients = clients
+        self._policy = policy
+
+    def execute(self, *, actor_id: UUID, client_id: UUID) -> dict:
+        actor = self._users.find_by_id(actor_id)
+        if actor is None:
+            raise EntityNotFoundError("Utilizador", str(actor_id))
+        client = self._clients.find_by_id(client_id)
+        if client is None:
+            raise EntityNotFoundError("Empresa Promotora", str(client_id))
+        if not self._policy.can_manage_office(actor, client.owner_id):
+            raise AuthorizationError("Sem acesso")
+
+        updated = self._clients.update(client_id, status="archived")
+        return _client_output(updated)
+
+
+class SyncOfficeClientsFromProjectsUseCase:
+    """Importa e associa automaticamente empresas promotoras a partir dos projectos existentes."""
+
+    def __init__(
+        self,
+        users: IUserRepository,
+        clients: IOfficeClientCompanyRepository,
+        projects: IProjectRepository,
+        policy: OfficeAccessPolicy,
+    ) -> None:
+        self._users = users
+        self._clients = clients
+        self._projects = projects
+        self._policy = policy
+
+    def execute(self, *, actor_id: UUID, owner_id: UUID | None = None) -> dict:
+        actor = self._users.find_by_id(actor_id)
+        if actor is None:
+            raise EntityNotFoundError("Utilizador", str(actor_id))
+        resolved_owner = self._policy.resolve_owner_id(actor, owner_id)
+        if not self._policy.can_manage_office(actor, resolved_owner):
+            raise AuthorizationError("Sem acesso")
+
+        existing = self._clients.find_by_owner(resolved_owner)
+        by_nif = {(c.company_tax_id or "").strip().lower(): c for c in existing if (c.company_tax_id or "").strip()}
+        by_name = {c.company_name.strip().lower(): c for c in existing if c.company_name.strip()}
+        project_rows = self._projects.find_all(ProjectFilters(owner_id=resolved_owner), limit=500, offset=0)
+
+        created_count = 0
+        linked_count = 0
+        for p in project_rows:
+            c_name = (p.company_name or "").strip()
+            if not c_name:
+                continue
+            p_nif = (p.company_tax_id or "").strip().lower()
+            matched = by_nif.get(p_nif) if p_nif else None
+            if matched is None:
+                matched = by_name.get(c_name.lower())
+            if matched is None:
+                matched = self._clients.create(
+                    owner_id=resolved_owner,
+                    company_name=c_name,
+                    company_tax_id=p.company_tax_id,
+                    promoter_type=getattr(p, "promoter_type", None) or "private_corporate",
+                    sector=p.sector.value,
+                    country=p.country.value,
+                    currency=p.currency.value,
+                    company_province=p.company_province,
+                    company_municipality=p.company_municipality,
+                    company_address=p.company_address,
+                    company_activity=p.company_activity,
+                    company_phone=p.company_phone,
+                    company_email=p.company_email,
+                    company_website=p.company_website,
+                    rep_full_name=p.rep_full_name,
+                    rep_email=p.rep_email,
+                    rep_id_number=p.rep_id_number,
+                    rep_phone=p.rep_phone,
+                    rep_role=p.rep_role,
+                )
+                created_count += 1
+                if p_nif:
+                    by_nif[p_nif] = matched
+                by_name[c_name.lower()] = matched
+
+            if getattr(p, "client_company_id", None) != matched.id:
+                try:
+                    self._projects.update(p.id, client_company_id=matched.id)
+                    linked_count += 1
+                except Exception:
+                    pass
+
+        return {"created": created_count, "linked_projects": linked_count}

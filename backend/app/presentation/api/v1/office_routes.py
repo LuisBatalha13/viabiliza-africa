@@ -45,6 +45,50 @@ class AssignProjectsSchema(Schema):
     capabilities = fields.Dict(keys=fields.String(), values=fields.Boolean(), load_default=None)
 
 
+class OfficeClientSchema(Schema):
+    company_name = fields.String(required=True, validate=validate.Length(min=2, max=200))
+    company_tax_id = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=50))
+    promoter_type = fields.String(load_default="private_corporate", validate=validate.Length(max=40))
+    sector = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=64))
+    country = fields.String(load_default="AO", validate=validate.Length(min=2, max=8))
+    currency = fields.String(load_default="AOA", validate=validate.Length(min=3, max=8))
+    company_province = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=80))
+    company_municipality = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=100))
+    company_address = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=1000))
+    company_activity = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=300))
+    company_phone = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=30))
+    company_email = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=255))
+    company_website = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=300))
+    rep_full_name = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=200))
+    rep_email = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=255))
+    rep_id_number = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=40))
+    rep_phone = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=30))
+    rep_role = fields.String(load_default=None, allow_none=True, validate=validate.Length(max=100))
+    notes = fields.String(load_default=None, allow_none=True)
+
+
+class UpdateOfficeClientSchema(Schema):
+    company_name = fields.String(validate=validate.Length(min=2, max=200))
+    company_tax_id = fields.String(allow_none=True, validate=validate.Length(max=50))
+    promoter_type = fields.String(allow_none=True, validate=validate.Length(max=40))
+    sector = fields.String(allow_none=True, validate=validate.Length(max=64))
+    country = fields.String(validate=validate.Length(min=2, max=8))
+    currency = fields.String(validate=validate.Length(min=3, max=8))
+    company_province = fields.String(allow_none=True, validate=validate.Length(max=80))
+    company_municipality = fields.String(allow_none=True, validate=validate.Length(max=100))
+    company_address = fields.String(allow_none=True, validate=validate.Length(max=1000))
+    company_activity = fields.String(allow_none=True, validate=validate.Length(max=300))
+    company_phone = fields.String(allow_none=True, validate=validate.Length(max=30))
+    company_email = fields.String(allow_none=True, validate=validate.Length(max=255))
+    company_website = fields.String(allow_none=True, validate=validate.Length(max=300))
+    rep_full_name = fields.String(allow_none=True, validate=validate.Length(max=200))
+    rep_email = fields.String(allow_none=True, validate=validate.Length(max=255))
+    rep_id_number = fields.String(allow_none=True, validate=validate.Length(max=40))
+    rep_phone = fields.String(allow_none=True, validate=validate.Length(max=30))
+    rep_role = fields.String(allow_none=True, validate=validate.Length(max=100))
+    notes = fields.String(allow_none=True)
+
+
 def _owner_id_param() -> UUID | None:
     from app.domain.exceptions.domain_exceptions import ValidationError
 
@@ -179,4 +223,80 @@ def list_member_access(member_id: UUID):
 def admin_list_offices():
     container: Container = office_bp.container  # type: ignore[attr-defined]
     result = container.admin_list_offices_use_case.execute(actor_id=g.current_user.id)
+    return jsonify(result), 200
+
+
+@office_bp.get("/api/v1/office/clients")
+@require_auth
+def list_office_clients():
+    container: Container = office_bp.container  # type: ignore[attr-defined]
+    result = container.list_office_clients_use_case.execute(
+        actor_id=g.current_user.id,
+        owner_id=_owner_id_param(),
+    )
+    return jsonify(result), 200
+
+
+@office_bp.post("/api/v1/office/clients")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def create_office_client():
+    try:
+        data = OfficeClientSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
+    container: Container = office_bp.container  # type: ignore[attr-defined]
+    result = container.create_office_client_use_case.execute(
+        actor_id=g.current_user.id,
+        owner_id=_owner_id_param(),
+        **data,
+    )
+    return jsonify(result), 201
+
+
+@office_bp.post("/api/v1/office/clients/sync-from-projects")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def sync_office_clients():
+    container: Container = office_bp.container  # type: ignore[attr-defined]
+    result = container.sync_office_clients_from_projects_use_case.execute(
+        actor_id=g.current_user.id,
+        owner_id=_owner_id_param(),
+    )
+    return jsonify(result), 200
+
+
+@office_bp.get("/api/v1/office/clients/<uuid:client_id>")
+@require_auth
+def get_office_client(client_id: UUID):
+    container: Container = office_bp.container  # type: ignore[attr-defined]
+    result = container.get_office_client_use_case.execute(
+        actor_id=g.current_user.id,
+        client_id=client_id,
+    )
+    return jsonify(result), 200
+
+
+@office_bp.patch("/api/v1/office/clients/<uuid:client_id>")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def update_office_client(client_id: UUID):
+    try:
+        data = UpdateOfficeClientSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
+    container: Container = office_bp.container  # type: ignore[attr-defined]
+    result = container.update_office_client_use_case.execute(
+        actor_id=g.current_user.id,
+        client_id=client_id,
+        **data,
+    )
+    return jsonify(result), 200
+
+
+@office_bp.delete("/api/v1/office/clients/<uuid:client_id>")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def archive_office_client(client_id: UUID):
+    container: Container = office_bp.container  # type: ignore[attr-defined]
+    result = container.archive_office_client_use_case.execute(
+        actor_id=g.current_user.id,
+        client_id=client_id,
+    )
     return jsonify(result), 200

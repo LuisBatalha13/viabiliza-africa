@@ -64,6 +64,7 @@ class Project:
     commodity_tags: list[str] | None = None
     hs_code: str | None = None
     promoter_type: str = "private_corporate"
+    client_company_id: UUID | None = None
 
     @property
     def is_deleted(self) -> bool:

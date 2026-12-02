@@ -16,7 +16,19 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
-type NavItem = { href: string; label: string; icon: LucideIcon };
+type NavChild = {
+  href: string;
+  label: string;
+  icon?: LucideIcon;
+  isCta?: boolean;
+};
+
+type NavItem = {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  children?: NavChild[];
+};
 
 const STORAGE_KEY = "va-sidebar-collapsed";
 
@@ -77,7 +89,7 @@ export function AppSidebar({
         />
       </div>
 
-      {user.role !== "bank" ? (
+      {user.role !== "bank" && user.role !== "admin" && user.role !== "financial" ? (
         <div className="p-2 border-b border-slate-100">
           <Tooltip label={collapsed ? t("projects.newProject") : ""}>
             <Link
@@ -149,18 +161,20 @@ function SidebarLink({
   pathname: string;
   collapsed: boolean;
 }) {
+  const childActive =
+    item.children?.some((c) => pathname === c.href || pathname.startsWith(`${c.href}/`)) ?? false;
   const active =
     item.href === "/admin"
       ? pathname === "/admin"
-      : pathname === item.href || pathname.startsWith(`${item.href}/`);
+      : pathname === item.href || pathname.startsWith(`${item.href}/`) || childActive;
   const Icon = item.icon;
 
   const link = (
     <Link
       href={item.href}
       data-tour={item.href === "/projects" ? "nav-projects" : undefined}
-        className={cn(
-          "flex items-center rounded-lg py-2.5 text-[13px] font-semibold transition-all duration-200",
+      className={cn(
+        "flex items-center rounded-lg py-2.5 text-[13px] font-semibold transition-all duration-200",
         collapsed ? "justify-center px-2" : "gap-2.5 px-2.5",
         active
           ? "va-nav-active font-semibold text-teal-900"
@@ -175,5 +189,58 @@ function SidebarLink({
   if (collapsed) {
     return <Tooltip label={item.label}>{link}</Tooltip>;
   }
-  return link;
+
+  if (!item.children || item.children.length === 0) {
+    return link;
+  }
+
+  return (
+    <div className="space-y-1">
+      {link}
+      <div className="ml-3.5 space-y-1 border-l-2 border-teal-100 pl-2.5 py-0.5">
+        {item.children.map((child) => {
+          const ChildIcon = child.icon;
+          const isExactNew = child.href === "/projects/new";
+          const isChildActive = isExactNew
+            ? pathname === "/projects/new"
+            : child.href === "/escritorio"
+              ? pathname === "/escritorio"
+              : pathname === child.href ||
+                (pathname.startsWith(`${child.href}/`) && pathname !== "/projects/new");
+
+          if (child.isCta) {
+            return (
+              <Link
+                key={child.href}
+                href={child.href}
+                className="mt-1 flex items-center gap-2 rounded-lg bg-[#0B1F3A] px-2.5 py-1.5 text-[12px] font-semibold text-white shadow-sm transition hover:bg-teal-800"
+              >
+                {ChildIcon ? <ChildIcon className="h-3.5 w-3.5 shrink-0 text-[#C6973F]" /> : null}
+                <span className="truncate">{child.label}</span>
+              </Link>
+            );
+          }
+
+          return (
+            <Link
+              key={child.href}
+              href={child.href}
+              data-tour={child.href === "/projects" ? "nav-projects" : undefined}
+              className={cn(
+                "flex items-center gap-2 rounded-md px-2 py-1.5 text-[12px] font-medium transition",
+                isChildActive
+                  ? "bg-teal-50 font-semibold text-teal-900"
+                  : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+              )}
+            >
+              {ChildIcon ? (
+                <ChildIcon className={cn("h-3.5 w-3.5 shrink-0", isChildActive ? "text-teal-700" : "text-slate-400")} />
+              ) : null}
+              <span className="truncate">{child.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
 }

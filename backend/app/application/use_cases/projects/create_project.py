@@ -153,6 +153,7 @@ class CreateProjectUseCase:
             commodity_tags=classification["commodity_tags"],
             hs_code=input_data.hs_code,
             promoter_type=input_data.promoter_type,
+            client_company_id=input_data.client_company_id,
         )
 
         if self._strategic_insights:

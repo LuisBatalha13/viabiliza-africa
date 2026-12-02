@@ -33,6 +33,7 @@ _OPTIONAL_BLANK_FIELDS = (
     "loan_term_months",
     "bank_branch",
     "promoter_type",
+    "client_company_id",
 )
 
 
@@ -144,6 +145,7 @@ class CreateProjectSchema(Schema):
     matched_import_categories = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
     commodity_tags = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
     hs_code = fields.String(allow_none=True, validate=validate.Length(max=16))
+    client_company_id = fields.UUID(allow_none=True)
 
     @pre_load
     def _clean_optional_blanks(self, data, **kwargs):
@@ -220,6 +222,7 @@ class UpdateProjectSchema(Schema):
     matched_import_categories = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
     commodity_tags = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
     hs_code = fields.String(allow_none=True, validate=validate.Length(max=16))
+    client_company_id = fields.UUID(allow_none=True)
 
     @pre_load
     def _clean_optional_blanks(self, data, **kwargs):

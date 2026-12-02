@@ -14,12 +14,13 @@ function NewProjectContent() {
   const province = sp.get("province") || undefined;
   const commodity = sp.get("commodity") || undefined;
   const importCategory = sp.get("import_category") || undefined;
+  const clientId = sp.get("client_id") || undefined;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex items-center gap-3">
         <Link
-          href="/projects"
+          href={clientId ? "/escritorio" : "/projects"}
           className="rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-700"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -27,7 +28,7 @@ function NewProjectContent() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Novo projecto</h1>
           <p className="text-sm text-zinc-500">
-            Registo profissional em 4 passos — representante, empresa, projecto e banco
+            Registo profissional em 5 passos — representante, dossier, empresa promotora, projecto e banco
           </p>
         </div>
       </div>
@@ -50,6 +51,7 @@ function NewProjectContent() {
           province,
           commodity,
           importCategory,
+          clientId,
         }}
       />
     </div>

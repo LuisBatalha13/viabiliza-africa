@@ -38,6 +38,8 @@ export interface Project {
 
   promoter_type?: string;
 
+  client_company_id?: string | null;
+
   investment_amount: string;
 
   project_horizon_years: number;
@@ -375,6 +377,8 @@ export interface CreateProjectPayload {
   currency: string;
 
   promoter_type?: string;
+
+  client_company_id?: string | null;
 
   investment_amount: string;
 

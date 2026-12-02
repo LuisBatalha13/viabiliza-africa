@@ -24,25 +24,40 @@ export default function AdminOfficesPage() {
         {t("office.adminTitle")}
       </h1>
       <p className="text-sm text-zinc-600">{t("office.adminHint")}</p>
-      <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-100 bg-white">
-        {items.map((row) => (
-          <li key={row.owner_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-            <div>
-              <p className="font-semibold text-zinc-900">{row.owner_name}</p>
-              <p className="text-sm text-zinc-500">{row.owner_email}</p>
-              <p className="text-xs text-zinc-500">
-                {row.projects_count} {t("office.statProjects")} · {row.active_members} {t("office.statTeam")}
-              </p>
-            </div>
-            <Link
-              href={`/escritorio?owner_id=${row.owner_id}`}
-              className="text-sm font-semibold text-[#00777f] hover:underline"
-            >
-              {t("office.inspectOffice")}
-            </Link>
-          </li>
-        ))}
-      </ul>
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
+          <p className="text-sm font-semibold text-zinc-800">Nenhum escritório de analista activo encontrado</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            Consultores financeiros e administradores com empresas promotoras, equipa ou projectos aparecerão aqui.
+          </p>
+          <Link
+            href="/escritorio"
+            className="mt-4 inline-flex items-center rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
+          >
+            Abrir o meu Escritório
+          </Link>
+        </div>
+      ) : (
+        <ul className="divide-y divide-zinc-100 rounded-xl border border-zinc-100 bg-white">
+          {items.map((row) => (
+            <li key={row.owner_id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+              <div>
+                <p className="font-semibold text-zinc-900">{row.owner_name}</p>
+                <p className="text-sm text-zinc-500">{row.owner_email}</p>
+                <p className="text-xs text-zinc-500">
+                  {row.projects_count} {t("office.statProjects")} · {row.active_members} {t("office.statTeam")}
+                </p>
+              </div>
+              <Link
+                href={`/escritorio?owner_id=${row.owner_id}`}
+                className="text-sm font-semibold text-[#00777f] hover:underline"
+              >
+                {t("office.inspectOffice")}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
