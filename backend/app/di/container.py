@@ -399,18 +399,28 @@ from app.infrastructure.supabase.registration_invite_repository import (
 )
 from app.infrastructure.supabase.user_repository import SupabaseUserRepository
 from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
+from app.domain.repositories.ipo_dataroom_repository import IIpoDataroomRepository
+from app.domain.repositories.fx_rate_repository import IFxRateRepository
 from app.infrastructure.supabase.ipo_mandate_repository import SupabaseIpoMandateRepository
+from app.infrastructure.supabase.ipo_dataroom_repository import SupabaseIpoDataroomRepository
+from app.infrastructure.supabase.fx_rate_repository import SupabaseFxRateRepository
 from app.application.services.ipo_entitlement import IpoEntitlementService
 from app.application.use_cases.ipo.ipo_use_cases import (
     CalculateIpoValuationUseCase,
     CreateIpoMandateUseCase,
+    DeleteIpoDataroomFileUseCase,
+    DownloadIpoDataroomFileUseCase,
+    ExportIpoDataroomZipUseCase,
     ExportIpoDeliverableUseCase,
     ExportProjectIpoValuationUseCase,
     GetIpoCatalogUseCase,
     GetIpoMandateUseCase,
     GetProjectIpoMandateUseCase,
+    ImportHistoricalFinancialsUseCase,
+    ListIpoDataroomUseCase,
     ListIpoMandatesUseCase,
     UpdateIpoMandateUseCase,
+    UploadIpoDataroomFileUseCase,
 )
 
 
@@ -679,6 +689,14 @@ class Container:
     export_ipo_deliverable_use_case: ExportIpoDeliverableUseCase
     get_project_ipo_mandate_use_case: GetProjectIpoMandateUseCase
     export_project_ipo_valuation_use_case: ExportProjectIpoValuationUseCase
+    ipo_dataroom_repository: IIpoDataroomRepository
+    fx_rate_repository: IFxRateRepository
+    import_historical_financials_use_case: ImportHistoricalFinancialsUseCase
+    list_ipo_dataroom_use_case: ListIpoDataroomUseCase
+    upload_ipo_dataroom_file_use_case: UploadIpoDataroomFileUseCase
+    download_ipo_dataroom_file_use_case: DownloadIpoDataroomFileUseCase
+    delete_ipo_dataroom_file_use_case: DeleteIpoDataroomFileUseCase
+    export_ipo_dataroom_zip_use_case: ExportIpoDataroomZipUseCase
 
 
 def _create_trello_provider(config: Config):
@@ -868,6 +886,8 @@ def build_container(config: Config | None = None) -> Container:
     email_service = SmtpEmailService(config, integration_config_service)
     subscription_service = SubscriptionService(subscription_repository)
     ipo_mandate_repository = SupabaseIpoMandateRepository(supabase)
+    ipo_dataroom_repository = SupabaseIpoDataroomRepository(supabase)
+    fx_rate_repository = SupabaseFxRateRepository(supabase)
     ipo_entitlement_service = IpoEntitlementService(subscription_repository, subscription_service)
     erp_billing_entitlement_service = ErpBillingEntitlementService(
         subscription_repository,
@@ -1883,6 +1903,37 @@ def build_container(config: Config | None = None) -> Container:
             project_repository,
             analysis_repository,
             project_access_policy,
+            ipo_entitlement_service,
+        ),
+        ipo_dataroom_repository=ipo_dataroom_repository,
+        fx_rate_repository=fx_rate_repository,
+        import_historical_financials_use_case=ImportHistoricalFinancialsUseCase(
+            ipo_mandate_repository,
+            ipo_entitlement_service,
+        ),
+        list_ipo_dataroom_use_case=ListIpoDataroomUseCase(
+            ipo_mandate_repository,
+            ipo_dataroom_repository,
+            ipo_entitlement_service,
+        ),
+        upload_ipo_dataroom_file_use_case=UploadIpoDataroomFileUseCase(
+            ipo_mandate_repository,
+            ipo_dataroom_repository,
+            ipo_entitlement_service,
+        ),
+        download_ipo_dataroom_file_use_case=DownloadIpoDataroomFileUseCase(
+            ipo_mandate_repository,
+            ipo_dataroom_repository,
+            ipo_entitlement_service,
+        ),
+        delete_ipo_dataroom_file_use_case=DeleteIpoDataroomFileUseCase(
+            ipo_mandate_repository,
+            ipo_dataroom_repository,
+            ipo_entitlement_service,
+        ),
+        export_ipo_dataroom_zip_use_case=ExportIpoDataroomZipUseCase(
+            ipo_mandate_repository,
+            ipo_dataroom_repository,
             ipo_entitlement_service,
         ),
     )

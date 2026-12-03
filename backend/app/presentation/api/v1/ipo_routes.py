@@ -10,6 +10,7 @@ from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
+from app.infrastructure.excel.ipo_financial_importer import build_historical_template_xlsx
 from app.presentation.decorators.rbac import require_auth, require_roles
 from app.presentation.schemas.ipo_schemas import CreateIpoMandateSchema, UpdateIpoMandateSchema
 
@@ -119,6 +120,101 @@ def export_project_ipo_deliverable(project_id: UUID):
         exchange_code=exchange_code,
         doc_type=doc_type,
         fmt=fmt,
+        language=language,
+    )
+    return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)
+
+
+@ipo_bp.get("/historical-template")
+@require_auth
+def download_historical_template():
+    currency = request.args.get("currency", "AOA")
+    raw = build_historical_template_xlsx(currency=currency)
+    return send_file(
+        io.BytesIO(raw),
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        as_attachment=True,
+        download_name="template_historico_ipo_3_5_anos.xlsx",
+    )
+
+
+@ipo_bp.post("/mandates/<uuid:mandate_id>/import-financials")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def import_mandate_historical_financials(mandate_id: UUID):
+    if "file" not in request.files:
+        return jsonify({"error": {"code": "validation_error", "message": "Ficheiro Excel (.xlsx) ou CSV em falta"}}), 400
+    f = request.files["file"]
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.import_historical_financials_use_case.execute(
+        user=g.current_user,
+        mandate_id=mandate_id,
+        filename=f.filename or "historico.xlsx",
+        raw_bytes=f.read(),
+    )
+    return jsonify(result), 200
+
+
+@ipo_bp.get("/mandates/<uuid:mandate_id>/dataroom")
+@require_auth
+def list_mandate_dataroom(mandate_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.list_ipo_dataroom_use_case.execute(user=g.current_user, mandate_id=mandate_id)
+    return jsonify(result), 200
+
+
+@ipo_bp.post("/mandates/<uuid:mandate_id>/dataroom/upload")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def upload_mandate_dataroom_file(mandate_id: UUID):
+    if "file" not in request.files:
+        return jsonify({"error": {"code": "validation_error", "message": "Ficheiro em falta no pedido"}}), 400
+    f = request.files["file"]
+    checklist_code = request.form.get("checklist_code")
+    folder = request.form.get("folder")
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.upload_ipo_dataroom_file_use_case.execute(
+        user=g.current_user,
+        mandate_id=mandate_id,
+        filename=f.filename or "documento.pdf",
+        content_type=f.mimetype or "application/pdf",
+        raw_bytes=f.read(),
+        checklist_code=checklist_code,
+        folder=folder,
+    )
+    return jsonify(result), 201
+
+
+@ipo_bp.get("/mandates/<uuid:mandate_id>/dataroom/<uuid:file_id>/download")
+@require_auth
+def download_mandate_dataroom_file(mandate_id: UUID, file_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    raw, mimetype, filename = container.download_ipo_dataroom_file_use_case.execute(
+        user=g.current_user,
+        mandate_id=mandate_id,
+        file_id=file_id,
+    )
+    return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)
+
+
+@ipo_bp.delete("/mandates/<uuid:mandate_id>/dataroom/<uuid:file_id>")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def delete_mandate_dataroom_file(mandate_id: UUID, file_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    container.delete_ipo_dataroom_file_use_case.execute(
+        user=g.current_user,
+        mandate_id=mandate_id,
+        file_id=file_id,
+    )
+    return jsonify({"deleted": True}), 200
+
+
+@ipo_bp.get("/mandates/<uuid:mandate_id>/dataroom/export-zip")
+@require_auth
+def export_mandate_dataroom_zip(mandate_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    language = request.args.get("language", "pt")
+    raw, mimetype, filename = container.export_ipo_dataroom_zip_use_case.execute(
+        user=g.current_user,
+        mandate_id=mandate_id,
         language=language,
     )
     return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)

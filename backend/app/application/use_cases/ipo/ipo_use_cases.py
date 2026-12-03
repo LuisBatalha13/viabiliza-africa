@@ -4,8 +4,12 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from datetime import datetime, timezone
+import csv
+import hashlib
+import io
 from typing import Any
 from uuid import UUID
+import zipfile
 
 from app.application.services.ipo_entitlement import IpoEntitlementService
 from app.application.services.project_access_policy import ProjectAccessPolicy
@@ -19,15 +23,18 @@ from app.domain.catalog.ipo_checklists import (
     get_exchange_checklist_items,
     get_exchange_spec,
 )
+from app.domain.entities.ipo_dataroom_file import IpoDataroomFile
 from app.domain.entities.ipo_mandate import IpoMandate
 from app.domain.entities.user import User
 from app.domain.enums.user_role import UserRole
 from app.domain.exceptions.domain_exceptions import AuthorizationError, EntityNotFoundError, ValidationError
 from app.domain.repositories.analysis_repository import IFinancialAnalysisRepository
+from app.domain.repositories.ipo_dataroom_repository import IIpoDataroomRepository
 from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
 from app.domain.repositories.project_repository import IProjectRepository
 from app.infrastructure.docx.ipo_docx_generator import IpoDocxGenerator
 from app.infrastructure.excel.ipo_excel_exporter import IpoExcelExporter
+from app.infrastructure.excel.ipo_financial_importer import parse_historical_financials_file
 from app.infrastructure.financial.ipo_valuation_engine import compute_ipo_valuation
 from app.infrastructure.pdf.ipo_reports import IPO_DOC_TYPES, IpoReportPdfGenerator
 from app.infrastructure.pptx.ipo_pitch_deck_generator import IpoPitchDeckGenerator
@@ -414,3 +421,296 @@ class ExportProjectIpoValuationUseCase:
             fmt=fmt,
             language=language,
         )
+
+
+def _resolve_folder(checklist_code: str | None) -> str:
+    c = (checklist_code or "").lower()
+    if c.startswith("corp_"):
+        return "02_Documentos_Corporativos"
+    if c.startswith("gov_"):
+        return "03_Governacao_ESG"
+    if c.startswith("dd_"):
+        return "04_Due_Diligence"
+    if any(c.startswith(p) for p in ("bodiva_", "jse_", "ngx_", "egx_", "cse_", "bvm_", "bvc_")):
+        return "01_Requisitos_Bolsa"
+    return "05_Geral"
+
+
+def _serialize_dr_file(f: IpoDataroomFile) -> dict[str, Any]:
+    return {
+        "id": str(f.id),
+        "mandate_id": str(f.mandate_id),
+        "checklist_code": f.checklist_code,
+        "folder": f.folder,
+        "filename": f.filename,
+        "content_type": f.content_type,
+        "size_bytes": f.size_bytes,
+        "sha256_hash": f.sha256_hash,
+        "uploaded_by_email": f.uploaded_by_email,
+        "created_at": f.created_at.isoformat() if f.created_at else None,
+    }
+
+
+_ALLOWED_EXT = frozenset({"pdf", "docx", "doc", "xlsx", "xls", "csv", "png", "jpg", "jpeg"})
+_MAX_FILE_BYTES = 8 * 1024 * 1024
+
+
+class ImportHistoricalFinancialsUseCase:
+    def __init__(self, repo: IIpoMandateRepository, entitlement: IpoEntitlementService) -> None:
+        self._repo = repo
+        self._entitlement = entitlement
+
+    def execute(self, *, user: User, mandate_id: UUID, filename: str, raw_bytes: bytes) -> dict[str, Any]:
+        self._entitlement.ensure_can_access_ipo(user)
+        m = self._repo.find_by_id(mandate_id)
+        if not m:
+            raise EntityNotFoundError("Mandato IPO", str(mandate_id))
+        _authorize_mandate(m, user)
+
+        parsed_years = parse_historical_financials_file(filename, raw_bytes)
+        computed = compute_ipo_valuation(
+            company_name=m.company_name,
+            exchange_code=m.exchange_code,
+            country=m.country,
+            currency=m.currency,
+            sector=m.sector,
+            is_fintech=m.is_fintech,
+            historical_financials=parsed_years,
+            valuation_inputs=m.valuation_inputs,
+            readiness_checklist=m.readiness_checklist,
+        )
+        m = self._repo.update(
+            m.id,
+            historical_financials=computed["historical"]["years"],
+            last_valuation_result=computed,
+            last_calculated_at=datetime.now(timezone.utc),
+        )
+        return {
+            "imported_years": [y["year"] for y in computed["historical"]["years"]],
+            "years_count": len(computed["historical"]["years"]),
+            "mandate": _serialize_mandate(m),
+        }
+
+
+class ListIpoDataroomUseCase:
+    def __init__(
+        self,
+        repo: IIpoMandateRepository,
+        dr_repo: IIpoDataroomRepository,
+        entitlement: IpoEntitlementService,
+    ) -> None:
+        self._repo = repo
+        self._dr = dr_repo
+        self._entitlement = entitlement
+
+    def execute(self, *, user: User, mandate_id: UUID) -> dict[str, Any]:
+        self._entitlement.ensure_can_access_ipo(user)
+        m = self._repo.find_by_id(mandate_id)
+        if not m:
+            raise EntityNotFoundError("Mandato IPO", str(mandate_id))
+        _authorize_mandate(m, user)
+        files = self._dr.list_by_mandate(mandate_id)
+        return {"items": [_serialize_dr_file(f) for f in files]}
+
+
+class UploadIpoDataroomFileUseCase:
+    def __init__(
+        self,
+        repo: IIpoMandateRepository,
+        dr_repo: IIpoDataroomRepository,
+        entitlement: IpoEntitlementService,
+    ) -> None:
+        self._repo = repo
+        self._dr = dr_repo
+        self._entitlement = entitlement
+
+    def execute(
+        self,
+        *,
+        user: User,
+        mandate_id: UUID,
+        filename: str,
+        content_type: str,
+        raw_bytes: bytes,
+        checklist_code: str | None = None,
+        folder: str | None = None,
+    ) -> dict[str, Any]:
+        self._entitlement.ensure_can_access_ipo(user)
+        m = self._repo.find_by_id(mandate_id)
+        if not m:
+            raise EntityNotFoundError("Mandato IPO", str(mandate_id))
+        _authorize_mandate(m, user)
+
+        if not raw_bytes:
+            raise ValidationError("Ficheiro vazio.")
+        if len(raw_bytes) > _MAX_FILE_BYTES:
+            raise ValidationError("Tamanho máximo por ficheiro no Data Room é 8 MB.")
+        ext = (filename or "").lower().rsplit(".", 1)[-1] if "." in (filename or "") else ""
+        if ext not in _ALLOWED_EXT:
+            raise ValidationError("Formato não permitido. Use PDF, DOCX, XLSX, CSV, PNG ou JPG.")
+
+        sha256 = hashlib.sha256(raw_bytes).hexdigest()
+        resolved_folder = (folder or "").strip() or _resolve_folder(checklist_code)
+        saved = self._dr.create(
+            mandate_id=mandate_id,
+            owner_id=user.id,
+            checklist_code=(checklist_code or "").strip() or None,
+            folder=resolved_folder,
+            filename=filename or f"documento.{ext}",
+            content_type=content_type or "application/octet-stream",
+            size_bytes=len(raw_bytes),
+            sha256_hash=sha256,
+            raw_bytes=raw_bytes,
+            uploaded_by_email=getattr(user, "email", None),
+        )
+
+        # Se ligado a um requisito da checklist, marcar automaticamente como validado e recalcular readiness
+        if saved.checklist_code:
+            next_chk = {**m.readiness_checklist, saved.checklist_code: "done"}
+            computed = compute_ipo_valuation(
+                company_name=m.company_name,
+                exchange_code=m.exchange_code,
+                country=m.country,
+                currency=m.currency,
+                sector=m.sector,
+                is_fintech=m.is_fintech,
+                historical_financials=m.historical_financials,
+                valuation_inputs=m.valuation_inputs,
+                readiness_checklist=next_chk,
+            )
+            m = self._repo.update(
+                m.id,
+                readiness_checklist=next_chk,
+                last_valuation_result=computed,
+                last_calculated_at=datetime.now(timezone.utc),
+            )
+
+        return {"file": _serialize_dr_file(saved), "mandate": _serialize_mandate(m)}
+
+
+class DownloadIpoDataroomFileUseCase:
+    def __init__(
+        self,
+        repo: IIpoMandateRepository,
+        dr_repo: IIpoDataroomRepository,
+        entitlement: IpoEntitlementService,
+    ) -> None:
+        self._repo = repo
+        self._dr = dr_repo
+        self._entitlement = entitlement
+
+    def execute(self, *, user: User, mandate_id: UUID, file_id: UUID) -> tuple[bytes, str, str]:
+        self._entitlement.ensure_can_access_ipo(user)
+        m = self._repo.find_by_id(mandate_id)
+        if not m:
+            raise EntityNotFoundError("Mandato IPO", str(mandate_id))
+        _authorize_mandate(m, user)
+        found = self._dr.find_by_id(file_id)
+        if not found or found[0].mandate_id != mandate_id:
+            raise EntityNotFoundError("DataRoomFile", str(file_id))
+        entity, raw = found
+        return raw, entity.content_type, entity.filename
+
+
+class DeleteIpoDataroomFileUseCase:
+    def __init__(
+        self,
+        repo: IIpoMandateRepository,
+        dr_repo: IIpoDataroomRepository,
+        entitlement: IpoEntitlementService,
+    ) -> None:
+        self._repo = repo
+        self._dr = dr_repo
+        self._entitlement = entitlement
+
+    def execute(self, *, user: User, mandate_id: UUID, file_id: UUID) -> None:
+        self._entitlement.ensure_can_access_ipo(user)
+        m = self._repo.find_by_id(mandate_id)
+        if not m:
+            raise EntityNotFoundError("Mandato IPO", str(mandate_id))
+        _authorize_mandate(m, user)
+        found = self._dr.find_by_id(file_id)
+        if not found or found[0].mandate_id != mandate_id:
+            raise EntityNotFoundError("DataRoomFile", str(file_id))
+        self._dr.delete(file_id)
+
+
+class ExportIpoDataroomZipUseCase:
+    """Exporta pacote completo do Data Room (.zip) com Índice, Checklist, Ficheiros e Relatórios Big Four."""
+
+    def __init__(
+        self,
+        repo: IIpoMandateRepository,
+        dr_repo: IIpoDataroomRepository,
+        entitlement: IpoEntitlementService,
+    ) -> None:
+        self._repo = repo
+        self._dr = dr_repo
+        self._entitlement = entitlement
+
+    def execute(self, *, user: User, mandate_id: UUID, language: str = "pt") -> tuple[bytes, str, str]:
+        self._entitlement.ensure_can_access_ipo(user)
+        m = self._repo.find_by_id(mandate_id)
+        if not m:
+            raise EntityNotFoundError("Mandato IPO", str(mandate_id))
+        _authorize_mandate(m, user)
+
+        val = m.last_valuation_result or compute_ipo_valuation(
+            company_name=m.company_name,
+            exchange_code=m.exchange_code,
+            country=m.country,
+            currency=m.currency,
+            sector=m.sector,
+            is_fintech=m.is_fintech,
+            historical_financials=m.historical_financials,
+            valuation_inputs=m.valuation_inputs,
+            readiness_checklist=m.readiness_checklist,
+        )
+        files = self._dr.list_by_mandate(mandate_id)
+        chk_items = get_exchange_checklist_items(m.exchange_code)
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            # 1. Checklist CSV
+            csv_buf = io.StringIO()
+            writer = csv.writer(csv_buf)
+            writer.writerow(["Codigo", "Grupo", "Pilar", "Requisito", "Estado"])
+            for it in chk_items:
+                writer.writerow([
+                    it["code"],
+                    it["group"],
+                    it["pillar"],
+                    it["label_pt"],
+                    (m.readiness_checklist.get(it["code"]) or "pending").upper(),
+                ])
+            zf.writestr("00_CHECKLIST_PRONTIDAO.csv", csv_buf.getvalue().encode("utf-8-sig"))
+
+            # 2. Relatórios Big Four gerados automaticamente
+            zf.writestr("00_Relatorios_BigFour/Relatorio_Valuation_10Cap.pdf", IpoReportPdfGenerator().generate(m, val, doc_type="valuation_10ch", language=language))
+            zf.writestr("00_Relatorios_BigFour/Prospecto_IPO_14Cap.pdf", IpoReportPdfGenerator().generate(m, val, doc_type="ipo_prospectus", language=language))
+            zf.writestr("00_Relatorios_BigFour/Modelo_Financeiro_IPO_9Abas.xlsx", IpoExcelExporter().export(m, val, language=language))
+            zf.writestr("00_Relatorios_BigFour/Investor_Roadshow_Deck.pptx", IpoPitchDeckGenerator().generate(m, val, language=language))
+
+            # 3. Ficheiros reais carregados no Data Room
+            index_lines = [
+                f"VIABILIZA+ AFRICA — VIRTUAL DATA ROOM ({m.exchange_code})",
+                f"Empresa Emissora: {m.company_name}",
+                f"Gerado em: {datetime.now(timezone.utc).isoformat()}",
+                f"Total Documentos Anexados: {len(files)}",
+                "",
+                "FICHEIROS DO DATA ROOM (SHA-256):",
+            ]
+            for f_meta in files:
+                loaded = self._dr.find_by_id(f_meta.id)
+                if not loaded:
+                    continue
+                _, raw = loaded
+                arcname = f"{f_meta.folder}/{f_meta.filename}"
+                zf.writestr(arcname, raw)
+                index_lines.append(
+                    f" - {arcname} | {f_meta.size_bytes} bytes | SHA-256: {f_meta.sha256_hash} | Item: {f_meta.checklist_code or '-'}"
+                )
+            zf.writestr("00_INDICE_DATA_ROOM.txt", "\n".join(index_lines).encode("utf-8"))
+
+        safe_name = "".join(c if c.isalnum() or c in "-_" else "_" for c in m.company_name.lower())[:28]
+        return buf.getvalue(), "application/zip", f"{safe_name}_{m.exchange_code}_DataRoom.zip"

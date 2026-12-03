@@ -1,5 +1,11 @@
-import { apiBlob, apiRequest } from "@/lib/api/http-client";
-import type { IpoCatalogResponse, IpoChecklistItem, IpoMandate } from "@/lib/types/ipo";
+import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
+import type {
+  FxRatesSnapshot,
+  IpoCatalogResponse,
+  IpoChecklistItem,
+  IpoDataroomFileItem,
+  IpoMandate,
+} from "@/lib/types/ipo";
 
 export const ipoApi = {
   getCatalog(exchange?: string) {
@@ -58,5 +64,44 @@ export const ipoApi = {
     return apiBlob(
       `/ipo/projects/${projectId}/export?exchange=${encodeURIComponent(exchangeCode)}&doc_type=${encodeURIComponent(docType)}&format=${format}&language=${language}`,
     );
+  },
+  downloadHistoricalTemplate(currency = "AOA") {
+    return apiBlob(`/ipo/historical-template?currency=${encodeURIComponent(currency)}`);
+  },
+  importHistoricalFinancials(mandateId: string, file: File) {
+    const fd = new FormData();
+    fd.append("file", file);
+    return apiUpload<{ imported_years: string[]; years_count: number; mandate: IpoMandate }>(
+      `/ipo/mandates/${mandateId}/import-financials`,
+      fd,
+    );
+  },
+  listDataroomFiles(mandateId: string) {
+    return apiRequest<{ items: IpoDataroomFileItem[] }>(`/ipo/mandates/${mandateId}/dataroom`, "GET");
+  },
+  uploadDataroomFile(mandateId: string, file: File, checklistCode?: string, folder?: string) {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (checklistCode) fd.append("checklist_code", checklistCode);
+    if (folder) fd.append("folder", folder);
+    return apiUpload<{ file: IpoDataroomFileItem; mandate: IpoMandate }>(
+      `/ipo/mandates/${mandateId}/dataroom/upload`,
+      fd,
+    );
+  },
+  downloadDataroomFile(mandateId: string, fileId: string) {
+    return apiBlob(`/ipo/mandates/${mandateId}/dataroom/${fileId}/download`);
+  },
+  deleteDataroomFile(mandateId: string, fileId: string) {
+    return apiRequest<{ deleted: boolean }>(`/ipo/mandates/${mandateId}/dataroom/${fileId}`, "DELETE");
+  },
+  exportDataroomZip(mandateId: string, language = "pt") {
+    return apiBlob(`/ipo/mandates/${mandateId}/dataroom/export-zip?language=${encodeURIComponent(language)}`);
+  },
+  getFxRates() {
+    return apiRequest<FxRatesSnapshot>("/fx/rates", "GET");
+  },
+  refreshFxRates() {
+    return apiRequest<FxRatesSnapshot>("/fx/refresh", "POST");
   },
 };

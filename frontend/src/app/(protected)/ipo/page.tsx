@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Archive,
   Calculator,
   CheckCircle2,
   Download,
@@ -14,7 +15,9 @@ import {
   Presentation,
   RefreshCw,
   ShieldCheck,
+  Trash2,
   TrendingUp,
+  Upload,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -25,7 +28,14 @@ import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
-import type { IpoCatalogResponse, IpoChecklistItem, IpoHistoricalYear, IpoMandate } from "@/lib/types/ipo";
+import type {
+  FxRatesSnapshot,
+  IpoCatalogResponse,
+  IpoChecklistItem,
+  IpoDataroomFileItem,
+  IpoHistoricalYear,
+  IpoMandate,
+} from "@/lib/types/ipo";
 import { toast } from "sonner";
 
 function fmtMoney(v: number | undefined, ccy: string, intlLocale: string): string {
@@ -52,6 +62,14 @@ export default function IpoModulePage() {
   const [showCreate, setShowCreate] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [fxSnapshot, setFxSnapshot] = useState<FxRatesSnapshot | null>(null);
+  const [syncingFx, setSyncingFx] = useState(false);
+  const [dataroomFiles, setDataroomFiles] = useState<IpoDataroomFileItem[]>([]);
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [selectedChecklistForUpload, setSelectedChecklistForUpload] = useState("");
+  const [importingHist, setImportingHist] = useState(false);
+  const histFileRef = useRef<HTMLInputElement | null>(null);
+  const drFileRef = useRef<HTMLInputElement | null>(null);
 
   // Create form
   const [newCompany, setNewCompany] = useState("");
@@ -82,9 +100,14 @@ export default function IpoModulePage() {
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [catRes, listRes] = await Promise.all([ipoApi.getCatalog(), ipoApi.listMandates()]);
+      const [catRes, listRes, fxRes] = await Promise.all([
+        ipoApi.getCatalog(),
+        ipoApi.listMandates(),
+        ipoApi.getFxRates().catch(() => null),
+      ]);
       setCatalog(catRes);
       setMandates(listRes.items ?? []);
+      if (fxRes) setFxSnapshot(fxRes);
       setChecklistItems(catRes.checklist_template ?? []);
       if (listRes.items?.length) {
         const first = listRes.items[0];
@@ -123,6 +146,10 @@ export default function IpoModulePage() {
         .getMandate(activeMandate.id)
         .then((res) => setChecklistItems(res.checklist_items ?? []))
         .catch(() => {});
+      void ipoApi
+        .listDataroomFiles(activeMandate.id)
+        .then((res) => setDataroomFiles(res.items ?? []))
+        .catch(() => setDataroomFiles([]));
     }
   }, [activeMandate, catalog?.has_access]);
 
@@ -223,6 +250,17 @@ export default function IpoModulePage() {
     }
   }
 
+  function triggerBlobDownload(blob: Blob, filename: string) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleDownload(docType: string, fmt: "pdf" | "docx" | "xlsx" | "pptx") {
     if (!activeMandate) return;
     const key = `${docType}:${fmt}`;
@@ -234,17 +272,103 @@ export default function IpoModulePage() {
         fmt,
         locale,
       );
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      triggerBlobDownload(blob, filename);
       toast.success(`${filename} transferido`);
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Erro no download");
+    } finally {
+      setDownloadingKey(null);
+    }
+  }
+
+  async function handleRefreshFx() {
+    setSyncingFx(true);
+    try {
+      const snap = await ipoApi.refreshFxRates();
+      setFxSnapshot(snap);
+      toast.success(`Câmbio ao vivo sincronizado (${snap.source})`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Falha ao sincronizar câmbio");
+    } finally {
+      setSyncingFx(false);
+    }
+  }
+
+  async function handleDownloadHistoricalTemplate() {
+    try {
+      const { blob, filename } = await ipoApi.downloadHistoricalTemplate(activeMandate?.currency || "AOA");
+      triggerBlobDownload(blob, filename);
+      toast.success("Template Excel 3–5 anos transferido");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro no download do template");
+    }
+  }
+
+  async function handleImportHistoricalFile(file: File | undefined) {
+    if (!file || !activeMandate) return;
+    setImportingHist(true);
+    try {
+      const res = await ipoApi.importHistoricalFinancials(activeMandate.id, file);
+      setMandates((prev) => prev.map((m) => (m.id === res.mandate.id ? res.mandate : m)));
+      toast.success(`${res.years_count} exercícios importados (${res.imported_years.join(", ")}) e Valuation recalculado!`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao importar histórico");
+    } finally {
+      setImportingHist(false);
+      if (histFileRef.current) histFileRef.current.value = "";
+    }
+  }
+
+  async function handleUploadDataroom(file: File | undefined) {
+    if (!file || !activeMandate) return;
+    setUploadingFile(true);
+    try {
+      const res = await ipoApi.uploadDataroomFile(
+        activeMandate.id,
+        file,
+        selectedChecklistForUpload || undefined,
+      );
+      setDataroomFiles((prev) => [res.file, ...prev]);
+      setMandates((prev) => prev.map((m) => (m.id === res.mandate.id ? res.mandate : m)));
+      toast.success(`"${res.file.filename}" carregado no Data Room (SHA-256)`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro no upload para o Data Room");
+    } finally {
+      setUploadingFile(false);
+      if (drFileRef.current) drFileRef.current.value = "";
+    }
+  }
+
+  async function handleDownloadDrFile(fileId: string) {
+    if (!activeMandate) return;
+    try {
+      const { blob, filename } = await ipoApi.downloadDataroomFile(activeMandate.id, fileId);
+      triggerBlobDownload(blob, filename);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao descarregar ficheiro");
+    }
+  }
+
+  async function handleDeleteDrFile(fileId: string) {
+    if (!activeMandate) return;
+    try {
+      await ipoApi.deleteDataroomFile(activeMandate.id, fileId);
+      setDataroomFiles((prev) => prev.filter((f) => f.id !== fileId));
+      toast.success("Ficheiro removido do Data Room");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao remover ficheiro");
+    }
+  }
+
+  async function handleExportDataroomZip() {
+    if (!activeMandate) return;
+    setDownloadingKey("dataroom:zip");
+    try {
+      const { blob, filename } = await ipoApi.exportDataroomZip(activeMandate.id, locale);
+      triggerBlobDownload(blob, filename);
+      toast.success(`Pacote completo ${filename} transferido`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar ZIP");
     } finally {
       setDownloadingKey(null);
     }
@@ -335,6 +459,20 @@ export default function IpoModulePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {fxSnapshot ? (
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700">
+              <span>
+                1 USD = <strong>{(fxSnapshot.rates?.[ccy] ?? 1).toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {ccy}</strong>
+              </span>
+              <span className="text-slate-400">·</span>
+              <span className="text-[10px] text-slate-500">
+                {fxSnapshot.source.includes("live") || fxSnapshot.source.includes("open") ? "Live FX" : "Ref."}
+              </span>
+            </div>
+          ) : null}
+          <Button size="sm" variant="outline" loading={syncingFx} onClick={() => void handleRefreshFx()} title="Sincronizar taxas de câmbio ao vivo">
+            <RefreshCw className="h-3.5 w-3.5" /> {isEn ? "Sync FX" : "Câmbio"}
+          </Button>
           {mandates.length > 0 ? (
             <select
               value={activeMandate?.id ?? ""}
@@ -554,10 +692,31 @@ export default function IpoModulePage() {
           {tab === "financials" && val ? (
             <div className="space-y-4">
               <Card variant="panel">
-                <CardHeader
-                  title="Demonstrações Financeiras Históricas Auditadas (3–5 Anos)"
-                  description={`CAGR Receita: ${val.historical.historical_revenue_cagr_pct}% · CAGR EBITDA: ${val.historical.historical_ebitda_cagr_pct}%`}
-                />
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+                  <CardHeader
+                    title="Demonstrações Financeiras Históricas Auditadas (3–5 Anos)"
+                    description={`CAGR Receita: ${val.historical.historical_revenue_cagr_pct}% · CAGR EBITDA: ${val.historical.historical_ebitda_cagr_pct}%`}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => void handleDownloadHistoricalTemplate()}>
+                      <Download className="h-3.5 w-3.5" /> Template Excel (3–5A)
+                    </Button>
+                    <input
+                      ref={histFileRef}
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      className="hidden"
+                      onChange={(e) => void handleImportHistoricalFile(e.target.files?.[0])}
+                    />
+                    <Button
+                      size="sm"
+                      loading={importingHist}
+                      onClick={() => histFileRef.current?.click()}
+                    >
+                      <Upload className="h-3.5 w-3.5" /> Importar Balanço / DRE (.xlsx / .csv)
+                    </Button>
+                  </div>
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead className="bg-[#0B2265] text-white">
@@ -660,35 +819,141 @@ export default function IpoModulePage() {
           ) : null}
 
           {tab === "checklist" ? (
-            <Card variant="panel">
-              <CardHeader
-                title={`Checklist Oficial ${activeMandate.exchange_code} + Checklist Universal & Due Diligence`}
-                description="Clique em cada requisito para alternar entre Pendente, Em Revisão e Validado."
-              />
-              <div className="grid gap-2 md:grid-cols-2">
-                {checklistItems.map((item) => {
-                  const st = activeMandate.readiness_checklist?.[item.code] || "pending";
-                  return (
-                    <button
-                      key={item.code}
-                      type="button"
-                      onClick={() => void handleChecklistCycle(item.code)}
-                      className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-left transition hover:border-[#0B2265]"
+            <div className="space-y-4">
+              {/* Cofre Físico Virtual Data Room (Upload, SHA-256 & Export ZIP) */}
+              <Card variant="panel" className="border-[#0B2265]/20 bg-slate-50/40">
+                <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                  <CardHeader
+                    eyebrow="Cofre Documental Virtual Data Room (VDR)"
+                    title="Upload de Documentos Auditados & Exportação Completa (.zip)"
+                    description="Anexe certidões, estatutos, pareceres ou demonstrações auditadas (até 8 MB). Cada ficheiro recebe hash SHA-256 e valida automaticamente o requisito ligado."
+                  />
+                  <Button
+                    size="sm"
+                    className="bg-[#0B2265] text-white hover:bg-[#132F7A]"
+                    loading={downloadingKey === "dataroom:zip"}
+                    onClick={() => void handleExportDataroomZip()}
+                  >
+                    <Archive className="h-4 w-4" /> Exportar Data Room (.zip)
+                  </Button>
+                </div>
+
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
+                  <div className="flex min-w-[220px] flex-1 flex-col gap-1">
+                    <label className="text-[11px] font-semibold uppercase text-slate-600">
+                      Requisito da Checklist Associado
+                    </label>
+                    <select
+                      value={selectedChecklistForUpload}
+                      onChange={(e) => setSelectedChecklistForUpload(e.target.value)}
+                      className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
                     >
-                      <div>
-                        <p className="text-xs font-semibold text-slate-900">
-                          {isEn ? item.label_en : item.label_pt}
-                        </p>
-                        <p className="text-[11px] text-slate-500">{item.group} · {item.pillar}</p>
-                      </div>
-                      <Badge variant={st === "done" ? "success" : st === "in_progress" ? "warning" : "default"}>
-                        {st === "done" ? "Validado" : st === "in_progress" ? "Em Revisão" : "Pendente"}
-                      </Badge>
-                    </button>
-                  );
-                })}
-              </div>
-            </Card>
+                      <option value="">Pasta Geral (05_Geral — Documento Avulso)</option>
+                      {checklistItems.map((it) => (
+                        <option key={it.code} value={it.code}>
+                          {it.group} · {isEn ? it.label_en : it.label_pt}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input
+                    ref={drFileRef}
+                    type="file"
+                    accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.png,.jpg,.jpeg"
+                    className="hidden"
+                    onChange={(e) => void handleUploadDataroom(e.target.files?.[0])}
+                  />
+                  <Button
+                    size="sm"
+                    loading={uploadingFile}
+                    onClick={() => drFileRef.current?.click()}
+                  >
+                    <Upload className="h-4 w-4" /> Anexar Ficheiro no Data Room
+                  </Button>
+                </div>
+
+                {dataroomFiles.length > 0 ? (
+                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                    <table className="w-full text-xs">
+                      <thead className="bg-[#0B2265] text-white">
+                        <tr>
+                          <th className="p-2 text-left">Pasta VDR</th>
+                          <th className="p-2 text-left">Ficheiro</th>
+                          <th className="p-2 text-left">SHA-256 (Audit)</th>
+                          <th className="p-2 text-right">Tamanho</th>
+                          <th className="p-2 text-right">Acções</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dataroomFiles.map((f) => (
+                          <tr key={f.id} className="border-t border-slate-100">
+                            <td className="p-2 font-mono text-[11px] text-slate-600">{f.folder}</td>
+                            <td className="p-2 font-medium text-slate-900">
+                              {f.filename}
+                              {f.checklist_code ? (
+                                <span className="ml-2 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-800">
+                                  {f.checklist_code}
+                                </span>
+                              ) : null}
+                            </td>
+                            <td className="p-2 font-mono text-[10px] text-slate-500">
+                              {f.sha256_hash.slice(0, 14)}…
+                            </td>
+                            <td className="p-2 text-right tabular-nums text-slate-600">
+                              {(f.size_bytes / 1024).toFixed(1)} KB
+                            </td>
+                            <td className="p-2 text-right">
+                              <div className="inline-flex gap-1">
+                                <Button size="sm" variant="outline" onClick={() => void handleDownloadDrFile(f.id)}>
+                                  <Download className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => void handleDeleteDrFile(f.id)}>
+                                  <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Nenhum ficheiro anexado ainda neste mandato. Os ficheiros carregados são incluídos automaticamente no pacote `.zip` para auditores e investidores.
+                  </p>
+                )}
+              </Card>
+
+              <Card variant="panel">
+                <CardHeader
+                  title={`Checklist Oficial ${activeMandate.exchange_code} + Checklist Universal & Due Diligence`}
+                  description="Clique em cada requisito para alternar entre Pendente, Em Revisão e Validado (ou carregue um ficheiro acima ligado ao requisito)."
+                />
+                <div className="grid gap-2 md:grid-cols-2">
+                  {checklistItems.map((item) => {
+                    const st = activeMandate.readiness_checklist?.[item.code] || "pending";
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => void handleChecklistCycle(item.code)}
+                        className="flex items-center justify-between rounded-xl border border-slate-200 p-3 text-left transition hover:border-[#0B2265]"
+                      >
+                        <div>
+                          <p className="text-xs font-semibold text-slate-900">
+                            {isEn ? item.label_en : item.label_pt}
+                          </p>
+                          <p className="text-[11px] text-slate-500">{item.group} · {item.pillar}</p>
+                        </div>
+                        <Badge variant={st === "done" ? "success" : st === "in_progress" ? "warning" : "default"}>
+                          {st === "done" ? "Validado" : st === "in_progress" ? "Em Revisão" : "Pendente"}
+                        </Badge>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
+            </div>
           ) : null}
 
           {tab === "deliverables" ? (

@@ -224,6 +224,32 @@ export interface IpoValuationResult {
   };
 }
 
+export interface IpoDataroomFileItem {
+  id: string;
+  mandate_id: string;
+  checklist_code?: string | null;
+  folder: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  sha256_hash: string;
+  uploaded_by_email?: string | null;
+  created_at?: string | null;
+}
+
+export interface FxRatesSnapshot {
+  base: string;
+  source: string;
+  updated_at: string;
+  total: number;
+  rates: Record<string, number>;
+  items: Array<{
+    currency_code: string;
+    units_per_usd: number;
+    aoa_equivalent: number;
+  }>;
+}
+
 export interface IpoMandate {
   id: string;
   owner_id: string;
