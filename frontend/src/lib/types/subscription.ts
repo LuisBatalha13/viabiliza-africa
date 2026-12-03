@@ -140,6 +140,7 @@ export interface PlanCapabilities {
   erp_auto_fiscal_invoice?: boolean;
   academic_cohort_sharing?: boolean;
   public_ppp_cba?: boolean;
+  ipo_valuation_module?: boolean;
 }
 
 export interface MySubscriptionResponse {

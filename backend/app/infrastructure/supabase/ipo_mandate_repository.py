@@ -104,7 +104,7 @@ class SupabaseIpoMandateRepository(IIpoMandateRepository):
         res = self._client.table(self.TABLE).insert(payload).execute()
         row = get_single_row(res)
         if not row:
-            raise EntityNotFoundError("Erro ao criar mandato IPO")
+            raise EntityNotFoundError("Mandato IPO", "create")
         return _map_row(row)
 
     def list_by_owner(self, owner_id: UUID) -> list[IpoMandate]:
@@ -123,15 +123,28 @@ class SupabaseIpoMandateRepository(IIpoMandateRepository):
         row = get_single_row(res)
         return _map_row(row) if row else None
 
+    def find_by_project_id(self, project_id: UUID, *, owner_id: UUID | None = None) -> IpoMandate | None:
+        q = (
+            self._client.table(self.TABLE)
+            .select("*")
+            .eq("project_id", str(project_id))
+            .neq("status", "archived")
+        )
+        if owner_id is not None:
+            q = q.eq("owner_id", str(owner_id))
+        res = q.order("updated_at", desc=True).limit(1).execute()
+        row = get_single_row(res)
+        return _map_row(row) if row else None
+
     def update(self, mandate_id: UUID, **fields) -> IpoMandate:
         payload = _clean_payload(fields)
         if not payload:
             found = self.find_by_id(mandate_id)
             if not found:
-                raise EntityNotFoundError(f"Mandato IPO {mandate_id} não encontrado")
+                raise EntityNotFoundError("Mandato IPO", str(mandate_id))
             return found
         res = self._client.table(self.TABLE).update(payload).eq("id", str(mandate_id)).execute()
         row = get_single_row(res)
         if not row:
-            raise EntityNotFoundError(f"Mandato IPO {mandate_id} não encontrado")
+            raise EntityNotFoundError("Mandato IPO", str(mandate_id))
         return _map_row(row)

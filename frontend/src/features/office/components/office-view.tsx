@@ -13,6 +13,7 @@ import {
   Share2,
   Sparkles,
   Trash2,
+  TrendingUp,
   UserPlus,
   Users,
 } from "lucide-react";
@@ -332,6 +333,13 @@ export function OfficeView({
               </Button>
             ) : null}
             <Link
+              href="/ipo"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-amber-300/60 bg-amber-400/20 px-3 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/30"
+            >
+              <TrendingUp className="h-4 w-4" />
+              <span>{isEn ? "IPO & Valuation" : "IPO & Valuation"}</span>
+            </Link>
+            <Link
               href={
                 projectClientFilter !== "all" && projectClientFilter !== "unlinked"
                   ? `/projects/new?client_id=${projectClientFilter}`
@@ -441,6 +449,13 @@ export function OfficeView({
             <span>{t("office.tabTeam")}</span>
           </button>
           <div className="mt-4 space-y-2 border-t border-[var(--border)] pt-3">
+            <Link
+              href="/ipo"
+              className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-[#0B2265] transition hover:bg-amber-100"
+            >
+              <TrendingUp className="h-4 w-4 shrink-0 text-amber-600" />
+              <span>IPO & Valuation</span>
+            </Link>
             <Link
               href={
                 projectClientFilter !== "all" && projectClientFilter !== "unlinked"

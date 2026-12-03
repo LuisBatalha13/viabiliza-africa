@@ -405,8 +405,10 @@ from app.application.use_cases.ipo.ipo_use_cases import (
     CalculateIpoValuationUseCase,
     CreateIpoMandateUseCase,
     ExportIpoDeliverableUseCase,
+    ExportProjectIpoValuationUseCase,
     GetIpoCatalogUseCase,
     GetIpoMandateUseCase,
+    GetProjectIpoMandateUseCase,
     ListIpoMandatesUseCase,
     UpdateIpoMandateUseCase,
 )
@@ -675,6 +677,8 @@ class Container:
     update_ipo_mandate_use_case: UpdateIpoMandateUseCase
     calculate_ipo_valuation_use_case: CalculateIpoValuationUseCase
     export_ipo_deliverable_use_case: ExportIpoDeliverableUseCase
+    get_project_ipo_mandate_use_case: GetProjectIpoMandateUseCase
+    export_project_ipo_valuation_use_case: ExportProjectIpoValuationUseCase
 
 
 def _create_trello_provider(config: Config):
@@ -1868,4 +1872,17 @@ def build_container(config: Config | None = None) -> Container:
         update_ipo_mandate_use_case=UpdateIpoMandateUseCase(ipo_mandate_repository, ipo_entitlement_service),
         calculate_ipo_valuation_use_case=CalculateIpoValuationUseCase(ipo_mandate_repository, ipo_entitlement_service),
         export_ipo_deliverable_use_case=ExportIpoDeliverableUseCase(ipo_mandate_repository, ipo_entitlement_service),
+        get_project_ipo_mandate_use_case=GetProjectIpoMandateUseCase(
+            ipo_mandate_repository,
+            project_repository,
+            project_access_policy,
+            ipo_entitlement_service,
+        ),
+        export_project_ipo_valuation_use_case=ExportProjectIpoValuationUseCase(
+            ipo_mandate_repository,
+            project_repository,
+            analysis_repository,
+            project_access_policy,
+            ipo_entitlement_service,
+        ),
     )

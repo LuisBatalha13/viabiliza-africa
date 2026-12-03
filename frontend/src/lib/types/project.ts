@@ -251,6 +251,7 @@ export interface DeliverableFormatOption {
   id:
     | "feasibility_study"
     | "investment_memo"
+    | "equity_valuation"
     | "business_case"
     | "bank_financing"
     | "ppp_project"

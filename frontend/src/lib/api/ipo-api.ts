@@ -42,4 +42,21 @@ export const ipoApi = {
       `/ipo/mandates/${id}/export?doc_type=${encodeURIComponent(docType)}&format=${format}&language=${language}`,
     );
   },
+  getProjectMandate(projectId: string) {
+    return apiRequest<{ has_access: boolean; mandate: IpoMandate | null }>(
+      `/ipo/projects/${projectId}/mandate`,
+      "GET",
+    );
+  },
+  downloadProjectDeliverable(
+    projectId: string,
+    exchangeCode: string,
+    docType: string,
+    format: "pdf" | "docx" | "xlsx" | "pptx",
+    language = "pt",
+  ) {
+    return apiBlob(
+      `/ipo/projects/${projectId}/export?exchange=${encodeURIComponent(exchangeCode)}&doc_type=${encodeURIComponent(docType)}&format=${format}&language=${language}`,
+    );
+  },
 };

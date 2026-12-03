@@ -8,6 +8,7 @@ from enum import Enum
 class ReportDeliverable(str, Enum):
     FEASIBILITY_STUDY = "feasibility_study"
     INVESTMENT_MEMO = "investment_memo"
+    EQUITY_VALUATION = "equity_valuation"
     BUSINESS_CASE = "business_case"
     BANK_FINANCING = "bank_financing"
     PPP_PROJECT = "ppp_project"
@@ -53,6 +54,15 @@ _META: dict[ReportDeliverable, dict[str, str]] = {
         "badge_en": "INVESTMENT MEMORANDUM · INVESTMENT COMMITTEE",
         "audience_pt": "Fundos Soberanos, Fundos de Capital de Risco & Investidores Institucionais",
         "audience_en": "Sovereign Wealth Funds, Private Equity & Institutional Investors",
+    },
+    ReportDeliverable.EQUITY_VALUATION: {
+        "id": "equity_valuation",
+        "label_pt": "Relatório de Valuation Geral / Internacional (DCF, Múltiplos & Opções Reais)",
+        "label_en": "International Equity Valuation Report (DCF, Multiples & Real Options)",
+        "badge_pt": "RELATÓRIO DE VALUATION · DCF, MÚLTIPLOS EV/EBITDA & OPÇÕES REAIS BLACK-SCHOLES",
+        "badge_en": "EQUITY VALUATION REPORT · DCF, EV/EBITDA MULTIPLES & BLACK-SCHOLES REAL OPTIONS",
+        "audience_pt": "Accionistas, Fundos de Private Equity, Bancos de Investimento & Parceiros M&A",
+        "audience_en": "Shareholders, Private Equity, Investment Banks & M&A Partners",
     },
     ReportDeliverable.BUSINESS_CASE: {
         "id": "business_case",

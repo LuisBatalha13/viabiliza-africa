@@ -22,5 +22,9 @@ class IIpoMandateRepository(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def find_by_project_id(self, project_id: UUID, *, owner_id: UUID | None = None) -> IpoMandate | None:
+        raise NotImplementedError
+
+    @abstractmethod
     def update(self, mandate_id: UUID, **fields) -> IpoMandate:
         raise NotImplementedError

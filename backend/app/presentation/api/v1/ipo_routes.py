@@ -92,3 +92,33 @@ def export_ipo_deliverable(mandate_id: UUID):
         language=language,
     )
     return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)
+
+
+@ipo_bp.get("/projects/<uuid:project_id>/mandate")
+@require_auth
+def get_project_ipo_mandate(project_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.get_project_ipo_mandate_use_case.execute(
+        user=g.current_user,
+        project_id=project_id,
+    )
+    return jsonify(result), 200
+
+
+@ipo_bp.get("/projects/<uuid:project_id>/export")
+@require_auth
+def export_project_ipo_deliverable(project_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    exchange_code = request.args.get("exchange", "BODIVA")
+    doc_type = request.args.get("doc_type", "valuation_10ch")
+    fmt = request.args.get("format", "pdf")
+    language = request.args.get("language", "pt")
+    raw, mimetype, filename = container.export_project_ipo_valuation_use_case.execute(
+        user=g.current_user,
+        project_id=project_id,
+        exchange_code=exchange_code,
+        doc_type=doc_type,
+        fmt=fmt,
+        language=language,
+    )
+    return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)

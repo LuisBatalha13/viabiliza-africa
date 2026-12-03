@@ -14,7 +14,12 @@ from pypdf import PdfReader
 
 from app.application.services.fx_service import convert_amount, fx_rate
 from app.application.services.ipo_entitlement import IpoEntitlementService
+from app.application.services.project_access_policy import ProjectAccessPolicy
 from app.application.services.subscription_service import SubscriptionService
+from app.application.use_cases.ipo.ipo_use_cases import (
+    ExportProjectIpoValuationUseCase,
+    GetProjectIpoMandateUseCase,
+)
 from app.domain.catalog.academic_didactic import _COUNTRY_CAPM_DEFAULTS
 from app.domain.catalog.ipo_checklists import (
     AFRICAN_EXCHANGES,
@@ -26,6 +31,7 @@ from app.domain.catalog.subscription_plan_catalog import SUBSCRIPTION_PLAN_CATAL
 from app.domain.entities.ipo_mandate import IpoMandate
 from app.domain.enums.country import Country
 from app.domain.enums.currency import Currency
+from app.domain.enums.report_deliverable import ReportDeliverable
 from app.domain.enums.user_role import UserRole
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.infrastructure.docx.ipo_docx_generator import IpoDocxGenerator
@@ -190,3 +196,102 @@ class TestIpoValuationModule(unittest.TestCase):
         pptx_raw = IpoPitchDeckGenerator().generate(mandate, val, language="pt")
         with zipfile.ZipFile(io.BytesIO(pptx_raw)) as zf:
             self.assertIn("ppt/presentation.xml", zf.namelist())
+
+    def test_equity_valuation_deliverable_and_project_ipo_sync_export(self):
+        self.assertTrue(ReportDeliverable.is_valid("equity_valuation"))
+        self.assertIn("Valuation", ReportDeliverable.EQUITY_VALUATION.meta()["label_pt"])
+
+        owner_id = uuid4()
+        project_id = uuid4()
+        stored: dict[str, IpoMandate] = {}
+
+        class _MemIpoRepo:
+            def create(self, *, owner_id, **fields):
+                m = IpoMandate(
+                    id=uuid4(),
+                    owner_id=owner_id,
+                    company_name=fields["company_name"],
+                    exchange_code=fields.get("exchange_code", "BODIVA"),
+                    listing_segment=fields.get("listing_segment"),
+                    country=fields.get("country", "AO"),
+                    currency=fields.get("currency", "AOA"),
+                    sector=fields.get("sector", "services"),
+                    is_fintech=bool(fields.get("is_fintech", False)),
+                    project_id=fields.get("project_id"),
+                    historical_financials=fields.get("historical_financials") or [],
+                    valuation_inputs=fields.get("valuation_inputs") or {},
+                    readiness_checklist=fields.get("readiness_checklist") or {},
+                    created_at=datetime.now(timezone.utc),
+                    updated_at=datetime.now(timezone.utc),
+                )
+                stored[str(m.id)] = m
+                return m
+
+            def find_by_project_id(self, pid, *, owner_id=None):
+                for m in stored.values():
+                    if m.project_id == pid:
+                        return m
+                return None
+
+            def find_by_id(self, mid):
+                return stored.get(str(mid))
+
+            def update(self, mid, **fields):
+                m = stored[str(mid)]
+                for k, v in fields.items():
+                    setattr(m, k, v)
+                return m
+
+        proj = SimpleNamespace(
+            id=project_id,
+            owner_id=owner_id,
+            name="Banca Digital SADC",
+            company_name="Banca Digital SADC S.A.",
+            country=Country.ANGOLA,
+            currency=Currency.AOA,
+            sector="technology",
+            investment_amount=120_000_000,
+            deleted_at=None,
+            is_deleted=False,
+        )
+
+        class _StubProjRepo:
+            def find_by_id(self, pid):
+                return proj if pid == project_id else None
+
+            def is_shared_with_user(self, pid, uid):
+                return False
+
+        class _StubAnalysisRepo:
+            def find_by_project(self, pid, *, limit=1):
+                return [
+                    SimpleNamespace(
+                        indicators={"summary": {"ebitda_margin": 26.5}},
+                        cash_flows={"revenue": [0, 85_000_000, 102_000_000]},
+                    )
+                ]
+
+        ipo_repo = _MemIpoRepo()
+        sub_repo = _StubSubRepo("ipo_advisory", active_sub=True)
+        ent = IpoEntitlementService(sub_repo, SubscriptionService(sub_repo))
+        user = SimpleNamespace(id=owner_id, role=UserRole.FINANCIAL, is_active=True)
+        policy = ProjectAccessPolicy()
+
+        before = GetProjectIpoMandateUseCase(ipo_repo, _StubProjRepo(), policy, ent).execute(
+            user=user, project_id=project_id
+        )
+        self.assertTrue(before["has_access"])
+        self.assertIsNone(before["mandate"])
+
+        raw_pdf, mime, fname = ExportProjectIpoValuationUseCase(
+            ipo_repo, _StubProjRepo(), _StubAnalysisRepo(), policy, ent
+        ).execute(user=user, project_id=project_id, exchange_code="BODIVA", doc_type="valuation_10ch", fmt="pdf")
+        self.assertEqual(mime, "application/pdf")
+        self.assertTrue(raw_pdf.startswith(b"%PDF"))
+        self.assertIn("valuation_10ch", fname)
+
+        after = GetProjectIpoMandateUseCase(ipo_repo, _StubProjRepo(), policy, ent).execute(
+            user=user, project_id=project_id
+        )
+        self.assertIsNotNone(after["mandate"])
+        self.assertEqual(after["mandate"]["exchange_code"], "BODIVA")
