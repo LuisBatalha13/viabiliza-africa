@@ -35,6 +35,24 @@ class FinancingBank(str, Enum):
     BCI = "bci"
 
     ECONOMICO = "economico"
+    # SADC Development Finance Institutions & Regional Commercial Banks
+    BDC = "bdc"
+    DBSA = "dbsa"
+    IDC = "idc"
+    DBN = "dbn"
+    ZANACO = "zanaco"
+    BIM = "bim"
+    # Multilateral DFIs
+    AFDB = "afdb"
+    IFC = "ifc"
+    TDB = "tdb"
+    # SADC Investment Promotion Agencies
+    AIPEX = "aipex"
+    NIPDB = "nipdb"
+    BITC = "bitc"
+    INVESTSA = "investsa"
+    ZDA = "zda"
+    APIEX = "apiex"
 
 
 
@@ -85,6 +103,21 @@ class FinancingBank(str, Enum):
             FinancingBank.BCI: "Banco de Comércio e Indústria (BCI)",
 
             FinancingBank.ECONOMICO: "Banco Económico",
+            FinancingBank.BDC: "Botswana Development Corporation (BDC)",
+            FinancingBank.DBSA: "Development Bank of Southern Africa (DBSA)",
+            FinancingBank.IDC: "Industrial Development Corporation (IDC · ZA)",
+            FinancingBank.DBN: "Development Bank of Namibia (DBN)",
+            FinancingBank.ZANACO: "Zambia National Commercial Bank (Zanaco)",
+            FinancingBank.BIM: "Millennium bim (Moçambique)",
+            FinancingBank.AFDB: "Banco Africano de Desenvolvimento (AfDB)",
+            FinancingBank.IFC: "International Finance Corporation (IFC · World Bank)",
+            FinancingBank.TDB: "Trade and Development Bank (TDB · SADC/COMESA)",
+            FinancingBank.AIPEX: "AIPEX (Agência de Investimento · Angola)",
+            FinancingBank.NIPDB: "NIPDB (Investment Board · Namíbia)",
+            FinancingBank.BITC: "BITC (Investment & Trade · Botswana)",
+            FinancingBank.INVESTSA: "InvestSA (Investment Promotion · África do Sul)",
+            FinancingBank.ZDA: "ZDA (Zambia Development Agency · Zâmbia)",
+            FinancingBank.APIEX: "APIEX (Promoção de Investimentos · Moçambique)",
 
         }[self]
 
@@ -121,6 +154,21 @@ class FinancingBank(str, Enum):
             FinancingBank.BCI: "https://www.bci.ao",
 
             FinancingBank.ECONOMICO: "https://www.bancoeconomico.ao",
+            FinancingBank.BDC: "https://www.bdc.bw",
+            FinancingBank.DBSA: "https://www.dbsa.org",
+            FinancingBank.IDC: "https://www.idc.co.za",
+            FinancingBank.DBN: "https://www.dbn.com.na",
+            FinancingBank.ZANACO: "https://www.zanaco.co.zm",
+            FinancingBank.BIM: "https://www.millenniumbim.co.mz",
+            FinancingBank.AFDB: "https://www.afdb.org",
+            FinancingBank.IFC: "https://www.ifc.org",
+            FinancingBank.TDB: "https://www.tdbgroup.org",
+            FinancingBank.AIPEX: "https://www.aipex.gov.ao",
+            FinancingBank.NIPDB: "https://nipdb.com",
+            FinancingBank.BITC: "https://www.gobotswana.com",
+            FinancingBank.INVESTSA: "https://www.investsa.gov.za",
+            FinancingBank.ZDA: "https://www.zda.org.zm",
+            FinancingBank.APIEX: "https://www.apiex.gov.mz",
 
         }[self]
 
@@ -159,6 +207,21 @@ class FinancingBank(str, Enum):
             FinancingBank.BCI: "/banks/bci.svg",
 
             FinancingBank.ECONOMICO: "/banks/economico.svg",
+            FinancingBank.BDC: "/banks/bdc.svg",
+            FinancingBank.DBSA: "/banks/dbsa.svg",
+            FinancingBank.IDC: "/banks/idc.svg",
+            FinancingBank.DBN: "/banks/dbn.svg",
+            FinancingBank.ZANACO: "/banks/zanaco.svg",
+            FinancingBank.BIM: "/banks/bim.svg",
+            FinancingBank.AFDB: "/banks/afdb.svg",
+            FinancingBank.IFC: "/banks/ifc.svg",
+            FinancingBank.TDB: "/banks/tdb.svg",
+            FinancingBank.AIPEX: "/banks/aipex.svg",
+            FinancingBank.NIPDB: "/banks/nipdb.svg",
+            FinancingBank.BITC: "/banks/bitc.svg",
+            FinancingBank.INVESTSA: "/banks/investsa.svg",
+            FinancingBank.ZDA: "/banks/zda.svg",
+            FinancingBank.APIEX: "/banks/apiex.svg",
 
         }[self]
 

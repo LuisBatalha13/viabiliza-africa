@@ -23,14 +23,14 @@ class ReportTemplate(str, Enum):
             "classic": "Clássico Editorial (Chevron Foto)",
             "modern": "Moderno Executivo (Diagonal)",
             "minimal": "Minimalista & Campus / Clínicas",
-            "executive": "Executive Banking & Infraestruturas",
+            "executive": "Executive Banking & Editorial BDC",
             "corporate": "Corporativo Agro, Energia & ESG",
         }
         labels_en = {
             "classic": "Editorial Classic (Chevron Photo)",
             "modern": "Modern Executive (Diagonal)",
             "minimal": "Swiss Minimalist & Campus",
-            "executive": "Executive Banking & Infra",
+            "executive": "Executive Banking & BDC Editorial",
             "corporate": "Corporate Agro, Energy & ESG",
         }
         return (labels_en if lang == "en" else labels_pt)[self.value]
@@ -40,14 +40,14 @@ class ReportTemplate(str, Enum):
             "classic": "Recorte lateral chevron em ângulo com foto do sector tonalizada, emblema hexagonal e quadros PGC.",
             "modern": "Canto geométrico superior, triângulos de destaque e fotografia sectorial diagonal na base.",
             "minimal": "Design suíço com quadro fotográfico arquitectónico no topo direito (ideal Academia & Saúde).",
-            "executive": "Lombada azul imperial dourada e faixa panorâmica fotográfica de infraestrutura na base.",
+            "executive": "Estética institucional BDC: azul-marinho real, ouro âmbar, índice em pílulas romanas e demonstrações IFRS/PGC limpas.",
             "corporate": "Chevron verde floresta & âmbar com fotografia sectorial de agronegócio, energia ou ESG.",
         }
         desc_en = {
             "classic": "Angled chevron right split with sector-tinted photography, hexagonal crest & PGC tables.",
             "modern": "Upper geometric corner, accent triangles & diagonal bottom-right sector photography.",
             "minimal": "Clean Swiss typographic layout with top-right framed sector photo (ideal Academy & Health).",
-            "executive": "Imperial navy spine with aged gold trim & bottom panoramic sector infrastructure strip.",
+            "executive": "BDC institutional editorial style: Royal Navy, warm gold, Roman pill index & crisp IFRS/PGC financial tables.",
             "corporate": "Deep forest green & amber chevron cut featuring agribusiness, energy or ESG photography.",
         }
         return (desc_en if lang == "en" else desc_pt)[self.value]
@@ -76,10 +76,10 @@ class ReportTemplate(str, Enum):
                 "cover_layout": "swiss_minimal",
             },
             "executive": {
-                "primary": "#0F172A",
+                "primary": "#0B2265",
                 "secondary": "#1E3A8A",
-                "accent": "#B48A3E",
-                "surface": "#FCFBF7",
+                "accent": "#F5A623",
+                "surface": "#EFE6DC",
                 "cover_layout": "split_left",
             },
             "corporate": {

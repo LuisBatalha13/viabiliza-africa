@@ -7,7 +7,7 @@ from app.infrastructure.financial import financial_math as fm
 
 
 class NumpyMonteCarloEngine(IMonteCarloEngine):
-    """Simulação Monte Carlo com distribuição normal (UC20)."""
+    """Simulação Monte Carlo (Normal, Triangular ou Normal Correlacionada via Cholesky + VaR/CVaR)."""
 
     DEFAULT_STDS = {
         "revenue_growth_rate": 3.0,
@@ -15,6 +15,18 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         "discount_rate": 1.5,
         "annual_revenue_year1": 10.0,
     }
+
+    # Matriz de correlação macro entre (revenue_growth_rate, opex_growth_rate, discount_rate)
+    _CORR_CHOLESKY = np.linalg.cholesky(
+        np.array(
+            [
+                [1.00, 0.45, -0.35],
+                [0.45, 1.00, 0.40],
+                [-0.35, 0.40, 1.00],
+            ],
+            dtype=float,
+        )
+    )
 
     def __init__(self, calculator: IFinancialCalculator) -> None:
         self._calculator = calculator
@@ -27,11 +39,16 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         iterations: int,
         variable_std_devs: dict[str, float] | None = None,
         seed: int | None = None,
+        distribution: str = "normal",
     ) -> MonteCarloResult:
         if iterations < self.MIN_ITERATIONS or iterations > self.MAX_ITERATIONS:
             raise ValueError(
                 f"Iterações devem estar entre {self.MIN_ITERATIONS} e {self.MAX_ITERATIONS}"
             )
+
+        dist_mode = (distribution or "normal").strip().lower()
+        if dist_mode not in ("normal", "triangular", "correlated_normal"):
+            dist_mode = "normal"
 
         stds = {**self.DEFAULT_STDS, **(variable_std_devs or {})}
         resolved_seed = int(seed) if seed is not None else int(np.random.SeedSequence().entropy % (2**31 - 1))
@@ -42,7 +59,7 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         vary_capex = "capex_total" in stds and stds["capex_total"] > 0
 
         for _ in range(iterations):
-            sim = self._sample_assumptions(assumptions, stds, rng, fallback_capex=base_capex)
+            sim = self._sample_assumptions(assumptions, stds, rng, fallback_capex=base_capex, distribution=dist_mode)
             sim_rate = float(sim.discount_rate) / 100
             sim_inv = float(sim.capex_total) if (vary_capex and sim.capex_total is not None) else initial_investment
             cf = self._calculator.build_cash_flows(sim, horizon_years, sim_inv)
@@ -50,6 +67,7 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
 
         arr = np.array(npv_values)
         positive = float(np.sum(arr > 0) / len(arr) * 100)
+        risk_metrics = fm.compute_var_cvar(arr)
 
         percentiles = {
             "p5": float(np.percentile(arr, 5)),
@@ -65,10 +83,13 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
             "min": float(np.min(arr)),
             "max": float(np.max(arr)),
             "median": float(np.median(arr)),
+            "var_95": risk_metrics["var_95"],
+            "cvar_95": risk_metrics["cvar_95"],
+            "var_99": risk_metrics["var_99"],
         }
 
         dist_specs = {
-            k: {"distribution": "normal", "std_dev": float(v), "unit": "%" if "rate" in k else "pct_rel"}
+            k: {"distribution": dist_mode, "std_dev": float(v), "unit": "%" if "rate" in k else "pct_rel"}
             for k, v in stds.items()
         }
 
@@ -89,21 +110,40 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         rng: np.random.Generator,
         *,
         fallback_capex: float = 0.0,
+        distribution: str = "normal",
     ) -> FinancialAssumptions:
         data = base.to_dict()
         if data.get("capex_total") is None and fallback_capex > 0:
             data["capex_total"] = str(fallback_capex)
 
+        corr_draws: dict[str, float] = {}
+        if distribution == "correlated_normal":
+            z = rng.normal(0.0, 1.0, size=3)
+            corr = self._CORR_CHOLESKY @ z
+            corr_draws = {
+                "revenue_growth_rate": float(corr[0]),
+                "opex_growth_rate": float(corr[1]),
+                "discount_rate": float(corr[2]),
+            }
+
+        def _draw_unit(key: str, std_val: float) -> float:
+            if distribution == "triangular":
+                half = max(1e-6, std_val * 2.44948974278)  # Var(Triangular(-h,0,h)) = h^2 / 6 = std^2
+                return float(rng.triangular(-half, 0.0, half))
+            if key in corr_draws:
+                return corr_draws[key] * std_val
+            return float(rng.normal(0.0, std_val))
+
         def sample_pct(key: str, min_val: float = -50.0, max_val: float = 100.0) -> None:
             if key not in stds or data.get(key) is None:
                 return
-            val = float(data[key]) + rng.normal(0, stds[key])
+            val = float(data[key]) + _draw_unit(key, float(stds[key]))
             data[key] = str(min(max_val, max(min_val, val)))
 
         def sample_amount(key: str) -> None:
             if key not in stds or data.get(key) is None:
                 return
-            val = float(data[key]) * (1 + rng.normal(0, stds[key] / 100))
+            val = float(data[key]) * (1 + _draw_unit(key, float(stds[key]) / 100.0))
             data[key] = str(max(0.0, val))
 
         sample_pct("revenue_growth_rate", min_val=-20.0)

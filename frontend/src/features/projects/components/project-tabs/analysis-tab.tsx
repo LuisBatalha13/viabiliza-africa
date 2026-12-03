@@ -63,6 +63,10 @@ export function AnalysisTab({ project }: { project: Project }) {
   const [loading, setLoading] = useState(true);
   const [calculating, setCalculating] = useState(false);
   const [mcIterations, setMcIterations] = useState("10000");
+  const [mcDistribution, setMcDistribution] = useState<"normal" | "triangular" | "correlated_normal">("normal");
+  const [terminalMethod, setTerminalMethod] = useState<"salvage" | "gordon_growth" | "exit_multiple">("salvage");
+  const [perpetuityG, setPerpetuityG] = useState("2.5");
+  const [exitMult, setExitMult] = useState("5.0");
   const [runningSensitivity, setRunningSensitivity] = useState(false);
   const [scenarios, setScenarios] = useState<ScenarioAnalysisResult | null>(null);
   const [runningScenarios, setRunningScenarios] = useState(false);
@@ -97,7 +101,13 @@ export function AnalysisTab({ project }: { project: Project }) {
   async function handleCalculate(overrides?: Record<string, unknown>) {
     setCalculating(true);
     try {
-      await analysisApi.calculateIndicators(project.id, overrides);
+      const payload: Record<string, unknown> = {
+        terminal_value_method: terminalMethod,
+        perpetuity_growth_rate: parseFloat(perpetuityG) || 2.5,
+        exit_ebitda_multiple: parseFloat(exitMult) || 5.0,
+        ...(overrides ?? {}),
+      };
+      await analysisApi.calculateIndicators(project.id, payload);
       toast.success(t("analysis.calculateSuccess"));
       void load();
     } catch (error) {
@@ -112,7 +122,7 @@ export function AnalysisTab({ project }: { project: Project }) {
     try {
       const cap = isAdmin ? 50000 : mcIterationsMax;
       const iterations = Math.max(1000, Math.min(cap, parseInt(mcIterations, 10) || 10000));
-      await analysisApi.runMonteCarlo(project.id, { iterations });
+      await analysisApi.runMonteCarlo(project.id, { iterations, distribution: mcDistribution });
       toast.success(t("analysis.monteCarloSuccess"));
       void load();
       setSection("risk");
@@ -248,6 +258,48 @@ export function AnalysisTab({ project }: { project: Project }) {
       {canRun ? (
         <Card variant="panel" className="!p-4">
           <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-col gap-1">
+              <label className="text-[11px] font-medium text-zinc-600">
+                {locale === "en" ? "Terminal Value" : "Valor Terminal (DCF)"}
+              </label>
+              <select
+                value={terminalMethod}
+                onChange={(e) => setTerminalMethod(e.target.value as "salvage" | "gordon_growth" | "exit_multiple")}
+                className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-zinc-400 focus:outline-none"
+              >
+                <option value="salvage">
+                  {locale === "en" ? "Salvage Value (Legal/PGC)" : "Valor Residual (Contab.)"}
+                </option>
+                <option value="gordon_growth">Gordon Growth (g%)</option>
+                <option value="exit_multiple">
+                  {locale === "en" ? "Exit Multiple (EV/EBITDA)" : "Múltiplo Saída (EV/EBITDA)"}
+                </option>
+              </select>
+            </div>
+            {terminalMethod === "gordon_growth" ? (
+              <Input
+                label={locale === "en" ? "Perpetuity g (%)" : "Cresc. Perpétuo g (%)"}
+                type="number"
+                step="0.5"
+                min={0}
+                max={8}
+                value={perpetuityG}
+                onChange={(e) => setPerpetuityG(e.target.value)}
+                className="w-28"
+              />
+            ) : null}
+            {terminalMethod === "exit_multiple" ? (
+              <Input
+                label="EV/EBITDA (x)"
+                type="number"
+                step="0.5"
+                min={1}
+                max={20}
+                value={exitMult}
+                onChange={(e) => setExitMult(e.target.value)}
+                className="w-28"
+              />
+            ) : null}
             <Button onClick={() => void handleCalculate()} loading={calculating} size="sm">
               <Play className="h-4 w-4" /> {t("analysis.calculate")}
             </Button>
@@ -260,8 +312,24 @@ export function AnalysisTab({ project }: { project: Project }) {
                   max={isAdmin ? 50000 : mcIterationsMax}
                   value={mcIterations}
                   onChange={(e) => setMcIterations(e.target.value)}
-                  className="w-36"
+                  className="w-28"
                 />
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] font-medium text-zinc-600">
+                    {locale === "en" ? "Distribution" : "Distribuição"}
+                  </label>
+                  <select
+                    value={mcDistribution}
+                    onChange={(e) => setMcDistribution(e.target.value as "normal" | "triangular" | "correlated_normal")}
+                    className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-zinc-400 focus:outline-none"
+                  >
+                    <option value="normal">{locale === "en" ? "Independent Normal" : "Normal Independente"}</option>
+                    <option value="triangular">Triangular (PERT)</option>
+                    <option value="correlated_normal">
+                      {locale === "en" ? "Correlated (Cholesky 3×3)" : "Correlacionada (Cholesky)"}
+                    </option>
+                  </select>
+                </div>
                 <Button
                   variant="secondary"
                   size="sm"
@@ -557,6 +625,115 @@ export function AnalysisTab({ project }: { project: Project }) {
                 </div>
               ) : null}
 
+              {latest?.indicators?.summary &&
+              (latest.indicators.summary.dcf_enterprise_value !== undefined ||
+                latest.indicators.summary.expanded_npv !== undefined) ? (
+                <div className="mb-4 rounded-xl border border-amber-200/80 bg-gradient-to-br from-slate-50 to-amber-50/30 p-4">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">
+                        {locale === "en"
+                          ? "DCF Valuation & Black-Scholes Real Options"
+                          : "Valuation DCF & Opções Reais (Black-Scholes)"}
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        {locale === "en"
+                          ? "Enterprise Value, Equity Value and strategic option flexibility (Expand, Defer, Abandon)"
+                          : "Enterprise Value, Equity Value e valor estratégico de flexibilidade (Expandir, Diferir, Abandonar)"}
+                      </p>
+                    </div>
+                    <Badge variant="info">
+                      {String(latest.indicators.summary.terminal_value_method || "salvage").toUpperCase()}
+                    </Badge>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    <div className="rounded-lg border border-slate-200 bg-white p-3">
+                      <p className="text-[11px] font-medium uppercase text-slate-500">Enterprise Value (DCF)</p>
+                      <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
+                        {formatIndicatorValue(
+                          Number(latest.indicators.summary.dcf_enterprise_value ?? 0),
+                          project.currency,
+                          intlLocale,
+                        )}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        TV:{" "}
+                        {formatIndicatorValue(
+                          Number(latest.indicators.summary.terminal_value ?? 0),
+                          project.currency,
+                          intlLocale,
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white p-3">
+                      <p className="text-[11px] font-medium uppercase text-slate-500">Equity Value (DCF)</p>
+                      <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
+                        {formatIndicatorValue(
+                          Number(latest.indicators.summary.equity_value_dcf ?? 0),
+                          project.currency,
+                          intlLocale,
+                        )}
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">
+                        {locale === "en" ? "Net of initial debt" : "Líquido da dívida inicial"}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-3">
+                      <p className="text-[11px] font-medium uppercase text-amber-900">
+                        {locale === "en" ? "Expanded NPV (ROV)" : "VPL Expandido (ROV)"}
+                      </p>
+                      <p className="mt-1 text-base font-bold text-amber-950 tabular-nums">
+                        {formatIndicatorValue(
+                          Number(latest.indicators.summary.expanded_npv ?? 0),
+                          project.currency,
+                          intlLocale,
+                        )}
+                      </p>
+                      <p className="mt-1 text-[11px] text-amber-800">
+                        {locale === "en" ? "NPV + Strategic Options" : "VPL Base + Opções Reais"}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-slate-200 bg-white p-3">
+                      <p className="text-[11px] font-medium uppercase text-slate-500">
+                        {locale === "en" ? "Real Options Breakdown" : "Prémios Black-Scholes"}
+                      </p>
+                      <div className="mt-1 space-y-0.5 text-[11px] text-slate-700 tabular-nums">
+                        <div className="flex justify-between">
+                          <span>{locale === "en" ? "Expand Call:" : "Expansão (Call):"}</span>
+                          <span className="font-semibold">
+                            {formatIndicatorValue(
+                              Number(latest.indicators.summary.real_options_expand ?? 0),
+                              project.currency,
+                              intlLocale,
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>{locale === "en" ? "Defer Option:" : "Diferimento:"}</span>
+                          <span className="font-semibold">
+                            {formatIndicatorValue(
+                              Number(latest.indicators.summary.real_options_defer ?? 0),
+                              project.currency,
+                              intlLocale,
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>{locale === "en" ? "Abandon Put:" : "Abandono (Put):"}</span>
+                          <span className="font-semibold">
+                            {formatIndicatorValue(
+                              Number(latest.indicators.summary.real_options_abandon ?? 0),
+                              project.currency,
+                              intlLocale,
+                            )}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
               {latest?.indicators?.legal_depreciation_schedule?.classes?.length ? (
                 <div className="mb-4 rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4">
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -792,10 +969,13 @@ export function AnalysisTab({ project }: { project: Project }) {
               {monteCarlo.map((mc) => {
                 const stats = mc.results.statistics;
                 const pct = mc.results.percentiles;
+                const distLabel = String(mc.parameters?.distribution || "normal");
                 return (
-                  <div key={mc.id} className="grid gap-3 sm:grid-cols-3">
+                  <div key={mc.id} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
-                      <p className="text-xs font-semibold uppercase text-blue-900">VPL — Média</p>
+                      <p className="text-xs font-semibold uppercase text-blue-900">
+                        {locale === "en" ? "NPV — Mean" : "VPL — Média"}
+                      </p>
                       <p className="mt-1 text-2xl font-bold text-zinc-900">
                         {formatIndicatorValue(stats.mean, project.currency, intlLocale)}
                       </p>
@@ -805,23 +985,41 @@ export function AnalysisTab({ project }: { project: Project }) {
                       </p>
                     </div>
                     <div className="rounded-xl border p-4">
-                      <p className="text-xs font-semibold uppercase text-zinc-600">Mediana (P50)</p>
+                      <p className="text-xs font-semibold uppercase text-zinc-600">
+                        {locale === "en" ? "Median (P50)" : "Mediana (P50)"}
+                      </p>
                       <p className="mt-1 text-xl font-semibold">
                         {formatIndicatorValue(pct.p50, project.currency, intlLocale)}
                       </p>
                       <p className="mt-2 text-xs text-zinc-500">
-                        Desvio: {formatIndicatorValue(stats.std, project.currency, intlLocale)}
+                        {locale === "en" ? "Std Dev:" : "Desvio:"}{" "}
+                        {formatIndicatorValue(stats.std, project.currency, intlLocale)}
                       </p>
                     </div>
                     <div className="rounded-xl border p-4">
                       <p className="text-xs font-semibold uppercase text-zinc-600">
-                        Prob. VPL positivo
+                        {locale === "en" ? "Prob. NPV > 0" : "Prob. VPL positivo"}
                       </p>
                       <p className="mt-1 text-xl font-semibold text-emerald-700">
                         {formatNumber(mc.results.probability_npv_positive)}%
                       </p>
                       <p className="mt-2 text-xs text-zinc-500">
-                        {mc.iterations.toLocaleString(intlLocale)} iterações
+                        {mc.iterations.toLocaleString(intlLocale)}{" "}
+                        {locale === "en" ? "iterations" : "iterações"} · {distLabel}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4">
+                      <p className="text-xs font-semibold uppercase text-rose-900">VaR 95% / CVaR 95%</p>
+                      <p className="mt-1 text-xl font-semibold text-rose-950 tabular-nums">
+                        {stats.var_95 !== undefined
+                          ? formatIndicatorValue(stats.var_95, project.currency, intlLocale)
+                          : formatIndicatorValue(pct.p5, project.currency, intlLocale)}
+                      </p>
+                      <p className="mt-2 text-xs text-rose-800 tabular-nums">
+                        {locale === "en" ? "Expected Shortfall:" : "CVaR (Tail Risk):"}{" "}
+                        {stats.cvar_95 !== undefined
+                          ? formatIndicatorValue(stats.cvar_95, project.currency, intlLocale)
+                          : "—"}
                       </p>
                     </div>
                   </div>

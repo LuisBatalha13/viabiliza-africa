@@ -169,6 +169,9 @@ export interface MonteCarloStatistics {
   min: number;
   max: number;
   median: number;
+  var_95?: number;
+  cvar_95?: number;
+  var_99?: number;
 }
 
 export interface MonteCarloPercentiles {

@@ -170,3 +170,72 @@ def break_even_units(fixed_costs: float, unit_price: float, variable_unit_cost: 
     if fixed_costs < 0 or margin <= 0:
         return None
     return fixed_costs / margin
+
+
+def _norm_cdf(x: float) -> float:
+    import math
+
+    return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
+
+
+def black_scholes_real_option(
+    spot_pv: float,
+    strike_cost: float,
+    time_years: float,
+    risk_free_or_wacc: float,
+    sigma: float,
+    option_type: str = "call",
+) -> float:
+    """Avaliação Black-Scholes em forma fechada para Opções Reais (Expansão, Diferimento, Abandono)."""
+    import math
+
+    s = float(spot_pv or 0.0)
+    k = float(strike_cost or 0.0)
+    t = float(time_years or 0.0)
+    r = max(0.0, float(risk_free_or_wacc or 0.0))
+    vol = max(0.01, float(sigma or 0.20))
+
+    if s <= 0 or k <= 0:
+        if option_type == "put" and k > 0:
+            return round(k * math.exp(-r * max(0.0, t)), 2)
+        return round(max(0.0, s - k), 2) if option_type == "call" else 0.0
+    if t <= 0:
+        return round(max(0.0, s - k) if option_type == "call" else max(0.0, k - s), 2)
+
+    sqrt_t = math.sqrt(t)
+    d1 = (math.log(s / k) + (r + 0.5 * vol * vol) * t) / (vol * sqrt_t)
+    d2 = d1 - vol * sqrt_t
+    if option_type == "put":
+        val = k * math.exp(-r * t) * _norm_cdf(-d2) - s * _norm_cdf(-d1)
+    else:
+        val = s * _norm_cdf(d1) - k * math.exp(-r * t) * _norm_cdf(d2)
+    return round(max(0.0, val), 2)
+
+
+def gordon_terminal_value(final_fcff: float, wacc_rate: float, growth_rate: float) -> float:
+    """Valor Terminal por perpetuidade crescente de Gordon: FCFF_N * (1 + g) / (WACC - g)."""
+    fcff = max(0.0, float(final_fcff or 0.0))
+    wacc = float(wacc_rate or 0.0)
+    g = float(growth_rate or 0.0)
+    spread = wacc - g
+    if spread <= 0.005:
+        spread = 0.005
+    return round((fcff * (1.0 + g)) / spread, 2)
+
+
+def compute_var_cvar(samples: list[float] | object) -> dict[str, float]:
+    """Calcula VaR 95%, VaR 99% e CVaR (Expected Shortfall 95%) da distribuição simulada de VPL."""
+    import numpy as np
+
+    arr = np.asarray(samples, dtype=float)
+    if arr.size == 0:
+        return {"var_95": 0.0, "cvar_95": 0.0, "var_99": 0.0}
+    p5 = float(np.percentile(arr, 5))
+    p1 = float(np.percentile(arr, 1))
+    tail = arr[arr <= p5]
+    cvar = float(np.mean(tail)) if tail.size > 0 else p5
+    return {
+        "var_95": round(p5, 2),
+        "cvar_95": round(cvar, 2),
+        "var_99": round(p1, 2),
+    }

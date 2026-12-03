@@ -39,6 +39,10 @@ class FinancialAssumptions:
     # Tabela Legal de Reintegrações & Amortizações (DP 207/15 + SADC)
     use_legal_depreciation_table: bool = False
     legal_depreciation_series: list[float] | None = None
+    # Valuation & Valor Terminal (Gordon Growth / Saída por Múltiplo / Residual)
+    terminal_value_method: str = "salvage"            # salvage | gordon_growth | exit_multiple
+    perpetuity_growth_rate: Decimal = Decimal("2.5")  # % g < WACC
+    exit_ebitda_multiple: Decimal = Decimal("5.0")    # x EV/EBITDA
 
     def to_dict(self) -> dict:
         data = {
@@ -70,6 +74,9 @@ class FinancialAssumptions:
             "availability_payment_annual": str(self.availability_payment_annual),
             "economic_benefit_multiplier": str(self.economic_benefit_multiplier),
             "use_legal_depreciation_table": self.use_legal_depreciation_table,
+            "terminal_value_method": self.terminal_value_method,
+            "perpetuity_growth_rate": str(self.perpetuity_growth_rate),
+            "exit_ebitda_multiple": str(self.exit_ebitda_multiple),
         }
         if isinstance(self.legal_depreciation_series, list) and self.legal_depreciation_series:
             data["legal_depreciation_series"] = list(self.legal_depreciation_series)
@@ -146,6 +153,9 @@ class FinancialAssumptions:
             economic_benefit_multiplier=dec("economic_benefit_multiplier", "1.35"),
             use_legal_depreciation_table=opt_bool("use_legal_depreciation_table", False),
             legal_depreciation_series=dep_series,
+            terminal_value_method=str(data.get("terminal_value_method") or "salvage").strip().lower(),
+            perpetuity_growth_rate=dec("perpetuity_growth_rate", "2.5"),
+            exit_ebitda_multiple=dec("exit_ebitda_multiple", "5.0"),
         )
 
 

@@ -191,13 +191,26 @@ class ViabilityCalculator(IFinancialCalculator):
             delta_wc = round(net_trade_wc_t - net_trade_wc_prev, 2)
             net_trade_wc_prev = net_trade_wc_t
 
-            # Acumulação contabilística de CAPEX de manutenção, depreciação e valor residual no Ano N
+            # Acumulação contabilística de CAPEX de manutenção, depreciação e valor terminal no Ano N
             gross_fixed_t = round(gross_fixed_t + sust_capex_t, 2)
             cum_dep = round(cum_dep + depreciation, 2)
             non_current_net_t = round(max(0.0, gross_fixed_t - cum_dep), 2)
-            terminal_salvage = non_current_net_t if year == horizon_years else 0.0
             if year == horizon_years:
+                tv_method = str(getattr(assumptions, "terminal_value_method", "salvage") or "salvage").lower()
+                if tv_method == "gordon_growth":
+                    pre_tv_fcff = ebit - unlevered_tax + depreciation - delta_wc - sust_capex_t
+                    g_rate = float(getattr(assumptions, "perpetuity_growth_rate", 2.5) or 2.5) / 100.0
+                    w_rate = float(assumptions.discount_rate) / 100.0
+                    tv_gordon = fm.gordon_terminal_value(pre_tv_fcff, w_rate, g_rate)
+                    terminal_salvage = round(max(non_current_net_t, tv_gordon), 2)
+                elif tv_method == "exit_multiple":
+                    exit_mult = max(0.5, float(getattr(assumptions, "exit_ebitda_multiple", 5.0) or 5.0))
+                    terminal_salvage = round(max(non_current_net_t, ebitda * exit_mult), 2)
+                else:
+                    terminal_salvage = non_current_net_t
                 cf.salvage_terminal = terminal_salvage
+            else:
+                terminal_salvage = 0.0
 
             # FCFF (Fluxo Livre do Projecto, antes do serviço da dívida)
             fcff_t = round(ebit - unlevered_tax + depreciation - delta_wc - sust_capex_t + terminal_salvage, 2)
@@ -570,12 +583,29 @@ class ViabilityCalculator(IFinancialCalculator):
 
         vgf_amt = float(getattr(cash_flows, "vgf_grant_amount", 0.0) or 0.0)
         constr_yrs = int(getattr(cash_flows, "construction_years", 0) or 0)
+        tv_method = str(getattr(assumptions, "terminal_value_method", "salvage") or "salvage").lower()
+        tv_amt = round(float(getattr(cash_flows, "salvage_terminal", 0.0) or 0.0), 2)
+        dcf_ev = round(max(0.0, vpl + i0), 2)
+        dcf_eq = round(max(0.0, dcf_ev - debt), 2)
+        ro_sigma = 0.22
+        ro_r = max(0.01, float(assumptions.discount_rate) / 100.0)
+        ro_expand = fm.black_scholes_real_option(dcf_ev * 0.30, cash_flows.capex_initial * 0.30, 2.0, ro_r, ro_sigma, "call")
+        ro_defer = round(max(0.0, fm.black_scholes_real_option(dcf_ev, i0, 1.0, ro_r, ro_sigma, "call") - max(0.0, dcf_ev - i0)), 2)
+        ro_abandon = fm.black_scholes_real_option(dcf_ev * 0.55, cash_flows.capex_initial * 0.55, 2.0, ro_r, ro_sigma, "put")
         summary = {
             "vpl": round(vpl, 2),
             "tir": round(tir, 4) if tir is not None else None,
             "mirr": adv_vuiff["mirr"],
             "vpl_equity": round(vpl_equity, 2) if vpl_equity is not None else None,
             "tir_equity": round(tir_equity, 4) if tir_equity is not None else None,
+            "dcf_enterprise_value": dcf_ev,
+            "equity_value_dcf": dcf_eq,
+            "terminal_value": tv_amt,
+            "terminal_value_method": tv_method,
+            "real_options_expand": ro_expand,
+            "real_options_defer": ro_defer,
+            "real_options_abandon": ro_abandon,
+            "expanded_npv": round(vpl + ro_expand, 2),
             "pi": round(pi, 4) if pi is not None else None,
             "roi": round(roi, 4),
             "roe": round(roe, 4),

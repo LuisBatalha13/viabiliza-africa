@@ -31,6 +31,12 @@ class FinancialAssumptionsSchema(Schema):
     availability_payment_annual = fields.Decimal(required=False, validate=validate.Range(min=0))
     economic_benefit_multiplier = fields.Decimal(required=False, validate=validate.Range(min=1, max=5))
     use_legal_depreciation_table = fields.Boolean(required=False)
+    terminal_value_method = fields.String(
+        required=False,
+        validate=validate.OneOf(["salvage", "gordon_growth", "exit_multiple"]),
+    )
+    perpetuity_growth_rate = fields.Decimal(required=False, validate=validate.Range(min=-5, max=20))
+    exit_ebitda_multiple = fields.Decimal(required=False, validate=validate.Range(min=0.5, max=30))
 
 
 class CalculateIndicatorsSchema(Schema):
@@ -45,6 +51,11 @@ class MonteCarloSchema(Schema):
     )
     analysis_id = fields.UUID(required=False, allow_none=True)
     seed = fields.Integer(required=False, allow_none=True)
+    distribution = fields.String(
+        required=False,
+        load_default="normal",
+        validate=validate.OneOf(["normal", "triangular", "correlated_normal"]),
+    )
     variable_std_devs = fields.Dict(
         keys=fields.String(),
         values=fields.Float(),

@@ -28,5 +28,6 @@ class IMonteCarloEngine(ABC):
         iterations: int,
         variable_std_devs: dict[str, float] | None = None,
         seed: int | None = None,
+        distribution: str = "normal",
     ) -> MonteCarloResult:
         ...

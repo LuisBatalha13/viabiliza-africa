@@ -207,27 +207,27 @@ MINIMAL_THEME = ReportTheme(
 
 EXECUTIVE_THEME = ReportTheme(
     key="executive",
-    name_pt="Executive Banking (Azul Imperial & Ouro)",
-    name_en="Executive Banking (Imperial Navy & Gold)",
+    name_pt="Executive Banking & Editorial BDC (Azul Real & Ouro)",
+    name_en="Executive Banking & BDC Editorial (Royal Navy & Gold)",
     cover_layout="split_left",
-    font_heading="Times-Bold",
+    font_heading="Helvetica-Bold",
     font_body="Helvetica",
-    primary_hex="#0F172A",
-    primary_dark_hex="#1E3A8A",
-    accent_hex="#B48A3E",
-    accent_secondary_hex="#1D4ED8",
-    bg_page_hex="#FCFBF7",
-    bg_card_hex="#F6F3EA",
-    row_alt_hex="#F9F7F1",
-    text_dark_hex="#111827",
-    text_muted_hex="#52525B",
-    border_hex="#D4C7A9",
-    border_light_hex="#EAE4D3",
+    primary_hex="#0B2265",
+    primary_dark_hex="#061442",
+    accent_hex="#F5A623",
+    accent_secondary_hex="#D98218",
+    bg_page_hex="#FFFFFF",
+    bg_card_hex="#FAF5EE",
+    row_alt_hex="#F7F1E8",
+    text_dark_hex="#1E293B",
+    text_muted_hex="#5A6678",
+    border_hex="#CBD5E1",
+    border_light_hex="#E5DDD3",
     soft_positive_hex="#ECFDF5",
     soft_warning_hex="#FEF3C7",
     soft_danger_hex="#FEE2E2",
     danger_hex="#B91C1C",
-    margin_bar_pt=5.5,
+    margin_bar_pt=0.0,
     open_table_grid=False,
 )
 
@@ -338,7 +338,9 @@ def draw_themed_cover_background(
     from app.infrastructure.pdf.sector_photos import (
         COVER_TAG_BY_CONTEXT,
         draw_clipped_sector_photo,
+        draw_faded_cover_photo,
         draw_hex_company_emblem,
+        draw_segmented_hex_emblem,
         resolve_sector_photo_path,
     )
 
@@ -347,13 +349,79 @@ def draw_themed_cover_background(
 
     def _paint() -> None:
         c.saveState()
-        if theme.bg_page_hex != "#FFFFFF":
-            c.setFillColor(theme.bg_page)
-            c.rect(0, 0, W, H, fill=1, stroke=0)
-
         nif_text = f"NIF {company_tax_id}" if company_tax_id else "ÁFRICA · SADC"
         ctx_key = report_kind if report_kind in COVER_TAG_BY_CONTEXT else (promoter_type or "")
         ctx_badge = COVER_TAG_BY_CONTEXT.get(ctx_key, ("ESTUDO VUIFF v1.0", "VUIFF v1.0 STUDY"))[0]
+
+        if theme.key == "executive":
+            # Capa Editorial BDC: Canvas Areia Quente (#EFE6DC) -> Foto Sectorial Faded na metade inferior + "'YY" Dourado Contornado
+            sand_hex = "#EFE6DC"
+            sand_c = colors.HexColor(sand_hex)
+            c.setFillColor(sand_c)
+            c.rect(0, 0, W, H, fill=1, stroke=0)
+
+            # Fotografia sectorial com fusão vertical suave a partir do centro até à base
+            draw_faded_cover_photo(
+                c,
+                photo_path=photo_path,
+                x=0,
+                y=0,
+                width=W,
+                height=H * 0.56,
+                top_bg_hex=sand_hex,
+                tint_hex=theme.primary_hex,
+                tint_strength=0.22,
+            )
+
+            # Película discreta no rodapé extremo para contraste absoluto da faixa de dados
+            c.setFillColor(colors.Color(0.043, 0.133, 0.396, alpha=0.88))
+            c.rect(0, 0, W, 1.05 * cm, fill=1, stroke=0)
+            c.setFillColor(theme.accent)
+            c.rect(0, 1.05 * cm, W, 2.2, fill=1, stroke=0)
+
+            # Dígitos do ano em contorno dourado no topo esquerdo (ex: '26)
+            short_yr = f"'{str(year_label)[-2:]}"
+            c.saveState()
+            txt = c.beginText(1.55 * cm, H - 3.35 * cm)
+            txt.setFont("Helvetica-Bold", 56)
+            txt.setTextRenderMode(1)  # stroke outline
+            c.setStrokeColor(theme.accent)
+            c.setLineWidth(2.1)
+            txt.textOut(short_yr)
+            c.drawText(txt)
+            c.restoreState()
+
+            c.setFillColor(theme.primary)
+            c.setFont("Helvetica-Bold", 7.8)
+            c.drawString(1.62 * cm, H - 3.92 * cm, f"{ctx_badge[:28]} · {year_label}")
+
+            # Marca hexagonal segmentada Navy + Ouro no topo direito
+            draw_segmented_hex_emblem(
+                c,
+                cx=W - 2.35 * cm,
+                cy=H - 2.20 * cm,
+                radius=0.88 * cm,
+                navy_color=theme.primary,
+                gold_color=theme.accent,
+                bg_color=sand_c,
+            )
+            c.setFillColor(theme.primary)
+            c.setFont("Helvetica-Bold", 8.2)
+            c.drawCentredString(W - 2.35 * cm, H - 3.48 * cm, "VIABILIZA+")
+
+            # Rodapé inferior da capa
+            norm_clean = normative_label.replace("Banco Nacional de Angola (BNA — Aviso N.º 10/2020)", "BNA 10/2020")
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 7.0)
+            c.drawString(1.55 * cm, 0.42 * cm, f"{brand_title} · {norm_clean[:68]}")
+            c.setFillColor(theme.accent)
+            c.drawRightString(W - 1.55 * cm, 0.42 * cm, f"{nif_text} · {currency}")
+            c.restoreState()
+            return
+
+        if theme.bg_page_hex != "#FFFFFF":
+            c.setFillColor(theme.bg_page)
+            c.rect(0, 0, W, H, fill=1, stroke=0)
 
         if theme.cover_layout == "split_right":
             # Exemplo 1: Chevron Lateral Direito com Fotografia Sectorial Tonalizada + Chanfro Arquitectónico
@@ -559,16 +627,20 @@ def draw_page_chrome(
     left_doc_label: str = "ESTUDO DE VIABILIDADE",
     page_footnotes: list[str] | None = None,
     language: str = "pt",
+    page_surface_hex: str | None = None,
 ) -> None:
-    """Desenha fundo (sob o conteúdo), barra lateral, cabeçalho com badge de página e rodapé com citações."""
+    """Desenha fundo editorial, cabeçalho executivo discreto e rodapé BDC (fio âmbar/navy + fólio em destaque)."""
+    from app.infrastructure.pdf.sector_photos import draw_segmented_hex_emblem
+
     W, H = A4
     margin_x = 1.5 * cm
+    bg_hex = page_surface_hex or theme.bg_page_hex
 
     def _paint_bg() -> None:
-        if theme.bg_page_hex != "#FFFFFF" or theme.margin_bar_pt > 0:
+        if bg_hex != "#FFFFFF" or theme.margin_bar_pt > 0:
             c.saveState()
-            if theme.bg_page_hex != "#FFFFFF":
-                c.setFillColor(theme.bg_page)
+            if bg_hex != "#FFFFFF":
+                c.setFillColor(colors.HexColor(bg_hex))
                 c.rect(0, 0, W, H, fill=1, stroke=0)
             if theme.margin_bar_pt > 0:
                 c.setFillColor(theme.primary)
@@ -578,48 +650,68 @@ def draw_page_chrome(
     _prepend_canvas_ops(c, _paint_bg)
 
     c.saveState()
-    # Cabeçalho superior: título discreto + badge quadrado com número da página (skill Contabiliza)
-    c.setFont("Helvetica-Bold", 7.2)
-    c.setFillColor(theme.text_muted)
-    c.drawString(margin_x, H - 0.92 * cm, left_doc_label.upper()[:58])
-
-    badge_size = 0.56 * cm
-    badge_x = W - margin_x - badge_size
-    badge_y = H - 1.04 * cm
+    # Cabeçalho superior editorial BDC: título da empresa/projecto + subtítulo âmbar à esquerda; hexágono + filete à direita
+    proj_lbl = (company_name or header_title or "VIABILIZA+ ÁFRICA").upper()[:46]
+    c.setFont("Helvetica-Bold", 6.6)
     c.setFillColor(theme.primary)
-    c.roundRect(badge_x, badge_y, badge_size, badge_size, 3.0, fill=1, stroke=0)
-    c.setFillColor(colors.white)
-    c.setFont("Helvetica-Bold", 8.0)
-    c.drawCentredString(badge_x + badge_size / 2.0, badge_y + 0.17 * cm, str(page_number))
+    c.drawString(margin_x, H - 0.80 * cm, proj_lbl)
 
-    c.setStrokeColor(theme.border_light if theme.open_table_grid else theme.border)
-    c.setLineWidth(0.75)
-    c.line(margin_x, H - 1.18 * cm, W - margin_x, H - 1.18 * cm)
+    c.setFont("Helvetica-Bold", 5.8)
+    c.setFillColor(theme.accent_secondary)
+    c.drawString(margin_x, H - 1.03 * cm, left_doc_label.upper()[:64])
 
+    # Pequeno emblema hexagonal segmentado no topo direito + traço de canto
+    draw_segmented_hex_emblem(
+        c,
+        cx=W - margin_x - 2.35 * cm,
+        cy=H - 0.88 * cm,
+        radius=0.22 * cm,
+        navy_color=theme.primary,
+        gold_color=theme.accent,
+        bg_color=colors.HexColor(bg_hex),
+    )
+    c.setStrokeColor(theme.primary)
+    c.setLineWidth(1.6)
+    c.line(W - margin_x - 1.85 * cm, H - 0.88 * cm, W - margin_x, H - 0.88 * cm)
+
+    # Notas de rodapé por página (acima da linha de base)
     if page_footnotes:
         c.setStrokeColor(theme.border_light)
         c.setLineWidth(0.5)
-        c.line(margin_x, 1.88 * cm, margin_x + 4.2 * cm, 1.88 * cm)
-        c.setFont("Helvetica", 5.8)
+        c.line(margin_x, 1.88 * cm, margin_x + 4.4 * cm, 1.88 * cm)
+        c.setFont("Helvetica", 5.6)
         c.setFillColor(theme.text_muted)
-        fy = 1.66 * cm
+        fy = 1.68 * cm
         for note in page_footnotes[:3]:
-            c.drawString(margin_x, fy, note[:125])
-            fy -= 0.22 * cm
+            c.drawString(margin_x, fy, note[:122])
+            fy -= 0.21 * cm
 
-    c.setStrokeColor(theme.border_light)
-    c.setLineWidth(0.6)
-    c.line(margin_x, 1.05 * cm, W - margin_x, 1.05 * cm)
+    # Rodapé assinatura BDC: filete dourado à esquerda, fólio grande bold no respiro superior, identificação limpa na base
+    rule_y = 1.06 * cm
+    num_cx = W - margin_x - 3.65 * cm
+    c.setStrokeColor(theme.accent)
+    c.setLineWidth(1.1)
+    c.line(margin_x, rule_y, num_cx - 0.85 * cm, rule_y)
 
-    c.setFont("Helvetica", 7.2)
-    c.setFillColor(theme.text_muted)
-    footer_left = f"{header_title[:48]} — {company_name[:34]}" if company_name else header_title[:75]
-    c.drawString(margin_x, 0.72 * cm, footer_left)
+    c.setStrokeColor(theme.primary)
+    c.setLineWidth(1.1)
+    c.line(num_cx + 0.85 * cm, rule_y, W - margin_x, rule_y)
 
-    c.setFont("Helvetica-Bold", 7.2)
+    # Número da página em destaque tipográfico centrado no vão da régua (sem tocar no texto inferior)
+    c.setFont("Helvetica-Bold", 14.0)
     c.setFillColor(theme.primary)
-    pg_lbl = "Page" if (language or "pt").lower().startswith("en") else "Pág."
-    c.drawRightString(W - margin_x, 0.72 * cm, f"{footer_brand} · {pg_lbl} {page_number}/{page_count}")
+    c.drawCentredString(num_cx, 0.90 * cm, str(page_number))
+
+    # Identificação institucional em duas cores bem abaixo da régua
+    c.setFont("Helvetica-Bold", 6.2)
+    c.setFillColor(theme.primary)
+    left_foot = f"{(header_title or 'ESTUDO DE VIABILIDADE')[:42].upper()}"
+    c.drawString(margin_x, 0.44 * cm, left_foot)
+
+    pg_lbl = "PG" if (language or "pt").lower().startswith("en") else "PÁG"
+    c.setFont("Helvetica-Bold", 6.2)
+    c.setFillColor(theme.accent_secondary)
+    c.drawRightString(W - margin_x, 0.44 * cm, f"VIABILIZA+ · {theme.key.upper()} · {pg_lbl} {page_number}/{page_count}")
 
     c.restoreState()
 
@@ -649,87 +741,323 @@ def build_chapter_banner(
     subtitle: str | None = None,
     width: float = 18.0 * cm,
 ) -> Table:
-    """Faixa de capítulo editorial adaptada ao tema (inspirada no PDF Contabiliza + modernizações)."""
+    """Faixa de capítulo editorial BDC: bloco âmbar à esquerda + fita azul-marinho com título em ouro/branco."""
+    ch_str = str(chapter_num or "").strip()
+    if len(ch_str) <= 5:
+        badge_w = 1.60 * cm
+        badge_fs = 11.0 if len(ch_str) <= 3 else 8.8
+    else:
+        badge_w = min(4.50 * cm, max(2.85 * cm, (0.20 * len(ch_str) + 0.55) * cm))
+        badge_fs = 7.6
+
     if theme.open_table_grid:
-        # Minimalista Suíço: número em destaque + título limpo + linha inferior fina
         sub_html = f"<br/><font size='7.2' color='{theme.text_muted_hex}'>{subtitle}</font>" if subtitle else ""
         content = [[
             Paragraph(
-                f"<font size='13' color='{theme.accent_hex}'><b>{chapter_num}</b></font>",
-                ParagraphStyle("MinNum", fontName=theme.font_heading, fontSize=13, leading=15, alignment=TA_LEFT),
+                f"<font size='{badge_fs}' color='{theme.primary_hex}'><b>{ch_str}</b></font>",
+                ParagraphStyle("MinNum", fontName=theme.font_heading, fontSize=badge_fs, leading=badge_fs + 2.0, alignment=TA_CENTER),
             ),
             Paragraph(
                 f"<font color='{theme.primary_hex}'><b>{title.upper()}</b></font>{sub_html}",
                 ParagraphStyle("MinTitle", fontName=theme.font_heading, fontSize=10, leading=13),
             ),
         ]]
-        t = Table(content, colWidths=[2.15 * cm, width - 2.15 * cm])
+        t = Table(content, colWidths=[badge_w, width - badge_w])
         t.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (0, 0), theme.accent),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LINEBELOW", (0, 0), (-1, -1), 1.0, theme.primary),
-            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("LINEBELOW", (0, 0), (-1, -1), 1.1, theme.primary),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("LEFTPADDING", (0, 0), (0, 0), 4),
+            ("LEFTPADDING", (1, 0), (1, 0), 8),
         ]))
         return t
 
-    sub_html = f"<br/><font size='7' color='#E5DDD5'>{subtitle}</font>" if subtitle else ""
-    content = [[
-        Paragraph(
-            f"<b>{chapter_num}. {title.upper()}</b>{sub_html}",
-            ParagraphStyle(
-                f"ChapBanner_{theme.key}",
-                fontName="Helvetica-Bold",
-                fontSize=10.0,
-                leading=13,
-                textColor=colors.white,
-            ),
-        )
-    ]]
-    t = Table(content, colWidths=[width])
+    title_hex = "#FBBF24" if theme.key in ("executive", "modern") else "#FDE68A"
+    sub_html = f"<br/><font size='7.0' color='#E2E8F0'>{subtitle}</font>" if subtitle else ""
+    left_badge = Paragraph(
+        f"<b>{ch_str}</b>",
+        ParagraphStyle(
+            f"ChapBadge_{theme.key}",
+            fontName="Helvetica-Bold",
+            fontSize=badge_fs,
+            leading=badge_fs + 2.0,
+            textColor=theme.primary_dark if theme.key == "executive" else colors.white,
+            alignment=TA_CENTER,
+        ),
+    )
+    right_title = Paragraph(
+        f"<font color='{title_hex}'><b>{title.upper()}</b></font>{sub_html}",
+        ParagraphStyle(
+            f"ChapBanner_{theme.key}",
+            fontName="Helvetica-Bold",
+            fontSize=10.0 if len(ch_str) <= 6 else 9.4,
+            leading=12.5,
+            textColor=colors.white,
+        ),
+    )
+    gap_w = 0.15 * cm
+    t = Table([[left_badge, "", right_title]], colWidths=[badge_w, gap_w, width - badge_w - gap_w])
     t.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, -1), theme.primary),
-        ("LINEBEFORE", (0, 0), (0, -1), 4.0, theme.accent_secondary),
-        ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-        ("LEFTPADDING", (0, 0), (-1, -1), 9),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+        ("BACKGROUND", (0, 0), (0, 0), theme.accent),
+        ("BACKGROUND", (2, 0), (2, 0), theme.primary),
+        ("LINEBELOW", (2, 0), (2, 0), 1.2, theme.accent),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 5.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
+        ("LEFTPADDING", (0, 0), (0, 0), 4),
+        ("RIGHTPADDING", (0, 0), (0, 0), 4),
+        ("LEFTPADDING", (1, 0), (1, 0), 0),
+        ("RIGHTPADDING", (1, 0), (1, 0), 0),
+        ("LEFTPADDING", (2, 0), (2, 0), 10),
+        ("RIGHTPADDING", (2, 0), (2, 0), 10),
     ]))
     return t
 
 
 def build_section_accent_heading(theme: ReportTheme, text: str, width: float = 18.0 * cm) -> Table:
-    """Sub-título com barra vertical esquerda (igual a 'Sobre A Empresa' / '3.1' do PDF Contabiliza)."""
+    """Sub-título editorial com filete dourado lateral esquerdo e linha de base discreta."""
     t = Table(
         [[Paragraph(f"<b>{text}</b>", ParagraphStyle(f"SecAcc_{theme.key}", fontName=theme.font_heading, fontSize=9.5, leading=12, textColor=theme.primary))]],
         colWidths=[width],
     )
     t.setStyle(TableStyle([
-        ("LINEBEFORE", (0, 0), (0, -1), 3.0, theme.accent_secondary),
-        ("LEFTPADDING", (0, 0), (-1, -1), 7),
-        ("TOPPADDING", (0, 0), (-1, -1), 2),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ("LINEBEFORE", (0, 0), (0, -1), 4.0, theme.accent),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.5, theme.border_light),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
     ]))
     return t
 
 
 def build_currency_table_banner(theme: ReportTheme, title: str, currency: str, width: float = 18.0 * cm) -> Table:
     """Faixa de cabeçalho de quadro contabilístico (título à esquerda, MOEDA <CUR> à direita)."""
+    title_hex = "#FBBF24" if theme.key == "executive" else "#FFFFFF"
     left_p = Paragraph(
-        f"<b>{title}</b>",
+        f"<font color='{title_hex}'><b>{title}</b></font>",
         ParagraphStyle(f"TBLeft_{theme.key}", fontName="Helvetica-Bold", fontSize=8.5, leading=10.5, textColor=colors.white),
     )
     right_p = Paragraph(
-        f"<b>MOEDA {currency}</b>",
-        ParagraphStyle(f"TBRight_{theme.key}", fontName="Helvetica", fontSize=7.5, leading=10.5, textColor=colors.Color(1, 1, 1, alpha=0.85), alignment=TA_RIGHT),
+        f"<b>{currency}</b>",
+        ParagraphStyle(f"TBRight_{theme.key}", fontName="Helvetica-Bold", fontSize=7.8, leading=10.5, textColor=colors.HexColor("#FDE68A"), alignment=TA_RIGHT),
     )
     t = Table([[left_p, right_p]], colWidths=[width - 3.6 * cm, 3.6 * cm])
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), theme.primary),
+        ("LINEBEFORE", (0, 0), (0, -1), 4.0, theme.accent),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-        ("LEFTPADDING", (0, 0), (-1, -1), 7),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
+        ("TOPPADDING", (0, 0), (-1, -1), 4.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 4.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
     ]))
     return t
+
+
+def build_bdc_roman_pill_drawing(
+    roman: str,
+    theme: ReportTheme,
+    width: float = 64.0,
+    height: float = 34.0,
+):
+    """Emblema vetorial estilo Índice BDC: algarismo romano em pílula azul-marinho com contorno espesso âmbar."""
+    from reportlab.graphics.shapes import Circle, Drawing, Line, Polygon, Rect, String
+
+    d = Drawing(width, height)
+    gold = theme.accent
+    navy = theme.primary
+
+    def _pill(x: float, y: float, w: float, h: float) -> None:
+        r = w / 2.0
+        d.add(Rect(x, y, w, h, rx=r, ry=r, fillColor=gold, strokeColor=gold, strokeWidth=0))
+        d.add(Rect(x + 2.4, y + 2.4, w - 4.8, h - 4.8, rx=(w - 4.8) / 2.0, ry=(w - 4.8) / 2.0, fillColor=navy, strokeColor=navy, strokeWidth=0))
+
+    token = roman.strip().upper()
+    if token == "I":
+        _pill(4, 2, 12.5, height - 4)
+    elif token == "II":
+        _pill(4, 2, 12.0, height - 4)
+        _pill(18.5, 2, 12.0, height - 4)
+    elif token == "III":
+        _pill(4, 2, 11.2, height - 4)
+        _pill(17.2, 2, 11.2, height - 4)
+        _pill(30.4, 2, 11.2, height - 4)
+    else:
+        # IV / geral: bloco I + pílula larga com V estilizado em contorno âmbar + miolo marinho
+        _pill(4, 2, 11.5, height - 4)
+        # V espesso formado por dois polígonos sobrepostos (externo âmbar, interno marinho)
+        d.add(Polygon([18.5, height - 2, 27.5, height - 2, 33.0, 12, 38.5, height - 2, 47.5, height - 2, 37.0, 2, 29.0, 2], fillColor=gold, strokeColor=gold, strokeWidth=0))
+        d.add(Polygon([21.2, height - 4.5, 25.8, height - 4.5, 33.0, 15.5, 40.2, height - 4.5, 44.8, height - 4.5, 35.6, 4.5, 30.4, 4.5], fillColor=navy, strokeColor=navy, strokeWidth=0))
+    return d
+
+
+def build_bdc_highlight_capsule(
+    *,
+    title: str,
+    left_label: str,
+    left_value: str,
+    right_label: str,
+    right_value: str,
+    delta_badge: str,
+    positive: bool,
+    theme: ReportTheme,
+    width: float = 166.0,
+    height: float = 42.0,
+):
+    """Cartão cápsula comparativa estilo Financial Highlights do BDC Annual Report."""
+    from reportlab.graphics.shapes import Circle, Drawing, Line, Rect, String
+
+    d = Drawing(width, height)
+    # Título superior discreto em Primary
+    d.add(String(2, height - 9, title[:32], fontName="Helvetica-Bold", fontSize=6.8, fillColor=theme.primary))
+
+    bar_y = 14.5
+    bar_h = 13.0
+    left_w = (width - 26.0) * 0.50
+    right_w = (width - 26.0) * 0.50
+
+    # Pílula esquerda (Ouro / Valor Actual Projecto) + canto esquerdo arredondado
+    d.add(Rect(1, bar_y, left_w, bar_h, rx=5.5, ry=5.5, fillColor=theme.accent, strokeColor=theme.accent, strokeWidth=0))
+    d.add(Rect(left_w - 5, bar_y, 6, bar_h, fillColor=theme.accent, strokeColor=theme.accent, strokeWidth=0))
+    # Pílula direita (Azul-Marinho / Benchmark ou Ano 1) + canto direito arredondado
+    rx0 = left_w + 1.5
+    d.add(Rect(rx0, bar_y, right_w, bar_h, rx=5.5, ry=5.5, fillColor=theme.primary, strokeColor=theme.primary, strokeWidth=0))
+    d.add(Rect(rx0, bar_y, 6, bar_h, fillColor=theme.primary, strokeColor=theme.primary, strokeWidth=0))
+
+    d.add(String(1 + left_w / 2.0, bar_y + 3.8, left_label[:16], fontName="Helvetica-Bold", fontSize=6.2, fillColor=theme.primary_dark if theme.key == "executive" else colors.white, textAnchor="middle"))
+    d.add(String(rx0 + right_w / 2.0, bar_y + 3.8, right_label[:16], fontName="Helvetica-Bold", fontSize=6.2, fillColor=colors.white, textAnchor="middle"))
+
+    # Círculo indicador com seta ↑ / ↓ ao lado direito
+    cx = width - 11.0
+    cy = bar_y + bar_h / 2.0
+    badge_col = theme.accent if positive else theme.danger
+    d.add(Circle(cx, cy, 5.8, fillColor=badge_col, strokeColor=badge_col, strokeWidth=0))
+    d.add(String(cx, cy - 2.3, "^" if positive else "v", fontName="Helvetica-Bold", fontSize=7.2, fillColor=colors.white, textAnchor="middle"))
+
+    # Valores alinhados sob cada cápsula e variação % à direita
+    d.add(String(1 + left_w / 2.0, 3.0, left_value[:16], fontName="Helvetica-Bold", fontSize=6.8, fillColor=theme.primary, textAnchor="middle"))
+    d.add(String(rx0 + right_w / 2.0, 3.0, right_value[:16], fontName="Helvetica", fontSize=6.6, fillColor=theme.text_muted, textAnchor="middle"))
+    d.add(String(width - 2.0, 3.0, delta_badge[:10], fontName="Helvetica-Bold", fontSize=6.5, fillColor=theme.primary if positive else theme.danger, textAnchor="end"))
+    return d
+
+
+def build_bdc_3horizon_strip(
+    horizons: list[tuple[str, str, list[str]]],
+    theme: ReportTheme,
+    width: float = 18.0 * cm,
+) -> Table:
+    """Faixa estratégica de 3 Horizontes (estilo Strategic Overview BDC: cards Navy + barras Ouro)."""
+    cards = []
+    n = max(1, min(3, len(horizons)))
+    gap_w = 0.25 * cm
+    card_w = (width - (n - 1) * gap_w) / n
+    title_bg = theme.accent
+    body_bg = theme.primary
+
+    for h_title, h_sub, bullets in horizons[:n]:
+        b_html = "<br/>".join(f"• {b}" for b in bullets[:5])
+        inner = Table(
+            [
+                [
+                    Paragraph(
+                        f"<b>{h_title}</b><br/><font size='6.8'>{h_sub}</font>",
+                        ParagraphStyle(f"H3T_{theme.key}", fontName="Helvetica-Bold", fontSize=8.0, leading=10.5, textColor=theme.primary_dark if theme.key == "executive" else colors.white),
+                    )
+                ],
+                [
+                    Paragraph(
+                        f"<font size='6.9' color='#F8FAFC'>{b_html}</font>",
+                        ParagraphStyle(f"H3B_{theme.key}", fontName="Helvetica", fontSize=6.9, leading=9.5, textColor=colors.HexColor("#F8FAFC")),
+                    )
+                ],
+            ],
+            colWidths=[card_w],
+        )
+        inner.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (0, 0), title_bg),
+            ("BACKGROUND", (0, 1), (0, 1), body_bg),
+            ("TOPPADDING", (0, 0), (-1, -1), 5.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6.0),
+            ("LEFTPADDING", (0, 0), (-1, -1), 7.5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 7.5),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ]))
+        cards.append(inner)
+
+    row_cells: list = []
+    col_widths: list[float] = []
+    for idx, card in enumerate(cards):
+        row_cells.append(card)
+        col_widths.append(card_w)
+        if idx < len(cards) - 1:
+            row_cells.append("")
+            col_widths.append(gap_w)
+
+    outer = Table([row_cells], colWidths=col_widths)
+    outer.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return outer
+
+
+def build_bdc_strategy_pillar_rows(
+    pillars: list[tuple[str, str]],
+    quote_navy: str,
+    quote_gold: str,
+    theme: ReportTheme,
+    width: float = 18.0 * cm,
+) -> Table:
+    """Diagrama de Pilares Estratégicos encadeados (Ouro + Marinho) com citação executiva lateral (BDC p.10-11)."""
+    left_w = width * 0.68
+    right_w = width * 0.32
+    pill_w = left_w * 0.38
+    desc_w = left_w * 0.62
+
+    rows = []
+    for p_title, p_desc in pillars[:5]:
+        rows.append([
+            Paragraph(
+                f"<b>{p_title.upper()}</b>",
+                ParagraphStyle(f"PStL_{theme.key}", fontName="Helvetica-Bold", fontSize=6.8, leading=8.8, textColor=theme.primary_dark if theme.key == "executive" else colors.white, alignment=TA_LEFT),
+            ),
+            Paragraph(
+                f"<font color='#F8FAFC'>● {p_desc}</font>",
+                ParagraphStyle(f"PStR_{theme.key}", fontName="Helvetica", fontSize=6.8, leading=9.2, textColor=colors.HexColor("#F8FAFC")),
+            ),
+        ])
+
+    t_pillars = Table(rows, colWidths=[pill_w, desc_w])
+    cmds = [
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("BACKGROUND", (0, 0), (0, -1), theme.accent),
+        ("BACKGROUND", (1, 0), (1, -1), theme.primary),
+        ("LINEBELOW", (0, 0), (-1, -2), 1.8, colors.white),
+        ("LINEBEFORE", (1, 0), (1, -1), 2.0, colors.white),
+        ("TOPPADDING", (0, 0), (-1, -1), 5.0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5.0),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6.5),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6.5),
+    ]
+    t_pillars.setStyle(TableStyle(cmds))
+
+    quote_p = Paragraph(
+        f"<font color='{theme.accent_hex}'><b>“{quote_gold}</b></font><br/><font color='{theme.primary_hex}'><b>{quote_navy}”</b></font>",
+        ParagraphStyle(f"PQuote_{theme.key}", fontName="Helvetica-Bold", fontSize=11.0, leading=14.5, alignment=TA_LEFT),
+    )
+    outer = Table([[t_pillars, quote_p]], colWidths=[left_w, right_w])
+    outer.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (0, 0), 0),
+        ("RIGHTPADDING", (0, 0), (0, 0), 8),
+        ("LEFTPADDING", (1, 0), (1, 0), 8),
+        ("RIGHTPADDING", (1, 0), (1, 0), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    return outer

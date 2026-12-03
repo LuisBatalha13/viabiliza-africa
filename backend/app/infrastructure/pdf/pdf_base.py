@@ -210,12 +210,13 @@ class PdfReportBuilder:
             self.elements.append(t_year)
             self.elements.append(Spacer(1, 0.7 * cm))
         else:
-            self.elements.append(Spacer(1, 2.2 * cm))
-            self.elements.append(Paragraph("VIABILIZA+ ÁFRICA", ParagraphStyle("CovBrand", fontName="Helvetica-Bold", fontSize=9, textColor=self.theme.accent, alignment=TA_LEFT if self.theme.cover_layout != "hero_banner" else TA_CENTER)))
+            top_sp = 3.8 * cm if self.theme.key == "executive" else 2.2 * cm
+            self.elements.append(Spacer(1, top_sp))
+            self.elements.append(Paragraph("VIABILIZA+ ÁFRICA", ParagraphStyle("CovBrand", fontName="Helvetica-Bold", fontSize=9, textColor=self.theme.accent_secondary, alignment=TA_LEFT if self.theme.cover_layout != "hero_banner" else TA_CENTER)))
             self.elements.append(Paragraph(title, self.styles["CoverTitle"]))
             self.elements.append(Spacer(1, 0.2 * cm))
             self.elements.append(Paragraph(subtitle, ParagraphStyle("CovSub", fontName=self.theme.font_body, fontSize=11, textColor=self.theme.text_muted, alignment=TA_LEFT if self.theme.cover_layout != "hero_banner" else TA_CENTER)))
-            self.elements.append(Spacer(1, 0.8 * cm))
+            self.elements.append(Spacer(1, 0.65 * cm))
 
         info = [
             [self._t("Projecto:", "Project:"), p.name],
@@ -311,8 +312,9 @@ class PdfReportBuilder:
         else:
             cmds.extend([
                 ("BACKGROUND", (0, 0), (-1, 0), self.theme.primary),
-                ("INNERGRID", (0, 0), (-1, -1), 0.35, self.theme.border_light),
-                ("BOX", (0, 0), (-1, -1), 0.65, self.theme.border),
+                ("LINEBELOW", (0, 0), (-1, 0), 1.3, self.theme.accent),
+                ("LINEBELOW", (0, 1), (-1, -1), 0.35, self.theme.border_light),
+                ("LINEBELOW", (0, -1), (-1, -1), 0.9, self.theme.border),
             ])
         t.setStyle(TableStyle(cmds))
         self.elements.append(t)
@@ -353,7 +355,7 @@ class PdfReportBuilder:
     def build_pdf(self) -> bytes:
         buffer = io.BytesIO()
         p = self.data.project
-        left_m = 2.6 * cm if self.theme.cover_layout == "split_left" else 1.8 * cm
+        left_m = 1.8 * cm if (self.theme.cover_layout != "split_left" or self.theme.key == "executive") else 2.6 * cm
         doc = SimpleDocTemplate(
             buffer,
             pagesize=A4,

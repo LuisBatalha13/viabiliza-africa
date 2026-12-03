@@ -896,10 +896,19 @@ def compute_institutional_dossier(
         extra_payload = {"unido_dossier": unido_res["unido_dossier"]}
 
     else:  # "mit"
+        from app.infrastructure.financial import financial_math as fm
+
         vol_sigma = 0.22
-        val_expand = round(max(0.0, vpl * 0.28 + i0 * 0.08), 2)
-        val_defer = round(max(0.0, i0 * 0.055), 2)
-        val_abandon = round(capex * 0.35, 2)
+        mc_std = _f(mc_sum.get("std_npv") or (mc_sum.get("statistics") or {}).get("std"), 0.0)
+        mc_mean = abs(_f(mc_sum.get("mean_npv") or (mc_sum.get("statistics") or {}).get("mean"), 0.0))
+        if mc_std > 0 and mc_mean > 0:
+            vol_sigma = round(min(0.65, max(0.10, mc_std / mc_mean)), 4)
+
+        spot_ev = max(1.0, vpl + i0)
+        r_rate = max(0.01, wacc / 100.0)
+        val_expand = fm.black_scholes_real_option(spot_ev * 0.30, capex * 0.30, 2.0, r_rate, vol_sigma, "call")
+        val_defer = round(max(0.0, fm.black_scholes_real_option(spot_ev, i0, 1.0, r_rate, vol_sigma, "call") - max(0.0, spot_ev - i0)), 2)
+        val_abandon = fm.black_scholes_real_option(spot_ev * 0.55, capex * 0.55, 2.0, r_rate, vol_sigma, "put")
         expanded_npv = round(vpl + val_expand, 2)
         mc_p5_irr = float(mc_sum.get("irr_min_p5_pct") or 0.0)
         eva_avg = float(v_inv.get("eva_avg") or 0.0)

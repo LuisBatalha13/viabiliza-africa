@@ -70,11 +70,11 @@ const DEFAULT_TEMPLATE_OPTIONS: ReportTemplateOption[] = [
   },
   {
     id: "executive",
-    label_pt: "Executive Banking & Infraestruturas",
-    label_en: "Executive Banking & Infra",
-    description_pt: "Lombada azul imperial dourada e faixa panorâmica fotográfica de infraestrutura na base.",
-    description_en: "Imperial navy spine with gold trim & bottom panoramic sector infrastructure strip.",
-    colors: { primary: "#0F172A", secondary: "#1E3A8A", accent: "#B48A3E", surface: "#FCFBF7", cover_layout: "split_left" },
+    label_pt: "Executive Banking & Editorial BDC",
+    label_en: "Executive Banking & BDC Editorial",
+    description_pt: "Estética institucional BDC: azul-marinho real, ouro âmbar, índice em pílulas romanas e demonstrações IFRS limpas.",
+    description_en: "BDC institutional style: Royal Navy, warm gold, Roman pill index & crisp IFRS/PGC financial tables.",
+    colors: { primary: "#0B2265", secondary: "#1E3A8A", accent: "#F5A623", surface: "#EFE6DC", cover_layout: "split_left" },
   },
   {
     id: "corporate",

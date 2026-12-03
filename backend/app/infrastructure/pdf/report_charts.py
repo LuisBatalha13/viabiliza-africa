@@ -47,6 +47,27 @@ def _resolve_chart_colors(theme: ReportTheme | None) -> dict:
             "bg": BG_CARD,
             "palette": PALETTE,
         }
+    if theme.key == "executive":
+        return {
+            "primary": theme.primary,
+            "accent": theme.accent,
+            "accent_soft": colors.HexColor("#FEF3C7"),
+            "secondary": colors.HexColor("#2563EB"),
+            "muted": theme.text_muted,
+            "muted_light": colors.HexColor("#94A3B8"),
+            "grid": colors.HexColor("#E5DDD3"),
+            "danger": theme.danger,
+            "danger_soft": theme.soft_danger,
+            "bg": colors.white,
+            "palette": [
+                colors.HexColor("#0B2265"),
+                colors.HexColor("#F5A623"),
+                colors.HexColor("#2563EB"),
+                colors.HexColor("#475569"),
+                colors.HexColor("#D98218"),
+                colors.HexColor("#64748B"),
+            ],
+        }
     return {
         "primary": theme.primary,
         "accent": theme.accent_secondary if theme.key == "classic" else theme.accent,
@@ -60,6 +81,14 @@ def _resolve_chart_colors(theme: ReportTheme | None) -> dict:
         "bg": theme.bg_card,
         "palette": theme.chart_palette,
     }
+
+
+def _draw_editorial_chart_frame(d: Drawing, width: float, height: float, c: dict, title: str) -> None:
+    """Fundo editorial limpo com filete superior duplo BDC (sem caixas pesadas)."""
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.45))
+    d.add(Rect(0, height - 2.2, width, 2.2, fillColor=c["primary"], strokeColor=c["primary"], strokeWidth=0))
+    d.add(Rect(0, height - 2.2, min(28.0, width * 0.14), 2.2, fillColor=c["accent"], strokeColor=c["accent"], strokeWidth=0))
+    d.add(String(10, height - 16, title, fontName="Helvetica-Bold", fontSize=8.4, fillColor=c["primary"]))
 
 
 def _is_en(language: str | None) -> bool:
@@ -96,8 +125,7 @@ def build_revenue_opex_ebitda_chart(
     """Gráfico 1: Evolução de Receitas, OPEX e EBITDA (Barras Agrupadas + Margem %)."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(12, height - 16, _t(language, f"Evolução Operacional: Receitas, OPEX e EBITDA ({currency})", f"Operating Trend: Revenue, OPEX & EBITDA ({currency})"), fontName="Helvetica-Bold", fontSize=8.5, fillColor=c["primary"]))
+    _draw_editorial_chart_frame(d, width, height, c, _t(language, f"Evolução Operacional: Receitas, OPEX e EBITDA ({currency})", f"Operating Trend: Revenue, OPEX & EBITDA ({currency})"))
 
     leg_items = [
         (_t(language, "Receitas", "Revenue"), c["primary"]),
@@ -116,7 +144,7 @@ def build_revenue_opex_ebitda_chart(
         d.add(String(width / 2 - 45, height / 2, _t(language, "Sem dados operacionais", "No operating data"), fontName="Helvetica", fontSize=8, fillColor=c["muted"]))
         return d
 
-    px0, py0, pw, ph = 46, 26, width - 86, height - 52
+    px0, py0, pw, ph = 46, 26, width - 86, height - 60
     all_vals = list(revenues[:n]) + list(opex[:n]) + list(ebitda[:n]) + [0.0]
     vmin, vmax = min(all_vals), max(all_vals)
     if vmax <= vmin:
@@ -177,8 +205,7 @@ def build_capex_donut_chart(
     """Gráfico 2: Composição do CAPEX por Categoria (Gráfico de Rosca/Donut)."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(10, height - 15, _t(language, "Composição do CAPEX", "CAPEX Breakdown"), fontName="Helvetica-Bold", fontSize=8.5, fillColor=c["primary"]))
+    _draw_editorial_chart_frame(d, width, height, c, _t(language, "Composição do CAPEX", "CAPEX Breakdown"))
 
     valid = [(lbl[:18], max(0.0, float(v))) for lbl, v in slices if float(v) > 0]
     total = sum(v for _, v in valid)
@@ -186,7 +213,7 @@ def build_capex_donut_chart(
         d.add(String(width / 2, height / 2, _t(language, "Sem CAPEX registado", "No CAPEX recorded"), fontName="Helvetica", fontSize=7.5, fillColor=c["muted"], textAnchor="middle"))
         return d
 
-    cx, cy, r_out, r_in = 62, height / 2 - 6, 44, 24
+    cx, cy, r_out, r_in = 58, height / 2 - 7, 42, 27
     start_ang = 90.0
     palette = c["palette"]
     for idx, (lbl, val) in enumerate(valid[:6]):
@@ -218,8 +245,7 @@ def build_cumulative_cashflow_chart(
     """Gráfico 3: Fluxo de Caixa Acumulado & Cruzamento no Eixo Zero (Payback)."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(10, height - 15, _t(language, f"Fluxo de Caixa Acumulado ({currency})", f"Cumulative Cash Flow ({currency})"), fontName="Helvetica-Bold", fontSize=8.5, fillColor=c["primary"]))
+    _draw_editorial_chart_frame(d, width, height, c, _t(language, f"Fluxo de Caixa Acumulado ({currency})", f"Cumulative Cash Flow ({currency})"))
 
     n = min(len(years), len(cum_fcf))
     if n < 2:
@@ -282,8 +308,7 @@ def build_tornado_sensitivity_chart(
     """Gráfico 4: Gráfico Tornado da Análise de Sensibilidade (Impacto no VPL)."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(10, height - 15, _t(language, "Diagrama Tornado — Impacto no VPL", "Tornado Chart — NPV Sensitivity"), fontName="Helvetica-Bold", fontSize=8.5, fillColor=c["primary"]))
+    _draw_editorial_chart_frame(d, width, height, c, _t(language, "Diagrama Tornado — Impacto no VPL", "Tornado Chart — NPV Sensitivity"))
 
     items = tornado_items[:5]
     if not items:
@@ -340,8 +365,7 @@ def build_monte_carlo_histogram_chart(
     """Gráfico 5: Histograma da Simulação de Monte Carlo (Distribuição do VPL)."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(10, height - 15, _t(language, f"Monte Carlo VPL — P(VPL>0): {prob_positive:.1f}%", f"Monte Carlo NPV — P(NPV>0): {prob_positive:.1f}%"), fontName="Helvetica-Bold", fontSize=8.5, fillColor=c["primary"]))
+    _draw_editorial_chart_frame(d, width, height, c, _t(language, f"Monte Carlo VPL — P(VPL>0): {prob_positive:.1f}%", f"Monte Carlo NPV — P(NPV>0): {prob_positive:.1f}%"))
 
     vals = [float(v) for v in (distribution or [])]
     if len(vals) < 5:
@@ -438,8 +462,10 @@ def build_value_chain_infographic(
     """Infográfico IFC horizontal da cadeia de criação de valor do projecto."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
-    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(8, height - 12, _t(language, "INFOGRÁFICO IFC · CADEIA DE CRIAÇÃO DE VALOR DO PROJECTO", "IFC INFOGRAPHIC · PROJECT VALUE CREATION CHAIN"), fontName="Helvetica-Bold", fontSize=6.8, fillColor=c["primary"]))
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.6))
+    d.add(Rect(0, height - 2.0, width, 2.0, fillColor=c["primary"], strokeColor=c["primary"], strokeWidth=0))
+    d.add(Rect(0, height - 2.0, 26.0, 2.0, fillColor=c["accent"], strokeColor=c["accent"], strokeWidth=0))
+    d.add(String(8, height - 12.5, _t(language, "INFOGRÁFICO IFC · CADEIA DE CRIAÇÃO DE VALOR DO PROJECTO", "IFC INFOGRAPHIC · PROJECT VALUE CREATION CHAIN"), fontName="Helvetica-Bold", fontSize=6.6, fillColor=c["primary"]))
 
     cards = [
         (_t(language, "1. INVESTIMENTO I0", "1. CAPEX + NWC I0"), i0_label, _t(language, "CAPEX + NFM0", "CAPEX + NWC0"), c["primary"]),
@@ -451,16 +477,16 @@ def build_value_chain_infographic(
     gap = 7.0
     pad_x = 7.0
     card_w = (width - 2 * pad_x - 4 * gap) / 5.0
-    card_h = height - 22.0
-    y0 = 5.0
+    card_h = max(36.0, height - 20.0)
+    y0 = 4.0
 
     for idx, (title, val, sub, col) in enumerate(cards):
         cx = pad_x + idx * (card_w + gap)
-        d.add(Rect(cx, y0, card_w, card_h, fillColor=colors.white, strokeColor=c["grid"], strokeWidth=0.6, rx=3, ry=3))
-        d.add(Rect(cx, y0 + card_h - 3.5, card_w, 3.5, fillColor=col, strokeColor=col, strokeWidth=0))
-        d.add(String(cx + card_w / 2, y0 + card_h - 11.5, title[:18], fontName="Helvetica-Bold", fontSize=5.2, fillColor=c["muted"], textAnchor="middle"))
-        d.add(String(cx + card_w / 2, y0 + card_h - 23.5, str(val)[:14], fontName="Helvetica-Bold", fontSize=7.0, fillColor=c["primary"], textAnchor="middle"))
-        d.add(String(cx + card_w / 2, y0 + 5.0, str(sub)[:20], fontName="Helvetica", fontSize=5.0, fillColor=c["muted"], textAnchor="middle"))
+        d.add(Rect(cx, y0, card_w, card_h, fillColor=colors.white, strokeColor=c["grid"], strokeWidth=0.5))
+        d.add(Rect(cx, y0 + card_h - 3.0, card_w, 3.0, fillColor=col, strokeColor=col, strokeWidth=0))
+        d.add(String(cx + card_w / 2, y0 + card_h - 11.0, title[:18], fontName="Helvetica-Bold", fontSize=5.0, fillColor=c["muted"], textAnchor="middle"))
+        d.add(String(cx + card_w / 2, y0 + card_h * 0.42, str(val)[:14], fontName="Helvetica-Bold", fontSize=6.8, fillColor=c["primary"], textAnchor="middle"))
+        d.add(String(cx + card_w / 2, y0 + 5.0, str(sub)[:20], fontName="Helvetica", fontSize=4.9, fillColor=c["muted"], textAnchor="middle"))
         if idx < len(cards) - 1:
             ax = cx + card_w + 1.5
             ay = y0 + card_h / 2.0

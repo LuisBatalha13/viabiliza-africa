@@ -50,6 +50,7 @@ class RunMonteCarloUseCase:
         variable_std_devs: dict[str, float] | None = None,
         analysis_id: UUID | None = None,
         seed: int | None = None,
+        distribution: str = "normal",
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_execute_analysis(ctx.actor, ctx.project):
@@ -78,12 +79,13 @@ class RunMonteCarloUseCase:
                 raise ValidationError("Análise de referência inválida")
 
         result = self._engine.simulate(
-            assumptions, horizon, investment, iterations, variable_std_devs, seed=seed
+            assumptions, horizon, investment, iterations, variable_std_devs, seed=seed, distribution=distribution
         )
 
         parameters = {
             "iterations": iterations,
             "seed": result.seed,
+            "distribution": distribution,
             "distributions": result.distribution_specs,
             "variable_std_devs": variable_std_devs or {},
             "horizon_years": horizon,

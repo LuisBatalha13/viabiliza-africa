@@ -127,6 +127,7 @@ def run_monte_carlo(project_id: UUID):
         variable_std_devs=data.get("variable_std_devs"),
         analysis_id=data.get("analysis_id"),
         seed=data.get("seed"),
+        distribution=data.get("distribution", "normal"),
     )
     return jsonify(to_dict(result)), 201
 

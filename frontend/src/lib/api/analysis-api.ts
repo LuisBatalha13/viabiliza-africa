@@ -40,7 +40,12 @@ export const analysisApi = {
 
   runMonteCarlo(
     projectId: string,
-    payload: { iterations?: number; analysis_id?: string; variable_std_devs?: Record<string, number> },
+    payload: {
+      iterations?: number;
+      analysis_id?: string;
+      distribution?: "normal" | "triangular" | "correlated_normal";
+      variable_std_devs?: Record<string, number>;
+    },
   ) {
     return apiRequest<MonteCarloResult>(`/projects/${projectId}/analysis/monte-carlo`, "POST", payload);
   },

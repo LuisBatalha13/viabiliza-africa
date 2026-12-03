@@ -208,3 +208,150 @@ def draw_hex_company_emblem(
     c.setLineWidth(max(1.2, radius * 0.14))
     c.drawPath(_hex_path(radius * 0.44), stroke=1, fill=0)
     c.restoreState()
+
+
+@lru_cache(maxsize=24)
+def _load_faded_cover_image_bytes(
+    photo_path_str: str,
+    top_bg_hex: str = "#EFE6DC",
+    tint_hex: str = "#0B2265",
+    tint_strength: float = 0.24,
+) -> bytes:
+    """Funde fotografia sectorial num degradê atmosférico vertical estilo editorial BDC sobre fundo creme."""
+    from PIL import Image, ImageEnhance, ImageOps
+
+    im = Image.open(photo_path_str).convert("RGB")
+    w, h = im.size
+    if tint_strength > 0.01:
+        th = tint_hex.lstrip("#")
+        tr, tg, tb = int(th[0:2], 16), int(th[2:4], 16), int(th[4:6], 16)
+        gray = ImageOps.grayscale(im)
+        duotone = ImageOps.colorize(
+            gray,
+            black=(max(0, int(tr * 0.20)), max(0, int(tg * 0.20)), max(0, int(tb * 0.20))),
+            white=(244, 232, 218),
+        ).convert("RGB")
+        im = Image.blend(im, duotone, max(0.0, min(1.0, tint_strength)))
+        im = ImageEnhance.Contrast(im).enhance(1.16)
+
+    bh = top_bg_hex.lstrip("#")
+    br, bg, bb = int(bh[0:2], 16), int(bh[2:4], 16), int(bh[4:6], 16)
+    bg_layer = Image.new("RGB", (w, h), (br, bg, bb))
+
+    # Máscara vertical suave: topo 0..16% transparente (fundo creme puro),
+    # 16..58% transição suave para fotografia, 58..100% fotografia plena com leve brilho dourado.
+    alpha_band = Image.new("L", (1, h))
+    band_px = []
+    for y in range(h):
+        frac = y / max(1, h - 1)
+        if frac < 0.14:
+            a = 0
+        elif frac < 0.56:
+            t = (frac - 0.14) / 0.42
+            # curva cúbica ease-in-out para dissolução fotográfica contínua
+            t_smooth = t * t * (3.0 - 2.0 * t)
+            a = int(round(255 * t_smooth))
+        else:
+            a = 255
+        band_px.append(a)
+    alpha_band.putdata(band_px)
+    mask = alpha_band.resize((w, h))
+
+    composited = Image.composite(im, bg_layer, mask)
+    out = io.BytesIO()
+    composited.save(out, format="JPEG", quality=88)
+    return out.getvalue()
+
+
+def draw_faded_cover_photo(
+    c,
+    *,
+    photo_path: Path | None,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    top_bg_hex: str = "#EFE6DC",
+    tint_hex: str = "#0B2265",
+    tint_strength: float = 0.24,
+) -> None:
+    """Desenha fotografia sectorial de capa com fusão atmosférica superior limpa (estilo BDC Annual Report)."""
+    if photo_path is None or not photo_path.exists():
+        return
+    c.saveState()
+    try:
+        raw_bytes = _load_faded_cover_image_bytes(
+            str(photo_path),
+            top_bg_hex=top_bg_hex,
+            tint_hex=tint_hex,
+            tint_strength=tint_strength,
+        )
+        img_reader = ImageReader(io.BytesIO(raw_bytes))
+        iw, ih = img_reader.getSize()
+        if iw > 0 and ih > 0:
+            p = c.beginPath()
+            p.rect(x, y, width, height)
+            c.clipPath(p, stroke=0, fill=0)
+            scale = max(width / float(iw), height / float(ih))
+            dw = iw * scale
+            dh = ih * scale
+            dx = x + (width - dw) / 2.0
+            dy = y + (height - dh) / 2.0
+            c.drawImage(img_reader, dx, dy, width=dw, height=dh)
+    except Exception:
+        pass
+    c.restoreState()
+
+
+def draw_segmented_hex_emblem(
+    c,
+    *,
+    cx: float,
+    cy: float,
+    radius: float,
+    navy_color: colors.Color,
+    gold_color: colors.Color,
+    bg_color: colors.Color | None = None,
+) -> None:
+    """Desenha emblema hexagonal segmentado em azul-marinho e âmbar-ouro (inspiração BDC Annual Report)."""
+    import math
+
+    c.saveState()
+    r_outer = radius
+    r_inner = radius * 0.50
+    bg_c = bg_color or colors.HexColor("#EFE6DC")
+
+    # 6 trapézios facetados alternando Ouro e Azul-Marinho
+    for i in range(6):
+        a0 = math.radians(60 * i - 30)
+        a1 = math.radians(60 * (i + 1) - 30)
+        # Pequeno recuo angular para criar costura nítida entre facetas
+        pad = math.radians(3.5)
+        b0 = a0 + pad
+        b1 = a1 - pad
+        col = gold_color if i in (1, 2, 4, 5) else navy_color
+        # Alternância BDC: topo/base ouro, laterais navy (i=0 direita, i=3 esquerda)
+        col = navy_color if i in (0, 3) else gold_color
+        pth = c.beginPath()
+        pth.moveTo(cx + r_outer * math.cos(b0), cy + r_outer * math.sin(b0))
+        pth.lineTo(cx + r_outer * math.cos(b1), cy + r_outer * math.sin(b1))
+        pth.lineTo(cx + r_inner * math.cos(b1), cy + r_inner * math.sin(b1))
+        pth.lineTo(cx + r_inner * math.cos(b0), cy + r_inner * math.sin(b0))
+        pth.close()
+        c.setFillColor(col)
+        c.drawPath(pth, stroke=0, fill=1)
+
+    # Núcleo interior limpo
+    core = c.beginPath()
+    for i in range(6):
+        ang = math.radians(60 * i - 30)
+        px = cx + (r_inner * 0.88) * math.cos(ang)
+        py = cy + (r_inner * 0.88) * math.sin(ang)
+        if i == 0:
+            core.moveTo(px, py)
+        else:
+            core.lineTo(px, py)
+    core.close()
+    c.setFillColor(bg_c)
+    c.drawPath(core, stroke=0, fill=1)
+    c.restoreState()
