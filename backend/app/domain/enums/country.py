@@ -32,6 +32,7 @@ class Country(str, Enum):
     LESOTHO = "LS"
     SEYCHELLES = "SC"
     COMOROS = "KM"
+    CABO_VERDE = "CV"
 
     @classmethod
     def values(cls) -> list[str]:
@@ -72,5 +73,6 @@ class Country(str, Enum):
             Country.LESOTHO: "Lesoto",
             Country.SEYCHELLES: "Seicheles",
             Country.COMOROS: "Comores",
+            Country.CABO_VERDE: "Cabo Verde",
         }
         return labels.get(self, self.value)

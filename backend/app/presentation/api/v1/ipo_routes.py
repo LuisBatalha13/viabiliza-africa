@@ -1,0 +1,94 @@
+"""Rotas REST do módulo autónomo ViabilizA+ IPO & Corporate Valuation."""
+
+from __future__ import annotations
+
+import io
+from uuid import UUID
+
+from flask import Blueprint, g, jsonify, request, send_file
+from marshmallow import ValidationError as MarshmallowValidationError
+
+from app.di.container import Container
+from app.domain.enums.user_role import UserRole
+from app.presentation.decorators.rbac import require_auth, require_roles
+from app.presentation.schemas.ipo_schemas import CreateIpoMandateSchema, UpdateIpoMandateSchema
+
+ipo_bp = Blueprint("ipo", __name__, url_prefix="/api/v1/ipo")
+
+
+def _val_error(exc: MarshmallowValidationError):
+    return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
+
+
+@ipo_bp.get("/catalog")
+@require_auth
+def get_ipo_catalog():
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    exchange = request.args.get("exchange")
+    result = container.get_ipo_catalog_use_case.execute(user=g.current_user, exchange_code=exchange)
+    return jsonify(result), 200
+
+
+@ipo_bp.get("/mandates")
+@require_auth
+def list_ipo_mandates():
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.list_ipo_mandates_use_case.execute(user=g.current_user)
+    return jsonify(result), 200
+
+
+@ipo_bp.post("/mandates")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def create_ipo_mandate():
+    try:
+        data = CreateIpoMandateSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _val_error(exc)
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.create_ipo_mandate_use_case.execute(user=g.current_user, payload=data)
+    return jsonify(result), 201
+
+
+@ipo_bp.get("/mandates/<uuid:mandate_id>")
+@require_auth
+def get_ipo_mandate(mandate_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.get_ipo_mandate_use_case.execute(user=g.current_user, mandate_id=mandate_id)
+    return jsonify(result), 200
+
+
+@ipo_bp.patch("/mandates/<uuid:mandate_id>")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def update_ipo_mandate(mandate_id: UUID):
+    try:
+        data = UpdateIpoMandateSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _val_error(exc)
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.update_ipo_mandate_use_case.execute(user=g.current_user, mandate_id=mandate_id, payload=data)
+    return jsonify(result), 200
+
+
+@ipo_bp.post("/mandates/<uuid:mandate_id>/calculate")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def calculate_ipo_mandate(mandate_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    result = container.calculate_ipo_valuation_use_case.execute(user=g.current_user, mandate_id=mandate_id)
+    return jsonify(result), 200
+
+
+@ipo_bp.get("/mandates/<uuid:mandate_id>/export")
+@require_auth
+def export_ipo_deliverable(mandate_id: UUID):
+    container: Container = ipo_bp.container  # type: ignore[attr-defined]
+    doc_type = request.args.get("doc_type", "valuation_10ch")
+    fmt = request.args.get("format", "pdf")
+    language = request.args.get("language", "pt")
+    raw, mimetype, filename = container.export_ipo_deliverable_use_case.execute(
+        user=g.current_user,
+        mandate_id=mandate_id,
+        doc_type=doc_type,
+        fmt=fmt,
+        language=language,
+    )
+    return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)

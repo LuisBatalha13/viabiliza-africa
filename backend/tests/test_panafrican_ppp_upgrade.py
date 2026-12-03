@@ -39,8 +39,8 @@ from tests.test_phase2_excel_pdf_ssot import _build_bundle
 
 class TestPanAfricanPppAndAcademicSuite(unittest.TestCase):
     def test_20_african_currencies_fx_and_country_aware_project_schema(self):
-        self.assertEqual(len(Currency.values()), 28)
-        for ccy in ("ZAR", "NGN", "KES", "GHS", "EGP", "MAD", "AOA", "MZN", "MUR", "ZWG"):
+        self.assertEqual(len(Currency.values()), 29)
+        for ccy in ("ZAR", "NGN", "KES", "GHS", "EGP", "MAD", "AOA", "MZN", "MUR", "ZWG", "CVE"):
             self.assertGreater(fx_rate("USD", ccy), 0.0)
             self.assertGreater(convert_amount(1000, ccy, "USD"), 0.0)
 

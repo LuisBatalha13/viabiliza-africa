@@ -100,6 +100,36 @@ _COUNTRY_CAPM_DEFAULTS: dict[str, dict[str, Any]] = {
         "inflation_ref_pct": 6.2,
         "reg_ref": ("Banco de Moçambique (BM) & BVM / APIEX", "PGC-NIRF (Decree 70/2009) · Código IRPC · PPP Law 15/2011", "SADC logistics corridors (Maputo/Beira/Nacala), LNG anchor chains & CBF tax incentives."),
     },
+    "CV": {
+        "country_name_pt": "Cabo Verde",
+        "country_name_en": "Cabo Verde",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 4.90,
+        "beta_unlevered": 0.92,
+        "inflation_ref_pct": 2.8,
+        "reg_ref": ("Banco de Cabo Verde (BCV) & BVC / AGMVM", "SNCRF · Regime Fiscal BVC & Obrigações Azuis/ESG", "EUR-pegged CVE stability, Blue Economy bonds, tourism & digital islands Hub."),
+    },
+    "MA": {
+        "country_name_pt": "Marrocos",
+        "country_name_en": "Morocco",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 2.95,
+        "beta_unlevered": 0.95,
+        "inflation_ref_pct": 3.0,
+        "reg_ref": ("Bank Al-Maghrib & AMMC / Casablanca Stock Exchange", "CGNC / IFRS · Casablanca Finance City (CFC)", "Industrial nearshoring, automotive/aerospace corridors & Casablanca Stock Exchange liquidity."),
+    },
+    "EG": {
+        "country_name_pt": "Egipto",
+        "country_name_en": "Egypt",
+        "rf_pct": 4.25,
+        "erp_pct": 5.00,
+        "crp_pct": 7.80,
+        "beta_unlevered": 1.04,
+        "inflation_ref_pct": 18.0,
+        "reg_ref": ("Central Bank of Egypt (CBE) & FRA / EGX", "EAS / IFRS · Suez Canal Economic Zone (SCZone)", "Large domestic consumer market, fintech/industrial scale & EGX capital market depth."),
+    },
 }
 
 

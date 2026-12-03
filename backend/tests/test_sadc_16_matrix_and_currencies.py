@@ -37,8 +37,8 @@ ALL_16_SADC = (
 
 class TestSadc16MatrixAndCurrencies(unittest.TestCase):
     def test_all_16_sadc_countries_and_28_currencies_supported(self):
-        self.assertEqual(len(Country.values()), 28)
-        self.assertEqual(len(Currency.values()), 28)
+        self.assertEqual(len(Country.values()), 29)
+        self.assertEqual(len(Currency.values()), 29)
 
         for cc in ALL_16_SADC:
             self.assertTrue(Country.is_valid(cc), f"País SADC em falta: {cc}")

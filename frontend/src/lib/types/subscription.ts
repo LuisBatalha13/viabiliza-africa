@@ -63,6 +63,7 @@ export interface SubscriptionPlanFeatures {
   onboarding?: boolean;
   consulting?: boolean;
   custom_pricing?: boolean;
+  ipo_valuation_module?: boolean;
   vat_exempt?: boolean;
 }
 

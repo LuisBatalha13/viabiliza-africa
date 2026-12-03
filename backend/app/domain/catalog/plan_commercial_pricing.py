@@ -14,12 +14,13 @@ PUBLIC_PLAN_CODES = (
     "starter",
     "business",
     "enterprise",
+    "ipo_advisory",
     "academia_institutional",
     "government",
 )
 
 # Apenas planos self-service; Enterprise/Academia/Governo são contact_only.
-ONLINE_CHECKOUT_PLAN_CODES = frozenset({"starter", "business"})
+ONLINE_CHECKOUT_PLAN_CODES = frozenset({"starter", "business", "ipo_advisory"})
 
 BILLING_PERIOD_DAYS: dict[BillingPeriod, int] = {
     "quarterly": 90,
@@ -43,6 +44,11 @@ PLAN_AOA_PRICING: dict[str, dict[str, dict[str, int]]] = {
         "quarterly": {"fixed": 350_000, "reference": 400_000},
         "semiannual": {"fixed": 650_000, "reference": 700_000},
         "yearly": {"fixed": 1_250_000, "reference": 1_400_000},
+    },
+    "ipo_advisory": {
+        "quarterly": {"fixed": 650_000, "reference": 812_500},
+        "semiannual": {"fixed": 1_200_000, "reference": 1_500_000},
+        "yearly": {"fixed": 2_100_000, "reference": 2_625_000},
     },
     "academia_institutional": {
         "quarterly": {"fixed": 350_000, "reference": 437_500},
@@ -126,6 +132,20 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
         ),
         "upgrade_pt": "Contacte comercial para proposta formal e SLA contratual.",
         "upgrade_en": "Contact sales for a formal proposal and contractual SLA.",
+    },
+    "ipo_advisory": {
+        "headline_pt": "Preparação completa para IPO em bolsas africanas",
+        "headline_en": "End-to-end IPO readiness for African exchanges",
+        "reason_pt": (
+            "Modelo 9 abas Excel, Prospecto IPO 14 capítulos, Valuation 4 métodos (DCF, Múltiplos, NAV, SOTP), "
+            "Due Diligence 5 frentes e Checklist BODIVA/JSE/NGX/BVM/BVC/CSE/EGX."
+        ),
+        "reason_en": (
+            "9-tab Excel model, 14-chapter IPO Prospectus, 4-method Valuation (DCF, Multiples, NAV, SOTP), "
+            "5-stream Due Diligence and Pan-African exchange readiness checklists."
+        ),
+        "upgrade_pt": "Inclui todos os entregáveis Big Four para apresentação a bancos de investimento e reguladores.",
+        "upgrade_en": "Includes full Big Four ECM deliverables for investment banks and capital markets regulators.",
     },
 }
 

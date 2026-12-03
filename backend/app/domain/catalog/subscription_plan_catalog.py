@@ -125,6 +125,19 @@ SUBSCRIPTION_PLAN_CATALOG: list[dict] = [
         "display_order": 5,
         "features": _features("government", support_sla="24/7"),
     },
+    {
+        "code": "ipo_advisory",
+        "name": "IPO & Corporate Valuation (Add-On)",
+        "description": "Módulo separado para abertura de capital em bolsas africanas (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
+        "price_monthly": aoa_to_usd_display(PLAN_AOA_PRICING["ipo_advisory"]["quarterly"]["fixed"]),
+        "price_yearly": aoa_to_usd_display(PLAN_AOA_PRICING["ipo_advisory"]["yearly"]["fixed"]),
+        "currency": "AOA",
+        "max_projects": None,
+        "max_users": 10,
+        "max_monte_carlo_iterations": 50000,
+        "display_order": 6,
+        "features": _features("ipo_advisory", support_sla="Dedicado (4h)"),
+    },
 ]
 
 DEPRECATED_PLAN_CODES = frozenset({"academic", "social_impact", "professional"})

@@ -398,6 +398,18 @@ from app.infrastructure.supabase.registration_invite_repository import (
     SupabaseRegistrationInviteRepository,
 )
 from app.infrastructure.supabase.user_repository import SupabaseUserRepository
+from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
+from app.infrastructure.supabase.ipo_mandate_repository import SupabaseIpoMandateRepository
+from app.application.services.ipo_entitlement import IpoEntitlementService
+from app.application.use_cases.ipo.ipo_use_cases import (
+    CalculateIpoValuationUseCase,
+    CreateIpoMandateUseCase,
+    ExportIpoDeliverableUseCase,
+    GetIpoCatalogUseCase,
+    GetIpoMandateUseCase,
+    ListIpoMandatesUseCase,
+    UpdateIpoMandateUseCase,
+)
 
 
 @dataclass
@@ -653,6 +665,17 @@ class Container:
     manage_import_alert_rule_use_case: ManageImportAlertRuleUseCase
     get_project_import_context_use_case: GetProjectImportContextUseCase
 
+    # Módulo Autónomo IPO & Corporate Valuation
+    ipo_mandate_repository: IIpoMandateRepository
+    ipo_entitlement_service: IpoEntitlementService
+    get_ipo_catalog_use_case: GetIpoCatalogUseCase
+    list_ipo_mandates_use_case: ListIpoMandatesUseCase
+    create_ipo_mandate_use_case: CreateIpoMandateUseCase
+    get_ipo_mandate_use_case: GetIpoMandateUseCase
+    update_ipo_mandate_use_case: UpdateIpoMandateUseCase
+    calculate_ipo_valuation_use_case: CalculateIpoValuationUseCase
+    export_ipo_deliverable_use_case: ExportIpoDeliverableUseCase
+
 
 def _create_trello_provider(config: Config):
     """Inicializa Trello apenas se credenciais e dependência requests existirem."""
@@ -840,6 +863,8 @@ def build_container(config: Config | None = None) -> Container:
     )
     email_service = SmtpEmailService(config, integration_config_service)
     subscription_service = SubscriptionService(subscription_repository)
+    ipo_mandate_repository = SupabaseIpoMandateRepository(supabase)
+    ipo_entitlement_service = IpoEntitlementService(subscription_repository, subscription_service)
     erp_billing_entitlement_service = ErpBillingEntitlementService(
         subscription_repository,
         subscription_service,
@@ -1834,4 +1859,13 @@ def build_container(config: Config | None = None) -> Container:
             import_repository,
         ),
         get_project_import_context_use_case=get_project_import_context_use_case,
+        ipo_mandate_repository=ipo_mandate_repository,
+        ipo_entitlement_service=ipo_entitlement_service,
+        get_ipo_catalog_use_case=GetIpoCatalogUseCase(ipo_entitlement_service),
+        list_ipo_mandates_use_case=ListIpoMandatesUseCase(ipo_mandate_repository, ipo_entitlement_service),
+        create_ipo_mandate_use_case=CreateIpoMandateUseCase(ipo_mandate_repository, ipo_entitlement_service),
+        get_ipo_mandate_use_case=GetIpoMandateUseCase(ipo_mandate_repository, ipo_entitlement_service),
+        update_ipo_mandate_use_case=UpdateIpoMandateUseCase(ipo_mandate_repository, ipo_entitlement_service),
+        calculate_ipo_valuation_use_case=CalculateIpoValuationUseCase(ipo_mandate_repository, ipo_entitlement_service),
+        export_ipo_deliverable_use_case=ExportIpoDeliverableUseCase(ipo_mandate_repository, ipo_entitlement_service),
     )

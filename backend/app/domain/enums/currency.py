@@ -32,6 +32,7 @@ class Currency(str, Enum):
     LSL = "LSL"
     SCR = "SCR"
     KMF = "KMF"
+    CVE = "CVE"
 
     @classmethod
     def values(cls) -> list[str]:

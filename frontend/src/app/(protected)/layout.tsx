@@ -15,6 +15,7 @@ import {
   Plus,
   ScrollText,
   Settings,
+  TrendingUp,
   Users,
 } from "lucide-react";
 
@@ -72,6 +73,9 @@ export default function ProtectedLayout({
     }
 
     items.push({ href: "/importacoes", label: t("nav.imports"), icon: Globe2 });
+    if (isOfficeUser || user?.role === "user") {
+      items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendingUp });
+    }
     if (isOfficeUser) {
       items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark });
     }

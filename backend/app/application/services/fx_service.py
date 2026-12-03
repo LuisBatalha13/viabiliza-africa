@@ -39,6 +39,7 @@ UNITS_PER_USD: dict[str, float] = {
     "LSL": 18.2,
     "SCR": 13.7,
     "KMF": 452.5,
+    "CVE": 101.4,
 }
 
 # Compatibilidade com leituras diretas de FX_RATES existentes

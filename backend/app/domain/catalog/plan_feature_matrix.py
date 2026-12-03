@@ -56,6 +56,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "erp_auto_fiscal_invoice": False,
             "academic_cohort_sharing": False,
             "public_ppp_cba": False,
+            "ipo_valuation_module": False,
         }
     if code == "starter":
         return {
@@ -118,6 +119,30 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "erp_auto_fiscal_invoice": True,
             "academic_cohort_sharing": True,
             "public_ppp_cba": True,
+            "ipo_valuation_module": True,
+        }
+    if code == "ipo_advisory":
+        return {
+            **reports_flags(full=True),
+            **analysis_flags(),
+            **esg_flags(basic=True, advanced=True),
+            "scraping": True,
+            "max_scraping_items_monthly": None,
+            "bank_api": True,
+            "digital_twin": True,
+            "sroi": True,
+            "priority_support": True,
+            "onboarding": True,
+            "consulting": True,
+            "contact_only": False,
+            "plan_tier": "special",
+            "emoji": "📈",
+            "popular": False,
+            "erp_billing_integration": True,
+            "erp_auto_fiscal_invoice": True,
+            "academic_cohort_sharing": False,
+            "public_ppp_cba": True,
+            "ipo_valuation_module": True,
         }
     if code == "academia_institutional":
         return {

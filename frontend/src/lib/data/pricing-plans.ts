@@ -191,6 +191,36 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
       priority_support: true,
     },
   ),
+  plan(
+    "ipo_advisory",
+    "IPO & Corporate Valuation (Add-On)",
+    "Módulo autónomo para abertura de capital em bolsas africanas (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
+    6,
+    "special",
+    { q: 650_000, s: 1_200_000, y: 2_100_000, rq: 812_500, rs: 1_500_000, ry: 2_625_000 },
+    {
+      emoji: "📈",
+      scraping: true,
+      max_projects: null,
+      max_users: 10,
+      max_monte_carlo_iterations: 50000,
+      contact_only: false,
+      support_sla: "Dedicado (4h)",
+      reports_international: true,
+      reports_bfa: true,
+      reports_bda: true,
+      reports_aipex: true,
+      bank_api: true,
+      monte_carlo: true,
+      sensitivity: true,
+      esg_basic: true,
+      esg_advanced: true,
+      digital_twin: true,
+      sroi: true,
+      priority_support: true,
+      ipo_valuation_module: true,
+    },
+  ),
 ];
 
 const PLAN_FEATURE_FLAG_KEYS = [
@@ -208,6 +238,7 @@ const PLAN_FEATURE_FLAG_KEYS = [
   "sroi",
   "priority_support",
   "contact_only",
+  "ipo_valuation_module",
 ] as const;
 
 export const PLAN_FEATURE_LINES: Record<string, string[]> = {
@@ -250,6 +281,13 @@ export const PLAN_FEATURE_LINES: Record<string, string[]> = {
     "Integração com sistemas governamentais",
     "Suporte 24/7",
     "Conformidade com lei angolana",
+  ],
+  ipo_advisory: [
+    "Checklists BODIVA, JSE, NGX, EGX, CSE, BVM, BVC",
+    "Histórico 3–5 anos + Valuation 4 métodos (DCF, Múltiplos, NAV, SOTP)",
+    "Prospecto IPO (14 Capítulos) & Relatório Valuation (10 Capítulos)",
+    "Modelo Excel 9 Abas com fórmulas + Roadshow Deck PPTX",
+    "Due Diligence 5 Frentes, ESG, Governação & Data Room",
   ],
 };
 
