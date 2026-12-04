@@ -56,4 +56,9 @@ def cron_sync_all():
     except Exception as exc:
         results["aeo_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
 
+    try:
+        results["payments_reconcile"] = container.reconcile_pending_appypay_payments_use_case.execute(limit=40)
+    except Exception as exc:
+        results["payments_reconcile"] = {"error": f"{type(exc).__name__}: {exc}"}
+
     return jsonify({"status": "ok", **results}), 200

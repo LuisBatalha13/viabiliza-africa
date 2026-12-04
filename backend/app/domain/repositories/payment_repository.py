@@ -30,6 +30,14 @@ class ISubscriptionPaymentRepository(ABC):
         ...
 
     @abstractmethod
+    def find_by_charge_id(self, appypay_charge_id: str) -> dict | None:
+        ...
+
+    @abstractmethod
+    def find_pending_reconciliation(self, *, limit: int = 40) -> list[dict]:
+        ...
+
+    @abstractmethod
     def find_all(
         self,
         *,

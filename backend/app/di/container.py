@@ -95,6 +95,8 @@ from app.application.use_cases.subscriptions.appy_pay_payments import (
     InitiateAppyPayPaymentUseCase,
     MockAppyPayReferenceUseCase,
     PollAppyPayPaymentUseCase,
+    ProcessAppyPayWebhookUseCase,
+    ReconcilePendingAppyPayPaymentsUseCase,
 )
 from app.application.services.financier_portfolio_loader import FinancierPortfolioLoader
 from app.application.use_cases.financier.financier_use_cases import (
@@ -691,6 +693,8 @@ class Container:
     initiate_appypay_payment_use_case: InitiateAppyPayPaymentUseCase
     poll_appypay_payment_use_case: PollAppyPayPaymentUseCase
     mock_appypay_reference_use_case: MockAppyPayReferenceUseCase
+    process_appypay_webhook_use_case: ProcessAppyPayWebhookUseCase
+    reconcile_pending_appypay_payments_use_case: ReconcilePendingAppyPayPaymentsUseCase
     appy_pay_client: AppyPayClient
     list_erp_billing_providers_use_case: ListErpBillingProvidersUseCase
     get_account_erp_billing_use_case: GetAccountErpBillingUseCase
@@ -1771,6 +1775,27 @@ def build_container(config: Config | None = None) -> Container:
             commercial_pricing_service,
             sandbox=config.APPYPAY_SANDBOX,
             issue_fiscal_document_use_case=issue_subscription_fiscal_document_use_case,
+        ),
+        process_appypay_webhook_use_case=ProcessAppyPayWebhookUseCase(
+            subscription_repository,
+            payment_repository,
+            appy_pay_client,
+            commercial_pricing_service,
+            sandbox=config.APPYPAY_SANDBOX,
+            webhook_secret=config.APPYPAY_WEBHOOK_SECRET,
+            issue_fiscal_document_use_case=issue_subscription_fiscal_document_use_case,
+        ),
+        reconcile_pending_appypay_payments_use_case=ReconcilePendingAppyPayPaymentsUseCase(
+            payment_repository,
+            PollAppyPayPaymentUseCase(
+                subscription_repository,
+                payment_repository,
+                appy_pay_client,
+                commercial_pricing_service,
+                sandbox=config.APPYPAY_SANDBOX,
+                issue_fiscal_document_use_case=issue_subscription_fiscal_document_use_case,
+            ),
+            appy_pay_client,
         ),
         appy_pay_client=appy_pay_client,
         list_erp_billing_providers_use_case=ListErpBillingProvidersUseCase(),

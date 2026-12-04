@@ -125,3 +125,20 @@ def subscribe_to_plan():
         payment_method=data.get("payment_method"),
     )
     return jsonify(result), 200
+
+
+@subscriptions_bp.post("/webhooks/appypay")
+def appypay_webhook():
+    """Webhook server-to-server AppyPay para confirmação automática de pagamentos e activação do plano."""
+    container: Container = subscriptions_bp.container  # type: ignore[attr-defined]
+    raw_body = request.get_data() or b""
+    payload = request.get_json(silent=True) or {}
+    sig_header = request.headers.get("X-AppyPay-Signature") or request.headers.get("X-Webhook-Signature")
+    secret_header = request.headers.get("X-Webhook-Secret") or request.headers.get("Authorization")
+    result = container.process_appypay_webhook_use_case.execute(
+        payload=payload,
+        raw_body=raw_body,
+        signature_header=sig_header,
+        secret_header=secret_header,
+    )
+    return jsonify(result), 200

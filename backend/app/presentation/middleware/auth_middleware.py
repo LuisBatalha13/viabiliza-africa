@@ -7,6 +7,7 @@ from app.domain.repositories.user_repository import IUserRepository
 
 PUBLIC_PATHS = {
     "/api/v1/terminal/billing/sync",
+    "/api/v1/webhooks/appypay",
     "/api/v1/auth/login",
     "/api/v1/auth/signup/request-otp",
     "/api/v1/auth/signup/verify-otp",

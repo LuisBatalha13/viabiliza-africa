@@ -166,6 +166,29 @@ class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
         row = get_single_row(response)
         return _map_payment(row) if row else None
 
+    def find_by_charge_id(self, appypay_charge_id: str) -> dict | None:
+        response = (
+            self._client.table(self.TABLE)
+            .select("*")
+            .eq("appypay_charge_id", appypay_charge_id)
+            .limit(1)
+            .execute()
+        )
+        row = get_single_row(response)
+        return _map_payment(row) if row else None
+
+    def find_pending_reconciliation(self, *, limit: int = 40) -> list[dict]:
+        response = (
+            self._client.table(self.TABLE)
+            .select("*")
+            .in_("status", ["pending", "processing"])
+            .order("created_at", desc=True)
+            .limit(limit)
+            .execute()
+        )
+        rows = response.data or []
+        return [_map_payment(row) for row in rows if row.get("appypay_charge_id")]
+
     def update_from_appypay(
         self,
         payment_id: UUID,

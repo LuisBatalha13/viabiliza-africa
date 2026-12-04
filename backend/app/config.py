@@ -187,6 +187,9 @@ class Config:
     APPYPAY_SANDBOX: bool = field(
         default_factory=lambda: os.getenv("APPYPAY_SANDBOX", "true").lower() == "true"
     )
+    APPYPAY_WEBHOOK_SECRET: str = field(
+        default_factory=lambda: os.getenv("APPYPAY_WEBHOOK_SECRET", "").strip()
+    )
 
     def __post_init__(self) -> None:
         origins = os.getenv("CORS_ORIGINS", "http://localhost:3000")
