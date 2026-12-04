@@ -24,6 +24,7 @@ from app.presentation.api.v1.ipo_routes import ipo_bp
 from app.presentation.api.v1.fx_routes import fx_bp
 from app.presentation.api.v1.market_routes import markets_bp
 from app.presentation.api.v1.academia_routes import academia_bp
+from app.presentation.api.v1.connect_routes import connect_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
 
@@ -45,7 +46,7 @@ def create_app(config: Config | None = None) -> Flask:
         origins=cfg.CORS_ORIGINS,
         supports_credentials=True,
         methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Terminal-Api-Key"],
+        allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Terminal-Api-Key", "X-Viabiliza-Api-Key"],
         expose_headers=["Content-Disposition"],
         intercept_exceptions=True,
     )
@@ -69,6 +70,7 @@ def create_app(config: Config | None = None) -> Flask:
     ipo_bp.container = container  # type: ignore[attr-defined]
     fx_bp.container = container  # type: ignore[attr-defined]
     markets_bp.container = container  # type: ignore[attr-defined]
+    connect_bp.container = container  # type: ignore[attr-defined]
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
@@ -89,6 +91,7 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(fx_bp)
     app.register_blueprint(markets_bp)
     app.register_blueprint(academia_bp)
+    app.register_blueprint(connect_bp)
 
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)

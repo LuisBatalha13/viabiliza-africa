@@ -12,6 +12,7 @@ import {
   GraduationCap,
   Landmark,
   LayoutDashboard,
+  Network,
   Receipt,
   PlugZap,
 } from "lucide-react";
@@ -28,6 +29,7 @@ const LINKS = [
   { href: "/financiador/actividade", labelKey: "bankPortal.navActivity", icon: Activity },
   { href: "/financiador/relatorios", labelKey: "bankPortal.navReports", icon: Landmark },
   { href: "/mercados", labelKey: "nav.markets", icon: CandlestickChart },
+  { href: "/connect", labelKey: "nav.connect", icon: Network },
   { href: "/academia", labelKey: "nav.academia", icon: GraduationCap },
   { href: "/importacoes", labelKey: "nav.imports", icon: Globe2 },
 ] as const;

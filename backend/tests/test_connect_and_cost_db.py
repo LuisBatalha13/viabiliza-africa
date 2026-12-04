@@ -1,0 +1,258 @@
+"""Testes do ViabilizA+ Connect, Data Standardizer, Africa Cost Intelligence Platform & API Keys."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from types import SimpleNamespace
+import unittest
+from uuid import uuid4
+
+from app.application.services.fx_service import reset_runtime_fx_rates
+from app.application.services.ipo_entitlement import IpoEntitlementService
+from app.application.services.subscription_service import SubscriptionService
+from app.application.use_cases.connect.connect_cost_use_cases import (
+    ApplyConnectFeedToIpoUseCase,
+    EstimateProjectCostingUseCase,
+    GetCanonicalCompanyFinancialsUseCase,
+    IngestMarketPriceUseCase,
+    ManageConnectApiKeysUseCase,
+    QueryPriceHistoryUseCase,
+    QueryPricesUseCase,
+    StandardizeBankFeedUseCase,
+    StandardizeErpFeedUseCase,
+)
+from app.domain.catalog.cost_intelligence_seed import (
+    get_seed_cost_products,
+    get_seed_market_prices,
+)
+from app.domain.entities.ipo_mandate import IpoMandate
+from app.domain.enums.user_role import UserRole
+from tests.test_ipo_valuation_module import _StubSubRepo
+from tests.test_viabiliza_markets import _MemMandateRepo
+
+
+class _MemConnectCostRepo:
+    def __init__(self) -> None:
+        self.products = get_seed_cost_products()
+        self.prices, self.history = get_seed_market_prices()
+        self.feeds: list[dict] = []
+        self.keys: dict[str, dict] = {}
+
+    def list_products(self, *, category=None):
+        if category and category != "all":
+            return [p for p in self.products if p["category"] == category]
+        return list(self.products)
+
+    def list_prices(self, *, country_code=None, product_code=None, province=None, category=None):
+        allowed = {p["product_code"] for p in self.list_products(category=category)}
+        out = []
+        for r in self.prices:
+            if category and category != "all" and r["product_code"] not in allowed:
+                continue
+            if country_code and country_code != "ALL" and r["country_code"].upper() != country_code.upper():
+                continue
+            if product_code and r["product_code"] != product_code:
+                continue
+            if province and province != "ALL" and r["province"].lower() != province.lower():
+                continue
+            out.append(dict(r))
+        return out
+
+    def add_market_price(self, row):
+        item = {**row, "id": str(uuid4()), "collected_at": "2026-12-04"}
+        self.prices.insert(0, item)
+        self.history.append(
+            {
+                "product_code": row["product_code"],
+                "country_code": row["country_code"],
+                "province": row["province"],
+                "period_ym": "2026-12",
+                "average_price": float(row["price"]),
+                "minimum_price": float(row["price"]),
+                "maximum_price": float(row["price"]),
+                "currency": row["currency"],
+                "sample_count": 1,
+            }
+        )
+        return item
+
+    def list_price_history(self, *, product_code, country_code=None, province=None):
+        out = [h for h in self.history if h["product_code"] == product_code]
+        if country_code and country_code != "ALL":
+            out = [h for h in out if h["country_code"].upper() == country_code.upper()]
+        if province and province != "ALL":
+            out = [h for h in out if h["province"].lower() == province.lower()]
+        return out
+
+    def save_normalized_feed(self, row):
+        item = {**row, "id": str(uuid4()), "created_at": datetime.now(timezone.utc).isoformat()}
+        self.feeds.insert(0, item)
+        return item
+
+    def list_normalized_feeds(self, *, owner_id, feed_kind=None):
+        out = [f for f in self.feeds if str(f["owner_id"]) == str(owner_id)]
+        if feed_kind:
+            out = [f for f in out if f["feed_kind"] == feed_kind]
+        return out
+
+    def create_api_key(self, row):
+        kid = str(uuid4())
+        item = {**row, "id": kid, "requests_count": 0, "last_used_at": None, "is_active": True, "created_at": datetime.now(timezone.utc).isoformat()}
+        self.keys[kid] = item
+        return {k: v for k, v in item.items() if k != "key_hash"}
+
+    def list_api_keys(self, *, owner_id):
+        return [{k: v for k, v in it.items() if k != "key_hash"} for it in self.keys.values() if str(it["owner_id"]) == str(owner_id)]
+
+    def revoke_api_key(self, *, owner_id, key_id):
+        it = self.keys.get(str(key_id))
+        if not it or str(it["owner_id"]) != str(owner_id):
+            return False
+        it["is_active"] = False
+        return True
+
+    def record_api_key_usage(self, *, key_hash):
+        for it in self.keys.values():
+            if it["key_hash"] == key_hash and it["is_active"]:
+                it["requests_count"] += 1
+                return it
+        return None
+
+
+class ConnectAndCostDbTests(unittest.TestCase):
+    def setUp(self) -> None:
+        reset_runtime_fx_rates()
+        self.repo = _MemConnectCostRepo()
+        self.sub_repo = _StubSubRepo(plan_code="ipo_advisory")
+        self.sub_svc = SubscriptionService(self.sub_repo)
+        self.ipo_ent = IpoEntitlementService(self.sub_repo, self.sub_svc)
+        self.user = SimpleNamespace(id=uuid4(), role=UserRole.FINANCIAL, email="consultor@viabiliza.ao")
+
+    def test_erp_saft_and_banking_standardization_plus_ipo_apply(self) -> None:
+        # 1) CSV Primavera/Sage -> Schema Canónico
+        erp_csv = (
+            "Conta;Valor\n"
+            "Volume de Negocios;180000000\n"
+            "CMVMC;95000000\n"
+            "FSE;30000000\n"
+            "Resultado Liquido;32000000\n"
+            "Activo Total;240000000\n"
+            "Passivo Total;90000000\n"
+        ).encode("utf-8")
+        res_erp = StandardizeErpFeedUseCase(self.repo).execute(
+            user=self.user,
+            source_system="primavera",
+            company_name="Fabrica Huambo SA",
+            period_label="2025",
+            currency="AOA",
+            filename="balancete_primavera.csv",
+            raw_bytes=erp_csv,
+        )
+        can = res_erp["canonical"]
+        self.assertEqual(can["revenue"], 180_000_000.0)
+        self.assertEqual(can["ebitda"], 55_000_000.0)
+        self.assertEqual(can["equity"], 150_000_000.0)
+
+        # 2) SAF-T AO XML
+        saft_xml = b"<AuditFile><Header><CompanyName>Angola SA</CompanyName><FiscalYear>2025</FiscalYear><CurrencyCode>AOA</CurrencyCode></Header><SourceDocuments><SalesInvoices><TotalCredit>120000000</TotalCredit></SalesInvoices></SourceDocuments></AuditFile>"
+        res_saft = StandardizeErpFeedUseCase(self.repo).execute(
+            user=self.user,
+            source_system="saft_ao",
+            company_name="Fallback SA",
+            period_label="2025",
+            currency="AOA",
+            filename="saft_ao.xml",
+            raw_bytes=saft_xml,
+        )
+        self.assertEqual(res_saft["canonical"]["company"], "Angola SA")
+        self.assertEqual(res_saft["canonical"]["revenue"], 120_000_000.0)
+
+        # 3) Banking CSV
+        bank_csv = "Data;Descricao;Credito;Debito;Saldo\n2026-11-01;Deposito;500000;0;1200000\n2026-11-05;Fornecedor;0;350000;850000\n".encode("utf-8")
+        res_bk = StandardizeBankFeedUseCase(self.repo).execute(
+            user=self.user,
+            bank_code="bai",
+            account_number="AO060040",
+            currency="AOA",
+            filename="extrato_bai.csv",
+            raw_bytes=bank_csv,
+        )
+        self.assertEqual(res_bk["canonical"]["inflows"], 500_000.0)
+        self.assertEqual(res_bk["canonical"]["outflows"], 350_000.0)
+        self.assertEqual(res_bk["canonical"]["balance"], 850_000.0)
+
+        gw = GetCanonicalCompanyFinancialsUseCase(self.repo).execute(owner_id=self.user.id)
+        self.assertIsNotNone(gw["latest_financials"])
+        self.assertIsNotNone(gw["latest_banking"])
+
+        # 4) Injectar no Mandato IPO
+        mandate = IpoMandate(
+            id=uuid4(),
+            owner_id=self.user.id,
+            client_company_id=None,
+            project_id=None,
+            company_name="Fabrica Huambo SA",
+            exchange_code="BODIVA",
+            listing_segment="MBA",
+            country="AO",
+            currency="AOA",
+            sector="manufacturing",
+            is_fintech=False,
+            auditor_name="KPMG",
+            legal_advisor="Legal",
+            lead_coordinator="BAI",
+            historical_financials=[],
+            valuation_inputs={},
+            readiness_checklist={},
+            last_valuation_result={},
+            status="structuring",
+            last_calculated_at=datetime.now(timezone.utc),
+        )
+        m_repo = _MemMandateRepo(mandate)
+        ipo_res = ApplyConnectFeedToIpoUseCase(self.repo, m_repo, self.ipo_ent).execute(
+            user=self.user,
+            mandate_id=mandate.id,
+            feed_id=res_erp["feed"]["id"],
+        )
+        self.assertEqual(ipo_res["imported_period"], "2025")
+        self.assertIn("football_field", ipo_res["mandate"]["last_valuation_result"])
+
+    def test_cost_db_prices_history_and_parametric_costing(self) -> None:
+        pr = QueryPricesUseCase(self.repo, None).execute(country_code="AO", product_code="cimento_50kg", province="Luanda")
+        self.assertEqual(pr["total"], 1)
+        self.assertGreater(pr["items"][0]["averagePrice"], 5000.0)
+
+        hist = QueryPriceHistoryUseCase(self.repo, None).execute(product_code="cimento_50kg", country_code="AO", province="Luanda")
+        self.assertGreaterEqual(len(hist["history"]), 6)
+
+        IngestMarketPriceUseCase(self.repo).execute(
+            user=self.user,
+            payload={"product_code": "cimento_50kg", "country_code": "AO", "province": "Luanda", "price": 6900.0, "currency": "AOA"},
+        )
+
+        costing_luanda = EstimateProjectCostingUseCase(self.repo, None).execute(
+            project_type="factory", country_code="AO", province="Luanda", area_m2=5000, employees=120, currency="AOA"
+        )
+        costing_huambo = EstimateProjectCostingUseCase(self.repo, None).execute(
+            project_type="factory", country_code="AO", province="Huambo", area_m2=5000, employees=120, currency="AOA"
+        )
+        self.assertGreater(costing_luanda["totalCost"], 0.0)
+        self.assertEqual(len(costing_huambo["suggestedProjectItems"]), 5)
+        self.assertNotEqual(costing_luanda["totalCost"], costing_huambo["totalCost"])
+
+    def test_api_key_lifecycle_and_metering(self) -> None:
+        mgr = ManageConnectApiKeysUseCase(self.repo)
+        created = mgr.create_key(user=self.user, key_name="Core Bancario BAI")
+        secret = created["plain_secret_once"]
+        self.assertTrue(secret.startswith("vbz_live_"))
+
+        auth1 = mgr.authenticate_key(secret)
+        self.assertIsNotNone(auth1)
+        self.assertEqual(auth1["requests_count"], 1)
+
+        mgr.revoke_key(user=self.user, key_id=created["api_key"]["id"])
+        self.assertIsNone(mgr.authenticate_key(secret))
+
+
+if __name__ == "__main__":
+    unittest.main()

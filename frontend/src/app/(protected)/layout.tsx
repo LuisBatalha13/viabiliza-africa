@@ -14,6 +14,7 @@ import {
   LayoutDashboard,
   Megaphone,
   Menu,
+  Network,
   Plus,
   ScrollText,
   Settings,
@@ -79,6 +80,7 @@ export default function ProtectedLayout({
       items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendingUp });
     }
     items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart });
+    items.push({ href: "/connect", label: t("nav.connect"), icon: Network });
     items.push({ href: "/academia", label: t("nav.academia"), icon: GraduationCap });
     if (isOfficeUser) {
       items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark });

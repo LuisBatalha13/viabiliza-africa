@@ -15,6 +15,10 @@ function NewProjectContent() {
   const commodity = sp.get("commodity") || undefined;
   const importCategory = sp.get("import_category") || undefined;
   const clientId = sp.get("client_id") || undefined;
+  const country = sp.get("country") || undefined;
+  const currency = sp.get("currency") || undefined;
+  const investmentAmount = sp.get("investment_amount") || undefined;
+  const projectName = sp.get("name") || undefined;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -52,6 +56,10 @@ function NewProjectContent() {
           commodity,
           importCategory,
           clientId,
+          country,
+          currency,
+          investmentAmount,
+          name: projectName,
         }}
       />
     </div>

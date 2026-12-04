@@ -53,6 +53,7 @@ export const en: Messages = {
     bankInstitutions: "Financing institutions",
     imports: "Import radar",
     markets: "ViabilizA+ Markets",
+    connect: "Connect & Cost DB",
     academia: "Academia Manual",
     expand: "Expand menu",
     collapse: "Collapse menu",

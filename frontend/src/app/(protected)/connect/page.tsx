@@ -1,0 +1,870 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight,
+  Building2,
+  Calculator,
+  Copy,
+  KeyRound,
+  Landmark,
+  Network,
+  Plus,
+  Send,
+  Trash2,
+  Upload,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { PageLoader } from "@/components/ui/spinner";
+import { useI18n } from "@/components/providers/locale-provider";
+import { connectApi } from "@/lib/api/connect-api";
+import { ApiError } from "@/lib/api/http-client";
+import { ipoApi } from "@/lib/api/ipo-api";
+import type {
+  ConnectApiKeyItem,
+  ConnectCompanyFinancialsResponse,
+  PriceHistoryResponse,
+  PricesQueryResponse,
+  ProjectCostingResponse,
+} from "@/lib/types/connect";
+import type { IpoMandate } from "@/lib/types/ipo";
+
+type ConnectTab = "standardizer" | "cost_db" | "costing" | "gateway";
+
+const COUNTRIES = [
+  { code: "AO", label: "Angola (AOA)" },
+  { code: "ZA", label: "África do Sul (ZAR)" },
+  { code: "MZ", label: "Moçambique (MZN)" },
+  { code: "NA", label: "Namíbia (NAD)" },
+  { code: "BW", label: "Botswana (BWP)" },
+  { code: "ZM", label: "Zâmbia (ZMW)" },
+  { code: "NG", label: "Nigéria (NGN)" },
+  { code: "CV", label: "Cabo Verde (CVE)" },
+];
+
+export default function ConnectPage() {
+  const { locale, intlLocale } = useI18n();
+  const isEn = locale === "en";
+
+  const [tab, setTab] = useState<ConnectTab>("standardizer");
+  const [loading, setLoading] = useState(true);
+
+  // Connect Standardizer State
+  const [connectData, setConnectData] = useState<ConnectCompanyFinancialsResponse | null>(null);
+  const [erpSystem, setErpSystem] = useState("primavera");
+  const [erpCompany, setErpCompany] = useState("Empresa Industrial Angola SA");
+  const [erpPeriod, setErpPeriod] = useState("2025");
+  const [erpCurrency, setErpCurrency] = useState("AOA");
+  const [uploadingErp, setUploadingErp] = useState(false);
+  const erpFileRef = useRef<HTMLInputElement | null>(null);
+
+  const [bankCode, setBankCode] = useState("bai");
+  const [bankAccount, setBankAccount] = useState("AO06 0040 0000 1234 5678 9012 3");
+  const [uploadingBank, setUploadingBank] = useState(false);
+  const bankFileRef = useRef<HTMLInputElement | null>(null);
+
+  // Apply Connect to IPO modal
+  const [showIpoModal, setShowIpoModal] = useState(false);
+  const [mandates, setMandates] = useState<IpoMandate[]>([]);
+  const [targetMandateId, setTargetMandateId] = useState("");
+  const [selectedFeedId, setSelectedFeedId] = useState<string | undefined>(undefined);
+  const [applyingIpo, setApplyingIpo] = useState(false);
+
+  // Cost DB State
+  const [costCountry, setCostCountry] = useState("AO");
+  const [costProvince, setCostProvince] = useState("ALL");
+  const [costCategory, setCostCategory] = useState("all");
+  const [costCurrency, setCostCurrency] = useState("AOA");
+  const [pricesData, setPricesData] = useState<PricesQueryResponse | null>(null);
+  const [selectedProduct, setSelectedProduct] = useState("cimento_50kg");
+  const [priceHistory, setPriceHistory] = useState<PriceHistoryResponse | null>(null);
+  const [showContributeModal, setShowContributeModal] = useState(false);
+  const [newPxVal, setNewPxVal] = useState("6100");
+  const [newPxSupplier, setNewPxSupplier] = useState("");
+  const [newPxProv, setNewPxProv] = useState("Luanda");
+  const [savingPrice, setSavingPrice] = useState(false);
+
+  // Costing Simulator State
+  const [cType, setCType] = useState("factory");
+  const [cCountry, setCCountry] = useState("AO");
+  const [cProvince, setCProvince] = useState("Huambo");
+  const [cArea, setCArea] = useState("5000");
+  const [cEmployees, setCEmployees] = useState("120");
+  const [cCurrency, setCCurrency] = useState("AOA");
+  const [costingResult, setCostingResult] = useState<ProjectCostingResponse | null>(null);
+  const [estimatingCost, setEstimatingCost] = useState(false);
+
+  // API Gateway Keys State
+  const [apiKeys, setApiKeys] = useState<ConnectApiKeyItem[]>([]);
+  const [newKeyName, setNewKeyName] = useState("");
+  const [plainKeyOnce, setPlainKeyOnce] = useState<string | null>(null);
+  const [creatingKey, setCreatingKey] = useState(false);
+
+  const loadInitial = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [cf, pr, hist, keys] = await Promise.all([
+        connectApi.getCompanyFinancials(),
+        connectApi.getPrices({ country: costCountry, province: costProvince, category: costCategory, currency: costCurrency }),
+        connectApi.getPriceHistory({ product: selectedProduct, country: costCountry, province: costProvince, currency: costCurrency }),
+        connectApi.listApiKeys(),
+      ]);
+      setConnectData(cf);
+      setPricesData(pr);
+      setPriceHistory(hist);
+      setApiKeys(keys.items ?? []);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ViabilizA+ Connect");
+    } finally {
+      setLoading(false);
+    }
+  }, [costCountry, costProvince, costCategory, costCurrency, selectedProduct]);
+
+  useEffect(() => {
+    void loadInitial();
+  }, [loadInitial]);
+
+  async function handleErpUpload(file: File | undefined) {
+    if (!file) return;
+    setUploadingErp(true);
+    try {
+      const res = await connectApi.standardizeErpFile({
+        file,
+        source_system: erpSystem,
+        company_name: erpCompany,
+        period_label: erpPeriod,
+        currency: erpCurrency,
+      });
+      toast.success(
+        `Dados ${erpSystem.toUpperCase()} normalizados (${res.canonical.mapping_confidence_pct}% confiança)`,
+      );
+      const cf = await connectApi.getCompanyFinancials();
+      setConnectData(cf);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Falha na normalização ERP");
+    } finally {
+      setUploadingErp(false);
+      if (erpFileRef.current) erpFileRef.current.value = "";
+    }
+  }
+
+  async function handleQuickDemoErp() {
+    setUploadingErp(true);
+    try {
+      const res = await connectApi.standardizeErpJson({
+        source_system: erpSystem,
+        company_name: erpCompany,
+        period_label: erpPeriod,
+        currency: erpCurrency,
+        payload: {
+          "Volume de Negocios": 185_000_000,
+          "CMVMC": 98_000_000,
+          "FSE": 34_000_000,
+          "Resultado Liquido": 31_200_000,
+          "Activo Total": 265_000_000,
+          "Passivo Total": 112_000_000,
+        },
+      });
+      toast.success(`Exemplo ${res.canonical.source_system.toUpperCase()} normalizado para Schema Canónico`);
+      setConnectData(await connectApi.getCompanyFinancials());
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro na normalização");
+    } finally {
+      setUploadingErp(false);
+    }
+  }
+
+  async function handleBankUpload(file: File | undefined) {
+    if (!file) return;
+    setUploadingBank(true);
+    try {
+      const res = await connectApi.standardizeBankingFile({
+        file,
+        bank_code: bankCode,
+        account_number: bankAccount,
+        currency: erpCurrency,
+      });
+      toast.success(
+        `Extracto ${bankCode.toUpperCase()} normalizado (${res.canonical.transactionsCount} movimentos)`,
+      );
+      setConnectData(await connectApi.getCompanyFinancials());
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Falha na normalização bancária");
+    } finally {
+      setUploadingBank(false);
+      if (bankFileRef.current) bankFileRef.current.value = "";
+    }
+  }
+
+  async function openApplyIpo(feedId?: string) {
+    setSelectedFeedId(feedId);
+    try {
+      const res = await ipoApi.listMandates();
+      if (!res.has_access || !res.items.length) {
+        toast.info(
+          res.has_access
+            ? "Crie primeiro um mandato em /ipo para importar estes dados."
+            : "A injecção em mandatos IPO requer o módulo IPO Advisory / Enterprise.",
+        );
+        return;
+      }
+      setMandates(res.items);
+      setTargetMandateId(res.items[0].id);
+      setShowIpoModal(true);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar mandatos IPO");
+    }
+  }
+
+  async function handleApplyIpo() {
+    if (!targetMandateId) return;
+    setApplyingIpo(true);
+    try {
+      const res = await connectApi.applyFeedToIpo(targetMandateId, selectedFeedId);
+      toast.success(`Exercício ${res.imported_period} (${res.source_system}) injectado em ${res.mandate.company_name}`);
+      setShowIpoModal(false);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao aplicar no IPO");
+    } finally {
+      setApplyingIpo(false);
+    }
+  }
+
+  async function handleEstimateCosting() {
+    setEstimatingCost(true);
+    try {
+      const res = await connectApi.estimateCosting({
+        projectType: cType,
+        country: cCountry,
+        province: cProvince,
+        area: parseFloat(cArea) || 2000,
+        employees: parseInt(cEmployees, 10) || 40,
+        currency: cCurrency,
+      });
+      setCostingResult(res);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao calcular orçamento paramétrico");
+    } finally {
+      setEstimatingCost(false);
+    }
+  }
+
+  async function handleContributePrice() {
+    setSavingPrice(true);
+    try {
+      await connectApi.contributePrice({
+        product_code: selectedProduct,
+        country_code: costCountry,
+        province: newPxProv,
+        supplier_name: newPxSupplier || "Fornecedor Local Verificado",
+        price: parseFloat(newPxVal) || 0,
+        currency: costCurrency,
+      });
+      toast.success("Preço registado e histórico mensal actualizado na Cost DB");
+      setShowContributeModal(false);
+      await loadInitial();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao registar preço");
+    } finally {
+      setSavingPrice(false);
+    }
+  }
+
+  async function handleCreateApiKey() {
+    if (!newKeyName.trim()) return;
+    setCreatingKey(true);
+    try {
+      const res = await connectApi.createApiKey(newKeyName.trim());
+      setPlainKeyOnce(res.plain_secret_once);
+      setNewKeyName("");
+      setApiKeys((prev) => [res.api_key, ...prev]);
+      toast.success("Chave API criada! Copie o segredo agora.");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar chave API");
+    } finally {
+      setCreatingKey(false);
+    }
+  }
+
+  async function handleRevokeKey(id: string) {
+    try {
+      await connectApi.revokeApiKey(id);
+      setApiKeys((prev) => prev.map((k) => (k.id === id ? { ...k, is_active: false } : k)));
+      toast.success("Chave revogada");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao revogar chave");
+    }
+  }
+
+  const availableProvinces = useMemo(() => {
+    const list = (pricesData?.provinces ?? []).filter((p) => p.country === costCountry).map((p) => p.province);
+    return Array.from(new Set(list));
+  }, [pricesData?.provinces, costCountry]);
+
+  if (loading && !pricesData) return <PageLoader />;
+
+  const latestErp = connectData?.latest_financials;
+  const latestBank = connectData?.latest_banking;
+
+  return (
+    <div className="space-y-5">
+      {/* Header Banner */}
+      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-[#07163E] via-[#0B2265] to-[#0F3460] p-5 text-white shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Network className="h-5 w-5 text-amber-400" />
+              <h1 className="text-xl font-bold tracking-tight">ViabilizA+ Connect & Africa Cost Intelligence</h1>
+              <Badge variant="warning">Middleware · Cost DB · API Gateway</Badge>
+            </div>
+            <p className="max-w-3xl text-xs text-slate-200">
+              {isEn
+                ? "Normalize multi-ERP data (SAP, Primavera, Sage, Dynamics, Odoo, QuickBooks, SAF-T AO) and bank feeds into one canonical format, query live African market cost intelligence across provinces, and estimate full project CAPEX via API."
+                : "Camada intermédia que normaliza SAP, Primavera, Sage, Dynamics, Odoo, QuickBooks, SAF-T AO e extractos bancários (BAI, BFA, Standard Bank) para um único padrão interno — alimentada pela base histórica de custos multi-província Africa Cost DB."}
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <Link href="/mercados">
+              <Button size="sm" variant="secondary" className="bg-white/15 text-white hover:bg-white/25">
+                Abrir Markets & AEO
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
+        {(
+          [
+            ["standardizer", "1. Connect Data Standardizer (ERP & Bancos)"],
+            ["cost_db", "2. Africa Cost Intelligence DB (Preços & Histórico)"],
+            ["costing", "3. Orçamentador Paramétrico (/project/costing)"],
+            ["gateway", "4. API Gateway & Chaves B2B"],
+          ] as const
+        ).map(([k, lbl]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+              tab === k ? "bg-[#0B2265] text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            {lbl}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: ERP & BANKING DATA STANDARDIZER */}
+      {tab === "standardizer" ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {/* ERP Connector Card */}
+            <Card variant="panel" className="space-y-3">
+              <CardHeader
+                eyebrow="ERP Connector Service"
+                title="Normalizador Multi-ERP & SAF-T AO (XML / Excel / CSV)"
+                description="SAP · Primavera · Sage · Dynamics · Odoo · QuickBooks · Oracle · SAF-T AO"
+              />
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="flex flex-col gap-1 text-xs">
+                  <label className="font-semibold text-slate-700">Sistema ERP de Origem</label>
+                  <select
+                    value={erpSystem}
+                    onChange={(e) => setErpSystem(e.target.value)}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                  >
+                    <option value="primavera">Primavera ERP (Cegid)</option>
+                    <option value="sap">SAP S/4HANA / Business One</option>
+                    <option value="sage">Sage / PGC Angola</option>
+                    <option value="saft_ao">SAF-T AO (XML AGT)</option>
+                    <option value="odoo">Odoo</option>
+                    <option value="dynamics">Microsoft Dynamics 365</option>
+                    <option value="quickbooks">QuickBooks</option>
+                    <option value="oracle">Oracle NetSuite</option>
+                  </select>
+                </div>
+                <Input label="Empresa" value={erpCompany} onChange={(e) => setErpCompany(e.target.value)} />
+                <Input label="Período (Ano / AAAA-MM)" value={erpPeriod} onChange={(e) => setErpPeriod(e.target.value)} />
+                <Input label="Moeda" value={erpCurrency} onChange={(e) => setErpCurrency(e.target.value)} />
+              </div>
+              <input
+                ref={erpFileRef}
+                type="file"
+                accept=".xml,.csv,.xlsx,.xlsm,.json"
+                className="hidden"
+                onChange={(e) => void handleErpUpload(e.target.files?.[0])}
+              />
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Button size="sm" loading={uploadingErp} onClick={() => erpFileRef.current?.click()}>
+                  <Upload className="h-3.5 w-3.5" /> Importar Balancete / SAF-T AO
+                </Button>
+                <Button size="sm" variant="outline" loading={uploadingErp} onClick={() => void handleQuickDemoErp()}>
+                  Testar Payload Normalizado ({erpSystem.toUpperCase()})
+                </Button>
+              </div>
+            </Card>
+
+            {/* Banking Connector Card */}
+            <Card variant="panel" className="space-y-3">
+              <CardHeader
+                eyebrow="Banking Connector Service"
+                title="Normalizador de Extractos & Open Banking"
+                description="BAI · BFA · Standard Bank · Access Bank · Millennium Atlântico"
+              />
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="flex flex-col gap-1 text-xs">
+                  <label className="font-semibold text-slate-700">Banco / Provedor</label>
+                  <select
+                    value={bankCode}
+                    onChange={(e) => setBankCode(e.target.value)}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                  >
+                    <option value="bai">BAI — Banco Angolano de Investimentos</option>
+                    <option value="bfa">BFA — Banco de Fomento Angola</option>
+                    <option value="standard_bank">Standard Bank Africa</option>
+                    <option value="access_bank">Access Bank</option>
+                    <option value="millennium_atlantico">Banco Millennium Atlântico</option>
+                    <option value="open_banking">Open Banking API Feed</option>
+                  </select>
+                </div>
+                <Input label="IBAN / Conta" value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} />
+              </div>
+              <input
+                ref={bankFileRef}
+                type="file"
+                accept=".csv,.xlsx,.xlsm"
+                className="hidden"
+                onChange={(e) => void handleBankUpload(e.target.files?.[0])}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+                <Button size="sm" loading={uploadingBank} onClick={() => bankFileRef.current?.click()}>
+                  <Landmark className="h-3.5 w-3.5" /> Normalizar Extracto (.csv / .xlsx)
+                </Button>
+                {latestBank ? (
+                  <div className="text-xs text-slate-700">
+                    Saldo Canónico: <strong>{latestBank.balance.toLocaleString(intlLocale)} {latestBank.currency}</strong>
+                  </div>
+                ) : null}
+              </div>
+            </Card>
+          </div>
+
+          {/* Canonical Output Preview */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card variant="panel" className="lg:col-span-6">
+              <div className="mb-2 flex items-center justify-between">
+                <CardHeader title="Último Output Canónico ERP (`GET /api/v1/connect/company/financials`)" />
+                {latestErp ? (
+                  <Button size="sm" className="bg-amber-400 text-slate-950 hover:bg-amber-300" onClick={() => void openApplyIpo()}>
+                    <Send className="h-3.5 w-3.5" /> Injectar no /ipo
+                  </Button>
+                ) : null}
+              </div>
+              {latestErp ? (
+                <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3.5 text-[11px] text-emerald-300">
+                  {JSON.stringify(latestErp, null, 2)}
+                </pre>
+              ) : (
+                <p className="py-8 text-center text-xs text-slate-500">
+                  Carregue um balancete ERP/SAF-T ou clique em &ldquo;Testar Payload Normalizado&rdquo; para ver o formato canónico.
+                </p>
+              )}
+            </Card>
+
+            <Card variant="panel" className="lg:col-span-6">
+              <CardHeader title={`Histórico de Feeds Normalizados (${connectData?.feeds.length ?? 0})`} />
+              <div className="max-h-72 space-y-2 overflow-y-auto text-xs">
+                {(connectData?.feeds ?? []).map((f) => (
+                  <div key={f.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Badge variant={f.feed_kind === "erp" ? "info" : "success"}>{f.source_system.toUpperCase()}</Badge>
+                        <span className="font-semibold text-slate-900">{f.company_name}</span>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-slate-500">
+                        Período {f.period_label} · Moeda {f.currency}
+                      </p>
+                    </div>
+                    {f.feed_kind === "erp" ? (
+                      <Button size="sm" variant="outline" onClick={() => void openApplyIpo(f.id)}>
+                        Enviar p/ IPO
+                      </Button>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 2: AFRICA COST INTELLIGENCE DATABASE */}
+      {tab === "cost_db" ? (
+        <div className="space-y-4">
+          <Card variant="panel" className="p-3.5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex flex-wrap items-end gap-2.5 text-xs">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">País</label>
+                  <select
+                    value={costCountry}
+                    onChange={(e) => {
+                      setCostCountry(e.target.value);
+                      setCostProvince("ALL");
+                    }}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
+                  >
+                    {COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>{c.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Província / Praça</label>
+                  <select
+                    value={costProvince}
+                    onChange={(e) => setCostProvince(e.target.value)}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
+                  >
+                    <option value="ALL">Todas as Províncias</option>
+                    {availableProvinces.map((p) => (
+                      <option key={p} value={p}>{p}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Categoria</label>
+                  <select
+                    value={costCategory}
+                    onChange={(e) => setCostCategory(e.target.value)}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
+                  >
+                    <option value="all">Todas</option>
+                    {(pricesData?.categories ?? []).map((cat) => (
+                      <option key={cat.code} value={cat.code}>{cat.label_pt}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
+                  <select
+                    value={costCurrency}
+                    onChange={(e) => setCostCurrency(e.target.value)}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
+                  >
+                    {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => (
+                      <option key={c} value={c}>{c}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <Button size="sm" onClick={() => setShowContributeModal(true)}>
+                <Plus className="h-3.5 w-3.5" /> Registar Cotação Real
+              </Button>
+            </div>
+          </Card>
+
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card variant="panel" className="lg:col-span-8">
+              <CardHeader
+                title={`Preços de Mercado Verificados (${pricesData?.total ?? 0} referências)`}
+                description="Clique num produto para inspeccionar a série histórica de inflação sectorial à direita."
+              />
+              <div className="max-h-[420px] overflow-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                      <th className="p-2 text-left">Produto</th>
+                      <th className="p-2 text-left">Praça</th>
+                      <th className="p-2 text-right">Médio ({costCurrency})</th>
+                      <th className="p-2 text-right">Mín – Máx</th>
+                      <th className="p-2 text-center">Fontes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(pricesData?.items ?? []).map((it) => (
+                      <tr
+                        key={`${it.product_code}-${it.country}-${it.province}`}
+                        onClick={() => setSelectedProduct(it.product_code)}
+                        className={`cursor-pointer border-b border-slate-100 hover:bg-slate-50 ${
+                          selectedProduct === it.product_code ? "bg-amber-50/50" : ""
+                        }`}
+                      >
+                        <td className="p-2">
+                          <p className="font-semibold text-[#0B2265]">{it.product}</p>
+                          <p className="text-[10px] text-slate-500">{it.product_code} · {it.unit}</p>
+                        </td>
+                        <td className="p-2 font-medium">{it.country} · {it.province}</td>
+                        <td className="p-2 text-right font-bold tabular-nums text-slate-900">
+                          {it.averagePrice.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="p-2 text-right text-[11px] tabular-nums text-slate-500">
+                          {it.minimumPrice.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} – {it.maximumPrice.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
+                        </td>
+                        <td className="p-2 text-center">
+                          <Badge variant="info">{it.sources}</Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+
+            <Card variant="panel" className="lg:col-span-4">
+              <CardHeader
+                eyebrow="GET /api/v1/prices/history"
+                title={`Histórico: ${priceHistory?.product ?? selectedProduct}`}
+                description={`Variação 6 meses (${priceHistory?.currency ?? costCurrency}): ${priceHistory?.periodChangePct ?? 0}%`}
+              />
+              <div className="space-y-2 text-xs">
+                {(priceHistory?.history ?? []).map((pt) => (
+                  <div key={pt.date} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+                    <span className="font-mono font-semibold text-slate-700">{pt.date}</span>
+                    <span className="font-bold text-[#0B2265] tabular-nums">
+                      {pt.price.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {priceHistory?.currency}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
+      {/* TAB 3: PARAMETRIC PROJECT COSTING */}
+      {tab === "costing" ? (
+        <div className="grid gap-4 lg:grid-cols-12">
+          <Card variant="panel" className="space-y-3 lg:col-span-5">
+            <CardHeader
+              eyebrow="POST /api/v1/project/costing"
+              title="Orçamentador Paramétrico Regional"
+              description="Calcula Construção, Equipamentos, Folha Salarial e Energia usando os preços reais de cada província."
+            />
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Tipologia de Projecto</label>
+                <select value={cType} onChange={(e) => setCType(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
+                  <option value="factory">Unidade Industrial / Fábrica</option>
+                  <option value="warehouse">Armazém Logístico & Cadeia de Frio</option>
+                  <option value="agro_farm">Agro-Indústria & Processamento</option>
+                  <option value="clinic">Clínica Médica / Centro Diagnóstico</option>
+                  <option value="hotel">Hotel & Complexo Turístico</option>
+                  <option value="solar_plant">Central Solar / Mini-Rede</option>
+                  <option value="retail_store">Supermercado / Centro Comercial</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">País</label>
+                  <select value={cCountry} onChange={(e) => setCCountry(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
+                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                  </select>
+                </div>
+                <Input label="Província / Cidade" value={cProvince} onChange={(e) => setCProvince(e.target.value)} />
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                <Input label="Área (m²)" type="number" value={cArea} onChange={(e) => setCArea(e.target.value)} />
+                <Input label="Equipa (nº)" type="number" value={cEmployees} onChange={(e) => setCEmployees(e.target.value)} />
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
+                  <select value={cCurrency} onChange={(e) => setCCurrency(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2">
+                    {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              </div>
+              <Button className="w-full" loading={estimatingCost} onClick={() => void handleEstimateCosting()}>
+                <Calculator className="h-4 w-4" /> Calcular Orçamento Paramétrico
+              </Button>
+            </div>
+          </Card>
+
+          <Card variant="panel" className="lg:col-span-7">
+            <CardHeader
+              title={costingResult ? `${costingResult.projectTypeLabel} · ${costingResult.province} (${costingResult.country})` : "Resultado da Estimativa de Investimento"}
+              description={costingResult ? `Factor Logístico Regional: ${costingResult.regionalLogisticsFactor}x · Potência Solar Ref.: ${costingResult.estimatedPowerKw} kW` : "Preencha os parâmetros e clique em Calcular"}
+            />
+            {!costingResult ? (
+              <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
+                <Building2 className="mb-2 h-8 w-8 text-[#0B2265]/40" />
+                Gere aqui um orçamento paramétrico auditável e lance um projecto em 1 clique.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <div className="rounded-xl bg-[#0B2265] p-3 text-white">
+                    <p className="text-[10px] font-semibold uppercase text-amber-300">Investimento Total Estimado</p>
+                    <p className="mt-1 text-lg font-bold tabular-nums">
+                      {costingResult.totalCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                    </p>
+                    <p className="text-[10px] text-slate-200">{costingResult.costPerM2.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} / m²</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                    <p className="text-slate-500">Construção Civil</p>
+                    <p className="mt-1 font-bold text-slate-900 tabular-nums">
+                      {costingResult.constructionCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                    <p className="text-slate-500">Equipamentos & Linhas</p>
+                    <p className="mt-1 font-bold text-slate-900 tabular-nums">
+                      {costingResult.equipmentCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 text-xs">
+                  {costingResult.suggestedProjectItems.map((it) => (
+                    <div key={it.category} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+                      <span><strong>{it.category}</strong> <span className="text-slate-400">({it.unit})</span></span>
+                      <span className="font-bold tabular-nums text-[#0B2265]">
+                        {it.amount.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex justify-end">
+                  <Link
+                    href={`/projects/new?sector=${encodeURIComponent(costingResult.sectorCode)}&country=${encodeURIComponent(costingResult.country)}&province=${encodeURIComponent(costingResult.province)}&currency=${encodeURIComponent(costingResult.currency)}&investment_amount=${encodeURIComponent(String(Math.round(costingResult.totalCost)))}&name=${encodeURIComponent(`${costingResult.projectTypeLabel} (${costingResult.province})`)}`}
+                  >
+                    <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
+                      Criar Projecto com Este Orçamento <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
+      ) : null}
+
+      {/* TAB 4: API GATEWAY & DEVELOPER KEYS */}
+      {tab === "gateway" ? (
+        <div className="grid gap-4 lg:grid-cols-12">
+          <Card variant="panel" className="space-y-3 lg:col-span-6">
+            <CardHeader
+              eyebrow="B2B & Banking API Gateway"
+              title="Chaves de API (`X-Viabiliza-Api-Key`) & Metering"
+              description="Integre ERPs, sistemas bancários e dashboards BI directamente no Gateway ViabilizA+."
+            />
+            <div className="flex gap-2">
+              <Input label="" placeholder="Nome da integração (ex.: Core Bancário BAI / ERP Primavera)" value={newKeyName} onChange={(e) => setNewKeyName(e.target.value)} />
+              <Button size="sm" loading={creatingKey} onClick={() => void handleCreateApiKey()} className="mt-1 shrink-0">
+                <KeyRound className="h-3.5 w-3.5" /> Gerar Chave
+              </Button>
+            </div>
+            {plainKeyOnce ? (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
+                <p className="font-bold text-amber-950">Copie esta chave agora (exibida apenas uma vez):</p>
+                <div className="mt-1 flex items-center justify-between gap-2 rounded bg-white px-2.5 py-1.5 font-mono text-[11px]">
+                  <span className="truncate">{plainKeyOnce}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(plainKeyOnce);
+                      toast.success("Chave copiada");
+                    }}
+                    className="text-[#0B2265] hover:underline"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            <div className="space-y-2 text-xs">
+              {apiKeys.map((k) => (
+                <div key={k.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-slate-900">{k.key_name}</span>
+                      <Badge variant={k.is_active ? "success" : "danger"}>{k.is_active ? "Activa" : "Revogada"}</Badge>
+                    </div>
+                    <p className="mt-0.5 font-mono text-[11px] text-slate-500">
+                      {k.key_prefix}... · {k.requests_count} chamadas
+                    </p>
+                  </div>
+                  {k.is_active ? (
+                    <Button size="sm" variant="outline" onClick={() => void handleRevokeKey(k.id)}>
+                      <Trash2 className="h-3.5 w-3.5 text-rose-600" />
+                    </Button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card variant="panel" className="lg:col-span-6">
+            <CardHeader
+              eyebrow="Documentação Rápida (cURL)"
+              title="Endpoints Públicos Autenticados"
+              description="Pronto para consumir Cost DB, Orçamentador e Financials Canónicos"
+            />
+            <pre className="overflow-x-auto rounded-xl bg-slate-950 p-4 text-[11px] leading-relaxed text-slate-200">
+{`# 1. Consultar Preços Regionais (Africa Cost DB)
+curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+  "https://api.viabiliza-africa.com/api/v1/prices?country=AO&product=cimento_50kg&province=Luanda"
+
+# 2. Consultar Histórico de Preços (6 Meses)
+curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+  "https://api.viabiliza-africa.com/api/v1/prices/history?product=cimento_50kg&country=AO"
+
+# 3. Orçamentação Paramétrica de Projecto
+curl -X POST -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"projectType":"factory","country":"AO","location":"Huambo","area":5000,"employees":120}' \\
+  "https://api.viabiliza-africa.com/api/v1/project/costing"
+
+# 4. Financials Canónicos Normalizados (ERP Connect)
+curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+  "https://api.viabiliza-africa.com/api/v1/connect/company/financials"`}
+            </pre>
+          </Card>
+        </div>
+      ) : null}
+
+      {/* Modal Aplicar Feed Connect ao /ipo */}
+      <Modal open={showIpoModal} onClose={() => setShowIpoModal(false)} title="Injectar Financials Canónicos no Módulo /ipo">
+        <div className="space-y-3 text-xs">
+          <p className="text-slate-600">Seleccione o mandato IPO de destino para importar este exercício normalizado e recalcular o DCF & Múltiplos:</p>
+          <select value={targetMandateId} onChange={(e) => setTargetMandateId(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
+            {mandates.map((m) => (
+              <option key={m.id} value={m.id}>{m.company_name} ({m.exchange_code} · {m.currency})</option>
+            ))}
+          </select>
+          <div className="flex justify-end gap-2 border-t pt-3">
+            <Button size="sm" variant="outline" onClick={() => setShowIpoModal(false)}>Cancelar</Button>
+            <Button size="sm" loading={applyingIpo} onClick={() => void handleApplyIpo()}>Importar & Recalcular</Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal Registar Preço Real */}
+      <Modal open={showContributeModal} onClose={() => setShowContributeModal(false)} title="Registar Nova Cotação na Africa Cost DB">
+        <div className="space-y-3 text-xs">
+          <Input label="Produto" value={selectedProduct} disabled />
+          <div className="grid grid-cols-2 gap-2">
+            <Input label="Província" value={newPxProv} onChange={(e) => setNewPxProv(e.target.value)} />
+            <Input label={`Preço (${costCurrency})`} type="number" value={newPxVal} onChange={(e) => setNewPxVal(e.target.value)} />
+          </div>
+          <Input label="Fornecedor / Fonte" value={newPxSupplier} onChange={(e) => setNewPxSupplier(e.target.value)} placeholder="Ex.: Bricomat / Pró-forma verificada" />
+          <div className="flex justify-end gap-2 border-t pt-3">
+            <Button size="sm" variant="outline" onClick={() => setShowContributeModal(false)}>Cancelar</Button>
+            <Button size="sm" loading={savingPrice} onClick={() => void handleContributePrice()}>Guardar na Cost DB</Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

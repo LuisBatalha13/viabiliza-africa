@@ -1,0 +1,144 @@
+import { apiRequest, apiUpload } from "@/lib/api/http-client";
+import type { IpoMandate } from "@/lib/types/ipo";
+import type {
+  CanonicalBankingPayload,
+  CanonicalErpPayload,
+  ConnectApiKeyItem,
+  ConnectCompanyFinancialsResponse,
+  ConnectFeedRecord,
+  PriceHistoryResponse,
+  PricesQueryResponse,
+  ProjectCostingResponse,
+} from "@/lib/types/connect";
+
+export const connectApi = {
+  getPrices(params?: {
+    country?: string;
+    product?: string;
+    province?: string;
+    category?: string;
+    currency?: string;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.country) qs.set("country", params.country);
+    if (params?.product) qs.set("product", params.product);
+    if (params?.province && params.province !== "ALL") qs.set("province", params.province);
+    if (params?.category && params.category !== "all") qs.set("category", params.category);
+    if (params?.currency) qs.set("currency", params.currency);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest<PricesQueryResponse>(`/prices${suffix}`, "GET");
+  },
+
+  getPriceHistory(params: {
+    product: string;
+    country?: string;
+    province?: string;
+    currency?: string;
+  }) {
+    const qs = new URLSearchParams({ product: params.product });
+    if (params.country) qs.set("country", params.country);
+    if (params.province && params.province !== "ALL") qs.set("province", params.province);
+    if (params.currency) qs.set("currency", params.currency);
+    return apiRequest<PriceHistoryResponse>(`/prices/history?${qs.toString()}`, "GET");
+  },
+
+  contributePrice(payload: {
+    product_code: string;
+    country_code: string;
+    province: string;
+    supplier_name: string;
+    price: number;
+    currency: string;
+  }) {
+    return apiRequest<Record<string, unknown>>("/prices/contribute", "POST", payload);
+  },
+
+  estimateCosting(payload: {
+    projectType: string;
+    country: string;
+    province: string;
+    area: number;
+    employees: number;
+    currency: string;
+  }) {
+    return apiRequest<ProjectCostingResponse>("/project/costing", "POST", payload);
+  },
+
+  getCompanyFinancials() {
+    return apiRequest<ConnectCompanyFinancialsResponse>("/connect/company/financials", "GET");
+  },
+
+  standardizeErpFile(payload: {
+    file: File;
+    source_system: string;
+    company_name: string;
+    period_label: string;
+    currency: string;
+  }) {
+    const fd = new FormData();
+    fd.append("file", payload.file);
+    fd.append("source_system", payload.source_system);
+    fd.append("company_name", payload.company_name);
+    fd.append("period_label", payload.period_label);
+    fd.append("currency", payload.currency);
+    return apiUpload<{ feed: ConnectFeedRecord; canonical: CanonicalErpPayload }>(
+      "/connect/erp/standardize",
+      fd,
+    );
+  },
+
+  standardizeErpJson(payload: {
+    source_system: string;
+    company_name: string;
+    period_label: string;
+    currency: string;
+    payload: Record<string, unknown>;
+  }) {
+    return apiRequest<{ feed: ConnectFeedRecord; canonical: CanonicalErpPayload }>(
+      "/connect/erp/standardize",
+      "POST",
+      payload,
+    );
+  },
+
+  standardizeBankingFile(payload: {
+    file: File;
+    bank_code: string;
+    account_number: string;
+    currency: string;
+  }) {
+    const fd = new FormData();
+    fd.append("file", payload.file);
+    fd.append("bank_code", payload.bank_code);
+    fd.append("account_number", payload.account_number);
+    fd.append("currency", payload.currency);
+    return apiUpload<{ feed: ConnectFeedRecord; canonical: CanonicalBankingPayload }>(
+      "/connect/banking/standardize",
+      fd,
+    );
+  },
+
+  applyFeedToIpo(mandateId: string, feedId?: string) {
+    return apiRequest<{ mandate: IpoMandate; imported_period: string; source_system: string }>(
+      `/connect/apply-to-ipo/${mandateId}`,
+      "POST",
+      feedId ? { feed_id: feedId } : {},
+    );
+  },
+
+  listApiKeys() {
+    return apiRequest<{ items: ConnectApiKeyItem[] }>("/connect/api-keys", "GET");
+  },
+
+  createApiKey(keyName: string) {
+    return apiRequest<{ api_key: ConnectApiKeyItem; plain_secret_once: string }>(
+      "/connect/api-keys",
+      "POST",
+      { key_name: keyName },
+    );
+  },
+
+  revokeApiKey(keyId: string) {
+    return apiRequest<{ revoked: boolean }>(`/connect/api-keys/${keyId}`, "DELETE");
+  },
+};

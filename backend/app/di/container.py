@@ -442,6 +442,19 @@ from app.application.use_cases.markets.aeo_use_cases import (
     SimulateAeoPolicyUseCase,
     SyncAeoWorldBankUseCase,
 )
+from app.domain.repositories.connect_cost_repository import IConnectCostRepository
+from app.infrastructure.supabase.connect_cost_repository import SupabaseConnectCostRepository
+from app.application.use_cases.connect.connect_cost_use_cases import (
+    ApplyConnectFeedToIpoUseCase,
+    EstimateProjectCostingUseCase,
+    GetCanonicalCompanyFinancialsUseCase,
+    IngestMarketPriceUseCase,
+    ManageConnectApiKeysUseCase,
+    QueryPriceHistoryUseCase,
+    QueryPricesUseCase,
+    StandardizeBankFeedUseCase,
+    StandardizeErpFeedUseCase,
+)
 
 
 @dataclass
@@ -736,6 +749,18 @@ class Container:
     export_aeo_outlook_pdf_use_case: ExportAeoOutlookPdfUseCase
     apply_aeo_macro_to_ipo_use_case: ApplyAeoMacroToIpoUseCase
 
+    # ViabilizA+ Connect & Africa Cost Intelligence Platform (ACIP)
+    connect_cost_repository: IConnectCostRepository
+    query_prices_use_case: QueryPricesUseCase
+    query_price_history_use_case: QueryPriceHistoryUseCase
+    ingest_market_price_use_case: IngestMarketPriceUseCase
+    estimate_project_costing_use_case: EstimateProjectCostingUseCase
+    standardize_erp_feed_use_case: StandardizeErpFeedUseCase
+    standardize_bank_feed_use_case: StandardizeBankFeedUseCase
+    get_canonical_company_financials_use_case: GetCanonicalCompanyFinancialsUseCase
+    apply_connect_feed_to_ipo_use_case: ApplyConnectFeedToIpoUseCase
+    manage_connect_api_keys_use_case: ManageConnectApiKeysUseCase
+
 
 def _create_trello_provider(config: Config):
     """Inicializa Trello apenas se credenciais e dependência requests existirem."""
@@ -928,6 +953,7 @@ def build_container(config: Config | None = None) -> Container:
     fx_rate_repository = SupabaseFxRateRepository(supabase)
     market_repository = SupabaseMarketRepository(supabase)
     aeo_repository = SupabaseAeoRepository(supabase)
+    connect_cost_repository = SupabaseConnectCostRepository(supabase)
     ipo_entitlement_service = IpoEntitlementService(subscription_repository, subscription_service)
     erp_billing_entitlement_service = ErpBillingEntitlementService(
         subscription_repository,
@@ -2006,4 +2032,18 @@ def build_container(config: Config | None = None) -> Container:
             ipo_mandate_repository,
             ipo_entitlement_service,
         ),
+        connect_cost_repository=connect_cost_repository,
+        query_prices_use_case=QueryPricesUseCase(connect_cost_repository, fx_rate_repository),
+        query_price_history_use_case=QueryPriceHistoryUseCase(connect_cost_repository, fx_rate_repository),
+        ingest_market_price_use_case=IngestMarketPriceUseCase(connect_cost_repository),
+        estimate_project_costing_use_case=EstimateProjectCostingUseCase(connect_cost_repository, fx_rate_repository),
+        standardize_erp_feed_use_case=StandardizeErpFeedUseCase(connect_cost_repository),
+        standardize_bank_feed_use_case=StandardizeBankFeedUseCase(connect_cost_repository),
+        get_canonical_company_financials_use_case=GetCanonicalCompanyFinancialsUseCase(connect_cost_repository),
+        apply_connect_feed_to_ipo_use_case=ApplyConnectFeedToIpoUseCase(
+            connect_cost_repository,
+            ipo_mandate_repository,
+            ipo_entitlement_service,
+        ),
+        manage_connect_api_keys_use_case=ManageConnectApiKeysUseCase(connect_cost_repository),
     )

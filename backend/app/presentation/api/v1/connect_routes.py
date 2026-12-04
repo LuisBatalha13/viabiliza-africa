@@ -1,0 +1,220 @@
+"""Rotas REST do ViabilizA+ Connect Layer, Africa Cost Intelligence Platform & API Gateway."""
+
+from __future__ import annotations
+
+from functools import wraps
+import json
+from uuid import UUID
+
+from flask import Blueprint, g, jsonify, request
+
+from app.di.container import Container
+from app.domain.exceptions.domain_exceptions import AuthenticationError, ValidationError
+from app.presentation.decorators.rbac import require_auth
+
+connect_bp = Blueprint("connect_cost", __name__, url_prefix="/api/v1")
+
+
+def require_auth_or_api_key(fn):
+    """Permite acesso autenticado via JWT Bearer OU via chave API `X-Viabiliza-Api-Key` com metering."""
+
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        api_key = request.headers.get("X-Viabiliza-Api-Key")
+        container: Container = connect_bp.container  # type: ignore[attr-defined]
+        if api_key:
+            key_rec = container.manage_connect_api_keys_use_case.authenticate_key(api_key)
+            if key_rec is None:
+                raise AuthenticationError("Chave X-Viabiliza-Api-Key inválida ou revogada.")
+            g.api_key_owner_id = UUID(str(key_rec["owner_id"]))
+            g.api_key_record = key_rec
+            return fn(*args, **kwargs)
+
+        # Fallback para autenticação JWT padrão executando decorator require_auth
+        return require_auth(fn)(*args, **kwargs)
+
+    return wrapper
+
+
+def _effective_owner_id() -> UUID:
+    if getattr(g, "api_key_owner_id", None) is not None:
+        return g.api_key_owner_id
+    return g.current_user.id
+
+
+# ── Africa Cost Intelligence Platform (ACIP) ──────────────────────────────────
+
+
+@connect_bp.get("/prices")
+@require_auth_or_api_key
+def get_market_prices():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.query_prices_use_case.execute(
+        country_code=request.args.get("country") or "AO",
+        product_code=request.args.get("product"),
+        province=request.args.get("province"),
+        category=request.args.get("category"),
+        display_currency=request.args.get("currency"),
+    )
+    return jsonify(res), 200
+
+
+@connect_bp.get("/prices/history")
+@require_auth_or_api_key
+def get_market_price_history():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.query_price_history_use_case.execute(
+        product_code=request.args.get("product") or "cimento_50kg",
+        country_code=request.args.get("country") or "AO",
+        province=request.args.get("province"),
+        display_currency=request.args.get("currency"),
+    )
+    return jsonify(res), 200
+
+
+@connect_bp.post("/prices/contribute")
+@require_auth
+def contribute_market_price():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.ingest_market_price_use_case.execute(
+        user=g.current_user,
+        payload=request.get_json(silent=True) or {},
+    )
+    return jsonify(res), 201
+
+
+@connect_bp.post("/project/costing")
+@require_auth_or_api_key
+def estimate_project_costing():
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.estimate_project_costing_use_case.execute(
+        project_type=str(body.get("projectType") or body.get("project_type") or "factory"),
+        country_code=str(body.get("country") or body.get("country_code") or "AO"),
+        province=str(body.get("location") or body.get("province") or "Huambo"),
+        area_m2=float(body.get("area") or body.get("area_m2") or 2500.0),
+        employees=int(body.get("employees") or 60),
+        currency=str(body.get("currency") or "AOA"),
+    )
+    return jsonify(res), 200
+
+
+# ── ViabilizA+ Connect Layer & Data Standardizer ──────────────────────────────
+
+
+@connect_bp.get("/connect/company/financials")
+@require_auth_or_api_key
+def get_canonical_company_financials():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.get_canonical_company_financials_use_case.execute(owner_id=_effective_owner_id())
+    return jsonify(res), 200
+
+
+@connect_bp.post("/connect/erp/standardize")
+@require_auth
+def standardize_erp_feed():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    if "file" in request.files:
+        up = request.files["file"]
+        raw_bytes = up.read()
+        if not raw_bytes:
+            raise ValidationError("Ficheiro ERP/SAF-T vazio.")
+        res = container.standardize_erp_feed_use_case.execute(
+            user=g.current_user,
+            source_system=request.form.get("source_system") or "primavera",
+            company_name=request.form.get("company_name") or "Empresa Cliente SA",
+            period_label=request.form.get("period_label") or "2025",
+            currency=request.form.get("currency") or "AOA",
+            filename=up.filename or "balancete.csv",
+            raw_bytes=raw_bytes,
+        )
+        return jsonify(res), 201
+
+    body = request.get_json(silent=True) or {}
+    payload_obj = body.get("payload")
+    if isinstance(payload_obj, str):
+        payload_obj = json.loads(payload_obj)
+    res = container.standardize_erp_feed_use_case.execute(
+        user=g.current_user,
+        source_system=str(body.get("source_system") or "sap"),
+        company_name=str(body.get("company_name") or "Empresa Cliente SA"),
+        period_label=str(body.get("period_label") or "2025"),
+        currency=str(body.get("currency") or "AOA"),
+        json_payload=payload_obj if isinstance(payload_obj, dict) else body,
+    )
+    return jsonify(res), 201
+
+
+@connect_bp.post("/connect/banking/standardize")
+@require_auth
+def standardize_banking_feed():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    if "file" in request.files:
+        up = request.files["file"]
+        raw_bytes = up.read()
+        if not raw_bytes:
+            raise ValidationError("Extracto bancário vazio.")
+        res = container.standardize_bank_feed_use_case.execute(
+            user=g.current_user,
+            bank_code=request.form.get("bank_code") or "bai",
+            account_number=request.form.get("account_number") or "0000-0000-01",
+            currency=request.form.get("currency") or "AOA",
+            filename=up.filename or "extrato.csv",
+            raw_bytes=raw_bytes,
+        )
+        return jsonify(res), 201
+
+    body = request.get_json(silent=True) or {}
+    res = container.standardize_bank_feed_use_case.execute(
+        user=g.current_user,
+        bank_code=str(body.get("bank_code") or "bai"),
+        account_number=str(body.get("account_number") or "0000-0000-01"),
+        currency=str(body.get("currency") or "AOA"),
+        json_payload=body,
+    )
+    return jsonify(res), 201
+
+
+@connect_bp.post("/connect/apply-to-ipo/<uuid:mandate_id>")
+@require_auth
+def apply_connect_to_ipo(mandate_id: UUID):
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.apply_connect_feed_to_ipo_use_case.execute(
+        user=g.current_user,
+        mandate_id=mandate_id,
+        feed_id=body.get("feed_id"),
+    )
+    return jsonify(res), 200
+
+
+# ── API Gateway Key Management ────────────────────────────────────────────────
+
+
+@connect_bp.get("/connect/api-keys")
+@require_auth
+def list_connect_api_keys():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    items = container.manage_connect_api_keys_use_case.list_keys(user=g.current_user)
+    return jsonify({"items": items}), 200
+
+
+@connect_bp.post("/connect/api-keys")
+@require_auth
+def create_connect_api_key():
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.manage_connect_api_keys_use_case.create_key(
+        user=g.current_user,
+        key_name=str(body.get("key_name") or ""),
+        scopes=body.get("scopes"),
+    )
+    return jsonify(res), 201
+
+
+@connect_bp.delete("/connect/api-keys/<uuid:key_id>")
+@require_auth
+def revoke_connect_api_key(key_id: UUID):
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.manage_connect_api_keys_use_case.revoke_key(user=g.current_user, key_id=key_id)
+    return jsonify(res), 200

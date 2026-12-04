@@ -258,6 +258,10 @@ interface ProjectWizardProps {
     commodity?: string;
     importCategory?: string;
     clientId?: string;
+    country?: string;
+    currency?: string;
+    investmentAmount?: string;
+    name?: string;
   };
   onSuccess?: (project: Project) => void;
 }
@@ -343,15 +347,16 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       geocode_source: project?.geocode_source ?? "",
       name:
         project?.name ??
+        prefill?.name ??
         (prefill?.commodity
           ? `Unidade de Industrialização (${prefill.commodity.replace(/_/g, " ")})`
           : ""),
       description: project?.description ?? "",
       sector: project?.sector ?? prefill?.sector ?? "",
-      country: project?.country ?? "AO",
-      currency: project?.currency ?? "AOA",
+      country: project?.country ?? prefill?.country ?? "AO",
+      currency: project?.currency ?? prefill?.currency ?? "AOA",
       promoter_type: project?.promoter_type ?? "private_corporate",
-      investment_amount: project?.investment_amount ?? "",
+      investment_amount: project?.investment_amount ?? prefill?.investmentAmount ?? "",
       project_horizon_years: project?.project_horizon_years ?? 5,
       bank_code: project?.bank_code ?? "",
       financing_type: project?.financing_type ?? "",
