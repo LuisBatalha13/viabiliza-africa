@@ -67,9 +67,9 @@ class StrategicInsightsService:
             "Integração em cadeias de valor regionais (SADC / AfCFTA)",
         ]
         if sadc.get("is_promoted") and sadc.get("incentive_guidance_pt"):
-            opportunities[1] = f"[PROMOVIDO_COM_INCENTIVOS · {agency}] {sadc['incentive_guidance_pt']}"
+            opportunities[1] = f"Sector prioritário com incentivos ({agency}): {sadc['incentive_guidance_pt']}"
         if sadc.get("is_structural_need") and sadc.get("structural_guidance_pt"):
-            opportunities[0] = f"[NECESSIDADE_ESTRUTURAL] {sadc['structural_guidance_pt']}"
+            opportunities[0] = f"Necessidade estrutural de mercado: {sadc['structural_guidance_pt']}"
 
         return {
             "strengths": [

@@ -571,8 +571,12 @@ class ViabilityCalculator(IFinancialCalculator):
         dscr_values = [d for d in cash_flows.dscr_annual[op_start:] if d is not None]
         if not dscr_values:
             dscr_values = [d for d in cash_flows.dscr_annual[1:] if d is not None]
-        dscr_min = min(dscr_values) if dscr_values else None
-        dscr_avg = (sum(dscr_values) / len(dscr_values)) if dscr_values else None
+        raw_dscr_min = min(dscr_values) if dscr_values else None
+        raw_dscr_avg = (sum(dscr_values) / len(dscr_values)) if dscr_values else None
+        # Leverage Guard: dívida < 5% do I0 torna DSCR/LLCR/ICR artificialmente inflacionados (ex.: 161x)
+        is_unlevered = (debt <= 0.0) or (eff_debt_ratio < 5.0)
+        dscr_min = None if is_unlevered else raw_dscr_min
+        dscr_avg = None if is_unlevered else raw_dscr_avg
 
         # Liquidez real do Balanço Previsional (sem constantes falsas se passivo corrente == 0)
         bs_last = cash_flows.balance_sheet[-1] if len(cash_flows.balance_sheet) > 1 else {}
@@ -743,10 +747,15 @@ class ViabilityCalculator(IFinancialCalculator):
             capex_total=cash_flows.capex_initial,
             debt_amount=debt,
         )
-        add("llcr", "LLCR (Loan Life Coverage Ratio)", adv_vuiff["llcr"], "x", "risco")
-        add("icr_min", "ICR Mínimo (Cobertura de Juros EBIT)", adv_vuiff["icr_min"], "x", "liquidez")
+        llcr_rep = None if is_unlevered else adv_vuiff["llcr"]
+        icr_min_rep = None if is_unlevered else adv_vuiff["icr_min"]
+        icr_avg_rep = None if is_unlevered else adv_vuiff["icr_avg"]
+        collateral_rep = None if is_unlevered else adv_vuiff["collateral_coverage"]
+
+        add("llcr", "LLCR (Loan Life Coverage Ratio)", llcr_rep, "x", "risco")
+        add("icr_min", "ICR Mínimo (Cobertura de Juros EBIT)", icr_min_rep, "x", "liquidez")
         add("debt_capacity", "Capacidade Máx. Dívida (1.25x)", adv_vuiff["debt_capacity"], ccy, "liquidez")
-        add("collateral_coverage", "Cobertura de Garantias (Activos)", adv_vuiff["collateral_coverage"], "x", "risco")
+        add("collateral_coverage", "Cobertura de Garantias (Activos)", collateral_rep, "x", "risco")
         add("eva_avg", "EVA Médio Anual", adv_vuiff["eva_avg"], ccy, "valor")
 
         by_category: dict[str, list[dict]] = {}
@@ -755,14 +764,16 @@ class ViabilityCalculator(IFinancialCalculator):
                 {"key": ind.key, "label": ind.label, "value": ind.value, "unit": ind.unit}
             )
 
-        dscr_ok = (dscr_min is None) or (dscr_min >= 1.20)
-        dscr_bankable_ok = (dscr_min is None) or (dscr_min > DSCR_BANKABLE_TARGET)
+        dscr_ok = True if is_unlevered else ((dscr_min is None) or (dscr_min >= 1.20))
+        dscr_bankable_ok = False if is_unlevered else ((dscr_min is not None) and (dscr_min > DSCR_BANKABLE_TARGET))
         has_neg_initial = bool(fcff and fcff[0] < 0)
         tir_ok = (tir is not None and tir > float(assumptions.discount_rate)) if has_neg_initial else True
         is_viable = bool((vpl > 0 and tir_ok and dscr_ok) or (is_ppp and enpv > 0 and dscr_ok))
 
-        # Índice Universal VUIFF v1.0 resumido (SSoT para UI & API)
-        fin_p = 50.0 + (18.0 if vpl > 0 else 0.0) + (min(16.0, max(4.0, (float(tir) - float(assumptions.discount_rate)) * 0.8)) if tir and float(tir) > float(assumptions.discount_rate) else 0.0) + (10.0 if (dscr_min is None or dscr_min >= 1.25) else 4.0) + (6.0 if (adv_vuiff["llcr"] is None or adv_vuiff["llcr"] >= 1.25) else 0.0)
+        # Índice Universal VUIFF v1.0 resumido (SSoT para UI & API — sem bónus artificial em dívida < 5%)
+        dscr_pts = 5.0 if is_unlevered else (10.0 if (dscr_min is not None and dscr_min >= 1.25) else (5.0 if (dscr_min is not None and dscr_min >= 1.10) else 2.0))
+        llcr_pts = 2.0 if is_unlevered else (6.0 if (llcr_rep is not None and llcr_rep >= 1.25) else 0.0)
+        fin_p = 50.0 + (18.0 if vpl > 0 else 0.0) + (min(16.0, max(4.0, (float(tir) - float(assumptions.discount_rate)) * 0.8)) if tir and float(tir) > float(assumptions.discount_rate) else 0.0) + dscr_pts + llcr_pts
         eco_p = 68.0 + (14.0 if enpv > 0 else 0.0) + min(12.0, max(0.0, (bcr - 1.0) * 15.0))
         base_vuiff = round(
             min(100.0, max(0.0, 0.10 * 78.0 + 0.15 * 79.0 + 0.20 * min(100.0, fin_p) + 0.10 * min(100.0, eco_p) + 0.10 * 78.0 + 0.10 * 76.0 + 0.15 * (82.0 if is_viable else 52.0) + 0.10 * 79.0)),
@@ -800,6 +811,44 @@ class ViabilityCalculator(IFinancialCalculator):
         ro_expand = fm.black_scholes_real_option(dcf_ev * 0.30, cash_flows.capex_initial * 0.30, 2.0, ro_r, ro_sigma, "call")
         ro_defer = round(max(0.0, fm.black_scholes_real_option(dcf_ev, i0, 1.0, ro_r, ro_sigma, "call") - max(0.0, dcf_ev - i0)), 2)
         ro_abandon = fm.black_scholes_real_option(dcf_ev * 0.55, cash_flows.capex_initial * 0.55, 2.0, ro_r, ro_sigma, "put")
+        from app.domain.catalog.country_packs import compute_capm_wacc
+
+        capm_audit = compute_capm_wacc(
+            country_code=getattr(assumptions, "country", None) or "AO",
+            currency=ccy,
+            debt_ratio_pct=eff_debt_ratio,
+            interest_rate_pct=float(assumptions.interest_rate or 0.0),
+            tax_rate_pct=float(assumptions.tax_rate or 25.0),
+            applied_wacc_pct=float(assumptions.discount_rate),
+        )
+        cap_exceeded = False
+        cap_exceeded_year = None
+        cap_max_util_pct = None
+        cap_warning_pt = None
+        op_drv = getattr(assumptions, "operational_drivers", None) or {}
+        if isinstance(op_drv, dict) and op_drv.get("utilization_pct") not in (None, ""):
+            try:
+                u0 = float(op_drv["utilization_pct"])
+                real_g = (1.0 + float(assumptions.revenue_growth_rate) / 100.0) / max(
+                    0.5, 1.0 + float(assumptions.inflation_rate) / 100.0
+                )
+                peak_u = u0
+                for yr_idx in range(1, horizon_years + 1):
+                    u_yr = u0 * (real_g ** max(0, yr_idx - 1))
+                    if u_yr > peak_u:
+                        peak_u = u_yr
+                    if u_yr > 100.5 and cap_exceeded_year is None:
+                        cap_exceeded = True
+                        cap_exceeded_year = yr_idx
+                cap_max_util_pct = round(peak_u, 1)
+                if cap_exceeded:
+                    cap_warning_pt = (
+                        f"Volume implícito atinge {cap_max_util_pct:.1f}% da capacidade instalada no Ano {horizon_years} "
+                        f"(ultrapassa 100% no Ano {cap_exceeded_year}) sem CAPEX de expansão."
+                    )
+            except (TypeError, ValueError):
+                pass
+
         summary = {
             "vpl": round(vpl, 2),
             "tir": round(tir, 4) if tir is not None else None,
@@ -822,11 +871,18 @@ class ViabilityCalculator(IFinancialCalculator):
             "payback_discounted_years": round(dpayback, 2) if dpayback is not None else None,
             "dscr_avg": round(dscr_avg, 2) if dscr_avg is not None else None,
             "dscr_min": round(dscr_min, 2) if dscr_min is not None else None,
-            "llcr": adv_vuiff["llcr"],
-            "icr_avg": adv_vuiff["icr_avg"],
-            "icr_min": adv_vuiff["icr_min"],
+            "llcr": llcr_rep,
+            "icr_avg": icr_avg_rep,
+            "icr_min": icr_min_rep,
             "debt_capacity": adv_vuiff["debt_capacity"],
-            "collateral_coverage": adv_vuiff["collateral_coverage"],
+            "collateral_coverage": collateral_rep,
+            "is_unlevered": is_unlevered,
+            "capm_analysis": capm_audit,
+            "capm_wacc_warning": capm_audit["warning_pt"],
+            "capacity_exceeded": cap_exceeded,
+            "capacity_exceeded_year": cap_exceeded_year,
+            "capacity_max_utilization_pct": cap_max_util_pct,
+            "capacity_warning": cap_warning_pt,
             "eva_avg": adv_vuiff["eva_avg"],
             "dscr_bankable_target": DSCR_BANKABLE_TARGET,
             "dscr_bankable_compliant": dscr_bankable_ok,

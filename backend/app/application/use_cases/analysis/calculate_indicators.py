@@ -77,12 +77,17 @@ class CalculateIndicatorsUseCase:
         capex_items_sum = sum(
             float(i.total_amount) for i in cost_items if i.item_type == CostItemType.CAPEX
         )
+        opex_items_sum = sum(
+            float(i.total_amount) for i in cost_items if i.item_type == CostItemType.OPEX
+        )
         reconciliation = FinancialReconciliationEngine().validate(
             assumptions=assumptions,
             cash_flows=cash_flows,
             summary=result.summary,
             validated_capex_items_sum=capex_items_sum if (capex_items_sum > 0 and not (assumptions_overrides and assumptions_overrides.get("capex_total"))) else None,
+            validated_opex_items_sum=opex_items_sum if (opex_items_sum > 0 and not (assumptions_overrides and assumptions_overrides.get("opex_annual"))) else None,
             horizon_years=horizon,
+            currency=proj_currency,
         )
         if not reconciliation.is_reconciled:
             raise ValidationError(
@@ -120,6 +125,7 @@ class CalculateIndicatorsUseCase:
             **result.summary,
             "reconciliation_passed": reconciliation.is_reconciled,
             "reconciliation_controls_passed": f"{sum(1 for c in reconciliation.checks if c.passed)}/{len(reconciliation.checks)}",
+            "reconciliation_warnings": reconciliation.warnings,
         }
         indicators_payload = {
             "items": [

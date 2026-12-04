@@ -2131,12 +2131,17 @@ class InternationalReportPdf(PdfReportBuilder):
                 f"{c_name} ({cp['investment_agency']}): {strat}. {self._t('Prioridade sectorial', 'Sector priority')}: {sadc_cls.get('advisory_summary_pt') if self.lang == 'pt' else sadc_cls.get('advisory_summary_en', sadc_cls.get('advisory_summary_pt'))}"
             )
         )
+        _tag_lbl_map = {
+            "PROMOVIDO_COM_INCENTIVOS": self._t("Promovido c/ Incentivos", "State-Promoted Incentives"),
+            "NECESSIDADE_ESTRUTURAL": self._t("Necessidade Estrutural", "Structural Priority Need"),
+        }
+        sadc_tag_lbls = [_tag_lbl_map.get(tg, tg) for tg in (sadc_cls.get("tags") or [])]
         macro_rows = [
             [self._t("ECONOMIA INTERNACIONAL", "GLOBAL ECONOMY"), Paragraph(str(eco["international_economy_pt"]), self.styles["ExecCell"])],
             [f"{self._t('PRODUTO MUNDIAL', 'WORLD MARKET')}\n({eco['product_focus'][:26]})", Paragraph(str(eco["world_product_pt"]), self.styles["ExecCell"])],
             [f"{self._t('ECONOMIA NACIONAL', 'NATIONAL ECONOMY')}\n({c_name} · {cp['investment_agency']})", Paragraph(nat_text, self.styles["ExecCell"])],
             [
-                f"{self._t('PRIORIDADE SADC / IDE', 'SADC / FDI PRIORITY')}\n({', '.join(sadc_cls['tags']) or self._t('REGIME GERAL', 'GENERAL REGIME')})",
+                f"{self._t('PRIORIDADE SADC / IDE', 'SADC / FDI PRIORITY')}\n({', '.join(sadc_tag_lbls) or self._t('REGIME GERAL', 'GENERAL REGIME')})",
                 Paragraph(str(sadc_cls.get("advisory_summary_en") if (self.lang == "en" and sadc_cls.get("advisory_summary_en")) else sadc_cls["advisory_summary_pt"]), self.styles["ExecCell"]),
             ],
         ]
@@ -2154,6 +2159,12 @@ class InternationalReportPdf(PdfReportBuilder):
                 self.styles["ExecH2"],
             )
         )
+        from app.domain.catalog.country_packs import get_country_pack
+
+        c_pack = get_country_pack(getattr(self.data.project, "country", "AO"))
+        ind_mult = float(eco.get("jobs_multiplier", 1.5))
+        tot_mult = 1.0 + ind_mult
+        payroll_lbl = c_pack["payroll_tax_label_en"] if self.lang == "en" else c_pack["payroll_tax_label_pt"]
         impact_rows = [
             [
                 self._t("VAB — Ano 1 / Média Anual", "GVA — Year 1 / Annual Avg."),
@@ -2166,18 +2177,18 @@ class InternationalReportPdf(PdfReportBuilder):
             [
                 self._t(f"VAB Acumulado ({horizon} Anos)", f"Cumulative GVA ({horizon} Years)"),
                 f"<b>{self._safe_money(eco.get('vab_total', 0.0))}</b>",
-                self._t("Riqueza nova líquida gerada na economia nacional (Salários + EBITDA + Impostos)", "Net new value created in domestic economy (Payroll + EBITDA + Taxes)"),
+                self._t("Riqueza nova líquida gerada na economia nacional (Salários + Encargos + EBITDA)", "Net new value created in domestic economy (Payroll + Statutory Charges + EBITDA)"),
             ],
             [
                 self._t("Emprego Directo & Indirecto", "Direct & Indirect Employment"),
                 f"{int(eco.get('direct_jobs', 0))} dir. + {int(eco.get('indirect_jobs', 0))} indir. = <b>{int(eco.get('total_jobs', 0))} {self._t('postos', 'jobs')}</b>",
                 self._t(
-                    f"Multiplicador sectorial {float(eco.get('jobs_multiplier', 1.5)):.1f}x · Inclusão: {float(eco.get('women_pct', 0.0)):.0f}% mulheres · {float(eco.get('youth_pct', 0.0)):.0f}% jovens",
-                    f"Sector multiplier {float(eco.get('jobs_multiplier', 1.5)):.1f}x · Inclusion: {float(eco.get('women_pct', 0.0)):.0f}% women · {float(eco.get('youth_pct', 0.0)):.0f}% youth",
+                    f"Multiplicador indirecto {ind_mult:.1f}x (factor total {tot_mult:.1f}x) · Inclusão: {float(eco.get('women_pct', 0.0)):.0f}% mulheres · {float(eco.get('youth_pct', 0.0)):.0f}% jovens",
+                    f"Indirect multiplier {ind_mult:.1f}x (total factor {tot_mult:.1f}x) · Inclusion: {float(eco.get('women_pct', 0.0)):.0f}% women · {float(eco.get('youth_pct', 0.0)):.0f}% youth",
                 ),
             ],
             [
-                self._t("Massa Salarial & Seg. Social (8% + 3%)", "Total Payroll & Social Security"),
+                f"{self._t('Massa Salarial & Encargos', 'Total Payroll & Statutory')} ({payroll_lbl})",
                 self._safe_money(eco.get("payroll_total", 0.0)),
                 self._t(
                     f"Contribuição Patronal: {self._safe_money(eco.get('inss_patronal_total', 0.0))} · Trabalhador: {self._safe_money(eco.get('inss_trabalhador_total', 0.0))}",
@@ -3835,7 +3846,18 @@ class InternationalReportPdf(PdfReportBuilder):
         base_npv = float(base_npv_raw) * fx_chart
         npv_dist_scaled = [float(v) * fx_chart for v in npv_dist]
         chart4 = build_tornado_sensitivity_chart(tornado_npv, base_npv, currency=self.currency, width=250, height=126, theme=self.theme, language=self.lang)
-        chart5 = build_monte_carlo_histogram_chart(npv_dist_scaled, prob_pct, currency=self.currency, width=250, height=126, theme=self.theme, language=self.lang)
+        chart5 = build_monte_carlo_histogram_chart(
+            npv_dist_scaled,
+            prob_pct,
+            currency=self.currency,
+            width=250,
+            height=126,
+            theme=self.theme,
+            language=self.lang,
+            percentiles=pcts,
+            statistics=stats,
+            fx_rate=fx_chart,
+        )
         risk_charts = Table([[chart4, chart5]], colWidths=[9.0 * cm, 9.0 * cm])
         risk_charts.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
         self.elements.append(risk_charts)

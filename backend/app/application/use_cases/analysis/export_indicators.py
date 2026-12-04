@@ -62,11 +62,14 @@ class ExportIndicatorsUseCase:
         cost_items = []
         raw_items = self._items.find_by_project(project_id)
         capex_items_sum = 0.0
+        opex_items_sum = 0.0
         for item in raw_items:
             amt = float(item.total_amount)
             itype = item.item_type.value if item.item_type else ""
             if item.item_type == CostItemType.CAPEX:
                 capex_items_sum += amt
+            elif item.item_type == CostItemType.OPEX:
+                opex_items_sum += amt
             cost_items.append(
                 {
                     "item_type": itype,
@@ -119,13 +122,17 @@ class ExportIndicatorsUseCase:
             if isinstance(stored.indicators, dict)
             else None
         )
+        raw_ccy = getattr(ctx.project, "currency", None)
+        proj_currency = raw_ccy.value if hasattr(raw_ccy, "value") else (str(raw_ccy) if raw_ccy else "AOA")
         if reconciliation_dict is None and result.cash_flows.years:
             rec = FinancialReconciliationEngine().validate(
                 assumptions=FinancialAssumptions.from_dict(assumptions_dict),
                 cash_flows=result.cash_flows,
                 summary=result.summary,
                 validated_capex_items_sum=capex_items_sum if capex_items_sum > 0 else None,
+                validated_opex_items_sum=opex_items_sum if opex_items_sum > 0 else None,
                 horizon_years=horizon,
+                currency=proj_currency,
             )
             reconciliation_dict = rec.to_dict()
         if isinstance(reconciliation_dict, dict):
@@ -139,9 +146,9 @@ class ExportIndicatorsUseCase:
             result,
             project_name=ctx.project.name,
             company_name=ctx.project.company_name,
-            sector=ctx.project.sector.value if ctx.project.sector else None,
-            country=ctx.project.country.value if ctx.project.country else None,
-            currency=ctx.project.currency.value if ctx.project.currency else "AOA",
+            sector=ctx.project.sector.value if getattr(ctx.project, "sector", None) else None,
+            country=ctx.project.country.value if getattr(ctx.project, "country", None) else None,
+            currency=proj_currency,
             assumptions=assumptions_dict or None,
             calculation_hash=stored.calculation_hash,
             analysis_date=stored.created_at,

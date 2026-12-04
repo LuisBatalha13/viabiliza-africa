@@ -391,7 +391,9 @@ def compute_bankable_diagnostic_metrics(
                 land += val
             elif any(k in txt for k in ("infra", "armaz", "obra", "nave", "edif")):
                 infra += val
-            elif any(k in txt for k in ("software", "erp", "ti", "sistema", "cloud")):
+            elif any(k in txt for k in ("solar", "energia", "equip", "máquina", "maquina")):
+                equip += val
+            elif any(k in txt for k in ("software", "erp", "ti ", "cloud")):
                 soft += val
             elif any(k in txt for k in ("licen", "alvar", "registo", "legal")):
                 lic += val

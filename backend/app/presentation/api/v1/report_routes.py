@@ -48,7 +48,7 @@ def generate_report(project_id: UUID):
         project_id=project_id,
         report_type=data["report_type"],
         language=data["language"],
-        currency=data["currency"],
+        currency=data.get("currency"),
         print_optimized=data.get("print_optimized", False),
         template_style=data.get("template_style", "classic"),
         deliverable_format=data.get("deliverable_format", "feasibility_study"),

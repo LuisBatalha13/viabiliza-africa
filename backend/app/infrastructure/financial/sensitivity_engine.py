@@ -69,6 +69,11 @@ class TornadoSensitivityEngine(ISensitivityEngine):
             if base_irr is not None and low_irr is not None and high_irr is not None:
                 irr_range = max(abs(low_irr - base_irr), abs(high_irr - base_irr))
 
+            shock_unit = (
+                "pp"
+                if var.key in ("discount_rate", "tax_rate", "interest_rate", "revenue_growth_rate", "opex_growth_rate")
+                else "%"
+            )
             tornado_npv.append(
                 {
                     "key": var.key,
@@ -77,6 +82,7 @@ class TornadoSensitivityEngine(ISensitivityEngine):
                     "high_npv": round(high_npv, 2),
                     "base_npv": round(base_npv, 2),
                     "impact": round(npv_range, 2),
+                    "shock_unit": shock_unit,
                 }
             )
             tornado_irr.append(
@@ -87,6 +93,7 @@ class TornadoSensitivityEngine(ISensitivityEngine):
                     "high_irr": high_irr,
                     "base_irr": base_irr,
                     "impact": round(irr_range, 4),
+                    "shock_unit": shock_unit,
                 }
             )
             var_details.append(
@@ -96,6 +103,7 @@ class TornadoSensitivityEngine(ISensitivityEngine):
                     "base_value": var.base_value,
                     "shock_low_pct": var.shock_low_pct,
                     "shock_high_pct": var.shock_high_pct,
+                    "shock_unit": shock_unit,
                 }
             )
 
@@ -117,7 +125,7 @@ class TornadoSensitivityEngine(ISensitivityEngine):
         if key not in data or data[key] is None:
             return assumptions
         val = float(data[key])
-        if key in ("discount_rate", "tax_rate", "interest_rate"):
+        if key in ("discount_rate", "tax_rate", "interest_rate", "revenue_growth_rate", "opex_growth_rate"):
             # Taxas em pontos percentuais (ex.: -2/+2 pp sobre 12% -> 10%..14%)
             new_val = max(0.5 if key == "discount_rate" else 0.0, val + shock_pct)
         else:

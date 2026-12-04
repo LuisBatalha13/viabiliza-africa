@@ -143,9 +143,11 @@ class TestSadc16MatrixAndCurrencies(unittest.TestCase):
             qr_image_b64=None,
             template_style="classic",
         ).build()
-        text = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+        text = " ".join((p.extract_text() or "") for p in PdfReader(io.BytesIO(pdf_bytes)).pages)
+        text = " ".join(text.split())
         self.assertIn("APIEX", text)
-        self.assertIn("PROMOVIDO_COM_INCENTIVOS", text)
+        self.assertIn("Promovido c/ Incentivos", text)
+        self.assertNotIn("[PROMOVIDO_COM_INCENTIVOS", text)
 
 
 if __name__ == "__main__":

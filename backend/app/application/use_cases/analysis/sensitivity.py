@@ -21,10 +21,12 @@ class RunSensitivityUseCase:
 
     DEFAULT_VARIABLES = [
         ("annual_revenue_year1", "Receita Ano 1", -10, 10),
-        ("revenue_growth_rate", "Crescimento Receita", -20, 20),
-        ("opex_growth_rate", "Crescimento OPEX", -15, 15),
-        ("discount_rate", "Taxa de Desconto", -2, 2),
-        ("tax_rate", "Taxa de Imposto", -5, 5),
+        ("opex_annual", "OPEX Anual", -10, 10),
+        ("capex_total", "CAPEX Total", -10, 10),
+        ("revenue_growth_rate", "Crescimento Receita (pp)", -2, 2),
+        ("opex_growth_rate", "Crescimento OPEX (pp)", -2, 2),
+        ("discount_rate", "Taxa de Desconto (WACC pp)", -2, 2),
+        ("tax_rate", "Taxa de Imposto (pp)", -5, 5),
     ]
 
     def __init__(
@@ -72,7 +74,7 @@ class RunSensitivityUseCase:
         )
         horizon = ctx.project.project_horizon_years
 
-        sens_vars = self._build_variables(assumptions.to_dict(), variables)
+        sens_vars = self._build_variables(assumptions.to_dict(), variables, investment=investment)
         if len(sens_vars) < TornadoSensitivityEngine.MIN_VARIABLES:
             raise ValidationError(
                 f"Mínimo de {TornadoSensitivityEngine.MIN_VARIABLES} variáveis"
@@ -107,14 +109,14 @@ class RunSensitivityUseCase:
         return to_sensitivity_output(analysis)
 
     def _build_variables(
-        self, assumptions: dict, overrides: list[dict] | None
+        self, assumptions: dict, overrides: list[dict] | None, *, investment: float = 0.0
     ) -> list[SensitivityVariable]:
         if overrides:
             return [
                 SensitivityVariable(
                     key=v["key"],
                     label=v.get("label", v["key"]),
-                    base_value=float(assumptions.get(v["key"], v.get("base_value", 0))),
+                    base_value=float(assumptions.get(v["key"]) if assumptions.get(v["key"]) is not None else v.get("base_value", 0)),
                     shock_low_pct=float(v.get("shock_low_pct", -10)),
                     shock_high_pct=float(v.get("shock_high_pct", 10)),
                 )
@@ -123,12 +125,15 @@ class RunSensitivityUseCase:
 
         items: list[SensitivityVariable] = []
         for key, label, low, high in self.DEFAULT_VARIABLES:
-            if key in assumptions:
+            raw_val = assumptions.get(key)
+            if raw_val is None and key == "capex_total" and investment > 0:
+                raw_val = investment
+            if raw_val is not None:
                 items.append(
                     SensitivityVariable(
                         key=key,
                         label=label,
-                        base_value=float(assumptions[key]),
+                        base_value=float(raw_val),
                         shock_low_pct=low,
                         shock_high_pct=high,
                     )

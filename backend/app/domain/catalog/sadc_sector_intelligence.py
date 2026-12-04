@@ -412,17 +412,17 @@ def classify_country_sector(country: str | None, sector: str | None) -> dict[str
         parts_en: list[str] = []
         if TAG_PROMOTED in tags:
             parts.append(
-                f"[{TAG_PROMOTED}] Prioridade {c_entry['agency_name']}: {p_note or 'elegível a incentivos/ZEE.'}"
+                f"Prioridade com Incentivos ({c_entry['agency_name']}): {p_note or 'elegível a incentivos e zonas económicas especiais.'}"
             )
             parts_en.append(
-                f"[STATE_PROMOTED] {c_entry['agency_name']} Priority: eligible for SEZ, customs and fiscal incentives ({', '.join(p_niches) or sec})."
+                f"State-Promoted Incentives ({c_entry['agency_name']}): eligible for SEZ, customs and fiscal incentives ({', '.join(p_niches) or sec})."
             )
         if TAG_STRUCTURAL_NEED in tags:
             parts.append(
-                f"[{TAG_STRUCTURAL_NEED}] Procura estrutural: {s_note or 'substituição de importações / infraestruturas.'}"
+                f"Procura Estrutural de Mercado: {s_note or 'substituição de importações e reforço de infraestruturas.'}"
             )
             parts_en.append(
-                f"[STRUCTURAL_NEED] Structural market deficit: import substitution & core infrastructure demand ({', '.join(s_niches) or sec})."
+                f"Structural Market Priority: import substitution & core infrastructure demand ({', '.join(s_niches) or sec})."
             )
         if not parts:
             parts.append(

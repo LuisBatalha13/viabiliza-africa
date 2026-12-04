@@ -84,8 +84,12 @@ class AnalysisContextBuilder:
 
         raw_country = getattr(project, "country", None) or "AO"
         country_val = raw_country.value if hasattr(raw_country, "value") else str(raw_country)
-        base_data.setdefault("country", country_val)
+        base_data["country"] = country_val
         base_data.setdefault("sector", sector_val)
+        if "tax_rate" not in base_data or base_data.get("tax_rate") in (None, ""):
+            from app.domain.catalog.country_packs import get_country_pack
+
+            base_data["tax_rate"] = str(get_country_pack(country_val)["corporate_tax_rate_pct"])
         if "project_mode" not in base_data:
             base_data["project_mode"] = getattr(project, "project_mode", None) or "greenfield"
 

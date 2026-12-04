@@ -68,7 +68,7 @@ class GenerateReportUseCase:
         project_id: UUID,
         report_type: str,
         language: str = "pt",
-        currency: str = "AOA",
+        currency: str | None = None,
         print_optimized: bool = False,
         template_style: str = "classic",
         deliverable_format: str = "feasibility_study",
@@ -78,11 +78,13 @@ class GenerateReportUseCase:
         if not self._policy.can_generate(ctx.actor, ctx.project, is_shared=ctx.is_shared):
             raise AuthorizationError("Não tem permissão para gerar relatórios")
 
+        project_currency = ctx.project.currency.value if ctx.project.currency else "AOA"
+        resolved_currency = (currency or project_currency).strip().upper()
         if not ReportType.is_valid(report_type):
             raise ValidationError(f"Tipo inválido. Valores: {', '.join(ReportType.values())}")
         if not ReportLanguage.is_valid(language):
             raise ValidationError(f"Idioma inválido. Valores: {', '.join(ReportLanguage.values())}")
-        if not Currency.is_valid(currency):
+        if not Currency.is_valid(resolved_currency):
             raise ValidationError(f"Moeda inválida. Valores: {', '.join(Currency.values())}")
         resolved_style = (template_style or "classic").strip().lower()
         if not ReportTemplate.is_valid(resolved_style):
@@ -93,10 +95,10 @@ class GenerateReportUseCase:
         if self._subscriptions:
             self._subscriptions.ensure_report_type(ctx.actor, rtype)
 
-        self._prerequisites.validate(project_id, rtype, currency=currency)
+        self._prerequisites.validate(project_id, rtype, currency=resolved_currency)
 
         data = self._aggregator.aggregate(
-            project_id, report_currency=currency, report_language=language
+            project_id, report_currency=resolved_currency, report_language=language
         )
         data.template_style = tpl.value
         data.deliverable_format = ReportDeliverable.resolve(deliverable_format).value

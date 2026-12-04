@@ -552,79 +552,83 @@ class IndicatorsExcelExporter:
     def _kpi_formula_hint(self, key: str) -> str:
         k = (key or "").lower().strip()
         hints = {
-            "vpl": "=NPV(WACC, FCFF_1..N) - I0",
-            "tir": "=IRR(FCFF_0..N)",
-            "mirr": "=MIRR(FCFF_0..N, WACC, Reinvest)",
-            "pi": "=(VPL + I0) / I0",
+            "wacc": "Ke × (E/V) + Kd × (1 - T) × (D/V)",
+            "vpl": "NPV(WACC, FCFF_1..N) - I0",
+            "tir": "IRR(FCFF_0..N)",
+            "mirr": "MIRR(FCFF_0..N, WACC, Reinvest)",
+            "pi": "(VPL + I0) / I0",
+            "payback": "min t : Sum(FCFF_1..t) >= I0",
             "payback_simple": "min t : Sum(FCFF_1..t) >= I0",
             "payback_discounted": "min t : Sum(PV_FCFF_1..t) >= I0",
-            "npv_investment_ratio": "=VPL / I0 * 100",
-            "break_even_revenue": "=(OPEX + Deprec) / Horizon",
-            "margin_of_safety": "=(Receita_N - BreakEven) / Receita_N * 100",
+            "discounted_payback": "min t : Sum(PV_FCFF_1..t) >= I0",
+            "dscr": "CFADS_t / Servico_Divida_t",
+            "npv_investment_ratio": "VPL / I0 * 100",
+            "break_even_revenue": "(OPEX + Deprec) / Horizon",
+            "margin_of_safety": "(Receita_N - BreakEven) / Receita_N * 100",
             "viability_score": "min(100, TIR*2 + 15*[VPL>0])",
-            "roi": "=Lucro_Liquido_Total / I0 * 100",
-            "roe": "=Lucro_Liquido_Medio / Equity * 100",
-            "roa": "=Lucro_Liquido_Medio / Activo_Medio * 100",
-            "roic": "=SUM(NOPAT) / I0 * 100",
-            "ebitda": "=SUM(DRE!EBITDA_1..N)",
-            "ebitda_margin": "=EBITDA_Total / Receita_Total * 100",
-            "ebitda_margin_year_n": "=EBITDA_N / Receita_N * 100",
-            "net_margin": "=Lucro_Liquido_Total / Receita_Total * 100",
-            "gross_margin": "=(Receita - OPEX) / Receita * 100",
-            "operating_margin": "=(EBITDA - Deprec) / Receita * 100",
-            "net_income_total": "=SUM(DRE!NetIncome_1..N)",
-            "avg_annual_profit": "=AVERAGE(DRE!NetIncome_1..N)",
-            "current_ratio": "=Activo_Corrente / Passivo_Corrente",
-            "quick_ratio": "=(Activo_Corrente - Existencias) / Passivo_Corrente",
-            "cash_ratio": "=Caixa / Passivo_Corrente",
-            "working_capital": "=Existencias + Clientes - Fornecedores",
-            "debt_ratio": "=Divida / I0 * 100",
-            "equity_ratio": "=100 - Debt_Ratio",
-            "debt_to_equity": "=Divida / Capital_Proprio",
-            "interest_coverage": "=EBITDA_Total / Juros_Totais",
-            "asset_turnover": "=Receita_Total / I0",
-            "revenue_per_investment": "=Receita_Total / I0",
-            "opex_efficiency": "=Receita_Total / OPEX_Total",
-            "capex_intensity": "=CAPEX / Receita_Total * 100",
-            "revenue_growth_cagr": "=Revenue_Growth_Rate (%)",
-            "opex_ratio": "=OPEX_Total / Receita_Total * 100",
-            "depreciation_ratio": "=Deprec_Total / Receita_Total * 100",
-            "tax_burden": "=Imposto_Total / EBT_Total * 100",
-            "fcf_total": "=SUM(FCFF_1..N)",
-            "fcf_avg": "=AVERAGE(FCFF_1..N)",
-            "fcf_year_n": "=FCFF_Ano_N",
-            "operating_cash_flow": "=SUM(CFADS_1..N)",
-            "capex_total": "=SUM(CAPEX!Total)",
-            "opex_annual_avg": "=AVERAGE(OPEX!Total_1..N)",
-            "revenue_annual_avg": "=AVERAGE(DRE!Receita_1..N)",
-            "fcf_margin": "=SUM(FCFF_1..N) / Receita_Total * 100",
-            "cumulative_fcf_final": "=FCFF_Acumulado_Ano_N",
-            "discounted_fcf_total": "=VPL + I0",
-            "debt_service_coverage": "=AVERAGE(DSCR_1..N)",
-            "debt_service_coverage_min": "=MIN(DSCR_1..N)",
-            "financial_leverage": "=I0 / Capital_Proprio",
-            "operating_leverage": "=EBITDA_Total / Lucro_Liquido",
-            "breakeven_units_pct": "=BreakEven_Rev / Receita_Media * 100",
-            "sensitivity_discount_1pct": "=NPV(WACC+1%) - VPL",
-            "sensitivity_revenue_minus_10": "=NPV(Rev*-10%) - VPL",
-            "inflation_adjusted_npv": "=VPL / (1 + pi)^N",
-            "enpv": "=NPV(10%, Econ_CF_1..N) - I0",
-            "eirr": "=IRR(Econ_CF_0..N)",
-            "bcr": "=PV_Beneficios / PV_Custos",
-            "llcr": "=PV_CFADS / Divida_Inicial",
-            "icr_min": "=MIN(EBIT_t / Juros_t)",
-            "debt_capacity": "=PV_CFADS / 1.25",
-            "collateral_coverage": "=Activo_Nao_Corrente / Divida",
-            "eva_avg": "=AVERAGE(Lucro_Liquido_t - I0*WACC)",
+            "roi": "Lucro_Liquido_Total / I0 * 100",
+            "roe": "Lucro_Liquido_Medio / Equity * 100",
+            "roa": "Lucro_Liquido_Medio / Activo_Medio * 100",
+            "roic": "SUM(NOPAT) / I0 * 100",
+            "ebitda": "SUM(DRE!EBITDA_1..N)",
+            "ebitda_margin": "EBITDA_Total / Receita_Total * 100",
+            "ebitda_margin_year_n": "EBITDA_N / Receita_N * 100",
+            "net_margin": "Lucro_Liquido_Total / Receita_Total * 100",
+            "gross_margin": "(Receita - OPEX) / Receita * 100",
+            "operating_margin": "(EBITDA - Deprec) / Receita * 100",
+            "net_income_total": "SUM(DRE!NetIncome_1..N)",
+            "avg_annual_profit": "AVERAGE(DRE!NetIncome_1..N)",
+            "current_ratio": "Activo_Corrente / Passivo_Corrente",
+            "quick_ratio": "(Activo_Corrente - Existencias) / Passivo_Corrente",
+            "cash_ratio": "Caixa / Passivo_Corrente",
+            "working_capital": "Existencias + Clientes - Fornecedores",
+            "debt_ratio": "Divida / I0 * 100",
+            "equity_ratio": "100 - Debt_Ratio",
+            "debt_to_equity": "Divida / Capital_Proprio",
+            "interest_coverage": "EBITDA_Total / Juros_Totais",
+            "asset_turnover": "Receita_Total / I0",
+            "revenue_per_investment": "Receita_Total / I0",
+            "opex_efficiency": "Receita_Total / OPEX_Total",
+            "capex_intensity": "CAPEX / Receita_Total * 100",
+            "revenue_growth_cagr": "Revenue_Growth_Rate (%)",
+            "opex_ratio": "OPEX_Total / Receita_Total * 100",
+            "depreciation_ratio": "Deprec_Total / Receita_Total * 100",
+            "tax_burden": "Imposto_Total / EBT_Total * 100",
+            "fcf_total": "SUM(FCFF_1..N)",
+            "fcf_avg": "AVERAGE(FCFF_1..N)",
+            "fcf_year_n": "FCFF_Ano_N",
+            "operating_cash_flow": "SUM(CFADS_1..N)",
+            "capex_total": "SUM(CAPEX!Total)",
+            "opex_annual_avg": "AVERAGE(OPEX!Total_1..N)",
+            "revenue_annual_avg": "AVERAGE(DRE!Receita_1..N)",
+            "fcf_margin": "SUM(FCFF_1..N) / Receita_Total * 100",
+            "cumulative_fcf_final": "FCFF_Acumulado_Ano_N",
+            "discounted_fcf_total": "VPL + I0",
+            "debt_service_coverage": "AVERAGE(DSCR_1..N)",
+            "debt_service_coverage_min": "MIN(DSCR_1..N)",
+            "financial_leverage": "I0 / Capital_Proprio",
+            "operating_leverage": "EBITDA_Total / Lucro_Liquido",
+            "breakeven_units_pct": "BreakEven_Rev / Receita_Media * 100",
+            "sensitivity_discount_1pct": "NPV(WACC+1%) - VPL",
+            "sensitivity_revenue_minus_10": "NPV(Rev*-10%) - VPL",
+            "inflation_adjusted_npv": "VPL / (1 + pi)^N",
+            "enpv": "NPV(10%, Econ_CF_1..N) - I0",
+            "eirr": "IRR(Econ_CF_0..N)",
+            "bcr": "PV_Beneficios / PV_Custos",
+            "llcr": "PV_CFADS / Divida_Inicial",
+            "icr_min": "MIN(EBIT_t / Juros_t)",
+            "debt_capacity": "PV_CFADS / 1.25",
+            "collateral_coverage": "Activo_Nao_Corrente / Divida",
+            "eva_avg": "AVERAGE(Lucro_Liquido_t - I0*WACC)",
         }
         if k in hints:
             return hints[k]
         if k.startswith("revenue_year_"):
-            return f"=DRE!{k.split('_')[-1]}_Receita"
+            return f"DRE!Ano_{k.split('_')[-1]}_Receita"
         if k.startswith("ebitda_year_"):
-            return f"=DRE!{k.split('_')[-1]}_EBITDA"
+            return f"DRE!Ano_{k.split('_')[-1]}_EBITDA"
         if k.startswith("fcf_year_"):
-            return f"='Cash Flow'!{k.split('_')[-1]}_FCFF"
+            return f"CashFlow!Ano_{k.split('_')[-1]}_FCFF"
         return self._t("Motor SSoT (ViabilizA+)", "SSoT Engine (ViabilizA+)")
 
     # ── 1. Índice ───────────────────────────────────────────────────────
@@ -1070,6 +1074,12 @@ class IndicatorsExcelExporter:
         growth = self._num(self.assumptions.get("opex_growth_rate")) / 100.0
         totals = [0.0] * n_years
         opex_start = row
+        dre_opex_series = self._cf_series("opex")
+        dre_opex_op = (
+            [float(v) for v in dre_opex_series[1 : 1 + n_years]]
+            if len(dre_opex_series) > 1
+            else []
+        )
 
         if opex_items:
             for item in opex_items:
@@ -1086,9 +1096,42 @@ class IndicatorsExcelExporter:
                     cell.alignment = self._styles["right"]
                 self._style_body_row(ws, row, cols)
                 row += 1
+            # Single OPEX SSoT: garante igualdade estrita entre folha OPEX e (-) OPEX na DRE
+            if dre_opex_op and abs(totals[0] - dre_opex_op[0]) > 1.0:
+                ws.cell(
+                    row=row,
+                    column=1,
+                    value=self._t("Reconciliação OPEX (Drivers DRE)", "OPEX Reconciliation (P&L Drivers)"),
+                )
+                ws.cell(
+                    row=row,
+                    column=2,
+                    value=self._t(
+                        "Ajuste operacional face ao inventário detalhado de itens",
+                        "Operational adjustment vs detailed item inventory",
+                    ),
+                )
+                ws.cell(
+                    row=row,
+                    column=3,
+                    value=self._t(
+                        "Alinha TOTAL OPEX ao fluxo operacional oficial da DRE",
+                        "Aligns TOTAL OPEX with official P&L operating cost base",
+                    ),
+                )
+                for y in range(n_years):
+                    adj = (dre_opex_op[y] if y < len(dre_opex_op) else dre_opex_op[-1]) - totals[y]
+                    totals[y] += adj
+                    cell = ws.cell(row=row, column=4 + y, value=adj)
+                    cell.number_format = self._money_fmt()
+                    cell.alignment = self._styles["right"]
+                self._style_body_row(ws, row, cols)
+                row += 1
         else:
-            base = self._num(self.assumptions.get("opex_annual")) or (
-                self._cf_series("opex")[1] if len(self._cf_series("opex")) > 1 else 0
+            base = (
+                dre_opex_op[0]
+                if dre_opex_op
+                else self._num(self.assumptions.get("opex_annual"))
             )
             defaults = [
                 (
@@ -1168,6 +1211,12 @@ class IndicatorsExcelExporter:
         self._style_body_row(ws, row, cols, total=True)
         opex_tot_row = row
         self._opex_by_year = totals
+        self._opex_coords = {
+            "ws_title": ws.title,
+            "hdr_row": opex_hdr_row,
+            "total_row": opex_tot_row,
+            "first_col": 4,
+        }
 
         # Contabilidade Analítica por Centros de Custos
         from app.domain.catalog.cost_centers import compute_cost_center_analytics
@@ -1331,9 +1380,17 @@ class IndicatorsExcelExporter:
         ebt_r = row + 6
         tax_r = row + 7
 
+        opex_coords = getattr(self, "_opex_coords", None)
+        opex_link_fn = None
+        if isinstance(opex_coords, dict) and opex_coords.get("total_row"):
+            opx_ws = opex_coords["ws_title"]
+            opx_r = opex_coords["total_row"]
+            opx_fc = int(opex_coords.get("first_col", 4))
+            opex_link_fn = lambda _col, y_idx=None, _ws=opx_ws, _r=opx_r, _fc=opx_fc: f"='{_ws}'!{get_column_letter(_fc + (y_idx or 0))}{_r}"
+
         lines = [
             (self._t("Receita Total (Vendas)", "Total Revenue (Sales)"), self._financial_meaning("receita"), rev, False, None),
-            (self._t("(-) Custos Operacionais (OPEX)", "(-) Operating Costs (OPEX)"), self._financial_meaning("custos_fixos"), opx, False, None),
+            (self._t("(-) Custos Operacionais (OPEX)", "(-) Operating Costs (OPEX)"), self._financial_meaning("custos_fixos"), opx, False, opex_link_fn),
             ("EBITDA", self._financial_meaning("ebitda"), ebitda_s, True, lambda col: f"={col}{rev_r}-{col}{opx_r}"),
             (self._t("(-) Amortizações", "(-) Depreciation"), self._financial_meaning("amort"), dep_s, False, None),
             ("EBIT", self._financial_meaning("ebit"), ebit_s, True, lambda col: f"={col}{ebitda_r}-{col}{dep_r}"),
@@ -1349,7 +1406,13 @@ class IndicatorsExcelExporter:
             for y, val in enumerate(series):
                 col_idx = 3 + y
                 col_ltr = get_column_letter(col_idx)
-                cell_val = formula_fn(col_ltr) if formula_fn is not None else val
+                if formula_fn is not None:
+                    try:
+                        cell_val = formula_fn(col_ltr, y_idx=y)
+                    except TypeError:
+                        cell_val = formula_fn(col_ltr)
+                else:
+                    cell_val = val
                 cell = ws.cell(row=row, column=col_idx, value=cell_val)
                 cell.number_format = self._money_fmt()
                 cell.alignment = self._styles["right"]
@@ -1974,7 +2037,16 @@ class IndicatorsExcelExporter:
             ws.cell(row=row, column=3, value=meaning)
             cell = ws.cell(row=row, column=4, value=ind.value if ind.value is not None else "—")
             if isinstance(ind.value, (int, float)):
-                cell.number_format = self._money_fmt() if ind.unit in (self.currency, "AOA", "USD", "EUR") else self._pct_fmt()
+                u_str = str(ind.unit or "").strip()
+                if u_str in (self.currency, "AOA", "USD", "EUR", "ZAR", "MZN", "NAD", "BWP", "ZMW"):
+                    cell.number_format = self._money_fmt()
+                elif u_str == "%":
+                    cell.number_format = self._pct_fmt()
+                elif u_str == "x":
+                    cell.number_format = '0.00"x"'
+                else:
+                    cell.number_format = "#,##0.00"
+                cell.alignment = self._styles["right"]
             ws.cell(row=row, column=5, value=ind.unit)
             ws.cell(row=row, column=6, value=ind.category)
             ws.cell(row=row, column=7, value=self._kpi_formula_hint(str(ind.key or "")))
@@ -2071,14 +2143,14 @@ class IndicatorsExcelExporter:
         rows = [
             (self._t("CAPEX Inicial (4.1)", "Initial CAPEX"), self._t("Soma dos activos fixos", "Sum of fixed assets"), float(self.capex_initial or 0.0), "money", "—", "OK", self._t("Total CAPEX (Planilha 2)", "CAPEX Total (Sheet 2)")),
             (self._t("NFM Inicial (NFM₀)", "Initial Working Capital (NFM₀)"), self._t("Fundo de maneio + reserva tesouraria", "Working capital + reserve"), float(self.nfm_initial or 0.0), "money", "—", "OK", self._t("Fundo de Maneio inicial", "Initial working capital")),
-            (self._t("Investimento Global (I₀ = CAPEX + NFM₀)", "Global Investment (I₀)"), self._t("Base descontada no Ano 0 (FCFF[0])", "Discounted Year-0 capital outflow"), f"=C{capex_r}+C{nfm_r}", "money", "—", "OK", f"=C{capex_r}+C{nfm_r}"),
+            (self._t("Investimento Global (I₀ = CAPEX + NFM₀)", "Global Investment (I₀)"), self._t("Base descontada no Ano 0 (FCFF[0])", "Discounted Year-0 capital outflow"), f"=C{capex_r}+C{nfm_r}", "money", "—", "OK", f"C{capex_r} + C{nfm_r}"),
             (self._t("WACC (Custo de Capital)", "WACC (Cost of Capital)"), self._financial_meaning("wacc"), round(float(wacc), 2), "pct", f"{wacc:.2f}%", "OK", self._kpi_formula_hint("wacc")),
             ("VPL" if self.lang == "pt" else "NPV", self._financial_meaning("vpl"), vpl_formula, "money", "> 0", status_ok(vpl > 0), self._kpi_formula_hint("vpl")),
             ("TIR" if self.lang == "pt" else "IRR", self._financial_meaning("tir"), tir_disp, "pct" if tir is not None else "text", f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc), self._kpi_formula_hint("tir")),
             (self._t("Payback Simples", "Simple Payback"), self._financial_meaning("payback"), pb_disp, "text", f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(payback is not None and payback <= self.horizon), self._kpi_formula_hint("payback")),
-            (self._t("Payback Descontado", "Discounted Payback"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery"), dpb_disp, "text", f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(dpayback is not None and dpayback <= self.horizon), self._kpi_formula_hint("discounted_payback")),
+            (self._t("Payback Descontado", "Discounted Payback"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery"), dpb_disp, "text", f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(dpayback is not None and dpayback <= self.horizon), self._kpi_formula_hint("payback_discounted")),
             (self._t("ROI Acumulado", "Cumulative ROI"), self._financial_meaning("roi"), round(float(roi), 2), "pct", "> 0%", status_ok(roi > 0), self._kpi_formula_hint("roi")),
-            (self._t("Índice de Lucratividade (IL/PI)", "Profitability Index (PI)"), self._financial_meaning("pi"), f"=IF(C{i0_r}>0,1+C{vpl_r}/C{i0_r},0)" if i0_val > 0 else round(float(pi_val), 2), "ratio", "> 1.00x", status_ok(pi_val > 1.0), f"=1+C{vpl_r}/C{i0_r}"),
+            (self._t("Índice de Lucratividade (IL/PI)", "Profitability Index (PI)"), self._financial_meaning("pi"), f"=IF(C{i0_r}>0,1+C{vpl_r}/C{i0_r},0)" if i0_val > 0 else round(float(pi_val), 2), "ratio", "> 1.00x", status_ok(pi_val > 1.0), f"1 + C{vpl_r} / C{i0_r}"),
             (self._t("DSCR Mínimo / Médio", "Min / Avg DSCR"), self._t("Cobertura mínima do serviço da dívida", "Minimum debt service coverage ratio"), f"{dscr_min:.2f}x / {dscr_avg:.2f}x" if dscr_min is not None and dscr_avg is not None else "—", "text", ">= 1.20x", status_ok(dscr_min is None or dscr_min >= 1.20), self._kpi_formula_hint("dscr")),
             (self._t("Veredicto", "Verdict"), self._financial_meaning("veredicto"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), "text", self._t("VPL>0, TIR>WACC, DSCR>=1.2", "NPV>0, IRR>WACC, DSCR>=1.2"), status_ok(is_viable), self._t("VPL>0 AND TIR>WACC AND DSCR>=1.2", "NPV>0 AND IRR>WACC AND DSCR>=1.2")),
         ]
@@ -2493,10 +2565,13 @@ class IndicatorsExcelExporter:
         pmr_d = self._opt_num(a.get("nfm_receivable_days"))
         pmp_d = self._opt_num(a.get("nfm_payable_days"))
         res_m = self._opt_num(a.get("treasury_reserve_months"))
+        from app.domain.catalog.country_packs import get_country_pack
+
+        c_pack = get_country_pack(self.country)
         rows = [
-            (self._t("Inflação Anual", "Annual Inflation"), pct_disp("inflation_rate", 10.0), self._t("Pressuposto macroeconómico", "Macroeconomic assumption")),
-            (self._t("Taxa de Juro (Financiamento)", "Interest Rate (Financing)"), pct_disp("interest_rate", 15.0), self._t("Taxa contratual anual da dívida", "Contractual annual debt interest rate")),
-            (self._t("Taxa de Imposto Industrial", "Corporate Tax Rate"), pct_disp("tax_rate", 25.0), self._t("Imposto sobre lucros tributáveis", "Tax on EBT")),
+            (self._t("Inflação Anual", "Annual Inflation"), pct_disp("inflation_rate", c_pack["inflation_ref_pct"]), self._t("Pressuposto macroeconómico", "Macroeconomic assumption")),
+            (self._t("Taxa de Juro (Financiamento)", "Interest Rate (Financing)"), pct_disp("interest_rate", c_pack["prime_rate_pct"]), self._t("Taxa contratual anual da dívida", "Contractual annual debt interest rate")),
+            (self._t(f"Taxa de {c_pack['corporate_tax_name_pt']}", c_pack["corporate_tax_name_en"]), pct_disp("tax_rate", c_pack["corporate_tax_rate_pct"]), f"{c_pack['tax_authority']} · " + self._t("Imposto sobre lucros tributáveis", "Tax on EBT")),
             (self._t("Taxa de Desconto (WACC)", "Discount Rate (WACC)"), f"{(wacc_v if wacc_v is not None else 12.0):g}%", self._t("Custo médio ponderado de capital", "Weighted average cost of capital")),
             (self._t("Crescimento da Receita", "Revenue Growth"), pct_disp("revenue_growth_rate", 8.0), self._t("Taxa de crescimento anual das vendas", "Annual revenue growth rate")),
             (self._t("Crescimento do OPEX", "OPEX Growth"), pct_disp("opex_growth_rate", 5.0), self._t("Taxa de crescimento anual dos custos", "Annual OPEX growth rate")),
@@ -2590,21 +2665,21 @@ class IndicatorsExcelExporter:
     # ── 12. Reconciliação ───────────────────────────────────────────────
 
     def _sheet_reconciliation(self, ws) -> None:
-        self._set_widths(ws, {"A": 8, "B": 38, "C": 18, "D": 18, "E": 12, "F": 36})
-        self._paint_header(ws, 6)
+        self._set_widths(ws, {"A": 8, "B": 38, "C": 18, "D": 18, "E": 12, "F": 36, "G": 16})
+        self._paint_header(ws, 7)
         row = self._sheet_title(
             ws,
             self._t("CONTROLOS DE RECONCILIAÇÃO E AUDITORIA (SSOT)", "RECONCILIATION & AUDIT CONTROLS (SSOT)"),
-            cols=6,
+            cols=7,
         )
         row = self._intro(
             ws,
             row,
             self._t(
-                "Verifica automaticamente a coerência matemática e contabilística entre CAPEX, NFM, Financiamento, DRE, Fluxos de Caixa e Balanço.",
-                "Automatically verifies mathematical and accounting consistency across CAPEX, WC, Financing, P&L, Cash Flow and Balance Sheet.",
+                "Verifica automaticamente a coerência matemática e contabilística entre CAPEX, OPEX, CAPM/WACC, DRE, Fluxos de Caixa e Balanço.",
+                "Automatically verifies mathematical and accounting consistency across CAPEX, OPEX, CAPM/WACC, P&L, Cash Flow and Balance Sheet.",
             ),
-            cols=6,
+            cols=7,
         )
         self._write_headers(
             ws,
@@ -2616,12 +2691,14 @@ class IndicatorsExcelExporter:
                 self._t("Obtido", "Actual"),
                 "Status",
                 self._t("Detalhe", "Detail"),
+                self._t("Fórmula Excel", "Excel Check"),
             ],
         )
         row += 1
 
         checks = (self.reconciliation or {}).get("checks") or []
-        if not checks:
+        adv_checks = (self.reconciliation or {}).get("advisory_checks") or []
+        if not checks and not adv_checks:
             ws.cell(row=row, column=1, value="—")
             ws.cell(
                 row=row,
@@ -2631,18 +2708,53 @@ class IndicatorsExcelExporter:
                     "No stored reconciliation matrix (legacy analysis).",
                 ),
             )
-            self._style_body_row(ws, row, 6)
+            self._style_body_row(ws, row, 7)
             return
 
-        for chk in checks:
+        def _write_rec_row(chk: dict, r_idx: int) -> None:
             passed = bool(chk.get("passed"))
-            ws.cell(row=row, column=1, value=chk.get("control_id")).alignment = self._styles["center"]
-            ws.cell(row=row, column=2, value=chk.get("name"))
-            ws.cell(row=row, column=3, value=str(chk.get("expected", "")))
-            ws.cell(row=row, column=4, value=str(chk.get("actual", "")))
-            st_cell = ws.cell(row=row, column=5, value="PASS" if passed else "FAIL")
-            st_cell.font = self._styles["ok"] if passed else Font(name="Calibri", size=10, bold=True, color=self.DANGER)
+            ws.cell(row=r_idx, column=1, value=chk.get("control_id")).alignment = self._styles["center"]
+            ws.cell(row=r_idx, column=2, value=chk.get("name"))
+            exp_raw = chk.get("expected", "")
+            act_raw = chk.get("actual", "")
+            exp_num = self._opt_num(exp_raw)
+            act_num = self._opt_num(act_raw)
+            if exp_num is not None and act_num is not None:
+                c_exp = ws.cell(row=r_idx, column=3, value=round(exp_num, 2))
+                c_exp.number_format = "#,##0.00"
+                c_exp.alignment = self._styles["right"]
+                c_act = ws.cell(row=r_idx, column=4, value=round(act_num, 2))
+                c_act.number_format = "#,##0.00"
+                c_act.alignment = self._styles["right"]
+                tol = max(1.0, abs(exp_num) * 0.005)
+                f_cell = ws.cell(row=r_idx, column=7, value=f'=IF(ABS(C{r_idx}-D{r_idx})<={tol:.2f},"PASS","FAIL")')
+            else:
+                ws.cell(row=r_idx, column=3, value=str(exp_raw))
+                ws.cell(row=r_idx, column=4, value=str(act_raw))
+                f_cell = ws.cell(row=r_idx, column=7, value="PASS" if passed else "ALERT")
+            is_adv = chk.get("severity") == "advisory"
+            st_val = ("OK" if passed else "ALERT") if is_adv else ("PASS" if passed else "FAIL")
+            st_cell = ws.cell(row=r_idx, column=5, value=st_val)
+            status_font = self._styles["ok"] if passed else Font(name="Calibri", size=10, bold=True, color=self.DANGER)
+            ws.cell(row=r_idx, column=6, value=str(chk.get("detail", "")))
+            self._style_body_row(ws, r_idx, 7)
+            st_cell.font = status_font
             st_cell.alignment = self._styles["center"]
-            ws.cell(row=row, column=6, value=str(chk.get("detail", "")))
-            self._style_body_row(ws, row, 6)
+            f_cell.font = status_font
+            f_cell.alignment = self._styles["center"]
+
+        for chk in checks:
+            _write_rec_row(chk, row)
             row += 1
+
+        if adv_checks:
+            row += 1
+            ws.cell(
+                row=row,
+                column=1,
+                value=self._t("AUDITORIA DE CALIBRAÇÃO & COERÊNCIA ECONÓMICA", "CALIBRATION & COHERENCE AUDIT"),
+            ).font = self._styles["section"]
+            row += 1
+            for chk in adv_checks:
+                _write_rec_row(chk, row)
+                row += 1

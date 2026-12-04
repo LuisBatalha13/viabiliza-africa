@@ -361,14 +361,49 @@ def build_monte_carlo_histogram_chart(
     height: float = 155,
     theme: ReportTheme | None = None,
     language: str = "pt",
+    percentiles: dict | None = None,
+    statistics: dict | None = None,
+    fx_rate: float = 1.0,
 ) -> Drawing:
-    """Gráfico 5: Histograma da Simulação de Monte Carlo (Distribuição do VPL)."""
+    """Gráfico 5: Histograma da Simulação de Monte Carlo (ou barras de percentis P5..P95)."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
     _draw_editorial_chart_frame(d, width, height, c, _t(language, f"Monte Carlo VPL — P(VPL>0): {prob_positive:.1f}%", f"Monte Carlo NPV — P(NPV>0): {prob_positive:.1f}%"))
 
     vals = [float(v) for v in (distribution or [])]
     if len(vals) < 5:
+        pct_map = percentiles or {}
+        st_map = statistics or {}
+        pct_points = []
+        for k_lbl, k_key in (("P5", "p5"), ("P25", "p25"), ("P50", "p50"), ("P75", "p75"), ("P95", "p95")):
+            raw_v = pct_map.get(k_key)
+            if raw_v is None and k_key == "p50":
+                raw_v = st_map.get("median") or st_map.get("mean")
+            if raw_v is not None:
+                try:
+                    pct_points.append((k_lbl, float(raw_v) * float(fx_rate or 1.0)))
+                except (TypeError, ValueError):
+                    pass
+        if len(pct_points) >= 3:
+            p_vals = [v for _, v in pct_points]
+            pmin = min(min(p_vals), 0.0)
+            pmax = max(max(p_vals), 1.0)
+            span = (pmax - pmin) or 1.0
+            px0, py0, pw, ph = 24, 24, width - 36, height - 48
+            y_zero = py0 + ((0.0 - pmin) / span) * ph
+            bw = pw / len(pct_points)
+            for idx, (lbl, pv) in enumerate(pct_points):
+                col = c["accent"] if pv >= 0 else c["danger"]
+                y_v = py0 + ((pv - pmin) / span) * ph
+                by = min(y_zero, y_v)
+                bh = max(3.0, abs(y_v - y_zero))
+                bx = px0 + idx * bw + bw * 0.18
+                b_wid = max(6.0, bw * 0.64)
+                d.add(Rect(bx, by, b_wid, bh, fillColor=col, strokeColor=col, strokeWidth=0))
+                d.add(String(bx + b_wid / 2, py0 - 10, lbl, fontName="Helvetica-Bold", fontSize=6.2, fillColor=c["primary"], textAnchor="middle"))
+                d.add(String(bx + b_wid / 2, max(y_v, y_zero) + 2, _fmt_compact(pv), fontName="Helvetica", fontSize=5.8, fillColor=c["muted"], textAnchor="middle"))
+            d.add(Line(px0, y_zero, px0 + pw, y_zero, strokeColor=c["muted"], strokeWidth=0.7))
+            return d
         d.add(String(width / 2, height / 2, _t(language, "Execute Monte Carlo (1.000+ iterações)", "Run Monte Carlo (1,000+ iterations)"), fontName="Helvetica", fontSize=7.2, fillColor=c["muted"], textAnchor="middle"))
         return d
 

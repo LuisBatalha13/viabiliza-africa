@@ -246,23 +246,26 @@ def infer_asset_class(category: str | None, description: str | None) -> str:
     text = f"{category or ''} {description or ''}".lower()
     if any(k in text for k in ("terreno", "lote", "solo", "parcela", "land", "plot")):
         return "land"
-    if any(k in text for k in ("software", "erp", "pos ", "comput", "servidor", "informátic", "informatic", "it ", "telecom", "cloud", "sistema")):
-        return "it_software"
-    if any(k in text for k in ("licença", "licenca", "alvará", "alvara", "estudo", "constitui", "intang", "marca", "eia", "licensing", "patent")):
-        return "intangibles"
-    if any(k in text for k in ("tractor", "trator", "camião", "camiao", "pesad", "empilhador", "escavadora", "forklift", "truck", "heavy")):
-        return "vehicles_heavy"
-    if any(k in text for k in ("viatura", "carro", "carrinha", "pickup", "frota", "automóvel", "vehicle", "fleet")):
-        return "vehicles_light"
-    if any(k in text for k in ("mobili", "secretária", "cadeira", "escritório", "furniture", "office fixture")):
-        return "furniture"
+    # Energia / Solar ANTES de IT/Software para que 'Sistema Solar' nunca caia em IT (3 anos)
+    if any(k in text for k in ("solar", "fotovolta", "inversor", "bateria", "energia", "gerador", "wind", "pv ")):
+        return "machinery_industrial"
     if any(k in text for k in ("armazém", "armazem", "nave", "fábrica", "fabrica", "galpão", "silo", "estufa", "warehouse", "industrial building", "plant")):
         return "buildings_industrial"
     if any(k in text for k in ("escritório", "edifício", "edificio", "hotel", "clínica", "escola", "building", "loja")):
         return "buildings_commercial"
     if any(k in text for k in ("obra civil", "terraplan", "estrada", "ponte", "rede eléctrica", "rega", "pivô", "subestação", "cais", "infraestrutura", "civil", "infrastructure")):
         return "heavy_infrastructure"
-    if any(k in text for k in ("linha", "máquina", "maquina", "industrial", "turbina", "painel solar", "inversor", "moagem", "machinery")):
+    if any(k in text for k in ("tractor", "trator", "camião", "camiao", "pesad", "empilhador", "escavadora", "forklift", "truck", "heavy")):
+        return "vehicles_heavy"
+    if any(k in text for k in ("viatura", "carro", "carrinha", "pickup", "frota", "automóvel", "vehicle", "fleet")):
+        return "vehicles_light"
+    if any(k in text for k in ("mobili", "secretária", "cadeira", "furniture", "office fixture")):
+        return "furniture"
+    if any(k in text for k in ("licença", "licenca", "alvará", "alvara", "estudo", "constitui", "intang", "marca", "eia", "licensing", "patent")):
+        return "intangibles"
+    if any(k in text for k in ("software", "erp", "pos ", "comput", "servidor", "informátic", "informatic", "it ", "telecom", "cloud")):
+        return "it_software"
+    if any(k in text for k in ("linha", "máquina", "maquina", "industrial", "turbina", "moagem", "machinery")):
         return "machinery_industrial"
     return "equipment_general"
 

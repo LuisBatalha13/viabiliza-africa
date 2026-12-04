@@ -198,43 +198,64 @@ def build_academic_pedagogical_pack(
     pb_str = f"{float(payback):.1f} {unit_yrs}" if payback is not None else f"> {horizon} {unit_yrs}"
     il_val = _num(s.get("pi") or s.get("profitability_index"), (vpl + i0) / i0 if i0 > 0 else 0.0)
 
-    # Derivação didáctica CAPM (Damodaran Sovereign CRP) & Equação de Fisher
+    # Derivação didáctica CAPM (Damodaran Sovereign CRP) & Equação de Fisher coerente com a moeda
+    from app.domain.catalog.country_packs import compute_capm_wacc, get_country_pack
+
+    c_pack = get_country_pack(country_code)
     capm_ref = _COUNTRY_CAPM_DEFAULTS.get(
         country_code,
         {
-            "country_name_pt": country_code,
-            "country_name_en": country_code,
-            "rf_pct": 4.25,
-            "erp_pct": 5.00,
-            "crp_pct": 5.20,
-            "beta_unlevered": 1.00,
-            "inflation_ref_pct": 10.0,
-            "reg_ref": ("African DFI & IFRS Standards", "IFRS · AfDB Appraisal Guidelines · Regional Central Bank", "Cross-border corporate valuation, sovereign CRP & IFRS compliance."),
+            "country_name_pt": c_pack["name_pt"],
+            "country_name_en": c_pack["name_en"],
+            "rf_pct": c_pack["rf_usd_pct"],
+            "erp_pct": c_pack["erp_pct"],
+            "crp_pct": c_pack["crp_pct"],
+            "beta_unlevered": c_pack["beta_unlevered"],
+            "inflation_ref_pct": c_pack["inflation_ref_pct"],
+            "reg_ref": (
+                f"{c_pack['central_bank']} & {c_pack['tax_authority']}",
+                f"{c_pack['accounting_standard_en']} · {c_pack['banking_notice_en']}",
+                "Cross-border corporate valuation, sovereign CRP & IFRS compliance.",
+            ),
         },
     )
     debt_ratio_pct = max(0.0, min(100.0, _num(s.get("debt_ratio") or assump.get("debt_ratio"), 40.0)))
-    tax_rate_pct = max(0.0, min(60.0, _num(assump.get("tax_rate"), 25.0)))
+    tax_rate_pct = max(0.0, min(60.0, _num(assump.get("tax_rate"), c_pack["corporate_tax_rate_pct"])))
     inflation_pct = max(0.0, _num(assump.get("inflation_rate"), capm_ref["inflation_ref_pct"]))
     kd_pre = max(0.0, _num(assump.get("interest_rate"), 15.0))
-    kd_after_tax = kd_pre * (1.0 - tax_rate_pct / 100.0)
-    d_over_e = (debt_ratio_pct / max(1.0, 100.0 - debt_ratio_pct)) if debt_ratio_pct < 100.0 else 4.0
-    beta_levered = capm_ref["beta_unlevered"] * (1.0 + (1.0 - tax_rate_pct / 100.0) * d_over_e)
-    ke_usd_pct = capm_ref["rf_pct"] + beta_levered * capm_ref["erp_pct"] + capm_ref["crp_pct"]
+    capm_res = compute_capm_wacc(
+        country_code=country_code,
+        currency=ccy,
+        debt_ratio_pct=debt_ratio_pct,
+        interest_rate_pct=kd_pre,
+        tax_rate_pct=tax_rate_pct,
+        applied_wacc_pct=wacc_pct,
+    )
+    beta_levered = capm_res["beta_levered"]
+    ke_usd_pct = capm_res["ke_pct"]
+    kd_after_tax = capm_res["kd_after_tax_pct"]
     wacc_real_pct = (((1.0 + wacc) / (1.0 + inflation_pct / 100.0)) - 1.0) * 100.0
 
     capm_breakdown = {
         "country_code": country_code,
-        "country_label": capm_ref["country_name_en"] if is_en else capm_ref["country_name_pt"],
-        "rf_pct": round(capm_ref["rf_pct"], 2),
-        "erp_pct": round(capm_ref["erp_pct"], 2),
-        "crp_pct": round(capm_ref["crp_pct"], 2),
-        "beta_unlevered": round(capm_ref["beta_unlevered"], 2),
-        "beta_levered": round(beta_levered, 2),
-        "ke_usd_pct": round(ke_usd_pct, 2),
-        "kd_after_tax_pct": round(kd_after_tax, 2),
+        "currency": ccy,
+        "country_label": c_pack["name_en"] if is_en else c_pack["name_pt"],
+        "rf_pct": capm_res["rf_pct"],
+        "rf_basis": capm_res["rf_basis"],
+        "erp_pct": capm_res["erp_pct"],
+        "crp_pct": capm_res["crp_pct"],
+        "beta_unlevered": capm_res["beta_unlevered"],
+        "beta_levered": beta_levered,
+        "ke_usd_pct": ke_usd_pct,
+        "ke_pct": ke_usd_pct,
+        "kd_after_tax_pct": kd_after_tax,
+        "wacc_capm_pct": capm_res["wacc_capm_pct"],
         "wacc_nominal_pct": round(wacc_pct, 2),
         "inflation_pct": round(inflation_pct, 2),
         "wacc_real_pct": round(wacc_real_pct, 2),
+        "sovereign_10y_yield_pct": capm_res["sovereign_10y_yield_pct"],
+        "is_coherent": capm_res["is_coherent"],
+        "warning_pt": capm_res["warning_pt"],
     }
 
     years = cf.get("years") or list(range(horizon + 1))
@@ -299,6 +320,7 @@ def build_academic_pedagogical_pack(
         bankable_diagnostics=diag,
         exchange_rate=fx,
         language="en" if is_en else "pt",
+        country=country_code,
     )
 
     c_lbl_en = capm_ref["country_name_en"]
@@ -334,7 +356,7 @@ def build_academic_pedagogical_pack(
                 "topic": "4. CAPM Cost of Equity & Fisher Real Rate",
                 "formula": "Ke = Rf + βL×ERP + CRP  |  r_real = [(1 + WACC) / (1 + π)] - 1",
                 "variables": f"Market {capm_breakdown['country_label']}: Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%, π={inflation_pct:.1f}%.",
-                "substitution": f"Ke(USD) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | Real WACC (Fisher) = {wacc_real_pct:.2f}%",
+                "substitution": f"Ke({ccy}) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | WACC CAPM = {capm_breakdown['wacc_capm_pct']:.2f}% | Real WACC (Fisher) = {wacc_real_pct:.2f}%",
                 "pedagogical_note": f"Vital across African capital markets ({c_lbl_en}, regional peers): never mix nominal cash flows with a real discount rate.",
             },
             {
@@ -417,7 +439,7 @@ def build_academic_pedagogical_pack(
                 "topic": "4. CAPM Soberano (Ke) & Taxa Real de Fisher",
                 "formula": "Ke = Rf + βL×ERP + CRP  |  r_real = [(1 + WACC) / (1 + π)] - 1",
                 "variables": f"Mercado {capm_breakdown['country_label']}: Rf={capm_breakdown['rf_pct']:.2f}%, βL={beta_levered:.2f}, ERP={capm_breakdown['erp_pct']:.2f}%, CRP={capm_breakdown['crp_pct']:.2f}%, π={inflation_pct:.1f}%.",
-                "substitution": f"Ke(USD) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | WACC Real (Fisher) = {wacc_real_pct:.2f}%",
+                "substitution": f"Ke({ccy}) = {ke_usd_pct:.2f}% | Kd(1-T) = {kd_after_tax:.2f}% | WACC CAPM = {capm_breakdown['wacc_capm_pct']:.2f}% | WACC Real (Fisher) = {wacc_real_pct:.2f}%",
                 "pedagogical_note": f"Regra de ouro em África ({c_lbl_pt_ref} e pares regionais): manter coerência estrita entre fluxos nominais vs reais e incorporar o Risco País (CRP).",
             },
             {

@@ -448,9 +448,9 @@ export function ReportsTab({ project }: { project: Project }) {
     } else if (reportType === "bda") {
       setReportCurrency("USD");
     } else {
-      setReportCurrency(displayCurrency);
+      setReportCurrency(project.currency || displayCurrency);
     }
-  }, [reportType, displayCurrency]);
+  }, [reportType, project.currency, displayCurrency]);
 
   const loadEmailHistory = useCallback(async () => {
     if (!canSendEmail) {

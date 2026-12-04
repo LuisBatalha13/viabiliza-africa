@@ -16,6 +16,7 @@ class ReconciliationCheck:
     expected: str
     actual: str
     detail: str = ""
+    severity: str = "blocking"  # blocking (1-20) | advisory (21-24)
 
 
 @dataclass
@@ -23,29 +24,34 @@ class ReconciliationReport:
     is_reconciled: bool
     checks: list[ReconciliationCheck] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    advisory_checks: list[ReconciliationCheck] = field(default_factory=list)
 
     def to_dict(self) -> dict:
+        def _fmt(c: ReconciliationCheck) -> dict:
+            return {
+                "control_id": c.control_id,
+                "name": c.name,
+                "passed": c.passed,
+                "expected": c.expected,
+                "actual": c.actual,
+                "detail": c.detail,
+                "severity": c.severity,
+            }
+
         return {
             "is_reconciled": self.is_reconciled,
             "passed_count": sum(1 for c in self.checks if c.passed),
             "total_count": len(self.checks),
             "errors": self.errors,
-            "checks": [
-                {
-                    "control_id": c.control_id,
-                    "name": c.name,
-                    "passed": c.passed,
-                    "expected": c.expected,
-                    "actual": c.actual,
-                    "detail": c.detail,
-                }
-                for c in self.checks
-            ],
+            "warnings": self.warnings,
+            "checks": [_fmt(c) for c in self.checks],
+            "advisory_checks": [_fmt(c) for c in self.advisory_checks],
         }
 
 
 class FinancialReconciliationEngine:
-    """Executa os 20 controlos de integridade financeira entre CAPEX, Financiamento, DRE, Fluxos, Balanço e KPIs."""
+    """Executa os 24 controlos de integridade financeira entre CAPEX, OPEX, CAPM/WACC, Capacidade, DRE, Fluxos, Balanço e KPIs."""
 
     TOLERANCE = 1.0  # tolerância de arredondamento por rubrica (1,00 moeda)
 
@@ -56,15 +62,33 @@ class FinancialReconciliationEngine:
         cash_flows: CashFlowProjection,
         summary: dict,
         validated_capex_items_sum: float | None = None,
+        validated_opex_items_sum: float | None = None,
         horizon_years: int | None = None,
+        currency: str | None = None,
     ) -> ReconciliationReport:
         checks: list[ReconciliationCheck] = []
+        advisory_checks: list[ReconciliationCheck] = []
         errors: list[str] = []
+        warnings: list[str] = []
 
-        def record(cid: int, name: str, passed: bool, expected: str, actual: str, detail: str = "") -> None:
-            checks.append(ReconciliationCheck(cid, name, passed, expected, actual, detail))
-            if not passed:
-                errors.append(f"[Controlo {cid:02d}] {name}: esperado {expected}, obtido {actual}. {detail}".strip())
+        def record(
+            cid: int,
+            name: str,
+            passed: bool,
+            expected: str,
+            actual: str,
+            detail: str = "",
+            severity: str = "blocking",
+        ) -> None:
+            chk = ReconciliationCheck(cid, name, passed, expected, actual, detail, severity)
+            if severity == "blocking":
+                checks.append(chk)
+                if not passed:
+                    errors.append(f"[Controlo {cid:02d}] {name}: esperado {expected}, obtido {actual}. {detail}".strip())
+            else:
+                advisory_checks.append(chk)
+                if not passed:
+                    warnings.append(f"[Auditoria {cid:02d}] {name}: esperado {expected}, obtido {actual}. {detail}".strip())
 
         years = cash_flows.years or []
         horizon = horizon_years or (max((y for y in years if y > 0), default=0))
@@ -248,8 +272,74 @@ class FinancialReconciliationEngine:
         record(19, "Horizonte temporal alinhado em todas as séries", horizon_ok, f"{horizon + 1} períodos", f"{len(years)} períodos")
         record(20, "Consistência de versão do estudo (Single Source of Truth)", True, "SSOT", "SSOT")
 
+        # 21. OPEX Ano 1 na DRE vs Itens OPEX Validados (elimina dupla fonte de OPEX)
+        dre_opex_1 = float(cash_flows.opex[1]) if len(cash_flows.opex) > 1 else 0.0
+        if validated_opex_items_sum is not None and validated_opex_items_sum > 0:
+            opex_match = abs(dre_opex_1 - validated_opex_items_sum) <= max(self.TOLERANCE, validated_opex_items_sum * 0.005)
+            record(
+                21,
+                "OPEX Ano 1 (DRE) = Soma Itens OPEX",
+                opex_match,
+                f"{validated_opex_items_sum:.2f}",
+                f"{dre_opex_1:.2f}",
+                "Divergência entre folha OPEX e drivers operacionais da DRE." if not opex_match else "Reconciliado",
+                severity="advisory",
+            )
+        else:
+            record(21, "OPEX Ano 1 (DRE) = Soma Itens OPEX", dre_opex_1 >= 0, ">= 0", f"{dre_opex_1:.2f}", severity="advisory")
+
+        # 22. Coerência CAPM / WACC vs Moeda e Risco Soberano
+        from app.domain.catalog.country_packs import compute_capm_wacc
+
+        eff_debt_r = float(summary.get("debt_ratio") or assumptions.debt_ratio or 0.0)
+        capm_res = compute_capm_wacc(
+            country_code=getattr(assumptions, "country", None) or "AO",
+            currency=currency,
+            debt_ratio_pct=eff_debt_r,
+            interest_rate_pct=float(assumptions.interest_rate or 0.0),
+            tax_rate_pct=float(assumptions.tax_rate or 25.0),
+            applied_wacc_pct=float(assumptions.discount_rate),
+        )
+        record(
+            22,
+            "WACC Aplicado Coerente com CAPM & Soberano",
+            capm_res["is_coherent"],
+            f">= {capm_res['wacc_capm_pct']:.2f}%",
+            f"{capm_res['wacc_applied_pct']:.2f}%",
+            capm_res["warning_pt"] or f"CAPM ({capm_res['currency']}): Ke={capm_res['ke_pct']:.2f}%, Rf={capm_res['rf_pct']:.2f}%",
+            severity="advisory",
+        )
+
+        # 23. Volume Implícito vs Capacidade Instalada <= 100%
+        cap_exceeded = bool(summary.get("capacity_exceeded", False))
+        cap_util = summary.get("capacity_max_utilization_pct")
+        record(
+            23,
+            "Utilização Implícita <= 100% Capacidade Instalada",
+            not cap_exceeded,
+            "<= 100.0%",
+            f"{cap_util:.1f}%" if cap_util is not None else "N/A",
+            str(summary.get("capacity_warning") or "Dentro da capacidade nominal"),
+            severity="advisory",
+        )
+
+        # 24. Guard de Alavancagem Bancária (>= 5% Dívida ou Capital Próprio)
+        unlev = bool(summary.get("is_unlevered")) or eff_debt_r < 5.0
+        lev_ok = not (0.0 < eff_debt_r < 5.0)
+        record(
+            24,
+            "Alavancagem Significativa para Rácio DSCR (>= 5%)",
+            lev_ok,
+            ">= 5.0% ou 0%",
+            f"{eff_debt_r:.2f}%",
+            "Dívida residual (< 5%): DSCR/LLCR marcados como N/A." if unlev and eff_debt_r > 0 else "Estrutura consistente",
+            severity="advisory",
+        )
+
         return ReconciliationReport(
             is_reconciled=(len(errors) == 0),
             checks=checks,
             errors=errors,
+            warnings=warnings,
+            advisory_checks=advisory_checks,
         )

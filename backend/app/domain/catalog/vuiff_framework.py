@@ -614,6 +614,7 @@ def compute_vuiff_assessment(
         cost_items=cost_items,
         bankable_diagnostics=diag,
         language=language,
+        country=country,
     )
     eq = equity_valuation or compute_equity_valuation_metrics(
         cash_flows=cf,
@@ -665,8 +666,16 @@ def compute_vuiff_assessment(
     vpl = _f(s.get("vpl"), 0.0)
     tir = s.get("tir")
     tir_f = _f(tir, 0.0) if tir is not None else 0.0
-    dscr_min = s.get("dscr_min")
-    dscr_avg = s.get("dscr_avg")
+    debt_ratio_pct = _f(s.get("debt_ratio"), (debt_amt / i0 * 100.0) if i0 > 0 else 0.0)
+    is_unlevered = bool(s.get("is_unlevered")) or (debt_amt <= 0.0) or (debt_ratio_pct < 5.0)
+    dscr_min = None if is_unlevered else s.get("dscr_min")
+    dscr_avg = None if is_unlevered else s.get("dscr_avg")
+    llcr_val = None if is_unlevered else adv_metrics["llcr"]
+    if is_unlevered:
+        adv_metrics["llcr"] = None
+        adv_metrics["icr_avg"] = None
+        adv_metrics["icr_min"] = None
+        adv_metrics["collateral_coverage"] = None
     enpv = _f(s.get("enpv"), _f(eco.get("vab_total"), 0.0))
     bcr = _f(s.get("bcr"), 1.25 if enpv > 0 else 0.95)
     ebitda_margin = _f(s.get("ebitda_margin"), 20.0)
@@ -693,18 +702,21 @@ def compute_vuiff_assessment(
     # 8 Pilares exactos VUIFF v1.0 (0–100 cada)
     p_market = _clamp(_f(pillar_raw.get("comercial"), 78.0 if comm_d else 74.0))
     p_technical = _clamp(_f(pillar_raw.get("tecnico"), 80.0 if tech_d else 76.0))
-    # Financeiro & Bancabilidade baseado em VPL, TIR vs WACC, DSCR e LLCR
+    # Financeiro & Bancabilidade baseado em VPL, TIR vs WACC, DSCR e LLCR (sem bónus artificial em dívida < 5%)
     fin_pts = 50.0
     if vpl > 0:
         fin_pts += 18.0
     if tir is not None and tir_f > disc_rate:
         fin_pts += min(16.0, max(4.0, (tir_f - disc_rate) * 0.8))
-    if dscr_min is None or _f(dscr_min) >= 1.25:
-        fin_pts += 10.0
-    elif _f(dscr_min) >= 1.10:
-        fin_pts += 5.0
-    if adv_metrics["llcr"] is None or _f(adv_metrics["llcr"]) >= 1.25:
-        fin_pts += 6.0
+    if is_unlevered:
+        fin_pts += 7.0  # estabilidade operacional com capital próprio (sem alavancagem bancária testada)
+    else:
+        if dscr_min is not None and _f(dscr_min) >= 1.25:
+            fin_pts += 10.0
+        elif dscr_min is not None and _f(dscr_min) >= 1.10:
+            fin_pts += 5.0
+        if llcr_val is not None and _f(llcr_val) >= 1.25:
+            fin_pts += 6.0
     p_financial = _clamp(fin_pts)
 
     econ_pts = 68.0 + (14.0 if enpv > 0 else 0.0) + (min(12.0, max(0.0, (bcr - 1.0) * 15.0)))

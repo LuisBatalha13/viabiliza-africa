@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain.catalog.country_packs import get_country_pack
+
 # Multiplicadores de emprego indirecto, taxa de substituição de importações sectorial e narrativas de Produto Mundial
 SECTOR_ECONOMIC_PROFILES: dict[str, dict[str, Any]] = {
     "agriculture": {
@@ -193,6 +195,7 @@ def compute_economic_impact_metrics(
     bankable_diagnostics: dict[str, Any] | None,
     exchange_rate: float = 1.0,
     language: str = "pt",
+    country: str = "AO",
 ) -> dict[str, Any]:
     """Calcula VAB, Impacto Económico-Social, Contribuição Fiscal e Substituição de Importações (SSoT)."""
     cf = cash_flows or {}
@@ -222,16 +225,19 @@ def compute_economic_impact_metrics(
     total_ebitda = sum(ebitda)
     total_corp_tax = sum(taxes)
 
-    # Massa salarial estimada a partir do OPEX (parcela mão-de-obra sectorial SSoT)
+    # Massa salarial & Segurança Social parametrizada pelo Country Pack
+    c_pack = get_country_pack(country)
+    emp_pct = float(c_pack["payroll_employer_pct"]) / 100.0
+    wrk_pct = float(c_pack["payroll_employee_pct"]) / 100.0
     payroll_share = float(prof["payroll_opex_share"])
     payroll_series = [round(ox * payroll_share, 2) for ox in opex]
     total_payroll = sum(payroll_series)
-    inss_patronal_total = round(total_payroll * 0.08, 2)
-    inss_trabalhador_total = round(total_payroll * 0.03, 2)
+    inss_patronal_total = round(total_payroll * emp_pct, 2)
+    inss_trabalhador_total = round(total_payroll * wrk_pct, 2)
 
-    # VAB = EBITDA + Remunerações Brutas + Encargos Patronais INSS (Abordagem Rendimento PGC/INE)
+    # VAB = EBITDA + Remunerações Brutas + Encargos Patronais (Abordagem Rendimento)
     vab_series = [
-        round(ebitda[i] + payroll_series[i] * 1.08, 2)
+        round(ebitda[i] + payroll_series[i] * (1.0 + emp_pct), 2)
         for i in range(min(len(ebitda), len(payroll_series)))
     ]
     vab_y1 = vab_series[0] if vab_series else 0.0
@@ -274,8 +280,16 @@ def compute_economic_impact_metrics(
 
     subst_ratio = float(prof["import_subst_ratio"])
     gross_import_substitution = round(total_rev * subst_ratio, 2)
-    # Insumos importados anuais estimados se não detalhados em cost_items
-    annual_imp_inputs = opex_imp_items if opex_imp_items > 0 else (total_opex / max(1, horizon)) * 0.25
+    # Se há cost_items com origem declarada 100% local, não imputar 25% fictício de importação
+    has_opex_items = any(
+        str(it.get("type") or it.get("item_type") or "").lower() == "opex"
+        for it in items
+    )
+    annual_imp_inputs = (
+        opex_imp_items
+        if (opex_imp_items > 0 or has_opex_items)
+        else (total_opex / max(1, horizon)) * 0.25
+    )
     total_imported_outflows = round(capex_imp_items + annual_imp_inputs * horizon, 2)
     net_fx_savings = round(gross_import_substitution - total_imported_outflows, 2)
     fx_savings_pct = (net_fx_savings / gross_import_substitution * 100.0) if gross_import_substitution > 0 else 0.0
