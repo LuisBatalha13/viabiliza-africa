@@ -8,6 +8,8 @@ const nextConfig: NextConfig = {
   // Permite aceder ao Next em desenvolvimento via IP da rede (telemóvel / QR / Túnel)
   devIndicators: false,
   allowedDevOrigins: [
+    "www.viabiliza-africa.com",
+    "viabiliza-africa.com",
     "app.viabiliza-africa.com",
     "api.viabiliza-africa.com",
     "viabiliza-africa-backend-puce.vercel.app",

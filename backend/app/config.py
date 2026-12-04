@@ -202,6 +202,14 @@ class Config:
             for extra in ("http://localhost:3000", "http://127.0.0.1:3000"):
                 if extra not in parsed:
                     parsed.append(extra)
+        else:
+            for prod_origin in (
+                "https://app.viabiliza-africa.com",
+                "https://www.viabiliza-africa.com",
+                "https://viabiliza-africa.com",
+            ):
+                if prod_origin not in parsed:
+                    parsed.append(prod_origin)
         object.__setattr__(self, "CORS_ORIGINS", parsed)
 
     def validate(self) -> None:
