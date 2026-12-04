@@ -521,6 +521,17 @@ export default function IpoModulePage() {
               <GraduationCap className="h-3.5 w-3.5 text-amber-600" /> {isEn ? "Manual" : "Manual"}
             </Button>
           </Link>
+          <Link
+            href={
+              activeMandate
+                ? `/academia?tab=validation-lab&source_type=ipo_mandate&source_id=${activeMandate.id}`
+                : "/academia?tab=validation-lab"
+            }
+          >
+            <Button size="sm" variant="outline" title="Auditar este mandato IPO no ViabilizA+ Validation Lab">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Validation Lab
+            </Button>
+          </Link>
           {mandates.length > 0 ? (
             <select
               value={activeMandate?.id ?? ""}

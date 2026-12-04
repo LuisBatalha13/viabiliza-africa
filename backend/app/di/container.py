@@ -458,6 +458,15 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     StandardizeBankFeedUseCase,
     StandardizeErpFeedUseCase,
 )
+from app.infrastructure.supabase.validation_lab_repository import SupabaseValidationLabRepository
+from app.application.use_cases.validation.validation_use_cases import (
+    ExportValidationReportPdfUseCase,
+    ExportValidationScriptBundleUseCase,
+    GetValidationRunUseCase,
+    ListValidationRunsUseCase,
+    ReconcileExternalValidationCsvUseCase,
+    RunValidationLabUseCase,
+)
 
 
 @dataclass
@@ -767,6 +776,15 @@ class Container:
     manage_connect_api_keys_use_case: ManageConnectApiKeysUseCase
     error_telemetry_repository: SupabaseErrorTelemetryRepository
 
+    # ViabilizA+ Model Validation Lab
+    validation_lab_repository: SupabaseValidationLabRepository
+    run_validation_lab_use_case: RunValidationLabUseCase
+    list_validation_runs_use_case: ListValidationRunsUseCase
+    get_validation_run_use_case: GetValidationRunUseCase
+    reconcile_external_validation_csv_use_case: ReconcileExternalValidationCsvUseCase
+    export_validation_script_bundle_use_case: ExportValidationScriptBundleUseCase
+    export_validation_report_pdf_use_case: ExportValidationReportPdfUseCase
+
 
 def _create_trello_provider(config: Config):
     """Inicializa Trello apenas se credenciais e dependência requests existirem."""
@@ -804,6 +822,7 @@ def build_container(config: Config | None = None) -> Container:
     budget_repository = SupabaseBudgetRepository(supabase)
     audit_trail_repository = SupabaseAuditTrailRepository(supabase)
     error_telemetry_repository = SupabaseErrorTelemetryRepository(supabase)
+    validation_lab_repository = SupabaseValidationLabRepository(supabase)
     assumptions_repository = SupabaseFinancialAssumptionsRepository(supabase)
     analysis_repository = SupabaseFinancialAnalysisRepository(supabase)
     monte_carlo_repository = SupabaseMonteCarloRepository(supabase)
@@ -2080,4 +2099,16 @@ def build_container(config: Config | None = None) -> Container:
         manage_connect_api_keys_use_case=ManageConnectApiKeysUseCase(
             connect_cost_repository, subscription_service
         ),
+        validation_lab_repository=validation_lab_repository,
+        run_validation_lab_use_case=RunValidationLabUseCase(
+            validation_lab_repository,
+            mandate_repo=ipo_mandate_repository,
+            project_repo=project_repository,
+            assumptions_repo=assumptions_repository,
+        ),
+        list_validation_runs_use_case=ListValidationRunsUseCase(validation_lab_repository),
+        get_validation_run_use_case=GetValidationRunUseCase(validation_lab_repository),
+        reconcile_external_validation_csv_use_case=ReconcileExternalValidationCsvUseCase(validation_lab_repository),
+        export_validation_script_bundle_use_case=ExportValidationScriptBundleUseCase(validation_lab_repository),
+        export_validation_report_pdf_use_case=ExportValidationReportPdfUseCase(validation_lab_repository),
     )

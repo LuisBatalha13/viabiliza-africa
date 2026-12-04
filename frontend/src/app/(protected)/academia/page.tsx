@@ -10,6 +10,7 @@ import {
   FileText,
   GraduationCap,
   Search,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { ValidationLabPanel } from "@/features/academia/components/validation-lab-panel";
 import { academiaApi } from "@/lib/api/academia-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { AcademiaManualResponse, ManualChapter } from "@/lib/types/academia";
@@ -27,7 +29,15 @@ function AcademiaManualContent() {
   const { locale } = useI18n();
   const searchParams = useSearchParams();
   const initialChapter = searchParams.get("chapter");
+  const initialTab = searchParams.get("tab") === "validation-lab" ? "validation-lab" : "manual";
+  const initialSourceTypeRaw = searchParams.get("source_type");
+  const initialSourceType =
+    initialSourceTypeRaw === "ipo_mandate" || initialSourceTypeRaw === "project"
+      ? initialSourceTypeRaw
+      : "manual";
+  const initialSourceId = searchParams.get("source_id") || undefined;
 
+  const [activeTab, setActiveTab] = useState<"manual" | "validation-lab">(initialTab);
   const [manualLang, setManualLang] = useState<"pt" | "en">(locale === "en" ? "en" : "pt");
   const [manual, setManual] = useState<AcademiaManualResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -173,8 +183,44 @@ function AcademiaManualContent() {
         </div>
       </div>
 
-      {/* Search & Filter */}
-      <Card variant="panel" className="p-3.5">
+      {/* Top Workspace Tabs */}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab("manual")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold transition ${
+            activeTab === "manual"
+              ? "border-[#0B2265] bg-[#0B2265] text-white shadow-sm"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          <BookOpen className="h-4 w-4" />
+          {isEn ? "Academic Reference Manual" : "Manual Académico Oficial"}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("validation-lab")}
+          className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-xs font-bold transition ${
+            activeTab === "validation-lab"
+              ? "border-[#0B2265] bg-[#0B2265] text-white shadow-sm"
+              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          <ShieldCheck className="h-4 w-4 text-amber-400" />
+          {isEn ? "Validation Lab (Stata / R / EViews / Gretl)" : "Validation Lab (Auditoria Stata / R / EViews)"}
+        </button>
+      </div>
+
+      {activeTab === "validation-lab" ? (
+        <ValidationLabPanel
+          language={manualLang}
+          initialSourceType={initialSourceType}
+          initialSourceId={initialSourceId}
+        />
+      ) : (
+        <>
+          {/* Search & Filter */}
+          <Card variant="panel" className="p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[260px]">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -394,6 +440,8 @@ function AcademiaManualContent() {
           </Card>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }
