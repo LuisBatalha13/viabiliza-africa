@@ -224,7 +224,10 @@ export default function MercadosPage() {
   }
 
   function toggleTicker(tk: string) {
-    setSelectedTickers((prev) => (prev.includes(tk) ? prev.filter((x) => x !== tk) : [...prev, tk]));
+    setSelectedTickers((prev) => {
+      const safe = Array.isArray(prev) ? prev : [];
+      return safe.includes(tk) ? safe.filter((x) => x !== tk) : [...safe, tk];
+    });
   }
 
   async function openIpoApplyModal() {
@@ -271,13 +274,17 @@ export default function MercadosPage() {
   }
 
   const selectedCompanies = useMemo(() => {
-    const map = new Map((overview?.companies ?? []).map((c) => [c.ticker, c]));
-    return selectedTickers.map((t) => map.get(t)).filter((c): c is MarketCompany => Boolean(c));
+    const companies = Array.isArray(overview?.companies) ? overview.companies : [];
+    const map = new Map(companies.map((c) => [c.ticker, c]));
+    return (Array.isArray(selectedTickers) ? selectedTickers : [])
+      .map((t) => map.get(t))
+      .filter((c): c is MarketCompany => Boolean(c));
   }, [overview?.companies, selectedTickers]);
 
   const screenerMedians = useMemo(() => {
     const cleanMed = (arr: Array<number | null | undefined>) => {
-      const valid = arr.filter((v): v is number => typeof v === "number" && v > 0).sort((a, b) => a - b);
+      const safeArr = Array.isArray(arr) ? arr : [];
+      const valid = safeArr.filter((v): v is number => typeof v === "number" && v > 0).sort((a, b) => a - b);
       if (!valid.length) return 0;
       const mid = Math.floor(valid.length / 2);
       return valid.length % 2 !== 0 ? valid[mid] : (valid[mid - 1] + valid[mid]) / 2;

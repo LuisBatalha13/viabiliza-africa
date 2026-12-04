@@ -299,9 +299,10 @@ class TestApiSecurityAndRoutes(unittest.TestCase):
                 SUPABASE_URL="https://example.supabase.co",
                 SUPABASE_SERVICE_ROLE_KEY="key",
             )
-        self.assertEqual(cfg.FRONTEND_BASE_URL, "https://app.viabiliza-africa.com")
+        self.assertEqual(cfg.FRONTEND_BASE_URL, "https://www.viabiliza-africa.com")
         self.assertNotIn("http://localhost:3000", cfg.CORS_ORIGINS)
         self.assertNotIn("http://127.0.0.1:3000", cfg.CORS_ORIGINS)
+        self.assertIn("https://www.viabiliza-africa.com", cfg.CORS_ORIGINS)
         self.assertIn("https://app.viabiliza-africa.com", cfg.CORS_ORIGINS)
 
     def test_proforma_reportlab_fallback_renders_structured_pdf(self):

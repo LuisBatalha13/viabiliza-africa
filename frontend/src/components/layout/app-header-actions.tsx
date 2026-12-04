@@ -7,6 +7,7 @@ import { UserMenu } from "@/components/layout/user-menu";
 import { CurrencySelector } from "@/components/layout/currency-selector";
 import { LocaleSelector } from "@/components/layout/locale-selector";
 import { NotificationCenter } from "@/components/layout/notification-center";
+import { ThemeSelector } from "@/components/layout/theme-selector";
 import { useI18n } from "@/components/providers/locale-provider";
 import type { User } from "@/lib/types/auth";
 
@@ -28,6 +29,7 @@ export function AppHeaderActions({ user, onLogout }: AppHeaderActionsProps) {
         <span className="hidden sm:inline">Manual Academia</span>
       </Link>
       <NotificationCenter />
+      <ThemeSelector />
       <div className="hidden md:flex items-center gap-2">
         <CurrencySelector />
         <LocaleSelector />

@@ -3388,3 +3388,135 @@ body {
     transition: none;
   }
 }
+
+/* ══ Multi-Theme System: COMFAR 4, Light, Dark Mode & Ubuntu Yaru ════════════ */
+:root {
+  --tile-bg: #0B4F6C;
+  --tile-hover: #0E6387;
+  --tile-border: rgba(255, 255, 255, 0.22);
+  --tile-accent: #E46C32;
+  --tile-accent-hover: #D25B22;
+}
+
+html[data-theme="comfar"] .va-themed-shell {
+  --background: #083D56;
+  --foreground: #F8FAFC;
+  --card: #0D4C6A;
+  --border: rgba(186, 230, 253, 0.22);
+  --primary: #0EA5E9;
+  --primary-hover: #0284C7;
+  --muted: #BAE6FD;
+  --tile-bg: #135574;
+  --tile-hover: #1B6B91;
+  --tile-border: rgba(255, 255, 255, 0.20);
+  --tile-accent: #E46C32;
+  --tile-accent-hover: #D25B22;
+}
+
+html[data-theme="dark"] .va-themed-shell {
+  --background: #0B1120;
+  --foreground: #F1F5F9;
+  --card: #111827;
+  --border: #1E293B;
+  --primary: #10B981;
+  --primary-hover: #059669;
+  --muted: #94A3B8;
+  --tile-bg: #1E293B;
+  --tile-hover: #283548;
+  --tile-border: rgba(148, 163, 184, 0.22);
+  --tile-accent: #EA580C;
+  --tile-accent-hover: #C2410C;
+}
+
+html[data-theme="ubuntu"] .va-themed-shell {
+  --background: #2C001E;
+  --foreground: #FAF5F7;
+  --card: #3D102E;
+  --border: rgba(233, 84, 32, 0.28);
+  --primary: #E95420;
+  --primary-hover: #C74316;
+  --muted: #E9C7DB;
+  --tile-bg: #4A173B;
+  --tile-hover: #5E1E4B;
+  --tile-border: rgba(255, 255, 255, 0.16);
+  --tile-accent: #E95420;
+  --tile-accent-hover: #C74316;
+}
+
+/* Harmonização de superfícies dentro dos temas escuros / COMFAR / Ubuntu */
+html[data-theme="comfar"] .va-themed-shell .va-sidebar,
+html[data-theme="dark"] .va-themed-shell .va-sidebar,
+html[data-theme="ubuntu"] .va-themed-shell .va-sidebar {
+  background-color: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+html[data-theme="comfar"] .va-themed-shell .va-sidebar a,
+html[data-theme="comfar"] .va-themed-shell .va-sidebar button,
+html[data-theme="dark"] .va-themed-shell .va-sidebar a,
+html[data-theme="dark"] .va-themed-shell .va-sidebar button,
+html[data-theme="ubuntu"] .va-themed-shell .va-sidebar a,
+html[data-theme="ubuntu"] .va-themed-shell .va-sidebar button {
+  color: var(--foreground);
+}
+
+html[data-theme="comfar"] .va-themed-shell .va-project-panel,
+html[data-theme="dark"] .va-themed-shell .va-project-panel,
+html[data-theme="ubuntu"] .va-themed-shell .va-project-panel {
+  background-color: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+html[data-theme="comfar"] .va-themed-shell main .bg-white:not(.va-light-surface):not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main .bg-white:not(.va-light-surface):not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main .bg-white:not(.va-light-surface):not(.va-light-surface *) {
+  background-color: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+html[data-theme="comfar"] .va-themed-shell main .bg-slate-50:not(.va-light-surface *),
+html[data-theme="comfar"] .va-themed-shell main .bg-slate-100:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main .bg-slate-50:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main .bg-slate-100:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main .bg-slate-50:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main .bg-slate-100:not(.va-light-surface *) {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-9"]:not(.va-light-surface *),
+html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-8"]:not(.va-light-surface *),
+html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-7"]:not(.va-light-surface *),
+html[data-theme="comfar"] .va-themed-shell main [class*="text-zinc-9"]:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main [class*="text-slate-9"]:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main [class*="text-slate-8"]:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main [class*="text-slate-7"]:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main [class*="text-zinc-9"]:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-9"]:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-8"]:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-7"]:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main [class*="text-zinc-9"]:not(.va-light-surface *) {
+  color: var(--foreground);
+}
+
+html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-6"]:not(.va-light-surface *),
+html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-5"]:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main [class*="text-slate-6"]:not(.va-light-surface *),
+html[data-theme="dark"] .va-themed-shell main [class*="text-slate-5"]:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-6"]:not(.va-light-surface *),
+html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-5"]:not(.va-light-surface *) {
+  color: var(--muted);
+}
+
+html[data-theme="comfar"] .va-themed-shell main input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="comfar"] .va-themed-shell main select,
+html[data-theme="dark"] .va-themed-shell main input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] .va-themed-shell main select,
+html[data-theme="ubuntu"] .va-themed-shell main input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="ubuntu"] .va-themed-shell main select {
+  background-color: rgba(15, 23, 42, 0.35);
+  border-color: var(--border);
+  color: var(--foreground);
+}

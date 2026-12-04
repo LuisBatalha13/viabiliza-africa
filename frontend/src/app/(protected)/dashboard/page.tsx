@@ -2,11 +2,10 @@
 
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { BarChart2, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
-import { DashboardAlertsPanel } from "@/features/dashboard/components/dashboard-alerts-panel";
-import { DashboardHeroSection } from "@/features/dashboard/components/dashboard-hero-section";
-import { DashboardPlanWidget } from "@/features/dashboard/components/dashboard-plan-widget";
+import { ComfarDashboardWorkspace } from "@/features/dashboard/components/comfar-dashboard-workspace";
 import { DashboardRecentProjects } from "@/features/dashboard/components/dashboard-recent-projects";
 import { DashboardViabilityPanel } from "@/features/dashboard/components/dashboard-viability-panel";
 import { PageLoader } from "@/components/ui/spinner";
@@ -32,8 +31,8 @@ export default function DashboardPage() {
 }
 
 function DashboardContent() {
-  const { user } = useAuth();
-  const { t, intlLocale, currency } = useI18n();
+  const { user, logout } = useAuth();
+  const { t, intlLocale, currency, locale } = useI18n();
   const searchParams = useSearchParams();
   const isWelcome = searchParams.get("welcome") === "1";
 
@@ -42,7 +41,7 @@ function DashboardContent() {
   const [total, setTotal] = useState(0);
   const [subscription, setSubscription] = useState<MySubscriptionResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [revealed, setRevealed] = useState(false);
+  const [showAnalytics, setShowAnalytics] = useState(false);
 
   const canCreate = user?.role !== "bank";
 
@@ -51,7 +50,6 @@ function DashboardContent() {
 
     async function load() {
       setLoading(true);
-      setRevealed(false);
       try {
         const [analyticsRes, subscriptionRes] = await Promise.all([
           projectsApi.list({ limit: 50 }),
@@ -77,15 +75,6 @@ function DashboardContent() {
     };
   }, [t]);
 
-  useEffect(() => {
-    if (!loading) {
-      const tId = requestAnimationFrame(() => setRevealed(true));
-      return () => cancelAnimationFrame(tId);
-    }
-    setRevealed(false);
-    return undefined;
-  }, [loading]);
-
   const metrics = useMemo(
     () => buildDashboardMetrics(allProjects, subscription, intlLocale, currency),
     [allProjects, subscription, intlLocale, currency],
@@ -98,7 +87,9 @@ function DashboardContent() {
 
   const isAdmin = user?.role === "admin";
   const planName = isAdmin
-    ? (intlLocale.startsWith("en") ? "Administrator" : "Administrador")
+    ? intlLocale.startsWith("en")
+      ? "Administrator"
+      : "Administrador"
     : subscription?.plan.name ?? t("onboarding.freePlan");
 
   if (loading) {
@@ -106,43 +97,45 @@ function DashboardContent() {
   }
 
   return (
-    <div className={`mx-auto max-w-[1160px] space-y-4 pb-6 ${revealed ? "va-dashboard-ready" : ""}`}>
-      <DashboardHeroSection
-        userName={user?.full_name ?? ""}
-        isWelcome={isWelcome || total === 0}
-        canCreate={canCreate}
-        isAdmin={isAdmin}
-        planName={planName}
+    <div className="mx-auto max-w-[1260px] space-y-4 pb-8">
+      <ComfarDashboardWorkspace
+        user={user}
         projectsTotal={total}
         metrics={metrics}
-        delay={0}
-      />
-
-      {subscription && !isAdmin ? (
-        <div className="va-dash-enter" style={{ animationDelay: "180ms" }}>
-          <PlanLimitBanner subscription={subscription} />
-        </div>
-      ) : null}
-
-      <DashboardViabilityPanel
-        projects={allProjects}
+        recentProjects={recentProjects}
+        subscription={subscription}
+        planName={planName}
+        alerts={alerts}
         canCreate={canCreate}
-        enterDelay={260}
+        isAdmin={isAdmin}
+        onLogout={logout}
       />
 
-      <div className={!isAdmin ? "grid gap-4 md:grid-cols-2" : "space-y-4"}>
-        {!isAdmin ? (
-          <DashboardPlanWidget subscription={subscription} metricsPlanPct={metrics.planUsagePct} enterDelay={320} />
+      {subscription && !isAdmin ? <PlanLimitBanner subscription={subscription} /> : null}
+
+      {/* Secção opcional expansível para gráficos detalhados e tabela de projetos recentes */}
+      <div className="rounded-sm border border-[var(--border)] bg-[var(--card)] shadow-xs">
+        <button
+          type="button"
+          onClick={() => setShowAnalytics((v) => !v)}
+          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-bold"
+        >
+          <span className="inline-flex items-center gap-2">
+            <BarChart2 className="h-4 w-4 text-amber-400" />
+            {locale === "en" || isWelcome
+              ? "Executive Portfolio Charts & Recent Projects"
+              : "Gráficos Executivos do Portfólio & Lista de Projetos"}
+          </span>
+          {showAnalytics ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+        </button>
+
+        {showAnalytics ? (
+          <div className="space-y-4 border-t border-[var(--border)] p-4">
+            <DashboardViabilityPanel projects={allProjects} canCreate={canCreate} enterDelay={0} />
+            <DashboardRecentProjects projects={recentProjects} canCreate={canCreate} total={total} enterDelay={0} />
+          </div>
         ) : null}
-        <DashboardAlertsPanel alerts={alerts} enterDelay={380} />
       </div>
-
-      <DashboardRecentProjects
-        projects={recentProjects}
-        canCreate={canCreate}
-        total={total}
-        enterDelay={440}
-      />
     </div>
   );
 }

@@ -14,6 +14,7 @@ import {
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n } from "@/components/providers/locale-provider";
+import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
@@ -47,6 +48,7 @@ export function AppSidebar({
   isAdmin: boolean;
 }) {
   const { t, locale } = useI18n();
+  const { theme } = useTheme();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -99,7 +101,7 @@ export function AppSidebar({
         <BrandLogo
           variant={collapsed ? "mark" : "full"}
           size={collapsed ? "md" : "sm"}
-          theme="light"
+          theme={theme === "light" ? "light" : "dark"}
           href="/dashboard"
           priority
         />

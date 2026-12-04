@@ -22,9 +22,16 @@ def resolve_frontend_base_url() -> str:
     raw = (os.getenv("FRONTEND_BASE_URL") or "auto").strip()
     if not raw or raw.lower() == "auto":
         if os.getenv("VERCEL"):
-            return "https://app.viabiliza-africa.com"
+            return "https://www.viabiliza-africa.com"
         return f"http://{detect_lan_ip()}:3000"
     return raw.rstrip("/")
+
+
+def _prod_or_local(env_key: str, prod_default: str, local_default: str) -> str:
+    val = (os.getenv(env_key) or "").strip()
+    if val:
+        return val
+    return prod_default if os.getenv("VERCEL") else local_default
 
 
 @dataclass(frozen=True)
@@ -71,8 +78,10 @@ class Config:
         default_factory=lambda: int(os.getenv("SIGNUP_OTP_RESEND_COOLDOWN_SECONDS", "60"))
     )
     FRONTEND_RESET_PASSWORD_URL: str = field(
-        default_factory=lambda: os.getenv(
-            "FRONTEND_RESET_PASSWORD_URL", "http://localhost:3000/reset-password"
+        default_factory=lambda: _prod_or_local(
+            "FRONTEND_RESET_PASSWORD_URL",
+            "https://www.viabiliza-africa.com/reset-password",
+            "http://localhost:3000/reset-password",
         )
     )
 
@@ -82,7 +91,7 @@ class Config:
     SMTP_PASSWORD: str = field(default_factory=lambda: os.getenv("SMTP_PASSWORD", ""))
     SMTP_FROM: str = field(
         default_factory=lambda: os.getenv(
-            "SMTP_FROM", "ViabilizA+ África <noreply@viabiliza.africa>"
+            "SMTP_FROM", "ViabilizA+ África <noreply@viabiliza-africa.com>"
         )
     )
     SMTP_USE_TLS: bool = field(
@@ -90,7 +99,11 @@ class Config:
     )
 
     VERIFICATION_BASE_URL: str = field(
-        default_factory=lambda: os.getenv("VERIFICATION_BASE_URL", "http://localhost:5000")
+        default_factory=lambda: _prod_or_local(
+            "VERIFICATION_BASE_URL",
+            "https://api.viabiliza-africa.com",
+            "http://localhost:5000",
+        )
     )
     FRONTEND_BASE_URL: str = field(default_factory=resolve_frontend_base_url)
 
@@ -114,8 +127,10 @@ class Config:
     BDA_API_KEY: str = field(default_factory=lambda: os.getenv("BDA_API_KEY", "").strip())
 
     REPORT_SHARE_BASE_URL: str = field(
-        default_factory=lambda: os.getenv(
-            "REPORT_SHARE_BASE_URL", "http://localhost:5000/api/v1/reports/share"
+        default_factory=lambda: _prod_or_local(
+            "REPORT_SHARE_BASE_URL",
+            "https://api.viabiliza-africa.com/api/v1/reports/share",
+            "http://localhost:5000/api/v1/reports/share",
         )
     )
     WHATSAPP_SHARE_BASE_URL: str = field(

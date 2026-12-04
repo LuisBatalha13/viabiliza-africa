@@ -33,6 +33,7 @@ import { ProductTour } from "@/features/onboarding/components/product-tour";
 import { ClientErrorReporter } from "@/components/telemetry/client-error-reporter";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { useTheme } from "@/components/providers/theme-provider";
 import { BankPortalShell } from "@/features/financier/components/bank-portal-shell";
 import { PageLoader } from "@/components/ui/spinner";
 
@@ -41,6 +42,7 @@ export default function ProtectedLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const { t } = useI18n();
+  const { theme } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -139,7 +141,7 @@ export default function ProtectedLayout({
   }
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="va-themed-shell min-h-screen bg-[var(--background)] text-[var(--foreground)]">
       <AppSidebar user={user} navItems={navItems} adminItems={adminItems} isAdmin={isAdmin} />
 
       <MobileDrawer
@@ -164,7 +166,7 @@ export default function ProtectedLayout({
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <BrandLogo variant="mark" size="sm" theme="light" href="/dashboard" />
+              <BrandLogo variant="mark" size="sm" theme={theme === "light" ? "light" : "dark"} href="/dashboard" />
             </div>
             <div className="hidden flex-1 lg:block" />
             <AppHeaderActions user={user} onLogout={logout} />
