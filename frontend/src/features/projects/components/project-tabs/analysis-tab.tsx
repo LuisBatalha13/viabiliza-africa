@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { BarChart3, Download, Play, TrendingUp } from "lucide-react";
+import { BarChart3, ChevronDown, ChevronRight, Download, HelpCircle, Play, TrendingUp } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -48,7 +48,33 @@ import { useMySubscription } from "@/hooks/use-my-subscription";
 
 const SUMMARY_ACCENTS = ["#2dd4bf", "#34d399", "#4ade80", "#14b8a6", "#22d3ee", "#a3e635"];
 
-export function AnalysisTab({ project }: { project: Project }) {
+const INDICATOR_HELP_PT: Record<string, string> = {
+  vpl: "Valor Presente Líquido: riqueza líquida criada acima da taxa mínima exigida. Se positivo (> 0), o projecto cria valor.",
+  tir: "Taxa Interna de Retorno: rentabilidade anual efectiva. Deve superar o custo do capital / juro bancário.",
+  roi: "Retorno sobre Investimento acumulado ao longo do horizonte do projecto.",
+  roe: "Rentabilidade sobre o Capital Próprio dos sócios/accionistas.",
+  ebitda_margin: "Margem operacional antes de impostos, juros e amortizações.",
+  payback_years: "Tempo necessário (em anos) para recuperar o capital inicial investido.",
+  is_viable: "Veredicto matemático global cruzando VPL positivo e TIR acima do custo de capital.",
+};
+
+const INDICATOR_HELP_EN: Record<string, string> = {
+  vpl: "Net Present Value: net wealth created above the hurdle discount rate. Positive (> 0) creates value.",
+  tir: "Internal Rate of Return: effective annualized return. Should beat cost of capital.",
+  roi: "Return on Investment over the project horizon.",
+  roe: "Return on Shareholders' Equity.",
+  ebitda_margin: "Operating margin before interest, taxes, depreciation and amortization.",
+  payback_years: "Time required (in years) to recover the initial capital invested.",
+  is_viable: "Overall viability verdict combining positive NPV and IRR above hurdle rate.",
+};
+
+export function AnalysisTab({
+  project,
+  uiMode = "institutional",
+}: {
+  project: Project;
+  uiMode?: "essential" | "institutional";
+}) {
   const { user } = useAuth();
   const { t, locale, intlLocale } = useI18n();
   const isAdmin = user?.role === "admin";
@@ -62,7 +88,12 @@ export function AnalysisTab({ project }: { project: Project }) {
   const [benchmarks, setBenchmarks] = useState<BenchmarkComparison[]>([]);
   const [loading, setLoading] = useState(true);
   const [calculating, setCalculating] = useState(false);
+  const [showAdvancedControls, setShowAdvancedControls] = useState(uiMode === "institutional");
   const [mcIterations, setMcIterations] = useState("10000");
+
+  useEffect(() => {
+    setShowAdvancedControls(uiMode === "institutional");
+  }, [uiMode]);
   const [mcDistribution, setMcDistribution] = useState<"normal" | "triangular" | "correlated_normal">("normal");
   const [terminalMethod, setTerminalMethod] = useState<"salvage" | "gordon_growth" | "exit_multiple">("salvage");
   const [perpetuityG, setPerpetuityG] = useState("2.5");
@@ -257,135 +288,156 @@ export function AnalysisTab({ project }: { project: Project }) {
     <div className="space-y-4">
       {canRun ? (
         <Card variant="panel" className="!p-4">
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="flex flex-col gap-1">
-              <label className="text-[11px] font-medium text-zinc-600">
-                {locale === "en" ? "Terminal Value" : "Valor Terminal (DCF)"}
-              </label>
-              <select
-                value={terminalMethod}
-                onChange={(e) => setTerminalMethod(e.target.value as "salvage" | "gordon_growth" | "exit_multiple")}
-                className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-zinc-400 focus:outline-none"
-              >
-                <option value="salvage">
-                  {locale === "en" ? "Salvage Value (Legal/PGC)" : "Valor Residual (Contab.)"}
-                </option>
-                <option value="gordon_growth">Gordon Growth (g%)</option>
-                <option value="exit_multiple">
-                  {locale === "en" ? "Exit Multiple (EV/EBITDA)" : "Múltiplo Saída (EV/EBITDA)"}
-                </option>
-              </select>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button onClick={() => void handleCalculate()} loading={calculating} size="sm">
+                <Play className="h-4 w-4" /> {t("analysis.calculate")}
+              </Button>
+              {latest ? (
+                <Button variant="outline" size="sm" onClick={() => void handleExport(latest.id)}>
+                  <Download className="h-4 w-4" /> {t("analysis.exportExcel")}
+                </Button>
+              ) : null}
             </div>
-            {terminalMethod === "gordon_growth" ? (
-              <Input
-                label={locale === "en" ? "Perpetuity g (%)" : "Cresc. Perpétuo g (%)"}
-                type="number"
-                step="0.5"
-                min={0}
-                max={8}
-                value={perpetuityG}
-                onChange={(e) => setPerpetuityG(e.target.value)}
-                className="w-28"
-              />
-            ) : null}
-            {terminalMethod === "exit_multiple" ? (
-              <Input
-                label="EV/EBITDA (x)"
-                type="number"
-                step="0.5"
-                min={1}
-                max={20}
-                value={exitMult}
-                onChange={(e) => setExitMult(e.target.value)}
-                className="w-28"
-              />
-            ) : null}
-            <Button onClick={() => void handleCalculate()} loading={calculating} size="sm">
-              <Play className="h-4 w-4" /> {t("analysis.calculate")}
-            </Button>
-            {monteCarloAllowed ? (
-              <>
-                <Input
-                  label={t("analysis.mcIterations")}
-                  type="number"
-                  min={1000}
-                  max={isAdmin ? 50000 : mcIterationsMax}
-                  value={mcIterations}
-                  onChange={(e) => setMcIterations(e.target.value)}
-                  className="w-28"
-                />
+            <button
+              type="button"
+              onClick={() => setShowAdvancedControls((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-50 transition"
+            >
+              {showAdvancedControls ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              <span>
+                {locale === "en"
+                  ? "Advanced Tools (Monte Carlo, Sensitivity, Scenarios)"
+                  : "Ferramentas Avançadas (Monte Carlo, Sensibilidade, Cenários)"}
+              </span>
+            </button>
+          </div>
+
+          {showAdvancedControls ? (
+            <div className="mt-3 space-y-3 border-t border-zinc-100 pt-3">
+              <div className="flex flex-wrap items-end gap-2">
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] font-medium text-zinc-600">
-                    {locale === "en" ? "Distribution" : "Distribuição"}
+                    {locale === "en" ? "Terminal Value" : "Valor Terminal (DCF)"}
                   </label>
                   <select
-                    value={mcDistribution}
-                    onChange={(e) => setMcDistribution(e.target.value as "normal" | "triangular" | "correlated_normal")}
+                    value={terminalMethod}
+                    onChange={(e) => setTerminalMethod(e.target.value as "salvage" | "gordon_growth" | "exit_multiple")}
                     className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-zinc-400 focus:outline-none"
                   >
-                    <option value="normal">{locale === "en" ? "Independent Normal" : "Normal Independente"}</option>
-                    <option value="triangular">Triangular (PERT)</option>
-                    <option value="correlated_normal">
-                      {locale === "en" ? "Correlated (Cholesky 3×3)" : "Correlacionada (Cholesky)"}
+                    <option value="salvage">
+                      {locale === "en" ? "Salvage Value (Legal/PGC)" : "Valor Residual (Contab.)"}
+                    </option>
+                    <option value="gordon_growth">Gordon Growth (g%)</option>
+                    <option value="exit_multiple">
+                      {locale === "en" ? "Exit Multiple (EV/EBITDA)" : "Múltiplo Saída (EV/EBITDA)"}
                     </option>
                   </select>
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => void handleMonteCarlo()}
-                  loading={calculating}
-                >
-                  <BarChart3 className="h-4 w-4" /> Monte Carlo
-                </Button>
-              </>
-            ) : null}
-            {sensitivityAllowed ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleSensitivity()}
-                loading={runningSensitivity}
-              >
-                <TrendingUp className="h-4 w-4" /> Sensibilidade
-              </Button>
-            ) : null}
-            {sensitivityAllowed ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void handleScenarios()}
-                loading={runningScenarios}
-              >
-                Cenários ±
-              </Button>
-            ) : null}
-            {latest ? (
-              <Button variant="outline" size="sm" onClick={() => void handleExport(latest.id)}>
-                <Download className="h-4 w-4" /> {t("analysis.exportExcel")}
-              </Button>
-            ) : null}
-          </div>
-          {!monteCarloAllowed || !sensitivityAllowed ? (
-            <p className="mt-3 text-xs text-amber-700">
-              {locale === "en"
-                ? "Some risk tools require a higher plan."
-                : "Algumas ferramentas de risco exigem um plano superior."}{" "}
-              <a href="/planos" className="underline">
-                /planos
-              </a>
-            </p>
+                {terminalMethod === "gordon_growth" ? (
+                  <Input
+                    label={locale === "en" ? "Perpetuity g (%)" : "Cresc. Perpétuo g (%)"}
+                    type="number"
+                    step="0.5"
+                    min={0}
+                    max={8}
+                    value={perpetuityG}
+                    onChange={(e) => setPerpetuityG(e.target.value)}
+                    className="w-28"
+                  />
+                ) : null}
+                {terminalMethod === "exit_multiple" ? (
+                  <Input
+                    label="EV/EBITDA (x)"
+                    type="number"
+                    step="0.5"
+                    min={1}
+                    max={20}
+                    value={exitMult}
+                    onChange={(e) => setExitMult(e.target.value)}
+                    className="w-28"
+                  />
+                ) : null}
+                {monteCarloAllowed ? (
+                  <>
+                    <Input
+                      label={t("analysis.mcIterations")}
+                      type="number"
+                      min={1000}
+                      max={isAdmin ? 50000 : mcIterationsMax}
+                      value={mcIterations}
+                      onChange={(e) => setMcIterations(e.target.value)}
+                      className="w-28"
+                    />
+                    <div className="flex flex-col gap-1">
+                      <label className="text-[11px] font-medium text-zinc-600">
+                        {locale === "en" ? "Distribution" : "Distribuição"}
+                      </label>
+                      <select
+                        value={mcDistribution}
+                        onChange={(e) => setMcDistribution(e.target.value as "normal" | "triangular" | "correlated_normal")}
+                        className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-zinc-400 focus:outline-none"
+                      >
+                        <option value="normal">{locale === "en" ? "Independent Normal" : "Normal Independente"}</option>
+                        <option value="triangular">Triangular (PERT)</option>
+                        <option value="correlated_normal">
+                          {locale === "en" ? "Correlated (Cholesky 3×3)" : "Correlacionada (Cholesky)"}
+                        </option>
+                      </select>
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void handleMonteCarlo()}
+                      loading={calculating}
+                    >
+                      <BarChart3 className="h-4 w-4" /> Monte Carlo
+                    </Button>
+                  </>
+                ) : null}
+                {sensitivityAllowed ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleSensitivity()}
+                    loading={runningSensitivity}
+                  >
+                    <TrendingUp className="h-4 w-4" /> Sensibilidade
+                  </Button>
+                ) : null}
+                {sensitivityAllowed ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleScenarios()}
+                    loading={runningScenarios}
+                  >
+                    Cenários ±
+                  </Button>
+                ) : null}
+              </div>
+              {!monteCarloAllowed || !sensitivityAllowed ? (
+                <p className="text-xs text-amber-700">
+                  {locale === "en"
+                    ? "Some risk tools require a higher plan."
+                    : "Algumas ferramentas de risco exigem um plano superior."}{" "}
+                  <a href="/planos" className="underline">
+                    /planos
+                  </a>
+                </p>
+              ) : null}
+              <SectorDriversPanel
+                projectId={project.id}
+                sector={project.sector}
+                country={project.country}
+                currency={project.currency}
+                locale={locale}
+                calculating={calculating}
+                initialAssumptions={latest?.assumptions ?? null}
+                onApply={handleCalculate}
+              />
+            </div>
           ) : null}
-          <SectorDriversPanel
-            projectId={project.id}
-            sector={project.sector}
-            country={project.country}
-            currency={project.currency}
-            locale={locale}
-            calculating={calculating}
-            initialAssumptions={latest?.assumptions ?? null}
-            onApply={handleCalculate}
-          />
         </Card>
       ) : (
         <ProjectCallout variant="info">
@@ -423,6 +475,44 @@ export function AnalysisTab({ project }: { project: Project }) {
             />
           ) : (
             <>
+              {(() => {
+                const s = latest.indicators?.summary ?? {};
+                const viable = Boolean(s.is_viable);
+                const vplVal = typeof s.vpl === "number" ? s.vpl : null;
+                const tirVal = typeof s.tir === "number" ? s.tir : null;
+                const paybackVal = typeof s.payback_years === "number" ? s.payback_years : null;
+                return (
+                  <div
+                    className={cn(
+                      "mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3",
+                      viable
+                        ? "border-emerald-200 bg-emerald-50/70 text-emerald-950"
+                        : "border-amber-200 bg-amber-50/70 text-amber-950",
+                    )}
+                  >
+                    <div className="space-y-0.5">
+                      <p className="text-xs font-bold uppercase tracking-wider">
+                        {viable
+                          ? locale === "en"
+                            ? "Executive Verdict: Financially Viable ✓"
+                            : "Semáforo Executivo: Projecto Financeiramente Viável ✓"
+                          : locale === "en"
+                            ? "Executive Verdict: Requires Cost / Revenue Calibration"
+                            : "Semáforo Executivo: Requer Calibração de Custos ou Receitas"}
+                      </p>
+                      <p className="text-sm">
+                        {locale === "en"
+                          ? `Net Value (NPV): ${vplVal != null ? formatIndicatorValue(vplVal, project.currency, intlLocale) : "—"} · IRR: ${tirVal != null ? `${tirVal.toFixed(1)}%` : "—"} · Payback: ${paybackVal != null ? `${paybackVal.toFixed(1)} yrs` : "—"}.`
+                          : `Cria ${vplVal != null ? formatIndicatorValue(vplVal, project.currency, intlLocale) : "—"} de valor líquido (VPL), gera TIR de ${tirVal != null ? `${tirVal.toFixed(1)}%` : "—"} ao ano e recupera o capital em ${paybackVal != null ? `${paybackVal.toFixed(1)} anos` : "—"}.`}
+                      </p>
+                    </div>
+                    <Badge variant={viable ? "success" : "default"}>
+                      {viable ? (locale === "en" ? "Bank-Ready" : "Pronto para Dossier") : locale === "en" ? "Review Drivers" : "Ajustar Premissas"}
+                    </Badge>
+                  </div>
+                );
+              })()}
+
               <ExecutiveKpiDashboard
                 projectName={project.name}
                 sector={project.sector}
@@ -433,18 +523,27 @@ export function AnalysisTab({ project }: { project: Project }) {
               />
 
               <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {summaryEntries.map(({ key, label, value }, index) => (
-                  <article
-                    key={key}
-                    className="va-project-stat va-project-stat--0 rounded-xl p-3.5"
-                    style={{
-                      borderLeftColor: SUMMARY_ACCENTS[index % SUMMARY_ACCENTS.length],
-                      animationDelay: `${index * 100}ms`,
-                    }}
-                  >
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                      {label}
-                    </p>
+                {summaryEntries.map(({ key, label, value }, index) => {
+                  const helpText = (locale === "en" ? INDICATOR_HELP_EN : INDICATOR_HELP_PT)[key];
+                  return (
+                    <article
+                      key={key}
+                      className="va-project-stat va-project-stat--0 rounded-xl p-3.5"
+                      style={{
+                        borderLeftColor: SUMMARY_ACCENTS[index % SUMMARY_ACCENTS.length],
+                        animationDelay: `${index * 100}ms`,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                          {label}
+                        </p>
+                        {helpText ? (
+                          <span title={helpText} className="cursor-help text-zinc-400 hover:text-zinc-700">
+                            <HelpCircle className="h-3.5 w-3.5" />
+                          </span>
+                        ) : null}
+                      </div>
                     <p className="mt-1 text-xl font-bold tabular-nums text-zinc-900">
                       {key === "is_viable" ? (
                         <Badge variant={value ? "success" : "default"}>
@@ -469,7 +568,8 @@ export function AnalysisTab({ project }: { project: Project }) {
                       )}
                     </p>
                   </article>
-                ))}
+                  );
+                })}
               </div>
 
               {vuiffSummary ? (

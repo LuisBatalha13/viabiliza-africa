@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
@@ -27,10 +28,12 @@ type NavItem = {
   href: string;
   label: string;
   icon: LucideIcon;
+  group?: "primary" | "ecosystem";
   children?: NavChild[];
 };
 
 const STORAGE_KEY = "va-sidebar-collapsed";
+const ECO_STORAGE_KEY = "va-sidebar-eco-open";
 
 export function AppSidebar({
   user,
@@ -43,16 +46,29 @@ export function AppSidebar({
   adminItems: NavItem[];
   isAdmin: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [ecoOpen, setEcoOpen] = useState(user.role === "financial" || user.role === "admin");
+
+  const primaryItems = navItems.filter((it) => it.group !== "ecosystem");
+  const ecosystemItems = navItems.filter((it) => it.group === "ecosystem");
 
   useEffect(() => {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored === "1") setCollapsed(true);
+    const onEcoPath = ecosystemItems.some(
+      (it) => pathname === it.href || pathname.startsWith(`${it.href}/`),
+    );
+    const storedEco = localStorage.getItem(ECO_STORAGE_KEY);
+    if (onEcoPath) {
+      setEcoOpen(true);
+    } else if (storedEco === "1" || storedEco === "0") {
+      setEcoOpen(storedEco === "1");
+    }
     setMounted(true);
-  }, []);
+  }, [pathname]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!mounted) return;
@@ -112,9 +128,35 @@ export function AppSidebar({
             {t("nav.home")}
           </p>
         ) : null}
-        {navItems.map((item) => (
+        {primaryItems.map((item) => (
           <SidebarLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
         ))}
+
+        {ecosystemItems.length > 0 ? (
+          <div className="mt-4 pt-3 border-t border-slate-100">
+            {!collapsed ? (
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !ecoOpen;
+                  setEcoOpen(next);
+                  localStorage.setItem(ECO_STORAGE_KEY, next ? "1" : "0");
+                }}
+                className="va-sidebar-label mb-1 flex w-full items-center justify-between px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800 transition"
+              >
+                <span>{locale === "en" ? "Ecosystem & Markets" : "Ecossistema & Dados"}</span>
+                {ecoOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+              </button>
+            ) : null}
+            {(collapsed || ecoOpen) ? (
+              <div className="space-y-0.5">
+                {ecosystemItems.map((item) => (
+                  <SidebarLink key={item.href} item={item} pathname={pathname} collapsed={collapsed} />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
         {isAdmin ? (
           <>

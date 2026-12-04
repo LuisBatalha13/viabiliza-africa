@@ -57,14 +57,16 @@ export default function ProtectedLayout({
       href: string;
       label: string;
       icon: typeof LayoutDashboard;
+      group?: "primary" | "ecosystem";
       children?: Array<{ href: string; label: string; icon?: typeof LayoutDashboard; isCta?: boolean }>;
-    }> = [{ href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard }];
+    }> = [{ href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard, group: "primary" }];
 
     if (isOfficeUser) {
       items.push({
         href: "/escritorio",
         label: t("nav.myOffice"),
         icon: Briefcase,
+        group: "primary",
         children: [
           { href: "/escritorio", label: t("nav.officeClients"), icon: Building2 },
           { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
@@ -72,20 +74,20 @@ export default function ProtectedLayout({
         ],
       });
     } else {
-      items.push({ href: "/projects", label: t("nav.projects"), icon: FolderKanban });
+      items.push({ href: "/projects", label: t("nav.projects"), icon: FolderKanban, group: "primary" });
     }
 
-    items.push({ href: "/importacoes", label: t("nav.imports"), icon: Globe2 });
-    if (isOfficeUser || user?.role === "user") {
-      items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendingUp });
-    }
-    items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart });
-    items.push({ href: "/connect", label: t("nav.connect"), icon: Network });
-    items.push({ href: "/academia", label: t("nav.academia"), icon: GraduationCap });
     if (isOfficeUser) {
-      items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark });
+      items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark, group: "primary" });
     }
-    items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard });
+    items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard, group: "primary" });
+
+    items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart, group: "ecosystem" });
+    items.push({ href: "/connect", label: t("nav.connect"), icon: Network, group: "ecosystem" });
+    if (isOfficeUser || user?.role === "user") {
+      items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendingUp, group: "ecosystem" });
+    }
+    items.push({ href: "/importacoes", label: t("nav.imports"), icon: Globe2, group: "ecosystem" });
     return items;
   }, [t, user?.role]);
 

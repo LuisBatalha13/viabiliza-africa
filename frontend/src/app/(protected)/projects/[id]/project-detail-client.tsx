@@ -11,6 +11,10 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ProjectBalanceCards } from "@/features/projects/components/project-balance-cards";
 import { ProjectDetailHeader } from "@/features/projects/components/project-detail-header";
+import {
+  ProjectGuidedStepper,
+  type ProjectUiMode,
+} from "@/features/projects/components/project-guided-stepper";
 import { OverviewTab } from "@/features/projects/components/project-tabs/overview-tab";
 import { useProjectChatAlerts } from "@/features/collaboration/hooks/use-project-chat-alerts";
 import { ApiError } from "@/lib/api/http-client";
@@ -67,17 +71,37 @@ const ProjectFinancingTab = dynamic(
   { loading: () => <PageLoader /> },
 );
 
+const ESSENTIAL_TABS = new Set(["overview", "ingestion", "analysis", "reports"]);
+const UI_MODE_STORAGE_KEY = "va-project-ui-mode";
+
 export default function ProjectDetailPage({ projectId: initialId }: { projectId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [projectId] = useState<string>(initialId);
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
+  const [uiMode, setUiMode] = useState<ProjectUiMode>("essential");
   const activeTab = searchParams.get("tab") ?? "overview";
   const chatTabActive = activeTab === "collaboration";
   const { unread: chatUnread } = useProjectChatAlerts(projectId, chatTabActive);
+
+  useEffect(() => {
+    const stored = localStorage.getItem(UI_MODE_STORAGE_KEY);
+    if (stored === "essential" || stored === "institutional") {
+      setUiMode(stored);
+      return;
+    }
+    const isAdvRole =
+      user?.role === "admin" || user?.role === "financial" || user?.role === "bank";
+    setUiMode(isAdvRole ? "institutional" : "essential");
+  }, [user?.role]);
+
+  function handleToggleUiMode(nextMode: ProjectUiMode) {
+    setUiMode(nextMode);
+    localStorage.setItem(UI_MODE_STORAGE_KEY, nextMode);
+  }
 
   const allTabDefs = useMemo(
     () => [
@@ -97,11 +121,16 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
   );
 
   const tabs = useMemo(() => {
-    if (!project) return allTabDefs;
-    return allTabDefs.filter((tab) =>
-      projectTabAllowed(project, tab.id as ProjectTabId, user?.role),
-    );
-  }, [allTabDefs, project, user?.role]);
+    const allowed = !project
+      ? allTabDefs
+      : allTabDefs.filter((tab) =>
+          projectTabAllowed(project, tab.id as ProjectTabId, user?.role),
+        );
+    if (uiMode === "essential") {
+      return allowed.filter((tab) => ESSENTIAL_TABS.has(tab.id) || tab.id === activeTab);
+    }
+    return allowed;
+  }, [allTabDefs, project, user?.role, uiMode, activeTab]);
 
   const loadProject = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -207,9 +236,27 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
         />
       </div>
 
+      <ProjectGuidedStepper
+        project={project}
+        activeTab={activeTab}
+        onSelectTab={setTab}
+        uiMode={uiMode}
+        onToggleMode={handleToggleUiMode}
+        locale={locale}
+      />
+
       <div className="va-project-tabs-shell overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-sm">
-        <div className="border-b border-zinc-100 bg-gradient-to-r from-zinc-50/90 via-white to-teal-50/30 px-3 pt-2 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-gradient-to-r from-zinc-50/90 via-white to-teal-50/30 px-3 pt-2 sm:px-4">
           <Tabs tabs={tabs} active={activeTab} onChange={setTab} variant="pills" dense={compactContext} />
+          {uiMode === "essential" ? (
+            <button
+              type="button"
+              onClick={() => handleToggleUiMode("institutional")}
+              className="mb-2 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
+            >
+              {locale === "en" ? "+3 advanced tabs" : "+3 avançados (Dossier, Equipa, Banco)"}
+            </button>
+          ) : null}
         </div>
 
         {project.is_shared && collaboratorRoleLabel ? (
@@ -239,7 +286,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
             />
           ) : null}
           {!loading && tabAllowed && activeTab === "analysis" ? (
-            <AnalysisTab project={project} />
+            <AnalysisTab project={project} uiMode={uiMode} />
           ) : null}
           {!loading && tabAllowed && activeTab === "collaboration" ? (
             <CollaborationTab project={project} />
