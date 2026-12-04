@@ -50,6 +50,7 @@ export const pt = {
     offices: "Escritórios",
     bankInstitutions: "Instituições financiadoras",
     imports: "Radar de importações",
+    markets: "ViabilizA+ Markets",
     expand: "Expandir menu",
     collapse: "Recolher menu",
   },

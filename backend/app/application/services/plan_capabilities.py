@@ -53,4 +53,9 @@ def build_plan_capabilities(plan: SubscriptionPlan) -> dict:
         "academic_cohort_sharing": bool(features.get("academic_cohort_sharing")),
         "public_ppp_cba": bool(features.get("public_ppp_cba")),
         "ipo_valuation_module": bool(features.get("ipo_valuation_module") or plan.code in ("ipo_advisory", "enterprise")),
+        "markets_terminal": bool(
+            features.get("markets_terminal")
+            or features.get("ipo_valuation_module")
+            or plan.code in ("ipo_advisory", "enterprise")
+        ),
     }

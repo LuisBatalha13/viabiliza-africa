@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   Building2,
+  CandlestickChart,
   CreditCard,
   Briefcase,
   FolderKanban,
@@ -76,6 +77,7 @@ export default function ProtectedLayout({
     if (isOfficeUser || user?.role === "user") {
       items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendingUp });
     }
+    items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart });
     if (isOfficeUser) {
       items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark });
     }

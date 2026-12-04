@@ -422,6 +422,16 @@ from app.application.use_cases.ipo.ipo_use_cases import (
     UpdateIpoMandateUseCase,
     UploadIpoDataroomFileUseCase,
 )
+from app.domain.repositories.market_repository import IMarketRepository
+from app.infrastructure.supabase.market_repository import SupabaseMarketRepository
+from app.application.use_cases.markets.market_use_cases import (
+    ApplyMarketPeersToIpoUseCase,
+    GetMarketCompanyDetailUseCase,
+    GetMarketsOverviewUseCase,
+    GetSectorBenchmarksUseCase,
+    ImportBodivaBulletinUseCase,
+    SyncMarketsLiveUseCase,
+)
 
 
 @dataclass
@@ -698,6 +708,15 @@ class Container:
     delete_ipo_dataroom_file_use_case: DeleteIpoDataroomFileUseCase
     export_ipo_dataroom_zip_use_case: ExportIpoDataroomZipUseCase
 
+    # ViabilizA+ Markets (Angola BODIVA + SADC & África)
+    market_repository: IMarketRepository
+    get_markets_overview_use_case: GetMarketsOverviewUseCase
+    get_market_company_detail_use_case: GetMarketCompanyDetailUseCase
+    get_sector_benchmarks_use_case: GetSectorBenchmarksUseCase
+    sync_markets_live_use_case: SyncMarketsLiveUseCase
+    import_bodiva_bulletin_use_case: ImportBodivaBulletinUseCase
+    apply_market_peers_to_ipo_use_case: ApplyMarketPeersToIpoUseCase
+
 
 def _create_trello_provider(config: Config):
     """Inicializa Trello apenas se credenciais e dependência requests existirem."""
@@ -888,6 +907,7 @@ def build_container(config: Config | None = None) -> Container:
     ipo_mandate_repository = SupabaseIpoMandateRepository(supabase)
     ipo_dataroom_repository = SupabaseIpoDataroomRepository(supabase)
     fx_rate_repository = SupabaseFxRateRepository(supabase)
+    market_repository = SupabaseMarketRepository(supabase)
     ipo_entitlement_service = IpoEntitlementService(subscription_repository, subscription_service)
     erp_billing_entitlement_service = ErpBillingEntitlementService(
         subscription_repository,
@@ -1934,6 +1954,25 @@ def build_container(config: Config | None = None) -> Container:
         export_ipo_dataroom_zip_use_case=ExportIpoDataroomZipUseCase(
             ipo_mandate_repository,
             ipo_dataroom_repository,
+            ipo_entitlement_service,
+        ),
+        market_repository=market_repository,
+        get_markets_overview_use_case=GetMarketsOverviewUseCase(
+            market_repository,
+            fx_rate_repository,
+            subscription_service,
+            ipo_entitlement_service,
+        ),
+        get_market_company_detail_use_case=GetMarketCompanyDetailUseCase(
+            market_repository,
+            fx_rate_repository,
+        ),
+        get_sector_benchmarks_use_case=GetSectorBenchmarksUseCase(market_repository),
+        sync_markets_live_use_case=SyncMarketsLiveUseCase(market_repository),
+        import_bodiva_bulletin_use_case=ImportBodivaBulletinUseCase(market_repository),
+        apply_market_peers_to_ipo_use_case=ApplyMarketPeersToIpoUseCase(
+            market_repository,
+            ipo_mandate_repository,
             ipo_entitlement_service,
         ),
     )

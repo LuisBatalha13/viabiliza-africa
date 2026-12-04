@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowUpRight,
   Building2,
+  CandlestickChart,
   FolderKanban,
   Pencil,
   Plus,
@@ -27,6 +28,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { useInView } from "@/hooks/use-in-view";
 import { ClientCompanyFormModal } from "@/features/office/components/office-client-modal";
+import { SadcBenchmarksStrip } from "@/features/markets/components/sadc-benchmarks-strip";
 import {
   OfficeAssignWizard,
   type ProjectAssignmentPayload,
@@ -418,6 +420,8 @@ export function OfficeView({
         </section>
       ) : null}
 
+      <SadcBenchmarksStrip />
+
       <div className="office-workspace">
         <nav
           className="office-rail office-rise"
@@ -455,6 +459,13 @@ export function OfficeView({
             >
               <TrendingUp className="h-4 w-4 shrink-0 text-amber-600" />
               <span>IPO & Valuation</span>
+            </Link>
+            <Link
+              href="/mercados"
+              className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-[#0B2265] transition hover:bg-slate-100"
+            >
+              <CandlestickChart className="h-4 w-4 shrink-0 text-[#0B2265]" />
+              <span>ViabilizA+ Markets</span>
             </Link>
             <Link
               href={

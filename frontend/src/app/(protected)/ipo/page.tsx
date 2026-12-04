@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Archive,
   Calculator,
+  CandlestickChart,
   CheckCircle2,
   Download,
   FileSpreadsheet,
@@ -24,10 +25,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
+import { marketsApi } from "@/lib/api/markets-api";
 import type {
   FxRatesSnapshot,
   IpoCatalogResponse,
@@ -36,6 +39,7 @@ import type {
   IpoHistoricalYear,
   IpoMandate,
 } from "@/lib/types/ipo";
+import type { MarketCompany, SovereignYieldItem } from "@/lib/types/markets";
 import { toast } from "sonner";
 
 function fmtMoney(v: number | undefined, ccy: string, intlLocale: string): string {
@@ -68,6 +72,12 @@ export default function IpoModulePage() {
   const [uploadingFile, setUploadingFile] = useState(false);
   const [selectedChecklistForUpload, setSelectedChecklistForUpload] = useState("");
   const [importingHist, setImportingHist] = useState(false);
+  const [showMarketsImport, setShowMarketsImport] = useState(false);
+  const [marketCompanies, setMarketCompanies] = useState<MarketCompany[]>([]);
+  const [marketYields, setMarketYields] = useState<SovereignYieldItem[]>([]);
+  const [pickedTickers, setPickedTickers] = useState<string[]>(["BAIAAAAA", "BFAAAAAA", "SBK.JO"]);
+  const [pickedSovereign, setPickedSovereign] = useState("AO-OTNR-5Y");
+  const [applyingMarketPeers, setApplyingMarketPeers] = useState(false);
   const histFileRef = useRef<HTMLInputElement | null>(null);
   const drFileRef = useRef<HTMLInputElement | null>(null);
 
@@ -247,6 +257,38 @@ export default function IpoModulePage() {
       setMandates((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Erro ao actualizar checklist");
+    }
+  }
+
+  async function handleOpenMarketsModal() {
+    setShowMarketsImport(true);
+    try {
+      const ov = await marketsApi.getOverview({ currency: ccy });
+      setMarketCompanies(ov.companies ?? []);
+      setMarketYields(ov.sovereign_yields ?? []);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ViabilizA+ Markets");
+    }
+  }
+
+  async function handleApplyMarketPeers() {
+    if (!activeMandate || pickedTickers.length === 0) return;
+    setApplyingMarketPeers(true);
+    try {
+      const res = await marketsApi.applyPeersToIpoMandate(activeMandate.id, {
+        tickers: pickedTickers,
+        sovereign_instrument_code: pickedSovereign || undefined,
+        apply_sector_beta: true,
+      });
+      setMandates((prev) => prev.map((m) => (m.id === res.mandate.id ? res.mandate : m)));
+      toast.success(
+        `${res.imported_peers_count} pares reais de ViabilizA+ Markets aplicados ao Valuation`,
+      );
+      setShowMarketsImport(false);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao importar pares de mercado");
+    } finally {
+      setApplyingMarketPeers(false);
     }
   }
 
@@ -796,25 +838,46 @@ export default function IpoModulePage() {
           ) : null}
 
           {tab === "valuation" && val ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card variant="panel">
-                <CardHeader title="A. DCF & Sensibilidade" />
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between"><span>DCF Gordon Growth Equity:</span><strong>{fmtMoney(val.dcf.equity_value_gordon, ccy, intlLocale)}</strong></div>
-                  <div className="flex justify-between"><span>DCF Exit Multiple Equity:</span><strong>{fmtMoney(val.dcf.equity_value_exit, ccy, intlLocale)}</strong></div>
-                  <div className="flex justify-between border-t pt-2"><span>Equity DCF Ponderado:</span><strong className="text-[#0B2265]">{fmtMoney(val.dcf.equity_value_dcf, ccy, intlLocale)}</strong></div>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0B2265]/20 bg-gradient-to-r from-slate-50 to-amber-50/40 p-3.5">
+                <div className="text-xs">
+                  <p className="font-bold text-[#0B2265]">
+                    Alimentar Múltiplos Comparáveis & CAPM (Rf / β) com Dados Reais
+                  </p>
+                  <p className="text-slate-600">
+                    Seleccione empresas cotadas da BODIVA, JSE e SADC em ViabilizA+ Markets para substituir múltiplos padrão por pares reais de bolsa.
+                  </p>
                 </div>
-              </Card>
-              <Card variant="panel">
-                <CardHeader title="B. Múltiplos Comparáveis, NAV & SOTP" />
-                <div className="space-y-2 text-xs">
-                  <div className="flex justify-between"><span>Mediana EV/EBITDA ({val.multiples.median_ev_ebitda}x):</span><strong>{fmtMoney(val.multiples.implied_equity_ev_ebitda, ccy, intlLocale)}</strong></div>
-                  <div className="flex justify-between"><span>Mediana P/E ({val.multiples.median_pe}x) · PEG ({val.multiples.median_peg}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pe, ccy, intlLocale)}</strong></div>
-                  <div className="flex justify-between"><span>Mediana P/BV ({val.multiples.median_pbv}x) · P/Sales ({val.multiples.median_psales}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pbv, ccy, intlLocale)}</strong></div>
-                  <div className="flex justify-between"><span>Valor Patrimonial Líquido (NAV):</span><strong>{fmtMoney(val.nav.net_asset_value, ccy, intlLocale)}</strong></div>
-                  <div className="flex justify-between border-t pt-2"><span>Sum-of-the-Parts (SOTP):</span><strong className="text-[#0B2265]">{fmtMoney(val.sotp.sotp_equity_value, ccy, intlLocale)}</strong></div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={() => void handleOpenMarketsModal()}>
+                    <CandlestickChart className="h-4 w-4" /> Importar Pares & Rf de Markets
+                  </Button>
+                  <Link href="/mercados">
+                    <Button size="sm" variant="outline">Abrir Terminal /mercados</Button>
+                  </Link>
                 </div>
-              </Card>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <Card variant="panel">
+                  <CardHeader title="A. DCF & Sensibilidade" />
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between"><span>DCF Gordon Growth Equity:</span><strong>{fmtMoney(val.dcf.equity_value_gordon, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>DCF Exit Multiple Equity:</span><strong>{fmtMoney(val.dcf.equity_value_exit, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between border-t pt-2"><span>Equity DCF Ponderado:</span><strong className="text-[#0B2265]">{fmtMoney(val.dcf.equity_value_dcf, ccy, intlLocale)}</strong></div>
+                  </div>
+                </Card>
+                <Card variant="panel">
+                  <CardHeader title="B. Múltiplos Comparáveis, NAV & SOTP" />
+                  <div className="space-y-2 text-xs">
+                    <div className="flex justify-between"><span>Mediana EV/EBITDA ({val.multiples.median_ev_ebitda}x):</span><strong>{fmtMoney(val.multiples.implied_equity_ev_ebitda, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>Mediana P/E ({val.multiples.median_pe}x) · PEG ({val.multiples.median_peg}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pe, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>Mediana P/BV ({val.multiples.median_pbv}x) · P/Sales ({val.multiples.median_psales}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pbv, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>Valor Patrimonial Líquido (NAV):</span><strong>{fmtMoney(val.nav.net_asset_value, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between border-t pt-2"><span>Sum-of-the-Parts (SOTP):</span><strong className="text-[#0B2265]">{fmtMoney(val.sotp.sotp_equity_value, ccy, intlLocale)}</strong></div>
+                  </div>
+                </Card>
+              </div>
             </div>
           ) : null}
 
@@ -1028,6 +1091,72 @@ export default function IpoModulePage() {
           ) : null}
         </>
       )}
+
+      <Modal
+        open={showMarketsImport}
+        onClose={() => setShowMarketsImport(false)}
+        title="Importar Comparáveis Reais & CAPM Rf (ViabilizA+ Markets)"
+      >
+        <div className="space-y-3 text-xs">
+          <p className="text-slate-600">
+            Marque as empresas cotadas (BODIVA / JSE / SADC) para injectar os seus múltiplos reais (`EV/EBITDA`, `P/E`, `P/BV`, `Beta`) no cálculo deste mandato.
+          </p>
+          <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2">
+            {marketCompanies.map((mc) => {
+              const checked = pickedTickers.includes(mc.ticker);
+              return (
+                <label
+                  key={mc.ticker}
+                  className="flex cursor-pointer items-center justify-between rounded-md px-2 py-1.5 hover:bg-slate-50"
+                >
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setPickedTickers((prev) =>
+                          prev.includes(mc.ticker)
+                            ? prev.filter((x) => x !== mc.ticker)
+                            : [...prev, mc.ticker],
+                        )
+                      }
+                      className="h-3.5 w-3.5 rounded border-slate-300"
+                    />
+                    <span className="font-semibold text-[#0B2265]">{mc.ticker}</span>
+                    <span className="text-slate-700">{mc.company_name}</span>
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    {mc.exchange_code} · EV/EB {mc.ev_ebitda?.toFixed(1) ?? "—"}x · P/E {mc.pe_ratio?.toFixed(1) ?? "—"}x
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold text-slate-700">Taxa Soberana CAPM (Risk-Free Rate)</label>
+            <select
+              value={pickedSovereign}
+              onChange={(e) => setPickedSovereign(e.target.value)}
+              className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+            >
+              <option value="">Manter Rf actual</option>
+              {marketYields.map((y) => (
+                <option key={y.instrument_code} value={y.instrument_code}>
+                  {y.instrument_code} — {y.issuer} ({y.yield_pct.toFixed(2)}% {y.currency})
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex justify-end gap-2 border-t pt-3">
+            <Button size="sm" variant="outline" onClick={() => setShowMarketsImport(false)}>
+              Cancelar
+            </Button>
+            <Button size="sm" loading={applyingMarketPeers} onClick={() => void handleApplyMarketPeers()}>
+              Aplicar Pares ({pickedTickers.length}) & Recalcular
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

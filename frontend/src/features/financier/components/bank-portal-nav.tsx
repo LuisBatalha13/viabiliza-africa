@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
+  CandlestickChart,
   FileText,
   FolderKanban,
   Globe2,
@@ -25,6 +26,7 @@ const LINKS = [
   { href: "/financiador/documentos", labelKey: "bankPortal.navDocuments", icon: FileText },
   { href: "/financiador/actividade", labelKey: "bankPortal.navActivity", icon: Activity },
   { href: "/financiador/relatorios", labelKey: "bankPortal.navReports", icon: Landmark },
+  { href: "/mercados", labelKey: "nav.markets", icon: CandlestickChart },
   { href: "/importacoes", labelKey: "nav.imports", icon: Globe2 },
 ] as const;
 

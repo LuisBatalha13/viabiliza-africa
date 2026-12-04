@@ -13,6 +13,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { BankDashEmpty } from "@/features/financier/components/bank-dash-empty";
+import { SadcBenchmarksStrip } from "@/features/markets/components/sadc-benchmarks-strip";
 import { BankFinIcon } from "@/features/financier/components/bank-fin-icon";
 import { useI18n } from "@/components/providers/locale-provider";
 import { DonutChart, FluxoCaixaGroupedChart, SparklineChart } from "@/features/financier/components/financier-charts";
@@ -142,6 +143,10 @@ export function FinancierDashboardView() {
       {pendingApprovals.length > 0 ? (
         <FinancierPendingApprovalsPanel items={pendingApprovals} onDecided={() => void load()} compact />
       ) : null}
+
+      <div className="mb-4">
+        <SadcBenchmarksStrip />
+      </div>
 
       {s?.terminal ? (
         <div className="bank-dash-card bank-dash-rise mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">

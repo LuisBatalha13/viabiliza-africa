@@ -52,6 +52,7 @@ export const en: Messages = {
     offices: "Offices",
     bankInstitutions: "Financing institutions",
     imports: "Import radar",
+    markets: "ViabilizA+ Markets",
     expand: "Expand menu",
     collapse: "Collapse menu",
   },

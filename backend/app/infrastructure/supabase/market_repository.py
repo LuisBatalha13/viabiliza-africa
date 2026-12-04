@@ -1,0 +1,212 @@
+"""Implementação Supabase para ViabilizA+ Markets (market_companies & market_sovereign_yields)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from supabase import Client
+
+from app.domain.catalog.sadc_markets_seed import (
+    get_seed_market_companies,
+    get_seed_sovereign_yields,
+)
+from app.domain.repositories.market_repository import IMarketRepository
+from app.infrastructure.supabase.response_helpers import get_rows
+
+
+def _safe_float(v: Any, default: float = 0.0) -> float:
+    if v is None or v == "":
+        return default
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _normalize_company_row(row: dict[str, Any]) -> dict[str, Any]:
+    out = dict(row)
+    for num_col in (
+        "latest_price",
+        "prev_close",
+        "change_pct",
+        "day_high",
+        "day_low",
+        "volume",
+        "market_cap",
+        "enterprise_value",
+        "revenue_ttm",
+        "ebitda_ttm",
+        "net_income_ttm",
+        "net_debt",
+        "total_equity",
+        "ev_ebitda",
+        "ev_revenue",
+        "pe_ratio",
+        "pbv_ratio",
+        "peg_ratio",
+        "psales_ratio",
+        "roe_pct",
+        "ebitda_margin_pct",
+        "dividend_yield_pct",
+        "beta",
+    ):
+        if num_col in out and out[num_col] is not None:
+            out[num_col] = _safe_float(out[num_col], 0.0)
+    out.setdefault("price_history", [])
+    out.setdefault("annual_financials", [])
+    return out
+
+
+def _normalize_yield_row(row: dict[str, Any]) -> dict[str, Any]:
+    out = dict(row)
+    for num_col in ("maturity_years", "yield_pct", "coupon_pct"):
+        if num_col in out and out[num_col] is not None:
+            out[num_col] = _safe_float(out[num_col], 0.0)
+    return out
+
+
+class SupabaseMarketRepository(IMarketRepository):
+    COMPANIES_TABLE = "market_companies"
+    YIELDS_TABLE = "market_sovereign_yields"
+
+    def __init__(self, client: Client) -> None:
+        self._client = client
+
+    def _ensure_companies_seeded(self) -> list[dict[str, Any]]:
+        res = self._client.table(self.COMPANIES_TABLE).select("*").order("exchange_code").order("market_cap", desc=True).execute()
+        rows = get_rows(res)
+        if not rows:
+            seeds = get_seed_market_companies()
+            rows = self.upsert_companies(seeds)
+        return [_normalize_company_row(r) for r in rows]
+
+    def _ensure_yields_seeded(self) -> list[dict[str, Any]]:
+        res = self._client.table(self.YIELDS_TABLE).select("*").order("country").order("maturity_years").execute()
+        rows = get_rows(res)
+        if not rows:
+            seeds = get_seed_sovereign_yields()
+            rows = self.upsert_sovereign_yields(seeds)
+        return [_normalize_yield_row(r) for r in rows]
+
+    def list_companies(
+        self,
+        *,
+        exchange_code: str | None = None,
+        sector: str | None = None,
+        query: str | None = None,
+    ) -> list[dict[str, Any]]:
+        rows = self._ensure_companies_seeded()
+        ex_filter = (exchange_code or "").strip().upper()
+        sec_filter = (sector or "").strip().lower()
+        q_filter = (query or "").strip().lower()
+        out = []
+        for r in rows:
+            if ex_filter and ex_filter != "ALL" and str(r.get("exchange_code") or "").upper() != ex_filter:
+                continue
+            if sec_filter and sec_filter != "all" and str(r.get("sector") or "").lower() != sec_filter:
+                continue
+            if q_filter:
+                hay = f"{r.get('ticker', '')} {r.get('company_name', '')} {r.get('isin', '')} {r.get('sector', '')}".lower()
+                if q_filter not in hay:
+                    continue
+            out.append(r)
+        return out
+
+    def get_company_by_ticker(self, ticker: str) -> dict[str, Any] | None:
+        tk = (ticker or "").strip().upper()
+        if not tk:
+            return None
+        res = self._client.table(self.COMPANIES_TABLE).select("*").eq("ticker", tk).limit(1).execute()
+        rows = get_rows(res)
+        row = rows[0] if rows else None
+        if row is None:
+            # Ensure seed exists in case table wasn't initialized yet
+            all_rows = self._ensure_companies_seeded()
+            for r in all_rows:
+                if str(r.get("ticker") or "").upper() == tk:
+                    return r
+            return None
+        return _normalize_company_row(row)
+
+    def upsert_companies(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        now_iso = datetime.now(timezone.utc).isoformat()
+        allowed_cols = {
+            "ticker",
+            "isin",
+            "company_name",
+            "exchange_code",
+            "country",
+            "currency",
+            "sector",
+            "yahoo_symbol",
+            "latest_price",
+            "prev_close",
+            "change_pct",
+            "day_high",
+            "day_low",
+            "volume",
+            "market_cap",
+            "enterprise_value",
+            "revenue_ttm",
+            "ebitda_ttm",
+            "net_income_ttm",
+            "net_debt",
+            "total_equity",
+            "ev_ebitda",
+            "ev_revenue",
+            "pe_ratio",
+            "pbv_ratio",
+            "peg_ratio",
+            "psales_ratio",
+            "roe_pct",
+            "ebitda_margin_pct",
+            "dividend_yield_pct",
+            "beta",
+            "data_freshness",
+            "source_provider",
+            "price_history",
+            "annual_financials",
+            "description",
+            "quote_updated_at",
+        }
+        payload = []
+        for r in rows:
+            clean = {k: v for k, v in r.items() if k in allowed_cols}
+            clean["ticker"] = str(clean["ticker"]).upper().strip()
+            clean.setdefault("quote_updated_at", now_iso)
+            payload.append(clean)
+        res = self._client.table(self.COMPANIES_TABLE).upsert(payload, on_conflict="ticker").execute()
+        return [_normalize_company_row(r) for r in get_rows(res)]
+
+    def list_sovereign_yields(self, *, country: str | None = None) -> list[dict[str, Any]]:
+        rows = self._ensure_yields_seeded()
+        c_filter = (country or "").strip().upper()
+        if not c_filter or c_filter == "ALL":
+            return rows
+        return [r for r in rows if str(r.get("country") or "").upper() == c_filter]
+
+    def upsert_sovereign_yields(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        allowed_cols = {
+            "instrument_code",
+            "country",
+            "exchange_code",
+            "currency",
+            "issuer",
+            "maturity_years",
+            "yield_pct",
+            "coupon_pct",
+            "source_provider",
+            "as_of_date",
+        }
+        payload = []
+        for r in rows:
+            clean = {k: v for k, v in r.items() if k in allowed_cols}
+            clean["instrument_code"] = str(clean["instrument_code"]).upper().strip()
+            payload.append(clean)
+        res = self._client.table(self.YIELDS_TABLE).upsert(payload, on_conflict="instrument_code").execute()
+        return [_normalize_yield_row(r) for r in get_rows(res)]
