@@ -39,7 +39,7 @@ import type {
 } from "@/lib/types/subscription";
 
 const CONTACT_EMAIL = "comercial@viabiliza.africa";
-const PERIODS: BillingPeriod[] = ["quarterly", "semiannual", "yearly"];
+const PERIODS: BillingPeriod[] = ["semiannual", "yearly"];
 
 function PlanCard({
   plan,
@@ -184,7 +184,7 @@ export function PricingPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const [plans, setPlans] = useState<SubscriptionPlan[]>(FALLBACK_PLANS);
   const [mySub, setMySub] = useState<MySubscriptionResponse | null>(null);
-  const [period, setPeriod] = useState<BillingPeriod>("quarterly");
+  const [period, setPeriod] = useState<BillingPeriod>("semiannual");
   const [currency, setCurrency] = useState<CurrencyDisplay>("AOA");
   const [promotion, setPromotion] = useState<PricingPromotion | null>(null);
   const [loadingPlans, setLoadingPlans] = useState(true);
@@ -360,7 +360,7 @@ export function PricingPage() {
         )}
 
         <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <strong>Facturação:</strong> Trimestral (90 dias), semestral (180 dias) ou anual (365 dias).
+          <strong>Facturação:</strong> Semestral (180 dias) ou Anual (365 dias).
           Valores em AOA; IVA 25% aplicado no checkout AppyPay.
         </p>
       </section>
@@ -403,7 +403,7 @@ export function PricingPage() {
         <div className="flex justify-center">
           <BrandLogo variant="full" size="md" theme="light" href="/planos" />
         </div>
-        <p className="mt-4 text-sm text-zinc-500">Comercialização v2.0 — ciclos trimestral, semestral e anual</p>
+        <p className="mt-4 text-sm text-zinc-500">Comercialização v2.1 — ciclos semestral e anual</p>
         <p className="mt-4 text-xs">
           <a href={`mailto:${CONTACT_EMAIL}`} className="text-[#00777f] hover:underline">
             {CONTACT_EMAIL}

@@ -1,33 +1,29 @@
 import type { BillingPeriod, PricingPromotion, SubscriptionPlan } from "@/lib/types/subscription";
 
 export function periodAoaKey(period: BillingPeriod): keyof SubscriptionPlan {
-  if (period === "quarterly") return "price_quarterly_aoa";
   if (period === "semiannual") return "price_semiannual_aoa";
   return "price_yearly_aoa";
 }
 
 export function referenceAoaKey(period: BillingPeriod): string {
-  if (period === "quarterly") return "reference_quarterly_aoa";
   if (period === "semiannual") return "reference_semiannual_aoa";
   return "reference_yearly_aoa";
 }
 
 export function periodSuffix(period: BillingPeriod, locale: "pt" | "en"): string {
   if (locale === "en") {
-    if (period === "quarterly") return "/ quarter";
     if (period === "semiannual") return "/ 6 months";
     return "/ year";
   }
-  if (period === "quarterly") return " Kz/trimestre";
   if (period === "semiannual") return " Kz/semestre";
   return " Kz/ano";
 }
 
 export function periodLabel(period: BillingPeriod, locale: "pt" | "en"): string {
   if (locale === "en") {
-    return period === "quarterly" ? "Quarterly" : period === "semiannual" ? "Semiannual" : "Annual";
+    return period === "semiannual" ? "Semiannual" : "Annual";
   }
-  return period === "quarterly" ? "Trimestral" : period === "semiannual" ? "Semestral" : "Anual";
+  return period === "semiannual" ? "Semestral" : "Anual";
 }
 
 function coerceAoa(value: unknown): number | null {

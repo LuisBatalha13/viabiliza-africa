@@ -1,6 +1,6 @@
-export type BillingPeriod = "quarterly" | "semiannual" | "yearly";
-/** @deprecated use BillingPeriod — monthly mapeia para quarterly na API */
-export type BillingCycle = BillingPeriod | "monthly";
+export type BillingPeriod = "semiannual" | "yearly";
+/** @deprecated use BillingPeriod — monthly/quarterly mapeiam para semiannual na API */
+export type BillingCycle = BillingPeriod | "monthly" | "quarterly";
 export type CurrencyDisplay = "USD" | "AOA";
 
 export interface PricingPromotion {

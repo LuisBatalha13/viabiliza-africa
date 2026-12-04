@@ -152,7 +152,7 @@ class GoogleAuthUseCase:
             subscribe.execute(
                 user_id=user.id,
                 plan_code="free",
-                billing_cycle="monthly",
+                billing_cycle="semiannual",
                 currency="AOA",
             )
 

@@ -31,23 +31,17 @@ def to_public_plan_output(plan, *, pricing: CommercialPricingService | None = No
     data["emoji"] = features.get("emoji")
     data["support_sla"] = features.get("support_sla")
     data["hidden_from_pricing"] = bool(features.get("hidden_from_pricing"))
-    data["billing_periods"] = features.get("billing_periods") or [
-        "quarterly",
-        "semiannual",
-        "yearly",
-    ]
+    data["billing_periods"] = ["semiannual", "yearly"]
     code = plan.code
     if code in PLAN_AOA_PRICING:
-        for period in ("quarterly", "semiannual", "yearly"):
+        for period in ("semiannual", "yearly"):
             entry = PLAN_AOA_PRICING[code][period]
             data[f"price_{period}_aoa"] = entry["fixed"]
             data[f"reference_{period}_aoa"] = entry["reference"]
     else:
         for key in (
-            "price_quarterly_aoa",
             "price_semiannual_aoa",
             "price_yearly_aoa",
-            "reference_quarterly_aoa",
             "reference_semiannual_aoa",
             "reference_yearly_aoa",
         ):
@@ -61,7 +55,7 @@ def to_public_plan_output(plan, *, pricing: CommercialPricingService | None = No
         promo = pricing.get_promotion_state()
         data["pricing_preview"] = {
             period: pricing.build_amount(code, period)
-            for period in ("quarterly", "semiannual", "yearly")
+            for period in ("semiannual", "yearly")
         }
         data["promotion"] = promo
     return data
@@ -76,13 +70,13 @@ def _resolve_plan(pricing_repo: ISubscriptionRepository, code: str):
 
 
 def _validate_billing_period(billing_cycle: str) -> str:
-    if billing_cycle in ("monthly",):
-        return "quarterly"
+    if billing_cycle in ("monthly", "quarterly"):
+        return "semiannual"
     if billing_cycle == "yearly":
         return "yearly"
-    if billing_cycle not in ("quarterly", "semiannual", "yearly"):
+    if billing_cycle not in ("semiannual", "yearly"):
         raise ValidationError(
-            "Ciclo de faturação inválido — use quarterly, semiannual ou yearly"
+            "Ciclo de faturação inválido — apenas semiannual (Semestral) ou yearly (Anual) disponíveis"
         )
     return billing_cycle
 
@@ -113,7 +107,6 @@ class ListPublicPlansUseCase:
             "total": len(visible),
             "promotion": promotion,
             "billing_periods": [
-                {"code": "quarterly", "label_pt": "Trimestral", "label_en": "Quarterly"},
                 {"code": "semiannual", "label_pt": "Semestral", "label_en": "Semiannual"},
                 {"code": "yearly", "label_pt": "Anual", "label_en": "Annual"},
             ],
@@ -165,7 +158,7 @@ class PrepareCheckoutUseCase:
         self,
         *,
         plan_code: str,
-        billing_cycle: str = "quarterly",
+        billing_cycle: str = "semiannual",
         currency: str = "AOA",
     ) -> dict:
         code = plan_code.strip().lower()
@@ -231,7 +224,7 @@ class SubscribeToPlanUseCase:
         *,
         user_id: UUID,
         plan_code: str,
-        billing_cycle: str = "quarterly",
+        billing_cycle: str = "semiannual",
         currency: str = "AOA",
         payment_method: str | None = None,
         payment_verified: bool = False,

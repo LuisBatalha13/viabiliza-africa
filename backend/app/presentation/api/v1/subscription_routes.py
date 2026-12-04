@@ -31,7 +31,7 @@ def checkout_preview():
     container: Container = subscriptions_bp.container  # type: ignore[attr-defined]
     result = container.prepare_checkout_use_case.execute(
         plan_code=data["plan_code"],
-        billing_cycle=data.get("billing_cycle", "monthly"),
+        billing_cycle=data.get("billing_cycle", "semiannual"),
         currency=data.get("currency", "USD"),
     )
     return jsonify(result), 200
@@ -48,7 +48,7 @@ def prepare_checkout():
     container: Container = subscriptions_bp.container  # type: ignore[attr-defined]
     result = container.prepare_checkout_use_case.execute(
         plan_code=data["plan_code"],
-        billing_cycle=data.get("billing_cycle", "monthly"),
+        billing_cycle=data.get("billing_cycle", "semiannual"),
         currency=data.get("currency", "USD"),
     )
     return jsonify(result), 200
@@ -75,7 +75,7 @@ def initiate_appypay_payment():
     result = container.initiate_appypay_payment_use_case.execute(
         user_id=g.current_user.id,
         plan_code=data["plan_code"],
-        billing_cycle=data.get("billing_cycle", "monthly"),
+        billing_cycle=data.get("billing_cycle", "semiannual"),
         payment_method=data["payment_method"],
         phone_number=data.get("phone_number"),
     )
@@ -120,7 +120,7 @@ def subscribe_to_plan():
     result = container.subscribe_to_plan_use_case.execute(
         user_id=g.current_user.id,
         plan_code=data["plan_code"],
-        billing_cycle=data.get("billing_cycle", "monthly"),
+        billing_cycle=data.get("billing_cycle", "semiannual"),
         currency=data.get("currency", "AOA"),
         payment_method=data.get("payment_method"),
     )

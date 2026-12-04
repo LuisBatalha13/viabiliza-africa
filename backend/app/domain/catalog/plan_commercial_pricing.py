@@ -1,11 +1,11 @@
-"""Preços comerciais AOA — trimestral, semestral e anual (fonte única)."""
+"""Preços comerciais AOA — semestral e anual (fonte única)."""
 
 from __future__ import annotations
 
 from decimal import Decimal
 from typing import Literal
 
-BillingPeriod = Literal["quarterly", "semiannual", "yearly"]
+BillingPeriod = Literal["semiannual", "yearly"]
 
 PROMOTION_DISCOUNT_PCT = 20
 
@@ -23,7 +23,6 @@ PUBLIC_PLAN_CODES = (
 ONLINE_CHECKOUT_PLAN_CODES = frozenset({"starter", "business", "ipo_advisory"})
 
 BILLING_PERIOD_DAYS: dict[BillingPeriod, int] = {
-    "quarterly": 90,
     "semiannual": 180,
     "yearly": 365,
 }
@@ -31,32 +30,26 @@ BILLING_PERIOD_DAYS: dict[BillingPeriod, int] = {
 # fixed_aoa = preço actual; reference_aoa = preço anterior (base da campanha −20%)
 PLAN_AOA_PRICING: dict[str, dict[str, dict[str, int]]] = {
     "starter": {
-        "quarterly": {"fixed": 150_000, "reference": 187_500},
         "semiannual": {"fixed": 300_000, "reference": 375_000},
         "yearly": {"fixed": 550_000, "reference": 687_500},
     },
     "business": {
-        "quarterly": {"fixed": 280_000, "reference": 350_000},
         "semiannual": {"fixed": 550_000, "reference": 600_000},
         "yearly": {"fixed": 950_000, "reference": 1_200_000},
     },
     "enterprise": {
-        "quarterly": {"fixed": 350_000, "reference": 400_000},
         "semiannual": {"fixed": 650_000, "reference": 700_000},
         "yearly": {"fixed": 1_250_000, "reference": 1_400_000},
     },
     "ipo_advisory": {
-        "quarterly": {"fixed": 650_000, "reference": 812_500},
-        "semiannual": {"fixed": 1_200_000, "reference": 1_500_000},
-        "yearly": {"fixed": 2_100_000, "reference": 2_625_000},
+        "semiannual": {"fixed": 1_500_000, "reference": 1_875_000},
+        "yearly": {"fixed": 2_600_000, "reference": 3_250_000},
     },
     "academia_institutional": {
-        "quarterly": {"fixed": 350_000, "reference": 437_500},
         "semiannual": {"fixed": 650_000, "reference": 812_500},
         "yearly": {"fixed": 1_250_000, "reference": 1_562_500},
     },
     "government": {
-        "quarterly": {"fixed": 1_000_000, "reference": 1_250_000},
         "semiannual": {"fixed": 2_000_000, "reference": 2_500_000},
         "yearly": {"fixed": 3_000_000, "reference": 3_750_000},
     },

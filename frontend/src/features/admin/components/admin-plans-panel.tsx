@@ -155,7 +155,6 @@ export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Prop
     const lines = PLAN_FEATURE_LINES[plan.code] ?? [];
     const stats = statsMap.get(plan.code);
     const f = plan.features as SubscriptionPlanFeatures | undefined;
-    const aoaQ = f?.price_quarterly_aoa;
     const aoaS = f?.price_semiannual_aoa;
     const aoaY = f?.price_yearly_aoa ?? plan.price_yearly_aoa;
 
@@ -183,10 +182,9 @@ export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Prop
         </div>
 
         <div className="mb-3 rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-900">
-          {aoaQ != null ? <p><strong>T:</strong> {aoaQ.toLocaleString("pt-AO")} Kz</p> : null}
-          {aoaS != null ? <p><strong>S:</strong> {aoaS.toLocaleString("pt-AO")} Kz</p> : null}
-          {aoaY != null ? <p><strong>A:</strong> {aoaY.toLocaleString("pt-AO")} Kz</p> : null}
-          {!aoaQ && !aoaS && !aoaY ? (
+          {aoaS != null ? <p><strong>Semestral:</strong> {aoaS.toLocaleString("pt-AO")} Kz</p> : null}
+          {aoaY != null ? <p><strong>Anual:</strong> {aoaY.toLocaleString("pt-AO")} Kz</p> : null}
+          {!aoaS && !aoaY ? (
             <p className="text-sm font-bold text-teal-800">{en ? "Sync catalog for AOA prices" : "Sincronize o catálogo para preços AOA"}</p>
           ) : null}
           {contactOnly ? (

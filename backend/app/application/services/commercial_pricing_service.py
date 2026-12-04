@@ -26,7 +26,6 @@ PLAN_DISPLAY_NAMES: dict[str, str] = {
 }
 
 PERIOD_LABELS_PT = {
-    "quarterly": "Trimestral",
     "semiannual": "Semestral",
     "yearly": "Anual",
 }
@@ -77,7 +76,7 @@ class CommercialPricingService:
         promotion = self.get_promotion_state()
         matrix: list[dict] = []
         for code in PUBLIC_PLAN_CODES:
-            for period in ("quarterly", "semiannual", "yearly"):
+            for period in ("semiannual", "yearly"):
                 amount = self.build_amount(code, period)
                 matrix.append(
                     {

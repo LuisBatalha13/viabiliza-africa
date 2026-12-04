@@ -18,6 +18,7 @@ from app.application.use_cases.connect.connect_cost_use_cases import ManageConne
 from app.application.use_cases.ingestion.auto_ingestion import RunAutoIngestionUseCase
 from app.application.use_cases.markets.aeo_use_cases import ExportAeoOutlookPdfUseCase
 from app.domain.catalog.aeo_countries_seed import get_seed_aeo_countries
+from app.domain.catalog.plan_commercial_pricing import BILLING_PERIOD_DAYS, PLAN_AOA_PRICING
 from app.domain.catalog.plan_feature_matrix import commercial_feature_overrides
 from app.domain.catalog.sector_item_catalog import CatalogItem
 from app.domain.enums.user_role import UserRole
@@ -120,6 +121,11 @@ class P0P1HardeningTests(unittest.TestCase):
         legacy_caps = build_plan_capabilities(legacy_biz)  # type: ignore[arg-type]
         self.assertEqual(legacy_caps["api_monthly_quota"], 5000)
         self.assertEqual(legacy_caps["max_api_keys"], 5)
+
+        # Semiannual & Annual only + IPO Valuation 1.500.000 Kz/semestre
+        self.assertEqual(set(BILLING_PERIOD_DAYS.keys()), {"semiannual", "yearly"})
+        self.assertEqual(PLAN_AOA_PRICING["ipo_advisory"]["semiannual"]["fixed"], 1_500_000)
+        self.assertEqual(PLAN_AOA_PRICING["ipo_advisory"]["yearly"]["fixed"], 2_600_000)
 
     def test_api_key_max_limit_quota_enforcement_and_rollover(self) -> None:
         fake_client = _FakeSupabaseClient()

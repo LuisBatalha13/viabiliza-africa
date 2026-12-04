@@ -20,7 +20,7 @@ const poppins = Poppins({
 export const metadata: Metadata = {
   title: "Planos e Preços | ViabilizA+ África",
   description:
-    "Starter, Business, Enterprise, Academia Institucional e Governo — facturação trimestral, semestral ou anual em AOA.",
+    "Starter, Business, Enterprise, IPO & Valuation, Academia Institucional e Governo — facturação semestral ou anual em AOA.",
 };
 
 export default function PlanosPage() {

@@ -6,7 +6,7 @@ function plan(
   description: string,
   order: number,
   tier: "main" | "special",
-  prices: { q: number; s: number; y: number; rq: number; rs: number; ry: number },
+  prices: { s: number; y: number; rs: number; ry: number },
   extra: Record<string, unknown>,
 ): SubscriptionPlan {
   return {
@@ -14,7 +14,7 @@ function plan(
     code,
     name,
     description,
-    price_monthly: String(prices.q / 1000),
+    price_monthly: String(prices.s / 1000),
     price_yearly: String(prices.y / 1000),
     currency: "AOA",
     max_projects: (extra.max_projects as number | null | undefined) ?? null,
@@ -22,11 +22,9 @@ function plan(
     max_monte_carlo_iterations: (extra.max_monte_carlo_iterations as number) ?? 10000,
     features: {
       plan_tier: tier,
-      billing_periods: ["quarterly", "semiannual", "yearly"],
-      price_quarterly_aoa: prices.q,
+      billing_periods: ["semiannual", "yearly"],
       price_semiannual_aoa: prices.s,
       price_yearly_aoa: prices.y,
-      reference_quarterly_aoa: prices.rq,
       reference_semiannual_aoa: prices.rs,
       reference_yearly_aoa: prices.ry,
       ...extra,
@@ -34,20 +32,18 @@ function plan(
     is_active: true,
     display_order: order,
     plan_tier: tier,
-    price_quarterly_aoa: prices.q,
     price_semiannual_aoa: prices.s,
     price_yearly_aoa: prices.y,
-    reference_quarterly_aoa: prices.rq,
     reference_semiannual_aoa: prices.rs,
     reference_yearly_aoa: prices.ry,
-    billing_periods: ["quarterly", "semiannual", "yearly"],
+    billing_periods: ["semiannual", "yearly"],
     contact_only: Boolean(extra.contact_only),
     popular: Boolean(extra.popular),
     emoji: extra.emoji as string | undefined,
   };
 }
 
-/** Fallback alinhado ao catálogo comercial 2026 — 5 planos públicos. */
+/** Fallback alinhado ao catálogo comercial — ciclos Semestral e Anual. */
 export const FALLBACK_PLANS: SubscriptionPlan[] = [
   plan(
     "starter",
@@ -55,7 +51,7 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
     "Para PMEs e consultores individuais",
     1,
     "main",
-    { q: 150_000, s: 300_000, y: 550_000, rq: 187_500, rs: 375_000, ry: 687_500 },
+    { s: 300_000, y: 550_000, rs: 375_000, ry: 687_500 },
     {
       emoji: "🚀",
       scraping: true,
@@ -82,7 +78,7 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
     "Para empresas e consultorias de médio porte",
     2,
     "main",
-    { q: 280_000, s: 550_000, y: 950_000, rq: 350_000, rs: 600_000, ry: 1_200_000 },
+    { s: 550_000, y: 950_000, rs: 600_000, ry: 1_200_000 },
     {
       emoji: "🏢",
       scraping: true,
@@ -111,7 +107,7 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
     "Para grandes empresas, bancos e organizações",
     3,
     "main",
-    { q: 350_000, s: 650_000, y: 1_250_000, rq: 400_000, rs: 700_000, ry: 1_400_000 },
+    { s: 650_000, y: 1_250_000, rs: 700_000, ry: 1_400_000 },
     {
       emoji: "👑",
       scraping: true,
@@ -140,7 +136,7 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
     "Para universidades, faculdades e centros de investigação",
     4,
     "special",
-    { q: 350_000, s: 650_000, y: 1_250_000, rq: 437_500, rs: 812_500, ry: 1_562_500 },
+    { s: 650_000, y: 1_250_000, rs: 812_500, ry: 1_562_500 },
     {
       emoji: "🏛️",
       scraping: true,
@@ -168,7 +164,7 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
     "Para instituições públicas e governamentais",
     5,
     "special",
-    { q: 1_000_000, s: 2_000_000, y: 3_000_000, rq: 1_250_000, rs: 2_500_000, ry: 3_750_000 },
+    { s: 2_000_000, y: 3_000_000, rs: 2_500_000, ry: 3_750_000 },
     {
       emoji: "🏛️",
       scraping: true,
@@ -197,7 +193,7 @@ export const FALLBACK_PLANS: SubscriptionPlan[] = [
     "Módulo autónomo para abertura de capital em bolsas africanas (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
     6,
     "special",
-    { q: 650_000, s: 1_200_000, y: 2_100_000, rq: 812_500, rs: 1_500_000, ry: 2_625_000 },
+    { s: 1_500_000, y: 2_600_000, rs: 1_875_000, ry: 3_250_000 },
     {
       emoji: "📈",
       scraping: true,
@@ -292,10 +288,8 @@ export const PLAN_FEATURE_LINES: Record<string, string[]> = {
 };
 
 const CATALOG_PRICE_KEYS = [
-  "price_quarterly_aoa",
   "price_semiannual_aoa",
   "price_yearly_aoa",
-  "reference_quarterly_aoa",
   "reference_semiannual_aoa",
   "reference_yearly_aoa",
 ] as const;

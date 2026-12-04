@@ -319,9 +319,9 @@ function CheckoutContent() {
   const { isAuthenticated, isLoading: authLoading, refreshProfile } = useAuth();
 
   const planCode = searchParams.get("plan") ?? "";
-  const rawCycle = searchParams.get("cycle") ?? "quarterly";
-  const cycle = (rawCycle === "monthly" ? "quarterly" : rawCycle) as BillingCycle;
-  const period = cycle as BillingPeriod;
+  const rawCycle = searchParams.get("cycle") ?? "semiannual";
+  const cycle = (rawCycle === "monthly" || rawCycle === "quarterly" ? "semiannual" : rawCycle) as BillingPeriod;
+  const period = cycle;
 
   const [checkout, setCheckout] = useState<CheckoutResponse | null>(null);
   const [loading, setLoading] = useState(true);
