@@ -1403,6 +1403,7 @@ def build_container(config: Config | None = None) -> Container:
             qr_service,
             config,
             subscription_service,
+            connect_cost_repository,
         ),
         calculate_indicators_use_case=CalculateIndicatorsUseCase(
             context_resolver,
@@ -2026,7 +2027,9 @@ def build_container(config: Config | None = None) -> Container:
         sync_aeo_world_bank_use_case=SyncAeoWorldBankUseCase(aeo_repository),
         simulate_aeo_policy_use_case=SimulateAeoPolicyUseCase(aeo_repository),
         create_aeo_alert_use_case=CreateAeoAlertUseCase(aeo_repository),
-        export_aeo_outlook_pdf_use_case=ExportAeoOutlookPdfUseCase(aeo_repository),
+        export_aeo_outlook_pdf_use_case=ExportAeoOutlookPdfUseCase(
+            aeo_repository, subscription_service
+        ),
         apply_aeo_macro_to_ipo_use_case=ApplyAeoMacroToIpoUseCase(
             aeo_repository,
             ipo_mandate_repository,
@@ -2045,5 +2048,7 @@ def build_container(config: Config | None = None) -> Container:
             ipo_mandate_repository,
             ipo_entitlement_service,
         ),
-        manage_connect_api_keys_use_case=ManageConnectApiKeysUseCase(connect_cost_repository),
+        manage_connect_api_keys_use_case=ManageConnectApiKeysUseCase(
+            connect_cost_repository, subscription_service
+        ),
     )

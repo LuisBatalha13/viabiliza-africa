@@ -40,6 +40,7 @@ from app.domain.enums.scraping_job_status import ScrapingJobStatus
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.domain.repositories.audit_trail_repository import IAuditTrailRepository
 from app.domain.repositories.budget_repository import IBudgetRepository
+from app.domain.repositories.connect_cost_repository import IConnectCostRepository
 from app.domain.repositories.cost_item_repository import ICostItemRepository
 from app.domain.repositories.scraping_repository import IScrapingRepository
 from app.infrastructure.scraping.http_utils import convert_scraped_price
@@ -113,6 +114,7 @@ class RunAutoIngestionUseCase:
         qr_service: IQRCodeService,
         config: Config,
         subscription_service: SubscriptionService | None = None,
+        connect_cost_repository: IConnectCostRepository | None = None,
     ) -> None:
         self._ctx = context_resolver
         self._catalog = catalog
@@ -126,6 +128,7 @@ class RunAutoIngestionUseCase:
         self._qr = qr_service
         self._config = config
         self._subscription = subscription_service
+        self._cost_db = connect_cost_repository
 
     def execute(
         self,
@@ -220,6 +223,14 @@ class RunAutoIngestionUseCase:
             item_sources_list.append(item_sources)
             sources_used.update(item_sources)
 
+        # Carregar preços regionais do Africa Cost DB uma única vez (SSoT Supabase antes do board estático)
+        cost_db_rows: list[dict] = []
+        if self._cost_db is not None:
+            try:
+                cost_db_rows = self._cost_db.list_prices(country_code=project_country)
+            except Exception:
+                cost_db_rows = []
+
         def _resolve_task(idx_and_item: tuple[int, CatalogItem, list[str]]) -> tuple[int, dict | None, str | None]:
             idx, c_item, src_list = idx_and_item
             try:
@@ -228,6 +239,7 @@ class RunAutoIngestionUseCase:
                     src_list,
                     currency=currency,
                     country=project_country,
+                    cost_db_rows=cost_db_rows,
                 )
                 return idx, res, None
             except ValidationError as exc:
@@ -587,6 +599,55 @@ class RunAutoIngestionUseCase:
             selected.append(replace(item, quantity=qty))
         return selected
 
+    @staticmethod
+    def _lookup_cost_db_products(
+        query: str,
+        *,
+        cost_db_rows: list[dict],
+        currency: str,
+        country: str,
+    ) -> list[ScrapedProduct]:
+        if not cost_db_rows:
+            return []
+        tokens = [t.strip(".,;:/()").lower() for t in query.split() if len(t.strip(".,;:/()")) >= 3]
+        if not tokens:
+            return []
+
+        scored: list[tuple[int, ScrapedProduct]] = []
+        for row in cost_db_rows:
+            name = str(row.get("product_name") or "").strip()
+            code = str(row.get("product_code") or "").strip()
+            hay = f"{name} {code}".lower()
+            hits = sum(1 for t in tokens if t in hay)
+            if hits <= 0:
+                continue
+            raw_price = Decimal(str(row.get("price") or 0))
+            if raw_price <= 0:
+                continue
+            src_ccy = str(row.get("currency") or "AOA").upper()
+            converted = convert_scraped_price(raw_price, src_ccy, currency)
+            if converted is None or converted <= 0:
+                continue
+            prov = str(row.get("province") or country)
+            supplier = str(row.get("supplier_name") or "Africa Cost DB")
+            scored.append(
+                (
+                    hits,
+                    ScrapedProduct(
+                        product_name=name or code,
+                        price=converted.quantize(Decimal("0.01")),
+                        currency=currency,
+                        product_url=None,
+                        source="africa_cost_db",
+                        supplier_name=f"{supplier} ({prov})",
+                    ),
+                )
+            )
+        if not scored:
+            return []
+        max_hits = max(s for s, _ in scored)
+        return [p for s, p in scored if s == max_hits][:8]
+
     def _resolve_price(
         self,
         catalog_item: CatalogItem,
@@ -594,6 +655,7 @@ class RunAutoIngestionUseCase:
         *,
         currency: str,
         country: str = "AO",
+        cost_db_rows: list[dict] | None = None,
     ) -> dict:
         products: list[ScrapedProduct] = []
         ref_converted = convert_scraped_price(
@@ -630,7 +692,16 @@ class RunAutoIngestionUseCase:
                 use_market_board=True,
             )
 
-        # Garantir fallback directo à tabela de mercado convertida para `currency` se a onda ficou vazia
+        # SSoT: consultar Africa Cost Intelligence DB antes do board estático se o scrape não encontrou
+        if not products and cost_db_rows:
+            products = self._lookup_cost_db_products(
+                catalog_item.search_query,
+                cost_db_rows=cost_db_rows,
+                currency=currency,
+                country=country,
+            )
+
+        # Garantir fallback directo à tabela de mercado convertida para `currency` se ainda vazio
         if not products:
             products = lookup_market_board(
                 catalog_item.search_query, currency=currency
@@ -659,6 +730,21 @@ class RunAutoIngestionUseCase:
             prices = sorted(p.price for p in products)
             chosen_price = median(prices)
             best = min(products, key=lambda p: abs(p.price - chosen_price))
+            if best.source == "africa_cost_db":
+                return {
+                    "unit_price": Decimal(best.price).quantize(Decimal("0.01")),
+                    "source": "africa_cost_db",
+                    "source_url": None,
+                    "supplier_name": best.supplier_name,
+                    "product_name": best.product_name,
+                    "selection_method": "africa_cost_db",
+                    "price_origin_tier": "africa_cost_db",
+                    "price_valid_as_of": None,
+                    "fx_converted_from": fx_origin,
+                    "from_scrape": False,
+                    "candidates": candidates,
+                    "raw_products": products,
+                }
             board_offers = lookup_market_board(
                 catalog_item.search_query, currency=currency
             )

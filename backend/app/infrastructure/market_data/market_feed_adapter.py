@@ -9,6 +9,7 @@ Suporta:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import csv
 from datetime import datetime, timezone
 import io
@@ -103,68 +104,81 @@ def _recalculate_multiples_from_price(company: dict[str, Any], new_price: float,
     return updated
 
 
+def _fetch_single_yahoo_quote(
+    comp: dict[str, Any],
+    timeout: float,
+) -> tuple[dict[str, Any] | None, str | None, str | None]:
+    symbol = (comp.get("yahoo_symbol") or "").strip()
+    if not symbol:
+        return None, None, None
+    try:
+        resp = requests.get(YAHOO_CHART_URL.format(symbol=symbol), headers=_HEADERS, timeout=timeout)
+        if resp.status_code != 200:
+            return None, None, f"{symbol}: HTTP {resp.status_code}"
+        payload = resp.json()
+        res_list = ((payload.get("chart") or {}).get("result")) or []
+        if not res_list:
+            return None, None, f"{symbol}: sem resultado"
+        res0 = res_list[0]
+        meta = res0.get("meta") or {}
+        quote_currency = str(meta.get("currency") or comp.get("currency") or "")
+        scale = 0.01 if quote_currency == "ZAc" else 1.0  # Normalizar cêntimos ZAR (ZAc) -> ZAR
+
+        raw_price = meta.get("regularMarketPrice")
+        if raw_price is None:
+            return None, None, None
+        px = float(raw_price) * scale
+        prev = meta.get("chartPreviousClose") or meta.get("previousClose")
+        prev_val = float(prev) * scale if prev else None
+
+        row = _recalculate_multiples_from_price(comp, px, prev_val)
+        if meta.get("regularMarketDayHigh"):
+            row["day_high"] = round(float(meta["regularMarketDayHigh"]) * scale, 4)
+        if meta.get("regularMarketDayLow"):
+            row["day_low"] = round(float(meta["regularMarketDayLow"]) * scale, 4)
+        if meta.get("regularMarketVolume"):
+            row["volume"] = round(float(meta["regularMarketVolume"]), 2)
+
+        timestamps = res0.get("timestamp") or []
+        closes = (((res0.get("indicators") or {}).get("quote") or [{}])[0]).get("close") or []
+        hist: list[dict[str, Any]] = []
+        for ts, cl in zip(timestamps, closes):
+            if cl is None:
+                continue
+            dt_label = datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%d/%m")
+            hist.append({"label": dt_label, "price": round(float(cl) * scale, 2)})
+        if hist:
+            row["price_history"] = hist[-14:]
+
+        row["data_freshness"] = "delayed_15m"
+        row["source_provider"] = "JSE / Yahoo Finance Live Feed (15m)"
+        return row, str(row["ticker"]), None
+    except Exception as exc:
+        return None, None, f"{symbol}: {type(exc).__name__}"
+
+
 def sync_yahoo_delayed_quotes(
     companies: list[dict[str, Any]],
     *,
     timeout: float = 6.0,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Sincroniza cotações delayed (15m/EOD) via Yahoo Finance v8 Chart API para tickers elegíveis."""
+    """Sincroniza cotações delayed (15m/EOD) em paralelo via Yahoo Finance v8 Chart API."""
+    eligible = [c for c in companies if (c.get("yahoo_symbol") or "").strip()]
     updated_rows: list[dict[str, Any]] = []
     synced_tickers: list[str] = []
     errors: list[str] = []
 
-    for comp in companies:
-        symbol = (comp.get("yahoo_symbol") or "").strip()
-        if not symbol:
-            continue
-        try:
-            resp = requests.get(YAHOO_CHART_URL.format(symbol=symbol), headers=_HEADERS, timeout=timeout)
-            if resp.status_code != 200:
-                errors.append(f"{symbol}: HTTP {resp.status_code}")
-                continue
-            payload = resp.json()
-            res_list = ((payload.get("chart") or {}).get("result")) or []
-            if not res_list:
-                errors.append(f"{symbol}: sem resultado")
-                continue
-            res0 = res_list[0]
-            meta = res0.get("meta") or {}
-            quote_currency = str(meta.get("currency") or comp.get("currency") or "")
-            scale = 0.01 if quote_currency == "ZAc" else 1.0  # Normalizar cêntimos ZAR (ZAc) -> ZAR
-
-            raw_price = meta.get("regularMarketPrice")
-            if raw_price is None:
-                continue
-            px = float(raw_price) * scale
-            prev = meta.get("chartPreviousClose") or meta.get("previousClose")
-            prev_val = float(prev) * scale if prev else None
-
-            row = _recalculate_multiples_from_price(comp, px, prev_val)
-            if meta.get("regularMarketDayHigh"):
-                row["day_high"] = round(float(meta["regularMarketDayHigh"]) * scale, 4)
-            if meta.get("regularMarketDayLow"):
-                row["day_low"] = round(float(meta["regularMarketDayLow"]) * scale, 4)
-            if meta.get("regularMarketVolume"):
-                row["volume"] = round(float(meta["regularMarketVolume"]), 2)
-
-            # Extrair série histórica de fechos (últimos ~12 pontos úteis)
-            timestamps = res0.get("timestamp") or []
-            closes = (((res0.get("indicators") or {}).get("quote") or [{}])[0]).get("close") or []
-            hist: list[dict[str, Any]] = []
-            for ts, cl in zip(timestamps, closes):
-                if cl is None:
-                    continue
-                dt_label = datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%d/%m")
-                hist.append({"label": dt_label, "price": round(float(cl) * scale, 2)})
-            if hist:
-                row["price_history"] = hist[-14:]
-
-            row["data_freshness"] = "delayed_15m"
-            row["source_provider"] = "JSE / Yahoo Finance Live Feed (15m)"
-            updated_rows.append(row)
-            synced_tickers.append(str(row["ticker"]))
-        except Exception as exc:
-            errors.append(f"{symbol}: {type(exc).__name__}")
+    if eligible:
+        workers = min(6, len(eligible))
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            results = list(pool.map(lambda c: _fetch_single_yahoo_quote(c, timeout), eligible))
+        for row, ticker, err in results:
+            if row is not None:
+                updated_rows.append(row)
+                if ticker:
+                    synced_tickers.append(ticker)
+            elif err:
+                errors.append(err)
 
     meta_summary = {
         "synced_count": len(updated_rows),

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
 import requests
@@ -29,12 +30,31 @@ WB_INDICATOR_MAP: dict[str, tuple[str, float]] = {
 }
 
 
+def _fetch_wb_indicator(
+    item: tuple[str, tuple[str, float]],
+    iso3_str: str,
+    timeout: float,
+) -> tuple[str, float, list[dict[str, Any]], str | None]:
+    ind_id, (col_name, scale) = item
+    url = WB_BASE_URL.format(iso3_list=iso3_str, indicator=ind_id)
+    try:
+        resp = requests.get(url, timeout=timeout)
+        if resp.status_code != 200:
+            return col_name, scale, [], f"{ind_id}: HTTP {resp.status_code}"
+        payload = resp.json()
+        if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+            return col_name, scale, [], None
+        return col_name, scale, payload[1], None
+    except Exception as exc:
+        return col_name, scale, [], f"{ind_id}: {type(exc).__name__}"
+
+
 def sync_world_bank_indicators(
     countries: list[dict[str, Any]],
     *,
     timeout: float = 8.0,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Consulta a API pública do Banco Mundial em lote para todos os países AEO e recalcula os 10 índices."""
+    """Consulta a API pública do Banco Mundial em paralelo para todos os países AEO e recalcula os 10 índices."""
     if not countries:
         return [], {"synced_countries": 0, "indicators_updated": 0}
 
@@ -45,31 +65,27 @@ def sync_world_bank_indicators(
     errors: list[str] = []
     updated_points = 0
 
-    for ind_id, (col_name, scale) in WB_INDICATOR_MAP.items():
-        url = WB_BASE_URL.format(iso3_list=iso3_str, indicator=ind_id)
-        try:
-            resp = requests.get(url, timeout=timeout)
-            if resp.status_code != 200:
-                errors.append(f"{ind_id}: HTTP {resp.status_code}")
+    items = list(WB_INDICATOR_MAP.items())
+    with ThreadPoolExecutor(max_workers=min(6, len(items))) as pool:
+        results = list(pool.map(lambda it: _fetch_wb_indicator(it, iso3_str, timeout), items))
+
+    for col_name, scale, obs_list, err in results:
+        if err:
+            errors.append(err)
+            continue
+        seen_for_ind: set[str] = set()
+        for obs in obs_list:
+            iso3 = str(obs.get("countryiso3code") or "").upper()
+            val = obs.get("value")
+            yr = str(obs.get("date") or "")
+            if iso3 not in by_iso3 or val is None or iso3 in seen_for_ind:
                 continue
-            payload = resp.json()
-            if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
-                continue
-            seen_for_ind: set[str] = set()
-            for obs in payload[1]:
-                iso3 = str(obs.get("countryiso3code") or "").upper()
-                val = obs.get("value")
-                yr = str(obs.get("date") or "")
-                if iso3 not in by_iso3 or val is None or iso3 in seen_for_ind:
-                    continue
-                seen_for_ind.add(iso3)
-                by_iso3[iso3][col_name] = round(float(val) * scale, 2)
-                touched_codes.add(by_iso3[iso3]["country_code"])
-                if yr and (iso3 not in latest_years or yr > latest_years[iso3]):
-                    latest_years[iso3] = yr
-                updated_points += 1
-        except Exception as exc:
-            errors.append(f"{ind_id}: {type(exc).__name__}")
+            seen_for_ind.add(iso3)
+            by_iso3[iso3][col_name] = round(float(val) * scale, 2)
+            touched_codes.add(by_iso3[iso3]["country_code"])
+            if yr and (iso3 not in latest_years or yr > latest_years[iso3]):
+                latest_years[iso3] = yr
+            updated_points += 1
 
     now_iso = datetime.now(timezone.utc).isoformat()
     updated_rows: list[dict[str, Any]] = []

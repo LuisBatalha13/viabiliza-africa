@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from app.application.services.ipo_entitlement import IpoEntitlementService
+from app.application.services.subscription_service import SubscriptionService
 from app.application.use_cases.ipo.ipo_use_cases import _serialize_mandate
 from app.domain.catalog.aeo_countries_seed import (
     build_default_top_reforms,
@@ -153,10 +154,28 @@ class CreateAeoAlertUseCase:
 
 
 class ExportAeoOutlookPdfUseCase:
-    def __init__(self, aeo_repository: IAeoRepository) -> None:
+    def __init__(
+        self,
+        aeo_repository: IAeoRepository,
+        subscription_service: SubscriptionService | None = None,
+    ) -> None:
         self._aeo = aeo_repository
+        self._subs = subscription_service
 
-    def execute(self, *, country_code: str = "AO", language: str = "pt") -> tuple[bytes, str]:
+    def execute(
+        self,
+        *,
+        country_code: str = "AO",
+        language: str = "pt",
+        user: User | None = None,
+    ) -> tuple[bytes, str]:
+        if user is not None and self._subs is not None and user.role not in (UserRole.ADMIN, UserRole.BANK):
+            caps = self._subs.get_capabilities(user.id)
+            if not caps.get("aeo_simulator_and_export"):
+                raise ValidationError(
+                    "Exportação AEO Outlook PDF disponível a partir dos planos Business / Institucional. "
+                    "Actualize a sua assinatura em /planos."
+                )
         country = self._aeo.get_country(country_code)
         if country is None:
             raise EntityNotFoundError("País AEO", country_code)

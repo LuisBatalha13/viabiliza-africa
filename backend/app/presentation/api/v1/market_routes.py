@@ -142,6 +142,7 @@ def export_aeo_outlook_pdf():
     pdf_bytes, fname = container.export_aeo_outlook_pdf_use_case.execute(
         country_code=request.args.get("country") or "AO",
         language=request.args.get("language") or "pt",
+        user=g.current_user,
     )
     return send_file(
         io.BytesIO(pdf_bytes),

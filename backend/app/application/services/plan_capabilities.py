@@ -55,7 +55,18 @@ def build_plan_capabilities(plan: SubscriptionPlan) -> dict:
         "ipo_valuation_module": bool(features.get("ipo_valuation_module") or plan.code in ("ipo_advisory", "enterprise")),
         "markets_terminal": bool(
             features.get("markets_terminal")
+            or features.get("markets_full_access")
             or features.get("ipo_valuation_module")
-            or plan.code in ("ipo_advisory", "enterprise")
+            or plan.code in ("ipo_advisory", "enterprise", "academia_institutional", "government")
         ),
+        "aeo_simulator_and_export": bool(
+            features.get("aeo_simulator_and_export")
+            or plan.code in ("business", "ipo_advisory", "enterprise", "academia_institutional", "government")
+        ),
+        "connect_standardizer_full": bool(
+            features.get("connect_standardizer_full")
+            or plan.code in ("business", "ipo_advisory", "enterprise", "academia_institutional", "government")
+        ),
+        "api_monthly_quota": int(features.get("api_monthly_quota") or 100),
+        "max_api_keys": int(features.get("max_api_keys") or 1),
     }

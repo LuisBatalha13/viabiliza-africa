@@ -57,6 +57,11 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "academic_cohort_sharing": False,
             "public_ppp_cba": False,
             "ipo_valuation_module": False,
+            "markets_full_access": False,
+            "aeo_simulator_and_export": False,
+            "connect_standardizer_full": False,
+            "api_monthly_quota": 100,
+            "max_api_keys": 1,
         }
     if code == "starter":
         return {
@@ -77,6 +82,11 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "erp_auto_fiscal_invoice": False,
             "academic_cohort_sharing": False,
             "public_ppp_cba": False,
+            "markets_full_access": False,
+            "aeo_simulator_and_export": False,
+            "connect_standardizer_full": False,
+            "api_monthly_quota": 100,
+            "max_api_keys": 1,
         }
     if code == "business":
         return {
@@ -97,6 +107,11 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "erp_auto_fiscal_invoice": True,
             "academic_cohort_sharing": False,
             "public_ppp_cba": True,
+            "markets_full_access": False,
+            "aeo_simulator_and_export": True,
+            "connect_standardizer_full": True,
+            "api_monthly_quota": 5000,
+            "max_api_keys": 5,
         }
     if code == "enterprise":
         return {
@@ -120,6 +135,11 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "academic_cohort_sharing": True,
             "public_ppp_cba": True,
             "ipo_valuation_module": True,
+            "markets_full_access": True,
+            "aeo_simulator_and_export": True,
+            "connect_standardizer_full": True,
+            "api_monthly_quota": 100000,
+            "max_api_keys": 25,
         }
     if code == "ipo_advisory":
         return {
@@ -143,6 +163,11 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "academic_cohort_sharing": False,
             "public_ppp_cba": True,
             "ipo_valuation_module": True,
+            "markets_full_access": True,
+            "aeo_simulator_and_export": True,
+            "connect_standardizer_full": True,
+            "api_monthly_quota": 100000,
+            "max_api_keys": 25,
         }
     if code == "academia_institutional":
         return {
@@ -164,6 +189,11 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "erp_auto_fiscal_invoice": True,
             "academic_cohort_sharing": True,
             "public_ppp_cba": True,
+            "markets_full_access": True,
+            "aeo_simulator_and_export": True,
+            "connect_standardizer_full": True,
+            "api_monthly_quota": 5000,
+            "max_api_keys": 5,
         }
     if code == "government":
         return {
@@ -186,5 +216,10 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "erp_auto_fiscal_invoice": True,
             "academic_cohort_sharing": True,
             "public_ppp_cba": True,
+            "markets_full_access": True,
+            "aeo_simulator_and_export": True,
+            "connect_standardizer_full": True,
+            "api_monthly_quota": 50000,
+            "max_api_keys": 15,
         }
     raise KeyError(f"Plano desconhecido: {code}")

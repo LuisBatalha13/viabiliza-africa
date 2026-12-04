@@ -10,6 +10,7 @@ from uuid import UUID
 
 from app.application.services import fx_service
 from app.application.services.ipo_entitlement import IpoEntitlementService
+from app.application.services.subscription_service import SubscriptionService
 from app.application.use_cases.ipo.ipo_use_cases import _serialize_mandate
 from app.domain.catalog.cost_intelligence_seed import (
     COST_CATEGORIES,
@@ -419,8 +420,13 @@ class ApplyConnectFeedToIpoUseCase:
 
 
 class ManageConnectApiKeysUseCase:
-    def __init__(self, repo: IConnectCostRepository) -> None:
+    def __init__(
+        self,
+        repo: IConnectCostRepository,
+        subscription_service: SubscriptionService | None = None,
+    ) -> None:
         self._repo = repo
+        self._subs = subscription_service
 
     def list_keys(self, *, user: User) -> list[dict[str, Any]]:
         return self._repo.list_api_keys(owner_id=user.id)
@@ -428,6 +434,24 @@ class ManageConnectApiKeysUseCase:
     def create_key(self, *, user: User, key_name: str, scopes: list[str] | None = None) -> dict[str, Any]:
         if not key_name.strip():
             raise ValidationError("Nome da chave API é obrigatório.")
+
+        max_keys: int | None = None
+        monthly_quota = 100
+        if user.role == UserRole.ADMIN:
+            monthly_quota = 100000
+        elif self._subs is not None:
+            caps = self._subs.get_capabilities(user.id)
+            max_keys = int(caps.get("max_api_keys") or 1)
+            monthly_quota = int(caps.get("api_monthly_quota") or 100)
+
+        if max_keys is not None:
+            active_keys = [k for k in self._repo.list_api_keys(owner_id=user.id) if k.get("is_active", True)]
+            if len(active_keys) >= max_keys:
+                raise ValidationError(
+                    f"Limite de {max_keys} chaves API activas atingido para o seu plano. "
+                    "Revogue uma chave existente ou actualize em /planos."
+                )
+
         plain_key = f"vbz_live_{secrets.token_urlsafe(24)}"
         key_hash = hashlib.sha256(plain_key.encode("utf-8")).hexdigest()
         record = self._repo.create_api_key(
@@ -437,6 +461,8 @@ class ManageConnectApiKeysUseCase:
                 "key_prefix": plain_key[:16],
                 "key_hash": key_hash,
                 "scopes": scopes or ["prices:read", "costing:write", "connect:read"],
+                "monthly_quota": monthly_quota,
+                "quota_period_ym": datetime.now(timezone.utc).strftime("%Y-%m"),
             }
         )
         return {"api_key": record, "plain_secret_once": plain_key}
@@ -451,4 +477,10 @@ class ManageConnectApiKeysUseCase:
         if not plain_key or not plain_key.startswith("vbz_"):
             return None
         key_hash = hashlib.sha256(plain_key.strip().encode("utf-8")).hexdigest()
-        return self._repo.record_api_key_usage(key_hash=key_hash)
+        rec = self._repo.record_api_key_usage(key_hash=key_hash)
+        if rec and rec.get("quota_exceeded"):
+            raise ValidationError(
+                f"Quota mensal ({rec.get('monthly_quota', 100)} req/mês) esgotada para esta chave API. "
+                "Actualize o seu plano em /planos."
+            )
+        return rec

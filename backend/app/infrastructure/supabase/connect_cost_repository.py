@@ -192,6 +192,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         return get_rows(q.execute())
 
     def create_api_key(self, row: dict[str, Any]) -> dict[str, Any]:
+        current_ym = datetime.now(timezone.utc).strftime("%Y-%m")
         payload = {
             "owner_id": str(row["owner_id"]),
             "key_name": str(row["key_name"]),
@@ -199,6 +200,8 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
             "key_hash": str(row["key_hash"]),
             "scopes": row.get("scopes") or ["prices:read", "costing:write", "connect:read"],
             "requests_count": 0,
+            "monthly_quota": int(row.get("monthly_quota") or 100),
+            "quota_period_ym": str(row.get("quota_period_ym") or current_ym),
             "is_active": True,
         }
         res = self._client.table(self.KEYS_TABLE).insert(payload).execute()
@@ -210,7 +213,10 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     def list_api_keys(self, *, owner_id: UUID) -> list[dict[str, Any]]:
         res = (
             self._client.table(self.KEYS_TABLE)
-            .select("id, owner_id, key_name, key_prefix, scopes, requests_count, last_used_at, is_active, created_at")
+            .select(
+                "id, owner_id, key_name, key_prefix, scopes, requests_count, "
+                "monthly_quota, quota_period_ym, last_used_at, is_active, created_at"
+            )
             .eq("owner_id", str(owner_id))
             .order("created_at", desc=True)
             .execute()
@@ -230,7 +236,10 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     def record_api_key_usage(self, *, key_hash: str) -> dict[str, Any] | None:
         res = (
             self._client.table(self.KEYS_TABLE)
-            .select("id, owner_id, key_name, key_prefix, scopes, requests_count, is_active")
+            .select(
+                "id, owner_id, key_name, key_prefix, scopes, requests_count, "
+                "monthly_quota, quota_period_ym, is_active"
+            )
             .eq("key_hash", key_hash)
             .eq("is_active", True)
             .limit(1)
@@ -240,9 +249,28 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         if not rows:
             return None
         row = rows[0]
-        next_count = int(row.get("requests_count") or 0) + 1
+        current_ym = datetime.now(timezone.utc).strftime("%Y-%m")
+        monthly_quota = int(row.get("monthly_quota") or 100)
+        stored_ym = str(row.get("quota_period_ym") or current_ym)
+        current_count = 0 if stored_ym != current_ym else int(row.get("requests_count") or 0)
+        if current_count >= monthly_quota:
+            return {
+                **row,
+                "requests_count": current_count,
+                "monthly_quota": monthly_quota,
+                "quota_period_ym": current_ym,
+                "quota_exceeded": True,
+            }
+        next_count = current_count + 1
         self._client.table(self.KEYS_TABLE).update(
-            {"requests_count": next_count, "last_used_at": datetime.now(timezone.utc).isoformat()}
+            {
+                "requests_count": next_count,
+                "quota_period_ym": current_ym,
+                "last_used_at": datetime.now(timezone.utc).isoformat(),
+            }
         ).eq("id", row["id"]).execute()
         row["requests_count"] = next_count
+        row["monthly_quota"] = monthly_quota
+        row["quota_period_ym"] = current_ym
+        row["quota_exceeded"] = False
         return row
