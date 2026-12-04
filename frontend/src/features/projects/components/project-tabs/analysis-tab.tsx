@@ -23,6 +23,7 @@ import {
 } from "@/features/projects/components/analysis-charts";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
 import { SectorDriversPanel } from "@/features/projects/components/sector-drivers-panel";
+import { VimDepthSummary } from "@/features/projects/components/vim-depth-summary";
 import {
   ProjectSectionNav,
   type ProjectSection,
@@ -98,6 +99,19 @@ export function AnalysisTab({
   const [terminalMethod, setTerminalMethod] = useState<"salvage" | "gordon_growth" | "exit_multiple">("salvage");
   const [perpetuityG, setPerpetuityG] = useState("2.5");
   const [exitMult, setExitMult] = useState("5.0");
+  const [fxRevPct, setFxRevPct] = useState("0");
+  const [fxCapexPct, setFxCapexPct] = useState("50");
+  const [fxOpexPct, setFxOpexPct] = useState("25");
+  const [fxDebtPct, setFxDebtPct] = useState("40");
+  const [fxRateUsd, setFxRateUsd] = useState("915");
+  const [baselineRev, setBaselineRev] = useState("0");
+  const [baselineOpex, setBaselineOpex] = useState("0");
+  const [existingAssets, setExistingAssets] = useState("0");
+  const [existingDebt, setExistingDebt] = useState("0");
+  const [ecbaScf, setEcbaScf] = useState("");
+  const [ecbaSwr, setEcbaSwr] = useState("");
+  const [ecbaSerPct, setEcbaSerPct] = useState("");
+  const [ecbaExtAnnual, setEcbaExtAnnual] = useState("0");
   const [runningSensitivity, setRunningSensitivity] = useState(false);
   const [scenarios, setScenarios] = useState<ScenarioAnalysisResult | null>(null);
   const [runningScenarios, setRunningScenarios] = useState(false);
@@ -115,6 +129,22 @@ export function AnalysisTab({
         analysisApi.getBenchmarks(project.id).catch(() => null),
       ]);
       setAnalyses(aRes.items);
+      const a0 = aRes.items[0]?.assumptions as Record<string, unknown> | undefined;
+      if (a0) {
+        if (a0.fx_revenue_share_pct !== undefined) setFxRevPct(String(a0.fx_revenue_share_pct));
+        if (a0.fx_capex_share_pct !== undefined) setFxCapexPct(String(a0.fx_capex_share_pct));
+        if (a0.fx_opex_share_pct !== undefined) setFxOpexPct(String(a0.fx_opex_share_pct));
+        if (a0.fx_debt_share_pct !== undefined) setFxDebtPct(String(a0.fx_debt_share_pct));
+        if (a0.exchange_rate_local_per_usd !== undefined) setFxRateUsd(String(a0.exchange_rate_local_per_usd));
+        if (a0.baseline_revenue_without_project !== undefined) setBaselineRev(String(a0.baseline_revenue_without_project));
+        if (a0.baseline_opex_without_project !== undefined) setBaselineOpex(String(a0.baseline_opex_without_project));
+        if (a0.existing_assets_value !== undefined) setExistingAssets(String(a0.existing_assets_value));
+        if (a0.existing_debt_balance !== undefined) setExistingDebt(String(a0.existing_debt_balance));
+        if (a0.ecba_scf !== undefined && a0.ecba_scf !== null) setEcbaScf(String(a0.ecba_scf));
+        if (a0.ecba_swr !== undefined && a0.ecba_swr !== null) setEcbaSwr(String(a0.ecba_swr));
+        if (a0.ecba_ser_premium_pct !== undefined && a0.ecba_ser_premium_pct !== null) setEcbaSerPct(String(a0.ecba_ser_premium_pct));
+        if (a0.ecba_externalities_annual !== undefined) setEcbaExtAnnual(String(a0.ecba_externalities_annual));
+      }
       setMonteCarlo(mcRes.items ?? []);
       setSensitivity(sensRes.items ?? []);
       setBenchmarks(benchRes?.comparisons ?? []);
@@ -136,6 +166,20 @@ export function AnalysisTab({
         terminal_value_method: terminalMethod,
         perpetuity_growth_rate: parseFloat(perpetuityG) || 2.5,
         exit_ebitda_multiple: parseFloat(exitMult) || 5.0,
+        project_mode: project.project_mode || "greenfield",
+        fx_revenue_share_pct: parseFloat(fxRevPct) || 0,
+        fx_capex_share_pct: parseFloat(fxCapexPct) || 50,
+        fx_opex_share_pct: parseFloat(fxOpexPct) || 25,
+        fx_debt_share_pct: parseFloat(fxDebtPct) || 40,
+        exchange_rate_local_per_usd: parseFloat(fxRateUsd) || 915,
+        baseline_revenue_without_project: parseFloat(baselineRev) || 0,
+        baseline_opex_without_project: parseFloat(baselineOpex) || 0,
+        existing_assets_value: parseFloat(existingAssets) || 0,
+        existing_debt_balance: parseFloat(existingDebt) || 0,
+        ecba_externalities_annual: parseFloat(ecbaExtAnnual) || 0,
+        ...(ecbaScf.trim() ? { ecba_scf: parseFloat(ecbaScf) } : {}),
+        ...(ecbaSwr.trim() ? { ecba_swr: parseFloat(ecbaSwr) } : {}),
+        ...(ecbaSerPct.trim() ? { ecba_ser_premium_pct: parseFloat(ecbaSerPct) } : {}),
         ...(overrides ?? {}),
       };
       await analysisApi.calculateIndicators(project.id, payload);
@@ -428,6 +472,116 @@ export function AnalysisTab({
                   </a>
                 </p>
               ) : null}
+              <div className="border border-[var(--border-subtle)] bg-[var(--surface-muted)]/35 p-3">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
+                  {locale === "en"
+                    ? "VIM-2 Parameters: COMFAR FX Split, ECBA Shadow Prices & Brownfield Expansion"
+                    : "Parâmetros VIM-2: Split Cambial COMFAR, Preços-Sombra ECBA & Expansão Brownfield"}
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                  <Input
+                    label="Receita FX (%)"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={fxRevPct}
+                    onChange={(e) => setFxRevPct(e.target.value)}
+                  />
+                  <Input
+                    label="CAPEX FX (%)"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={fxCapexPct}
+                    onChange={(e) => setFxCapexPct(e.target.value)}
+                  />
+                  <Input
+                    label="OPEX FX (%)"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={fxOpexPct}
+                    onChange={(e) => setFxOpexPct(e.target.value)}
+                  />
+                  <Input
+                    label="Dívida FX (%)"
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={fxDebtPct}
+                    onChange={(e) => setFxDebtPct(e.target.value)}
+                  />
+                  <Input
+                    label="Câmbio (/USD)"
+                    type="number"
+                    min={1}
+                    value={fxRateUsd}
+                    onChange={(e) => setFxRateUsd(e.target.value)}
+                  />
+                  <Input
+                    label="ECBA SCF (0.5-1.2)"
+                    type="number"
+                    step="0.01"
+                    placeholder="Auto"
+                    value={ecbaScf}
+                    onChange={(e) => setEcbaScf(e.target.value)}
+                  />
+                  <Input
+                    label="ECBA SWR (0.3-1.2)"
+                    type="number"
+                    step="0.01"
+                    placeholder="Auto"
+                    value={ecbaSwr}
+                    onChange={(e) => setEcbaSwr(e.target.value)}
+                  />
+                  <Input
+                    label="Prémio SER (%)"
+                    type="number"
+                    step="0.5"
+                    placeholder="Auto"
+                    value={ecbaSerPct}
+                    onChange={(e) => setEcbaSerPct(e.target.value)}
+                  />
+                  <Input
+                    label="Externalidades/Ano"
+                    type="number"
+                    value={ecbaExtAnnual}
+                    onChange={(e) => setEcbaExtAnnual(e.target.value)}
+                  />
+                  {project.project_mode === "expansion_modernization" ? (
+                    <>
+                      <Input
+                        label="Receita Sem Proj."
+                        type="number"
+                        min={0}
+                        value={baselineRev}
+                        onChange={(e) => setBaselineRev(e.target.value)}
+                      />
+                      <Input
+                        label="OPEX Sem Proj."
+                        type="number"
+                        min={0}
+                        value={baselineOpex}
+                        onChange={(e) => setBaselineOpex(e.target.value)}
+                      />
+                      <Input
+                        label="Activos Existentes"
+                        type="number"
+                        min={0}
+                        value={existingAssets}
+                        onChange={(e) => setExistingAssets(e.target.value)}
+                      />
+                      <Input
+                        label="Dívida Existente"
+                        type="number"
+                        min={0}
+                        value={existingDebt}
+                        onChange={(e) => setExistingDebt(e.target.value)}
+                      />
+                    </>
+                  ) : null}
+                </div>
+              </div>
               <SectorDriversPanel
                 projectId={project.id}
                 sector={project.sector}
@@ -725,6 +879,17 @@ export function AnalysisTab({
                       </p>
                     </article>
                   </div>
+                </div>
+              ) : null}
+
+              {latest?.cash_flows ? (
+                <div className="mb-4">
+                  <VimDepthSummary
+                    currency={project.currency}
+                    expansion={latest.cash_flows.expansion_summary}
+                    dualCurrency={latest.cash_flows.dual_currency_summary}
+                    ecba={latest.cash_flows.ecba_summary}
+                  />
                 </div>
               ) : null}
 

@@ -10,11 +10,13 @@ from app.domain.catalog.vim_methodology import (
     build_opportunity_profile,
     classify_viri_score,
     compute_vim_assessment,
+    get_ecba_conversion_factors,
     get_vim_metadata,
 )
 from app.domain.enums.vim_enums import ProjectMode, StudyTier, VIMStage
 from app.domain.value_objects.financial_assumptions import FinancialAssumptions
 from app.infrastructure.financial.viability_calculator import ViabilityCalculator
+from app.presentation.schemas.analysis_schemas import FinancialAssumptionsSchema
 from app.presentation.schemas.project_schemas import CreateProjectSchema, UpdateProjectSchema
 
 
@@ -158,6 +160,106 @@ class TestVimMethodology(unittest.TestCase):
                     "study_tier": "invalid_tier",
                 }
             )
+
+    def test_vim_exp_incremental_and_starting_balance_sheet(self) -> None:
+        calc = ViabilityCalculator()
+        assump = FinancialAssumptions(
+            annual_revenue_year1=Decimal("250000000"),
+            opex_annual=Decimal("90000000"),
+            discount_rate=Decimal("12"),
+            tax_rate=Decimal("25"),
+            debt_ratio=Decimal("40"),
+            interest_rate=Decimal("12"),
+            depreciation_years=5,
+            project_mode="expansion_modernization",
+            baseline_revenue_without_project=Decimal("80000000"),
+            baseline_opex_without_project=Decimal("35000000"),
+            existing_assets_value=Decimal("150000000"),
+            existing_debt_balance=Decimal("40000000"),
+        )
+        cf = calc.build_cash_flows(assump, horizon_years=5, initial_investment=180_000_000.0)
+        res = calc.calculate_indicators(
+            assump, cf, initial_investment=180_000_000.0, horizon_years=5, currency="AOA"
+        )
+        exp = cf.expansion_summary
+        self.assertIsNotNone(exp)
+        self.assertTrue(exp["is_expansion"])
+        self.assertEqual(exp["without_project_fcf_annual"], 33_750_000.0)
+        self.assertLess(exp["incremental_npv"], res.summary["vpl"])
+        bs = exp["starting_balance_sheet"]
+        self.assertEqual(bs["existing_equity_balance"], 110_000_000.0)
+        self.assertEqual(bs["balance_diff"], 0.0)
+        self.assertTrue(res.summary["is_expansion_project"])
+
+        project = SimpleNamespace(
+            id="22222222-2222-2222-2222-222222222222",
+            name="Ampliação Fábrica",
+            company_name="Indústria Norte",
+            sector="manufacturing",
+            country="AO",
+            currency="AOA",
+            investment_amount=180_000_000,
+            discount_rate=12.0,
+            promoter_type="private_corporate",
+            vim_stage="estruturar",
+            study_tier="full_feasibility",
+            project_mode="expansion_modernization",
+        )
+        vim = compute_vim_assessment(
+            project=project,
+            indicators_summary=res.summary,
+            cash_flows=cf.to_dict(),
+        )
+        exp_mod = next(m for m in vim["modules"] if m["code"] == "VIM-EXP")
+        self.assertEqual(exp_mod["status"], "ready")
+
+    def test_comfar_dual_currency_and_ecba_shadow_pricing(self) -> None:
+        factors_ao = get_ecba_conversion_factors("AO")
+        self.assertEqual(factors_ao["scf"], 0.90)
+        self.assertEqual(factors_ao["swr"], 0.72)
+
+        calc = ViabilityCalculator()
+        assump = FinancialAssumptions(
+            annual_revenue_year1=Decimal("100000000"),
+            opex_annual=Decimal("40000000"),
+            discount_rate=Decimal("12"),
+            tax_rate=Decimal("25"),
+            debt_ratio=Decimal("50"),
+            interest_rate=Decimal("10"),
+            country="AO",
+            fx_revenue_share_pct=Decimal("60"),
+            fx_capex_share_pct=Decimal("70"),
+            fx_opex_share_pct=Decimal("30"),
+            fx_debt_share_pct=Decimal("50"),
+            exchange_rate_local_per_usd=Decimal("900"),
+            ecba_scf=Decimal("0.88"),
+            ecba_swr=Decimal("0.70"),
+            ecba_ser_premium_pct=Decimal("15"),
+            ecba_externalities_annual=Decimal("5000000"),
+        )
+        cf = calc.build_cash_flows(assump, horizon_years=5, initial_investment=100_000_000.0)
+        res = calc.calculate_indicators(
+            assump, cf, initial_investment=100_000_000.0, horizon_years=5, currency="AOA"
+        )
+        fx = cf.dual_currency_summary
+        ecba = cf.ecba_summary
+        self.assertAlmostEqual(fx["capex_fx_usd"], 77_777.78, places=1)
+        self.assertGreater(fx["fx_coverage_ratio"], 1.5)
+        self.assertEqual(ecba["scf"], 0.88)
+        self.assertEqual(ecba["swr"], 0.70)
+        self.assertEqual(ecba["ser_premium_pct"], 15.0)
+        self.assertEqual(ecba["externalities_annual"], 5_000_000.0)
+
+        parsed = FinancialAssumptionsSchema().load(
+            {
+                "project_mode": "expansion_modernization",
+                "fx_revenue_share_pct": 45,
+                "exchange_rate_local_per_usd": 915,
+                "ecba_scf": 0.91,
+                "ecba_swr": 0.74,
+            }
+        )
+        self.assertEqual(parsed["project_mode"], "expansion_modernization")
 
 
 if __name__ == "__main__":

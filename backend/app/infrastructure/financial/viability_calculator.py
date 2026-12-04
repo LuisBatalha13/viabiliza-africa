@@ -6,8 +6,212 @@ from app.application.interfaces.financial_calculator import (
     IFinancialCalculator,
     IndicatorResult,
 )
+from app.domain.catalog.economic_context import SECTOR_ECONOMIC_PROFILES
+from app.domain.catalog.vim_methodology import get_ecba_conversion_factors
 from app.domain.value_objects.financial_assumptions import CashFlowProjection, FinancialAssumptions
 from app.infrastructure.financial import financial_math as fm
+
+
+def _compute_expansion_summary(
+    assumptions: FinancialAssumptions,
+    cf: CashFlowProjection,
+    horizon_years: int,
+    tax_dec: float,
+    discount_rate_dec: float,
+    equity_capital: float,
+    debt: float,
+) -> dict | None:
+    """Apura fluxo incremental (Com vs Sem Projecto) & Balanço Inicial (UNIDO IPPA Mód. 6)."""
+    mode = str(getattr(assumptions, "project_mode", "greenfield") or "greenfield").lower()
+    base_rev = max(0.0, float(getattr(assumptions, "baseline_revenue_without_project", 0) or 0))
+    base_opex = max(0.0, float(getattr(assumptions, "baseline_opex_without_project", 0) or 0))
+    existing_assets = max(0.0, float(getattr(assumptions, "existing_assets_value", 0) or 0))
+    existing_debt = max(0.0, float(getattr(assumptions, "existing_debt_balance", 0) or 0))
+    is_exp = mode == "expansion_modernization" or base_rev > 0 or existing_assets > 0
+    if not is_exp:
+        return None
+
+    without_ebitda = round(base_rev - base_opex, 2)
+    without_tax = round(max(0.0, without_ebitda) * tax_dec, 2)
+    without_fcf_yr = round(without_ebitda - without_tax, 2)
+
+    inc_fcf = [cf.free_cash_flow[0]]
+    without_series = [0.0]
+    inc_rev_series = [0.0]
+    for idx in range(1, horizon_years + 1):
+        with_fcf_t = cf.free_cash_flow[idx] if idx < len(cf.free_cash_flow) else 0.0
+        with_rev_t = cf.revenue[idx] if idx < len(cf.revenue) else 0.0
+        without_series.append(without_fcf_yr)
+        inc_fcf.append(round(with_fcf_t - without_fcf_yr, 2))
+        inc_rev_series.append(round(with_rev_t - base_rev, 2))
+
+    inc_npv = round(fm.npv(discount_rate_dec, inc_fcf), 2)
+    inc_irr = fm.irr(inc_fcf)
+    existing_equity = round(existing_assets - existing_debt, 2)
+    total_assets_post = round(existing_assets + cf.capex_initial + cf.nfm_initial, 2)
+    total_debt_post = round(existing_debt + debt, 2)
+    total_equity_post = round(existing_equity + equity_capital, 2)
+    return {
+        "is_expansion": True,
+        "project_mode": mode,
+        "baseline_revenue_without_project": round(base_rev, 2),
+        "baseline_opex_without_project": round(base_opex, 2),
+        "without_project_fcf_annual": without_fcf_yr,
+        "incremental_fcf": inc_fcf,
+        "incremental_revenue": inc_rev_series,
+        "without_project_fcf": without_series,
+        "incremental_npv": inc_npv,
+        "incremental_irr": round(inc_irr, 4) if inc_irr is not None else None,
+        "starting_balance_sheet": {
+            "existing_assets_value": round(existing_assets, 2),
+            "existing_debt_balance": round(existing_debt, 2),
+            "existing_equity_balance": existing_equity,
+            "new_capex": round(cf.capex_initial, 2),
+            "new_nfm": round(cf.nfm_initial, 2),
+            "new_debt": round(debt, 2),
+            "new_equity": round(equity_capital, 2),
+            "total_post_expansion_assets": total_assets_post,
+            "total_post_expansion_debt": total_debt_post,
+            "total_post_expansion_equity": total_equity_post,
+            "balance_diff": round(total_assets_post - (total_debt_post + total_equity_post), 2),
+        },
+    }
+
+
+def _compute_dual_currency_summary(
+    assumptions: FinancialAssumptions,
+    cf: CashFlowProjection,
+    currency: str,
+    debt_initial: float,
+) -> dict:
+    """Split Moeda Local vs Moeda Forte USD/EUR (padrão UNIDO COMFAR III)."""
+    fx_rate = max(1.0, float(getattr(assumptions, "exchange_rate_local_per_usd", 915) or 915))
+    rev_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_revenue_share_pct", 0) or 0))) / 100.0
+    cap_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_capex_share_pct", 50) or 50))) / 100.0
+    opex_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_opex_share_pct", 25) or 25))) / 100.0
+    debt_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_debt_share_pct", 40) or 40))) / 100.0
+    is_usd_base = (currency or "AOA").strip().upper() in ("USD", "EUR")
+    div = 1.0 if is_usd_base else fx_rate
+
+    capex_fx_local = round(cf.capex_initial * cap_s, 2)
+    capex_fx_usd = round(capex_fx_local / div, 2)
+    debt_fx_usd = round((debt_initial * debt_s) / div, 2)
+
+    series = []
+    tot_in_usd = 0.0
+    tot_out_usd = 0.0
+    for idx in range(1, len(cf.revenue)):
+        in_usd = round((cf.revenue[idx] * rev_s) / div, 2)
+        op_usd = round((cf.opex[idx] * opex_s) / div, 2)
+        ds_usd = round(((cf.debt_service[idx] if idx < len(cf.debt_service) else 0.0) * debt_s) / div, 2)
+        out_usd = round(op_usd + ds_usd, 2)
+        net_usd = round(in_usd - out_usd, 2)
+        tot_in_usd += in_usd
+        tot_out_usd += out_usd
+        series.append(
+            {
+                "year": idx,
+                "fx_inflow_usd": in_usd,
+                "fx_opex_usd": op_usd,
+                "fx_debt_service_usd": ds_usd,
+                "fx_outflow_usd": out_usd,
+                "net_fx_usd": net_usd,
+            }
+        )
+
+    n_yrs = max(1, len(series))
+    fx_cov = round(tot_in_usd / tot_out_usd, 2) if tot_out_usd > 0 else (99.0 if tot_in_usd > 0 else 0.0)
+    net_avg_usd = round((tot_in_usd - tot_out_usd) / n_yrs, 2)
+    return {
+        "local_currency": (currency or "AOA").strip().upper(),
+        "exchange_rate_local_per_usd": round(fx_rate, 2),
+        "fx_revenue_share_pct": round(rev_s * 100.0, 1),
+        "fx_capex_share_pct": round(cap_s * 100.0, 1),
+        "fx_opex_share_pct": round(opex_s * 100.0, 1),
+        "fx_debt_share_pct": round(debt_s * 100.0, 1),
+        "capex_local_amount": round(cf.capex_initial - capex_fx_local, 2),
+        "capex_fx_amount": capex_fx_local,
+        "capex_fx_usd": capex_fx_usd,
+        "debt_fx_usd": debt_fx_usd,
+        "fx_coverage_ratio": fx_cov,
+        "net_fx_position_annual_usd": net_avg_usd,
+        "fx_devaluation_20pct_annual_impact_local": round(max(0.0, tot_out_usd - tot_in_usd) / n_yrs * (fx_rate * 0.20 if not is_usd_base else 0.20), 2),
+        "series": series,
+    }
+
+
+def _compute_ecba_evaluation(
+    assumptions: FinancialAssumptions,
+    cf: CashFlowProjection,
+    i0: float,
+    sec_code: str,
+    is_ppp: bool,
+    financial_npv: float,
+) -> tuple[float, float | None, float, float, dict]:
+    """Análise Económica Custo-Benefício (ECBA) com Preços-Sombra UNIDO IPPA Módulo 5."""
+    country_code = getattr(assumptions, "country", None) or "AO"
+    defaults = get_ecba_conversion_factors(country_code)
+    scf = float(getattr(assumptions, "ecba_scf", None) or defaults["scf"])
+    swr = float(getattr(assumptions, "ecba_swr", None) or defaults["swr"])
+    ser_pct = float(
+        getattr(assumptions, "ecba_ser_premium_pct", None)
+        if getattr(assumptions, "ecba_ser_premium_pct", None) is not None
+        else defaults["ser_premium_pct"]
+    )
+    ser_factor = 1.0 + (ser_pct / 100.0)
+    social_rate = defaults["social_discount_rate_pct"] / 100.0
+    ext_annual = float(getattr(assumptions, "ecba_externalities_annual", 0) or 0)
+    econ_mult = max(1.0, float(getattr(assumptions, "economic_benefit_multiplier", 1.35) or 1.35))
+
+    cap_fx_s = max(0.0, min(1.0, float(getattr(assumptions, "fx_capex_share_pct", 50) or 50) / 100.0))
+    rev_fx_s = max(0.0, min(1.0, float(getattr(assumptions, "fx_revenue_share_pct", 0) or 0) / 100.0))
+    opex_fx_s = max(0.0, min(1.0, float(getattr(assumptions, "fx_opex_share_pct", 25) or 25) / 100.0))
+    sec_prof = SECTOR_ECONOMIC_PROFILES.get(sec_code, SECTOR_ECONOMIC_PROFILES["services"])
+    payroll_share = float(sec_prof.get("payroll_opex_share", 0.28))
+    unskilled_share = max(0.0, min(1.0 - opex_fx_s, payroll_share * 0.65))
+    local_opex_share = max(0.0, 1.0 - opex_fx_s - unskilled_share)
+
+    econ_i0 = round(i0 * ((1.0 - cap_fx_s) * scf + cap_fx_s * ser_factor), 2)
+    econ_cf = [-econ_i0]
+    econ_opex_list: list[float] = []
+    vab_list: list[float] = []
+    for idx in range(1, len(cf.free_cash_flow)):
+        rev_t = cf.revenue[idx] if idx < len(cf.revenue) else 0.0
+        opex_t = cf.opex[idx] if idx < len(cf.opex) else 0.0
+        sust_t = cf.sustaining_capex[idx] if idx < len(cf.sustaining_capex) else 0.0
+        ebitda_t = cf.ebitda[idx] if idx < len(cf.ebitda) else (rev_t - opex_t)
+        econ_rev = rev_t * ((1.0 - rev_fx_s) * scf + rev_fx_s * ser_factor)
+        econ_opex = opex_t * (unskilled_share * swr + opex_fx_s * ser_factor + local_opex_share * scf)
+        econ_opex_list.append(econ_opex)
+        spillover = rev_t * scf * (econ_mult - 1.0)
+        econ_net_t = round(econ_rev - econ_opex - sust_t * scf + spillover + ext_annual, 2)
+        econ_cf.append(econ_net_t)
+        vab_list.append(round(ebitda_t + opex_t * payroll_share + ext_annual, 2))
+
+    enpv = fm.npv(social_rate, econ_cf)
+    eirr = fm.irr(econ_cf)
+    pv_benefits = sum(max(0.0, econ_cf[idx]) / ((1.0 + social_rate) ** idx) for idx in range(1, len(econ_cf)))
+    pv_costs = econ_i0 + sum(
+        max(0.0, -econ_cf[idx]) / ((1.0 + social_rate) ** idx) for idx in range(1, len(econ_cf))
+    )
+    bcr = round(pv_benefits / pv_costs, 4) if pv_costs > 0 else 0.0
+    vfm_pct = round(max(-25.0, min(35.0, (enpv - financial_npv) / i0 * 12.0)) if (is_ppp and i0 > 0) else 0.0, 2)
+    summary = {
+        "country": country_code.upper(),
+        "scf": round(scf, 3),
+        "swr": round(swr, 3),
+        "ser_premium_pct": round(ser_pct, 2),
+        "social_discount_rate_pct": round(social_rate * 100.0, 2),
+        "economic_capex": econ_i0,
+        "economic_opex_avg": round(sum(econ_opex_list) / len(econ_opex_list), 2) if econ_opex_list else 0.0,
+        "externalities_annual": round(ext_annual, 2),
+        "value_added_annual_avg": round(sum(vab_list) / len(vab_list), 2) if vab_list else 0.0,
+        "economic_cash_flow": econ_cf,
+        "enpv": round(enpv, 2),
+        "eirr": round(eirr, 4) if eirr is not None else None,
+        "bcr": bcr,
+    }
+    return enpv, eirr, bcr, vfm_pct, summary
 
 
 class ViabilityCalculator(IFinancialCalculator):
@@ -285,6 +489,13 @@ class ViabilityCalculator(IFinancialCalculator):
             )
             retained_prior = round(retained_prior + net_income, 2)
 
+        disc_dec = float(assumptions.discount_rate) / 100.0
+        cf.expansion_summary = _compute_expansion_summary(
+            assumptions, cf, horizon_years, tax, disc_dec, equity_capital, debt
+        )
+        cf.dual_currency_summary = _compute_dual_currency_summary(
+            assumptions, cf, "AOA", debt
+        )
         return cf
 
     def calculate_indicators(
@@ -490,30 +701,20 @@ class ViabilityCalculator(IFinancialCalculator):
         is_ppp = bool(getattr(assumptions, "is_public_ppp", False)) or sec_code in (
             "roads_bridges", "ports_maritime", "airports", "water_sanitation"
         )
-        econ_mult = max(1.0, float(getattr(assumptions, "economic_benefit_multiplier", 1.35) or 1.35))
-        social_rate = 0.10
-        econ_cf = [-i0] + [
-            round(
-                fcff[idx]
-                + (cash_flows.tax[idx] if idx < len(cash_flows.tax) else 0.0)
-                + (cash_flows.revenue[idx] if idx < len(cash_flows.revenue) else 0.0) * (econ_mult - 1.0),
-                2,
-            )
-            for idx in range(1, len(fcff))
-        ]
-        enpv = fm.npv(social_rate, econ_cf)
-        eirr = fm.irr(econ_cf)
-        pv_benefits = sum(max(0.0, econ_cf[idx]) / ((1.0 + social_rate) ** idx) for idx in range(1, len(econ_cf)))
-        pv_costs = i0 + sum(
-            max(0.0, -econ_cf[idx]) / ((1.0 + social_rate) ** idx) for idx in range(1, len(econ_cf))
+        enpv, eirr, bcr, vfm_pct, ecba_sum = _compute_ecba_evaluation(
+            assumptions, cash_flows, i0, sec_code, is_ppp, vpl
         )
-        bcr = round(pv_benefits / pv_costs, 4) if pv_costs > 0 else 0.0
-        # Value for Money (VfM): compara custo presente líquido ajustado do PSC público vs entrega PPP
-        vfm_pct = round(max(-25.0, min(35.0, (enpv - vpl) / i0 * 12.0)) if (is_ppp and i0 > 0) else 0.0, 2)
+        cash_flows.dual_currency_summary = _compute_dual_currency_summary(
+            assumptions, cash_flows, ccy, debt
+        )
+        cash_flows.ecba_summary = ecba_sum
 
-        add("enpv", "ENPV (VAL Económico-Social CBA 10%)", enpv, ccy, "valor")
+        add("enpv", "ENPV (VAL Económico-Social CBA)", enpv, ccy, "valor")
         add("eirr", "EIRR (TIR Económica Social CBA)", eirr, "%", "valor")
         add("bcr", "Rácio Benefício-Custo (BCR)", bcr, "x", "valor")
+        add("ecba_value_added_avg", "Valor Acrescentado Médio Anual (VAB)", ecba_sum["value_added_annual_avg"], ccy, "valor")
+        fx_sum = cash_flows.dual_currency_summary or {}
+        add("fx_coverage_ratio", "Cobertura Cambial (Receita FX / Serviço+OPEX FX)", fx_sum.get("fx_coverage_ratio"), "x", "risco")
         if is_ppp:
             add("vfm_savings_pct", "Value for Money (VfM vs PSC)", vfm_pct, "%", "valor")
 
@@ -656,6 +857,15 @@ class ViabilityCalculator(IFinancialCalculator):
             "vgf_grant_amount": round(vgf_amt, 2),
             "net_private_investment": round(max(0.0, i0 - vgf_amt), 2),
             "construction_years": constr_yrs,
+            "ecba_scf": ecba_sum["scf"],
+            "ecba_swr": ecba_sum["swr"],
+            "ecba_ser_premium_pct": ecba_sum["ser_premium_pct"],
+            "ecba_value_added_avg": ecba_sum["value_added_annual_avg"],
+            "fx_coverage_ratio": fx_sum.get("fx_coverage_ratio"),
+            "net_fx_position_annual_usd": fx_sum.get("net_fx_position_annual_usd"),
+            "incremental_npv": (cash_flows.expansion_summary or {}).get("incremental_npv"),
+            "incremental_irr": (cash_flows.expansion_summary or {}).get("incremental_irr"),
+            "is_expansion_project": bool((cash_flows.expansion_summary or {}).get("is_expansion")),
         }
 
         return FinancialAnalysisResult(

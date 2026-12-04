@@ -37,6 +37,23 @@ class FinancialAssumptionsSchema(Schema):
     )
     perpetuity_growth_rate = fields.Decimal(required=False, validate=validate.Range(min=-5, max=20))
     exit_ebitda_multiple = fields.Decimal(required=False, validate=validate.Range(min=0.5, max=30))
+    project_mode = fields.String(
+        required=False,
+        validate=validate.OneOf(["greenfield", "expansion_modernization"]),
+    )
+    baseline_revenue_without_project = fields.Decimal(required=False, validate=validate.Range(min=0))
+    baseline_opex_without_project = fields.Decimal(required=False, validate=validate.Range(min=0))
+    existing_assets_value = fields.Decimal(required=False, validate=validate.Range(min=0))
+    existing_debt_balance = fields.Decimal(required=False, validate=validate.Range(min=0))
+    fx_revenue_share_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=100))
+    fx_capex_share_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=100))
+    fx_opex_share_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=100))
+    fx_debt_share_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=100))
+    exchange_rate_local_per_usd = fields.Decimal(required=False, validate=validate.Range(min=0.01))
+    ecba_scf = fields.Decimal(required=False, allow_none=True, validate=validate.Range(min=0.5, max=1.5))
+    ecba_swr = fields.Decimal(required=False, allow_none=True, validate=validate.Range(min=0.2, max=1.5))
+    ecba_ser_premium_pct = fields.Decimal(required=False, allow_none=True, validate=validate.Range(min=-10, max=100))
+    ecba_externalities_annual = fields.Decimal(required=False)
 
 
 class CalculateIndicatorsSchema(Schema):

@@ -25,6 +25,28 @@ VIM_NAME = "VIM® — Viabiliza Investment Methodology"
 VIM_VERSION = "1.0"
 VIRI_NAME = "VIRI® — Viabiliza Investment Readiness Index"
 
+# Factores de conversão económica ECBA por país (UNIDO IPPA Mód. 5 / Little & Mirrlees)
+ECBA_COUNTRY_DEFAULTS: dict[str, dict[str, float]] = {
+    "AO": {"scf": 0.90, "swr": 0.72, "ser_premium_pct": 12.0, "social_discount_rate_pct": 10.0},
+    "MZ": {"scf": 0.91, "swr": 0.75, "ser_premium_pct": 10.0, "social_discount_rate_pct": 10.0},
+    "ZA": {"scf": 0.95, "swr": 0.85, "ser_premium_pct": 5.0, "social_discount_rate_pct": 8.0},
+    "NA": {"scf": 0.94, "swr": 0.82, "ser_premium_pct": 6.0, "social_discount_rate_pct": 9.0},
+    "BW": {"scf": 0.95, "swr": 0.84, "ser_premium_pct": 5.0, "social_discount_rate_pct": 8.0},
+    "ZM": {"scf": 0.89, "swr": 0.70, "ser_premium_pct": 14.0, "social_discount_rate_pct": 10.5},
+}
+_DEFAULT_ECBA_FACTORS: dict[str, float] = {
+    "scf": 0.92,
+    "swr": 0.78,
+    "ser_premium_pct": 10.0,
+    "social_discount_rate_pct": 10.0,
+}
+
+
+def get_ecba_conversion_factors(country_code: str | None) -> dict[str, float]:
+    """Devolve SCF, SWR, prémio SER (%) e taxa social de desconto para análise ECBA."""
+    code = (country_code or "AO").strip().upper()
+    return dict(ECBA_COUNTRY_DEFAULTS.get(code, _DEFAULT_ECBA_FACTORS))
+
 # Mapeamento directo entre os 20 sectores do ProjectSector e as 7 famílias ACIP
 SECTOR_TO_ACIP_CATEGORIES: dict[str, tuple[str, ...]] = {
     "agriculture": ("agriculture", "equipment", "labor"),
@@ -443,15 +465,21 @@ def compute_vim_assessment(
             }
         )
 
+    cf = cash_flows or {}
+    exp_sum = cf.get("expansion_summary") if isinstance(cf.get("expansion_summary"), dict) else None
+    fx_sum = cf.get("dual_currency_summary") if isinstance(cf.get("dual_currency_summary"), dict) else None
+    ecba_sum = cf.get("ecba_summary") if isinstance(cf.get("ecba_summary"), dict) else None
+    exp_ready = bool(is_expansion and exp_sum and exp_sum.get("is_expansion"))
+
     module_status_map = {
         "VIM-OPP": "ready" if has_opp else "pending",
         "VIM-MKT": "ready" if (has_analysis or bool(getattr(project, "swot_analysis", None))) else "pending",
         "VIM-TEC": "ready" if len(c_items) > 0 else ("in_progress" if has_analysis else "pending"),
         "VIM-FIN": "ready" if has_analysis else "pending",
-        "VIM-ECO": "ready" if (has_analysis and s.get("enpv") is not None) else ("in_progress" if has_analysis else "pending"),
+        "VIM-ECO": "ready" if (has_analysis and (ecba_sum is not None or s.get("enpv") is not None)) else ("in_progress" if has_analysis else "pending"),
         "VIM-RISK": "ready" if (has_analysis and has_mc) else ("in_progress" if has_analysis else "pending"),
         "VIM-ESG": "ready" if has_dossier else ("in_progress" if has_analysis else "pending"),
-        "VIM-EXP": "in_progress" if is_expansion else "not_applicable",
+        "VIM-EXP": "ready" if exp_ready else ("in_progress" if is_expansion else "not_applicable"),
         "VIM-FUND": "ready" if len(fin_list) > 0 else ("in_progress" if has_funding else "pending"),
         "VIM-IPO": "in_progress" if viri["viri_class"] in ("A+", "A") else "pending",
     }
@@ -500,6 +528,9 @@ def compute_vim_assessment(
             "latest_grade": latest_val.get("grade_label") if isinstance(latest_val, dict) else None,
         },
         "opportunity_profile": opp_profile if has_opp else None,
+        "expansion_summary": exp_sum,
+        "dual_currency_summary": fx_sum,
+        "ecba_summary": ecba_sum,
         "banking": vuiff["banking"],
         "investment": vuiff["investment"],
     }

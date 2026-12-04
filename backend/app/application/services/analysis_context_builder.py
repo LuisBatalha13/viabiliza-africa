@@ -82,6 +82,13 @@ class AnalysisContextBuilder:
         if project.discount_rate is not None and "discount_rate" not in base_data:
             base_data["discount_rate"] = str(project.discount_rate)
 
+        raw_country = getattr(project, "country", None) or "AO"
+        country_val = raw_country.value if hasattr(raw_country, "value") else str(raw_country)
+        base_data.setdefault("country", country_val)
+        base_data.setdefault("sector", sector_val)
+        if "project_mode" not in base_data:
+            base_data["project_mode"] = getattr(project, "project_mode", None) or "greenfield"
+
         raw_legal = base_data.get("use_legal_depreciation_table")
         use_legal = raw_legal if isinstance(raw_legal, bool) else str(raw_legal or "").strip().lower() in ("true", "1", "yes", "sim")
         if use_legal:
@@ -90,7 +97,6 @@ class AnalysisContextBuilder:
             salv_pct = float(_as_decimal(base_data.get("salvage_value_pct"), "10"))
             constr_y = int(base_data.get("construction_years") or 0)
             dep_y = int(base_data.get("depreciation_years") or 5)
-            country_val = project.country.value if hasattr(project.country, "value") else str(project.country or "AO")
             sched = compute_legal_depreciation_schedule(
                 cost_items,
                 horizon_years=project.project_horizon_years,

@@ -813,6 +813,9 @@ export interface VimAssessmentResponse {
     latest_grade: string | null;
   };
   opportunity_profile: VimOpportunityProfile | null;
+  expansion_summary?: import("@/lib/types/analysis").ExpansionSummary | null;
+  dual_currency_summary?: import("@/lib/types/analysis").DualCurrencySummary | null;
+  ecba_summary?: import("@/lib/types/analysis").EcbaSummary | null;
 }
 
 export interface BankableDossierResponse {

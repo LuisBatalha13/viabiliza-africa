@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Select } from "@/components/ui/select";
+import { VimDepthSummary } from "@/features/projects/components/vim-depth-summary";
 import { projectsApi } from "@/lib/api/projects-api";
 import { ApiError } from "@/lib/api/http-client";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -413,6 +414,15 @@ export function VimMethodologyPanel({
             ) : null}
           </div>
         </div>
+      ) : null}
+
+      {assessment ? (
+        <VimDepthSummary
+          currency={project.currency}
+          expansion={assessment.expansion_summary}
+          dualCurrency={assessment.dual_currency_summary}
+          ecba={assessment.ecba_summary}
+        />
       ) : null}
     </Card>
   );

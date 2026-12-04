@@ -43,6 +43,22 @@ class FinancialAssumptions:
     terminal_value_method: str = "salvage"            # salvage | gordon_growth | exit_multiple
     perpetuity_growth_rate: Decimal = Decimal("2.5")  # % g < WACC
     exit_ebitda_multiple: Decimal = Decimal("5.0")    # x EV/EBITDA
+    # Sprint VIM-2: VIM-EXP (Brownfield IPPA Mód. 6), Dual-Currency (COMFAR III) & ECBA (IPPA Mód. 5)
+    project_mode: str = "greenfield"                  # greenfield | expansion_modernization
+    baseline_revenue_without_project: Decimal = Decimal("0")
+    baseline_opex_without_project: Decimal = Decimal("0")
+    existing_assets_value: Decimal = Decimal("0")
+    existing_debt_balance: Decimal = Decimal("0")
+    fx_revenue_share_pct: Decimal = Decimal("0")      # % receita em moeda forte (USD/EUR)
+    fx_capex_share_pct: Decimal = Decimal("50")       # % CAPEX importado em moeda forte
+    fx_opex_share_pct: Decimal = Decimal("25")        # % OPEX importado em moeda forte
+    fx_debt_share_pct: Decimal = Decimal("40")        # % dívida sénior em moeda forte
+    exchange_rate_local_per_usd: Decimal = Decimal("915")
+    country: str | None = None
+    ecba_scf: Decimal | None = None                   # Standard Conversion Factor (SCF)
+    ecba_swr: Decimal | None = None                   # Shadow Wage Rate (SWR)
+    ecba_ser_premium_pct: Decimal | None = None       # Prémio cambial sombra (SER %)
+    ecba_externalities_annual: Decimal = Decimal("0") # Externalidades líquidas anuais (+/-)
 
     def to_dict(self) -> dict:
         data = {
@@ -77,7 +93,26 @@ class FinancialAssumptions:
             "terminal_value_method": self.terminal_value_method,
             "perpetuity_growth_rate": str(self.perpetuity_growth_rate),
             "exit_ebitda_multiple": str(self.exit_ebitda_multiple),
+            "project_mode": self.project_mode,
+            "baseline_revenue_without_project": str(self.baseline_revenue_without_project),
+            "baseline_opex_without_project": str(self.baseline_opex_without_project),
+            "existing_assets_value": str(self.existing_assets_value),
+            "existing_debt_balance": str(self.existing_debt_balance),
+            "fx_revenue_share_pct": str(self.fx_revenue_share_pct),
+            "fx_capex_share_pct": str(self.fx_capex_share_pct),
+            "fx_opex_share_pct": str(self.fx_opex_share_pct),
+            "fx_debt_share_pct": str(self.fx_debt_share_pct),
+            "exchange_rate_local_per_usd": str(self.exchange_rate_local_per_usd),
+            "ecba_externalities_annual": str(self.ecba_externalities_annual),
         }
+        if self.country:
+            data["country"] = self.country
+        if self.ecba_scf is not None:
+            data["ecba_scf"] = str(self.ecba_scf)
+        if self.ecba_swr is not None:
+            data["ecba_swr"] = str(self.ecba_swr)
+        if self.ecba_ser_premium_pct is not None:
+            data["ecba_ser_premium_pct"] = str(self.ecba_ser_premium_pct)
         if isinstance(self.legal_depreciation_series, list) and self.legal_depreciation_series:
             data["legal_depreciation_series"] = list(self.legal_depreciation_series)
         if isinstance(self.operational_drivers, dict) and self.operational_drivers:
@@ -156,6 +191,25 @@ class FinancialAssumptions:
             terminal_value_method=str(data.get("terminal_value_method") or "salvage").strip().lower(),
             perpetuity_growth_rate=dec("perpetuity_growth_rate", "2.5"),
             exit_ebitda_multiple=dec("exit_ebitda_multiple", "5.0"),
+            project_mode=str(data.get("project_mode") or "greenfield").strip().lower(),
+            baseline_revenue_without_project=dec("baseline_revenue_without_project", "0"),
+            baseline_opex_without_project=dec("baseline_opex_without_project", "0"),
+            existing_assets_value=dec("existing_assets_value", "0"),
+            existing_debt_balance=dec("existing_debt_balance", "0"),
+            fx_revenue_share_pct=dec("fx_revenue_share_pct", "0"),
+            fx_capex_share_pct=dec("fx_capex_share_pct", "50"),
+            fx_opex_share_pct=dec("fx_opex_share_pct", "25"),
+            fx_debt_share_pct=dec("fx_debt_share_pct", "40"),
+            exchange_rate_local_per_usd=dec("exchange_rate_local_per_usd", "915"),
+            country=str(data.get("country")).upper() if data.get("country") else None,
+            ecba_scf=Decimal(str(data["ecba_scf"])) if data.get("ecba_scf") not in (None, "") else None,
+            ecba_swr=Decimal(str(data["ecba_swr"])) if data.get("ecba_swr") not in (None, "") else None,
+            ecba_ser_premium_pct=(
+                Decimal(str(data["ecba_ser_premium_pct"]))
+                if data.get("ecba_ser_premium_pct") not in (None, "")
+                else None
+            ),
+            ecba_externalities_annual=dec("ecba_externalities_annual", "0"),
         )
 
 
@@ -192,9 +246,12 @@ class CashFlowProjection:
     salvage_terminal: float = 0.0
     vgf_grant_amount: float = 0.0
     construction_years: int = 0
+    expansion_summary: dict | None = None
+    dual_currency_summary: dict | None = None
+    ecba_summary: dict | None = None
 
     def to_dict(self) -> dict:
-        return {
+        out = {
             "years": self.years,
             "revenue": self.revenue,
             "opex": self.opex,
@@ -225,3 +282,10 @@ class CashFlowProjection:
             "vgf_grant_amount": self.vgf_grant_amount,
             "construction_years": self.construction_years,
         }
+        if self.expansion_summary is not None:
+            out["expansion_summary"] = self.expansion_summary
+        if self.dual_currency_summary is not None:
+            out["dual_currency_summary"] = self.dual_currency_summary
+        if self.ecba_summary is not None:
+            out["ecba_summary"] = self.ecba_summary
+        return out

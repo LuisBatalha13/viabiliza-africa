@@ -108,6 +108,61 @@ export interface BalanceSheetYear {
   balance_diff: number;
 }
 
+export interface ExpansionSummary {
+  is_expansion: boolean;
+  project_mode: string;
+  baseline_revenue_without_project: number;
+  baseline_opex_without_project: number;
+  without_project_fcf_annual: number;
+  incremental_fcf: number[];
+  incremental_npv: number;
+  incremental_irr: number | null;
+  starting_balance_sheet?: {
+    existing_assets_value: number;
+    existing_debt_balance: number;
+    existing_equity_balance: number;
+    new_capex: number;
+    new_nfm: number;
+    new_debt: number;
+    new_equity: number;
+    total_post_expansion_assets: number;
+    total_post_expansion_debt: number;
+    total_post_expansion_equity: number;
+    balance_diff: number;
+  };
+}
+
+export interface DualCurrencySummary {
+  local_currency: string;
+  exchange_rate_local_per_usd: number;
+  fx_revenue_share_pct: number;
+  fx_capex_share_pct: number;
+  fx_opex_share_pct: number;
+  fx_debt_share_pct: number;
+  capex_local_amount: number;
+  capex_fx_amount: number;
+  capex_fx_usd: number;
+  debt_fx_usd: number;
+  fx_coverage_ratio: number;
+  net_fx_position_annual_usd: number;
+  fx_devaluation_20pct_annual_impact_local: number;
+}
+
+export interface EcbaSummary {
+  country: string;
+  scf: number;
+  swr: number;
+  ser_premium_pct: number;
+  social_discount_rate_pct: number;
+  economic_capex: number;
+  economic_opex_avg: number;
+  externalities_annual: number;
+  value_added_annual_avg: number;
+  enpv: number;
+  eirr: number | null;
+  bcr: number;
+}
+
 export interface CashFlowProjection {
   years: number[];
   revenue: number[];
@@ -133,6 +188,9 @@ export interface CashFlowProjection {
   capex_initial?: number;
   nfm_initial?: number;
   global_investment_i0?: number;
+  expansion_summary?: ExpansionSummary | null;
+  dual_currency_summary?: DualCurrencySummary | null;
+  ecba_summary?: EcbaSummary | null;
 }
 
 export interface ScenarioResult {
