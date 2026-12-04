@@ -12,6 +12,7 @@ import zipfile
 from flask import Flask, g
 
 from app.application.use_cases.validation.validation_use_cases import (
+    ExportValidationExcelWorkbookUseCase,
     ExportValidationReportPdfUseCase,
     ExportValidationScriptBundleUseCase,
     GetValidationRunUseCase,
@@ -19,6 +20,7 @@ from app.application.use_cases.validation.validation_use_cases import (
     ReconcileExternalValidationCsvUseCase,
     RunValidationLabUseCase,
 )
+import openpyxl
 from app.domain.enums.user_role import UserRole
 from app.domain.services.validation_lab_engine import (
     LAB1_MODULES,
@@ -175,6 +177,7 @@ class TestValidationLab(unittest.TestCase):
             self.assertEqual(
                 names,
                 {
+                    "Viabiliza_Audit_Workbook.xlsx",
                     "input_financials.csv",
                     "input_cashflows.csv",
                     "dcf_validation.do",
@@ -184,6 +187,12 @@ class TestValidationLab(unittest.TestCase):
                     "README_REPRODUCIBILITY.txt",
                 },
             )
+            wb = openpyxl.load_workbook(io.BytesIO(zf.read("Viabiliza_Audit_Workbook.xlsx")), data_only=False)
+            self.assertIn("03_Lab2_Feasibility_Audit", wb.sheetnames)
+            ws3 = wb["03_Lab2_Feasibility_Audit"]
+            self.assertTrue(str(ws3["C20"].value).startswith("=NPV("))
+            self.assertIn("IRR(", str(ws3["C21"].value))
+            self.assertIn("MIRR(", str(ws3["C22"].value))
             r_src = zf.read("validation_reference.R").decode("utf-8")
             self.assertIn("npv_vpl", r_src)
             self.assertIn("vc_post_money_value", r_src)
@@ -193,8 +202,14 @@ class TestValidationLab(unittest.TestCase):
         csv_raw = f"metric,value\nenterprise_value,{ev * 0.992}\nnpv_vpl,{vpl * 1.005}\n".encode("utf-8")
         parsed = parse_external_results_csv(csv_raw)
         self.assertIn("npv_vpl", parsed)
-        triple = execute_validation_comparison(res["input_snapshot"], lab_scope="CONSOLIDATED", external_metrics=parsed)
+        triple = execute_validation_comparison(
+            res["input_snapshot"],
+            lab_scope="CONSOLIDATED",
+            external_metrics=parsed,
+            reference_engine_name="stata_csv",
+        )
         self.assertEqual(triple["reference_engine"], "external_csv")
+        self.assertEqual(triple["certification_tier"], "SILVER")
         self.assertEqual(triple["certification_status"], "CERTIFIED")
 
     def test_consolidated_pdf_generation_pt_and_en(self) -> None:
@@ -218,6 +233,7 @@ class TestValidationLab(unittest.TestCase):
             get_validation_run_use_case=GetValidationRunUseCase(repo),
             reconcile_external_validation_csv_use_case=ReconcileExternalValidationCsvUseCase(repo),
             export_validation_script_bundle_use_case=ExportValidationScriptBundleUseCase(repo),
+            export_validation_excel_workbook_use_case=ExportValidationExcelWorkbookUseCase(repo),
             export_validation_report_pdf_use_case=ExportValidationReportPdfUseCase(repo),
         )
         validation_bp.container = container  # type: ignore[attr-defined]
@@ -250,11 +266,28 @@ class TestValidationLab(unittest.TestCase):
         vid = data["validation_id"]
         self.assertIn("VALUATION", data["section_scores"])
         self.assertIn("FEASIBILITY", data["section_scores"])
+        self.assertEqual(data["certification_tier"], "BRONZE")
         self.assertEqual(data["certification_status"], "CERTIFIED")
 
         get_resp = client.get(f"/api/v1/validation/runs/{vid}")
         self.assertEqual(get_resp.status_code, 200)
         self.assertIn("FEASIBILITY", get_resp.get_json()["section_scores"])
+
+        # Promote Bronze -> Silver (STATA) -> Gold (R) -> Platinum (@RISK)
+        ev = data["viabiliza_result"]["DCF"]["enterprise_value"]
+        for src, expected_tier in (("stata_csv", "SILVER"), ("r_csv", "GOLD"), ("atrisk_csv", "PLATINUM")):
+            csv_buf = io.BytesIO(f"metric,value\nenterprise_value,{ev * 0.995}\n".encode("utf-8"))
+            rec_resp = client.post(
+                f"/api/v1/validation/runs/{vid}/reconcile-csv",
+                data={"file": (csv_buf, f"{src}.csv"), "external_source": src},
+                content_type="multipart/form-data",
+            )
+            self.assertEqual(rec_resp.status_code, 200)
+            self.assertEqual(rec_resp.get_json()["certification_tier"], expected_tier)
+
+        xlsx_resp = client.get(f"/api/v1/validation/runs/{vid}/audit-workbook.xlsx")
+        self.assertEqual(xlsx_resp.status_code, 200)
+        self.assertTrue(xlsx_resp.data[:2] == b"PK")
 
         zip_resp = client.get(f"/api/v1/validation/runs/{vid}/bundle.zip")
         self.assertEqual(zip_resp.status_code, 200)

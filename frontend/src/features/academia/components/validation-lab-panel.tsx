@@ -9,6 +9,7 @@ import {
   Code2,
   Download,
   FileArchive,
+  FileSpreadsheet,
   History,
   Layers,
   Play,
@@ -254,6 +255,25 @@ export function ValidationLabPanel({
       toast.success(isEn ? "Validation PDF exported." : "Relatório Consolidado PDF exportado.");
     } catch {
       toast.error(isEn ? "Failed to export validation PDF." : "Erro ao gerar relatório PDF.");
+    } finally {
+      setExportingKey(null);
+    }
+  };
+
+  const handleDownloadExcel = async () => {
+    if (!activeRun) return;
+    setExportingKey("excel");
+    try {
+      const { blob, filename } = await validationApi.downloadExcel(activeRun.validation_id);
+      const slug = (activeRun.company_name || "empresa").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
+      downloadBlob(blob, filename || `Viabiliza_Audit_Workbook_${slug}.xlsx`);
+      toast.success(
+        isEn
+          ? "Excel Audit Workbook (.xlsx) with live NPV/IRR/MIRR/DCF formulas downloaded."
+          : "Livro de Auditoria Excel (.xlsx) com fórmulas nativas NPV/IRR/MIRR/DCF descarregado.",
+      );
+    } catch {
+      toast.error(isEn ? "Failed to export Excel Audit Workbook." : "Erro ao exportar Livro Excel.");
     } finally {
       setExportingKey(null);
     }
@@ -712,13 +732,41 @@ export function ValidationLabPanel({
                   <div className="mt-0.5 flex items-center justify-between text-[10px] font-bold">
                     <span>
                       {activeRun.certification_status === "CERTIFIED"
-                        ? "VIABILIZA CERTIFIED"
-                        : activeRun.certification_status}
+                        ? `TIER ${activeRun.certification_tier || "BRONZE"} · CERTIFIED`
+                        : `${activeRun.certification_tier || "BRONZE"} · ${activeRun.certification_status}`}
                     </span>
                     <span>{activeRun.grade_label}</span>
                   </div>
                 </Card>
               </div>
+
+              {/* Multi-Validator Bar: Validated Against (Bronze / Silver / Gold / Platinum) */}
+              {activeRun.validated_against && activeRun.validated_against.length > 0 ? (
+                <Card variant="panel" className="border-amber-200 bg-amber-50/40 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B2265]">
+                      Model Verification · Validated Against (Nivel {activeRun.certification_tier || "BRONZE"})
+                    </div>
+                    <div className="text-[10px] font-medium text-slate-600">
+                      Bronze (Excel+Python) &rarr; Silver (+STATA) &rarr; Gold (+R/EViews) &rarr; Platinum (+@RISK)
+                    </div>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {activeRun.validated_against.map((v) => (
+                      <span
+                        key={v.key}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${
+                          v.verified
+                            ? "border-emerald-300 bg-emerald-100 text-emerald-900"
+                            : "border-slate-200 bg-white text-slate-500"
+                        }`}
+                      >
+                        {v.verified ? "✓" : "○"} {v.label}
+                      </span>
+                    ))}
+                  </div>
+                </Card>
+              ) : null}
 
               {/* Action Header Bar */}
               <Card variant="panel" className="p-4">
@@ -735,12 +783,21 @@ export function ValidationLabPanel({
                   <div className="flex flex-wrap gap-2">
                     <Button
                       size="sm"
+                      variant="outline"
+                      loading={exportingKey === "excel"}
+                      onClick={() => void handleDownloadExcel()}
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
+                      Audit Excel (.xlsx)
+                    </Button>
+                    <Button
+                      size="sm"
                       variant="secondary"
                       loading={exportingKey === "bundle"}
                       onClick={() => void handleDownloadBundle()}
                     >
                       <FileArchive className="h-3.5 w-3.5" />
-                      Stata / R / EViews / Gretl (.zip)
+                      Stata / R / EViews (.zip)
                     </Button>
                     <Button
                       size="sm"
@@ -916,10 +973,11 @@ export function ValidationLabPanel({
                       onChange={(e) => setExtSourceLabel(e.target.value)}
                       className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700"
                     >
-                      <option value="stata_csv">Stata (.do CSV)</option>
-                      <option value="r_csv">R Project CSV</option>
-                      <option value="eviews_csv">EViews CSV</option>
-                      <option value="gretl_csv">Gretl CSV</option>
+                      <option value="stata_csv">Stata (.do CSV → Silver)</option>
+                      <option value="excel_csv">Excel Externo CSV (→ Silver)</option>
+                      <option value="r_csv">R Project CSV (→ Gold)</option>
+                      <option value="eviews_csv">EViews CSV (→ Gold)</option>
+                      <option value="atrisk_csv">@RISK / Crystal Ball CSV (→ Platinum)</option>
                     </select>
 
                     <input
@@ -941,6 +999,46 @@ export function ValidationLabPanel({
                   </div>
                 </div>
               </Card>
+
+              {/* Software Reference Matrix */}
+              {activeRun.software_matrix && activeRun.software_matrix.length > 0 ? (
+                <Card variant="panel" className="p-4 space-y-2.5">
+                  <CardHeader
+                    title={
+                      isEn
+                        ? "Multi-Software Authority Matrix by Indicator"
+                        : "Matriz Oficial de Referência Multi-Software por Indicador"
+                    }
+                    description={
+                      isEn
+                        ? "Benchmark hierarchy used by auditors, banks, universities, and Big Four."
+                        : "Padrão internacional de validação cruzada entre Excel, Stata, R, EViews, Python e @RISK."
+                    }
+                  />
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-[11px]">
+                      <thead>
+                        <tr className="border-b border-slate-200 bg-slate-100 text-[10px] font-semibold uppercase text-slate-600">
+                          <th className="p-2 text-left">{isEn ? "Domain" : "Domínio"}</th>
+                          <th className="p-2 text-left">{isEn ? "Indicators" : "Indicadores"}</th>
+                          <th className="p-2 text-left">Gold Standard</th>
+                          <th className="p-2 text-left">{isEn ? "Validators" : "Validadores"}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {activeRun.software_matrix.map((row) => (
+                          <tr key={row.domain} className="border-b border-slate-100">
+                            <td className="p-2 font-bold text-[#0B2265]">{row.domain}</td>
+                            <td className="p-2 text-slate-700">{row.indicators.join(", ")}</td>
+                            <td className="p-2 font-semibold text-amber-700">{row.gold_standard}</td>
+                            <td className="p-2 text-slate-600">{row.validators.join(" · ")}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
+              ) : null}
             </>
           )}
         </div>

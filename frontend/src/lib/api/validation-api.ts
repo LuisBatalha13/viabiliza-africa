@@ -29,6 +29,21 @@ export interface ValidationDetailItem {
   passed: boolean;
 }
 
+export interface ValidatorVerificationItem {
+  key: string;
+  label: string;
+  status: string;
+  verified: boolean;
+}
+
+export interface SoftwareMatrixRow {
+  domain: string;
+  indicators: string[];
+  gold_standard: string;
+  validators: string[];
+  level: string;
+}
+
 export interface ValidationRun {
   validation_id: string;
   owner_id: string;
@@ -36,6 +51,9 @@ export interface ValidationRun {
   source_type: string;
   source_id?: string | null;
   lab_scope?: "CONSOLIDATED" | "LAB1_VALUATION" | "LAB2_FEASIBILITY" | string;
+  certification_tier?: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM" | string;
+  validated_against?: ValidatorVerificationItem[];
+  software_matrix?: SoftwareMatrixRow[];
   model_types: string[];
   reference_engine: string;
   input_snapshot: Record<string, unknown>;
@@ -97,6 +115,9 @@ export const validationApi = {
   },
   downloadBundle(validationId: string) {
     return apiBlob(`/validation/runs/${validationId}/bundle.zip`);
+  },
+  downloadExcel(validationId: string) {
+    return apiBlob(`/validation/runs/${validationId}/audit-workbook.xlsx`);
   },
   downloadPdf(validationId: string, language: "pt" | "en" = "pt") {
     return apiBlob(`/validation/runs/${validationId}/report.pdf?language=${language}`);

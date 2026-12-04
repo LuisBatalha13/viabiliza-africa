@@ -98,16 +98,18 @@ class SupabaseValidationLabRepository:
         certification_status: str,
         grade_label: str,
         details: list[dict[str, Any]],
+        input_snapshot: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
-        self._client.table(self.RUNS_TABLE).update(
-            {
-                "reference_engine": "external_csv",
-                "external_result": external_result,
-                "overall_accuracy": float(overall_accuracy),
-                "certification_status": certification_status,
-                "grade_label": grade_label,
-            }
-        ).eq("validation_id", str(validation_id)).execute()
+        update_payload: dict[str, Any] = {
+            "reference_engine": "external_csv",
+            "external_result": external_result,
+            "overall_accuracy": float(overall_accuracy),
+            "certification_status": certification_status,
+            "grade_label": grade_label,
+        }
+        if input_snapshot is not None:
+            update_payload["input_snapshot"] = input_snapshot
+        self._client.table(self.RUNS_TABLE).update(update_payload).eq("validation_id", str(validation_id)).execute()
 
         self._client.table(self.DETAILS_TABLE).delete().eq("validation_id", str(validation_id)).execute()
         detail_payloads = [

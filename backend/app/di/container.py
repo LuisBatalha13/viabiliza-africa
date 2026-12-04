@@ -460,6 +460,7 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
 )
 from app.infrastructure.supabase.validation_lab_repository import SupabaseValidationLabRepository
 from app.application.use_cases.validation.validation_use_cases import (
+    ExportValidationExcelWorkbookUseCase,
     ExportValidationReportPdfUseCase,
     ExportValidationScriptBundleUseCase,
     GetValidationRunUseCase,
@@ -783,6 +784,7 @@ class Container:
     get_validation_run_use_case: GetValidationRunUseCase
     reconcile_external_validation_csv_use_case: ReconcileExternalValidationCsvUseCase
     export_validation_script_bundle_use_case: ExportValidationScriptBundleUseCase
+    export_validation_excel_workbook_use_case: ExportValidationExcelWorkbookUseCase
     export_validation_report_pdf_use_case: ExportValidationReportPdfUseCase
 
 
@@ -2110,5 +2112,6 @@ def build_container(config: Config | None = None) -> Container:
         get_validation_run_use_case=GetValidationRunUseCase(validation_lab_repository),
         reconcile_external_validation_csv_use_case=ReconcileExternalValidationCsvUseCase(validation_lab_repository),
         export_validation_script_bundle_use_case=ExportValidationScriptBundleUseCase(validation_lab_repository),
+        export_validation_excel_workbook_use_case=ExportValidationExcelWorkbookUseCase(validation_lab_repository),
         export_validation_report_pdf_use_case=ExportValidationReportPdfUseCase(validation_lab_repository),
     )

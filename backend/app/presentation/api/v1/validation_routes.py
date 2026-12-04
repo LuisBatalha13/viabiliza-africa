@@ -81,6 +81,17 @@ def download_validation_bundle(validation_id: UUID):
     return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)
 
 
+@validation_bp.get("/runs/<uuid:validation_id>/audit-workbook.xlsx")
+@require_auth
+def download_validation_audit_workbook(validation_id: UUID):
+    container: Container = validation_bp.container  # type: ignore[attr-defined]
+    raw, mimetype, filename = container.export_validation_excel_workbook_use_case.execute(
+        user=g.current_user,
+        validation_id=validation_id,
+    )
+    return send_file(io.BytesIO(raw), mimetype=mimetype, as_attachment=True, download_name=filename)
+
+
 @validation_bp.get("/runs/<uuid:validation_id>/report.pdf")
 @require_auth
 def download_validation_report_pdf(validation_id: UUID):

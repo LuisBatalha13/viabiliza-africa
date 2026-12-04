@@ -16,12 +16,15 @@ from app.domain.repositories.analysis_repository import IFinancialAssumptionsRep
 from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
 from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.services.validation_lab_engine import (
+    SOFTWARE_VALIDATION_MATRIX,
     build_reproducible_validation_bundle,
     derive_section_scores,
     execute_validation_comparison,
     parse_external_results_csv,
     resolve_tests_for_scope,
+    resolve_validation_tier_and_validators,
 )
+from app.infrastructure.excel.validation_excel_exporter import generate_validation_audit_workbook
 from app.infrastructure.pdf.validation_report_pdf import (
     _derive_module_scores,
     generate_validation_report_pdf,
@@ -43,6 +46,14 @@ def _get_authorized_run(
         run["module_scores"] = _derive_module_scores(run)
     if "section_scores" not in run:
         run["section_scores"] = derive_section_scores(run["module_scores"])
+    snap = run.get("input_snapshot") or {}
+    tier, validators = resolve_validation_tier_and_validators(
+        snap.get("external_validators") or [],
+        reference_engine=str(run.get("reference_engine") or "clean_room_python"),
+    )
+    run.setdefault("certification_tier", snap.get("certification_tier") or tier)
+    run.setdefault("validated_against", validators)
+    run.setdefault("software_matrix", SOFTWARE_VALIDATION_MATRIX)
     return run
 
 
@@ -200,6 +211,9 @@ class RunValidationLabUseCase:
         saved["section_scores"] = result["section_scores"]
         saved["module_scores"] = result["module_scores"]
         saved["lab_scope"] = result["lab_scope"]
+        saved["certification_tier"] = result["certification_tier"]
+        saved["validated_against"] = result["validated_against"]
+        saved["software_matrix"] = result["software_matrix"]
         saved["wacc_pct"] = result["wacc_pct"]
         saved["tax_rate_pct"] = result["tax_rate_pct"]
         return saved
@@ -243,11 +257,13 @@ class ReconcileExternalValidationCsvUseCase:
                 "Ficheiro CSV externo sem métricas válidas (esperado cabeçalho 'metric,value')."
             )
 
+        prior_ext = list((run.get("input_snapshot") or {}).get("external_validators") or [])
         recomputed = execute_validation_comparison(
             run.get("input_snapshot") or {},
-            tests=run.get("model_types") or ["DCF", "MULTIPLES", "FORECAST", "IPO", "ESG"],
+            tests=run.get("model_types") or ["DCF", "MULTIPLES", "NAV", "VENTURE_CAPITAL", "NPV", "IRR", "MIRR", "PI", "DSCR", "PAYBACK", "MONTE_CARLO"],
             external_metrics=ext_metrics,
             reference_engine_name=external_source,
+            external_validators=prior_ext,
         )
         updated = self._repo.update_with_external_csv(
             validation_id,
@@ -256,16 +272,20 @@ class ReconcileExternalValidationCsvUseCase:
             certification_status=recomputed["certification_status"],
             grade_label=recomputed["grade_label"],
             details=recomputed["details"],
+            input_snapshot=recomputed["input_snapshot"],
         )
         out = dict(updated or run)
         out["section_scores"] = recomputed["section_scores"]
         out["module_scores"] = recomputed["module_scores"]
+        out["certification_tier"] = recomputed["certification_tier"]
+        out["validated_against"] = recomputed["validated_against"]
+        out["software_matrix"] = recomputed["software_matrix"]
         out["details"] = recomputed["details"]
         return out
 
 
 class ExportValidationScriptBundleUseCase:
-    """Exporta .zip com inputs CSV e scripts reprodutíveis (.do, .R, .prg, .inp)."""
+    """Exporta .zip com Excel Audit Workbook + CSVs + scripts (.do, .R, .prg, .inp)."""
 
     def __init__(self, repo: SupabaseValidationLabRepository) -> None:
         self._repo = repo
@@ -274,6 +294,23 @@ class ExportValidationScriptBundleUseCase:
         run = _get_authorized_run(self._repo, validation_id, user)
         zip_bytes, filename = build_reproducible_validation_bundle(run)
         return zip_bytes, "application/zip", filename
+
+
+class ExportValidationExcelWorkbookUseCase:
+    """Exporta Livro de Auditoria Excel (.xlsx) com fórmulas vivas NPV/IRR/MIRR/DCF."""
+
+    def __init__(self, repo: SupabaseValidationLabRepository) -> None:
+        self._repo = repo
+
+    def execute(self, *, user: User, validation_id: UUID) -> tuple[bytes, str, str]:
+        run = _get_authorized_run(self._repo, validation_id, user)
+        xlsx_bytes = generate_validation_audit_workbook(run)
+        safe_company = "".join(c if c.isalnum() or c in "-_" else "_" for c in str(run.get("company_name") or "empresa"))[:32]
+        return (
+            xlsx_bytes,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            f"Viabiliza_Audit_Workbook_{safe_company}.xlsx",
+        )
 
 
 class ExportValidationReportPdfUseCase:

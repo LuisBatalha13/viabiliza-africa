@@ -15,7 +15,12 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from app.domain.services.validation_lab_engine import MODULE_SECTION_MAP, derive_section_scores
+from app.domain.services.validation_lab_engine import (
+    MODULE_SECTION_MAP,
+    SOFTWARE_VALIDATION_MATRIX,
+    derive_section_scores,
+    resolve_validation_tier_and_validators,
+)
 
 _NAVY = colors.HexColor("#0B2265")
 _GOLD = colors.HexColor("#F5A623")
@@ -155,6 +160,12 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
 
     mod_scores = _derive_module_scores(run)
     section_scores = run.get("section_scores") or derive_section_scores(mod_scores)
+    tier_auto, validators_auto = resolve_validation_tier_and_validators(
+        snap.get("external_validators") or [],
+        reference_engine=ref_engine,
+    )
+    cert_tier = str(run.get("certification_tier") or snap.get("certification_tier") or tier_auto).upper()
+    validated_against = run.get("validated_against") or validators_auto
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
@@ -240,9 +251,9 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
                     "Validation Lab II (NPV, IRR, MIRR, PI, DSCR, PB, MC)",
                 ),
                 _kpi_cell(
-                    f"OVERALL PLATFORM · {badge_text}",
+                    f"OVERALL · TIER {cert_tier}",
                     f"{overall_acc:.2f}%",
-                    _esc(grade_label),
+                    f"{badge_text} ({_esc(grade_label)})",
                     fg=badge_fg,
                 ),
             ]
@@ -271,11 +282,44 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
         Paragraph(
             f"<b>{'Entity' if is_en else 'Entidade'}:</b> {_esc(company)} · "
             f"<b>{'Currency' if is_en else 'Moeda'}:</b> {_esc(currency)} · "
-            f"<b>{'Engine' if is_en else 'Referência'}:</b> {_esc(ref_engine)} · "
+            f"<b>{'Tier' if is_en else 'Nível'}:</b> {cert_tier} · "
             f"<b>Date:</b> {_esc(vdate)} · <b>ID:</b> <font name='Courier'>{_esc(vid)}</font>",
             s_small,
         )
     )
+    story.append(Spacer(1, 0.22 * cm))
+
+    # ── Model Verification · Validated Against ─────────────────────────────────
+    val_cells: list[str] = []
+    for item in validated_against:
+        mark = "✓" if item.get("verified") else "○"
+        state = "VERIFIED" if item.get("verified") else "READY (.zip)"
+        val_cells.append(f"{mark} {_esc(item.get('label'))} [{state}]")
+    ver_tbl = Table(
+        [
+            [
+                Paragraph(
+                    f"<b>MODEL VERIFICATION · VALIDATED AGAINST ({cert_tier} LEVEL):</b>  "
+                    + "   |   ".join(val_cells),
+                    ParagraphStyle("VerLbl", parent=styles["Normal"], fontSize=7.6, leading=11, textColor=_NAVY),
+                )
+            ]
+        ],
+        colWidths=[doc.width],
+    )
+    ver_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), _AMBER_BG),
+                ("BOX", (0, 0), (-1, -1), 0.7, _GOLD),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+            ]
+        )
+    )
+    story.append(ver_tbl)
 
     # ── Section A: Lab I (Valuation) ───────────────────────────────────────────
     lab1_items = [(m, info) for m, info in mod_scores.items() if info.get("section", MODULE_SECTION_MAP.get(m)) == "VALUATION"]
@@ -350,7 +394,44 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
         det_style.append(("FONTNAME", (7, idx), (7, idx), "Helvetica-Bold"))
     det_tbl.setStyle(TableStyle(det_style))
     story.append(det_tbl)
-    story.append(Spacer(1, 0.3 * cm))
+    story.append(Spacer(1, 0.25 * cm))
+
+    # ── Software Reference Authority Matrix ────────────────────────────────────
+    story.append(Paragraph("Software Reference Authority Matrix" if is_en else "Matriz de Referência Multi-Software", s_h2))
+    mat_rows: list[list[Any]] = [
+        [
+            "Domain" if is_en else "Domínio",
+            "Indicators" if is_en else "Indicadores",
+            "Gold Standard",
+            "Validators" if is_en else "Validadores",
+        ]
+    ]
+    for mrow in SOFTWARE_VALIDATION_MATRIX:
+        mat_rows.append(
+            [
+                _esc(mrow["domain"]),
+                _esc(", ".join(mrow["indicators"])),
+                _esc(mrow["gold_standard"]),
+                _esc(", ".join(mrow["validators"])),
+            ]
+        )
+    mat_tbl = Table(mat_rows, colWidths=[doc.width * 0.24, doc.width * 0.30, doc.width * 0.21, doc.width * 0.25])
+    mat_tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), _NAVY),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("FONTSIZE", (0, 0), (-1, -1), 7.2),
+                ("GRID", (0, 0), (-1, -1), 0.35, _BORDER),
+                ("TOPPADDING", (0, 0), (-1, -1), 4),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, _SLATE_BG]),
+            ]
+        )
+    )
+    story.append(mat_tbl)
+    story.append(Spacer(1, 0.25 * cm))
 
     # ── Audit Conclusion ───────────────────────────────────────────────────────
     if is_en:

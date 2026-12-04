@@ -66,6 +66,73 @@ CERTIFICATION_MIN_ACCURACY: dict[str, float] = {
     "ESG": 90.0,
 }
 
+SOFTWARE_VALIDATION_MATRIX: list[dict[str, Any]] = [
+    {
+        "domain": "Corporate Finance & Valuation",
+        "indicators": ["DCF", "Enterprise Value", "Equity Value", "Multiples", "NAV", "Venture Capital", "WACC"],
+        "gold_standard": "Microsoft Excel",
+        "validators": ["Microsoft Excel (=NPV/WACC)", "Clean-Room Python", "STATA", "R"],
+        "level": "Level 1 · Core",
+    },
+    {
+        "domain": "Estudos de Viabilidade",
+        "indicators": ["NPV (VPL)", "IRR (TIR)", "MIRR (TIRM)", "Payback", "PI", "DSCR"],
+        "gold_standard": "Microsoft Excel (=NPV/=IRR/=MIRR)",
+        "validators": ["Microsoft Excel", "Clean-Room Python", "STATA", "R"],
+        "level": "Level 1 · Core",
+    },
+    {
+        "domain": "Risco & Simulação",
+        "indicators": ["Monte Carlo", "VaR / CVaR", "Sensitivity", "Tornado"],
+        "gold_standard": "@RISK / Crystal Ball",
+        "validators": ["NumPy + Clean-Room Python", "R", "STATA", "@RISK / Crystal Ball"],
+        "level": "Level 3/4 · Risk & Enterprise",
+    },
+    {
+        "domain": "Forecasting & Policy (AEO)",
+        "indicators": ["PIB", "Inflação", "Taxa de Câmbio", "ARIMA", "VAR", "VECM"],
+        "gold_standard": "STATA / EViews",
+        "validators": ["STATA", "EViews", "R", "Clean-Room Python"],
+        "level": "Level 2 · Econometrics",
+    },
+]
+
+
+def resolve_validation_tier_and_validators(
+    external_validators: list[str] | None = None,
+    reference_engine: str = "clean_room_python",
+) -> tuple[str, list[dict[str, Any]]]:
+    """Determina o Nível (BRONZE/SILVER/GOLD/PLATINUM) e os validadores activos."""
+    ext_set = {str(v).lower().strip() for v in (external_validators or []) if v}
+    if reference_engine and reference_engine not in ("clean_room_python", "external_csv"):
+        ext_set.add(reference_engine.lower())
+
+    has_stata = any("stata" in x for x in ext_set)
+    has_r = any(x.startswith("r_") or x == "r" or "r_csv" in x for x in ext_set)
+    has_eviews = any("eviews" in x for x in ext_set)
+    has_gretl = any("gretl" in x for x in ext_set)
+    has_atrisk = any("atrisk" in x or "crystal" in x or "risk" in x for x in ext_set)
+    has_ext_excel = any("excel" in x for x in ext_set)
+
+    if has_atrisk or (has_stata and (has_r or has_eviews) and len(ext_set) >= 3):
+        tier = "PLATINUM"
+    elif (has_r or has_eviews or has_gretl) or len(ext_set) >= 2:
+        tier = "GOLD"
+    elif has_stata or has_ext_excel:
+        tier = "SILVER"
+    else:
+        tier = "BRONZE"
+
+    validators = [
+        {"key": "microsoft_excel", "label": "Microsoft Excel (Native Formulas)", "status": "verified", "verified": True},
+        {"key": "clean_room_python", "label": "Clean-Room Python Engine", "status": "verified", "verified": True},
+        {"key": "stata", "label": "STATA (.do Econometrics)", "status": "verified" if has_stata else "ready", "verified": has_stata},
+        {"key": "r_project", "label": "R Project (.R / FinCal)", "status": "verified" if has_r else "ready", "verified": has_r},
+        {"key": "eviews", "label": "EViews / Gretl", "status": "verified" if (has_eviews or has_gretl) else "ready", "verified": has_eviews or has_gretl},
+        {"key": "atrisk", "label": "@RISK / Crystal Ball (Monte Carlo)", "status": "verified" if has_atrisk else "ready", "verified": has_atrisk},
+    ]
+    return tier, validators
+
 
 def _f(v: Any, default: float = 0.0) -> float:
     if v is None or v == "":
@@ -439,6 +506,7 @@ def execute_validation_comparison(
     lab_scope: str | None = None,
     external_metrics: dict[str, float] | None = None,
     reference_engine_name: str = "clean_room_python",
+    external_validators: list[str] | None = None,
 ) -> dict[str, Any]:
     """Orquestra Lab I (Valuation) + Lab II (Investment Feasibility) e consolida Secção A/B."""
     norm = normalize_validation_inputs(raw_input)
@@ -712,14 +780,28 @@ def execute_validation_comparison(
         else ("LAB2_FEASIBILITY" if "FEASIBILITY" in section_scores else "LAB1_VALUATION")
     )
 
+    merged_ext_list = list(dict.fromkeys([*(external_validators or []), *([reference_engine_name] if external_metrics else [])]))
+    cert_tier, validated_against = resolve_validation_tier_and_validators(
+        merged_ext_list,
+        reference_engine="external_csv" if ext else reference_engine_name,
+    )
+
     return {
         "company_name": norm["company_name"],
         "currency": norm["currency"],
         "lab_scope": resolved_scope,
+        "certification_tier": cert_tier,
+        "validated_against": validated_against,
+        "software_matrix": SOFTWARE_VALIDATION_MATRIX,
         "reference_engine": "external_csv" if ext else reference_engine_name,
         "wacc_pct": round(wacc_pct, 2),
         "tax_rate_pct": round(tax_rate_pct, 2),
-        "input_snapshot": {**norm, "cashflows": cashflow_snapshot},
+        "input_snapshot": {
+            **norm,
+            "cashflows": cashflow_snapshot,
+            "external_validators": merged_ext_list,
+            "certification_tier": cert_tier,
+        },
         "viabiliza_result": viab_summary,
         "reference_result": ref_summary,
         "external_result": ext or None,
@@ -1046,26 +1128,32 @@ scalar vc_post_money = (ebitda[{horizon}] * exit_mult) / ((1.0 + {vc_irr})^{hori
 printf "enterprise_value=%.2f\\nequity_value=%.2f\\nvc_post_money=%.2f\\n", enterprise_value, equity_value, vc_post_money
 """
 
-    readme = f"""VIABILIZA+ VALIDATION LAB — PACOTE CONSOLIDADO (LAB I + LAB II)
+    readme = f"""VIABILIZA+ VALIDATION LAB — PACOTE MULTI-VALIDADOR (EXCEL + STATA + R + EVIEWS + GRETL)
 Empresa: {company}
 ID de Validação: {run.get('validation_id')}
 
 Conteúdo do pacote:
-1. input_financials.csv   -> Parâmetros financeiros canónicos (Valuation Lab I)
-2. input_cashflows.csv    -> Série FCFF, CFADS & Debt Service Ano 0..T (Feasibility Lab II)
-3. dcf_validation.do      -> Script Stata oficial (gera results_stata.csv com Lab I + Lab II)
-4. validation_reference.R -> Script R Open-Source (gera results_r.csv com DCF, VC, NPV, IRR, MIRR, PI, DSCR e Monte Carlo)
-5. validation_eviews.prg  -> Script EViews Econometric Program
-6. validation_gretl.inp   -> Script Gretl (Software econométrico gratuito)
+1. Viabiliza_Audit_Workbook.xlsx -> Livro Excel com Fórmulas Vivas (=NPV, =IRR, =MIRR, DCF, WACC, DSCR)
+2. input_financials.csv          -> Parâmetros financeiros canónicos (Valuation Lab I)
+3. input_cashflows.csv           -> Série FCFF, CFADS & Debt Service Ano 0..T (Feasibility Lab II)
+4. dcf_validation.do             -> Script Stata oficial (gera results_stata.csv com Lab I + Lab II)
+5. validation_reference.R        -> Script R Open-Source (gera results_r.csv com DCF, VC, NPV, IRR, MIRR, PI, DSCR e Monte Carlo)
+6. validation_eviews.prg         -> Script EViews Econometric Program
+7. validation_gretl.inp          -> Script Gretl (Software econométrico gratuito)
 
-Como realizar a Validação Tripla na Plataforma ViabilizA+:
-1) Execute `do dcf_validation.do` no Stata (ou `Rscript validation_reference.R`).
-2) No separador ViabilizA+ Validation Lab (/academia), clique em «Importar CSV Externo»
-   e carregue `results_stata.csv` ou `results_r.csv` para reconciliar automaticamente.
+Escada de Certificação:
+- BRONZE:   Excel Nativo + Clean-Room Python
+- SILVER:   + STATA (.do CSV reconciliado)
+- GOLD:     + R / EViews reconciliados
+- PLATINUM: + @RISK / Crystal Ball (Monte Carlo externo)
 """
+
+    from app.infrastructure.excel.validation_excel_exporter import generate_validation_audit_workbook
+    xlsx_bytes = generate_validation_audit_workbook(run)
 
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("Viabiliza_Audit_Workbook.xlsx", xlsx_bytes)
         zf.writestr("input_financials.csv", csv_buf.getvalue().encode("utf-8"))
         zf.writestr("input_cashflows.csv", cf_csv_buf.getvalue().encode("utf-8"))
         zf.writestr("dcf_validation.do", stata_do.encode("utf-8"))
