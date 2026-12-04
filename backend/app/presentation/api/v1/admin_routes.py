@@ -615,3 +615,39 @@ def update_user_subscription(subscription_id: UUID):
         status=data["status"],
     )
     return jsonify(to_dict(result)), 200
+
+
+@admin_bp.get("/error-telemetry")
+@require_roles(UserRole.ADMIN)
+def list_error_telemetry():
+    """Computador de Bordo — lista erros encontrados por clientes/escritórios + diagnóstico & correcção sugerida."""
+    limit, offset = _parse_pagination()
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    res = container.error_telemetry_repository.list_events(
+        status=request.args.get("status") or "open",
+        module=request.args.get("module") or "all",
+        severity=request.args.get("severity") or "all",
+        search=request.args.get("search"),
+        limit=limit,
+        offset=offset,
+    )
+    return jsonify(res), 200
+
+
+@admin_bp.patch("/error-telemetry/<uuid:error_id>")
+@require_roles(UserRole.ADMIN)
+def update_error_telemetry_status(error_id: UUID):
+    """Marca um incidente como resolvido, ignorado ou reabre-o com nota de suporte."""
+    body = request.get_json(silent=True) or {}
+    next_status = str(body.get("status") or "resolved").strip().lower()
+    note = body.get("resolution_note")
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    updated = container.error_telemetry_repository.update_status(
+        error_id,
+        status=next_status,
+        resolved_by=g.current_user.id,
+        resolution_note=str(note) if note is not None else None,
+    )
+    if updated is None:
+        return jsonify({"error": {"code": "not_found", "message": "Incidente não encontrado"}}), 404
+    return jsonify({"item": updated}), 200

@@ -396,6 +396,7 @@ from app.infrastructure.supabase.report_repository import (
     SupabaseReportShareRepository,
 )
 from app.infrastructure.supabase.scraping_repository import SupabaseScrapingRepository
+from app.infrastructure.supabase.error_telemetry_repository import SupabaseErrorTelemetryRepository
 from app.infrastructure.supabase.registration_invite_repository import (
     SupabaseRegistrationInviteRepository,
 )
@@ -764,6 +765,7 @@ class Container:
     get_canonical_company_financials_use_case: GetCanonicalCompanyFinancialsUseCase
     apply_connect_feed_to_ipo_use_case: ApplyConnectFeedToIpoUseCase
     manage_connect_api_keys_use_case: ManageConnectApiKeysUseCase
+    error_telemetry_repository: SupabaseErrorTelemetryRepository
 
 
 def _create_trello_provider(config: Config):
@@ -801,6 +803,7 @@ def build_container(config: Config | None = None) -> Container:
     scraping_repository = SupabaseScrapingRepository(supabase)
     budget_repository = SupabaseBudgetRepository(supabase)
     audit_trail_repository = SupabaseAuditTrailRepository(supabase)
+    error_telemetry_repository = SupabaseErrorTelemetryRepository(supabase)
     assumptions_repository = SupabaseFinancialAssumptionsRepository(supabase)
     analysis_repository = SupabaseFinancialAnalysisRepository(supabase)
     monte_carlo_repository = SupabaseMonteCarloRepository(supabase)
@@ -1693,6 +1696,7 @@ def build_container(config: Config | None = None) -> Container:
         get_global_audit_trail_use_case=GetGlobalAuditTrailUseCase(
             admin_access_policy, audit_trail_repository
         ),
+        error_telemetry_repository=error_telemetry_repository,
         list_subscription_plans_use_case=ListSubscriptionPlansUseCase(
             admin_access_policy, subscription_repository
         ),

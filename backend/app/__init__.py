@@ -26,6 +26,7 @@ from app.presentation.api.v1.market_routes import markets_bp
 from app.presentation.api.v1.academia_routes import academia_bp
 from app.presentation.api.v1.connect_routes import connect_bp
 from app.presentation.api.v1.cron_routes import cron_bp
+from app.presentation.api.v1.telemetry_routes import telemetry_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
 
@@ -73,6 +74,7 @@ def create_app(config: Config | None = None) -> Flask:
     markets_bp.container = container  # type: ignore[attr-defined]
     connect_bp.container = container  # type: ignore[attr-defined]
     cron_bp.container = container  # type: ignore[attr-defined]
+    telemetry_bp.container = container  # type: ignore[attr-defined]
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
@@ -95,6 +97,7 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(academia_bp)
     app.register_blueprint(connect_bp)
     app.register_blueprint(cron_bp)
+    app.register_blueprint(telemetry_bp)
 
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)

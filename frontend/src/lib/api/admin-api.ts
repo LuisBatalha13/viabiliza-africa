@@ -186,4 +186,58 @@ export const adminApi = {
   }) {
     return apiRequest<Paginated<AuditTrailEntry>>(`/admin/audit-trail${buildQuery(params ?? {})}`, "GET");
   },
+
+  errorTelemetry(params?: {
+    status?: string;
+    module?: string;
+    severity?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }) {
+    return apiRequest<ErrorTelemetryResponse>(`/admin/error-telemetry${buildQuery(params ?? {})}`, "GET");
+  },
+
+  updateErrorTelemetry(errorId: string, payload: { status: "open" | "resolved" | "ignored"; resolution_note?: string }) {
+    return apiRequest<{ item: SystemErrorEvent }>(`/admin/error-telemetry/${errorId}`, "PATCH", payload);
+  },
 };
+
+export interface SystemErrorEvent {
+  id: string;
+  created_at: string;
+  user_id?: string | null;
+  user_email?: string | null;
+  user_name?: string | null;
+  user_role?: string | null;
+  project_id?: string | null;
+  module: string;
+  error_category: string;
+  severity: "critical" | "high" | "medium" | "low" | string;
+  http_status?: number | null;
+  http_method?: string | null;
+  endpoint?: string | null;
+  error_code?: string | null;
+  error_message: string;
+  error_details?: Record<string, unknown>;
+  stack_excerpt?: string | null;
+  root_cause_pt: string;
+  suggested_fix_pt: string;
+  client_message_pt: string;
+  status: "open" | "resolved" | "ignored";
+  resolved_at?: string | null;
+  resolved_by?: string | null;
+  resolution_note?: string | null;
+}
+
+export interface ErrorTelemetryResponse {
+  items: SystemErrorEvent[];
+  total: number;
+  summary: {
+    open_count: number;
+    critical_high_open: number;
+    reports_open: number;
+    today_count: number;
+    open_by_module: Record<string, number>;
+  };
+}

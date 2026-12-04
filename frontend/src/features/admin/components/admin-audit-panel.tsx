@@ -14,10 +14,12 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Stethoscope,
   TrendingUp,
   Users,
   Zap,
 } from "lucide-react";
+import { AdminErrorCockpit } from "@/features/admin/components/admin-error-cockpit";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -87,6 +89,8 @@ export function AdminAuditPanel() {
   const [entityFilter, setEntityFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<AuditDateRange>("all");
   const [view, setView] = useState<ViewMode>("timeline");
+  const [auditTab, setAuditTab] = useState<"cockpit" | "activity">("cockpit");
+  const [openErrorCount, setOpenErrorCount] = useState<number>(0);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [liveMode, setLiveMode] = useState(false);
 
@@ -321,6 +325,45 @@ export function AdminAuditPanel() {
 
   return (
     <div className="space-y-5">
+      {/* Sub-abas da Auditoria: Computador de Bordo de Erros vs Trilho Global de Actividade */}
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-sm">
+        <button
+          type="button"
+          onClick={() => setAuditTab("cockpit")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition",
+            auditTab === "cockpit"
+              ? "bg-[#0B1F3A] text-white shadow-sm"
+              : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900",
+          )}
+        >
+          <Stethoscope className="h-4 w-4 text-rose-400" />
+          <span>{en ? "Error Flight Deck & Fixes" : "Computador de Bordo de Erros & Correcções"}</span>
+          {openErrorCount > 0 ? (
+            <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
+              {openErrorCount}
+            </span>
+          ) : null}
+        </button>
+        <button
+          type="button"
+          onClick={() => setAuditTab("activity")}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition",
+            auditTab === "activity"
+              ? "bg-violet-950 text-white shadow-sm"
+              : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900",
+          )}
+        >
+          <Activity className="h-4 w-4" />
+          <span>{en ? "Global Activity Trail" : "Trilho Global de Actividade"}</span>
+        </button>
+      </div>
+
+      {auditTab === "cockpit" ? (
+        <AdminErrorCockpit onSummaryChange={setOpenErrorCount} />
+      ) : (
+        <>
       {/* Hero */}
       <div className="relative overflow-hidden rounded-3xl border border-violet-200/60 bg-gradient-to-br from-violet-950 via-indigo-950 to-slate-900 px-6 py-6 text-white shadow-xl">
         <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-fuchsia-500/20 blur-3xl" />
@@ -685,6 +728,8 @@ export function AdminAuditPanel() {
           </Button>
         </div>
       ) : null}
+        </>
+      )}
     </div>
   );
 }

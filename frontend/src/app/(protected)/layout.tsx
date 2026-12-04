@@ -30,6 +30,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { FloatingProjectChat } from "@/features/collaboration/components/floating-project-chat";
 import { AccountWelcomeCelebration } from "@/features/onboarding/components/account-welcome-celebration";
 import { ProductTour } from "@/features/onboarding/components/product-tour";
+import { ClientErrorReporter } from "@/components/telemetry/client-error-reporter";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { BankPortalShell } from "@/features/financier/components/bank-portal-shell";
@@ -172,6 +173,7 @@ export default function ProtectedLayout({
 
         <main className="relative flex-1 px-3 py-3 sm:px-4 sm:py-4 lg:px-5 lg:py-5 pb-24 lg:pb-6">{children}</main>
         <AccountWelcomeCelebration />
+        <ClientErrorReporter />
         <ProductTour />
         {pathname !== "/projects" ? <FloatingProjectChat /> : null}
 
