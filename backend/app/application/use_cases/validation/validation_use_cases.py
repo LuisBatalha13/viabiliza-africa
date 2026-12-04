@@ -17,8 +17,10 @@ from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
 from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.services.validation_lab_engine import (
     build_reproducible_validation_bundle,
+    derive_section_scores,
     execute_validation_comparison,
     parse_external_results_csv,
+    resolve_tests_for_scope,
 )
 from app.infrastructure.pdf.validation_report_pdf import (
     _derive_module_scores,
@@ -39,6 +41,8 @@ def _get_authorized_run(
         raise AuthorizationError("Sem permissão para aceder a este relatório de validação.")
     if "module_scores" not in run:
         run["module_scores"] = _derive_module_scores(run)
+    if "section_scores" not in run:
+        run["section_scores"] = derive_section_scores(run["module_scores"])
     return run
 
 
@@ -118,12 +122,25 @@ class RunValidationLabUseCase:
             merged.setdefault("currency", p.currency.value)
             merged.setdefault("sector", p.sector.value)
             merged.setdefault("projection_years", max(5, min(10, int(p.project_horizon_years or 5))))
+            merged.setdefault("initial_investment", round(inv, 2))
             merged.setdefault("assets", round(inv * 1.25, 2))
             merged.setdefault("debt", round(inv * 0.35, 2))
+            if p.discount_rate:
+                merged.setdefault("discount_rate_pct", float(p.discount_rate))
             if assump:
-                rev_y1 = assump.get("year1_revenue") or assump.get("annual_revenue") or assump.get("revenue")
+                rev_y1 = assump.get("year1_revenue") or assump.get("annual_revenue") or assump.get("annual_revenue_year1") or assump.get("revenue")
                 if rev_y1 and "revenue" not in merged:
                     merged["revenue"] = rev_y1
+                for ak, tk in (
+                    ("discount_rate", "discount_rate_pct"),
+                    ("debt_ratio", "debt_ratio_pct"),
+                    ("interest_rate", "interest_rate_pct"),
+                    ("opex_annual", "opex_annual"),
+                    ("revenue_growth_rate", "revenue_growth_pct"),
+                    ("tax_rate", "tax_rate_pct"),
+                ):
+                    if assump.get(ak) is not None and tk not in merged:
+                        merged[tk] = assump[ak]
             merged.setdefault("revenue", round(inv * 0.90, 2))
             resolved_source_id = str(p.id)
 
@@ -139,7 +156,8 @@ class RunValidationLabUseCase:
 
         tests = payload.get("tests")
         if tests is not None and not isinstance(tests, list):
-            raise ValidationError("O campo 'tests' deve ser uma lista de módulos (DCF, MULTIPLES, FORECAST, IPO, ESG).")
+            raise ValidationError("O campo 'tests' deve ser uma lista de módulos.")
+        lab_scope = str(payload.get("lab_scope") or "CONSOLIDATED").strip().upper()
         ref_engine = str(payload.get("reference_engine") or "clean_room_python").strip()
 
         raw_inputs = dict(payload.get("inputs") or payload)
@@ -156,8 +174,10 @@ class RunValidationLabUseCase:
         result = execute_validation_comparison(
             merged_inputs,
             tests=tests,
+            lab_scope=lab_scope,
             reference_engine_name=ref_engine,
         )
+        resolved_tests = resolve_tests_for_scope(lab_scope, tests)
 
         saved = self._repo.save_run(
             {
@@ -165,7 +185,7 @@ class RunValidationLabUseCase:
                 "company_name": result["company_name"],
                 "source_type": source_type,
                 "source_id": resolved_source_id,
-                "model_types": tests or ["DCF", "MULTIPLES", "FORECAST", "IPO", "ESG"],
+                "model_types": resolved_tests,
                 "reference_engine": result["reference_engine"],
                 "input_snapshot": result["input_snapshot"],
                 "viabiliza_result": result["viabiliza_result"],
@@ -177,7 +197,9 @@ class RunValidationLabUseCase:
             },
             result["details"],
         )
+        saved["section_scores"] = result["section_scores"]
         saved["module_scores"] = result["module_scores"]
+        saved["lab_scope"] = result["lab_scope"]
         saved["wacc_pct"] = result["wacc_pct"]
         saved["tax_rate_pct"] = result["tax_rate_pct"]
         return saved
@@ -236,6 +258,7 @@ class ReconcileExternalValidationCsvUseCase:
             details=recomputed["details"],
         )
         out = dict(updated or run)
+        out["section_scores"] = recomputed["section_scores"]
         out["module_scores"] = recomputed["module_scores"]
         out["details"] = recomputed["details"]
         return out

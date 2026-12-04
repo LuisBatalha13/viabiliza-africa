@@ -1,14 +1,23 @@
 import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
 
 export interface ValidationModuleScore {
+  section?: "VALUATION" | "FEASIBILITY" | string;
   accuracy_pct: number;
   tolerance_pct: number;
   passed: boolean;
 }
 
+export interface ValidationSectionScore {
+  label: string;
+  accuracy_pct: number;
+  passed: boolean;
+  modules: string[];
+}
+
 export interface ValidationDetailItem {
   id?: string;
   validation_id?: string;
+  section?: "VALUATION" | "FEASIBILITY" | string;
   model_type: string;
   metric_name: string;
   viabiliza_value: number;
@@ -26,6 +35,7 @@ export interface ValidationRun {
   company_name: string;
   source_type: string;
   source_id?: string | null;
+  lab_scope?: "CONSOLIDATED" | "LAB1_VALUATION" | "LAB2_FEASIBILITY" | string;
   model_types: string[];
   reference_engine: string;
   input_snapshot: Record<string, unknown>;
@@ -38,13 +48,17 @@ export interface ValidationRun {
   validation_date?: string;
   wacc_pct?: number;
   tax_rate_pct?: number;
+  section_scores?: Record<string, ValidationSectionScore>;
   module_scores?: Record<string, ValidationModuleScore>;
   details?: ValidationDetailItem[];
 }
 
+export type LabScope = "CONSOLIDATED" | "LAB1_VALUATION" | "LAB2_FEASIBILITY";
+
 export interface RunValidationPayload {
   source_type?: "manual" | "ipo_mandate" | "project";
   source_id?: string;
+  lab_scope?: LabScope;
   tests?: string[];
   reference_engine?: string;
   company_name?: string;
@@ -55,6 +69,11 @@ export interface RunValidationPayload {
   ebitda?: number;
   assets?: number;
   debt?: number;
+  initial_investment?: number;
+  discount_rate_pct?: number;
+  debt_ratio_pct?: number;
+  interest_rate_pct?: number;
+  vc_target_irr_pct?: number;
   projection_years?: number;
   revenue_growth_pct?: number;
   ebitda_margin_pct?: number;
