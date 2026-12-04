@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownRight,
@@ -9,6 +10,7 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   Filter,
+  GraduationCap,
   RefreshCw,
   Search,
   Send,
@@ -352,6 +354,13 @@ export default function MercadosPage() {
             >
               <FileSpreadsheet className="h-3.5 w-3.5" /> {isEn ? "Import BODIVA CSV/XLSX" : "Importar Boletim BODIVA"}
             </Button>
+            <Link
+              href="/academia?chapter=cap2_capm"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-amber-300" />
+              <span>{isEn ? "CAPM Manual" : "Manual CAPM"}</span>
+            </Link>
           </div>
         </div>
 

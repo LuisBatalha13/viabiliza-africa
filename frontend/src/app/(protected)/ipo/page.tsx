@@ -10,6 +10,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  GraduationCap,
   Landmark,
   Lock,
   Plus,
@@ -515,6 +516,11 @@ export default function IpoModulePage() {
           <Button size="sm" variant="outline" loading={syncingFx} onClick={() => void handleRefreshFx()} title="Sincronizar taxas de câmbio ao vivo">
             <RefreshCw className="h-3.5 w-3.5" /> {isEn ? "Sync FX" : "Câmbio"}
           </Button>
+          <Link href="/academia?chapter=cap4_valuation_ipo">
+            <Button size="sm" variant="outline" title="Abrir capítulo de Valuation & IPO no Manual Academia">
+              <GraduationCap className="h-3.5 w-3.5 text-amber-600" /> {isEn ? "Manual" : "Manual"}
+            </Button>
+          </Link>
           {mandates.length > 0 ? (
             <select
               value={activeMandate?.id ?? ""}

@@ -23,6 +23,7 @@ from app.presentation.api.v1.import_routes import imports_bp
 from app.presentation.api.v1.ipo_routes import ipo_bp
 from app.presentation.api.v1.fx_routes import fx_bp
 from app.presentation.api.v1.market_routes import markets_bp
+from app.presentation.api.v1.academia_routes import academia_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
 
@@ -87,6 +88,7 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(ipo_bp)
     app.register_blueprint(fx_bp)
     app.register_blueprint(markets_bp)
+    app.register_blueprint(academia_bp)
 
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)

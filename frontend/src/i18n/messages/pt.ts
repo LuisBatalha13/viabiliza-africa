@@ -51,6 +51,7 @@ export const pt = {
     bankInstitutions: "Instituições financiadoras",
     imports: "Radar de importações",
     markets: "ViabilizA+ Markets",
+    academia: "Manual Academia",
     expand: "Expandir menu",
     collapse: "Recolher menu",
   },

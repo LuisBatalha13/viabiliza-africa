@@ -9,6 +9,7 @@ import {
   FileText,
   FolderKanban,
   Globe2,
+  GraduationCap,
   Landmark,
   LayoutDashboard,
   Receipt,
@@ -27,6 +28,7 @@ const LINKS = [
   { href: "/financiador/actividade", labelKey: "bankPortal.navActivity", icon: Activity },
   { href: "/financiador/relatorios", labelKey: "bankPortal.navReports", icon: Landmark },
   { href: "/mercados", labelKey: "nav.markets", icon: CandlestickChart },
+  { href: "/academia", labelKey: "nav.academia", icon: GraduationCap },
   { href: "/importacoes", labelKey: "nav.imports", icon: Globe2 },
 ] as const;
 
