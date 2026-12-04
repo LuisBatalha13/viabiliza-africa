@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.application.services import fx_service
+from app.domain.catalog.cost_products_700 import build_700_cost_products
 
 COST_CATEGORIES: tuple[dict[str, str], ...] = (
     {"code": "construction", "label_pt": "Construção & Materiais", "label_en": "Construction & Materials"},
@@ -35,23 +36,16 @@ PROVINCE_LOGISTICS_FACTORS: dict[str, dict[str, Any]] = {
 
 
 def get_seed_cost_products() -> list[dict[str, Any]]:
-    return [
-        {"product_code": "cimento_50kg", "name_pt": "Cimento Portland 42.5R (50kg)", "name_en": "Portland Cement 42.5R (50kg Bag)", "category": "construction", "unit": "Saco 50kg", "base_price_aoa": 5800.0, "specs": "Resistência estrutural obra civil industrial e comercial"},
-        {"product_code": "aco_varao_ton", "name_pt": "Ferro / Varão de Aço Construção", "name_en": "Reinforcing Steel Rebar", "category": "construction", "unit": "Tonelada", "base_price_aoa": 620000.0, "specs": "Aço nervurado A400/A500 para betão armado"},
-        {"product_code": "bloco_betao", "name_pt": "Bloco de Betão Estrutural (15cm)", "name_en": "Concrete Masonry Block (15cm)", "category": "construction", "unit": "Unidade", "base_price_aoa": 340.0, "specs": "Bloco vibro-prensado alvenaria"},
-        {"product_code": "estrutura_metalica_m2", "name_pt": "Nave Industrial / Estrutura Metálica", "name_en": "Industrial Steel Structure", "category": "construction", "unit": "m²", "base_price_aoa": 145000.0, "specs": "Cobertura isotérmica, pilares e fundações"},
-        {"product_code": "painel_solar_550w", "name_pt": "Painel Solar Monocristalino 550W", "name_en": "Monocrystalline Solar Panel 550W", "category": "energy", "unit": "Unidade", "base_price_aoa": 240000.0, "specs": "Eficiência > 21%, garantia 25 anos"},
-        {"product_code": "gerador_60kva", "name_pt": "Gerador Diesel Insonorizado 60 kVA", "name_en": "Silent Diesel Generator 60 kVA", "category": "energy", "unit": "Unidade", "base_price_aoa": 7850000.0, "specs": "Backup trifásico industrial automático (ATS)"},
-        {"product_code": "gasoleo_litro", "name_pt": "Gasóleo Industrial / Frota", "name_en": "Diesel Fuel", "category": "logistics", "unit": "Litro", "base_price_aoa": 200.0, "specs": "Referência oficial posto Angola"},
-        {"product_code": "camara_fria_mod", "name_pt": "Câmara Frigorífica Modular (40m³)", "name_en": "Modular Cold Storage Room (40m³)", "category": "equipment", "unit": "Unidade", "base_price_aoa": 8900000.0, "specs": "Painéis PIR 100mm, conservação −18°C a +4°C"},
-        {"product_code": "linha_industrial_base", "name_pt": "Linha de Transformação & Embalamento", "name_en": "Industrial Processing & Packaging Line", "category": "equipment", "unit": "Sistema", "base_price_aoa": 48000000.0, "specs": "Capacidade média PME agro-industrial"},
-        {"product_code": "tractor_4x4", "name_pt": "Tractor Agrícola 4x4 (85 HP)", "name_en": "Agricultural Tractor 4x4 (85 HP)", "category": "agriculture", "unit": "Unidade", "base_price_aoa": 22500000.0, "specs": "Tracção integral com alfaias base"},
-        {"product_code": "fertilizante_npk_50kg", "name_pt": "Fertilizante NPK 12-24-12 (50kg)", "name_en": "NPK Fertilizer (50kg Bag)", "category": "agriculture", "unit": "Saco 50kg", "base_price_aoa": 54000.0, "specs": "Adubo composto de fundo para cereais e hortícolas"},
-        {"product_code": "salario_operario_mes", "name_pt": "Salário Médio Técnico / Operário", "name_en": "Skilled Industrial Worker Monthly Wage", "category": "labor", "unit": "Mês (incl. INSS)", "base_price_aoa": 195000.0, "specs": "Salário base + encargos sociais patronais (8%)"},
-        {"product_code": "salario_engenheiro_mes", "name_pt": "Salário Médio Engenheiro / Gestor", "name_en": "Engineer / Plant Manager Monthly Wage", "category": "labor", "unit": "Mês (incl. INSS)", "base_price_aoa": 680000.0, "specs": "Quadro técnico superior industrial"},
-        {"product_code": "frete_ton_km", "name_pt": "Frete Rodoviário de Carga (Ton/Km)", "name_en": "Road Freight Logistics (Ton/Km)", "category": "logistics", "unit": "Ton·Km", "base_price_aoa": 185.0, "specs": "Transporte inter-provincial camião 25T"},
-        {"product_code": "pos_agt_terminal", "name_pt": "Terminal POS Certificado AGT + ERP", "name_en": "Fiscal Certified POS Terminal", "category": "technology", "unit": "Unidade", "base_price_aoa": 490000.0, "specs": "Inclui licença de facturação electrónica"},
-    ]
+    """Devolve o catálogo completo SSoT ACIP (700 produtos curados: 100 por setor)."""
+    return build_700_cost_products()
+
+
+_ANCHOR_CODES = frozenset({
+    "cimento_50kg", "aco_varao_ton", "bloco_betao", "estrutura_metalica_m2",
+    "painel_solar_550w", "gerador_60kva", "gasoleo_litro", "camara_fria_mod",
+    "linha_industrial_base", "tractor_4x4", "fertilizante_npk_50kg",
+    "salario_operario_mes", "salario_engenheiro_mes", "frete_ton_km", "pos_agt_terminal",
+})
 
 
 def get_seed_market_prices() -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -86,7 +80,12 @@ def get_seed_market_prices() -> tuple[list[dict[str, Any]], list[dict[str, Any]]
         base_aoa = float(prod["base_price_aoa"])
         sup_primary, sup_secondary = supplier_by_cat.get(cat, ("Fornecedor Verificado", "Grossista Regional"))
 
-        for reg_key, reg_meta in PROVINCE_LOGISTICS_FACTORS.items():
+        target_regions = (
+            PROVINCE_LOGISTICS_FACTORS.items()
+            if code in _ANCHOR_CODES
+            else [("AO:Luanda", PROVINCE_LOGISTICS_FACTORS["AO:Luanda"])]
+        )
+        for reg_key, reg_meta in target_regions:
             cc = reg_meta["country"]
             prov = reg_meta["province"]
             target_ccy = "AOA" if cc == "AO" else ("ZAR" if cc == "ZA" else ("MZN" if cc == "MZ" else ("NAD" if cc == "NA" else ("BWP" if cc == "BW" else ("ZMW" if cc == "ZM" else ("NGN" if cc == "NG" else "CVE"))))))

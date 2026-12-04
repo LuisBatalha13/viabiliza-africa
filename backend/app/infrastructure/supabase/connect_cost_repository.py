@@ -34,31 +34,59 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
 
     def __init__(self, client: Client) -> None:
         self._client = client
+        self._seeded_checked = False
+
+    def _fetch_all(self, query_builder, *, page_size: int = 1000) -> list[dict[str, Any]]:
+        """Pagina automaticamente acima do limite padrão de 1000 linhas do PostgREST."""
+        rows: list[dict[str, Any]] = []
+        offset = 0
+        for _ in range(50):
+            res = query_builder.range(offset, offset + page_size - 1).execute()
+            batch = get_rows(res)
+            if not batch:
+                break
+            rows.extend(batch)
+            if len(batch) < page_size:
+                break
+            offset += page_size
+        return rows
 
     def _ensure_seeded(self) -> None:
-        res_p = self._client.table(self.PRODUCTS_TABLE).select("id").limit(1).execute()
-        if not get_rows(res_p):
-            prods = get_seed_cost_products()
-            self._client.table(self.PRODUCTS_TABLE).upsert(prods, on_conflict="product_code").execute()
+        if self._seeded_checked:
+            return
+        prods = get_seed_cost_products()
+        res_p = self._client.table(self.PRODUCTS_TABLE).select("product_code").limit(2000).execute()
+        existing_codes = {str(r["product_code"]) for r in get_rows(res_p)}
+
+        missing_prods = [p for p in prods if p["product_code"] not in existing_codes]
+        if missing_prods:
+            for i in range(0, len(missing_prods), 200):
+                self._client.table(self.PRODUCTS_TABLE).upsert(
+                    missing_prods[i : i + 200], on_conflict="product_code"
+                ).execute()
 
         res_m = self._client.table(self.PRICES_TABLE).select("id").limit(1).execute()
-        if not get_rows(res_m):
+        if not get_rows(res_m) or missing_prods:
+            missing_set = {p["product_code"] for p in missing_prods} if get_rows(res_m) else None
             prices, history = get_seed_market_prices()
-            # Inserir em lotes limpos para evitar payloads gigantes
-            for i in range(0, len(prices), 100):
-                self._client.table(self.PRICES_TABLE).insert(prices[i : i + 100]).execute()
-            for i in range(0, len(history), 150):
+            if missing_set is not None:
+                prices = [p for p in prices if p["product_code"] in missing_set]
+                history = [h for h in history if h["product_code"] in missing_set]
+            for i in range(0, len(prices), 150):
+                self._client.table(self.PRICES_TABLE).insert(prices[i : i + 150]).execute()
+            for i in range(0, len(history), 200):
                 self._client.table(self.HISTORY_TABLE).upsert(
-                    history[i : i + 150],
+                    history[i : i + 200],
                     on_conflict="product_code,country_code,province,period_ym",
                 ).execute()
+        self._seeded_checked = True
 
     def list_products(self, *, category: str | None = None) -> list[dict[str, Any]]:
         self._ensure_seeded()
         q = self._client.table(self.PRODUCTS_TABLE).select("*").order("category").order("name_pt")
         if category and category.lower() != "all":
             q = q.eq("category", category.lower().strip())
-        rows = get_rows(q.execute())
+        rows = self._fetch_all(q)
         for r in rows:
             r["base_price_aoa"] = _f(r.get("base_price_aoa"), 0.0)
         return rows
@@ -80,7 +108,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
             q = q.eq("country_code", country_code.upper().strip())
         if product_code:
             q = q.eq("product_code", product_code.strip().lower())
-        rows = get_rows(q.execute())
+        rows = self._fetch_all(q)
 
         prov_f = (province or "").strip().lower()
         out = []

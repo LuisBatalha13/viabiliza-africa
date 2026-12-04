@@ -253,6 +253,20 @@ class ConnectAndCostDbTests(unittest.TestCase):
         mgr.revoke_key(user=self.user, key_id=created["api_key"]["id"])
         self.assertIsNone(mgr.authenticate_key(secret))
 
+    def test_catalog_has_100_items_per_sector_and_regional_fallback(self) -> None:
+        all_prods = self.repo.list_products()
+        self.assertEqual(len(all_prods), 700)
+        counts: dict[str, int] = {}
+        for p in all_prods:
+            counts[p["category"]] = counts.get(p["category"], 0) + 1
+        for cat in ("construction", "energy", "equipment", "agriculture", "labor", "logistics", "technology"):
+            self.assertEqual(counts.get(cat), 100)
+
+        uc = QueryPricesUseCase(self.repo, None)  # type: ignore[arg-type]
+        res_energy_huambo = uc.execute(country_code="AO", province="Huambo", category="energy", display_currency="AOA")
+        self.assertEqual(res_energy_huambo["categoryCounts"]["energy"], 100)
+        self.assertEqual(len(res_energy_huambo["items"]), 100)
+
 
 if __name__ == "__main__":
     unittest.main()

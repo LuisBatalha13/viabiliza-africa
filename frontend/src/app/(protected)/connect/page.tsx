@@ -82,6 +82,7 @@ export default function ConnectPage() {
   const [costProvince, setCostProvince] = useState("ALL");
   const [costCategory, setCostCategory] = useState("all");
   const [costCurrency, setCostCurrency] = useState("AOA");
+  const [costSearch, setCostSearch] = useState("");
   const [pricesData, setPricesData] = useState<PricesQueryResponse | null>(null);
   const [selectedProduct, setSelectedProduct] = useState("cimento_50kg");
   const [priceHistory, setPriceHistory] = useState<PriceHistoryResponse | null>(null);
@@ -548,11 +549,26 @@ export default function ConnectPage() {
                     onChange={(e) => setCostCategory(e.target.value)}
                     className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
                   >
-                    <option value="all">Todas</option>
+                    <option value="all">Todas ({pricesData?.products?.length ?? 700})</option>
                     {(pricesData?.categories ?? []).map((cat) => (
-                      <option key={cat.code} value={cat.code}>{cat.label_pt}</option>
+                      <option key={cat.code} value={cat.code}>
+                        {cat.label_pt}
+                        {pricesData?.categoryCounts?.[cat.code] != null
+                          ? ` (${pricesData.categoryCounts[cat.code]})`
+                          : ""}
+                      </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Pesquisar Item</label>
+                  <input
+                    type="text"
+                    value={costSearch}
+                    onChange={(e) => setCostSearch(e.target.value)}
+                    placeholder="Cimento, solar, tractor, CFO..."
+                    className="h-9 w-48 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
@@ -592,7 +608,17 @@ export default function ConnectPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {(pricesData?.items ?? []).map((it) => (
+                    {(pricesData?.items ?? [])
+                      .filter((it) => {
+                        const q = costSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          it.product.toLowerCase().includes(q) ||
+                          it.product_code.toLowerCase().includes(q) ||
+                          it.province.toLowerCase().includes(q)
+                        );
+                      })
+                      .map((it) => (
                       <tr
                         key={`${it.product_code}-${it.country}-${it.province}`}
                         onClick={() => setSelectedProduct(it.product_code)}

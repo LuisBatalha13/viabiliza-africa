@@ -25,6 +25,7 @@ export interface CostPriceSummaryItem {
 
 export interface PricesQueryResponse {
   categories: Array<{ code: string; label_pt: string; label_en: string }>;
+  categoryCounts?: Record<string, number>;
   products: CostProduct[];
   provinces: Array<{ country: string; province: string; factor: number; wage_factor: number }>;
   items: CostPriceSummaryItem[];
