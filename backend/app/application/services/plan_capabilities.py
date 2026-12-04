@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.domain.catalog.plan_feature_matrix import commercial_feature_overrides
 from app.domain.entities.admin_config import SubscriptionPlan
 
 
@@ -15,7 +16,11 @@ def _limit_label(value: int | None, *, enabled: bool = True) -> str:
 
 def build_plan_capabilities(plan: SubscriptionPlan) -> dict:
     """Capacidades efectivas do plano para API e UI."""
-    features = plan.features or {}
+    try:
+        defaults = commercial_feature_overrides(plan.code)
+    except KeyError:
+        defaults = {}
+    features = {**defaults, **(plan.features or {})}
     scraping = bool(features.get("scraping"))
     max_scraping = features.get("max_scraping_items_monthly")
     esg_advanced = bool(features.get("esg_advanced"))

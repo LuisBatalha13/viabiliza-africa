@@ -108,6 +108,19 @@ class P0P1HardeningTests(unittest.TestCase):
         self.assertTrue(biz_caps["connect_standardizer_full"])
         self.assertEqual(biz_caps["api_monthly_quota"], 5000)
 
+        # Even if DB features JSONB lacks P0.2 keys, commercial_feature_overrides fallback keeps plan capabilities accurate
+        legacy_biz = SimpleNamespace(
+            code="business",
+            name="Business",
+            max_projects=None,
+            max_users=10,
+            max_monte_carlo_iterations=25000,
+            features={},
+        )
+        legacy_caps = build_plan_capabilities(legacy_biz)  # type: ignore[arg-type]
+        self.assertEqual(legacy_caps["api_monthly_quota"], 5000)
+        self.assertEqual(legacy_caps["max_api_keys"], 5)
+
     def test_api_key_max_limit_quota_enforcement_and_rollover(self) -> None:
         fake_client = _FakeSupabaseClient()
         repo = SupabaseConnectCostRepository(fake_client)  # type: ignore[arg-type]
