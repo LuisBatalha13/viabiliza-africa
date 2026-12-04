@@ -73,6 +73,25 @@ def list_tasks(project_id: UUID):
     return jsonify(result), 200
 
 
+_PIP_EXTRA_FIELDS = (
+    "wbs_code",
+    "duration_days",
+    "optimistic_days",
+    "most_likely_days",
+    "pessimistic_days",
+    "raci_responsible",
+    "raci_accountable",
+    "raci_consulted",
+    "raci_informed",
+    "phase_gate",
+    "budget_allocation",
+)
+
+
+def _extract_pip_extras(data: dict) -> dict:
+    return {k: data[k] for k in _PIP_EXTRA_FIELDS if k in data}
+
+
 @collaboration_bp.post("/<uuid:project_id>/tasks")
 @require_auth
 def create_task(project_id: UUID):
@@ -90,6 +109,7 @@ def create_task(project_id: UUID):
         description=data.get("description"),
         assignee_id=data.get("assignee_id"),
         due_date=data.get("due_date"),
+        **_extract_pip_extras(data),
     )
     return jsonify(to_dict(result)), 201
 
@@ -166,6 +186,7 @@ def update_task(project_id: UUID, task_id: UUID):
         payload["assignee_id"] = data["assignee_id"]
     if "due_date" in data:
         payload["due_date"] = data["due_date"]
+    payload.update(_extract_pip_extras(data))
 
     result = container.update_task_use_case.execute(
         actor_id=g.current_user.id,
@@ -241,5 +262,34 @@ def send_chat_message(project_id: UUID):
         actor_id=g.current_user.id,
         project_id=project_id,
         content=data["content"],
+    )
+    return jsonify(to_dict(result)), 201
+
+
+@collaboration_bp.get("/<uuid:project_id>/pip/schedule")
+@require_auth
+def get_pip_schedule(project_id: UUID):
+    """Plano de Implementação (PIP): WBS, Matriz RACI & Caminho Crítico CPM/PERT."""
+    lang = request.args.get("lang", "pt")
+    container: Container = collaboration_bp.container  # type: ignore[attr-defined]
+    result = container.get_project_pip_schedule_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        language=lang,
+    )
+    return jsonify(to_dict(result)), 200
+
+
+@collaboration_bp.post("/<uuid:project_id>/pip/seed-wbs")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def seed_pip_wbs(project_id: UUID):
+    """Popula 8 pacotes WBS UNIDO IPPA com PERT + RACI + dependências DAG."""
+    data = request.get_json(silent=True) or {}
+    lang = str(data.get("lang") or request.args.get("lang") or "pt")
+    container: Container = collaboration_bp.container  # type: ignore[attr-defined]
+    result = container.seed_default_pip_wbs_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        language=lang,
     )
     return jsonify(to_dict(result)), 201

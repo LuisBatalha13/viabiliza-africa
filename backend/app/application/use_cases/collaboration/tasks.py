@@ -40,6 +40,7 @@ class CreateTaskUseCase:
         description: str | None = None,
         assignee_id: UUID | None = None,
         due_date: date | None = None,
+        **extra_fields,
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_collaborate(ctx.actor, ctx.project, is_shared=ctx.is_shared):
@@ -63,6 +64,7 @@ class CreateTaskUseCase:
             status=TaskStatus.TODO,
             position=position,
             created_by=actor_id,
+            **extra_fields,
         )
         return to_task_output(task)
 
@@ -170,6 +172,7 @@ class UpdateTaskUseCase:
         description: str | None = None,
         assignee_id: UUID | None = ...,
         due_date: date | None = ...,
+        **extra_fields,
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_collaborate(ctx.actor, ctx.project, is_shared=ctx.is_shared):
@@ -194,6 +197,7 @@ class UpdateTaskUseCase:
             description=description.strip() if description is not None else None,
             assignee_id=assignee_id,
             due_date=due_date,
+            **extra_fields,
         )
         return to_task_output(updated)
 

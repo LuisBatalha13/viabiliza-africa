@@ -38,6 +38,10 @@ from app.application.use_cases.collaboration.dependencies import (
     DeleteTaskDependencyUseCase,
     ListTaskDependenciesUseCase,
 )
+from app.application.use_cases.collaboration.pip_schedule import (
+    GetProjectPipScheduleUseCase,
+    SeedDefaultPipWbsUseCase,
+)
 from app.application.use_cases.collaboration.tasks import (
     CreateTaskUseCase,
     DeleteTaskUseCase,
@@ -621,6 +625,8 @@ class Container:
     list_chat_messages_use_case: ListChatMessagesUseCase
     get_kanban_integration_use_case: GetKanbanIntegrationUseCase
     sync_kanban_board_use_case: SyncKanbanBoardUseCase
+    get_project_pip_schedule_use_case: GetProjectPipScheduleUseCase
+    seed_default_pip_wbs_use_case: SeedDefaultPipWbsUseCase
 
     # Notifications & chat realtime
     list_notifications_use_case: ListNotificationsUseCase
@@ -1569,6 +1575,20 @@ def build_container(config: Config | None = None) -> Container:
         ),
         delete_task_dependency_use_case=DeleteTaskDependencyUseCase(
             context_resolver, collaboration_access_policy, task_dependency_repository
+        ),
+        get_project_pip_schedule_use_case=GetProjectPipScheduleUseCase(
+            context_resolver,
+            collaboration_access_policy,
+            kanban_task_repository,
+            task_dependency_repository,
+        ),
+        seed_default_pip_wbs_use_case=SeedDefaultPipWbsUseCase(
+            context_resolver,
+            collaboration_access_policy,
+            kanban_task_repository,
+            task_dependency_repository,
+            kanban_task_service,
+            task_dependency_validator,
         ),
         send_chat_message_use_case=SendChatMessageUseCase(
             context_resolver,

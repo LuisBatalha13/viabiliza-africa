@@ -25,6 +25,17 @@ def map_kanban_task(row: dict) -> KanbanTask:
         updated_at=_parse_dt(row["updated_at"]),
         external_id=row.get("external_id"),
         provider=row.get("provider", "local"),
+        wbs_code=row.get("wbs_code"),
+        duration_days=float(row.get("duration_days") if row.get("duration_days") is not None else 14.0),
+        optimistic_days=float(row["optimistic_days"]) if row.get("optimistic_days") is not None else None,
+        most_likely_days=float(row["most_likely_days"]) if row.get("most_likely_days") is not None else None,
+        pessimistic_days=float(row["pessimistic_days"]) if row.get("pessimistic_days") is not None else None,
+        raci_responsible=row.get("raci_responsible"),
+        raci_accountable=row.get("raci_accountable"),
+        raci_consulted=row.get("raci_consulted"),
+        raci_informed=row.get("raci_informed"),
+        phase_gate=row.get("phase_gate") or "execution",
+        budget_allocation=float(row.get("budget_allocation") if row.get("budget_allocation") is not None else 0.0),
     )
 
 

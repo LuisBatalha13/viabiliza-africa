@@ -75,6 +75,7 @@ class KanbanTaskService:
         status: TaskStatus,
         position: int,
         created_by: UUID,
+        **extra_fields,
     ) -> KanbanTask:
         external_id = None
         provider = KanbanProvider.LOCAL.value
@@ -104,6 +105,7 @@ class KanbanTaskService:
             created_by=created_by,
             external_id=external_id,
             provider=provider,
+            **extra_fields,
         )
 
     def update(
@@ -117,6 +119,7 @@ class KanbanTaskService:
         due_date: date | None = ...,
         status: TaskStatus | None = None,
         position: int | None = None,
+        **extra_fields,
     ) -> KanbanTask:
         if (
             task.external_id
@@ -144,6 +147,7 @@ class KanbanTaskService:
             due_date=due_date,
             status=status,
             position=position,
+            **extra_fields,
         )
 
     def delete(self, project: Project, task: KanbanTask) -> None:

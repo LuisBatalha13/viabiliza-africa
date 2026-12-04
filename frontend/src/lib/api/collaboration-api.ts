@@ -26,7 +26,23 @@ export const collaborationApi = {
   updateTask(
     projectId: string,
     taskId: string,
-    payload: Partial<{ title: string; description: string; assignee_id: string | null; due_date: string }>,
+    payload: Partial<{
+      title: string;
+      description: string;
+      assignee_id: string | null;
+      due_date: string;
+      wbs_code: string | null;
+      duration_days: number;
+      optimistic_days: number | null;
+      most_likely_days: number | null;
+      pessimistic_days: number | null;
+      raci_responsible: string | null;
+      raci_accountable: string | null;
+      raci_consulted: string | null;
+      raci_informed: string | null;
+      phase_gate: string;
+      budget_allocation: number;
+    }>,
   ) {
     return apiRequest<Task>(`/projects/${projectId}/tasks/${taskId}`, "PATCH", payload);
   },
@@ -75,6 +91,21 @@ export const collaborationApi = {
       `/projects/${projectId}/chat/messages`,
       "POST",
       { content },
+    );
+  },
+
+  getPipSchedule(projectId: string, lang = "pt") {
+    return apiRequest<import("@/lib/types/collaboration").PipScheduleResponse>(
+      `/projects/${projectId}/pip/schedule?lang=${encodeURIComponent(lang)}`,
+      "GET",
+    );
+  },
+
+  seedDefaultPipWbs(projectId: string, lang = "pt") {
+    return apiRequest<import("@/lib/types/collaboration").PipScheduleResponse>(
+      `/projects/${projectId}/pip/seed-wbs`,
+      "POST",
+      { lang },
     );
   },
 };

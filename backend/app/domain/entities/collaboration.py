@@ -20,6 +20,17 @@ class KanbanTask:
     updated_at: datetime
     external_id: str | None = None
     provider: str = "local"
+    wbs_code: str | None = None
+    duration_days: float = 14.0
+    optimistic_days: float | None = None
+    most_likely_days: float | None = None
+    pessimistic_days: float | None = None
+    raci_responsible: str | None = None
+    raci_accountable: str | None = None
+    raci_consulted: str | None = None
+    raci_informed: str | None = None
+    phase_gate: str = "execution"
+    budget_allocation: float = 0.0
 
 
 @dataclass

@@ -77,6 +77,17 @@ class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
         created_by: UUID,
         external_id: str | None = None,
         provider: str = "local",
+        wbs_code: str | None = None,
+        duration_days: float = 14.0,
+        optimistic_days: float | None = None,
+        most_likely_days: float | None = None,
+        pessimistic_days: float | None = None,
+        raci_responsible: str | None = None,
+        raci_accountable: str | None = None,
+        raci_consulted: str | None = None,
+        raci_informed: str | None = None,
+        phase_gate: str = "execution",
+        budget_allocation: float = 0.0,
     ) -> KanbanTask:
         payload = {
             "project_id": str(project_id),
@@ -89,6 +100,17 @@ class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
             "created_by": str(created_by),
             "external_id": external_id,
             "provider": provider,
+            "wbs_code": wbs_code,
+            "duration_days": float(duration_days or 14.0),
+            "optimistic_days": float(optimistic_days) if optimistic_days is not None else None,
+            "most_likely_days": float(most_likely_days) if most_likely_days is not None else None,
+            "pessimistic_days": float(pessimistic_days) if pessimistic_days is not None else None,
+            "raci_responsible": raci_responsible,
+            "raci_accountable": raci_accountable,
+            "raci_consulted": raci_consulted,
+            "raci_informed": raci_informed,
+            "phase_gate": phase_gate or "execution",
+            "budget_allocation": float(budget_allocation or 0.0),
         }
         response = self._client.table(self.TABLE).insert(payload).execute()
         row = get_single_row(response)
@@ -106,6 +128,17 @@ class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
         position: int | None = None,
         external_id: str | None = None,
         provider: str | None = None,
+        wbs_code: str | None = None,
+        duration_days: float | None = None,
+        optimistic_days: float | None = None,
+        most_likely_days: float | None = None,
+        pessimistic_days: float | None = None,
+        raci_responsible: str | None = None,
+        raci_accountable: str | None = None,
+        raci_consulted: str | None = None,
+        raci_informed: str | None = None,
+        phase_gate: str | None = None,
+        budget_allocation: float | None = None,
     ) -> KanbanTask:
         payload: dict = {}
         if title is not None:
@@ -124,6 +157,28 @@ class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
             payload["external_id"] = external_id
         if provider is not None:
             payload["provider"] = provider
+        if wbs_code is not None:
+            payload["wbs_code"] = wbs_code
+        if duration_days is not None:
+            payload["duration_days"] = float(duration_days)
+        if optimistic_days is not None:
+            payload["optimistic_days"] = float(optimistic_days)
+        if most_likely_days is not None:
+            payload["most_likely_days"] = float(most_likely_days)
+        if pessimistic_days is not None:
+            payload["pessimistic_days"] = float(pessimistic_days)
+        if raci_responsible is not None:
+            payload["raci_responsible"] = raci_responsible
+        if raci_accountable is not None:
+            payload["raci_accountable"] = raci_accountable
+        if raci_consulted is not None:
+            payload["raci_consulted"] = raci_consulted
+        if raci_informed is not None:
+            payload["raci_informed"] = raci_informed
+        if phase_gate is not None:
+            payload["phase_gate"] = phase_gate
+        if budget_allocation is not None:
+            payload["budget_allocation"] = float(budget_allocation)
 
         if not payload:
             task = self.find_by_id(task_id)

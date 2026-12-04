@@ -22,6 +22,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
 import { BulkShareModal } from "@/features/projects/components/bulk-share-modal";
+import { PipWbsCpmPanel } from "@/features/projects/components/pip-wbs-cpm-panel";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
 import { ApiError } from "@/lib/api/http-client";
 import { collaborationApi } from "@/lib/api/collaboration-api";
@@ -58,6 +59,7 @@ export function CollaborationTab({ project }: { project: Project }) {
   const [bulkShareModal, setBulkShareModal] = useState(false);
   const [predId, setPredId] = useState("");
   const [succId, setSuccId] = useState("");
+  const [pipRefresh, setPipRefresh] = useState(0);
   const lastMsgId = useRef<string | null>(null);
   const messagesRef = useRef<HTMLDivElement | null>(null);
 
@@ -90,6 +92,7 @@ export function CollaborationTab({ project }: { project: Project }) {
       setMessages(chatRes.items);
       setDependencies(depRes.items ?? []);
       setMembers(sharesRes.items ?? []);
+      setPipRefresh((n) => n + 1);
       if (chatRes.items[0]) lastMsgId.current = chatRes.items[chatRes.items.length - 1]?.id ?? null;
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t("collaboration.loadError"));
@@ -385,6 +388,12 @@ export function CollaborationTab({ project }: { project: Project }) {
           </div>
         </Card>
       </div>
+
+      <PipWbsCpmPanel
+        project={project}
+        refreshTrigger={pipRefresh}
+        onSeeded={load}
+      />
 
       <Modal
         open={depModal}

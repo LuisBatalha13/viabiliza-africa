@@ -18,6 +18,17 @@ def to_task_output(task: KanbanTask) -> dict:
         "updated_at": task.updated_at.isoformat(),
         "external_id": task.external_id,
         "provider": task.provider,
+        "wbs_code": task.wbs_code,
+        "duration_days": task.duration_days,
+        "optimistic_days": task.optimistic_days,
+        "most_likely_days": task.most_likely_days,
+        "pessimistic_days": task.pessimistic_days,
+        "raci_responsible": task.raci_responsible,
+        "raci_accountable": task.raci_accountable,
+        "raci_consulted": task.raci_consulted,
+        "raci_informed": task.raci_informed,
+        "phase_gate": task.phase_gate,
+        "budget_allocation": task.budget_allocation,
     }
 
 

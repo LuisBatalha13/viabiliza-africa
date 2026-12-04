@@ -6,6 +6,11 @@ import unittest
 from decimal import Decimal
 from types import SimpleNamespace
 
+from app.domain.catalog.pip_cpm_engine import (
+    build_default_pip_wbs_template,
+    compute_pert_metrics,
+    compute_pip_cpm_schedule,
+)
 from app.domain.catalog.vim_methodology import (
     build_opportunity_profile,
     classify_viri_score,
@@ -17,6 +22,7 @@ from app.domain.enums.vim_enums import ProjectMode, StudyTier, VIMStage
 from app.domain.value_objects.financial_assumptions import FinancialAssumptions
 from app.infrastructure.financial.viability_calculator import ViabilityCalculator
 from app.presentation.schemas.analysis_schemas import FinancialAssumptionsSchema
+from app.presentation.schemas.collaboration_schemas import CreateTaskSchema
 from app.presentation.schemas.project_schemas import CreateProjectSchema, UpdateProjectSchema
 
 
@@ -260,6 +266,60 @@ class TestVimMethodology(unittest.TestCase):
             }
         )
         self.assertEqual(parsed["project_mode"], "expansion_modernization")
+
+    def test_pip_cpm_pert_wbs_and_raci_schedule(self) -> None:
+        te, sigma, _, is_pert = compute_pert_metrics(
+            optimistic_days=10.0,
+            most_likely_days=16.0,
+            pessimistic_days=28.0,
+        )
+        self.assertTrue(is_pert)
+        self.assertEqual(te, 17.0)
+        self.assertEqual(sigma, 3.0)
+
+        packages, edges = build_default_pip_wbs_template(total_investment=10_000_000.0)
+        self.assertEqual(len(packages), 8)
+        tasks = [
+            SimpleNamespace(
+                id=f"00000000-0000-0000-0000-00000000000{i}",
+                status="todo",
+                **pkg,
+            )
+            for i, pkg in enumerate(packages, start=1)
+        ]
+        deps = [
+            SimpleNamespace(
+                predecessor_task_id=tasks[u].id,
+                successor_task_id=tasks[v].id,
+            )
+            for u, v in edges
+        ]
+        sched = compute_pip_cpm_schedule(tasks, deps)
+        self.assertEqual(sched["total_tasks"], 8)
+        self.assertEqual(sched["pip_maturity"], "detailed_pip")
+        self.assertGreater(sched["project_duration_days"], 180.0)
+        self.assertGreaterEqual(sched["peak_parallel_tasks"], 2)
+        self.assertEqual(len(sched["raci_matrix"]), 8)
+
+        # Tarefa 3.1 (Formação, ~30.8d) em paralelo com 2.4+... deve ter folga positiva
+        task_31 = next(item for item in sched["items"] if item["wbs_code"] == "3.1")
+        self.assertFalse(task_31["is_critical"])
+        self.assertGreater(task_31["slack_days"], 0.0)
+
+        # Schema aceita campos PIP/WBS/RACI
+        validated_task = CreateTaskSchema().load(
+            {
+                "title": "Montagem Subestação",
+                "wbs_code": "2.5",
+                "optimistic_days": 12,
+                "most_likely_days": 18,
+                "pessimistic_days": 30,
+                "raci_responsible": "Eng. Energia",
+                "phase_gate": "execution",
+                "budget_allocation": 250000,
+            }
+        )
+        self.assertEqual(validated_task["wbs_code"], "2.5")
 
 
 if __name__ == "__main__":
