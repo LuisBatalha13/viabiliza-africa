@@ -129,3 +129,141 @@ export interface SectorBenchmarksResponse {
   angola_otme_usd_5y_pct: number;
   top_movers: MarketCompany[];
 }
+
+export interface AeoPolicyScores {
+  overall_aeo_index: number;
+  risk_band_pt: string;
+  macroeconomic_risk_score: number;
+  fiscal_sustainability_index: number;
+  monetary_stability_score: number;
+  debt_risk_index: number;
+  investment_attractiveness_score: number;
+  sector_opportunity_index: number;
+  national_competitiveness_index: number;
+  trade_performance_index: number;
+  national_esg_index: number;
+}
+
+export interface AeoScenarioItem {
+  label_pt: string;
+  label_en: string;
+  gdp_growth_pct: number;
+  inflation_pct: number;
+  policy_rate_pct: number;
+  public_debt_gdp_pct: number;
+  fiscal_balance_gdp_pct: number;
+  fx_pressure: string;
+}
+
+export interface AeoReformItem {
+  rank: number;
+  title_pt: string;
+  gdp_impact_pp: number;
+  fiscal_cost: string;
+  horizon: string;
+  priority_score: number;
+}
+
+export interface AeoCountryProfile {
+  country_code: string;
+  iso3_code: string;
+  country_name_pt: string;
+  country_name_en: string;
+  region_group: string;
+  currency: string;
+  central_bank: string;
+  gdp_usd_billions: number;
+  gdp_growth_pct: number;
+  inflation_pct: number;
+  policy_rate_pct: number;
+  fiscal_balance_gdp_pct: number;
+  tax_revenue_gdp_pct: number;
+  public_debt_gdp_pct: number;
+  external_debt_gdp_pct: number;
+  reserves_months_imports: number;
+  fdi_gdp_pct: number;
+  exports_gdp_pct: number;
+  imports_gdp_pct: number;
+  electricity_access_pct: number;
+  internet_users_pct: number;
+  vat_rate_pct: number;
+  cit_rate_pct: number;
+  country_risk_premium_pct: number;
+  esg_score: number;
+  governance_score: number;
+  policy_scores: AeoPolicyScores;
+  scenarios: Record<"base" | "optimistic" | "pessimistic", AeoScenarioItem>;
+  top_reforms: AeoReformItem[];
+  source_provider: string;
+  last_synced_at?: string;
+}
+
+export interface AeoRegulatoryAlert {
+  id?: string;
+  country_code: string;
+  category: string;
+  impact_level: "high" | "medium" | "low";
+  title_pt: string;
+  title_en: string;
+  summary_pt: string;
+  summary_en: string;
+  source_name: string;
+  source_url?: string | null;
+  published_date: string;
+}
+
+export interface AeoOverviewResponse {
+  summary: {
+    countries_covered: number;
+    combined_gdp_usd_billions: number;
+    regional_avg_aeo_index: number;
+    active_alerts_count: number;
+  };
+  countries: AeoCountryProfile[];
+  selected_country: AeoCountryProfile | null;
+  sector_opportunities: Array<{
+    sector: string;
+    tags: string[];
+    niches: string[];
+    note: string;
+    opportunity_score: number;
+  }>;
+  regulatory_alerts: AeoRegulatoryAlert[];
+  selected_country_alerts: AeoRegulatoryAlert[];
+}
+
+export interface AeoPolicySimulationResponse {
+  country_code: string;
+  country_name_pt: string;
+  inputs: {
+    base_vat_rate_pct: number;
+    simulated_vat_rate_pct: number;
+    base_cit_rate_pct: number;
+    simulated_cit_rate_pct: number;
+    policy_rate_delta_bps: number;
+    fx_depreciation_pct: number;
+    import_tariff_delta_pct: number;
+  };
+  impacts: {
+    gdp_growth_before_pct: number;
+    gdp_growth_after_pct: number;
+    gdp_delta_pp: number;
+    gdp_usd_delta_billions: number;
+    tax_revenue_change_pct: number;
+    tax_revenue_gdp_delta_pp: number;
+    fiscal_balance_after_gdp_pct: number;
+    household_consumption_delta_pct: number;
+    inflation_before_pct: number;
+    inflation_after_pct: number;
+    inflation_delta_pp: number;
+    policy_rate_after_pct: number;
+  };
+  methodology: {
+    model_name: string;
+    open_fiscal_multiplier: number;
+    marginal_propensity_to_consume: number;
+    import_leakage_share: number;
+    vat_formalization_offset: number;
+    equation_summary: string;
+  };
+}

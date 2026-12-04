@@ -1,0 +1,652 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  BarChart3,
+  Download,
+  GraduationCap,
+  Plus,
+  RefreshCw,
+  Send,
+  Sliders,
+} from "lucide-react";
+import Link from "next/link";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardHeader } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
+import { PageLoader } from "@/components/ui/spinner";
+import { useI18n } from "@/components/providers/locale-provider";
+import { ApiError } from "@/lib/api/http-client";
+import { ipoApi } from "@/lib/api/ipo-api";
+import { marketsApi } from "@/lib/api/markets-api";
+import type { IpoMandate } from "@/lib/types/ipo";
+import type {
+  AeoOverviewResponse,
+  AeoPolicySimulationResponse,
+} from "@/lib/types/markets";
+
+type AeoSubTab = "indices" | "simulator" | "alerts";
+
+function scoreColor(val: number): string {
+  if (val >= 70) return "bg-emerald-600";
+  if (val >= 55) return "bg-[#0B2265]";
+  if (val >= 42) return "bg-amber-500";
+  return "bg-rose-600";
+}
+
+export function AeoObservatoryPanel() {
+  const { locale } = useI18n();
+  const isEn = locale === "en";
+
+  const [countryCode, setCountryCode] = useState("AO");
+  const [subTab, setSubTab] = useState<AeoSubTab>("indices");
+  const [data, setData] = useState<AeoOverviewResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncingWb, setSyncingWb] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  // Simulator inputs
+  const [vatRate, setVatRate] = useState("10");
+  const [citRate, setCitRate] = useState("25");
+  const [rateDeltaBps, setRateDeltaBps] = useState("-100");
+  const [fxShockPct, setFxShockPct] = useState("0");
+  const [tariffDeltaPct, setTariffDeltaPct] = useState("0");
+  const [simResult, setSimResult] = useState<AeoPolicySimulationResponse | null>(null);
+  const [simulating, setSimulating] = useState(false);
+
+  // Apply to IPO
+  const [showIpoModal, setShowIpoModal] = useState(false);
+  const [mandates, setMandates] = useState<IpoMandate[]>([]);
+  const [targetMandateId, setTargetMandateId] = useState("");
+  const [applyingIpo, setApplyingIpo] = useState(false);
+
+  // Publish Alert
+  const [showAlertModal, setShowAlertModal] = useState(false);
+  const [alertTitle, setAlertTitle] = useState("");
+  const [alertSummary, setAlertSummary] = useState("");
+  const [alertSource, setAlertSource] = useState("BNA / Ministério das Finanças");
+  const [alertCategory, setAlertCategory] = useState("fiscal_monetary");
+  const [savingAlert, setSavingAlert] = useState(false);
+
+  const loadAeo = useCallback(async (cc: string) => {
+    setLoading(true);
+    try {
+      const res = await marketsApi.getAeoOverview(cc);
+      setData(res);
+      if (res.selected_country) {
+        setVatRate(String(Math.max(5, Number(res.selected_country.vat_rate_pct) - 4)));
+        setCitRate(String(res.selected_country.cit_rate_pct));
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar Observatório AEO");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAeo(countryCode);
+  }, [countryCode, loadAeo]);
+
+  async function handleSyncWorldBank() {
+    setSyncingWb(true);
+    try {
+      const res = await marketsApi.syncAeoWorldBank();
+      toast.success(res.message);
+      await loadAeo(countryCode);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao sincronizar World Bank Open Data");
+    } finally {
+      setSyncingWb(false);
+    }
+  }
+
+  async function handleSimulate() {
+    setSimulating(true);
+    try {
+      const res = await marketsApi.simulateAeoPolicy({
+        country_code: countryCode,
+        new_vat_rate_pct: parseFloat(vatRate) || 0,
+        new_cit_rate_pct: parseFloat(citRate) || 0,
+        policy_rate_delta_bps: parseFloat(rateDeltaBps) || 0,
+        fx_depreciation_pct: parseFloat(fxShockPct) || 0,
+        import_tariff_delta_pct: parseFloat(tariffDeltaPct) || 0,
+      });
+      setSimResult(res);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro na simulação macro-fiscal");
+    } finally {
+      setSimulating(false);
+    }
+  }
+
+  async function handleDownloadOutlook() {
+    setDownloadingPdf(true);
+    try {
+      const { blob, filename } = await marketsApi.downloadAeoOutlookPdf(countryCode, isEn ? "en" : "pt");
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`Relatório ${filename} transferido`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar Outlook PDF");
+    } finally {
+      setDownloadingPdf(false);
+    }
+  }
+
+  async function openApplyMacroModal() {
+    try {
+      const res = await ipoApi.listMandates();
+      if (!res.has_access || !res.items.length) {
+        toast.info(
+          res.has_access
+            ? "Crie primeiro um mandato em /ipo para injectar estes parâmetros macro."
+            : "A injecção automática em mandatos requer o módulo IPO Advisory / Enterprise.",
+        );
+        return;
+      }
+      setMandates(res.items);
+      setTargetMandateId(res.items[0].id);
+      setShowIpoModal(true);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao listar mandatos IPO");
+    }
+  }
+
+  async function handleApplyMacro() {
+    if (!targetMandateId) return;
+    setApplyingIpo(true);
+    try {
+      const res = await marketsApi.applyAeoMacroToIpo(targetMandateId, countryCode);
+      toast.success(
+        `CRP (${res.applied_crp_pct}%), Inflação (${res.applied_inflation_pct}%) e PIB (${res.applied_gdp_growth_pct}%) aplicados a ${res.mandate.company_name}`,
+      );
+      setShowIpoModal(false);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao aplicar macro ao /ipo");
+    } finally {
+      setApplyingIpo(false);
+    }
+  }
+
+  async function handlePublishAlert() {
+    if (!alertTitle.trim() || !alertSummary.trim()) return;
+    setSavingAlert(true);
+    try {
+      await marketsApi.createAeoAlert({
+        country_code: countryCode,
+        category: alertCategory,
+        impact_level: "high",
+        title_pt: alertTitle.trim(),
+        summary_pt: alertSummary.trim(),
+        source_name: alertSource.trim() || "Regulador Nacional",
+      });
+      toast.success("Alerta regulatório publicado no Observatório AEO");
+      setShowAlertModal(false);
+      setAlertTitle("");
+      setAlertSummary("");
+      await loadAeo(countryCode);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao publicar alerta");
+    } finally {
+      setSavingAlert(false);
+    }
+  }
+
+  if (loading && !data) return <PageLoader layout="section" />;
+  const sel = data?.selected_country;
+  const ps = sel?.policy_scores;
+
+  const tenModules = ps
+    ? [
+        { code: "01", name: "Macroeconomic Intelligence", index: "Macroeconomic Risk Score", val: ps.macroeconomic_risk_score },
+        { code: "02", name: "Fiscal Intelligence", index: "Fiscal Sustainability Index", val: ps.fiscal_sustainability_index },
+        { code: "03", name: "Monetary Intelligence", index: "Monetary Stability Score", val: ps.monetary_stability_score },
+        { code: "04", name: "Debt Intelligence", index: "Debt Risk Index", val: ps.debt_risk_index },
+        { code: "05", name: "Investment Intelligence", index: "Investment Attractiveness Score", val: ps.investment_attractiveness_score },
+        { code: "06", name: "Sector Intelligence", index: "Sector Opportunity Index", val: ps.sector_opportunity_index },
+        { code: "07", name: "Competitiveness Intelligence", index: "National Competitiveness Index", val: ps.national_competitiveness_index },
+        { code: "08", name: "Trade Intelligence", index: "Trade Performance Index", val: ps.trade_performance_index },
+        { code: "09", name: "ESG Intelligence", index: "National ESG Index", val: ps.national_esg_index },
+      ]
+    : [];
+
+  return (
+    <div className="space-y-4">
+      {/* Control Bar AEO */}
+      <Card variant="panel" className="border-[#0B2265]/20 bg-slate-50/70 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                Africa Economic Observatory · {data?.summary.countries_covered ?? 22} Economias
+              </p>
+              <h2 className="text-base font-bold text-[#0B2265]">
+                {sel ? `${sel.country_name_pt} (${sel.country_code}) · ${sel.central_bank}` : "Observatório África"}
+              </h2>
+            </div>
+
+            <select
+              value={countryCode}
+              onChange={(e) => {
+                setCountryCode(e.target.value);
+                setSimResult(null);
+              }}
+              className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-900"
+            >
+              {(data?.countries ?? []).map((c) => (
+                <option key={c.country_code} value={c.country_code}>
+                  {c.country_name_pt} ({c.country_code}) — {c.region_group}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" loading={syncingWb} onClick={() => void handleSyncWorldBank()}>
+              <RefreshCw className="h-3.5 w-3.5" /> Sync World Bank API
+            </Button>
+            <Button size="sm" variant="outline" loading={downloadingPdf} onClick={() => void handleDownloadOutlook()}>
+              <Download className="h-3.5 w-3.5" /> {isEn ? "Country Outlook (PDF)" : "Relatório Outlook (PDF)"}
+            </Button>
+            <Button
+              size="sm"
+              className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300"
+              onClick={() => void openApplyMacroModal()}
+            >
+              <Send className="h-3.5 w-3.5" /> Alimentar CRP/Macro no /ipo
+            </Button>
+          </div>
+        </div>
+
+        {/* Sub-tabs */}
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
+          {(
+            [
+              ["indices", "Observatório & Policy Intelligence (10 Índices)"],
+              ["simulator", "Policy Simulator & Top 10 Reformas"],
+              ["alerts", `Regulatory Intelligence (${data?.regulatory_alerts.length ?? 0} Alertas)`],
+            ] as const
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setSubTab(k)}
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
+                subTab === k ? "bg-[#0B2265] text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      {/* SUBTAB 1: 10 POLICY INTELLIGENCE INDICES & SCENARIOS */}
+      {subTab === "indices" && sel && ps ? (
+        <div className="space-y-4">
+          {/* Macro Header Cards */}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+            <div className="rounded-xl border border-[#0B2265]/30 bg-[#0B2265] p-3.5 text-white">
+              <p className="text-[10px] font-semibold uppercase text-amber-300">Índice Composto AEO</p>
+              <p className="mt-1 text-2xl font-bold tabular-nums">{ps.overall_aeo_index} / 100</p>
+              <p className="text-[10px] text-slate-200">{ps.risk_band_pt}</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">PIB & Crescimento</p>
+              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
+                USD {sel.gdp_usd_billions.toFixed(1)}B
+              </p>
+              <p className="text-[11px] font-semibold text-emerald-700">+{sel.gdp_growth_pct.toFixed(2)}% anual</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">Inflação & Taxa BC</p>
+              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.inflation_pct.toFixed(1)}%</p>
+              <p className="text-[11px] text-slate-600">Taxa Directora: {sel.policy_rate_pct.toFixed(2)}%</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">Dívida Pública & Défice</p>
+              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.public_debt_gdp_pct.toFixed(1)}% PIB</p>
+              <p className="text-[11px] text-slate-600">Saldo Fiscal: {sel.fiscal_balance_gdp_pct.toFixed(1)}% PIB</p>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+              <p className="text-[10px] font-semibold uppercase text-slate-500">Reservas & IDE</p>
+              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.reserves_months_imports.toFixed(1)} meses</p>
+              <p className="text-[11px] text-slate-600">IDE: {sel.fdi_gdp_pct.toFixed(2)}% PIB</p>
+            </div>
+            <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-3.5">
+              <p className="text-[10px] font-semibold uppercase text-amber-900">Risco País (CAPM CRP)</p>
+              <p className="mt-1 text-lg font-bold text-amber-950 tabular-nums">{sel.country_risk_premium_pct.toFixed(2)}%</p>
+              <p className="text-[11px] text-amber-800">IVA {sel.vat_rate_pct}% · IRC {sel.cit_rate_pct}%</p>
+            </div>
+          </div>
+
+          {/* 10 Policy Intelligence Scorecards */}
+          <Card variant="panel">
+            <CardHeader
+              eyebrow="Policy Intelligence Engine — 10 Módulos"
+              title={`Matriz de Risco & Inteligência Económica: ${sel.country_name_pt}`}
+              description={`Fonte: ${sel.source_provider}`}
+            />
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              {tenModules.map((m) => (
+                <div key={m.code} className="rounded-xl border border-slate-200 bg-white p-3">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-500">
+                    <span>Mód. {m.code}</span>
+                    <span className="text-[#0B2265]">{m.val}/100</span>
+                  </div>
+                  <p className="mt-1 text-xs font-bold text-slate-900">{m.index}</p>
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className={`h-full rounded-full ${scoreColor(m.val)}`} style={{ width: `${m.val}%` }} />
+                  </div>
+                  <p className="mt-1 text-[10px] text-slate-500">{m.name}</p>
+                </div>
+              ))}
+              <div className="rounded-xl border border-amber-300 bg-amber-50/40 p-3">
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase text-amber-900">
+                  <span>Mód. 10</span>
+                  <span>{data?.selected_country_alerts.length ?? 0} Alertas</span>
+                </div>
+                <p className="mt-1 text-xs font-bold text-amber-950">Regulatory Intelligence</p>
+                <button
+                  type="button"
+                  onClick={() => setSubTab("alerts")}
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B2265] underline"
+                >
+                  Ver leis & avisos activos →
+                </button>
+              </div>
+            </div>
+          </Card>
+
+          {/* Scenarios + Sector Opportunity */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card variant="panel" className="lg:col-span-7">
+              <CardHeader
+                title="Economic Scenario Engine (Base · Optimista · Pessimista)"
+                description="Projeções macroeconómicas para calibração de estudos de viabilidade, banca e IPO"
+              />
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                      <th className="p-2 text-left">Cenário</th>
+                      <th className="p-2 text-right">PIB %</th>
+                      <th className="p-2 text-right">Inflação</th>
+                      <th className="p-2 text-right">Taxa BC</th>
+                      <th className="p-2 text-right">Dívida/PIB</th>
+                      <th className="p-2 text-left">Pressão Cambial</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(["base", "optimistic", "pessimistic"] as const).map((k) => {
+                      const row = sel.scenarios?.[k];
+                      if (!row) return null;
+                      return (
+                        <tr key={k} className="border-b border-slate-100">
+                          <td className="p-2 font-semibold text-[#0B2265]">{isEn ? row.label_en : row.label_pt}</td>
+                          <td className="p-2 text-right font-bold tabular-nums">{row.gdp_growth_pct.toFixed(2)}%</td>
+                          <td className="p-2 text-right tabular-nums">{row.inflation_pct.toFixed(2)}%</td>
+                          <td className="p-2 text-right tabular-nums">{row.policy_rate_pct.toFixed(2)}%</td>
+                          <td className="p-2 text-right tabular-nums">{row.public_debt_gdp_pct.toFixed(1)}%</td>
+                          <td className="p-2 text-slate-600">{row.fx_pressure}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+
+            <Card variant="panel" className="lg:col-span-5">
+              <CardHeader
+                title="Sector Opportunity Index"
+                description="Nichos prioritários & incentivos governamentais (SADC / AIPEX)"
+              />
+              <div className="space-y-2 text-xs">
+                {(data?.sector_opportunities ?? []).slice(0, 5).map((so) => (
+                  <div key={so.sector} className="rounded-lg border border-slate-200 p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold uppercase text-[#0B2265]">{so.sector}</span>
+                      <Badge variant="success">Score {so.opportunity_score}</Badge>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-600">{so.note}</p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
+      {/* SUBTAB 2: POLICY SIMULATOR & TOP 10 REFORMS */}
+      {subTab === "simulator" && sel ? (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card variant="panel" className="lg:col-span-5">
+              <CardHeader
+                eyebrow="Policy Simulator (Elasticidades Auditáveis)"
+                title={`Simulador de Choques Económicos: ${sel.country_name_pt}`}
+                description="Teste políticas fiscais, monetárias e cambiais (ex.: cortar IVA de 14% para 10%)."
+              />
+              <div className="space-y-3 text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <Input label={`IVA Simulado (%) [Actual: ${sel.vat_rate_pct}%]`} type="number" step="0.5" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />
+                  <Input label={`IRC Empresas (%) [Actual: ${sel.cit_rate_pct}%]`} type="number" step="0.5" value={citRate} onChange={(e) => setCitRate(e.target.value)} />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <Input label="Choque Taxa BC (bps)" type="number" step="25" value={rateDeltaBps} onChange={(e) => setRateDeltaBps(e.target.value)} />
+                  <Input label="Choque Câmbio (%)" type="number" step="1" value={fxShockPct} onChange={(e) => setFxShockPct(e.target.value)} />
+                  <Input label="Tarifa Aduan. (pp)" type="number" step="1" value={tariffDeltaPct} onChange={(e) => setTariffDeltaPct(e.target.value)} />
+                </div>
+                <div className="flex items-center justify-between pt-1">
+                  <Link href="/academia?chapter=cap5_development_esg" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B2265] underline">
+                    <GraduationCap className="h-3.5 w-3.5 text-amber-600" /> Metodologia no Manual Academia
+                  </Link>
+                  <Button size="sm" loading={simulating} onClick={() => void handleSimulate()}>
+                    <Sliders className="h-3.5 w-3.5" /> Simular Política
+                  </Button>
+                </div>
+              </div>
+            </Card>
+
+            <Card variant="panel" className="lg:col-span-7">
+              <CardHeader
+                title="Impacto Estimado no PIB, Arrecadação, Consumo & Inflação"
+                description={simResult ? simResult.methodology.model_name : "Clique em 'Simular Política' para calcular os impactos"}
+              />
+              {!simResult ? (
+                <div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
+                  <BarChart3 className="mb-2 h-8 w-8 text-[#0B2265]/40" />
+                  Defina os parâmetros ao lado e clique em <strong>Simular Política</strong>.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <p className="text-slate-500">Crescimento PIB</p>
+                      <p className="mt-0.5 text-base font-bold text-[#0B2265] tabular-nums">
+                        {simResult.impacts.gdp_growth_after_pct.toFixed(2)}%
+                      </p>
+                      <p className={`text-[11px] font-semibold ${simResult.impacts.gdp_delta_pp >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
+                        {simResult.impacts.gdp_delta_pp >= 0 ? "+" : ""}
+                        {simResult.impacts.gdp_delta_pp.toFixed(2)} pp ({simResult.impacts.gdp_usd_delta_billions >= 0 ? "+" : ""}{simResult.impacts.gdp_usd_delta_billions}B USD)
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <p className="text-slate-500">Arrecadação Fiscal</p>
+                      <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                        {simResult.impacts.tax_revenue_change_pct >= 0 ? "+" : ""}
+                        {simResult.impacts.tax_revenue_change_pct.toFixed(1)}%
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Saldo: {simResult.impacts.fiscal_balance_after_gdp_pct.toFixed(2)}% PIB
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <p className="text-slate-500">Consumo Privado</p>
+                      <p className="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">
+                        {simResult.impacts.household_consumption_delta_pct >= 0 ? "+" : ""}
+                        {simResult.impacts.household_consumption_delta_pct.toFixed(2)}%
+                      </p>
+                      <p className="text-[11px] text-slate-600">Efeito rendimento disponível</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <p className="text-slate-500">Inflação Projectada</p>
+                      <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                        {simResult.impacts.inflation_after_pct.toFixed(2)}%
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Δ {simResult.impacts.inflation_delta_pp >= 0 ? "+" : ""}{simResult.impacts.inflation_delta_pp.toFixed(2)} pp
+                      </p>
+                    </div>
+                  </div>
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-[11px] text-slate-700">
+                    <p className="font-bold text-amber-950">Equação & Transparência do Modelo:</p>
+                    <p className="mt-0.5 font-mono text-[10px] text-[#0B2265]">{simResult.methodology.equation_summary}</p>
+                    <p className="mt-1">
+                      Multiplicador Fiscal Aberto: <strong>{simResult.methodology.open_fiscal_multiplier}x</strong> ·
+                      Propensão a Importar: <strong>{(simResult.methodology.import_leakage_share * 100).toFixed(0)}%</strong> ·
+                      Compensação Laffer (Formalização): <strong>{(simResult.methodology.vat_formalization_offset * 100).toFixed(0)}%</strong>
+                    </p>
+                  </div>
+                </div>
+              )}
+            </Card>
+          </div>
+
+          {/* Reform Prioritization Engine */}
+          <Card variant="panel">
+            <CardHeader
+              eyebrow="Reform Prioritization Engine"
+              title={`Top 10 Reformas Económicas Prioritárias (${sel.country_name_pt})`}
+              description="Ranking multicritério por impacto potencial no PIB real, custo orçamental e horizonte de execução"
+            />
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                    <th className="p-2 text-center">#</th>
+                    <th className="p-2 text-left">Reforma Estrutural</th>
+                    <th className="p-2 text-right">Impacto PIB</th>
+                    <th className="p-2 text-left">Custo Fiscal</th>
+                    <th className="p-2 text-left">Prazo</th>
+                    <th className="p-2 text-right">Score</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(sel.top_reforms ?? []).map((rf) => (
+                    <tr key={rf.rank} className="border-b border-slate-100 hover:bg-slate-50">
+                      <td className="p-2 text-center font-bold text-[#0B2265]">{rf.rank}</td>
+                      <td className="p-2 font-medium text-slate-900">{rf.title_pt}</td>
+                      <td className="p-2 text-right font-bold text-emerald-700">+{rf.gdp_impact_pp.toFixed(2)} pp</td>
+                      <td className="p-2 text-slate-600">{rf.fiscal_cost}</td>
+                      <td className="p-2 text-slate-600">{rf.horizon}</td>
+                      <td className="p-2 text-right font-bold text-[#0B2265]">{rf.priority_score}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      ) : null}
+
+      {/* SUBTAB 3: REGULATORY INTELLIGENCE */}
+      {subTab === "alerts" ? (
+        <Card variant="panel">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <CardHeader
+              eyebrow="Módulo 10 · Regulatory Intelligence"
+              title="Monitor de Leis, Avisos BNA/CMC/SARB & Reformas Africanas"
+              description="Alertas institucionais com citação obrigatória de fonte oficial"
+            />
+            <Button size="sm" onClick={() => setShowAlertModal(true)}>
+              <Plus className="h-3.5 w-3.5" /> Publicar Alerta Oficial
+            </Button>
+          </div>
+          <div className="space-y-2.5">
+            {(data?.regulatory_alerts ?? []).map((al, i) => (
+              <div key={al.id || i} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Badge variant={al.impact_level === "high" ? "danger" : "info"}>{al.country_code}</Badge>
+                    <span className="font-bold text-[#0B2265]">{isEn ? al.title_en : al.title_pt}</span>
+                  </div>
+                  <span className="text-[11px] text-slate-400">{al.published_date}</span>
+                </div>
+                <p className="mt-1.5 text-slate-700">{isEn ? al.summary_en : al.summary_pt}</p>
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Fonte Oficial: <strong>{al.source_name}</strong>
+                </p>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Modal Aplicar Macro AEO ao /ipo */}
+      <Modal
+        open={showIpoModal}
+        onClose={() => setShowIpoModal(false)}
+        title={`Injectar Parâmetros Macro AEO (${countryCode}) no Módulo /ipo`}
+      >
+        <div className="space-y-3 text-xs">
+          <p className="text-slate-600">
+            Serão injectados no WACC/CAPM e nas premissas do mandato: <strong>CRP {sel?.country_risk_premium_pct}%</strong>,{" "}
+            <strong>Inflação {sel?.inflation_pct}%</strong> e <strong>Crescimento PIB {sel?.gdp_growth_pct}%</strong>.
+          </p>
+          <select
+            value={targetMandateId}
+            onChange={(e) => setTargetMandateId(e.target.value)}
+            className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+          >
+            {mandates.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.company_name} ({m.exchange_code} · {m.currency})
+              </option>
+            ))}
+          </select>
+          <div className="flex justify-end gap-2 border-t pt-3">
+            <Button size="sm" variant="outline" onClick={() => setShowIpoModal(false)}>Cancelar</Button>
+            <Button size="sm" loading={applyingIpo} onClick={() => void handleApplyMacro()}>Aplicar & Recalcular Valuation</Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal Publicar Alerta Regulatório */}
+      <Modal open={showAlertModal} onClose={() => setShowAlertModal(false)} title={`Novo Alerta Regulatório (${countryCode})`}>
+        <div className="space-y-3 text-xs">
+          <Input label="Título do Aviso / Decreto / Norma" value={alertTitle} onChange={(e) => setAlertTitle(e.target.value)} placeholder="Ex.: BNA reduz taxa directora em 50 bps" />
+          <Input label="Resumo do Impacto Económico" value={alertSummary} onChange={(e) => setAlertSummary(e.target.value)} placeholder="Impacto no crédito bancário e taxas de juro..." />
+          <div className="grid grid-cols-2 gap-2">
+            <Input label="Fonte Oficial" value={alertSource} onChange={(e) => setAlertSource(e.target.value)} />
+            <div className="flex flex-col gap-1">
+              <label className="font-medium text-slate-700">Categoria</label>
+              <select value={alertCategory} onChange={(e) => setAlertCategory(e.target.value)} className="h-10 rounded-lg border border-slate-300 bg-white px-2">
+                <option value="fiscal_monetary">Fiscal & Monetária</option>
+                <option value="capital_markets">Mercado de Capitais</option>
+                <option value="trade_logistics">Comércio & Aduaneira</option>
+                <option value="esg_governance">ESG & Governança</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 border-t pt-3">
+            <Button size="sm" variant="outline" onClick={() => setShowAlertModal(false)}>Cancelar</Button>
+            <Button size="sm" loading={savingAlert} onClick={() => void handlePublishAlert()}>Publicar Alerta</Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

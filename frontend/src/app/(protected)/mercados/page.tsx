@@ -10,11 +10,14 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   Filter,
+  Globe2,
   GraduationCap,
   RefreshCw,
   Search,
   Send,
 } from "lucide-react";
+
+import { AeoObservatoryPanel } from "@/features/markets/components/aeo-observatory-panel";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -134,6 +137,7 @@ export default function MercadosPage() {
 
   const [overview, setOverview] = useState<MarketsOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [pillar, setPillar] = useState<"capitals" | "aeo">("capitals");
   const [tab, setTab] = useState<MarketsTab>("board");
   const [exchange, setExchange] = useState("ALL");
   const [sector, setSector] = useState("all");
@@ -406,7 +410,50 @@ export default function MercadosPage() {
         ) : null}
       </div>
 
-      {/* Exchange Filter Bar + Search + Sector */}
+      {/* Top-level 2-Pillar Switcher */}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={() => setPillar("capitals")}
+          className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
+            pillar === "capitals"
+              ? "border-[#0B2265] bg-[#0B2265] text-white shadow-sm"
+              : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+          }`}
+        >
+          <div>
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar === "capitals" ? "text-amber-300" : "text-amber-700"}`}>
+              Pilar 1 · Mercados de Capitais
+            </p>
+            <p className="mt-0.5 text-sm font-bold">Acções BODIVA + SADC, Comps & Renda Fixa Soberana</p>
+          </div>
+          <CandlestickChart className={`h-6 w-6 shrink-0 ${pillar === "capitals" ? "text-amber-300" : "text-[#0B2265]"}`} />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setPillar("aeo")}
+          className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
+            pillar === "aeo"
+              ? "border-[#0B2265] bg-[#0B2265] text-white shadow-sm"
+              : "border-slate-200 bg-white text-slate-800 hover:bg-slate-50"
+          }`}
+        >
+          <div>
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar === "aeo" ? "text-amber-300" : "text-amber-700"}`}>
+              Pilar 2 · Observatório Económico (AEO)
+            </p>
+            <p className="mt-0.5 text-sm font-bold">Policy Intelligence Engine (10 Índices), Simulador & Cenários</p>
+          </div>
+          <Globe2 className={`h-6 w-6 shrink-0 ${pillar === "aeo" ? "text-amber-300" : "text-[#0B2265]"}`} />
+        </button>
+      </div>
+
+      {pillar === "aeo" ? (
+        <AeoObservatoryPanel />
+      ) : (
+        <>
+          {/* Exchange Filter Bar + Search + Sector */}
       <Card variant="panel" className="p-3.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -849,6 +896,8 @@ export default function MercadosPage() {
           {overview.disclaimer}
         </p>
       ) : null}
+        </>
+      )}
 
       {/* Modal: Enviar Pares Seleccionados para /ipo */}
       <Modal

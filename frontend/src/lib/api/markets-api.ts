@@ -1,6 +1,9 @@
-import { apiRequest, apiUpload } from "@/lib/api/http-client";
+import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
 import type { IpoMandate } from "@/lib/types/ipo";
 import type {
+  AeoOverviewResponse,
+  AeoPolicySimulationResponse,
+  AeoRegulatoryAlert,
   MarketCompanyDetailResponse,
   MarketsOverviewResponse,
   SectorBenchmarksResponse,
@@ -67,5 +70,56 @@ export const marketsApi = {
       applied_risk_free_pct: number | null;
       applied_beta: number | null;
     }>(`/markets/ipo-mandates/${mandateId}/apply-peers`, "POST", payload);
+  },
+
+  getAeoOverview(country = "AO", region?: string) {
+    const qs = new URLSearchParams({ country });
+    if (region && region !== "ALL") qs.set("region", region);
+    return apiRequest<AeoOverviewResponse>(`/markets/aeo/overview?${qs.toString()}`, "GET");
+  },
+
+  syncAeoWorldBank() {
+    return apiRequest<{
+      synced_countries: number;
+      indicators_updated: number;
+      message: string;
+    }>("/markets/aeo/sync", "POST");
+  },
+
+  simulateAeoPolicy(payload: {
+    country_code: string;
+    new_vat_rate_pct?: number;
+    new_cit_rate_pct?: number;
+    policy_rate_delta_bps?: number;
+    fx_depreciation_pct?: number;
+    import_tariff_delta_pct?: number;
+  }) {
+    return apiRequest<AeoPolicySimulationResponse>("/markets/aeo/simulate", "POST", payload);
+  },
+
+  createAeoAlert(payload: {
+    country_code: string;
+    category: string;
+    impact_level: "high" | "medium" | "low";
+    title_pt: string;
+    summary_pt: string;
+    source_name: string;
+    source_url?: string;
+  }) {
+    return apiRequest<AeoRegulatoryAlert>("/markets/aeo/alerts", "POST", payload);
+  },
+
+  downloadAeoOutlookPdf(country = "AO", language = "pt") {
+    return apiBlob(`/markets/aeo/outlook-pdf?country=${encodeURIComponent(country)}&language=${encodeURIComponent(language)}`);
+  },
+
+  applyAeoMacroToIpo(mandateId: string, countryCode: string) {
+    return apiRequest<{
+      mandate: IpoMandate;
+      applied_country: string;
+      applied_crp_pct: number;
+      applied_inflation_pct: number;
+      applied_gdp_growth_pct: number;
+    }>(`/markets/aeo/apply-to-ipo/${mandateId}`, "POST", { country_code: countryCode });
   },
 };

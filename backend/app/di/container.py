@@ -432,6 +432,16 @@ from app.application.use_cases.markets.market_use_cases import (
     ImportBodivaBulletinUseCase,
     SyncMarketsLiveUseCase,
 )
+from app.domain.repositories.aeo_repository import IAeoRepository
+from app.infrastructure.supabase.aeo_repository import SupabaseAeoRepository
+from app.application.use_cases.markets.aeo_use_cases import (
+    ApplyAeoMacroToIpoUseCase,
+    CreateAeoAlertUseCase,
+    ExportAeoOutlookPdfUseCase,
+    GetAeoOverviewUseCase,
+    SimulateAeoPolicyUseCase,
+    SyncAeoWorldBankUseCase,
+)
 
 
 @dataclass
@@ -717,6 +727,15 @@ class Container:
     import_bodiva_bulletin_use_case: ImportBodivaBulletinUseCase
     apply_market_peers_to_ipo_use_case: ApplyMarketPeersToIpoUseCase
 
+    # Africa Economic Observatory (AEO) & Policy Intelligence Engine
+    aeo_repository: IAeoRepository
+    get_aeo_overview_use_case: GetAeoOverviewUseCase
+    sync_aeo_world_bank_use_case: SyncAeoWorldBankUseCase
+    simulate_aeo_policy_use_case: SimulateAeoPolicyUseCase
+    create_aeo_alert_use_case: CreateAeoAlertUseCase
+    export_aeo_outlook_pdf_use_case: ExportAeoOutlookPdfUseCase
+    apply_aeo_macro_to_ipo_use_case: ApplyAeoMacroToIpoUseCase
+
 
 def _create_trello_provider(config: Config):
     """Inicializa Trello apenas se credenciais e dependência requests existirem."""
@@ -908,6 +927,7 @@ def build_container(config: Config | None = None) -> Container:
     ipo_dataroom_repository = SupabaseIpoDataroomRepository(supabase)
     fx_rate_repository = SupabaseFxRateRepository(supabase)
     market_repository = SupabaseMarketRepository(supabase)
+    aeo_repository = SupabaseAeoRepository(supabase)
     ipo_entitlement_service = IpoEntitlementService(subscription_repository, subscription_service)
     erp_billing_entitlement_service = ErpBillingEntitlementService(
         subscription_repository,
@@ -1972,6 +1992,17 @@ def build_container(config: Config | None = None) -> Container:
         import_bodiva_bulletin_use_case=ImportBodivaBulletinUseCase(market_repository),
         apply_market_peers_to_ipo_use_case=ApplyMarketPeersToIpoUseCase(
             market_repository,
+            ipo_mandate_repository,
+            ipo_entitlement_service,
+        ),
+        aeo_repository=aeo_repository,
+        get_aeo_overview_use_case=GetAeoOverviewUseCase(aeo_repository),
+        sync_aeo_world_bank_use_case=SyncAeoWorldBankUseCase(aeo_repository),
+        simulate_aeo_policy_use_case=SimulateAeoPolicyUseCase(aeo_repository),
+        create_aeo_alert_use_case=CreateAeoAlertUseCase(aeo_repository),
+        export_aeo_outlook_pdf_use_case=ExportAeoOutlookPdfUseCase(aeo_repository),
+        apply_aeo_macro_to_ipo_use_case=ApplyAeoMacroToIpoUseCase(
+            aeo_repository,
             ipo_mandate_repository,
             ipo_entitlement_service,
         ),
