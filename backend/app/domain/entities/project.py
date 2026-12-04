@@ -65,6 +65,11 @@ class Project:
     hs_code: str | None = None
     promoter_type: str = "private_corporate"
     client_company_id: UUID | None = None
+    vim_stage: str = "analisar"
+    study_tier: str = "full_feasibility"
+    project_mode: str = "greenfield"
+    opportunity_profile: dict | None = None
+    viri_assessment: dict | None = None
 
     @property
     def is_deleted(self) -> bool:

@@ -15,6 +15,7 @@ from app.application.dto.project_dto import (
 from app.application.use_cases.projects.project_mapper import summarize_project_spend
 from app.di.container import Container
 from app.domain.catalog.angola_admin_divisions import list_municipalities, list_provinces
+from app.domain.catalog.vim_methodology import get_vim_metadata
 from app.domain.enums.country import Country
 from app.domain.enums.currency import Currency
 from app.domain.enums.financing_bank import FinancingBank
@@ -129,6 +130,7 @@ def get_metadata():
                 "app.domain.catalog.cost_centers",
                 fromlist=["list_cost_centers"],
             ).list_cost_centers(),
+            "vim": get_vim_metadata(request.args.get("lang", "pt")),
         }
     ), 200
 
@@ -238,6 +240,9 @@ def create_project():
             hs_code=data.get("hs_code"),
             promoter_type=data.get("promoter_type", "private_corporate"),
             client_company_id=data.get("client_company_id"),
+            vim_stage=data.get("vim_stage"),
+            study_tier=data.get("study_tier"),
+            project_mode=data.get("project_mode"),
             **_client_meta(),
         )
     )
@@ -344,6 +349,9 @@ def update_project(project_id: UUID):
             hs_code=data.get("hs_code"),
             promoter_type=data.get("promoter_type", "private_corporate"),
             client_company_id=data.get("client_company_id"),
+            vim_stage=data.get("vim_stage"),
+            study_tier=data.get("study_tier"),
+            project_mode=data.get("project_mode"),
             **_client_meta(),
         )
     )
@@ -607,3 +615,42 @@ def sync_billing_integration(project_id: UUID):
         payload=payload if isinstance(payload, dict) else {},
     )
     return jsonify(result), 200
+
+
+@projects_bp.get("/vim/metadata")
+@require_auth
+def get_vim_framework_metadata():
+    """Metadados oficiais VIM® (7 Estágios, Stage-Gates UNIDO, Modos e Classes VIRI®)."""
+    lang = request.args.get("lang", "pt")
+    return jsonify(get_vim_metadata(lang)), 200
+
+
+@projects_bp.get("/<uuid:project_id>/vim/assessment")
+@require_auth
+def get_project_vim_assessment(project_id: UUID):
+    """Diagnóstico unificado VIM® & Índice VIRI® para o projecto."""
+    lang = request.args.get("lang", "pt")
+    container: Container = projects_bp.container  # type: ignore[attr-defined]
+    result = container.get_vim_assessment_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        language=lang,
+    )
+    return jsonify(to_dict(result)), 200
+
+
+@projects_bp.post("/<uuid:project_id>/vim/opportunity-profile")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def generate_project_opportunity_profile(project_id: UUID):
+    """Gera e persiste o Perfil de Oportunidade & Concept Note (VIM-OPP · UNIDO ±30%)."""
+    data = request.get_json(silent=True) or {}
+    lang = str(data.get("lang") or request.args.get("lang") or "pt")
+    container: Container = projects_bp.container  # type: ignore[attr-defined]
+    result = container.generate_opportunity_profile_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        language=lang,
+        set_opportunity_tier=bool(data.get("set_opportunity_tier", False)),
+        advance_stage=bool(data.get("advance_stage", False)),
+    )
+    return jsonify(to_dict(result)), 200

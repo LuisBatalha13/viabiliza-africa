@@ -141,6 +141,11 @@ def to_project_output(
         hs_code=getattr(project, "hs_code", None),
         promoter_type=getattr(project, "promoter_type", None) or "private_corporate",
         client_company_id=getattr(project, "client_company_id", None),
+        vim_stage=getattr(project, "vim_stage", None) or "analisar",
+        study_tier=getattr(project, "study_tier", None) or "full_feasibility",
+        project_mode=getattr(project, "project_mode", None) or "greenfield",
+        opportunity_profile=getattr(project, "opportunity_profile", None) or {},
+        viri_assessment=getattr(project, "viri_assessment", None) or {},
         my_access=my_access,
     )
 

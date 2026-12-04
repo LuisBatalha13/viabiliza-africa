@@ -229,6 +229,8 @@ export function AnalysisTab({
       score,
       rating: typeof s.vuiff_rating === "string" ? s.vuiff_rating : null,
       decision: typeof s.vuiff_recommendation === "string" ? s.vuiff_recommendation : null,
+      viriClass: typeof s.viri_class === "string" ? s.viri_class : null,
+      viriGate: typeof s.viri_gate === "string" ? s.viri_gate : null,
       mirr: typeof s.mirr === "number" ? s.mirr : null,
       llcr: typeof s.llcr === "number" ? s.llcr : null,
       icrMin: typeof s.icr_min === "number" ? s.icr_min : null,
@@ -590,6 +592,7 @@ export function AnalysisTab({
                     <div className="flex items-center gap-2">
                       {vuiffSummary.score !== null ? (
                         <Badge variant={vuiffSummary.score >= 70 ? "success" : "default"}>
+                          {vuiffSummary.viriClass ? `VIRI® ${vuiffSummary.viriClass} · ` : ""}
                           Score {vuiffSummary.score.toFixed(1)}/100 · {vuiffSummary.rating ?? "—"}
                         </Badge>
                       ) : null}

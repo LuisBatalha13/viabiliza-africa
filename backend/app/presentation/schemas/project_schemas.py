@@ -11,6 +11,7 @@ from app.domain.enums.project_sector import ProjectSector
 from app.domain.enums.project_status import ProjectStatus
 from app.domain.enums.promoter_type import PromoterType
 from app.domain.enums.share_permission import SharePermission
+from app.domain.enums.vim_enums import ProjectMode, StudyTier, VIMStage
 from app.domain.validators.angola_national import is_valid_bi_format, is_valid_local_phone
 
 _OPTIONAL_BLANK_FIELDS = (
@@ -34,6 +35,9 @@ _OPTIONAL_BLANK_FIELDS = (
     "bank_branch",
     "promoter_type",
     "client_company_id",
+    "vim_stage",
+    "study_tier",
+    "project_mode",
 )
 
 
@@ -146,6 +150,9 @@ class CreateProjectSchema(Schema):
     commodity_tags = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
     hs_code = fields.String(allow_none=True, validate=validate.Length(max=16))
     client_company_id = fields.UUID(allow_none=True)
+    vim_stage = fields.String(allow_none=True, validate=validate.OneOf(VIMStage.values()))
+    study_tier = fields.String(allow_none=True, validate=validate.OneOf(StudyTier.values()))
+    project_mode = fields.String(allow_none=True, validate=validate.OneOf(ProjectMode.values()))
 
     @pre_load
     def _clean_optional_blanks(self, data, **kwargs):
@@ -223,6 +230,9 @@ class UpdateProjectSchema(Schema):
     commodity_tags = fields.List(fields.String(validate=validate.Length(max=64)), allow_none=True)
     hs_code = fields.String(allow_none=True, validate=validate.Length(max=16))
     client_company_id = fields.UUID(allow_none=True)
+    vim_stage = fields.String(allow_none=True, validate=validate.OneOf(VIMStage.values()))
+    study_tier = fields.String(allow_none=True, validate=validate.OneOf(StudyTier.values()))
+    project_mode = fields.String(allow_none=True, validate=validate.OneOf(ProjectMode.values()))
 
     @pre_load
     def _clean_optional_blanks(self, data, **kwargs):

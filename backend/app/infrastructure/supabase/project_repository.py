@@ -232,6 +232,11 @@ class SupabaseProjectRepository(IProjectRepository):
         hs_code: str | None = None,
         promoter_type: str | None = None,
         client_company_id: UUID | None = None,
+        vim_stage: str | None = None,
+        study_tier: str | None = None,
+        project_mode: str | None = None,
+        opportunity_profile: dict | None = None,
+        viri_assessment: dict | None = None,
     ) -> Project:
         payload = {
             "owner_id": str(owner_id),
@@ -256,6 +261,11 @@ class SupabaseProjectRepository(IProjectRepository):
             "hs_code": hs_code,
             "promoter_type": promoter_type or "private_corporate",
             "client_company_id": str(client_company_id) if client_company_id else None,
+            "vim_stage": vim_stage or "idear",
+            "study_tier": study_tier or "full_feasibility",
+            "project_mode": project_mode or "greenfield",
+            "opportunity_profile": opportunity_profile if isinstance(opportunity_profile, dict) else {},
+            "viri_assessment": viri_assessment if isinstance(viri_assessment, dict) else {},
             **_extended_payload(
                 rep_full_name=rep_full_name,
                 rep_email=rep_email,
@@ -327,12 +337,27 @@ class SupabaseProjectRepository(IProjectRepository):
         hs_code: str | None = None,
         promoter_type: str | None = None,
         client_company_id: UUID | None = None,
+        vim_stage: str | None = None,
+        study_tier: str | None = None,
+        project_mode: str | None = None,
+        opportunity_profile: dict | None = None,
+        viri_assessment: dict | None = None,
     ) -> Project:
         payload: dict = {}
         if client_company_id is not None:
             payload["client_company_id"] = str(client_company_id)
         if promoter_type is not None:
             payload["promoter_type"] = promoter_type
+        if vim_stage is not None:
+            payload["vim_stage"] = vim_stage
+        if study_tier is not None:
+            payload["study_tier"] = study_tier
+        if project_mode is not None:
+            payload["project_mode"] = project_mode
+        if opportunity_profile is not None:
+            payload["opportunity_profile"] = opportunity_profile
+        if viri_assessment is not None:
+            payload["viri_assessment"] = viri_assessment
         if name is not None:
             payload["name"] = name
         if description is not None:

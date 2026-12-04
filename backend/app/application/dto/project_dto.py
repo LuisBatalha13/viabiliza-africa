@@ -47,6 +47,9 @@ class CreateProjectInput:
     hs_code: str | None = None
     promoter_type: str = "private_corporate"
     client_company_id: UUID | None = None
+    vim_stage: str | None = None
+    study_tier: str | None = None
+    project_mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -93,6 +96,9 @@ class UpdateProjectInput:
     hs_code: str | None = None
     promoter_type: str | None = None
     client_company_id: UUID | None = None
+    vim_stage: str | None = None
+    study_tier: str | None = None
+    project_mode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -226,6 +232,11 @@ class ProjectOutput:
     hs_code: str | None = None
     promoter_type: str = "private_corporate"
     client_company_id: UUID | None = None
+    vim_stage: str | None = None
+    study_tier: str | None = None
+    project_mode: str | None = None
+    opportunity_profile: dict | None = None
+    viri_assessment: dict | None = None
     my_access: dict | None = None
 
 

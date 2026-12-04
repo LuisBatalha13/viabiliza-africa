@@ -311,6 +311,33 @@ export const projectsApi = {
   syncBillingIntegration(projectId: string, payload: Record<string, unknown>) {
     return apiRequest(`/projects/${projectId}/billing-integration/sync`, "POST", { payload });
   },
+
+  getVimMetadata(lang = "pt") {
+    return apiRequest<import("@/lib/types/project").VimMetadata>(
+      `/projects/vim/metadata${buildQuery({ lang })}`,
+      "GET",
+    );
+  },
+
+  getVimAssessment(projectId: string, lang = "pt") {
+    return apiRequest<import("@/lib/types/project").VimAssessmentResponse>(
+      `/projects/${projectId}/vim/assessment${buildQuery({ lang })}`,
+      "GET",
+    );
+  },
+
+  generateOpportunityProfile(
+    projectId: string,
+    payload?: { lang?: string; set_opportunity_tier?: boolean; advance_stage?: boolean },
+  ) {
+    return apiRequest<{
+      project_id: string;
+      vim_stage: string;
+      study_tier: string;
+      project_mode: string;
+      opportunity_profile: import("@/lib/types/project").VimOpportunityProfile;
+    }>(`/projects/${projectId}/vim/opportunity-profile`, "POST", payload ?? {});
+  },
 };
 
 export { apiBlob };

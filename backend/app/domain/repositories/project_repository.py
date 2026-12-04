@@ -113,6 +113,11 @@ class IProjectRepository(ABC):
         hs_code: str | None = None,
         promoter_type: str | None = None,
         client_company_id: UUID | None = None,
+        vim_stage: str | None = None,
+        study_tier: str | None = None,
+        project_mode: str | None = None,
+        opportunity_profile: dict | None = None,
+        viri_assessment: dict | None = None,
     ) -> Project:
         ...
 
@@ -160,6 +165,11 @@ class IProjectRepository(ABC):
         hs_code: str | None = None,
         promoter_type: str | None = None,
         client_company_id: UUID | None = None,
+        vim_stage: str | None = None,
+        study_tier: str | None = None,
+        project_mode: str | None = None,
+        opportunity_profile: dict | None = None,
+        viri_assessment: dict | None = None,
     ) -> Project:
         ...
 

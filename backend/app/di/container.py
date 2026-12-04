@@ -208,6 +208,10 @@ from app.application.use_cases.ingestion.scraping import (
 from app.domain.catalog.sector_item_catalog import SectorItemCatalog
 from app.application.use_cases.projects.create_project import CreateProjectUseCase
 from app.application.use_cases.projects.delete_project import DeleteProjectUseCase
+from app.application.use_cases.projects.vim_use_cases import (
+    GenerateOpportunityProfileUseCase,
+    GetVimAssessmentUseCase,
+)
 from app.application.use_cases.projects.generate_strategic_insights import GenerateStrategicInsightsUseCase
 from app.application.services.proforma_generator_service import ProformaGeneratorService
 from app.application.use_cases.projects.generate_proforma_invoice import GenerateProformaInvoiceUseCase
@@ -567,6 +571,8 @@ class Container:
     get_sector_profile_use_case: GetSectorProfileUseCase
     extract_company_document_use_case: ExtractCompanyDocumentUseCase
     generate_proforma_invoice_use_case: GenerateProformaInvoiceUseCase
+    get_vim_assessment_use_case: GetVimAssessmentUseCase
+    generate_opportunity_profile_use_case: GenerateOpportunityProfileUseCase
 
     # Ingestion (M3)
     create_cost_item_use_case: CreateCostItemUseCase
@@ -1229,6 +1235,22 @@ def build_container(config: Config | None = None) -> Container:
             project_share_repository,
             access_log_repository,
             project_access_policy,
+        ),
+        get_vim_assessment_use_case=GetVimAssessmentUseCase(
+            context_resolver=context_resolver,
+            cost_item_repository=cost_item_repository,
+            assumptions_repository=assumptions_repository,
+            analysis_repository=analysis_repository,
+            monte_carlo_repository=monte_carlo_repository,
+            project_financing_repository=project_financing_repository,
+            validation_lab_repository=validation_lab_repository,
+        ),
+        generate_opportunity_profile_use_case=GenerateOpportunityProfileUseCase(
+            context_resolver=context_resolver,
+            access_policy=project_access_policy,
+            project_repository=project_repository,
+            cost_item_repository=cost_item_repository,
+            capability_policy=shared_project_capability_policy,
         ),
         get_office_dashboard_use_case=GetOfficeDashboardUseCase(
             user_repository,

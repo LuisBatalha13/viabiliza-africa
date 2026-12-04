@@ -87,6 +87,11 @@ def map_project_row(row: dict) -> Project:
         hs_code=row.get("hs_code"),
         promoter_type=row.get("promoter_type") or "private_corporate",
         client_company_id=UUID(row["client_company_id"]) if row.get("client_company_id") else None,
+        vim_stage=row.get("vim_stage") or "analisar",
+        study_tier=row.get("study_tier") or "full_feasibility",
+        project_mode=row.get("project_mode") or "greenfield",
+        opportunity_profile=row.get("opportunity_profile") or {},
+        viri_assessment=row.get("viri_assessment") or {},
     )
 
 

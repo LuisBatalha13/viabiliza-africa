@@ -154,6 +154,9 @@ class CreateProjectUseCase:
             hs_code=input_data.hs_code,
             promoter_type=input_data.promoter_type,
             client_company_id=input_data.client_company_id,
+            vim_stage=input_data.vim_stage,
+            study_tier=input_data.study_tier,
+            project_mode=input_data.project_mode,
         )
 
         if self._strategic_insights:

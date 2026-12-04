@@ -568,6 +568,13 @@ class ViabilityCalculator(IFinancialCalculator):
             1,
         )
         vuiff_rating, vuiff_decision = _vuiff_rating_and_decision(base_vuiff)
+        from app.domain.catalog.vim_methodology import classify_viri_score
+
+        viri_meta = classify_viri_score(
+            base_vuiff,
+            dscr_min=round(dscr_min, 2) if dscr_min is not None else None,
+            vpl=round(vpl, 2),
+        )
 
         cf_dict = {
             "revenue": cash_flows.revenue,
@@ -626,6 +633,9 @@ class ViabilityCalculator(IFinancialCalculator):
             "vuiff_score": base_vuiff,
             "vuiff_rating": vuiff_rating,
             "vuiff_recommendation": vuiff_decision,
+            "viri_score": viri_meta["viri_score"],
+            "viri_class": viri_meta["viri_class"],
+            "viri_gate": viri_meta["viri_gate"],
             "indicators_count": len(indicators),
             "horizon_years": horizon_years,
             "capex_total": cash_flows.capex_initial,

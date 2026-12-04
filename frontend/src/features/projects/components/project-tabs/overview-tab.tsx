@@ -31,6 +31,7 @@ import { ProjectInfoTile } from "@/features/projects/components/project-info-til
 import { ProjectWizard } from "@/features/projects/components/project-wizard";
 import { SectorProfilePanel } from "@/features/projects/components/sector-profile-panel";
 import { ViabilityBentoShowcase } from "@/features/projects/components/viability-bento-showcase";
+import { VimMethodologyPanel } from "@/features/projects/components/vim-methodology-panel";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { analysisApi } from "@/lib/api/analysis-api";
@@ -244,6 +245,8 @@ export function OverviewTab({
 
   return (
     <div className="space-y-6">
+      <VimMethodologyPanel project={project} canEdit={canEdit} onUpdate={onUpdate} />
+
       {latestAnalysis ? (
         <ViabilityBentoShowcase
           analysis={latestAnalysis}

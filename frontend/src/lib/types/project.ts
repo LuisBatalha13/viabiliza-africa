@@ -40,6 +40,16 @@ export interface Project {
 
   client_company_id?: string | null;
 
+  vim_stage?: string;
+
+  study_tier?: string;
+
+  project_mode?: string;
+
+  opportunity_profile?: VimOpportunityProfile | null;
+
+  viri_assessment?: Record<string, unknown> | null;
+
   investment_amount: string;
 
   project_horizon_years: number;
@@ -324,6 +334,8 @@ export interface ProjectMetadata {
     nature_label: string;
   }>;
 
+  vim?: VimMetadata;
+
   sadc_intelligence?: {
     agencies: Record<
       string,
@@ -380,6 +392,12 @@ export interface CreateProjectPayload {
   promoter_type?: string;
 
   client_company_id?: string | null;
+
+  vim_stage?: string;
+
+  study_tier?: string;
+
+  project_mode?: string;
 
   investment_amount: string;
 
@@ -691,6 +709,110 @@ export interface BankableDiagnosticsSummary {
     pillar_scores: Record<string, number>;
   };
   chapters: BankableChapterItem[];
+}
+
+export interface VimSupportStudy {
+  code: string;
+  title_pt: string;
+  title_en: string;
+}
+
+export interface VimMetadata {
+  methodology: string;
+  version: string;
+  index_name: string;
+  stages: Array<{ value: string; order: number; label: string; label_pt: string; label_en: string }>;
+  study_tiers: Array<{
+    value: string;
+    label: string;
+    label_pt: string;
+    label_en: string;
+    error_margin_pct: number;
+    study_cost_range_pct: string;
+    support_studies: VimSupportStudy[];
+  }>;
+  project_modes: Array<{ value: string; label: string; label_pt: string; label_en: string }>;
+  viri_classes: Array<{ code: string; min_score: number; gate: string; desc: string }>;
+}
+
+export interface VimOpportunityProfile {
+  generated_at?: string;
+  methodology?: string;
+  study_tier?: string;
+  error_margin_pct?: number;
+  project_mode?: string;
+  gate_decision?: string;
+  gate_label?: string;
+  scores?: {
+    opportunity_score: number;
+    sector_attractiveness_score: number;
+    market_potential_score: number;
+  };
+  concept_note?: {
+    project_name: string;
+    company_name: string;
+    sector_label: string;
+    country_name: string;
+    currency: string;
+    indicative_investment: number;
+    capex_low_minus_30: number;
+    capex_high_plus_30: number;
+    estimated_study_budget_range: string;
+    macro_thesis: string;
+    global_context: string;
+    national_strategy: string;
+    regulator: string;
+    import_substitution_potential_pct: number;
+    indirect_jobs_multiplier: number;
+  };
+  acip_reference_items?: Array<{
+    product_code: string;
+    name_pt: string;
+    name_en: string;
+    category: string;
+    unit: string;
+    base_price_aoa: number;
+  }>;
+  recommended_support_studies?: VimSupportStudy[];
+}
+
+export interface VimAssessmentResponse {
+  methodology: {
+    name: string;
+    version: string;
+    index_name: string;
+    current_stage: string;
+    current_stage_label: string;
+    study_tier: string;
+    study_tier_label: string;
+    error_margin_pct: number;
+    study_cost_range_pct: string;
+    project_mode: string;
+    project_mode_label: string;
+    support_studies: VimSupportStudy[];
+  };
+  viri: {
+    viri_score: number;
+    viri_class: "A+" | "A" | "B" | "C" | "D";
+    viri_gate: string;
+    viri_label: string;
+    vuiff_score: number;
+    vuiff_rating: string;
+    vuiff_decision: string;
+    pillars: Array<{ key: string; label: string; weight_pct: number; score: number; weighted_points: number }>;
+    conditions: string[];
+    next_steps: string[];
+  };
+  stages: Array<{ code: string; order: number; label: string; status: "completed" | "in_progress" | "pending" }>;
+  modules: Array<{ code: string; name: string; vim_stage: string; status: string }>;
+  validation_lab: {
+    has_runs: boolean;
+    runs_count: number;
+    latest_accuracy_pct: number | null;
+    latest_status: string | null;
+    latest_grade: string | null;
+  };
+  opportunity_profile: VimOpportunityProfile | null;
 }
 
 export interface BankableDossierResponse {

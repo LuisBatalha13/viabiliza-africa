@@ -96,6 +96,8 @@ const wizardSchema = z
     country: z.string().min(1, "Seleccione um país"),
     currency: z.string().min(1, "Seleccione uma moeda"),
     promoter_type: z.string().optional(),
+    study_tier: z.string().optional(),
+    project_mode: z.string().optional(),
     investment_amount: z
       .string()
       .min(1, "Investimento total é obrigatório")
@@ -356,6 +358,8 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       country: project?.country ?? prefill?.country ?? "AO",
       currency: project?.currency ?? prefill?.currency ?? "AOA",
       promoter_type: project?.promoter_type ?? "private_corporate",
+      study_tier: project?.study_tier ?? "full_feasibility",
+      project_mode: project?.project_mode ?? "greenfield",
       investment_amount: project?.investment_amount ?? prefill?.investmentAmount ?? "",
       project_horizon_years: project?.project_horizon_years ?? 5,
       bank_code: project?.bank_code ?? "",
@@ -861,6 +865,8 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         financing_type: optionalText(values.financing_type),
         loan_term_months: loanTerm,
         bank_branch: branchLabel,
+        study_tier: values.study_tier || "full_feasibility",
+        project_mode: values.project_mode || "greenfield",
       };
 
       const result = project
@@ -1798,6 +1804,32 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                       );
                     })}
                   </div>
+                </div>
+                <div className="md:col-span-2 grid gap-4 md:grid-cols-2">
+                  <SearchableSelect
+                    label={isEn ? "UNIDO / VIM® Study Precision Gate" : "Grau do Estudo VIM® (Precisão UNIDO)"}
+                    value={w.study_tier || "full_feasibility"}
+                    onChange={(value) => form.setValue("study_tier", value, { shouldValidate: true })}
+                    options={(
+                      metadata.vim?.study_tiers ?? [
+                        { value: "opportunity", label: "Estudo de Oportunidade (±30%)" },
+                        { value: "pre_feasibility", label: "Pré-Viabilidade (±20%)" },
+                        { value: "full_feasibility", label: "Viabilidade Completa (±10%)" },
+                        { value: "bankable_appraisal", label: "Appraisal Bancável / DFI (±5%)" },
+                      ]
+                    ).map((st) => ({ value: st.value, label: st.label }))}
+                  />
+                  <SearchableSelect
+                    label={isEn ? "Project Mode (IPPA Module 6)" : "Modo de Implantação (IPPA Mód. 6)"}
+                    value={w.project_mode || "greenfield"}
+                    onChange={(value) => form.setValue("project_mode", value, { shouldValidate: true })}
+                    options={(
+                      metadata.vim?.project_modes ?? [
+                        { value: "greenfield", label: "Novo Empreendimento (Greenfield)" },
+                        { value: "expansion_modernization", label: "Expansão / Modernização (Brownfield)" },
+                      ]
+                    ).map((m) => ({ value: m.value, label: m.label }))}
+                  />
                 </div>
                 <div className="md:col-span-2">
                   <Textarea
