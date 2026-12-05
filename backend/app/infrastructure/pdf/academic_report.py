@@ -76,9 +76,16 @@ class AcademicReportPdf(InternationalReportPdf):
                 ["Distribution Mode", mode_lbl],
                 ["Analytical Skills", "I0 Breakdown, CAPM Sovereign Risk (Ke) & Fisher, FCFF, (1+r)^-t Discounting, NPV, IRR, DSCR & GVA"],
             ]
+            has_body_photos = bool(getattr(self, "include_editorial_photos", False) or getattr(self, "_project_photos", None))
+            sec_t2 = "02 · Sector Profile (HD Photo), Market & Macro GVA" if has_body_photos else "02 · Sector Profile, Market & Macro GVA"
+            sec_d2 = (
+                "Visual plate, TAM/SAM/SOM, trade context and GVA waterfall"
+                if has_body_photos
+                else "Operational profile, TAM/SAM/SOM, trade context and GVA waterfall"
+            )
             toc_rows = [
                 ["01 · Executive Case Summary & KPIs", "Investment framing, WACC, NPV, IRR and viability verdict", "Sec. 1"],
-                ["02 · Sector Profile (HD Photo), Market & Macro GVA", "Visual plate, TAM/SAM/SOM, trade context and GVA waterfall", "Sec. 2"],
+                [sec_t2, sec_d2, "Sec. 2"],
                 ["03 · CAPEX (I0), Financing, Income Statement & Break-Even", "CAPEX + NWC0, payroll, P&L and Break-Even analysis", "Sec. 3"],
                 ["04 · FCFF Cash Flows, Balance Sheet & Financial Ratios", "CFADS, DSCR debt coverage, Balance Sheet & liquidity/ROE", "Sec. 4"],
                 ["05 · Risk (Tornado/Monte Carlo) & IFC ESG Radar", "Stochastic simulation, IFC PS1–PS8 and Bankability A–F", "Sec. 5"],
@@ -111,12 +118,20 @@ class AcademicReportPdf(InternationalReportPdf):
                 ["Modo de Distribuição", mode_lbl],
                 ["Competências Trabalhadas", "I0, CAPM Soberano (Ke) & Fisher, DRE, FCFF, Factor (1+r)^-t, VAL, TIR, DSCR, Risco e VAB"],
             ]
+            has_body_photos = bool(getattr(self, "include_editorial_photos", False) or getattr(self, "_project_photos", None))
+            pt_t2 = "02 · Perfil Sectorial (Foto HD), Mercado & Macro VAB" if has_body_photos else "02 · Perfil Sectorial, Mercado & Macro VAB"
+            pt_d2 = (
+                "Prancha fotográfica, TAM/SAM/SOM, INE e Ponte Waterfall VAB"
+                if has_body_photos
+                else "Enquadramento operacional, TAM/SAM/SOM, estatísticas e Ponte Waterfall VAB"
+            )
+            pt_t5 = "05 · Riscos (Tornado/Monte Carlo) & ESG Radar (Foto HD)" if has_body_photos else "05 · Riscos (Tornado/Monte Carlo) & ESG Radar (IFC)"
             toc_rows = [
                 ["01 · Sumário do Caso de Estudo & KPIs", "Enquadramento do investimento, WACC, VAL, TIR e Parecer", "Pág. 3"],
-                ["02 · Perfil Sectorial (Foto HD), Mercado & Macro VAB", "Prancha fotográfica, TAM/SAM/SOM, INE e Ponte Waterfall VAB", "Pág. 4–6"],
+                [pt_t2, pt_d2, "Pág. 4–6"],
                 ["03 · CAPEX (I0), Financiamento, DRE & Break-Even", "CAPEX + NFM0, RH/INSS, DRE e Gráfico Ponto de Equilíbrio", "Pág. 7–8"],
                 ["04 · Fluxos FCFF, Balanço & Rácios Financeiros", "CFADS, DSCR, Balanço Patrimonial e Liquidez/ROA/ROE", "Pág. 9–11"],
-                ["05 · Riscos (Tornado/Monte Carlo) & ESG Radar (Foto HD)", "Simulação estocástica, IFC PS1–PS8 e Radar Bancável A–F", "Pág. 12–14"],
+                [pt_t5, "Simulação estocástica, IFC PS1–PS8 e Radar Bancável A–F", "Pág. 12–14"],
                 ["06 · Amortização da Dívida & Inventário de Custos", "Tabela Price/SAC, Gráfico Capital vs CFADS e Top Custos", "Pág. 15–16"],
                 ["07 · Caixa Aberta: Memória de Cálculo & CAPM/Fisher", "Fórmulas, substituições reais e tabela de desconto (1+r)^-t", "Mód. I"],
                 ["08 · Conceitos-Chave & Glossário Bilingue (PT/EN)", "Teoria vs prática e dicionário de siglas financeiras", "Mód. II"],

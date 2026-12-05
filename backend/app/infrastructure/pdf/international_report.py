@@ -16,6 +16,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm, mm
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
+    CondPageBreak,
     Flowable,
     HRFlowable,
     Image,
@@ -222,6 +223,7 @@ class InternationalReportPdf(PdfReportBuilder):
         template_style: str | None = None,
         summary_2p: bool = False,
         institutional_model: str | None = None,
+        include_editorial_photos: bool | None = None,
     ) -> None:
         super().__init__(
             data,
@@ -233,6 +235,12 @@ class InternationalReportPdf(PdfReportBuilder):
         self.summary_2p = bool(summary_2p) or (
             str(getattr(data, "deliverable_format", "") or "").strip().lower() == "executive_summary_2p"
         )
+        self.include_editorial_photos = (
+            bool(include_editorial_photos)
+            if include_editorial_photos is not None
+            else bool(getattr(data, "include_editorial_photos", False))
+        )
+        self._project_photos = list(getattr(data, "project_photos", None) or [])
         t = self.theme
         self.NAVY = t.primary
         self.NAVY_SURFACE = t.primary
@@ -280,14 +288,43 @@ class InternationalReportPdf(PdfReportBuilder):
         if not self.summary_2p and citation:
             self.elements.append(_FootnoteAnchor(citation))
 
-    def _resolve_photo_path(self, kind: str = "sector") -> Path | None:
+    def _resolve_project_photo_entry(self, kind: str = "sector") -> dict | None:
+        """Resolve foto própria do projecto (se enviada) ou do acervo editorial apenas se activado."""
+        for raw in self._project_photos:
+            if isinstance(raw, str):
+                p = Path(raw)
+                if p.exists():
+                    return {"path": p, "title": None, "caption": None, "is_project_photo": True}
+            elif isinstance(raw, dict):
+                raw_path = raw.get("path") or raw.get("file_path")
+                if not raw_path:
+                    continue
+                item_kind = str(raw.get("kind") or "sector").strip().lower()
+                if item_kind in (kind, "all", "any") and Path(str(raw_path)).exists():
+                    return {
+                        "path": Path(str(raw_path)),
+                        "title": raw.get("title"),
+                        "caption": raw.get("caption"),
+                        "is_project_photo": True,
+                    }
+
+        if not self.include_editorial_photos:
+            return None
+
         from app.infrastructure.pdf.sector_photos import resolve_sector_photo_path
 
-        return resolve_sector_photo_path(
+        path = resolve_sector_photo_path(
             self.data.project.sector,
             kind=kind,
             report_kind=getattr(self, "_report_kind", None),
         )
+        if path is None:
+            return None
+        return {"path": path, "title": None, "caption": None, "is_project_photo": False}
+
+    def _resolve_photo_path(self, kind: str = "sector") -> Path | None:
+        entry = self._resolve_project_photo_entry(kind)
+        return entry["path"] if entry else None
 
     def _photo_plate_card(
         self,
@@ -298,18 +335,27 @@ class InternationalReportPdf(PdfReportBuilder):
         width: float = 18.0 * cm,
         img_h: float = 4.9 * cm,
     ):
-        """Prancha fotográfica editorial em alta resolução (300 DPI) estilo IFC / Banco Mundial."""
-        path = self._resolve_photo_path(kind)
-        if path is None:
-            return Spacer(1, 0.1 * cm)
+        """Prancha fotográfica editorial ou evidência fotográfica própria do projecto (opcional)."""
+        entry = self._resolve_project_photo_entry(kind)
+        if entry is None:
+            return None
+        path = entry["path"]
         img_w = width - 0.35 * cm
         img = Image(str(path), width=img_w, height=img_h)
-        src_lbl = self._t(
-            "Fonte: Acervo Fotográfico Editorial ViabilizA+ África (300 DPI)",
-            "Source: ViabilizA+ Africa Editorial Photo Archive (300 DPI)",
-        )
+        eff_title = entry.get("title") or title
+        eff_caption = entry.get("caption") or caption
+        if entry.get("is_project_photo"):
+            src_lbl = self._t(
+                "Fonte: Registo Fotográfico do Promotor / Projecto",
+                "Source: Sponsor / Project Field Photography",
+            )
+        else:
+            src_lbl = self._t(
+                "Fonte: Acervo Fotográfico Editorial ViabilizA+ África (300 DPI)",
+                "Source: ViabilizA+ Africa Editorial Photo Archive (300 DPI)",
+            )
         cap_p = Paragraph(
-            f"<b>{title}</b><br/><font size='6.8' color='{self.theme.text_muted_hex}'>{caption} · <i>{src_lbl}</i></font>",
+            f"<b>{eff_title}</b><br/><font size='6.8' color='{self.theme.text_muted_hex}'>{eff_caption} · <i>{src_lbl}</i></font>",
             self.styles["ExecCell"],
         )
         t_plate = Table([[img], [cap_p]], colWidths=[width])
@@ -674,7 +720,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 parent=self.styles["Normal"],
                 fontName="Helvetica",
                 fontSize=7.5,
-                leading=9.5,
+                leading=10.4,
                 textColor=self.TEXT_DARK,
             )
         )
@@ -684,7 +730,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 parent=self.styles["Normal"],
                 fontName="Helvetica-Bold",
                 fontSize=7.5,
-                leading=9.5,
+                leading=10.4,
                 textColor=self.NAVY,
             )
         )
@@ -694,7 +740,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 parent=self.styles["Normal"],
                 fontName="Helvetica",
                 fontSize=7.5,
-                leading=9.5,
+                leading=10.4,
                 alignment=TA_RIGHT,
                 textColor=self.TEXT_DARK,
             )
@@ -705,7 +751,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 parent=self.styles["Normal"],
                 fontName="Helvetica-Bold",
                 fontSize=7.5,
-                leading=9.5,
+                leading=10.4,
                 alignment=TA_RIGHT,
                 textColor=self.NAVY,
             )
@@ -716,7 +762,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 parent=self.styles["Normal"],
                 fontName="Helvetica",
                 fontSize=7.0,
-                leading=9.0,
+                leading=9.4,
                 alignment=TA_RIGHT,
                 textColor=self.TEXT_DARK,
             )
@@ -727,7 +773,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 parent=self.styles["Normal"],
                 fontName="Helvetica-Bold",
                 fontSize=7.0,
-                leading=9.0,
+                leading=9.4,
                 alignment=TA_RIGHT,
                 textColor=self.NAVY,
             )
@@ -737,8 +783,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 name="ExecNumCompact",
                 parent=self.styles["Normal"],
                 fontName="Helvetica",
-                fontSize=6.0,
-                leading=7.8,
+                fontSize=6.5,
+                leading=8.8,
                 alignment=TA_RIGHT,
                 textColor=self.TEXT_DARK,
             )
@@ -748,8 +794,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 name="ExecNumCompactBold",
                 parent=self.styles["Normal"],
                 fontName="Helvetica-Bold",
-                fontSize=6.0,
-                leading=7.8,
+                fontSize=6.5,
+                leading=8.8,
                 alignment=TA_RIGHT,
                 textColor=self.NAVY,
             )
@@ -760,7 +806,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 parent=self.styles["Normal"],
                 fontName="Helvetica",
                 fontSize=7.5,
-                leading=9.5,
+                leading=10.4,
                 alignment=TA_CENTER,
                 textColor=self.TEXT_DARK,
             )
@@ -846,8 +892,8 @@ class InternationalReportPdf(PdfReportBuilder):
         cmds = [
             ("ALIGN", (0, 0), (-1, 0), "CENTER"),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("TOPPADDING", (0, 0), (-1, -1), 2.8),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 2.8),
+            ("TOPPADDING", (0, 0), (-1, -1), 3.8),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3.8),
             ("LEFTPADDING", (0, 0), (-1, -1), h_pad),
             ("RIGHTPADDING", (0, 0), (-1, -1), h_pad),
             ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, self.ROW_ALT]),
@@ -1862,19 +1908,6 @@ class InternationalReportPdf(PdfReportBuilder):
             )
         )
         self.elements.append(Spacer(1, 0.10 * cm))
-        self.elements.append(
-            build_vuiff_pillars_chart(
-                pillars=v_idx.get("pillars") or [],
-                overall_score=float(v_idx.get("overall_score") or 0.0),
-                decision=str(v_idx.get("decision") or self._t("Aprovar", "Approve")),
-                width=510,
-                height=96,
-                theme=self.theme,
-                language=self.lang,
-            )
-        )
-        self.elements.append(Spacer(1, 0.10 * cm))
-
         # 1.3 Recomendação Final
         _, verdict_title, verdict_body, verdict_bg, verdict_border = self._compute_verdict()
         v_dec = str(v_idx.get("decision", self._t("Aprovar", "Approve")))
@@ -1895,8 +1928,25 @@ class InternationalReportPdf(PdfReportBuilder):
                 ]
             )
         )
-        self.elements.append(t_verdict)
-        self.elements.append(PageBreak())
+        self.elements.append(
+            KeepTogether(
+                [
+                    build_vuiff_pillars_chart(
+                        pillars=v_idx.get("pillars") or [],
+                        overall_score=float(v_idx.get("overall_score") or 0.0),
+                        decision=str(v_idx.get("decision") or self._t("Aprovar", "Approve")),
+                        width=510,
+                        height=96,
+                        theme=self.theme,
+                        language=self.lang,
+                    ),
+                    Spacer(1, 0.10 * cm),
+                    t_verdict,
+                ]
+            )
+        )
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # PÁGINA 4: II. CARACTERIZAÇÃO DO NEGÓCIO & ANÁLISE DE MERCADO
@@ -1921,24 +1971,29 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         self.elements.append(Spacer(1, 0.3 * cm))
 
-        self.elements.append(Paragraph(f"<b>{self._t('2.1. Enquadramento Visual & Modelo Operacional do Negócio [3]', '2.1. Visual Profile & Business Operating Model [3]')}</b>", self.styles["ExecH2"]))
         self._footnote(f"[3] {cp['stats_agency']} ({c_name}) — {self._t('Estatísticas Económicas, Censos Empresariais e Contas Nacionais.', 'Economic Statistics, Business Census & National Accounts.')}")
         self._footnote(f"[6] {cp['investment_agency']} ({c_name}) — {strat}.")
-        self.elements.append(
-            self._photo_plate_card(
-                kind="sector",
-                title=self._t(
-                    f"Prancha Fotográfica Sectorial — {self._sector_pt} ({p.company_province or c_name})",
-                    f"Sector Editorial Plate — {self._sector_pt} ({p.company_province or c_name})",
-                ),
-                caption=self._t(
-                    f"Representação operacional de referência para unidades do sector {self._sector_pt} em {c_name}.",
-                    f"Reference operational facility for the {self._sector_pt} sector in {c_name}.",
-                ),
-                img_h=4.9 * cm,
-            )
+        sec_plate = self._photo_plate_card(
+            kind="sector",
+            title=self._t(
+                f"Prancha Fotográfica Sectorial — {self._sector_pt} ({p.company_province or c_name})",
+                f"Sector Editorial Plate — {self._sector_pt} ({p.company_province or c_name})",
+            ),
+            caption=self._t(
+                f"Representação operacional de referência para unidades do sector {self._sector_pt} em {c_name}.",
+                f"Reference operational facility for the {self._sector_pt} sector in {c_name}.",
+            ),
+            img_h=4.9 * cm,
         )
-        self.elements.append(Spacer(1, 0.25 * cm))
+        sec_h2 = (
+            self._t("2.1. Enquadramento Visual & Modelo Operacional do Negócio [3]", "2.1. Visual Profile & Business Operating Model [3]")
+            if sec_plate is not None
+            else self._t("2.1. Enquadramento & Modelo Operacional do Negócio [3]", "2.1. Operational Scope & Business Operating Model [3]")
+        )
+        self.elements.append(Paragraph(f"<b>{sec_h2}</b>", self.styles["ExecH2"]))
+        if sec_plate is not None:
+            self.elements.append(sec_plate)
+            self.elements.append(Spacer(1, 0.25 * cm))
         biz_model_rows = [
             [
                 self._t("Proposta de Valor & Foco", "Value Proposition & Focus"),
@@ -2071,24 +2126,22 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         t_mkt_viz = Table([[c_mkt, c_cost]], colWidths=[9.0 * cm, 9.0 * cm])
         t_mkt_viz.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
-        self.elements.append(t_mkt_viz)
-        self.elements.append(Spacer(1, 0.16 * cm))
         mkt_share = (rev_y1_mkt / sam_v * 100.0) if sam_v > 0 else float(comm.get("market_share_pct", 0.0))
-        self.elements.append(
-            self._insight_callout(
-                self._t("Leitura de Mercado & Benchmarking", "Market & Benchmarking Readout"),
-                self._t(
-                    f"A receita prevista no Ano 1 ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) representa apenas <b>{mkt_share:.2f}%</b> "
-                    f"do mercado endereçável (SAM), conferindo elevada margem realista de absorção sem saturação. "
-                    f"Com CAGR de <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> e margem EBITDA média de "
-                    f"<b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b>, o modelo posiciona-se competitivamente face ao benchmark regional.",
-                    f"Projected Year 1 revenue ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) captures just <b>{mkt_share:.2f}%</b> "
-                    f"of the Serviceable Addressable Market (SAM), providing realistic market-absorption headroom. "
-                    f"With <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> CAGR and <b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b> EBITDA margin, the project compares strongly against regional peers.",
-                ),
-            )
+        mkt_callout = self._insight_callout(
+            self._t("Leitura de Mercado & Benchmarking", "Market & Benchmarking Readout"),
+            self._t(
+                f"A receita prevista no Ano 1 ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) representa apenas <b>{mkt_share:.2f}%</b> "
+                f"do mercado endereçável (SAM), conferindo elevada margem realista de absorção sem saturação. "
+                f"Com CAGR de <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> e margem EBITDA média de "
+                f"<b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b>, o modelo posiciona-se competitivamente face ao benchmark regional.",
+                f"Projected Year 1 revenue ({self._safe_money(rev_y1_mkt / max(fx, 1e-9))}) captures just <b>{mkt_share:.2f}%</b> "
+                f"of the Serviceable Addressable Market (SAM), providing realistic market-absorption headroom. "
+                f"With <b>{float(comm.get('cagr_pct', 0)):.1f}%</b> CAGR and <b>{self._safe_num((self.data.indicators_summary or {}).get('ebitda_margin'), 0.0):.1f}%</b> EBITDA margin, the project compares strongly against regional peers.",
+            ),
         )
-        self.elements.append(PageBreak())
+        self.elements.append(KeepTogether([t_mkt_viz, Spacer(1, 0.16 * cm), mkt_callout]))
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # PÁGINA 4B: 2B. AMBIENTE ECONÓMICO, VAB & SUBSTITUIÇÃO DE IMPORTAÇÕES (IFC)
@@ -2702,21 +2755,21 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(sec_diagram)
         self.elements.append(Spacer(1, 0.25 * cm))
         self._footnote("[5] IFC — Performance Standards PS5 & PS6 (Land Acquisition, Infrastructure & Biodiversity).")
-        self.elements.append(
-            self._photo_plate_card(
-                kind="infra",
-                title=self._t(
-                    f"Infraestrutura Regional, Acessos & Corredor Logístico ({p.company_province or c_name})",
-                    f"Regional Infrastructure, Access Roads & Logistics Corridor ({p.company_province or c_name})",
-                ),
-                caption=self._t(
-                    f"Enquadramento logístico e portuário/rodoviário de suporte ao escoamento produtivo em {c_name} [5].",
-                    f"Regional port, road, and logistics infrastructure supporting project distribution in {c_name} [5].",
-                ),
-                img_h=4.3 * cm,
-            )
+        infra_plate = self._photo_plate_card(
+            kind="infra",
+            title=self._t(
+                f"Infraestrutura Regional, Acessos & Corredor Logístico ({p.company_province or c_name})",
+                f"Regional Infrastructure, Access Roads & Logistics Corridor ({p.company_province or c_name})",
+            ),
+            caption=self._t(
+                f"Enquadramento logístico e portuário/rodoviário de suporte ao escoamento produtivo em {c_name} [5].",
+                f"Regional port, road, and logistics infrastructure supporting project distribution in {c_name} [5].",
+            ),
+            img_h=4.3 * cm,
         )
-        self.elements.append(Spacer(1, 0.25 * cm))
+        if infra_plate is not None:
+            self.elements.append(infra_plate)
+            self.elements.append(Spacer(1, 0.25 * cm))
 
         # 3.5 Viabilidade Técnica (B) & Viabilidade Operacional (C)
         yes_no = lambda cond: self._t("Sim", "Yes") if cond else self._t("Não", "No")
@@ -3213,7 +3266,7 @@ class InternationalReportPdf(PdfReportBuilder):
 
         # Síntese Analítica DRE + Gráfico Minimalista de Break-Even
         self._footnote(f"[4] {acc_std} — {self._t('Normativo Contabilístico e Fiscal Aplicável', 'Applicable Accounting & Corporate Tax Framework')} ({self._country_name}).")
-        self.elements.append(Paragraph(f"<b>{self._t('5.2. Análise de Rentabilidade & Gráfico Linear de Ponto de Equilíbrio (Break-Even) [4]', '5.2. Profitability Analysis & Linear Break-Even Chart [4]')}</b>", self.styles["ExecH2"]))
+        dre_h2 = Paragraph(f"<b>{self._t('5.2. Análise de Rentabilidade & Gráfico Linear de Ponto de Equilíbrio (Break-Even) [4]', '5.2. Profitability Analysis & Linear Break-Even Chart [4]')}</b>", self.styles["ExecH2"])
         total_ebitda = sum(ebitda)
         total_net = sum(net_inc)
         s_dre = self.data.indicators_summary or {}
@@ -3271,8 +3324,9 @@ class InternationalReportPdf(PdfReportBuilder):
                 ]
             )
         )
-        self.elements.append(t_dre_viz)
-        self.elements.append(PageBreak())
+        self.elements.append(KeepTogether([dre_h2, t_dre_viz]))
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # PÁGINA 8: VI. FLUXOS DE CAIXA (FCFF/FCFE), CFADS & SERVIÇO DA DÍVIDA
@@ -3469,7 +3523,8 @@ class InternationalReportPdf(PdfReportBuilder):
                     self.styles["ExecBody"],
                 )
             )
-        self.elements.append(PageBreak())
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # PÁGINA 8B: VII. BALANÇO PREVISIONAL & PAINEL GRÁFICO DINÂMICO
@@ -3572,7 +3627,7 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.3 * cm))
 
         # 7.2 Gráficos Dinâmicos Vectoriais
-        self.elements.append(Paragraph(f"<b>{self._t('7.2. Painel Visual de Desempenho Operacional, CAPEX e Payback', '7.2. Visual Dashboard: Operating Performance, CAPEX & Payback')}</b>", self.styles["ExecH2"]))
+        bal_viz_h2 = Paragraph(f"<b>{self._t('7.2. Painel Visual de Desempenho Operacional, CAPEX e Payback', '7.2. Visual Dashboard: Operating Performance, CAPEX & Payback')}</b>", self.styles["ExecH2"])
         op_years = [int(y) for y in years if int(y) > 0]
         op_idx = [i for i, y in enumerate(years) if int(y) > 0]
         rev_arr = cf.get("revenue") or []
@@ -3586,8 +3641,6 @@ class InternationalReportPdf(PdfReportBuilder):
         ebitdas = [(float(ebitda_arr[i]) if i < len(ebitda_arr) else 0.0) * fx for i in op_idx]
 
         chart1 = build_revenue_opex_ebitda_chart(op_years, revs, opxs, ebitdas, currency=self.currency, width=508, height=145, theme=self.theme, language=self.lang)
-        self.elements.append(chart1)
-        self.elements.append(Spacer(1, 0.25 * cm))
 
         capex_items = [i for i in (self.data.cost_items or []) if str(i.get("type", "")).lower() == "capex"]
         cat_totals: dict[str, float] = {}
@@ -3606,8 +3659,9 @@ class InternationalReportPdf(PdfReportBuilder):
         chart3 = build_cumulative_cashflow_chart([int(y) for y in years], cum_scaled, currency=self.currency, width=250, height=138, theme=self.theme, language=self.lang)
         chart_row = Table([[chart2, chart3]], colWidths=[9.0 * cm, 9.0 * cm])
         chart_row.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-        self.elements.append(chart_row)
-        self.elements.append(PageBreak())
+        self.elements.append(KeepTogether([bal_viz_h2, chart1, Spacer(1, 0.25 * cm), chart_row]))
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # PÁGINA 8C: VII-B. RÁCIOS FINANCEIROS, LIQUIDEZ, SOLVÊNCIA & RENTABILIDADE
@@ -3735,34 +3789,31 @@ class InternationalReportPdf(PdfReportBuilder):
             aut_series.append(round((cp_v / tot_a * 100.0) if tot_a > 0 else 0.0, 1))
             roe_series.append(round((ni_y / cp_v * 100.0) if cp_v > 0 else 0.0, 1))
 
-        self.elements.append(
-            build_balance_ratios_trend_chart(
-                years=op_years,
-                autonomy_pct=aut_series,
-                roe_pct=roe_series,
-                width=510,
-                height=124,
-                theme=self.theme,
-                language=self.lang,
-            )
+        ratios_chart = build_balance_ratios_trend_chart(
+            years=op_years,
+            autonomy_pct=aut_series,
+            roe_pct=roe_series,
+            width=510,
+            height=124,
+            theme=self.theme,
+            language=self.lang,
         )
-        self.elements.append(Spacer(1, 0.14 * cm))
         aut_last = aut_series[-1] if aut_series else 0.0
         roe_avg = sum(roe_series) / len(roe_series) if roe_series else 0.0
-        self.elements.append(
-            self._insight_callout(
-                self._t("Leitura de Bancabilidade, Liquidez & Retorno (Cap. 9 & 18)", "Bankability, Liquidity & Return Readout (Ch. 9 & 18)"),
-                self._t(
-                    f"A Autonomia Financeira converge para <b>{aut_last:.1f}%</b> no Ano {op_years[-1] if op_years else self._horizon}, "
-                    f"com ROE médio de <b>{roe_avg:.1f}%</b>/ano. Em óptica bancária, o projecto apresenta <b>MIRR {mirr_8}</b>, "
-                    f"<b>LLCR {llcr_8}</b> e capacidade máxima de dívida de <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> a DSCR 1.25x.",
-                    f"Equity Autonomy converges to <b>{aut_last:.1f}%</b> in Year {op_years[-1] if op_years else self._horizon}, "
-                    f"with average ROE of <b>{roe_avg:.1f}%</b>/yr. From a lender perspective, the project achieves <b>MIRR {mirr_8}</b>, "
-                    f"<b>LLCR {llcr_8}</b>, and maximum bankable debt capacity of <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> at 1.25x DSCR.",
-                ),
-            )
+        ratios_callout = self._insight_callout(
+            self._t("Leitura de Bancabilidade, Liquidez & Retorno (Cap. 9 & 18)", "Bankability, Liquidity & Return Readout (Ch. 9 & 18)"),
+            self._t(
+                f"A Autonomia Financeira converge para <b>{aut_last:.1f}%</b> no Ano {op_years[-1] if op_years else self._horizon}, "
+                f"com ROE médio de <b>{roe_avg:.1f}%</b>/ano. Em óptica bancária, o projecto apresenta <b>MIRR {mirr_8}</b>, "
+                f"<b>LLCR {llcr_8}</b> e capacidade máxima de dívida de <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> a DSCR 1.25x.",
+                f"Equity Autonomy converges to <b>{aut_last:.1f}%</b> in Year {op_years[-1] if op_years else self._horizon}, "
+                f"with average ROE of <b>{roe_avg:.1f}%</b>/yr. From a lender perspective, the project achieves <b>MIRR {mirr_8}</b>, "
+                f"<b>LLCR {llcr_8}</b>, and maximum bankable debt capacity of <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> at 1.25x DSCR.",
+            ),
         )
-        self.elements.append(PageBreak())
+        self.elements.append(KeepTogether([ratios_chart, Spacer(1, 0.14 * cm), ratios_callout]))
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # PÁGINA 9: VIII. ANÁLISE DE RISCO, SENSIBILIDADE, MONTE CARLO & ESG (IFC)
@@ -3954,29 +4005,29 @@ class InternationalReportPdf(PdfReportBuilder):
             language=self.lang,
         )
         self.elements.append(esg_bars)
-        self.elements.append(PageBreak())
+        esg_plate = self._photo_plate_card(
+            kind="esg",
+            title=self._t("Governação Corporativa, Talento Qualificado & Práticas Sustentáveis (ESG)", "Corporate Governance, Skilled Workforce & Sustainable Operations (ESG)"),
+            caption=self._t(
+                f"Alinhamento aos Padrões de Desempenho IFC PS1–PS4, segurança laboral e inclusão de género/juventude ({int(esg_d.get('jobs_created', 12))} postos) [5].",
+                f"Aligned with IFC PS1–PS4 Performance Standards, workplace safety, and gender/youth inclusion ({int(esg_d.get('jobs_created', 12))} jobs) [5].",
+            ),
+            img_h=5.2 * cm,
+        )
+        if esg_plate is not None:
+            self.elements.append(PageBreak())
+        else:
+            self.elements.append(CondPageBreak(9.5 * cm))
+            self.elements.append(Spacer(1, 0.35 * cm))
 
-        # Sub-página VIII-B: Prancha Fotográfica ESG & Radar Bancável (A–F)
-        self.elements.append(
-            self._banner_header(
-                "VIII-B",
-                self._t("SUSTENTABILIDADE ESG, CAPITAL HUMANO & GOVERNAÇÃO CORPORATIVA", "ESG SUSTAINABILITY, HUMAN CAPITAL & CORPORATE GOVERNANCE"),
-                self._t("Evidência Editorial de Inclusão Social, Radar Bancável (A–F) e Segurança Operacional [5]", "Editorial Visuals of Social Inclusion, Bankability Radar (A–F) & HSE Safety [5]"),
-            )
+        # Sub-página VIII-B: Radar Bancável (A–F) & Compromissos ESG (com foto opcional se fornecida)
+        banner_viiib = self._banner_header(
+            "VIII-B",
+            self._t("SUSTENTABILIDADE ESG, CAPITAL HUMANO & GOVERNAÇÃO CORPORATIVA", "ESG SUSTAINABILITY, HUMAN CAPITAL & CORPORATE GOVERNANCE"),
+            self._t("Radar Bancável (A–F), Inclusão Social e Segurança Operacional [5]", "Bankability Radar (A–F), Social Inclusion & HSE Governance [5]")
+            if esg_plate is None
+            else self._t("Evidência Editorial de Inclusão Social, Radar Bancável (A–F) e Segurança Operacional [5]", "Editorial Visuals of Social Inclusion, Bankability Radar (A–F) & HSE Safety [5]"),
         )
-        self.elements.append(Spacer(1, 0.25 * cm))
-        self.elements.append(
-            self._photo_plate_card(
-                kind="esg",
-                title=self._t("Governação Corporativa, Talento Qualificado & Práticas Sustentáveis (ESG)", "Corporate Governance, Skilled Workforce & Sustainable Operations (ESG)"),
-                caption=self._t(
-                    f"Alinhamento aos Padrões de Desempenho IFC PS1–PS4, segurança laboral e inclusão de género/juventude ({int(esg_d.get('jobs_created', 12))} postos) [5].",
-                    f"Aligned with IFC PS1–PS4 Performance Standards, workplace safety, and gender/youth inclusion ({int(esg_d.get('jobs_created', 12))} jobs) [5].",
-                ),
-                img_h=5.2 * cm,
-            )
-        )
-        self.elements.append(Spacer(1, 0.25 * cm))
         radar_chart = build_bankability_radar_chart(
             pillars=b_idx.get("pillar_scores") or {},
             overall_score=float(b_idx.get("overall_score_pct", 0.0)),
@@ -3997,8 +4048,17 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         esg_lower = Table([[radar_chart, esg_commit_tbl]], colWidths=[9.0 * cm, 9.0 * cm])
         esg_lower.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("VALIGN", (0, 0), (-1, -1), "MIDDLE")]))
-        self.elements.append(esg_lower)
-        self.elements.append(PageBreak())
+        if esg_plate is not None:
+            self.elements.append(banner_viiib)
+            self.elements.append(Spacer(1, 0.25 * cm))
+            self.elements.append(esg_plate)
+            self.elements.append(Spacer(1, 0.25 * cm))
+            self.elements.append(esg_lower)
+            self.elements.append(PageBreak())
+        else:
+            self.elements.append(KeepTogether([banner_viiib, Spacer(1, 0.25 * cm), esg_lower]))
+            self.elements.append(CondPageBreak(11.0 * cm))
+            self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # CAPÍTULO IX: FUNDOS DE INVESTIMENTO — EQUITY VALUATION, MOIC & EXIT
@@ -4089,36 +4149,33 @@ class InternationalReportPdf(PdfReportBuilder):
 
         fx_eq = float(self.data.exchange_rate or 1.0)
         mults = eq.get("multiples_table") or []
-        self.elements.append(
-            build_multiples_moic_chart(
-                multiples_table=mults,
-                currency=self.currency,
-                fx_rate=fx_eq,
-                width=510,
-                height=118,
-                theme=self.theme,
-                language=self.lang,
-            )
+        moic_chart = build_multiples_moic_chart(
+            multiples_table=mults,
+            currency=self.currency,
+            fx_rate=fx_eq,
+            width=510,
+            height=118,
+            theme=self.theme,
+            language=self.lang,
         )
-        self.elements.append(Spacer(1, 0.14 * cm))
         moic_min = float(mults[0].get("moic", 0.0)) if mults else float(eq.get("base_moic_5x", 0.0))
         moic_max = float(mults[-1].get("moic", 0.0)) if mults else float(eq.get("base_moic_5x", 0.0))
-        self.elements.append(
-            self._insight_callout(
-                self._t("Leitura para Fundos de Private Equity & Venture Capital", "Private Equity & Venture Capital Readout"),
-                self._t(
-                    f"O Enterprise Value DCF atinge <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
-                    f"Em saída por múltiplos de EBITDA no Ano {horizon}, o retorno para o accionista varia entre "
-                    f"<b>{moic_min:.2f}x</b> (conservador) e <b>{moic_max:.2f}x MOIC</b> (expansão), com múltiplo base de "
-                    f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> e TIR do Accionista de <b>{irr_eq_str}</b>.",
-                    f"DCF Enterprise Value reaches <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
-                    f"Under Year {horizon} EBITDA exit multiples, equity returns span "
-                    f"<b>{moic_min:.2f}x</b> (conservative) to <b>{moic_max:.2f}x MOIC</b> (upside), with a base case multiple of "
-                    f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> and Equity IRR of <b>{irr_eq_str}</b>.",
-                ),
-            )
+        moic_callout = self._insight_callout(
+            self._t("Leitura para Fundos de Private Equity & Venture Capital", "Private Equity & Venture Capital Readout"),
+            self._t(
+                f"O Enterprise Value DCF atinge <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
+                f"Em saída por múltiplos de EBITDA no Ano {horizon}, o retorno para o accionista varia entre "
+                f"<b>{moic_min:.2f}x</b> (conservador) e <b>{moic_max:.2f}x MOIC</b> (expansão), com múltiplo base de "
+                f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> e TIR do Accionista de <b>{irr_eq_str}</b>.",
+                f"DCF Enterprise Value reaches <b>{self._safe_money(eq.get('dcf_enterprise_value', 0.0))}</b>. "
+                f"Under Year {horizon} EBITDA exit multiples, equity returns span "
+                f"<b>{moic_min:.2f}x</b> (conservative) to <b>{moic_max:.2f}x MOIC</b> (upside), with a base case multiple of "
+                f"<b>{float(eq.get('base_moic_5x', 0.0)):.2f}x</b> and Equity IRR of <b>{irr_eq_str}</b>.",
+            ),
         )
-        self.elements.append(PageBreak())
+        self.elements.append(KeepTogether([moic_chart, Spacer(1, 0.14 * cm), moic_callout]))
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # CAPÍTULO X: ANEXO A — CRONOGRAMA DETALHADO DE AMORTIZAÇÃO DA DÍVIDA
@@ -4227,9 +4284,6 @@ class InternationalReportPdf(PdfReportBuilder):
             theme=self.theme,
             language=self.lang,
         )
-        self.elements.append(d_chart)
-        self.elements.append(Spacer(1, 0.2 * cm))
-
         cov_note = self._t(
             f"<b>10.1. Notas de Serviço da Dívida & Covenants Bancários ({cp['central_bank']} / DFI):</b> "
             f"O capital mutuado inicial de <b>{self._safe_money(opening_debt)}</b> gera encargos financeiros totais de "
@@ -4241,8 +4295,9 @@ class InternationalReportPdf(PdfReportBuilder):
             f"<b>{self._safe_money(tot_int)}</b> over tenor, yielding a cumulative interest tax shield (25%) of <b>{self._safe_money(tot_shield)}</b>. "
             f"Repayments observe the <b>{grace_yrs}-year</b> grace period and preserve liquidity compatible with min DSCR >= 1.20x ({cp['central_bank']}) and 1.25x (IFC/AfDB).",
         )
-        self.elements.append(Paragraph(cov_note, self.styles["ExecBody"]))
-        self.elements.append(PageBreak())
+        self.elements.append(KeepTogether([d_chart, Spacer(1, 0.2 * cm), Paragraph(cov_note, self.styles["ExecBody"])]))
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # CAPÍTULO XI: ANEXO B — MATRIZ DE RISCOS & PADRÕES IFC PS1–PS8 (2 PÁGS)
@@ -5114,49 +5169,46 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.16 * cm))
         fx_sc = float(self.data.exchange_rate or 1.0)
         sc4_list = vu.get("scenarios_4") or []
-        self.elements.append(
-            build_scenarios_npv_chart(
-                scenarios=sc4_list,
-                currency=self.currency,
-                fx_rate=fx_sc,
-                width=510,
-                height=118,
-                theme=self.theme,
-                language=self.lang,
-            )
+        scen_chart = build_scenarios_npv_chart(
+            scenarios=sc4_list,
+            currency=self.currency,
+            fx_rate=fx_sc,
+            width=510,
+            height=118,
+            theme=self.theme,
+            language=self.lang,
         )
-        self.elements.append(Spacer(1, 0.12 * cm))
         sens_all = vu.get("sensitivity_7_vars") or []
         worst_sens = min(sens_all, key=lambda r: float(r.get("npv") or 0.0)) if sens_all else None
         stress_sc = sc4_list[-1] if sc4_list else None
-        self.elements.append(
-            self._insight_callout(
-                self._t("Leitura de Sensibilidade & Resiliência ao Stress (Cap. 14–16)", "Sensitivity & Stress Resilience Readout (Ch. 14–16)"),
-                self._t(
-                    (
-                        f"Entre os 11 choques simulados, a variável mais sensível é <b>{worst_sens['variable']}</b> "
-                        f"(VPL ajustado para <b>{self._safe_money(worst_sens['npv'])}</b>). "
-                        if worst_sens else ""
-                    ) + (
-                        f"No <b>Cenário Stress Severo</b> (-25% Receita / +15% Custos), o projecto apresenta VPL de "
-                        f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), enquanto o Monte Carlo "
-                        f"indica <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> de probabilidade de NPV positivo."
-                        if stress_sc else ""
-                    ),
-                    (
-                        f"Across the 11 simulated shocks, the highest sensitivity is on <b>{worst_sens['variable']}</b> "
-                        f"(adjusted NPV of <b>{self._safe_money(worst_sens['npv'])}</b>). "
-                        if worst_sens else ""
-                    ) + (
-                        f"Under the <b>Severe Stress Case</b> (-25% Revenue / +15% Costs), NPV reaches "
-                        f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), while Monte Carlo "
-                        f"shows a <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> probability of positive NPV."
-                        if stress_sc else ""
-                    ),
+        scen_callout = self._insight_callout(
+            self._t("Leitura de Sensibilidade & Resiliência ao Stress (Cap. 14–16)", "Sensitivity & Stress Resilience Readout (Ch. 14–16)"),
+            self._t(
+                (
+                    f"Entre os 11 choques simulados, a variável mais sensível é <b>{worst_sens['variable']}</b> "
+                    f"(VPL ajustado para <b>{self._safe_money(worst_sens['npv'])}</b>). "
+                    if worst_sens else ""
+                ) + (
+                    f"No <b>Cenário Stress Severo</b> (-25% Receita / +15% Custos), o projecto apresenta VPL de "
+                    f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), enquanto o Monte Carlo "
+                    f"indica <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> de probabilidade de NPV positivo."
+                    if stress_sc else ""
                 ),
-            )
+                (
+                    f"Across the 11 simulated shocks, the highest sensitivity is on <b>{worst_sens['variable']}</b> "
+                    f"(adjusted NPV of <b>{self._safe_money(worst_sens['npv'])}</b>). "
+                    if worst_sens else ""
+                ) + (
+                    f"Under the <b>Severe Stress Case</b> (-25% Revenue / +15% Costs), NPV reaches "
+                    f"<b>{self._safe_money(stress_sc['npv'])}</b> ({stress_sc['verdict']}), while Monte Carlo "
+                    f"shows a <b>{float(mc_sum.get('prob_npv_positive_pct', 0)):.1f}%</b> probability of positive NPV."
+                    if stress_sc else ""
+                ),
+            ),
         )
-        self.elements.append(PageBreak())
+        self.elements.append(KeepTogether([scen_chart, Spacer(1, 0.12 * cm), scen_callout]))
+        self.elements.append(CondPageBreak(11.5 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
         # PÁGINA B: Cap. 11, 19, 20 & 21
         self.elements.append(

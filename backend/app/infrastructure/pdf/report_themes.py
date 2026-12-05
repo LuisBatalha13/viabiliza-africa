@@ -321,6 +321,51 @@ def _prepend_canvas_ops(c, draw_fn) -> None:
     c._code[0:0] = bg_ops
 
 
+def _wrap_canvas_text(c, text: str, font_name: str, font_size: float, max_width: float, max_lines: int = 2) -> list[str]:
+    """Quebra texto em até `max_lines` linhas para caber em `max_width` sem cortar palavras a meio."""
+    words = (text or "").split()
+    if not words:
+        return [""]
+    lines: list[str] = []
+    cur = words[0]
+    for w in words[1:]:
+        cand = f"{cur} {w}"
+        if c.stringWidth(cand, font_name, font_size) <= max_width:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+            if len(lines) >= max_lines - 1:
+                continue
+    lines.append(cur)
+    if len(lines) > max_lines:
+        tail = " ".join(lines[max_lines - 1 :])
+        lines = lines[: max_lines - 1] + [tail]
+    last = lines[-1]
+    if c.stringWidth(last, font_name, font_size) > max_width:
+        while len(last) > 3 and c.stringWidth(last + "…", font_name, font_size) > max_width:
+            last = last[:-1].rstrip()
+        lines[-1] = last + "…"
+    return lines
+
+
+def _draw_fitted_string(c, x: float, y: float, text: str, font_name: str, base_size: float, max_width: float, *, align: str = "left", min_size: float = 5.4) -> None:
+    """Ajusta ligeiramente o tamanho de fonte se necessário para evitar truncar rótulos institucionais."""
+    size = base_size
+    while size > min_size and c.stringWidth(text, font_name, size) > max_width:
+        size -= 0.3
+    out = text
+    if c.stringWidth(out, font_name, size) > max_width:
+        while len(out) > 3 and c.stringWidth(out + "…", font_name, size) > max_width:
+            out = out[:-1].rstrip()
+        out += "…"
+    c.setFont(font_name, size)
+    if align == "right":
+        c.drawRightString(x, y, out)
+    else:
+        c.drawString(x, y, out)
+
+
 def draw_themed_cover_background(
     c,
     theme: ReportTheme,
@@ -392,8 +437,15 @@ def draw_themed_cover_background(
             c.restoreState()
 
             c.setFillColor(theme.primary)
-            c.setFont("Helvetica-Bold", 7.8)
-            c.drawString(1.62 * cm, H - 3.92 * cm, f"{ctx_badge[:28]} · {year_label}")
+            _draw_fitted_string(
+                c,
+                1.62 * cm,
+                H - 3.92 * cm,
+                f"{ctx_badge} · {year_label}",
+                "Helvetica-Bold",
+                7.8,
+                W - 5.8 * cm,
+            )
 
             # Marca hexagonal segmentada Navy + Ouro no topo direito
             draw_segmented_hex_emblem(
@@ -412,9 +464,17 @@ def draw_themed_cover_background(
             # Rodapé inferior da capa
             norm_clean = normative_label.replace("Banco Nacional de Angola (BNA — Aviso N.º 10/2020)", "BNA 10/2020")
             c.setFillColor(colors.white)
-            c.setFont("Helvetica-Bold", 7.0)
-            c.drawString(1.55 * cm, 0.42 * cm, f"{brand_title} · {norm_clean[:68]}")
+            _draw_fitted_string(
+                c,
+                1.55 * cm,
+                0.42 * cm,
+                f"{brand_title} · {norm_clean}",
+                "Helvetica-Bold",
+                7.0,
+                W - 7.5 * cm,
+            )
             c.setFillColor(theme.accent)
+            c.setFont("Helvetica-Bold", 7.0)
             c.drawRightString(W - 1.55 * cm, 0.42 * cm, f"{nif_text} · {currency}")
             c.restoreState()
             return
@@ -469,20 +529,41 @@ def draw_themed_cover_background(
             c.drawString(pill_x + 0.35 * cm, H - 2.35 * cm, year_label)
             c.setFont("Helvetica-Bold", 6.8)
             c.setFillColor(colors.Color(1, 1, 1, alpha=0.92))
-            c.drawString(pill_x + 0.35 * cm, H - 2.95 * cm, nif_text[:20])
+            pill_inner_w = pill_w - 0.70 * cm
+            _draw_fitted_string(
+                c,
+                pill_x + 0.35 * cm,
+                H - 2.95 * cm,
+                nif_text,
+                "Helvetica-Bold",
+                6.8,
+                pill_inner_w,
+            )
 
-            # Cartão inferior de normas & contexto sobre a foto
+            # Cartão inferior de normas & contexto sobre a foto (com ajuste automático sem cortar palavras)
             c.setFillColor(colors.Color(1, 1, 1, alpha=0.95))
-            c.setFont("Helvetica-Bold", 6.5)
-            c.drawString(pill_x + 0.35 * cm, 2.95 * cm, ctx_badge[:26])
-            c.setFont("Helvetica", 6.6)
-            c.setFillColor(colors.Color(1, 1, 1, alpha=0.85))
-            c.drawString(pill_x + 0.35 * cm, 2.40 * cm, normative_label[:28])
+            _draw_fitted_string(
+                c,
+                pill_x + 0.35 * cm,
+                3.02 * cm,
+                ctx_badge,
+                "Helvetica-Bold",
+                6.4,
+                pill_inner_w,
+                min_size=5.2,
+            )
+            c.setFillColor(colors.Color(1, 1, 1, alpha=0.88))
+            norm_lines = _wrap_canvas_text(c, normative_label, "Helvetica", 6.2, pill_inner_w, max_lines=2)
+            c.setFont("Helvetica", 6.2)
+            ny = 2.60 * cm if len(norm_lines) > 1 else 2.45 * cm
+            for line in norm_lines:
+                c.drawString(pill_x + 0.35 * cm, ny, line)
+                ny -= 0.27 * cm
             c.setFillColor(theme.accent_secondary)
-            c.rect(pill_x + 0.35 * cm, 2.00 * cm, 1.4 * cm, 2.0, fill=1, stroke=0)
+            c.rect(pill_x + 0.35 * cm, 1.92 * cm, 1.4 * cm, 2.0, fill=1, stroke=0)
             c.setFillColor(colors.white)
             c.setFont("Helvetica-Bold", 7.5)
-            c.drawString(pill_x + 0.35 * cm, 1.40 * cm, f"Moeda: {currency}")
+            c.drawString(pill_x + 0.35 * cm, 1.38 * cm, f"Moeda: {currency}")
 
         elif theme.cover_layout == "split_left":
             # Lombada Imperial + Faixa Panorâmica Fotográfica Diagonal na Base
@@ -607,8 +688,16 @@ def draw_themed_cover_background(
             c.drawPath(tri_bot, stroke=0, fill=1)
 
             c.setFillColor(colors.Color(1, 1, 1, alpha=0.92))
-            c.setFont("Helvetica-Bold", 7.0)
-            c.drawRightString(W - 0.65 * cm, 0.55 * cm, f"{year_label} · {currency} · {ctx_badge[:22]}")
+            _draw_fitted_string(
+                c,
+                W - 0.65 * cm,
+                0.55 * cm,
+                f"{year_label} · {currency} · {ctx_badge}",
+                "Helvetica-Bold",
+                7.0,
+                8.8 * cm,
+                align="right",
+            )
 
         c.restoreState()
 
