@@ -11,6 +11,7 @@ export interface CostProduct {
 export interface CostPriceSummaryItem {
   product_code: string;
   product: string;
+  category?: string;
   country: string;
   province: string;
   unit: string;
@@ -46,6 +47,18 @@ export interface PriceHistoryResponse {
   }>;
 }
 
+export interface CostingLineItem {
+  item_type: "capex" | "opex";
+  category: string;
+  description: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  amount: number;
+  cost_center?: string;
+  asset_class?: string;
+}
+
 export interface ProjectCostingResponse {
   projectType: string;
   projectTypeLabel: string;
@@ -62,6 +75,11 @@ export interface ProjectCostingResponse {
   laborCost: number;
   utilitiesCost: number;
   contingencyCost: number;
+  energyOpexCost?: number;
+  materialsOpexCost?: number;
+  maintenanceOpexCost?: number;
+  capexTotal?: number;
+  opexTotalAnnual?: number;
   totalCost: number;
   costPerM2: number;
   referenceUnitPrices: {
@@ -69,7 +87,10 @@ export interface ProjectCostingResponse {
     steelStructureM2: number;
     solarPanel550W: number;
     monthlyWorkerWage: number;
+    dieselLiter?: number;
   };
+  capexItems?: CostingLineItem[];
+  opexItems?: CostingLineItem[];
   suggestedProjectItems: Array<{ category: string; amount: number; unit: string }>;
   archetypes: Array<{ code: string; label_pt: string; label_en: string; sector_code: string }>;
 }

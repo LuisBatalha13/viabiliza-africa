@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ExternalLink, FileSpreadsheet, FileText, Pencil, Plus, QrCode, Search, Sparkles, Trash2, Upload } from "lucide-react";
+import { Calculator, Database, ExternalLink, FileSpreadsheet, FileText, Pencil, Plus, QrCode, Search, Sparkles, Trash2, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,10 +24,12 @@ import {
 } from "@/features/projects/components/project-section-nav";
 import type { AppLocale } from "@/i18n";
 import { ApiError } from "@/lib/api/http-client";
+import { connectApi } from "@/lib/api/connect-api";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { projectsApi } from "@/lib/api/projects-api";
 import { subscriptionApi } from "@/lib/api/subscription-api";
 import { parseMoneyInput } from "@/lib/utils/format";
+import type { CostPriceSummaryItem, ProjectCostingResponse } from "@/lib/types/connect";
 import type {
   AuditTrailEntry,
   AutoIngestionPreview,
@@ -196,11 +198,23 @@ export function IngestionTab({
     category: "",
     description: "",
     quantity: "1",
+    unit: "un",
     unit_price: "",
     supplier_nif: "",
     asset_class: "",
     cost_center: "",
   });
+  const [costDbItems, setCostDbItems] = useState<CostPriceSummaryItem[]>([]);
+  const [costDbLoading, setCostDbLoading] = useState(false);
+  const [costDbSearch, setCostDbSearch] = useState("");
+  const [costDbSupplierName, setCostDbSupplierName] = useState("");
+  const [costingModal, setCostingModal] = useState(false);
+  const [costingType, setCostingType] = useState("agro_farm");
+  const [costingArea, setCostingArea] = useState("1500");
+  const [costingEmployees, setCostingEmployees] = useState("25");
+  const [costingLoading, setCostingLoading] = useState(false);
+  const [costingImporting, setCostingImporting] = useState(false);
+  const [costingPreview, setCostingPreview] = useState<ProjectCostingResponse | null>(null);
   const [legalTableModal, setLegalTableModal] = useState(false);
 
   const [scrapingSources, setScrapingSources] = useState<ScrapingSource[]>([]);
@@ -338,12 +352,118 @@ export function IngestionTab({
       category: "",
       description: "",
       quantity: "1",
+      unit: "un",
       unit_price: "",
       supplier_nif: "",
       asset_class: "",
       cost_center: "",
     });
     setSupplierInfo(null);
+    setCostDbSearch("");
+    setCostDbSupplierName("");
+  }
+
+  async function loadCostDbPrices() {
+    if (costDbItems.length > 0 || costDbLoading) return;
+    setCostDbLoading(true);
+    try {
+      const res = await connectApi.getPrices({
+        country: project.country || "AO",
+        currency: project.currency,
+      });
+      setCostDbItems(res.items ?? []);
+    } catch {
+      toast.error(locale === "en" ? "Unable to load Cost Connect catalog" : "Erro ao carregar catálogo Cost Connect");
+    } finally {
+      setCostDbLoading(false);
+    }
+  }
+
+  function applyCostDbSelection(picked: CostPriceSummaryItem) {
+    const catMap: Record<string, string> = {
+      construction: locale === "en" ? "Civil Works & Construction" : "Construção & Obras",
+      equipment: locale === "en" ? "Industrial Equipment" : "Equipamentos",
+      energy: locale === "en" ? "Energy & Solar" : "Energia & Solar",
+      agriculture: locale === "en" ? "Agro Inputs & Feed" : "Insumos Agrícolas",
+      labor: locale === "en" ? "Payroll & Labor" : "Pessoal & Salários",
+      logistics: locale === "en" ? "Fuel & Logistics" : "Logística & Combustível",
+      technology: locale === "en" ? "IT & Software" : "Tecnologia & TI",
+    };
+    const ccMap: Record<string, string> = {
+      construction: "CC-06",
+      equipment: "CC-01",
+      energy: "CC-05",
+      agriculture: "CC-01",
+      labor: "CC-04",
+      logistics: "CC-02",
+      technology: "CC-04",
+    };
+    const isOpexCat = picked.category === "labor" || picked.category === "logistics" || picked.category === "agriculture";
+    setNewItem((prev) => ({
+      ...prev,
+      item_type: costDbSearch.trim() ? (isOpexCat ? "opex" : "capex") : prev.item_type,
+      category: catMap[picked.category ?? ""] || prev.category || "ACIP",
+      description: picked.product,
+      unit: picked.unit || "un",
+      unit_price: String(picked.averagePrice),
+      cost_center: ccMap[picked.category ?? ""] || prev.cost_center,
+    }));
+    setCostDbSupplierName(picked.suppliers?.[0] || "Africa Cost DB (ACIP)");
+  }
+
+  async function handlePreviewConnectCosting() {
+    setCostingLoading(true);
+    try {
+      const res = await connectApi.estimateCosting({
+        projectType: costingType,
+        country: project.country || "AO",
+        province: project.company_province || (project.country === "ZA" ? "Johannesburg" : "Luanda"),
+        area: parseFloat(costingArea) || 1500,
+        employees: parseInt(costingEmployees, 10) || 25,
+        currency: project.currency,
+      });
+      setCostingPreview(res);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Erro ao estimar CAPEX/OPEX via Cost Connect");
+    } finally {
+      setCostingLoading(false);
+    }
+  }
+
+  async function handleImportConnectCosting() {
+    if (!costingPreview) return;
+    const rowsToImport = [
+      ...(costingPreview.capexItems ?? []),
+      ...(costingPreview.opexItems ?? []),
+    ];
+    if (rowsToImport.length === 0) return;
+    setCostingImporting(true);
+    try {
+      for (const row of rowsToImport) {
+        await ingestionApi.createCostItem(project.id, {
+          item_type: row.item_type,
+          category: row.category,
+          description: row.description,
+          quantity: String(row.quantity || 1),
+          unit: row.unit || "un",
+          unit_price: String(row.unit_price),
+          supplier_name: "Africa Cost DB (ACIP)",
+          asset_class: row.item_type === "capex" ? row.asset_class || null : null,
+          cost_center: row.cost_center || null,
+        });
+      }
+      toast.success(
+        locale === "en"
+          ? `${rowsToImport.length} CAPEX & OPEX items imported from Cost Connect`
+          : `${rowsToImport.length} itens CAPEX & OPEX importados do Cost Connect`,
+      );
+      setCostingModal(false);
+      void reloadAfterMutation();
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Erro ao importar itens Cost Connect");
+    } finally {
+      setCostingImporting(false);
+    }
   }
 
   async function handleAddItem() {
@@ -355,11 +475,11 @@ export function IngestionTab({
       toast.error(t("ingestion.fillRequired"));
       return;
     }
-    if (isAngola && !nif) {
+    if (isAngola && !nif && !costDbSupplierName) {
       toast.error(t("ingestion.nifConsultRequired"));
       return;
     }
-    if (isAngola && !supplierInfo) {
+    if (isAngola && !supplierInfo && !costDbSupplierName) {
       toast.error(t("ingestion.nifBeforeAdd"));
       return;
     }
@@ -369,9 +489,10 @@ export function IngestionTab({
         category: newItem.category,
         description: newItem.description,
         quantity,
+        unit: newItem.unit || "un",
         unit_price: unitPrice,
         supplier_nif: nif || undefined,
-        supplier_name: supplierInfo?.company_name || undefined,
+        supplier_name: supplierInfo?.company_name || costDbSupplierName || undefined,
         asset_class: newItem.item_type === "capex" ? newItem.asset_class || null : null,
         cost_center: newItem.cost_center || null,
       });
@@ -685,8 +806,25 @@ export function IngestionTab({
   const toolbar = canEdit ? (
     <Card variant="panel" className="!p-3">
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" onClick={() => setAddModal(true)}>
+        <Button
+          size="sm"
+          onClick={() => {
+            setAddModal(true);
+            void loadCostDbPrices();
+          }}
+        >
           <Plus className="h-4 w-4" /> {locale === "en" ? "Add item" : "Adicionar item"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setCostingModal(true);
+            if (!costingPreview) void handlePreviewConnectCosting();
+          }}
+        >
+          <Calculator className="h-4 w-4 text-teal-700" />{" "}
+          {locale === "en" ? "Cost Connect (CAPEX + OPEX)" : "Cost Connect (CAPEX + OPEX)"}
         </Button>
         <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} loading={uploading}>
           <Upload className="h-4 w-4" /> {locale === "en" ? "Import Excel" : "Importar Excel"}
@@ -1486,6 +1624,67 @@ export function IngestionTab({
           </div>
         }
       >
+        <div className="mb-3 rounded-xl border border-teal-200 bg-teal-50/40 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+              <Database className="h-3.5 w-3.5" />
+              {locale === "en"
+                ? `Africa Cost DB (${project.country || "AO"} · ${project.currency})`
+                : `Preencher com Cost Connect (${project.country || "AO"} · ${project.currency})`}
+            </span>
+            <span className="text-[11px] text-teal-700">
+              {costDbLoading
+                ? locale === "en"
+                  ? "Loading catalog…"
+                  : "A carregar…"
+                : `${costDbItems.length} ${locale === "en" ? "items" : "referências"}`}
+            </span>
+          </div>
+          <Input
+            label=""
+            placeholder={
+              locale === "en"
+                ? "Search Cost DB (e.g. cement, solar, salary, diesel, tractor…)"
+                : "Pesquisar na Cost DB (ex.: cimento, solar, salário, gasóleo, tractor…)"
+            }
+            value={costDbSearch}
+            onChange={(e) => setCostDbSearch(e.target.value)}
+            className="mt-2"
+          />
+          {costDbItems.length > 0 ? (
+            <div className="mt-2 max-h-36 overflow-y-auto rounded-lg border border-zinc-200 bg-white divide-y divide-zinc-100">
+              {costDbItems
+                .filter((it) => {
+                  const q = costDbSearch.trim().toLowerCase();
+                  if (!q) {
+                    return newItem.item_type === "opex"
+                      ? it.category === "labor" || it.category === "agriculture" || it.category === "logistics"
+                      : it.category === "construction" || it.category === "equipment" || it.category === "energy";
+                  }
+                  return (
+                    it.product.toLowerCase().includes(q) ||
+                    it.product_code.toLowerCase().includes(q)
+                  );
+                })
+                .slice(0, 10)
+                .map((it) => (
+                  <button
+                    key={`${it.product_code}-${it.province}`}
+                    type="button"
+                    onClick={() => applyCostDbSelection(it)}
+                    className="flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left text-xs hover:bg-teal-50"
+                  >
+                    <span className="truncate font-medium text-zinc-800">
+                      {it.product} <span className="text-zinc-400">({it.unit})</span>
+                    </span>
+                    <span className="shrink-0 font-mono font-semibold text-teal-700">
+                      {fmtMoney(it.averagePrice, it.currency)}
+                    </span>
+                  </button>
+                ))}
+            </div>
+          ) : null}
+        </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <Select
             label={locale === "en" ? "Type" : "Tipo"}
@@ -1591,6 +1790,103 @@ export function IngestionTab({
                     : "Para projectos SADC fora de Angola, a consulta fiscal do fornecedor é opcional.")}
             </p>
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={costingModal}
+        onClose={() => setCostingModal(false)}
+        title={
+          locale === "en"
+            ? "Cost Connect Parametric Estimator (CAPEX + OPEX)"
+            : "Orçamentador Cost Connect (CAPEX + OPEX)"
+        }
+        description={
+          locale === "en"
+            ? `Generates live CAPEX & Year-1 OPEX lines from Africa Cost DB in ${project.currency}.`
+            : `Estima rubricas reais de CAPEX e OPEX (Ano 1) a partir da Africa Cost DB em ${project.currency}.`
+        }
+        size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setCostingModal(false)}>
+              {t("common.cancel")}
+            </Button>
+            {costingPreview ? (
+              <Button loading={costingImporting} onClick={() => void handleImportConnectCosting()}>
+                {locale === "en"
+                  ? "Import CAPEX + OPEX items"
+                  : "Importar CAPEX + OPEX para o Projecto"}
+              </Button>
+            ) : null}
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <div className="sm:col-span-2">
+              <Select
+                label={locale === "en" ? "Project Archetype" : "Tipologia"}
+                value={costingType}
+                onChange={(e) => setCostingType(e.target.value)}
+              >
+                <option value="agro_farm">Agro-Indústria & Processamento</option>
+                <option value="factory">Unidade Industrial / Fábrica</option>
+                <option value="warehouse">Armazém & Cadeia de Frio</option>
+                <option value="clinic">Clínica Médica / Diagnóstico</option>
+                <option value="hotel">Hotel & Complexo Turístico</option>
+                <option value="solar_plant">Central Solar / Mini-Rede</option>
+                <option value="retail_store">Supermercado / Retalho</option>
+              </Select>
+            </div>
+            <Input
+              label={locale === "en" ? "Area (m²)" : "Área (m²)"}
+              type="number"
+              value={costingArea}
+              onChange={(e) => setCostingArea(e.target.value)}
+            />
+            <Input
+              label={locale === "en" ? "Staff" : "Equipa"}
+              type="number"
+              value={costingEmployees}
+              onChange={(e) => setCostingEmployees(e.target.value)}
+            />
+          </div>
+          <Button size="sm" variant="secondary" loading={costingLoading} onClick={() => void handlePreviewConnectCosting()}>
+            <Calculator className="h-4 w-4" />{" "}
+            {locale === "en" ? "Calculate CAPEX & OPEX" : "Calcular CAPEX + OPEX"}
+          </Button>
+          {costingPreview ? (
+            <div className="space-y-3 text-xs">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
+                  <p className="font-semibold text-blue-900">
+                    CAPEX Total: {fmtMoney(costingPreview.capexTotal ?? costingPreview.totalCost, costingPreview.currency)}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5">
+                  <p className="font-semibold text-emerald-900">
+                    OPEX Ano 1: {fmtMoney(costingPreview.opexTotalAnnual ?? costingPreview.laborCost, costingPreview.currency)}
+                  </p>
+                </div>
+              </div>
+              <div className="max-h-52 overflow-y-auto rounded-lg border divide-y">
+                {[...(costingPreview.capexItems ?? []), ...(costingPreview.opexItems ?? [])].map((row, idx) => (
+                  <div key={`${row.category}-${idx}`} className="flex items-center justify-between gap-2 px-3 py-2">
+                    <div className="min-w-0">
+                      <Badge variant={row.item_type === "capex" ? "info" : "default"} className="mr-1.5">
+                        {row.item_type.toUpperCase()}
+                      </Badge>
+                      <span className="font-medium text-zinc-900">{row.description}</span>
+                    </div>
+                    <span className="shrink-0 font-mono font-semibold text-zinc-900">
+                      {fmtMoney(row.amount, costingPreview.currency)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
       </Modal>
 

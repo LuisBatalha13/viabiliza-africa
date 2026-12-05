@@ -727,13 +727,20 @@ export default function ConnectPage() {
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="grid gap-2.5 sm:grid-cols-3">
+                <div className="grid gap-2.5 sm:grid-cols-4">
                   <div className="rounded-xl bg-[#0B2265] p-3 text-white">
-                    <p className="text-[10px] font-semibold uppercase text-amber-300">Investimento Total Estimado</p>
+                    <p className="text-[10px] font-semibold uppercase text-amber-300">CAPEX Total Estimado</p>
                     <p className="mt-1 text-lg font-bold tabular-nums">
-                      {costingResult.totalCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                      {(costingResult.capexTotal ?? costingResult.totalCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
                     </p>
                     <p className="text-[10px] text-slate-200">{costingResult.costPerM2.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} / m²</p>
+                  </div>
+                  <div className="rounded-xl bg-emerald-800 p-3 text-white">
+                    <p className="text-[10px] font-semibold uppercase text-emerald-200">OPEX Anual (Ano 1)</p>
+                    <p className="mt-1 text-lg font-bold tabular-nums">
+                      {(costingResult.opexTotalAnnual ?? costingResult.laborCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                    </p>
+                    <p className="text-[10px] text-emerald-100">Pessoal · Energia · Insumos</p>
                   </div>
                   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
                     <p className="text-slate-500">Construção Civil</p>

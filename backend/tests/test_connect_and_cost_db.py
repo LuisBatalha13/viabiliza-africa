@@ -237,6 +237,12 @@ class ConnectAndCostDbTests(unittest.TestCase):
             project_type="factory", country_code="AO", province="Huambo", area_m2=5000, employees=120, currency="AOA"
         )
         self.assertGreater(costing_luanda["totalCost"], 0.0)
+        self.assertEqual(costing_luanda["totalCost"], costing_luanda["capexTotal"])
+        self.assertGreater(costing_luanda["opexTotalAnnual"], 0.0)
+        self.assertEqual(len(costing_luanda["capexItems"]), 4)
+        self.assertEqual(len(costing_luanda["opexItems"]), 4)
+        self.assertTrue(all(it["item_type"] == "capex" for it in costing_luanda["capexItems"]))
+        self.assertTrue(all(it["item_type"] == "opex" for it in costing_luanda["opexItems"]))
         self.assertEqual(len(costing_huambo["suggestedProjectItems"]), 5)
         self.assertNotEqual(costing_luanda["totalCost"], costing_huambo["totalCost"])
 
@@ -266,6 +272,55 @@ class ConnectAndCostDbTests(unittest.TestCase):
         res_energy_huambo = uc.execute(country_code="AO", province="Huambo", category="energy", display_currency="AOA")
         self.assertEqual(res_energy_huambo["categoryCounts"]["energy"], 100)
         self.assertEqual(len(res_energy_huambo["items"]), 100)
+
+    def test_auto_ingestion_resolves_cost_db_for_non_ao_capex_and_opex(self) -> None:
+        from decimal import Decimal
+        from app.application.use_cases.ingestion.auto_ingestion import RunAutoIngestionUseCase
+        from app.domain.catalog.sector_item_catalog import CatalogItem
+
+        capex_item = CatalogItem(
+            key="cimento_obra",
+            item_type="capex",
+            category="Construção",
+            description="Cimento Portland 42.5R (50kg)",
+            quantity=Decimal("100"),
+            unit="Saco 50kg",
+            search_query="cimento 50kg",
+            pricing_mode="hybrid",
+            reference_price=Decimal("5800"),
+        )
+        opex_item = CatalogItem(
+            key="gasoleo_opex",
+            item_type="opex",
+            category="Combustível",
+            description="Gasóleo rodoviário operacional",
+            quantity=Decimal("500"),
+            unit="Litro",
+            search_query="gasoleo litro",
+            pricing_mode="hybrid",
+            reference_price=Decimal("300"),
+        )
+        dummy_uc = RunAutoIngestionUseCase(
+            context_resolver=SimpleNamespace(),
+            catalog=SimpleNamespace(),
+            orchestrator=SimpleNamespace(search=lambda *a, **kw: []),
+            scraping_repository=SimpleNamespace(),
+            cost_item_repository=SimpleNamespace(),
+            budget_repository=SimpleNamespace(),
+            audit_trail_repository=SimpleNamespace(),
+            hash_builder=SimpleNamespace(),
+            hash_service=SimpleNamespace(),
+            qr_service=SimpleNamespace(),
+            config=SimpleNamespace(),
+            connect_cost_repository=self.repo,
+        )
+        rows = self.repo.list_prices(country_code="ZA")
+        res_capex = dummy_uc._resolve_price(capex_item, [], currency="ZAR", country="ZA", cost_db_rows=rows)
+        res_opex = dummy_uc._resolve_price(opex_item, [], currency="ZAR", country="ZA", cost_db_rows=rows)
+        self.assertEqual(res_capex["source"], "africa_cost_db")
+        self.assertEqual(res_opex["source"], "africa_cost_db")
+        self.assertGreater(res_capex["unit_price"], Decimal("0"))
+        self.assertGreater(res_opex["unit_price"], Decimal("0"))
 
 
 if __name__ == "__main__":

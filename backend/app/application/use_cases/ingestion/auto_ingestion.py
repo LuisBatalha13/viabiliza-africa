@@ -223,11 +223,42 @@ class RunAutoIngestionUseCase:
             item_sources_list.append(item_sources)
             sources_used.update(item_sources)
 
-        # Carregar preços regionais do Africa Cost DB uma única vez (SSoT Supabase antes do board estático)
+        # Carregar preços regionais do Africa Cost DB + fallback paramétrico dos 700 produtos para o país
         cost_db_rows: list[dict] = []
         if self._cost_db is not None:
             try:
-                cost_db_rows = self._cost_db.list_prices(country_code=project_country)
+                cost_db_rows = list(self._cost_db.list_prices(country_code=project_country))
+                present_codes = {str(r.get("product_code") or "") for r in cost_db_rows}
+                all_prods = self._cost_db.list_products()
+                if all_prods:
+                    from app.application.services import fx_service as _fx
+                    from app.domain.catalog.cost_intelligence_seed import PROVINCE_LOGISTICS_FACTORS
+
+                    reg_m = next(
+                        (v for v in PROVINCE_LOGISTICS_FACTORS.values() if v["country"] == project_country.upper()),
+                        PROVINCE_LOGISTICS_FACTORS["AO:Luanda"],
+                    )
+                    for prod in all_prods:
+                        p_code = str(prod.get("product_code") or "")
+                        if not p_code or p_code in present_codes:
+                            continue
+                        mult = reg_m["wage_factor"] if prod.get("category") == "labor" else reg_m["factor"]
+                        px_aoa = float(prod.get("base_price_aoa") or 0.0) * float(mult)
+                        if px_aoa <= 0:
+                            continue
+                        px_ccy = _fx.convert_amount(px_aoa, "AOA", currency)
+                        cost_db_rows.append(
+                            {
+                                "product_code": p_code,
+                                "product_name": prod.get("name_pt") or p_code,
+                                "country_code": reg_m["country"],
+                                "province": reg_m["province"],
+                                "supplier_name": "Africa Cost DB (Catálogo Regional)",
+                                "price": round(px_ccy, 2),
+                                "currency": currency,
+                                "unit": prod.get("unit") or "Unidade",
+                            }
+                        )
             except Exception:
                 cost_db_rows = []
 
@@ -681,7 +712,16 @@ class RunAutoIngestionUseCase:
                 "reference_note": catalog_item.reference_note,
             }
 
-        if catalog_item.pricing_mode in ("scrape", "hybrid"):
+        # Para projectos fora de Angola, priorizar Africa Cost DB regional antes do board estático de Angola
+        if country.upper() != "AO" and cost_db_rows and catalog_item.pricing_mode in ("scrape", "hybrid"):
+            products = self._lookup_cost_db_products(
+                catalog_item.search_query,
+                cost_db_rows=cost_db_rows,
+                currency=currency,
+                country=country,
+            )
+
+        if not products and catalog_item.pricing_mode in ("scrape", "hybrid"):
             products = self._orchestrator.search(
                 catalog_item.search_query,
                 sources,
@@ -689,7 +729,7 @@ class RunAutoIngestionUseCase:
                 country=country,
                 stop_after=6,
                 include_slow_remote=True,
-                use_market_board=True,
+                use_market_board=(not bool(cost_db_rows)),
             )
 
         # SSoT: consultar Africa Cost Intelligence DB antes do board estático se o scrape não encontrou

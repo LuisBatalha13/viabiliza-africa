@@ -216,7 +216,7 @@ def compute_parametric_project_costing(
     target_currency: str,
     live_prices: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    """Calcula orçamento paramétrico de CAPEX + folha anual a partir da Africa Cost DB."""
+    """Calcula orçamento paramétrico separado de CAPEX (investimento) e OPEX (Ano 1) via Africa Cost DB."""
     p_type = (project_type or "factory").strip().lower()
     arch = PROJECT_ARCHETYPES.get(p_type, PROJECT_ARCHETYPES["factory"])
     cc = (country_code or "AO").strip().upper()
@@ -232,7 +232,7 @@ def compute_parametric_project_costing(
     if reg is None:
         reg = next((v for v in PROVINCE_LOGISTICS_FACTORS.values() if v["country"] == cc), {"factor": 1.0, "wage_factor": 1.0})
 
-    def _avg_aoa(code: str, default_aoa: float) -> float:
+    def _avg_aoa(code: str, default_aoa: float, *, is_labor: bool = False) -> float:
         matches = [
             fx_service.convert_amount(float(r["price"]), str(r.get("currency") or "AOA"), "AOA")
             for r in live_prices
@@ -240,40 +240,150 @@ def compute_parametric_project_costing(
         ]
         if matches:
             return sum(matches) / len(matches)
-        return default_aoa * float(reg["factor"])
+        m = float(reg["wage_factor"] if is_labor else reg["factor"])
+        return default_aoa * m
 
     nave_m2_aoa = _avg_aoa("estrutura_metalica_m2", 145000.0)
     cement_aoa = _avg_aoa("cimento_50kg", 5800.0)
-    worker_m_aoa = _avg_aoa("salario_operario_mes", 195000.0)
-    eng_m_aoa = _avg_aoa("salario_engenheiro_mes", 680000.0)
+    worker_m_aoa = _avg_aoa("salario_operario_mes", 195000.0, is_labor=True)
+    eng_m_aoa = _avg_aoa("salario_engenheiro_mes", 680000.0, is_labor=True)
     solar_panel_aoa = _avg_aoa("painel_solar_550w", 240000.0)
+    diesel_aoa = _avg_aoa("gasoleo_litro", 300.0)
+    ferti_aoa = _avg_aoa("fertilizante_npk_50kg", 38000.0)
+    freight_aoa = _avg_aoa("frete_ton_km", 280.0)
 
-    # Construção civil (estrutura + fundações + cimento)
+    # ── CAPEX (Investimento Inicial) ───────────────────────────────────────────
     construction_aoa = area * nave_m2_aoa * float(arch["civil_factor"]) + (area * 0.85) * cement_aoa
-    # Equipamentos & Maquinaria
     equipment_aoa = area * float(arch["equip_per_m2_aoa"]) * float(reg["factor"])
-    # Mão-de-obra (12 meses: 15% quadros técnicos/engenheiros + 85% operários)
-    mgmnt_count = max(1, round(staff * 0.15))
-    ops_count = max(0, staff - mgmnt_count)
-    labor_annual_aoa = 12.0 * (mgmnt_count * eng_m_aoa + ops_count * worker_m_aoa)
-    # Energia & Utilities (CAPEX energia híbrida/solar para kW requeridos + backup)
     kw_needed = area * float(arch["kw_per_m2"])
     panels_needed = max(4, round((kw_needed * 1000.0) / 550.0))
     utilities_aoa = panels_needed * solar_panel_aoa * 1.45  # inclui inversor + instalação
-    # Contingência logística & engenharia (10%)
-    subtotal_aoa = construction_aoa + equipment_aoa + labor_annual_aoa + utilities_aoa
-    contingency_aoa = subtotal_aoa * 0.10
-    total_aoa = subtotal_aoa + contingency_aoa
+    capex_sub_aoa = construction_aoa + equipment_aoa + utilities_aoa
+    contingency_aoa = capex_sub_aoa * 0.10
+
+    # ── OPEX Anual (Ano 1 — Pessoal, Energia, Insumos & Manutenção) ────────────
+    mgmnt_count = max(1, round(staff * 0.15))
+    ops_count = max(0, staff - mgmnt_count)
+    labor_annual_aoa = 12.0 * (mgmnt_count * eng_m_aoa + ops_count * worker_m_aoa)
+    energy_opex_aoa = max(1200.0, kw_needed * 850.0) * diesel_aoa
+    if p_type == "agro_farm":
+        materials_opex_aoa = max(10.0, area / 100.0) * ferti_aoa * 12.0 + area * 6500.0
+    elif p_type == "factory":
+        materials_opex_aoa = equipment_aoa * 0.42
+    elif p_type in ("warehouse", "retail_store"):
+        materials_opex_aoa = area * 4200.0 + max(1000.0, area * 0.5) * freight_aoa
+    elif p_type == "clinic":
+        materials_opex_aoa = equipment_aoa * 0.28
+    elif p_type == "hotel":
+        materials_opex_aoa = area * 14500.0
+    else:
+        materials_opex_aoa = equipment_aoa * 0.04
+    maintenance_opex_aoa = equipment_aoa * 0.03 + construction_aoa * 0.01
 
     def _conv(v_aoa: float) -> float:
         return round(fx_service.convert_amount(v_aoa, "AOA", tgt_ccy), 2)
 
     construction_c = _conv(construction_aoa)
     equipment_c = _conv(equipment_aoa)
-    labor_c = _conv(labor_annual_aoa)
     utilities_c = _conv(utilities_aoa)
     contingency_c = _conv(contingency_aoa)
-    total_c = round(construction_c + equipment_c + labor_c + utilities_c + contingency_c, 2)
+    capex_total_c = round(construction_c + equipment_c + utilities_c + contingency_c, 2)
+
+    labor_c = _conv(labor_annual_aoa)
+    energy_opex_c = _conv(energy_opex_aoa)
+    materials_opex_c = _conv(materials_opex_aoa)
+    maintenance_opex_c = _conv(maintenance_opex_aoa)
+    opex_total_c = round(labor_c + energy_opex_c + materials_opex_c + maintenance_opex_c, 2)
+
+    capex_items = [
+        {
+            "item_type": "capex",
+            "category": "Construção & Obras Civis",
+            "description": f"Infraestrutura civil e nave ({int(area)} m², {prov})",
+            "quantity": int(area),
+            "unit": "m²",
+            "unit_price": round(construction_c / area, 2),
+            "amount": construction_c,
+            "cost_center": "CC-06",
+            "asset_class": "buildings_industrial",
+        },
+        {
+            "item_type": "capex",
+            "category": "Equipamentos & Linhas",
+            "description": f"Equipamentos produtivos ({arch['label_pt']})",
+            "quantity": 1,
+            "unit": "Sistema",
+            "unit_price": equipment_c,
+            "amount": equipment_c,
+            "cost_center": "CC-01",
+            "asset_class": "machinery_industrial",
+        },
+        {
+            "item_type": "capex",
+            "category": "Energia Solar & Utilities",
+            "description": f"Sistema solar fotovoltaico + inversores ({round(kw_needed, 1)} kW)",
+            "quantity": panels_needed,
+            "unit": "Painel/Kit",
+            "unit_price": round(utilities_c / panels_needed, 2),
+            "amount": utilities_c,
+            "cost_center": "CC-05",
+            "asset_class": "machinery_industrial",
+        },
+        {
+            "item_type": "capex",
+            "category": "Contingência & Engenharia",
+            "description": f"Contingência técnica e logística regional (10% · {prov})",
+            "quantity": 1,
+            "unit": "Lote",
+            "unit_price": contingency_c,
+            "amount": contingency_c,
+            "cost_center": "CC-06",
+            "asset_class": "intangibles",
+        },
+    ]
+
+    opex_items = [
+        {
+            "item_type": "opex",
+            "category": "Custos com Pessoal",
+            "description": f"Folha salarial anual e encargos ({staff} colaboradores)",
+            "quantity": 12,
+            "unit": "mês",
+            "unit_price": round(labor_c / 12.0, 2),
+            "amount": labor_c,
+            "cost_center": "CC-04",
+        },
+        {
+            "item_type": "opex",
+            "category": "Matéria-Prima e Insumos",
+            "description": f"Matérias-primas, consumíveis e operações ({arch['label_pt']})",
+            "quantity": 12,
+            "unit": "mês",
+            "unit_price": round(materials_opex_c / 12.0, 2),
+            "amount": materials_opex_c,
+            "cost_center": "CC-01",
+        },
+        {
+            "item_type": "opex",
+            "category": "Energia e Combustível",
+            "description": f"Consumo anual de energia e combustível backup ({round(kw_needed, 1)} kW)",
+            "quantity": 12,
+            "unit": "mês",
+            "unit_price": round(energy_opex_c / 12.0, 2),
+            "amount": energy_opex_c,
+            "cost_center": "CC-05",
+        },
+        {
+            "item_type": "opex",
+            "category": "Manutenção e Seguros",
+            "description": "Manutenção preventiva de activos e seguros operacionais (3% eq. / 1% civil)",
+            "quantity": 12,
+            "unit": "mês",
+            "unit_price": round(maintenance_opex_c / 12.0, 2),
+            "amount": maintenance_opex_c,
+            "cost_center": "CC-05",
+        },
+    ]
 
     return {
         "projectType": p_type,
@@ -291,19 +401,27 @@ def compute_parametric_project_costing(
         "laborCost": labor_c,
         "utilitiesCost": utilities_c,
         "contingencyCost": contingency_c,
-        "totalCost": total_c,
-        "costPerM2": round(total_c / area, 2),
+        "energyOpexCost": energy_opex_c,
+        "materialsOpexCost": materials_opex_c,
+        "maintenanceOpexCost": maintenance_opex_c,
+        "capexTotal": capex_total_c,
+        "opexTotalAnnual": opex_total_c,
+        "totalCost": capex_total_c,
+        "costPerM2": round(capex_total_c / area, 2),
         "referenceUnitPrices": {
             "cement50kg": _conv(cement_aoa),
             "steelStructureM2": _conv(nave_m2_aoa),
             "solarPanel550W": _conv(solar_panel_aoa),
             "monthlyWorkerWage": _conv(worker_m_aoa),
+            "dieselLiter": _conv(diesel_aoa),
         },
+        "capexItems": capex_items,
+        "opexItems": opex_items,
         "suggestedProjectItems": [
-            {"category": "Construção & Obras Civis", "amount": construction_c, "unit": f"{int(area)} m²"},
-            {"category": "Equipamentos & Linha Operacional", "amount": equipment_c, "unit": "Sistema"},
-            {"category": "Sistema Energético & Solar/Backup", "amount": utilities_c, "unit": f"{round(kw_needed, 1)} kW"},
-            {"category": "Folha Salarial Anual (Ano 1)", "amount": labor_c, "unit": f"{staff} colaboradores"},
-            {"category": "Contingência & Logística Regional (10%)", "amount": contingency_c, "unit": prov},
+            {"category": "CAPEX · Construção & Obras Civis", "amount": construction_c, "unit": f"{int(area)} m²"},
+            {"category": "CAPEX · Equipamentos & Linha Operacional", "amount": equipment_c, "unit": "Sistema"},
+            {"category": "CAPEX · Sistema Energético & Solar/Backup", "amount": utilities_c, "unit": f"{round(kw_needed, 1)} kW"},
+            {"category": "CAPEX · Contingência & Logística (10%)", "amount": contingency_c, "unit": prov},
+            {"category": "OPEX (Ano 1) · Pessoal, Insumos, Energia & Manut.", "amount": opex_total_c, "unit": f"{staff} colab. / ano"},
         ],
     }
