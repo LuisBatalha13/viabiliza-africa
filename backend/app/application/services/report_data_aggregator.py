@@ -223,12 +223,35 @@ class ReportDataAggregator:
             province=getattr(project, "company_province", None),
         )
         op_drivers = (bundle.assumptions or {}).get("operational_drivers") if isinstance(bundle.assumptions, dict) else None
+        cf_for_kpis = bundle.cash_flows
+        sum_for_kpis = bundle.indicators_summary
+        if abs(fx - 1.0) > 1e-9:
+            cf_for_kpis = {
+                **(bundle.cash_flows or {}),
+                **{
+                    k: [round(float(x) * fx, 2) for x in (bundle.cash_flows or {}).get(k, [])]
+                    for k in ("revenue", "opex", "ebitda", "cfads", "debt_service")
+                    if isinstance((bundle.cash_flows or {}).get(k), list)
+                },
+                "global_investment_i0": round(
+                    float((bundle.cash_flows or {}).get("global_investment_i0") or 0.0) * fx, 2
+                ),
+            }
+            sum_for_kpis = {
+                **(bundle.indicators_summary or {}),
+                **{
+                    k: round(float((bundle.indicators_summary or {})[k]) * fx, 2)
+                    for k in ("vpl", "initial_investment", "capex_total")
+                    if (bundle.indicators_summary or {}).get(k) is not None
+                },
+            }
         bundle.sector_kpis = compute_sector_specific_kpis(
             project.sector.value,
             op_drivers,
-            cash_flows=bundle.cash_flows,
-            indicators_summary=bundle.indicators_summary,
+            cash_flows=cf_for_kpis,
+            indicators_summary=sum_for_kpis,
             currency=report_currency,
+            language=report_language,
         )
 
         if self._import_context is not None:

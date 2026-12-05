@@ -63,8 +63,11 @@ class AnalysisContextBuilder:
         if proj_calc is not None:
             if "annual_revenue_year1" not in override_keys:
                 base_data["annual_revenue_year1"] = str(proj_calc.annual_revenue_year1)
-            if "opex_annual" not in override_keys and proj_calc.opex_annual > 0:
-                base_data["opex_annual"] = str(proj_calc.opex_annual)
+            if "opex_annual" not in override_keys:
+                if opex_annual > 0:
+                    base_data["opex_annual"] = str(opex_annual)
+                elif proj_calc.opex_annual > 0:
+                    base_data["opex_annual"] = str(proj_calc.opex_annual)
         elif "opex_annual" not in override_keys and opex_annual > 0:
             base_data["opex_annual"] = str(opex_annual)
 

@@ -702,13 +702,22 @@ class SectorTemplateRegistry:
         return [_SECTOR_TEMPLATES[k] for k in SECTOR_TIER_MAP if k in _SECTOR_TEMPLATES]
 
     @classmethod
-    def serialize(cls, sector: str) -> dict[str, Any]:
+    def serialize(cls, sector: str, *, currency: str = "AOA", language: str = "pt") -> dict[str, Any]:
         from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
 
         spec = cls.resolve(sector)
         data = asdict(spec)
+        ccy = (currency or "AOA").strip().upper()
+        if ccy != "AOA":
+            for fld in data.get("operational_fields") or []:
+                unit_str = str(fld.get("unit") or "")
+                if "AOA" in unit_str:
+                    fld["unit"] = unit_str.replace("AOA", ccy)
         defaults = {f.key: f.default for f in spec.operational_fields}
-        data["sector_kpis"] = compute_sector_specific_kpis(spec.sector, defaults)
+        data["currency"] = ccy
+        data["sector_kpis"] = compute_sector_specific_kpis(
+            spec.sector, defaults, currency=ccy, language=language
+        )
         return data
 
     @classmethod

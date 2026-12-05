@@ -25,7 +25,11 @@ class GetSectorProfileUseCase:
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
         lang = language or "pt"
-        profile = self._profiles.build(sector=ctx.project.sector.value, language=lang)
+        profile = self._profiles.build(
+            sector=ctx.project.sector.value,
+            language=lang,
+            currency=ctx.project.currency.value,
+        )
         profile["project_id"] = str(project_id)
         profile["project_name"] = ctx.project.name
         profile["country"] = ctx.project.country.value

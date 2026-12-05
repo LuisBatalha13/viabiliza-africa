@@ -2610,8 +2610,9 @@ class IndicatorsExcelExporter:
                 raw_v = op_drivers.get(fspec.key)
                 if raw_v is None:
                     continue
+                fspec_unit = str(fspec.unit or "").replace("AOA", self.currency) if self.currency != "AOA" else fspec.unit
                 ws.cell(row=row, column=1, value=fspec.label_en if self.lang == "en" else fspec.label_pt)
-                ws.cell(row=row, column=2, value=f"{raw_v} {fspec.unit}")
+                ws.cell(row=row, column=2, value=f"{raw_v} {fspec_unit}")
                 ws.cell(
                     row=row,
                     column=3,

@@ -98,7 +98,9 @@ class QueryPricesUseCase:
         else:
             reg_match = PROVINCE_LOGISTICS_FACTORS.get(f"{req_cc}:{req_prov}") or PROVINCE_LOGISTICS_FACTORS["AO:Luanda"]
 
-        out_ccy_default = tgt_ccy or ("AOA" if reg_match["country"] == "AO" else "USD")
+        from app.domain.catalog.country_packs import get_country_pack
+
+        out_ccy_default = tgt_ccy or str(get_country_pack(reg_match["country"])["currency"])
         for prod in products:
             p_code = str(prod["product_code"])
             if product_code and p_code != product_code.strip().lower():

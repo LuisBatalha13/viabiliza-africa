@@ -375,6 +375,43 @@ class TestCapeHarvestAuditFixes(unittest.TestCase):
         self.assertNotIn("PROMOVIDO_COM_INCENTIVOS", pdf_text)
         self.assertNotIn("NECESSIDADE_ESTRUTURAL", pdf_text)
 
+    def test_deep_audit_4_fixes_opex_priority_prices_ccy_templates_and_kpis(self):
+        from app.application.use_cases.connect.connect_cost_use_cases import QueryPricesUseCase
+        from app.domain.catalog.sector_templates import SectorTemplateRegistry
+        from tests.test_connect_and_cost_db import _MemConnectCostRepo
+
+        # 1. Validated OPEX cost_items take precedence over operational_drivers generic OPEX
+        builder = AnalysisContextBuilder()
+        za_proj = SimpleNamespace(
+            sector=ProjectSector.AGROINDUSTRY,
+            country=Country.SOUTH_AFRICA,
+            currency=Currency.ZAR,
+            project_horizon_years=10,
+            investment_amount=Decimal("11102000"),
+            discount_rate=Decimal("14.5"),
+        )
+        assump = builder.build_assumptions(
+            za_proj,
+            [
+                SimpleNamespace(item_type=CostItemType.CAPEX, total_amount=Decimal("11102000")),
+                SimpleNamespace(item_type=CostItemType.OPEX, total_amount=Decimal("6617520")),
+            ],
+            overrides={"operational_drivers": {"capacity_units": 180000, "utilization_pct": 75.6, "unit_price_aoa": 55, "bom_unit_cost_aoa": 25, "waste_rate_pct": 4, "fixed_opex_annual": 1200000}},
+        )
+        self.assertEqual(assump.opex_annual, Decimal("6617520"))
+
+        # 2. QueryPricesUseCase returns uniform ZAR for ZA when currency param omitted (no mixed USD)
+        repo = _MemConnectCostRepo()
+        za_prices = QueryPricesUseCase(repo, None).execute(country_code="ZA")
+        currencies = {it["currency"] for it in za_prices["items"]}
+        self.assertEqual(currencies, {"ZAR"})
+
+        # 3. SectorTemplateRegistry.serialize replaces AOA unit suffixes with ZAR
+        tpl = SectorTemplateRegistry.serialize("agroindustry", currency="ZAR", language="en")
+        units_text = " ".join(str(f["unit"]) for f in tpl["operational_fields"])
+        self.assertNotIn("AOA", units_text)
+        self.assertIn("ZAR", units_text)
+
 
 if __name__ == "__main__":
     unittest.main()
