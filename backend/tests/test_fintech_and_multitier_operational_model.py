@@ -36,19 +36,26 @@ from app.infrastructure.pdf.international_report import InternationalReportPdf
 
 class TestFintechAndMultiTierOperationalModel(unittest.TestCase):
     def test_all_four_macro_tiers_and_quaternary_fintech_taxonomy(self):
-        expected_tiers = {
-            "agriculture": "primary",
-            "agroindustry": "secondary",
-            "health": "tertiary",
-            "technology": "quaternary",
-        }
-        for sec, exp_tier in expected_tiers.items():
+        from app.domain.catalog.operational_taxonomy import _TAXONOMY_BY_TIER_OR_SECTOR
+        from app.domain.catalog.sector_drivers import SECTOR_TIER_MAP
+
+        all_sectors = ProjectSector.values()
+        self.assertEqual(len(all_sectors), 21)
+        seen_tiers: set[str] = set()
+        for sec in all_sectors:
+            self.assertIn(sec, _TAXONOMY_BY_TIER_OR_SECTOR, f"Sector missing dedicated operational taxonomy: {sec}")
             tpl = SectorTemplateRegistry.serialize(sec, currency="AOA", language="pt", country="AO")
+            exp_tier = SECTOR_TIER_MAP[sec]
             self.assertEqual(tpl["sector_tier"], exp_tier)
             tax = tpl["operational_taxonomy"]
             self.assertEqual(tax["macro_tier"], exp_tier)
+            seen_tiers.add(exp_tier)
             self.assertGreaterEqual(len(tax["revenue_stream_templates"]), 2)
             self.assertGreaterEqual(len(tax["opex_group_templates"]), 3)
+            for grp in tax["opex_group_templates"]:
+                self.assertGreaterEqual(len(grp["sub_items"]), 2)
+
+        self.assertEqual(seen_tiers, {"primary", "secondary", "tertiary", "quaternary"})
 
         fintech_tax = get_operational_taxonomy("technology", country="AO", language="pt")
         self.assertEqual(len(fintech_tax["revenue_stream_templates"]), 8)

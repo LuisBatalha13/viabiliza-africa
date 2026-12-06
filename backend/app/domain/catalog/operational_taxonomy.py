@@ -237,6 +237,207 @@ _TAXONOMY_BY_TIER_OR_SECTOR: dict[str, dict[str, Any]] = {
         ),
         "regulatory_rules": (),
     },
+    "energy": {
+        "macro_tier": "secondary",
+        "revenues": (
+            _stream("ppa_tariff", "Venda de energia PPA / tarifa regulada", "PPA / regulated power tariff sales", "kWh/MWh injectados × Tarifa/kWh", "Injected kWh/MWh × Tariff/kWh"),
+            _stream("ci_offtake", "Contratos industriais C&I / micro-redes B2B", "C&I industrial & mini-grid B2B contracts", "Capacidade contratada + consumo MWh", "Contracted capacity + MWh consumption"),
+            _stream("carbon_ancillary", "Créditos de carbono & serviços auxiliares", "Carbon credits & ancillary grid services", "tCO2 evitadas × Preço + serviços rede", "Avoided tCO2 × Price + grid services"),
+        ),
+        "opex_groups": (
+            _opex_group("eng_om", "Operação & manutenção (O&M técnico)", "Technical O&M & SCADA", "CC-05", ("Limpeza & inspecção painéis/turbinas", "Manutenção inversores & BESS", "Monitorização SCADA & telemetria"), ("Panel/turbine cleaning & inspection", "Inverter & BESS maintenance", "SCADA & telemetry monitoring"), ("o&m", "manuten", "pain", "inversor", "bess", "scada", "monitoriz", "turbin")),
+            _opex_group("eng_backup", "Back-up, rede & substituição componentes", "Backup fuel, grid & replacements", "CC-01", ("Combustível geradores back-up", "Reserva substituição baterias/inversores", "Subestação & perdas técnicas"), ("Backup genset fuel", "Battery & inverter replacement reserve", "Substation & technical losses"), ("combust", "diesel", "gerador", "bater", "substit", "subesta", "rede")),
+            _opex_group("eng_hr", "Equipa técnica & segurança HSE", "Engineering staff & HSE", "CC-01", ("Engenheiros electrotécnicos", "Técnicos de operação de campo", "Vigilância patrimonial & HSE"), ("Electrical engineers", "Field O&M technicians", "Site security & HSE"), ("engen", "técnic", "tecnic", "pessoal", "salár", "seguran", "hse")),
+            _opex_group("eng_reg", "Regulatório IRSEA, seguros & ambiental", "IRSEA regulation, insurance & ESG", "CC-08", ("Taxas regulatórias IRSEA / concessão", "Seguros de planta & interrupção negócio", "Auditoria ambiental IFC PS3"), ("IRSEA regulatory & concession fees", "Plant & business-interruption insurance", "Environmental audit IFC PS3"), ("irsea", "regulat", "licen", "segur", "auditor", "ambient", "ifc")),
+        ),
+        "regulatory_rules": (),
+    },
+    "construction": {
+        "macro_tier": "secondary",
+        "revenues": (
+            _stream("building_works", "Empreitadas gerais & construção civil", "General contracting & building works", "m² executados × Preço/m² / autos medição", "Executed sqm × Price/sqm / progress billing"),
+            _stream("public_works", "Obras públicas, terraplanagem & redes", "Public works, earthworks & utilities", "Contratos de empreitada pública / PPP", "Public works / infrastructure contracts"),
+            _stream("eng_supervision", "Fiscalização, projectos & consultoria técnica", "Design, supervision & engineering fees", "% sobre valor de obra / honorários", "% of contract value / engineering fee"),
+        ),
+        "opex_groups": (
+            _opex_group("cst_mat", "Materiais de construção & inertes", "Construction materials & aggregates", "CC-01", ("Cimento, aço & betão pronto", "Inertes, brita, areia & blocos", "Acabamentos, carpintaria & MEP"), ("Cement, steel & ready-mix concrete", "Aggregates, gravel, sand & blocks", "Finishes, carpentry & MEP"), ("ciment", "aço", "aco", "bet", "inert", "areia", "brita", "material", "acabam")),
+            _opex_group("cst_sub", "Subempreitadas & maquinaria de obra", "Subcontracting & plant hire", "CC-02", ("Subempreitadas especializadas", "Aluguer & manutenção de gruas/máquinas", "Combustível & transporte de estaleiro"), ("Specialized subcontractors", "Crane & heavy equipment hire/maint.", "Site fuel & haulage"), ("subempr", "máquin", "maquin", "grua", "aluguer", "combust", "transp", "estaleir")),
+            _opex_group("cst_hr", "Equipa de obra & engenharia", "Site engineering & labor", "CC-01", ("Engenheiros civis & directores de obra", "Mestres, pedreiros & operários", "Segurança & saúde no trabalho HSE"), ("Civil engineers & site managers", "Foremen, masons & site crew", "Occupational health & safety HSE"), ("engen", "mestre", "pedreir", "operár", "pessoal", "salár", "hse", "seguran")),
+            _opex_group("cst_reg", "Alvarás INOPOP, seguros & gestão", "Permits, bonds & administration", "CC-08", ("Alvarás INOPOP & licenças municipais", "Seguros de obra & garantias bancárias", "Contabilidade de empreitadas & jurídica"), ("INOPOP permits & municipal licenses", "CAR insurance & performance bonds", "Contract accounting & legal"), ("alvar", "inopop", "licen", "segur", "cauç", "garant", "auditor", "jurid", "admin")),
+        ),
+        "regulatory_rules": (),
+    },
+    "roads_bridges": {
+        "macro_tier": "secondary",
+        "revenues": (
+            _stream("toll_revenues", "Receitas de portagem por tráfego", "Traffic toll revenues", "TMDA (AADT) × 365 × Tarifa média", "AADT × 365 × Weighted toll tariff"),
+            _stream("availability_ppp", "Pagamentos de disponibilidade PPP", "PPP availability payments", "Anuidade contratual Concedente", "Contracted grantor annuity"),
+            _stream("corridor_ancillary", "Áreas de serviço, fibra & publicidade viária", "Rest areas, fiber ducting & signage", "Concessões comerciais de corredor", "Corridor commercial leases"),
+        ),
+        "opex_groups": (
+            _opex_group("rd_maint", "Conservação rodoviária & pavimento", "Road & bridge maintenance", "CC-05", ("Conservação rotineira por km", "Repavimentação periódica & drenagem", "Inspecção estrutural de obras de arte"), ("Routine maintenance per km", "Periodic resurfacing & drainage", "Structural bridge inspections"), ("conserv", "pavim", "asfal", "drenag", "ponte", "manuten", "repar")),
+            _opex_group("rd_toll", "Operação de portagens & sistemas ITS", "Tolling & ITS operations", "CC-01", ("Operadores de portagens & supervisão", "Sistemas ITS, pórticos & telecom", "Iluminação & sinalização rodoviária"), ("Toll booth staff & supervision", "ITS gantries & telecom systems", "Highway lighting & road signage"), ("portag", "its", "pórtic", "telecom", "ilumin", "sinaliz", "operaç", "operac")),
+            _opex_group("rd_sos", "Assistência SOS, patrulha & HSE", "SOS patrol, safety & HSE", "CC-02", ("Patrulha viária, reboque & socorro", "Gestão ambiental & fauna de corredor", "Frota de apoio operacional"), ("Highway patrol, towing & rescue", "Corridor environmental management", "Support patrol fleet"), ("sos", "patrulh", "reboq", "socor", "ambient", "frota", "hse")),
+            _opex_group("rd_reg", "Concessão, seguros & auditoria PPP", "Concession oversight, insurance & audit", "CC-08", ("Taxas de fiscalização & regulador", "Seguros de infraestruturas & resp. civil", "Auditoria independente & jurídica PPP"), ("Grantor supervision fees", "Infrastructure & third-party insurance", "Independent audit & PPP legal"), ("concess", "fiscaliz", "regulat", "segur", "auditor", "jurid", "admin")),
+        ),
+        "regulatory_rules": (),
+    },
+    "ports_maritime": {
+        "macro_tier": "secondary",
+        "revenues": (
+            _stream("container_teu", "Movimentação de contentores (TEUs)", "Container terminal handling (TEUs)", "TEUs/ano × Tarifa de movimentação", "Annual TEUs × Handling tariff"),
+            _stream("bulk_cargo", "Carga geral, granel sólido & líquido", "General, dry & liquid bulk cargo", "Toneladas × Tarifa por tonelada", "Metric tons × Tariff per ton"),
+            _stream("storage_reefer", "Armazenagem portuária, reefer & serviços ao navio", "Yard storage, reefer plugs & marine services", "Dias de estadia / tomadas / amarração", "Dwell days / reefer plugs / berthing"),
+        ),
+        "opex_groups": (
+            _opex_group("prt_ops", "Operações de cais, estiva & energia", "Quayside operations, stevedoring & power", "CC-01", ("Estiva & operadores de terminal", "Operação de pórticos STS & RTG", "Energia eléctrica & tomadas reefer"), ("Stevedoring & terminal crew", "STS & RTG crane operations", "Terminal power & reefer energy"), ("estiva", "cais", "pórtic", "portic", "energia", "reefer", "operador", "operaç")),
+            _opex_group("prt_maint", "Dragagem de manutenção & sistemas TOS", "Maintenance dredging, cranes & TOS", "CC-05", ("Dragagem periódica de canal & bacia", "Manutenção de pórticos, defensas & pátio", "Licenciamento TOS & gate automation"), ("Channel & basin dredging", "Crane, fender & yard maintenance", "TOS software & gate automation"), ("dragag", "manuten", "tos", "defens", "pátio", "patio", "autom")),
+            _opex_group("prt_royalty", "Royalties & taxas portuárias", "Port royalties & maritime fees", "CC-08", ("Royalty variável à autoridade portuária", "Taxas marítimas, pilotagem & capitania"), ("Port authority variable royalty", "Maritime, pilotage & harbor fees"), ("royalt", "autorid", "capitan", "pilot", "concess")),
+            _opex_group("prt_isps", "Segurança ISPS, alfândega & seguros", "ISPS security, customs & insurance", "CC-08", ("Segurança portuária Código ISPS", "Controlo ambiental marinho & HSE", "Seguros terminais, auditoria & jurídica"), ("ISPS Code port security", "Marine environmental & HSE controls", "Terminal insurance, audit & legal"), ("isps", "alfând", "alfand", "segur", "ambient", "hse", "auditor", "jurid")),
+        ),
+        "regulatory_rules": (),
+    },
+    "water_sanitation": {
+        "macro_tier": "secondary",
+        "revenues": (
+            _stream("billed_water", "Facturação de água potável (m³)", "Potable water billing (m³)", "m³ facturados (líq. NRW) × Tarifa/m³", "Billed m³ (net of NRW) × Tariff/m³"),
+            _stream("sanitation_fees", "Tarifas de saneamento & drenagem", "Sanitation & wastewater tariffs", "Ligações × Sobretaxa / m³ tratado", "Connections × Wastewater tariff"),
+            _stream("new_connections", "Novas ligações & taxas de ramal", "New household connections & meter fees", "Novos ramais/ano × Taxa de instalação", "New connections/yr × Installation fee"),
+        ),
+        "opex_groups": (
+            _opex_group("wtr_chem", "Tratamento, reagentes & qualidade OMS", "Water treatment, chemicals & WHO lab", "CC-01", ("Reagentes químicos (cloro/coagulantes)", "Análises laboratoriais qualidade OMS", "Gestão & secagem de lamas ETAR"), ("Chemical reagents (chlorine/flocculants)", "WHO water quality lab testing", "WWTP sludge treatment & disposal"), ("reagent", "químic", "quimic", "cloro", "laborat", "oms", "lama", "tratam")),
+            _opex_group("wtr_power", "Energia & estações elevatórias", "Pumping power & backup gensets", "CC-01", ("Energia eléctrica de captação & bombagem", "Combustível geradores de emergência"), ("Intake & pumping electricity", "Emergency backup generator fuel"), ("energia", "bombag", "electr", "combust", "gerador")),
+            _opex_group("wtr_nrw", "Manutenção de rede & redução NRW", "Network maintenance & NRW reduction", "CC-05", ("Brigadas de fugas & condutas adutoras", "Substituição de contadores & ramais", "Operadores de ETA / ETAR"), ("Leak repair & trunk main crews", "Meter & branch replacement", "WTP / WWTP plant operators"), ("fuga", "nrw", "condut", "contador", "ramal", "manuten", "eta", "etar", "pessoal")),
+            _opex_group("wtr_reg", "Regulação IRSEA, leitura & gestão", "IRSEA regulation, metering & billing", "CC-08", ("Licenças hídricas & regulação IRSEA", "Leitura de contadores, facturação & apoio", "Seguros, auditoria & administração"), ("Water abstraction & IRSEA fees", "Meter reading, billing & support", "Insurance, audit & admin"), ("irsea", "hídric", "hidric", "regulat", "leitur", "factur", "segur", "auditor", "admin")),
+        ),
+        "regulatory_rules": (),
+    },
+    "retail": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("store_b2c", "Vendas em loja / retalho B2C", "In-store retail sales (B2C)", "Clientes/mês × 12 × Ticket médio", "Monthly shoppers × 12 × Avg basket"),
+            _stream("wholesale_b2b", "Distribuição grossista & clientes B2B", "Wholesale & B2B distribution", "Encomendas B2B × Preço grossista", "B2B orders × Wholesale price"),
+            _stream("ecommerce_delivery", "Comércio electrónico & entregas ao domicílio", "E-commerce & home delivery", "Pedidos online × Ticket + taxa entrega", "Online orders × Basket + delivery fee"),
+            _stream("promo_slotting", "Campanhas de marca & espaço promocional", "Supplier promo & slotting allowances", "Contratos anuais com fornecedores", "Annual vendor promo contracts"),
+        ),
+        "opex_groups": (
+            _opex_group("rtl_cmv", "Custo das mercadorias vendidas (CMV)", "Cost of goods sold (COGS)", "CC-01", ("Aquisição & reposição de mercadoria", "Quebras de stock, furtos & validade", "Embalagens, sacos & consumíveis caixa"), ("Inventory procurement & restocking", "Shrinkage, spoilage & expiry", "Bags, packaging & POS rolls"), ("cmv", "mercad", "stock", "quebra", "embalag", "forneced", "compra")),
+            _opex_group("rtl_store", "Operação de loja, renda & frio", "Store operations, rent & cold chain", "CC-02", ("Pessoal de loja, caixas & reposição", "Arrendamento de loja & armazém", "Energia eléctrica, frio & entregas"), ("Store cashiers & floor staff", "Store & warehouse rent", "Power, refrigeration & last-mile delivery"), ("loja", "caixa", "pessoal", "salár", "arrend", "renda", "energia", "frio", "entreg")),
+            _opex_group("rtl_mkt", "Comercial, POS & fidelização", "Marketing, POS & loyalty", "CC-03", ("Marketing, folhetos & campanhas", "Taxas POS / TPA & meios de pagamento", "Formação de atendimento & vendas"), ("Promotions, flyers & campaigns", "POS / card acquiring fees", "Sales & service training"), ("market", "campanh", "pos", "tpa", "fideliz", "formaç", "comerc", "vendas")),
+            _opex_group("rtl_reg", "ERP, fiscalidade AGT & compliance", "ERP, tax & compliance", "CC-08", ("Software ERP, stock & facturação certificada", "Contabilidade, auditoria & retenções AGT", "Alvará comercial, higiene & seguros"), ("ERP, inventory & certified billing software", "Accounting, audit & tax compliance", "Trade license, hygiene & insurance"), ("erp", "software", "contab", "auditor", "agt", "iva", "alvar", "licen", "segur")),
+        ),
+        "regulatory_rules": (),
+    },
+    "tourism": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("rooms_adr", "Alojamento (Quartos × Diárias ADR)", "Room accommodation (Nights × ADR)", "Quartos × Taxa ocupação × 365 × ADR", "Rooms × Occupancy × 365 × ADR"),
+            _stream("fb_restaurant", "Alimentos & bebidas (Restaurante / Bar)", "Food & beverage (Restaurant / Bar)", "Hóspedes + clientes externos × Consumo", "Guests + walk-ins × Avg F&B spend"),
+            _stream("events_mice", "Salas de conferência, eventos & banquetes", "Conferences, events & banqueting (MICE)", "Eventos/ano × Valor médio evento", "Events/yr × Avg event value"),
+            _stream("wellness_tours", "Spa, transfer, lavandaria & experiências", "Spa, transfers, laundry & excursions", "Serviços acessórios por estadia", "Ancillary spend per stay"),
+        ),
+        "opex_groups": (
+            _opex_group("trm_fb", "Custos directos F&B & amenities", "Direct F&B & guest amenities", "CC-01", ("Matérias-primas de cozinha & bebidas", "Amenities de quarto, roupa & lavandaria", "Decoração & apoio de eventos"), ("Kitchen food & beverage COGS", "Room amenities, linen & laundry", "Event catering & setup supplies"), ("alimento", "bebid", "f&b", "cozinh", "amenit", "lavand", "event")),
+            _opex_group("trm_staff", "Equipa hoteleira & hospitalidade", "Hotel staff & hospitality", "CC-01", ("Recepção, governança & concierge", "Chefs, cozinheiros & serviço de sala", "Manutenção predial & jardinagem"), ("Front-desk, housekeeping & concierge", "Chefs, kitchen & dining service", "Property maintenance & grounds"), ("recep", "govern", "staff", "hoteleir", "pessoal", "salár", "cozin", "manuten")),
+            _opex_group("trm_util", "Energia, climatização & telecom", "Energy, HVAC & Wi-Fi", "CC-05", ("Energia eléctrica, gerador & HVAC", "Água, piscina & tratamento", "Wi-Fi hoteleiro, TV & PMS"), ("Electricity, genset & HVAC", "Water, pool & water treatment", "Hotel Wi-Fi, TV & PMS systems"), ("energia", "hvac", "climat", "água", "agua", "piscin", "wi-fi", "telecom", "pms")),
+            _opex_group("trm_comm", "OTAs, marketing & licenças MINHOTUR", "OTAs, marketing & hospitality licensing", "CC-03", ("Comissões OTAs (Booking/Expedia) & agências", "Marketing digital & vendas corporativas", "Licenciamento MINHOTUR, segurança & seguros"), ("OTA commissions & travel agencies", "Digital marketing & corporate sales", "Hospitality licensing, security & insurance"), ("ota", "booking", "comiss", "market", "agênc", "minhotur", "licen", "segur", "seguran")),
+        ),
+        "regulatory_rules": (),
+    },
+    "education": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("tuition_fees", "Propinas & mensalidades lectivas", "Academic tuition & monthly fees", "Alunos matriculados × Meses lectivos × Propina", "Enrolled students × Academic mos × Tuition"),
+            _stream("enrollment_exams", "Matrículas, inscrições, exames & diplomas", "Registration, exam & graduation fees", "Alunos × Taxas anuais de secretaria", "Students × Annual academic fees"),
+            _stream("exec_training", "Formação executiva, pós-graduação & cursos livres", "Executive & vocational short courses", "Turmas/ano × Formandos × Tarifa curso", "Cohorts/yr × Trainees × Course fee"),
+            _stream("grants_research", "Bolsas institucionais, patrocínios & I&D", "Institutional grants, subsidies & R&D", "Protocolos & financiamento investigacional", "Research & institutional grants"),
+        ),
+        "opex_groups": (
+            _opex_group("edu_fac", "Corpo docente & coordenação pedagógica", "Faculty & academic leadership", "CC-01", ("Salários & honorários de docentes", "Direcção pedagógica & investigação", "Formação contínua de professores"), ("Faculty salaries & lecturer fees", "Academic coordination & R&D", "Teacher professional development"), ("docent", "profess", "pedagóg", "pedagog", "pessoal", "salár", "investiga")),
+            _opex_group("edu_mat", "Material didáctico, LMS & laboratórios", "Learning materials, LMS & labs", "CC-05", ("Manuais, consumíveis & licenças LMS", "Manutenção laboratórios TI & ciências", "Acervo bibliotecário & exames"), ("Textbooks, materials & LMS licenses", "IT & science lab maintenance", "Library resources & assessments"), ("didáct", "didact", "material", "lms", "laborat", "bibliot", "exame")),
+            _opex_group("edu_cmp", "Campus, energia & serviços escolares", "Campus utilities, maintenance & security", "CC-04", ("Conservação, limpeza & segurança do campus", "Energia eléctrica, internet fibra & água", "Arrendamento / infraestruturas de apoio"), ("Campus cleaning, maint. & security", "Electricity, fiber internet & water", "Campus rent & support facilities"), ("campus", "limpez", "energia", "internet", "água", "arrend", "manuten", "seguran")),
+            _opex_group("edu_reg", "Administração, MED/MESCTI & captação", "Administration, accreditation & admissions", "CC-08", ("Secretaria académica & contabilidade", "Acreditação MED / MESCTI & auditorias", "Marketing de admissões & bolsas sociais"), ("Academic registry & accounting", "MED / MESCTI accreditation & audit", "Student admissions marketing & waivers"), ("admin", "secret", "med", "mescti", "acredit", "licen", "auditor", "market", "bolsa")),
+        ),
+        "regulatory_rules": (),
+    },
+    "transport": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("cargo_freight", "Transporte de carga & fretes dedicados", "Cargo haulage & dedicated freight", "Viagens/ton-km × Tarifa por rota", "Trips/ton-km × Route tariff"),
+            _stream("passenger_routes", "Transporte de passageiros / linhas regulares", "Passenger transport / scheduled routes", "Passageiros/assentos × RPK × Tarifa", "Passengers/seats × RPK × Fare"),
+            _stream("warehouse_3pl", "Contratos logísticos 3PL & armazenagem", "3PL logistics contracts & warehousing", "Contratos mensais de operação logística", "Monthly 3PL logistics retainers"),
+            _stream("express_ancillary", "Encomendas expressas & serviços acessórios", "Express parcels & ancillary fees", "Volumes express × Tarifa unitária", "Express parcels × Unit tariff"),
+        ),
+        "opex_groups": (
+            _opex_group("trn_fuel", "Combustível, portagens & custos de rota", "Fuel, tolls & route expenses", "CC-02", ("Gasóleo / Jet-A1 / combustível de frota", "Portagens, taxas de terminal & estacionamento", "Ajudas de custo & pernoitas em rota"), ("Diesel / Jet-A1 fleet fuel", "Road tolls, terminal & parking fees", "Route per-diems & layover costs"), ("combust", "gasóleo", "jet", "portag", "rota", "estacion", "viagem")),
+            _opex_group("trn_fleet", "Manutenção de frota, pneus & telemetria", "Fleet maintenance, tires & GPS", "CC-05", ("Manutenção preventiva & oficina", "Pneus, lubrificantes & peças de desgaste", "Telemetria GPS, tacógrafos & despacho"), ("Preventive workshop maintenance", "Tires, lubricants & wear parts", "GPS tracking, tachographs & dispatch"), ("manuten", "pneu", "oficin", "peça", "gps", "telemet", "frota")),
+            _opex_group("trn_crew", "Motoristas, tripulação & operações", "Drivers, flight crew & cargo ops", "CC-01", ("Salários & prémios de motoristas/tripulação", "Operadores de carga, descarga & armazém", "Formação de condução defensiva & segurança"), ("Driver / crew wages & allowances", "Cargo handling & warehouse staff", "Safety & defensive driving training"), ("motorist", "tripul", "pessoal", "salár", "carga", "armaz", "formaç")),
+            _opex_group("trn_reg", "Seguros frota, licenças INAVIC/ANTT & gestão", "Insurance, transport licenses & admin", "CC-08", ("Seguros de frota, casco & mercadorias", "Licenças INAVIC / ANTT & inspecções", "Comercial B2B, auditoria & administração"), ("Fleet, hull & cargo insurance", "INAVIC / ANTT licenses & inspections", "B2B sales, audit & admin"), ("segur", "inavic", "antt", "licen", "inspec", "auditor", "admin", "comerc")),
+        ),
+        "regulatory_rules": (),
+    },
+    "airports": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("aero_fees", "Taxas aeronáuticas (PAX, aterragem & placa)", "Aeronautical fees (PAX, landing & parking)", "PAX/ano × Taxa aeronáutica + movimentos ATM", "Annual PAX × Aero fee + ATM movements"),
+            _stream("non_aero_comm", "Receitas comerciais (Duty-Free, lojas & parking)", "Non-aeronautical commercial (Duty-Free & parking)", "PAX/ano × Gasto comercial + rendas lojas", "Annual PAX × Commercial spend + concessions"),
+            _stream("air_cargo", "Terminal de carga aérea & câmara fria", "Air cargo terminal & cold-chain handling", "Toneladas aéreas × Tarifa handling", "Air freight tons × Handling fee"),
+        ),
+        "opex_groups": (
+            _opex_group("air_ops", "Operações de pista, torre & handling", "Airside, ATC & ground handling", "CC-01", ("Manutenção de pista, taxiways & balizagem", "Sistemas de navegação aérea ILS & torre", "Operações de rampa, bagagem & carga"), ("Runway, taxiway & lighting maint.", "ILS navigation & ATC systems", "Ramp, baggage & cargo handling"), ("pista", "taxi", "ils", "torre", "rampa", "handl", "bagag", "manuten")),
+            _opex_group("air_avsec", "Segurança AVSEC, raio-X & bombeiros", "AVSEC security & ARFF fire brigade", "CC-05", ("Segurança aeroportuária AVSEC & rastreio", "Bombeiros aeronáuticos (ARFF) & emergência", "Controlo de acessos & perímetro"), ("AVSEC screening & x-ray security", "Airport fire & rescue (ARFF)", "Perimeter & access control"), ("avsec", "bombeir", "arff", "raio", "seguran", "emergên")),
+            _opex_group("air_term", "Terminal de passageiros, HVAC & TI", "Passenger terminal, HVAC & IT", "CC-04", ("Energia, climatização & escadas/mangas", "Limpeza & conservação do terminal", "Sistemas FIDS, check-in CUTE & Wi-Fi"), ("Terminal power, HVAC & boarding bridges", "Terminal cleaning & upkeep", "FIDS, CUTE check-in & airport IT"), ("terminal", "hvac", "climat", "energia", "limpez", "manga", "fids", "software")),
+            _opex_group("air_reg", "Regulatório ICAO / INAVIC, seguros & comercial", "ICAO / INAVIC compliance, insurance & commercial", "CC-08", ("Conformidade ICAO Anexo 14 & INAVIC", "Seguros aeronáuticos & responsabilidade civil", "Gestão comercial de espaços & auditoria"), ("ICAO Annex 14 & INAVIC compliance", "Aviation & third-party liability insurance", "Commercial leasing & audit"), ("icao", "inavic", "regulat", "segur", "auditor", "licen", "comerc")),
+        ),
+        "regulatory_rules": (),
+    },
+    "services": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("project_fees", "Honorários por projecto & consultoria", "Project & advisory consulting fees", "Projectos/ano × Honorário médio", "Projects/yr × Average fee"),
+            _stream("monthly_retainers", "Contratos mensais recorrentes (Retainers / B2B)", "Monthly B2B retainers & SLAs", "Contratos activos × 12 × Mensalidade", "Active contracts × 12 × Monthly retainer"),
+            _stream("specialized_bpo", "Subcontratação técnica & BPO especializado", "Technical outsourcing & specialized BPO", "Horas / entregas facturadas", "Billable hours / deliverables"),
+            _stream("workshops_training", "Formação corporativa & certificações", "Corporate training & workshops", "Sessões/ano × Tarifa corporativa", "Workshops/yr × Corporate fee"),
+        ),
+        "opex_groups": (
+            _opex_group("srv_team", "Equipa técnica & subcontratação B2B", "Technical staff & B2B subcontracting", "CC-01", ("Consultores, analistas & técnicos seniores", "Subcontratação especializada / parceiros", "Ferramentas profissionais & subscrições"), ("Senior consultants & analysts", "Specialized B2B subcontractors", "Professional software & tools"), ("técnic", "tecnic", "consult", "subcontr", "pessoal", "salár", "parceir")),
+            _opex_group("srv_office", "Escritório, deslocações & infraestrutura", "Office overhead & travel", "CC-04", ("Arrendamento de escritório & condomínio", "Energia, internet fibra & comunicações", "Deslocações, visitas & representação"), ("Office rent & facility charges", "Power, fiber & communications", "Client travel & representation"), ("arrend", "escrit", "energia", "telecom", "desloc", "viagem", "renda")),
+            _opex_group("srv_comm", "Comercial, propostas & marketing B2B", "Business development & B2B sales", "CC-03", ("Prospecção comercial & concursos", "Marketing institucional & eventos"), ("Business development & tenders", "Institutional marketing & events"), ("comerc", "market", "vendas", "prospec", "concurs")),
+            _opex_group("srv_reg", "Fiscalidade, contabilidade & compliance", "Tax, accounting & compliance", "CC-08", ("Contabilidade, auditoria & assessoria jurídica", "Seguros de responsabilidade profissional", "Licenciamento & gestão de retenções AGT"), ("Accounting, audit & legal advisory", "Professional indemnity insurance", "Licensing & tax withholding compliance"), ("contab", "auditor", "jurid", "segur", "licen", "reten", "compliance")),
+        ),
+        "regulatory_rules": (),
+    },
+    "real_estate": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("leasing_rent", "Rendas de arrendamento (habitacional / comercial)", "Residential & commercial leasing rents", "Fracções ocupadas × Meses × Renda mensal", "Occupied units × Months × Monthly rent"),
+            _stream("unit_sales", "Venda de fracções / lotes concluídos", "Completed unit / plot sales", "Unidades vendidas × Preço médio realização", "Units sold × Avg realization price"),
+            _stream("condo_mgmt", "Taxas de condomínio & gestão predial", "Condominium & property management fees", "Fracções × Quota mensal serviços comuns", "Units × Monthly CAM fee"),
+            _stream("parking_tech", "Estacionamento, arrecadações & áreas técnicas", "Parking bays, storage & rooftop leases", "Lugares / m² técnicos × Tarifa mensal", "Bays / leased sqm × Monthly fee"),
+        ),
+        "opex_groups": (
+            _opex_group("re_maint", "Conservação & manutenção predial", "Building maintenance & MEP", "CC-05", ("Manutenção preventiva, elevadores & AVAC", "Reparações estruturais, pintura & jardins", "Reserva de fundo de conservação"), ("Preventive MEP, lifts & HVAC maint.", "Repairs, painting & landscaping", "Capex reserve & structural upkeep"), ("conserv", "manuten", "elevad", "avac", "pintur", "jard", "repar")),
+            _opex_group("re_common", "Serviços comuns, portaria & energia", "Common utilities & 24/7 security", "CC-01", ("Segurança patrimonial & portaria 24/7", "Energia & água das zonas comuns", "Limpeza & recolha de resíduos"), ("24/7 building security & concierge", "Common-area power & water", "Cleaning & waste management"), ("portar", "seguran", "comun", "energia", "água", "limpez", "resíd")),
+            _opex_group("re_comm", "Mediação imobiliária & comercialização", "Brokerage, leasing & marketing", "CC-03", ("Comissões de mediação & angariação", "Marketing imobiliário & showroom", "Gestão de contratos & cobrança de rendas"), ("Brokerage & leasing commissions", "Real estate marketing & showrooms", "Lease administration & collection"), ("mediaç", "mediac", "corret", "market", "angari", "comerc", "vendas")),
+            _opex_group("re_reg", "Imposto Predial (IPU), seguros & jurídica", "Property tax (IPU), insurance & legal", "CC-08", ("Imposto Predial (IPU / AGT) & taxas autárquicas", "Seguros multirriscos de edifícios", "Registo predial, notariado & auditoria"), ("Property tax (IPU) & municipal rates", "Multi-risk building insurance", "Land registry, notary & audit"), ("ipu", "predial", "impost", "segur", "regist", "notar", "jurid", "auditor")),
+        ),
+        "regulatory_rules": (),
+    },
+    "other": {
+        "macro_tier": "tertiary",
+        "revenues": (
+            _stream("core_product_service", "Receita principal de bens ou serviços", "Core product or service revenue", "Volume / unidades × Preço / ticket médio", "Volume / units × Avg price/ticket"),
+            _stream("recurring_b2b", "Contratos recorrentes / assinaturas", "Recurring contracts & subscriptions", "Contratos activos × Mensalidade", "Active contracts × Monthly fee"),
+            _stream("ancillary_vas", "Serviços complementares & valor acrescentado", "Ancillary & value-added services", "Operações adicionais × Tarifa unitária", "Additional ops × Unit fee"),
+        ),
+        "opex_groups": (
+            _opex_group("oth_direct", "Custos directos operacionais / insumos", "Direct operating costs / inputs", "CC-01", ("Insumos directos / mercadorias", "Subcontratação operacional", "Logística, transporte & entregas"), ("Direct inputs / goods", "Operational subcontracting", "Logistics & delivery"), ("direct", "insum", "mercad", "subcontr", "logíst", "logistic", "transp", "entreg")),
+            _opex_group("oth_hr", "Capital humano & instalações", "Staff & facility infrastructure", "CC-04", ("Pessoal técnico & operacional", "Arrendamento & conservação", "Energia, água & telecomunicações"), ("Technical & operating staff", "Facility rent & upkeep", "Power, water & telecoms"), ("pessoal", "salár", "arrend", "renda", "energia", "telecom", "água")),
+            _opex_group("oth_comm", "Custos comerciais & distribuição", "Commercial & distribution costs", "CC-03", ("Marketing & aquisição de clientes", "Equipa comercial & comissões"), ("Marketing & customer acquisition", "Sales team & commissions"), ("market", "comerc", "vendas", "comiss", "distrib")),
+            _opex_group("oth_reg", "Administração, TI & conformidade", "Administration, IT & compliance", "CC-08", ("Software & licenças operacionais", "Licenciamento sectorial & seguros", "Contabilidade, auditoria & jurídica"), ("Software & operating licenses", "Sector permits & insurance", "Accounting, audit & legal"), ("software", "licen", "segur", "contab", "auditor", "jurid", "regulat", "admin")),
+        ),
+        "regulatory_rules": (),
+    },
 }
 
 
@@ -258,21 +459,7 @@ def _default_tier_blueprint(macro_tier: str) -> dict[str, Any]:
         return _TAXONOMY_BY_TIER_OR_SECTOR["manufacturing"]
     if macro_tier == "quaternary":
         return _TAXONOMY_BY_TIER_OR_SECTOR["technology"]
-    return {
-        "macro_tier": "tertiary",
-        "revenues": (
-            _stream("core_services", "Prestação de serviços / vendas principais", "Core service / sales revenue", "Volume / contratos × Tarifa / ticket médio", "Volume / contracts × Avg fee/ticket"),
-            _stream("recurring_contracts", "Contratos recorrentes / assinaturas", "Recurring contracts & retainers", "Clientes activos × Mensalidade", "Active clients × Retainer"),
-            _stream("ancillary_vas", "Serviços complementares & valor acrescentado", "Ancillary & value-added services", "Taxa por operação / addon", "Per-transaction / addon fee"),
-        ),
-        "opex_groups": (
-            _opex_group("tert_direct", "Custos directos de operação / CMV", "Direct operating costs / COGS", "CC-01", ("Mercadorias / insumos directos", "Subcontratação técnica", "Atendimento operacional"), ("Direct supplies / COGS", "Technical subcontracting", "Service delivery"), ("cmv", "mercad", "direct", "subcontr", "atendim", "insumo", "operaç", "operac")),
-            _opex_group("tert_hr", "Capital humano & estrutura", "Staff & facility overhead", "CC-04", ("Salários & encargos", "Arrendamento / condomínio", "Energia & telecomunicações"), ("Payroll & social charges", "Rent & utilities", "Power & telecoms"), ("pessoal", "salár", "renda", "energia", "telecom", "escrit")),
-            _opex_group("tert_comm", "Custos comerciais & distribuição", "Commercial & distribution", "CC-03", ("Marketing & aquisição", "Equipa comercial / comissões", "Logística & entregas"), ("Marketing & acquisition", "Sales team & commissions", "Delivery & logistics"), ("market", "comerc", "vendas", "comiss", "logíst", "logistic", "distrib")),
-            _opex_group("tert_reg", "Custos regulatórios, TI & compliance", "Regulatory, IT & compliance", "CC-08", ("Licenciamento sectorial", "Contabilidade, auditoria & jurídica", "Software & cibersegurança"), ("Sector licensing", "Accounting, audit & legal", "Software & cybersecurity"), ("regulat", "licen", "auditor", "jurid", "juríd", "contab", "software", "compliance", "certific")),
-        ),
-        "regulatory_rules": (),
-    }
+    return _TAXONOMY_BY_TIER_OR_SECTOR["other"]
 
 
 def get_operational_taxonomy(
