@@ -14,6 +14,7 @@ class CreateCostItemSchema(Schema):
     supplier_name = fields.String(allow_none=True, validate=validate.Length(max=200))
     asset_class = fields.String(allow_none=True, validate=validate.Length(max=50))
     cost_center = fields.String(allow_none=True, validate=validate.Length(max=80))
+    cost_group = fields.String(allow_none=True, validate=validate.Length(max=100))
 
 
 class UpdateCostItemSchema(Schema):
@@ -24,6 +25,7 @@ class UpdateCostItemSchema(Schema):
     unit_price = fields.Decimal(places=2, as_string=True, validate=validate.Range(min=0))
     asset_class = fields.String(allow_none=True, validate=validate.Length(max=50))
     cost_center = fields.String(allow_none=True, validate=validate.Length(max=80))
+    cost_group = fields.String(allow_none=True, validate=validate.Length(max=100))
 
 
 class ExecuteScrapingSchema(Schema):

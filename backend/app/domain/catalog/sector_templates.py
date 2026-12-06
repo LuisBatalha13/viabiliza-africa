@@ -13,7 +13,7 @@ from typing import Any, Literal
 from app.domain.catalog.sector_drivers import SECTOR_TIER_MAP, resolve_sector_tier
 
 FieldType = Literal["number", "percentage", "integer", "currency"]
-SectorTier = Literal["primary", "secondary", "tertiary"]
+SectorTier = Literal["primary", "secondary", "tertiary", "quaternary"]
 
 
 @dataclass(frozen=True)
@@ -608,16 +608,16 @@ _SECTOR_TEMPLATES: dict[str, SectorTemplateSpec] = {
     "technology": SectorTemplateSpec(
         template_id="technology_v1",
         sector="technology",
-        sector_tier="tertiary",
-        label_pt="Tecnologia, Fintech & SaaS Digital",
-        label_en="Technology, Fintech & SaaS",
+        sector_tier="quaternary",
+        label_pt="Quaternário · Tecnologia, Fintech & SaaS Digital",
+        label_en="Quaternary · Technology, Fintech & Digital SaaS",
         supported_sectors=("technology",),
         default_horizon_years=5,
-        regulatory_frameworks=("BNA Pagamentos / Fintech", "Retenção 6,5% Serviços TI (AGT)", "Protecção Dados Pessoais", "PGC Angolano"),
-        revenue_formula_pt="Clientes Activos × 12 Meses × ARPU (ARR = MRR × 12; LTV = ARPU × Vida; CAC = Mkt / Adquiridos)",
-        revenue_formula_en="Active Customers × 12 Mos × ARPU (ARR = MRR × 12; LTV / CAC)",
-        opex_formula_pt="Receita Bruta × Cloud/Gateways (%) + Equipa Engenharia & Burn Rate",
-        opex_formula_en="Gross Revenue × Cloud/Infra (%) + Engineering & Burn OPEX",
+        regulatory_frameworks=("Aviso BNA n.º 4/25 (Moeda Electrónica / Pagamentos)", "BNA Aviso 10/2020", "Retenção 6,5% Serviços TI (AGT)", "Protecção Dados Pessoais"),
+        revenue_formula_pt="Soma das Fontes Autorizadas (Pagamentos, Comerciais, Facturas, APIs, Contratos, VAS) — excl. comissão conta moeda electrónica (Aviso 4/25)",
+        revenue_formula_en="Sum of Authorized Revenue Streams (Payments, Merchant, Bills, APIs, Enterprise, VAS) — excl. e-money account fees (Aviso 4/25)",
+        opex_formula_pt="Custos Tecnológicos + Custos Regulatórios + Custos Comerciais + Custos Operacionais",
+        opex_formula_en="Technology Costs + Regulatory Costs + Commercial Costs + Operating Costs",
         operational_fields=_tertiary_fields(
             vol_pt="Clientes / Subscritores Activos", vol_en="Active Customers / Subscribers", vol_unit="clientes", vol_def=200.0,
             freq_pt="Meses de Subscrição por Ano", freq_en="Subscription Months per Year", freq_unit="meses/ano", freq_def=12.0,
@@ -631,7 +631,7 @@ _SECTOR_TEMPLATES: dict[str, SectorTemplateSpec] = {
             SectorFieldSpec("customer_lifetime_months", "Vida Média Cliente (meses)", "Customer Lifetime (mos)", "number", "meses", 28.0, 1.0, 240.0, required=False),
         ),
         capex_categories=("Servidores & Cloud Setup", "Equipamento Dev", "Licenças & Segurança", "Propriedade Intelectual"),
-        opex_categories=("Engenharia de Software", "Hosting & Cloud", "Suporte & SLA", "Aquisição de Clientes"),
+        opex_categories=("Custos Tecnológicos", "Custos Regulatórios", "Custos Comerciais", "Custos Operacionais"),
     ),
     "real_estate": SectorTemplateSpec(
         template_id="real_estate_v1",
@@ -702,7 +702,15 @@ class SectorTemplateRegistry:
         return [_SECTOR_TEMPLATES[k] for k in SECTOR_TIER_MAP if k in _SECTOR_TEMPLATES]
 
     @classmethod
-    def serialize(cls, sector: str, *, currency: str = "AOA", language: str = "pt") -> dict[str, Any]:
+    def serialize(
+        cls,
+        sector: str,
+        *,
+        currency: str = "AOA",
+        language: str = "pt",
+        country: str = "AO",
+    ) -> dict[str, Any]:
+        from app.domain.catalog.operational_taxonomy import get_operational_taxonomy
         from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
 
         spec = cls.resolve(sector)
@@ -717,6 +725,9 @@ class SectorTemplateRegistry:
         data["currency"] = ccy
         data["sector_kpis"] = compute_sector_specific_kpis(
             spec.sector, defaults, currency=ccy, language=language
+        )
+        data["operational_taxonomy"] = get_operational_taxonomy(
+            spec.sector, country=country, currency=ccy, language=language
         )
         return data
 

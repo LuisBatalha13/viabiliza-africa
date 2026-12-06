@@ -57,6 +57,22 @@ STANDARD_COST_CENTERS: list[dict[str, Any]] = [
         "nature_pt": "Implantação & Infraestrutura",
         "nature_en": "Infrastructure & Civil Capex",
     },
+    {
+        "code": "CC-07",
+        "label_pt": "CC-07 · Tecnologia, Cloud, Segurança & Telecom",
+        "label_en": "CC-07 · Technology, Cloud, Cybersecurity & Telecom",
+        "nature": "direct",
+        "nature_pt": "Tecnologia & Plataformas",
+        "nature_en": "Technology & Digital Platforms",
+    },
+    {
+        "code": "CC-08",
+        "label_pt": "CC-08 · Regulatório, Licenciamento, Auditoria & Compliance",
+        "label_en": "CC-08 · Regulatory, Licensing, Audit & Compliance",
+        "nature": "overhead",
+        "nature_pt": "Conformidade & Regulatório",
+        "nature_en": "Regulatory & Compliance Overhead",
+    },
 ]
 
 _CC_MAP: dict[str, dict[str, Any]] = {c["code"]: c for c in STANDARD_COST_CENTERS}
@@ -82,13 +98,19 @@ def infer_cost_center(item_type: str | None, category: str | None, description: 
     itype = (item_type or "").lower().strip()
     text = f"{category or ''} {description or ''}".lower()
 
-    if any(k in text for k in ("marketing", "comercial", "vendas", "publicidade", "distribui", "sales", "commercial")):
+    if any(k in text for k in ("regulat", "compliance", "kyc", "aml", "constitui", "certific", "auditoria", "juríd", "jurid", "aviso")):
+        return "CC-08"
+    if "licen" in text and not any(k in text for k in ("tecnol", "software", "saas", "cloud")):
+        return "CC-08"
+    if any(k in text for k in ("tecnol", "desenvolv", "cloud", "telecom", "monitoriz", "ciber", "segurança inform", "software", "erp", "api", "servidor", "hosting")):
+        return "CC-07"
+    if any(k in text for k in ("marketing", "comercial", "vendas", "publicidade", "distribui", "agente", "comerciant", "formaç", "formac", "sales", "commercial")):
         return "CC-03"
     if any(k in text for k in ("logístic", "logistic", "transporte", "frete", "frota", "combustível", "combustivel", "armazen", "viatura", "fleet")):
         return "CC-02"
     if any(k in text for k in ("manuten", "qualidade", "hse", "ambiente", "segurança", "laborat", "assistência", "maint", "engineering")):
         return "CC-05"
-    if any(k in text for k in ("admin", "gestão", "gestao", "contabil", "auditoria", "juríd", "escritório", "escritorio", "mobili", "software", "erp", "licen", "renda", "overhead")):
+    if any(k in text for k in ("admin", "gestão", "gestao", "contabil", "escritório", "escritorio", "mobili", "renda", "overhead")):
         return "CC-04"
     if itype == "capex" and any(k in text for k in ("terreno", "obra", "infraestrutura", "armazém", "armazem", "edifício", "edificio", "constru", "civil", "furo", "subestação")):
         return "CC-06"

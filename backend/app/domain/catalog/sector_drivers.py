@@ -25,7 +25,7 @@ SECTOR_TIER_MAP: dict[str, str] = {
     "health": "tertiary",
     "education": "tertiary",
     "services": "tertiary",
-    "technology": "tertiary",
+    "technology": "quaternary",
     "real_estate": "tertiary",
     "other": "tertiary",
 }
@@ -192,8 +192,16 @@ def compute_operational_projections(
 
     net_rev = round(gross_rev * (1.0 - withholding_pct / 100.0), 2)
     opex = round(gross_rev * (direct_cost_pct / 100.0) + extra_opex + fixed_opex, 2)
+    tier_out = "quaternary" if tier == "quaternary" else "tertiary"
     notes = (
-        "Fiscalidade & Retenções (IVA / Retenção B2B quando aplicável).",
-        "Fundo de Maneio (NFM) parametrizado pelos PMR (incluindo convênios/seguros) e PMP.",
+        (
+            "Sector Quaternário (Fintech/SaaS): conformidade regulatória (ex.: Aviso BNA n.º 4/25) & retenção 6,5% quando aplicável.",
+            "Separação estruturada de OPEX (Tecnológicos, Regulatórios, Comerciais e Operacionais).",
+        )
+        if tier_out == "quaternary"
+        else (
+            "Fiscalidade & Retenções (IVA / Retenção B2B quando aplicável).",
+            "Fundo de Maneio (NFM) parametrizado pelos PMR (incluindo convênios/seguros) e PMP.",
+        )
     )
-    return OperationalProjection("tertiary", Decimal(str(net_rev)), Decimal(str(opex)), notes)
+    return OperationalProjection(tier_out, Decimal(str(net_rev)), Decimal(str(opex)), notes)

@@ -44,7 +44,7 @@ class TestLegalDepreciationAndCostCenters(unittest.TestCase):
         self.assertEqual(by_code["vehicles_light"]["rate_pct"], 25.0)
         self.assertEqual(by_code["it_software"]["useful_life_years"], 3)
 
-        self.assertEqual(len(list_cost_centers("en")), 6)
+        self.assertEqual(len(list_cost_centers("en")), 8)
 
     def test_ingestion_schemas_accept_asset_class_and_cost_center(self):
         created = CreateCostItemSchema().load({

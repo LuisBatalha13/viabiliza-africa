@@ -235,9 +235,13 @@ export const projectsApi = {
     );
   },
 
-  getSectorTemplate(sector: string) {
+  getSectorTemplate(sector: string, opts?: { currency?: string; lang?: "pt" | "en"; country?: string }) {
     return apiRequest<import("@/lib/types/sector-profile").OperationalTemplateSpec>(
-      `/projects/sector-templates/${encodeURIComponent(sector)}`,
+      `/projects/sector-templates/${encodeURIComponent(sector)}${buildQuery({
+        currency: opts?.currency,
+        lang: opts?.lang,
+        country: opts?.country,
+      })}`,
       "GET",
     );
   },

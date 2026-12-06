@@ -40,10 +40,65 @@ export interface SectorFieldSpec {
   help_en?: string;
 }
 
+export interface RevenueStreamTemplate {
+  key: string;
+  name: string;
+  name_pt: string;
+  name_en: string;
+  category: string;
+  billing_model: string;
+}
+
+export interface OpexSubItemTemplate {
+  key: string;
+  label: string;
+  label_pt: string;
+  label_en: string;
+}
+
+export interface OpexGroupTemplate {
+  key: string;
+  label: string;
+  label_pt: string;
+  label_en: string;
+  cost_center: string;
+  sub_items: OpexSubItemTemplate[];
+  keywords?: string[];
+}
+
+export interface OperationalRegulatoryRule {
+  code: string;
+  country: string;
+  title: string;
+  rule: string;
+  forbidden_pattern?: string;
+}
+
+export interface OperationalTaxonomySpec {
+  sector: string;
+  country: string;
+  currency: string;
+  macro_tier: "primary" | "secondary" | "tertiary" | "quaternary";
+  macro_tier_label: string;
+  revenue_stream_templates: RevenueStreamTemplate[];
+  opex_group_templates: OpexGroupTemplate[];
+  regulatory_rules: OperationalRegulatoryRule[];
+}
+
+export interface RevenueStreamInput {
+  name: string;
+  category: string;
+  billing_model: string;
+  annual_amount: number;
+  enabled: boolean;
+  regulatory_status: "allowed" | "excluded_by_regulation";
+  regulatory_note?: string;
+}
+
 export interface OperationalTemplateSpec {
   template_id: string;
   sector: string;
-  sector_tier: "primary" | "secondary" | "tertiary";
+  sector_tier: "primary" | "secondary" | "tertiary" | "quaternary";
   label_pt: string;
   label_en: string;
   supported_sectors: string[];
@@ -56,6 +111,7 @@ export interface OperationalTemplateSpec {
   opex_formula_en?: string;
   capex_categories?: string[];
   opex_categories?: string[];
+  operational_taxonomy?: OperationalTaxonomySpec;
 }
 
 export interface SadcCountrySectorClassification {

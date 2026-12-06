@@ -54,6 +54,9 @@ class FinancialAssumptionsSchema(Schema):
     ecba_swr = fields.Decimal(required=False, allow_none=True, validate=validate.Range(min=0.2, max=1.5))
     ecba_ser_premium_pct = fields.Decimal(required=False, allow_none=True, validate=validate.Range(min=-10, max=100))
     ecba_externalities_annual = fields.Decimal(required=False)
+    revenue_streams = fields.List(fields.Dict(), required=False, allow_none=True)
+    opex_breakdown = fields.List(fields.Dict(), required=False, allow_none=True)
+    operational_notes = fields.List(fields.String(), required=False, allow_none=True)
 
 
 class CalculateIndicatorsSchema(Schema):

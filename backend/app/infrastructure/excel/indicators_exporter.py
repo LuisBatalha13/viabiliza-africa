@@ -1452,6 +1452,106 @@ class IndicatorsExcelExporter:
         )
         ws.add_chart(dre_chart, f"A{row + 2}")
 
+        # Bloco Estruturado SSoT: Fontes de Receita & OPEX Agrupado por Bloco Funcional
+        from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+
+        op_mod = build_operational_model_summary(
+            sector=self.raw_sector or self.sector,
+            country=self.country,
+            currency=self.currency,
+            language=self.lang,
+            assumptions=self.assumptions,
+            cost_items=self.cost_items,
+            cash_flows={"revenue": [0.0, *rev], "opex": [0.0, *opx]},
+        )
+        if op_mod.get("has_explicit_revenue_streams") or op_mod.get("has_explicit_opex_items") or op_mod.get("macro_tier") == "quaternary":
+            mr = row + 23
+            ws.cell(
+                row=mr,
+                column=1,
+                value=self._t(
+                    "MODELO FINANCEIRO OPERACIONAL — FONTES DE RECEITA & OPEX ESTRUTURADO",
+                    "OPERATIONAL FINANCIAL MODEL — REVENUE STREAMS & STRUCTURED OPEX",
+                ),
+            ).font = Font(name="Calibri", size=11, bold=True, color=self.NAVY)
+            mr += 1
+            self._write_headers(
+                ws,
+                mr,
+                [
+                    self._t("Fonte de Receita", "Revenue Stream"),
+                    self._t("Modelo / Enquadramento", "Billing / Compliance"),
+                    *[self._t(f"Ano {y}", f"Year {y}") for y in range(1, self.horizon + 1)],
+                    self._t("Total Horizonte", "Horizon Total"),
+                ],
+            )
+            mr += 1
+            rev_g = self._num(self.assumptions.get("revenue_growth_rate")) / 100.0
+            for st in op_mod.get("revenue_streams") or []:
+                ws.cell(row=mr, column=1, value=st["name"])
+                ws.cell(
+                    row=mr,
+                    column=2,
+                    value=st["billing_model"] if st["enabled"] else self._t("EXCLUÍDA POR NORMA", "EXCLUDED BY REGULATION"),
+                )
+                base_st = float(st["annual_amount_base"] or 0.0)
+                st_vals = []
+                for y in range(self.horizon):
+                    val_st = base_st * ((1.0 + rev_g) ** y) if st["enabled"] else 0.0
+                    st_vals.append(val_st)
+                    c_st = ws.cell(row=mr, column=3 + y, value=val_st)
+                    c_st.number_format = self._money_fmt()
+                    c_st.alignment = self._styles["right"]
+                tot_st = ws.cell(row=mr, column=3 + self.horizon, value=f"=SUM(C{mr}:{get_column_letter(2 + self.horizon)}{mr})")
+                tot_st.number_format = self._money_fmt()
+                tot_st.alignment = self._styles["right"]
+                self._style_body_row(ws, mr, cols)
+                mr += 1
+            for note in op_mod.get("regulatory_notes") or []:
+                ws.cell(row=mr, column=1, value=self._t("Nota Regulatória", "Regulatory Note")).font = Font(name="Calibri", size=9, bold=True, color=self.DANGER)
+                ws.cell(row=mr, column=2, value=note)
+                mr += 1
+
+            mr += 1
+            self._write_headers(
+                ws,
+                mr,
+                [
+                    self._t("Bloco Funcional OPEX", "OPEX Functional Group"),
+                    self._t("Sub-rubrica Operacional", "Operating Sub-item"),
+                    *[self._t(f"Ano {y}", f"Year {y}") for y in range(1, self.horizon + 1)],
+                    self._t("Total Horizonte", "Horizon Total"),
+                ],
+            )
+            mr += 1
+            opx_g = self._num(self.assumptions.get("opex_growth_rate")) / 100.0
+            for grp in op_mod.get("opex_groups") or []:
+                ws.cell(row=mr, column=1, value=grp["label"])
+                ws.cell(row=mr, column=2, value=self._t("Subtotal do bloco", "Group subtotal"))
+                for y in range(self.horizon):
+                    val_g = float(grp["total_base"]) * ((1.0 + opx_g) ** y)
+                    c_g = ws.cell(row=mr, column=3 + y, value=val_g)
+                    c_g.number_format = self._money_fmt()
+                    c_g.alignment = self._styles["right"]
+                t_g = ws.cell(row=mr, column=3 + self.horizon, value=f"=SUM(C{mr}:{get_column_letter(2 + self.horizon)}{mr})")
+                t_g.number_format = self._money_fmt()
+                t_g.alignment = self._styles["right"]
+                self._style_body_row(ws, mr, cols, total=True)
+                mr += 1
+                for si in grp.get("items") or []:
+                    ws.cell(row=mr, column=1, value="")
+                    ws.cell(row=mr, column=2, value=f"• {si['label']}")
+                    for y in range(self.horizon):
+                        val_si = float(si["annual_amount_base"]) * ((1.0 + opx_g) ** y)
+                        c_si = ws.cell(row=mr, column=3 + y, value=val_si)
+                        c_si.number_format = self._money_fmt()
+                        c_si.alignment = self._styles["right"]
+                    t_si = ws.cell(row=mr, column=3 + self.horizon, value=f"=SUM(C{mr}:{get_column_letter(2 + self.horizon)}{mr})")
+                    t_si.number_format = self._money_fmt()
+                    t_si.alignment = self._styles["right"]
+                    self._style_body_row(ws, mr, cols)
+                    mr += 1
+
         self._dre = {
             "revenue": rev,
             "opex": opx,

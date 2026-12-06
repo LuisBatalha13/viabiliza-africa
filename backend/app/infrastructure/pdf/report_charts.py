@@ -1155,11 +1155,16 @@ def build_opex_composition_chart(
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
     d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.75, rx=4, ry=4))
-    d.add(String(10, height - 15, _t(language, f"Top Categorias de Custo ({currency})", f"Top Cost Categories ({currency})"), fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
+    opex_only = [
+        it for it in (cost_items or [])
+        if str(it.get("type") or it.get("item_type") or "").lower() == "opex"
+    ]
+    src_items = opex_only or list(cost_items or [])
+    d.add(String(10, height - 15, _t(language, f"Top Categorias de {'OPEX' if opex_only else 'Custo'} ({currency})", f"Top {'OPEX' if opex_only else 'Cost'} Categories ({currency})"), fontName="Helvetica-Bold", fontSize=7.8, fillColor=c["primary"]))
 
     totals: dict[str, float] = {}
-    for it in cost_items or []:
-        cat = str(it.get("category") or _t(language, "Operacional", "Operating")).strip()[:20]
+    for it in src_items:
+        cat = str(it.get("category") or _t(language, "Operacional", "Operating")).strip()[:26]
         try:
             amt = float(it.get("total") or it.get("total_amount") or 0.0) * fx_rate
         except (TypeError, ValueError):
@@ -1177,14 +1182,14 @@ def build_opex_composition_chart(
         ]
 
     vmax = max(v for _, v in top) or 1.0
-    px0, py0, pw, ph = 78, 12, width - 118, height - 34
+    px0, py0, pw, ph = 88, 12, width - 128, height - 34
     row_h = ph / len(top)
     bh = min(11.0, row_h * 0.56)
     palette = c["palette"]
     for idx, (lbl, val) in enumerate(top):
         cy = py0 + ph - (idx + 0.5) * row_h
         col = palette[idx % len(palette)]
-        d.add(String(px0 - 4, cy - 2.2, lbl[:15], fontName="Helvetica", fontSize=5.8, fillColor=c["primary"], textAnchor="end"))
+        d.add(String(px0 - 4, cy - 2.2, lbl[:20], fontName="Helvetica", fontSize=5.8, fillColor=c["primary"], textAnchor="end"))
         w = max(2.0, (val / vmax) * pw)
         d.add(Rect(px0, cy - bh / 2.0, w, bh, fillColor=col, strokeColor=col, strokeWidth=0, rx=1.5, ry=1.5))
         d.add(String(px0 + w + 4, cy - 2.2, _fmt_compact(val), fontName="Helvetica-Bold", fontSize=5.8, fillColor=c["primary"]))

@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Play, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, Layers, Play, Plus, ShieldCheck, SlidersHorizontal, Trash2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { projectsApi } from "@/lib/api/projects-api";
 import type { SectorKpiItem } from "@/lib/types/project";
-import type { OperationalTemplateSpec, SectorFieldSpec } from "@/lib/types/sector-profile";
+import type { OperationalTemplateSpec, RevenueStreamInput, SectorFieldSpec } from "@/lib/types/sector-profile";
 
 interface SectorDriversPanelProps {
   projectId?: string;
@@ -21,7 +21,7 @@ interface SectorDriversPanelProps {
   onApply: (assumptions: Record<string, unknown>) => Promise<void> | void;
 }
 
-type SectorTier = "primary" | "secondary" | "tertiary";
+type SectorTier = "primary" | "secondary" | "tertiary" | "quaternary";
 
 const SECTOR_TIER_MAP: Record<string, SectorTier> = {
   agriculture: "primary",
@@ -35,6 +35,7 @@ const SECTOR_TIER_MAP: Record<string, SectorTier> = {
   roads_bridges: "secondary",
   ports_maritime: "secondary",
   water_sanitation: "secondary",
+  technology: "quaternary",
 };
 
 const ANGOLA_SADC_PRESETS = [
@@ -149,6 +150,16 @@ export function SectorDriversPanel({
   const [driverValues, setDriverValues] = useState<Record<string, string>>(() =>
     initDriverState(fallback.operational_fields, savedOpDrivers),
   );
+  const [revenueStreams, setRevenueStreams] = useState<RevenueStreamInput[]>(() =>
+    Array.isArray(initialAssumptions?.revenue_streams)
+      ? (initialAssumptions.revenue_streams as RevenueStreamInput[])
+      : [],
+  );
+  const [operationalNotes, setOperationalNotes] = useState<string>(() =>
+    Array.isArray(initialAssumptions?.operational_notes)
+      ? (initialAssumptions.operational_notes as string[]).join("\n")
+      : "",
+  );
 
   // V2.0 Financing & NFM parameters hydrated from saved assumptions when available
   const [amortizationSystem, setAmortizationSystem] = useState<"price" | "sac">(() =>
@@ -232,6 +243,16 @@ export function SectorDriversPanel({
     setAvailabilityPayAnnual(String(initialAssumptions?.availability_payment_annual ?? 0));
     setEconomicMult(String(initialAssumptions?.economic_benefit_multiplier ?? 1.35));
     setUseLegalDepreciationTable(Boolean(initialAssumptions?.use_legal_depreciation_table ?? false));
+    setRevenueStreams(
+      Array.isArray(initialAssumptions?.revenue_streams)
+        ? (initialAssumptions.revenue_streams as RevenueStreamInput[])
+        : [],
+    );
+    setOperationalNotes(
+      Array.isArray(initialAssumptions?.operational_notes)
+        ? (initialAssumptions.operational_notes as string[]).join("\n")
+        : "",
+    );
   }, [projectId, sector, initialAssumptions]);
 
   useEffect(() => {
@@ -258,7 +279,7 @@ export function SectorDriversPanel({
     setDriverValues(initDriverState(fallback.operational_fields, savedOpDrivers));
 
     void projectsApi
-      .getSectorTemplate(sector)
+      .getSectorTemplate(sector, { currency, lang: isEn ? "en" : "pt", country })
       .then((remote) => {
         if (!cancelled && remote?.operational_fields?.length) {
           setTemplate(remote);
@@ -279,19 +300,25 @@ export function SectorDriversPanel({
       const parsed = Number(driverValues[k]);
       return Number.isFinite(parsed) ? parsed : d;
     };
+    const allowedStreamRev = revenueStreams.reduce((acc, st) => {
+      if (!st.enabled || st.regulatory_status === "excluded_by_regulation") return acc;
+      return acc + Math.max(0, Number(st.annual_amount) || 0);
+    }, 0);
+    const hasStreamRev = revenueStreams.length > 0 && allowedStreamRev > 0;
+
     const tier = template.sector_tier;
     if (tier === "primary") {
       const grossQty = Math.max(0, n("units")) * Math.max(0, n("yield_per_unit")) * Math.max(1, n("cycles_per_year", 1));
       const sellQty = grossQty * (1 - Math.min(90, Math.max(0, n("loss_rate_pct"))) / 100);
       return {
-        revenue: Math.round(sellQty * Math.max(0, n("unit_price_aoa"))),
+        revenue: hasStreamRev ? Math.round(allowedStreamRev) : Math.round(sellQty * Math.max(0, n("unit_price_aoa"))),
         opex: Math.round(grossQty * Math.max(0, n("unit_cost_aoa")) + Math.max(0, n("fixed_opex_annual"))),
       };
     }
     if (tier === "secondary") {
       const prodQty = Math.max(0, n("capacity_units")) * (Math.min(100, Math.max(0, n("utilization_pct"))) / 100);
       return {
-        revenue: Math.round(prodQty * Math.max(0, n("unit_price_aoa"))),
+        revenue: hasStreamRev ? Math.round(allowedStreamRev) : Math.round(prodQty * Math.max(0, n("unit_price_aoa"))),
         opex: Math.round(
           prodQty * Math.max(0, n("bom_unit_cost_aoa")) * (1 + Math.min(50, Math.max(0, n("waste_rate_pct"))) / 100) +
             Math.max(0, n("fixed_opex_annual")),
@@ -301,12 +328,58 @@ export function SectorDriversPanel({
     const grossRev =
       Math.max(0, n("volume_units")) * Math.max(0, n("occupancy_or_freq")) * Math.max(0, n("avg_ticket_aoa"));
     return {
-      revenue: Math.round(grossRev * (1 - Math.min(20, Math.max(0, n("withholding_tax_pct"))) / 100)),
+      revenue: hasStreamRev
+        ? Math.round(allowedStreamRev)
+        : Math.round(grossRev * (1 - Math.min(20, Math.max(0, n("withholding_tax_pct"))) / 100)),
       opex: Math.round(
         grossRev * (Math.min(95, Math.max(0, n("direct_cost_pct"))) / 100) + Math.max(0, n("fixed_opex_annual")),
       ),
     };
-  }, [driverValues, template.sector_tier]);
+  }, [driverValues, template.sector_tier, revenueStreams]);
+
+  const taxonomy = template.operational_taxonomy;
+  const regulatoryAlerts = useMemo(() => {
+    const rules = taxonomy?.regulatory_rules ?? [];
+    const alerts: Array<{ streamName: string; rule: string }> = [];
+    for (const st of revenueStreams) {
+      if (!st.enabled || st.regulatory_status === "excluded_by_regulation" || (Number(st.annual_amount) || 0) <= 0) {
+        continue;
+      }
+      const txt = `${st.name} ${st.regulatory_note || ""}`;
+      for (const r of rules) {
+        if (r.forbidden_pattern) {
+          try {
+            if (new RegExp(r.forbidden_pattern, "i").test(txt)) {
+              alerts.push({ streamName: st.name, rule: r.rule });
+            }
+          } catch {
+            /* ignore invalid regex */
+          }
+        }
+      }
+    }
+    return alerts;
+  }, [revenueStreams, taxonomy]);
+
+  function loadRecommendedStreams() {
+    const templates = taxonomy?.revenue_stream_templates ?? [];
+    if (!templates.length) return;
+    const baseRev = Math.max(1000000, preview.revenue || 12000000);
+    const perStream = Math.round(baseRev / templates.length);
+    setRevenueStreams(
+      templates.map((tpl) => ({
+        name: isEn ? tpl.name_en : tpl.name_pt,
+        category: tpl.category,
+        billing_model: tpl.billing_model,
+        annual_amount: perStream,
+        enabled: true,
+        regulatory_status: "allowed",
+      })),
+    );
+    if (!operationalNotes.trim() && taxonomy?.regulatory_rules?.length) {
+      setOperationalNotes(taxonomy.regulatory_rules.map((r) => r.rule).join("\n"));
+    }
+  }
 
   function handleSubmit() {
     const operational_drivers: Record<string, number> = {};
@@ -323,6 +396,11 @@ export function SectorDriversPanel({
       const parsed = parseInt(v, 10);
       return Number.isFinite(parsed) ? parsed : fb;
     };
+
+    const parsedNotes = operationalNotes
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
 
     void onApply({
       amortization_system: amortizationSystem,
@@ -342,6 +420,8 @@ export function SectorDriversPanel({
       economic_benefit_multiplier: Math.max(1, Math.min(5, parseNumOr(economicMult, 1.35))),
       use_legal_depreciation_table: useLegalDepreciationTable,
       operational_drivers,
+      revenue_streams: revenueStreams,
+      operational_notes: parsedNotes,
     });
   }
 
@@ -432,6 +512,204 @@ export function SectorDriversPanel({
                   {template.regulatory_frameworks.slice(0, 3).join(" · ")}
                 </span>
               ) : null}
+            </div>
+
+            <div className="mt-3 rounded-lg border border-zinc-200 bg-white p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-700">
+                    <Layers className="h-3.5 w-3.5 text-teal-700" />
+                    {isEn
+                      ? "1B. Structured Revenue Streams & Regulatory Exclusions"
+                      : "1B. Fontes de Receita Estruturadas & Enquadramento Normativo"}
+                  </p>
+                  {taxonomy?.macro_tier_label ? (
+                    <p className="text-[11px] text-zinc-500">{taxonomy.macro_tier_label}</p>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {taxonomy?.revenue_stream_templates?.length ? (
+                    <Button type="button" size="sm" variant="outline" onClick={loadRecommendedStreams}>
+                      {isEn ? "Load sector streams" : "Carregar fontes do sector"}
+                    </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() =>
+                      setRevenueStreams((prev) => [
+                        ...prev,
+                        {
+                          name: "",
+                          category: isEn ? "Operating" : "Operacional",
+                          billing_model: isEn ? "Annual fee" : "Fee / Tarifa anual",
+                          annual_amount: 0,
+                          enabled: true,
+                          regulatory_status: "allowed",
+                        },
+                      ])
+                    }
+                  >
+                    <Plus className="h-3.5 w-3.5" /> {isEn ? "Add stream" : "Adicionar fonte"}
+                  </Button>
+                </div>
+              </div>
+
+              {taxonomy?.regulatory_rules?.map((rule) => (
+                <div
+                  key={rule.code}
+                  className="rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-2 text-[11px] text-amber-950"
+                >
+                  <p className="font-semibold">{rule.title}</p>
+                  <p className="mt-0.5 text-amber-900">{rule.rule}</p>
+                </div>
+              ))}
+
+              {regulatoryAlerts.map((al, i) => (
+                <div
+                  key={`${al.streamName}-${i}`}
+                  className="flex items-start gap-2 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-2 text-[11px] text-rose-900"
+                >
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-700" />
+                  <span>
+                    <strong>{al.streamName}:</strong> {al.rule}
+                  </span>
+                </div>
+              ))}
+
+              {revenueStreams.length > 0 ? (
+                <div className="space-y-1.5">
+                  {revenueStreams.map((st, idx) => (
+                    <div
+                      key={idx}
+                      className="grid gap-1.5 rounded-md border border-zinc-200/80 bg-zinc-50/60 p-2 sm:grid-cols-12 items-center"
+                    >
+                      <div className="sm:col-span-4">
+                        <input
+                          type="text"
+                          value={st.name}
+                          placeholder={isEn ? "Revenue stream name" : "Nome da fonte de receita"}
+                          onChange={(e) =>
+                            setRevenueStreams((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
+                            )
+                          }
+                          className="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-900"
+                        />
+                      </div>
+                      <div className="sm:col-span-3">
+                        <input
+                          type="text"
+                          value={st.billing_model}
+                          placeholder={isEn ? "Billing model" : "Modelo de cobrança"}
+                          onChange={(e) =>
+                            setRevenueStreams((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, billing_model: e.target.value } : row)),
+                            )
+                          }
+                          className="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-700"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <input
+                          type="number"
+                          min={0}
+                          value={st.annual_amount}
+                          disabled={st.regulatory_status === "excluded_by_regulation" || !st.enabled}
+                          onChange={(e) =>
+                            setRevenueStreams((prev) =>
+                              prev.map((row, i) =>
+                                i === idx ? { ...row, annual_amount: Math.max(0, Number(e.target.value) || 0) } : row,
+                              ),
+                            )
+                          }
+                          className="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-right tabular-nums text-zinc-900 disabled:bg-zinc-100"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <select
+                          value={st.regulatory_status}
+                          onChange={(e) => {
+                            const status = e.target.value as "allowed" | "excluded_by_regulation";
+                            setRevenueStreams((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? {
+                                      ...row,
+                                      regulatory_status: status,
+                                      enabled: status === "allowed",
+                                      annual_amount: status === "excluded_by_regulation" ? 0 : row.annual_amount,
+                                    }
+                                  : row,
+                              ),
+                            );
+                          }}
+                          className="h-8 w-full rounded border border-zinc-300 bg-white px-1.5 text-[11px] text-zinc-800"
+                        >
+                          <option value="allowed">{isEn ? "Allowed" : "Permitida"}</option>
+                          <option value="excluded_by_regulation">{isEn ? "Excluded (Rule)" : "Vedada (Norma)"}</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setRevenueStreams((prev) => prev.filter((_, i) => i !== idx))}
+                          className="rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-700"
+                          title={isEn ? "Remove" : "Remover"}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-[11px] text-zinc-500">
+                  {isEn
+                    ? "Optional: load or add multiple revenue streams (summed automatically into Year-1 Revenue and detailed in PDF/Excel/Word)."
+                    : "Opcional: carregue ou adicione múltiplas fontes de receita (somadas automaticamente na Receita Ano 1 e detalhadas no PDF, Excel e Word)."}
+                </p>
+              )}
+
+              {taxonomy?.opex_group_templates?.length ? (
+                <div className="border-t border-zinc-100 pt-2">
+                  <p className="mb-1 text-[11px] font-semibold text-zinc-600">
+                    {isEn
+                      ? "Recommended OPEX Functional Groups (for Cost Ingestion):"
+                      : "Blocos de OPEX Recomendados para este Sector (use em Ingestão de Custos):"}
+                  </p>
+                  <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+                    {taxonomy.opex_group_templates.map((grp) => (
+                      <div key={grp.key} className="rounded border border-zinc-200/80 bg-zinc-50/70 px-2 py-1.5 text-[11px]">
+                        <p className="font-semibold text-zinc-800">{grp.label}</p>
+                        <p className="mt-0.5 text-[10px] text-zinc-500">
+                          {grp.sub_items.map((s) => s.label).join(" · ")}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div>
+                <label className="block text-[11px] font-medium text-zinc-600 mb-1">
+                  {isEn
+                    ? "Operational / Regulatory Notes (shown in Report)"
+                    : "Notas Operacionais & Normativas (exibidas no Relatório)"}
+                </label>
+                <textarea
+                  rows={2}
+                  value={operationalNotes}
+                  onChange={(e) => setOperationalNotes(e.target.value)}
+                  placeholder={
+                    isEn
+                      ? "E.g. E-money account maintenance fees excluded per BNA Directive 4/25..."
+                      : "Ex.: Não deverá ser prevista receita de comissão pela gestão ou manutenção de contas de moeda electrónica (Aviso BNA n.º 4/25)..."
+                  }
+                  className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 

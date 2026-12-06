@@ -65,6 +65,8 @@ const COST_CENTER_OPTIONS = [
   { code: "CC-04", pt: "CC-04 · Administração, Finanças & Estrutura Geral", en: "CC-04 · Administration, Finance & General Overhead" },
   { code: "CC-05", pt: "CC-05 · Manutenção, Engenharia, Qualidade & HSE", en: "CC-05 · Maintenance, Engineering, QA & HSE" },
   { code: "CC-06", pt: "CC-06 · Infraestrutura, Obras Civis & Expansão", en: "CC-06 · Infrastructure, Civil Works & Expansion" },
+  { code: "CC-07", pt: "CC-07 · Tecnologia, Cloud, Segurança & Telecom", en: "CC-07 · Technology, Cloud, Cybersecurity & Telecom" },
+  { code: "CC-08", pt: "CC-08 · Regulatório, Licenciamento, Auditoria & Compliance", en: "CC-08 · Regulatory, Licensing, Audit & Compliance" },
 ] as const;
 
 function formatMoney(
@@ -203,6 +205,7 @@ export function IngestionTab({
     supplier_nif: "",
     asset_class: "",
     cost_center: "",
+    cost_group: "",
   });
   const [costDbItems, setCostDbItems] = useState<CostPriceSummaryItem[]>([]);
   const [costDbLoading, setCostDbLoading] = useState(false);
@@ -243,6 +246,7 @@ export function IngestionTab({
     unit_price: "",
     asset_class: "",
     cost_center: "",
+    cost_group: "",
   });
   const [savingEdit, setSavingEdit] = useState(false);
   const [qrBudget, setQrBudget] = useState<Budget | null>(null);
@@ -251,6 +255,9 @@ export function IngestionTab({
   const [generatingInsights, setGeneratingInsights] = useState(false);
   const [mySubscription, setMySubscription] = useState<MySubscriptionResponse | null>(null);
   const [section, setSection] = useState("items");
+  const [opexGroupTemplates, setOpexGroupTemplates] = useState<
+    Array<{ key: string; label: string; cost_center: string; sub_items: Array<{ label: string }> }>
+  >([]);
 
   const canEdit = user?.role === "admin" || (user?.role === "financial" && project.is_owner);
   const autoIngestionAllowed =
@@ -294,6 +301,26 @@ export function IngestionTab({
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!project.sector) return;
+    let cancelled = false;
+    void projectsApi
+      .getSectorTemplate(project.sector, {
+        currency: project.currency,
+        lang: locale === "en" ? "en" : "pt",
+        country: project.country,
+      })
+      .then((tpl) => {
+        if (!cancelled && tpl?.operational_taxonomy?.opex_group_templates) {
+          setOpexGroupTemplates(tpl.operational_taxonomy.opex_group_templates);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [project.sector, project.currency, project.country, locale]);
 
   useEffect(() => {
     if (user?.role === "admin") return;
@@ -357,6 +384,7 @@ export function IngestionTab({
       supplier_nif: "",
       asset_class: "",
       cost_center: "",
+      cost_group: "",
     });
     setSupplierInfo(null);
     setCostDbSearch("");
@@ -495,6 +523,7 @@ export function IngestionTab({
         supplier_name: supplierInfo?.company_name || costDbSupplierName || undefined,
         asset_class: newItem.item_type === "capex" ? newItem.asset_class || null : null,
         cost_center: newItem.cost_center || null,
+        cost_group: newItem.item_type === "opex" ? newItem.cost_group || newItem.category || null : null,
       });
       toast.success(t("ingestion.itemAdded"));
       setAddModal(false);
@@ -526,6 +555,7 @@ export function IngestionTab({
       unit_price: item.unit_price,
       asset_class: typeof meta.asset_class === "string" ? meta.asset_class : "",
       cost_center: typeof meta.cost_center === "string" ? meta.cost_center : "",
+      cost_group: typeof meta.cost_group === "string" ? meta.cost_group : "",
     });
   }
 
@@ -546,6 +576,7 @@ export function IngestionTab({
         unit_price: unitPrice,
         asset_class: editItem.item_type === "capex" ? editForm.asset_class : undefined,
         cost_center: editForm.cost_center,
+        cost_group: editItem.item_type === "opex" ? editForm.cost_group || editForm.category : undefined,
       });
       toast.success(t("ingestion.itemUpdated"));
       setEditItem(null);
@@ -1686,6 +1717,61 @@ export function IngestionTab({
           ) : null}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
+          {newItem.item_type === "opex" && opexGroupTemplates.length > 0 ? (
+            <div className="sm:col-span-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-2.5 text-xs">
+              <p className="mb-1.5 font-semibold text-indigo-950">
+                {locale === "en"
+                  ? "Functional OPEX Group & Sub-items (Click to pre-fill)"
+                  : "Bloco Funcional OPEX & Sub-rubricas (Clique para preencher)"}
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {opexGroupTemplates.map((grp) => (
+                  <button
+                    key={grp.key}
+                    type="button"
+                    onClick={() =>
+                      setNewItem((p) => ({
+                        ...p,
+                        category: grp.label,
+                        cost_group: grp.key,
+                        cost_center: grp.cost_center,
+                      }))
+                    }
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                      newItem.cost_group === grp.key || newItem.category === grp.label
+                        ? "border-indigo-700 bg-indigo-100 text-indigo-900"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-indigo-50"
+                    }`}
+                  >
+                    {grp.label}
+                  </button>
+                ))}
+              </div>
+              {(() => {
+                const activeGrp = opexGroupTemplates.find(
+                  (g) => g.key === newItem.cost_group || g.label === newItem.category,
+                );
+                if (!activeGrp || !activeGrp.sub_items.length) return null;
+                return (
+                  <div className="mt-2 flex flex-wrap items-center gap-1">
+                    <span className="text-[10px] text-zinc-500">
+                      {locale === "en" ? "Sub-items:" : "Sub-rubricas:"}
+                    </span>
+                    {activeGrp.sub_items.map((si) => (
+                      <button
+                        key={si.label}
+                        type="button"
+                        onClick={() => setNewItem((p) => ({ ...p, description: si.label }))}
+                        className="rounded border border-zinc-200 bg-white px-2 py-0.5 text-[10px] text-zinc-700 hover:border-teal-500 hover:text-teal-800"
+                      >
+                        + {si.label}
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
+            </div>
+          ) : null}
           <Select
             label={locale === "en" ? "Type" : "Tipo"}
             value={newItem.item_type}

@@ -59,6 +59,10 @@ class FinancialAssumptions:
     ecba_swr: Decimal | None = None                   # Shadow Wage Rate (SWR)
     ecba_ser_premium_pct: Decimal | None = None       # Prémio cambial sombra (SER %)
     ecba_externalities_annual: Decimal = Decimal("0") # Externalidades líquidas anuais (+/-)
+    # Taxonomia Multissetorial (Multi-Receita, OPEX Estruturado & Notas Regulatórias)
+    revenue_streams: list[dict] = field(default_factory=list)
+    opex_breakdown: list[dict] = field(default_factory=list)
+    operational_notes: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         data = {
@@ -119,6 +123,12 @@ class FinancialAssumptions:
             data["operational_drivers"] = dict(self.operational_drivers)
         if self.sector:
             data["sector"] = self.sector
+        if isinstance(self.revenue_streams, list) and self.revenue_streams:
+            data["revenue_streams"] = list(self.revenue_streams)
+        if isinstance(self.opex_breakdown, list) and self.opex_breakdown:
+            data["opex_breakdown"] = list(self.opex_breakdown)
+        if isinstance(self.operational_notes, list) and self.operational_notes:
+            data["operational_notes"] = list(self.operational_notes)
         return data
 
     @classmethod
@@ -210,6 +220,9 @@ class FinancialAssumptions:
                 else None
             ),
             ecba_externalities_annual=dec("ecba_externalities_annual", "0"),
+            revenue_streams=list(data["revenue_streams"]) if isinstance(data.get("revenue_streams"), list) else [],
+            opex_breakdown=list(data["opex_breakdown"]) if isinstance(data.get("opex_breakdown"), list) else [],
+            operational_notes=[str(x) for x in data["operational_notes"]] if isinstance(data.get("operational_notes"), list) else [],
         )
 
 

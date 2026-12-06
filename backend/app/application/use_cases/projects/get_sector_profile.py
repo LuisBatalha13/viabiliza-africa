@@ -29,6 +29,7 @@ class GetSectorProfileUseCase:
             sector=ctx.project.sector.value,
             language=lang,
             currency=ctx.project.currency.value,
+            country=ctx.project.country.value,
         )
         profile["project_id"] = str(project_id)
         profile["project_name"] = ctx.project.name

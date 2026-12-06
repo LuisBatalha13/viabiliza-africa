@@ -26,7 +26,7 @@ class SectorProfileService:
         self._catalog = catalog
         self._benchmarks = benchmark_repository
 
-    def build(self, *, sector: str, language: str = "pt", currency: str = "AOA") -> dict:
+    def build(self, *, sector: str, language: str = "pt", currency: str = "AOA", country: str = "AO") -> dict:
         lang = "en" if language == "en" else "pt"
         primary, esg, related = SectorModuleRegistry.resolve(sector)
 
@@ -71,7 +71,12 @@ class SectorProfileService:
                     [*primary.certifications, *esg.certifications]
                 )
             ),
-            "operational_template": SectorTemplateRegistry.serialize(sector, currency=currency, language=lang),
+            "operational_template": SectorTemplateRegistry.serialize(
+                sector,
+                currency=currency,
+                language=lang,
+                country=country,
+            ),
             "sector_kpis": compute_sector_specific_kpis(sector, None, currency=currency, language=lang),
             "manual_architecture": {
                 "chapters": list(STANDARD_13_CHAPTERS),

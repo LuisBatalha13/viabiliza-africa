@@ -38,6 +38,7 @@ export const ingestionApi = {
       supplier_name?: string;
       asset_class?: string | null;
       cost_center?: string | null;
+      cost_group?: string | null;
     },
   ) {
     return apiRequest<CostItem>(`/projects/${projectId}/cost-items`, "POST", payload);
@@ -70,6 +71,7 @@ export const ingestionApi = {
       unit_price?: string;
       asset_class?: string | null;
       cost_center?: string | null;
+      cost_group?: string | null;
     },
   ) {
     return apiRequest<CostItem>(

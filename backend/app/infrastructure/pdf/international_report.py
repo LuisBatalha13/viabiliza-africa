@@ -484,6 +484,22 @@ class InternationalReportPdf(PdfReportBuilder):
         )
 
     @property
+    def _operational_model(self) -> dict:
+        from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+
+        if not hasattr(self, "_op_model_cache"):
+            self._op_model_cache = build_operational_model_summary(
+                sector=self.data.project.sector,
+                country=getattr(self.data.project, "country", "AO"),
+                currency=self.currency,
+                language=self.lang,
+                assumptions=self.data.assumptions,
+                cost_items=self.data.cost_items,
+                cash_flows=self.data.cash_flows,
+            )
+        return self._op_model_cache
+
+    @property
     def _vuiff(self) -> dict:
         from app.domain.catalog.vuiff_framework import compute_vuiff_assessment
 
@@ -3189,7 +3205,108 @@ class InternationalReportPdf(PdfReportBuilder):
                         self.styles["ExecBody"],
                     )
                 )
-        self.elements.append(Spacer(1, 0.3 * cm))
+        self.elements.append(Spacer(1, 0.25 * cm))
+        op_mod = self._operational_model
+        if op_mod.get("has_explicit_revenue_streams") or op_mod.get("has_explicit_opex_items") or op_mod.get("macro_tier") == "quaternary":
+            self.elements.append(
+                Paragraph(
+                    f"<b>{self._t('5.0. Modelo Financeiro Operacional — Fontes de Receita & Estrutura de Custos', '5.0. Operational Financial Model — Revenue Streams & OPEX Structure')}</b>",
+                    self.styles["ExecH2"],
+                )
+            )
+            self.elements.append(
+                Paragraph(
+                    self._t(
+                        f"<b>Enquadramento Sectorial:</b> {op_mod['macro_tier_label']} · "
+                        f"<b>Total Receita Autorizada (Ano 1):</b> {self._safe_money(op_mod['total_revenue_y1_base'])} · "
+                        f"<b>Total OPEX Estruturado (Ano 1):</b> {self._safe_money(op_mod['total_opex_y1_base'])}",
+                        f"<b>Sector Tier:</b> {op_mod['macro_tier_label']} · "
+                        f"<b>Total Authorized Revenue (Year 1):</b> {self._safe_money(op_mod['total_revenue_y1_base'])} · "
+                        f"<b>Total Structured OPEX (Year 1):</b> {self._safe_money(op_mod['total_opex_y1_base'])}",
+                    ),
+                    self.styles["ExecBody"],
+                )
+            )
+            self.elements.append(Spacer(1, 0.14 * cm))
+            rev_rows = []
+            for st in op_mod.get("revenue_streams") or []:
+                status_lbl = (
+                    self._t("Permitida", "Allowed")
+                    if st["enabled"]
+                    else self._t("Excluída (Norma)", "Excluded (Rule)")
+                )
+                amt_lbl = (
+                    self._safe_money_nowrap(st["annual_amount_base"])
+                    if st["enabled"]
+                    else self._t("0,00 (Vedado)", "0.00 (Excluded)")
+                )
+                rev_rows.append([
+                    Paragraph(f"<b>{st['name']}</b>", self.styles["ExecCell"]),
+                    st["category"],
+                    st["billing_model"],
+                    amt_lbl,
+                    f"{st['share_pct']:.1f}%",
+                    status_lbl,
+                ])
+            if rev_rows:
+                self.elements.append(
+                    self._exec_table(
+                        [
+                            self._t("FONTE DE RECEITA", "REVENUE STREAM"),
+                            self._t("CATEGORIA", "CATEGORY"),
+                            self._t("MODELO / BASE", "BILLING MODEL"),
+                            self._t("RECEITA ANO 1", "YEAR-1 REV."),
+                            self._t("PESO", "SHARE"),
+                            self._t("ENQUADRAMENTO", "STATUS"),
+                        ],
+                        rev_rows,
+                        col_widths=[4.8 * cm, 2.8 * cm, 3.8 * cm, 2.8 * cm, 1.4 * cm, 2.4 * cm],
+                        h_pad=2.0,
+                    )
+                )
+                self.elements.append(Spacer(1, 0.16 * cm))
+
+            reg_notes = op_mod.get("regulatory_notes") or []
+            if reg_notes:
+                self.elements.append(
+                    self._insight_callout(
+                        self._t("Restrições & Enquadramento Normativo das Receitas", "Revenue Regulatory Compliance Notes"),
+                        " · ".join(reg_notes),
+                    )
+                )
+                self.elements.append(Spacer(1, 0.18 * cm))
+
+            opx_rows = []
+            for grp in op_mod.get("opex_groups") or []:
+                opx_rows.append([
+                    Paragraph(f"<b>{grp['label'].upper()}</b>", self.styles["ExecCellBold"]),
+                    Paragraph(f"<b>{self._t('Subtotal do bloco', 'Group subtotal')}</b>", self.styles["ExecCellBold"]),
+                    Paragraph(f"<b>{self._safe_money_nowrap(grp['total_base'])}</b>", self.styles["ExecCellRightBold"]),
+                    Paragraph(f"<b>{grp['share_pct']:.1f}%</b>", self.styles["ExecCellRightBold"]),
+                ])
+                for si in grp.get("items") or []:
+                    opx_rows.append([
+                        "",
+                        Paragraph(f"• {si['label']}", self.styles["ExecCell"]),
+                        Paragraph(self._safe_money_nowrap(si["annual_amount_base"]), self.styles["ExecCellRight"]),
+                        Paragraph(f"{si['share_pct']:.1f}%", self.styles["ExecCellRight"]),
+                    ])
+            if opx_rows:
+                self.elements.append(
+                    self._exec_table(
+                        [
+                            self._t("BLOCO DE OPEX", "OPEX GROUP"),
+                            self._t("SUB-RUBRICA OPERACIONAL", "OPERATING SUB-ITEM"),
+                            self._t("CUSTO ANUAL (ANO 1)", "ANNUAL COST (YR 1)"),
+                            self._t("PESO OPEX", "OPEX %"),
+                        ],
+                        opx_rows,
+                        col_widths=[4.6 * cm, 8.2 * cm, 3.4 * cm, 1.8 * cm],
+                        h_pad=2.2,
+                    )
+                )
+                self.elements.append(Spacer(1, 0.25 * cm))
+            self.elements.append(CondPageBreak(9.5 * cm))
 
         def _get_series(key: str) -> list[float]:
             arr = cf.get(key) or []
@@ -4546,8 +4663,8 @@ class InternationalReportPdf(PdfReportBuilder):
         imp_sum = 0.0
         for idx, it in enumerate(sorted_items, start=1):
             itype = str(it.get("type") or it.get("item_type") or "capex").upper()
-            cat = str(it.get("category") or self._t("Geral", "General"))[:18]
-            desc = str(it.get("description") or it.get("name") or f"Item {idx}")[:34]
+            cat = str(it.get("category") or self._t("Geral", "General"))[:28]
+            desc = str(it.get("description") or it.get("name") or f"Item {idx}")[:46]
             origin = str(it.get("origin") or "Local").capitalize()
             qty = self._safe_num(it.get("quantity"), 1.0)
             unit_p = self._safe_num(it.get("unit_cost") or it.get("unit_price"), 0.0)

@@ -60,16 +60,49 @@ class AnalysisContextBuilder:
                 raise ValidationError("; ".join(driver_errors))
             base_data["sector"] = sector_val
         proj_calc = compute_operational_projections(sector_val, op_drivers)
-        if proj_calc is not None:
-            if "annual_revenue_year1" not in override_keys:
-                base_data["annual_revenue_year1"] = str(proj_calc.annual_revenue_year1)
-            if "opex_annual" not in override_keys:
-                if opex_annual > 0:
-                    base_data["opex_annual"] = str(opex_annual)
-                elif proj_calc.opex_annual > 0:
-                    base_data["opex_annual"] = str(proj_calc.opex_annual)
-        elif "opex_annual" not in override_keys and opex_annual > 0:
-            base_data["opex_annual"] = str(opex_annual)
+        raw_streams = base_data.get("revenue_streams")
+        if not isinstance(raw_streams, list) and isinstance(op_drivers, dict):
+            raw_streams = op_drivers.get("revenue_streams")
+        streams_rev_total = Decimal("0")
+        if isinstance(raw_streams, list) and raw_streams:
+            for st in raw_streams:
+                if not isinstance(st, dict):
+                    continue
+                if st.get("enabled", True) is False:
+                    continue
+                if str(st.get("regulatory_status") or "allowed").lower().strip() == "excluded_by_regulation":
+                    continue
+                raw_amt = st.get("annual_amount")
+                if raw_amt in (None, ""):
+                    vol_d = _as_decimal(st.get("volume"), "0")
+                    up_d = _as_decimal(st.get("unit_price"), "0")
+                    amt_d = vol_d * up_d
+                else:
+                    amt_d = _as_decimal(raw_amt, "0")
+                if amt_d > 0:
+                    streams_rev_total += amt_d
+
+        raw_opex_bd = base_data.get("opex_breakdown")
+        opex_bd_total = Decimal("0")
+        if isinstance(raw_opex_bd, list) and raw_opex_bd:
+            for ob in raw_opex_bd:
+                if isinstance(ob, dict):
+                    val_ob = _as_decimal(ob.get("annual_amount"), "0")
+                    if val_ob > 0:
+                        opex_bd_total += val_ob
+
+        if "annual_revenue_year1" not in override_keys and streams_rev_total > 0:
+            base_data["annual_revenue_year1"] = str(streams_rev_total)
+        elif proj_calc is not None and "annual_revenue_year1" not in override_keys:
+            base_data["annual_revenue_year1"] = str(proj_calc.annual_revenue_year1)
+
+        if "opex_annual" not in override_keys:
+            if opex_annual > 0:
+                base_data["opex_annual"] = str(opex_annual)
+            elif opex_bd_total > 0:
+                base_data["opex_annual"] = str(opex_bd_total)
+            elif proj_calc is not None and proj_calc.opex_annual > 0:
+                base_data["opex_annual"] = str(proj_calc.opex_annual)
 
         if "annual_revenue_year1" not in base_data:
             investment = self.resolve_investment_decimal(project, cost_items, base_data)

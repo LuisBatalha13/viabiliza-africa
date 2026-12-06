@@ -391,7 +391,14 @@ def get_sector_template(sector: str):
     """Template operacional dinâmico para um sector específico."""
     from app.domain.catalog.sector_templates import SectorTemplateRegistry
 
-    return jsonify(SectorTemplateRegistry.serialize(sector)), 200
+    currency = request.args.get("currency", "AOA")
+    language = request.args.get("lang", "pt")
+    country = request.args.get("country", "AO")
+    return jsonify(
+        SectorTemplateRegistry.serialize(
+            sector, currency=currency, language=language, country=country
+        )
+    ), 200
 
 
 @projects_bp.get("/<uuid:project_id>/sector-profile")

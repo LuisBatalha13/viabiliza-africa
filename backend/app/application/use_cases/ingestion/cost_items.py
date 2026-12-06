@@ -49,6 +49,7 @@ class CreateCostItemUseCase:
         supplier_name: str | None = None,
         asset_class: str | None = None,
         cost_center: str | None = None,
+        cost_group: str | None = None,
         ip_address: str | None = None,
     ):
         ctx = self._ctx.resolve(actor_id, project_id)
@@ -98,6 +99,8 @@ class CreateCostItemUseCase:
             metadata["asset_class"] = asset_class.strip()
         if cost_center and cost_center.strip():
             metadata["cost_center"] = cost_center.strip()
+        if cost_group and cost_group.strip():
+            metadata["cost_group"] = cost_group.strip()
 
         item_type_enum = CostItemType(item_type)
         data_hash = self._hash_builder.build_hash(
@@ -339,6 +342,7 @@ class UpdateCostItemUseCase:
         unit_price: Decimal | None = None,
         asset_class: str | None = None,
         cost_center: str | None = None,
+        cost_group: str | None = None,
         ip_address: str | None = None,
     ):
         ctx = self._ctx.resolve(actor_id, project_id)
@@ -383,6 +387,11 @@ class UpdateCostItemUseCase:
                 metadata["cost_center"] = cost_center.strip()
             else:
                 metadata.pop("cost_center", None)
+        if cost_group is not None:
+            if cost_group.strip():
+                metadata["cost_group"] = cost_group.strip()
+            else:
+                metadata.pop("cost_group", None)
 
         updated = self._items.update(
             item_id,

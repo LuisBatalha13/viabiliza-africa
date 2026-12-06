@@ -121,6 +121,7 @@ class ReportDataAggregator:
                     "supplier": i.supplier_name,
                     "asset_class": (i.metadata or {}).get("asset_class") if isinstance(i.metadata, dict) else None,
                     "cost_center": (i.metadata or {}).get("cost_center") if isinstance(i.metadata, dict) else None,
+                    "cost_group": (i.metadata or {}).get("cost_group") if isinstance(i.metadata, dict) else None,
                     "metadata": i.metadata or {},
                 }
                 for i in items

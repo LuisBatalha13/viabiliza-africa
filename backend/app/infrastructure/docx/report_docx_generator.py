@@ -890,6 +890,65 @@ class _InstitutionalDocxBuilder:
             self._t("Projecção de Proveitos, OPEX, EBITDA, Amortizações, Juros e Resultado Líquido", "Revenue, OPEX, EBITDA, Depreciation, Interest and Net Income Forecast"),
         )
 
+        from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+
+        op_mod_doc = build_operational_model_summary(
+            sector=self.data.project.sector,
+            country=getattr(self.data.project, "country", "AO"),
+            currency=self.currency,
+            language=self.lang,
+            assumptions=self.data.assumptions,
+            cost_items=self.data.cost_items,
+            cash_flows=cf,
+        )
+        if op_mod_doc.get("has_explicit_revenue_streams") or op_mod_doc.get("has_explicit_opex_items") or op_mod_doc.get("macro_tier") == "quaternary":
+            self._add_subhead(
+                self._t(
+                    "Modelo Financeiro Operacional — Fontes de Receita & OPEX Estruturado",
+                    "Operational Financial Model — Revenue Streams & Structured OPEX",
+                )
+            )
+            rev_doc_rows = [
+                [
+                    st["name"],
+                    st["billing_model"],
+                    self._money(st["annual_amount_base"]) if st["enabled"] else self._t("Excluída por Norma", "Excluded"),
+                    f"{st['share_pct']:.1f}%",
+                ]
+                for st in (op_mod_doc.get("revenue_streams") or [])
+            ]
+            if rev_doc_rows:
+                self._add_styled_table(
+                    [self._t("FONTE DE RECEITA", "REVENUE STREAM"), self._t("MODELO", "BILLING"), self._t("ANO 1", "YR 1"), "PESO %"],
+                    rev_doc_rows,
+                    col_widths_cm=[6.5, 5.5, 4.0, 2.0],
+                    right_align_cols={2, 3},
+                    font_pt=7.8,
+                )
+            if op_mod_doc.get("regulatory_notes"):
+                self._add_insight_box(
+                    self._t("Enquadramento Normativo das Receitas", "Revenue Regulatory Compliance"),
+                    " · ".join(op_mod_doc["regulatory_notes"]),
+                )
+            opx_doc_rows = []
+            for grp in op_mod_doc.get("opex_groups") or []:
+                opx_doc_rows.append([
+                    (grp["label"].upper(), True),
+                    (self._t("Subtotal do bloco", "Group subtotal"), True),
+                    (self._money(grp["total_base"]), True),
+                    (f"{grp['share_pct']:.1f}%", True),
+                ])
+                for si in grp.get("items") or []:
+                    opx_doc_rows.append(["", f"• {si['label']}", self._money(si["annual_amount_base"]), f"{si['share_pct']:.1f}%"])
+            if opx_doc_rows:
+                self._add_styled_table(
+                    [self._t("BLOCO OPEX", "OPEX GROUP"), self._t("SUB-RUBRICA", "SUB-ITEM"), self._t("ANO 1", "YR 1"), "OPEX %"],
+                    opx_doc_rows,
+                    col_widths_cm=[4.8, 7.6, 3.8, 1.8],
+                    right_align_cols={2, 3},
+                    font_pt=7.8,
+                )
+
         def _series(key: str) -> list[float]:
             raw = cf.get(key, [])
             full_years = cf.get("years", [])
