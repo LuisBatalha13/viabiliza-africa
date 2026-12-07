@@ -11,18 +11,14 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
-  Coins,
-  Download,
-  Eye,
-  FileSpreadsheet,
   FileText,
   FileUp,
   Landmark,
   MapPin,
   Search,
   Sparkles,
-  TrendingUp,
   UserRound,
+  Zap,
 } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
@@ -39,6 +35,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { ProjectReviewModal } from "@/features/projects/components/project-review-modal";
 import { ProformaGeneratorModal } from "@/features/projects/components/proforma-generator-modal";
+import { QuickProjectForm } from "@/features/projects/components/wizard/quick-project-form";
+import { WizardBankStep } from "@/features/projects/components/wizard/wizard-bank-step";
+import {
+  WizardDossierStep,
+  type DossierFileEntry,
+} from "@/features/projects/components/wizard/wizard-dossier-step";
+import {
+  DEFAULT_CURRENCY_BY_COUNTRY,
+  STEP_FIELDS,
+  toSelectOptions,
+  wizardSchema,
+  type SadcSectorFilter,
+  type WizardValues,
+} from "@/features/projects/components/wizard/wizard-schema";
 import { ApiError } from "@/lib/api/http-client";
 import { officeApi } from "@/lib/api/office-api";
 import { projectsApi } from "@/lib/api/projects-api";
@@ -52,135 +62,6 @@ import {
   normalizeLocalPhone,
 } from "@/lib/utils/angola-validation";
 import { parseMoneyInput } from "@/lib/utils/format";
-
-const wizardSchema = z
-  .object({
-    rep_full_name: z.string().min(2, "Mínimo 2 caracteres no nome do representante"),
-    rep_email: z.string().email("Email do representante inválido"),
-    rep_id_number: z.string().min(4, "Documento de identificação obrigatório (mín. 4 caracteres)").max(40, "Máximo 40 caracteres"),
-    rep_phone: z.string().min(7, "Contacto obrigatório (mín. 7 dígitos)").max(20, "Máximo 20 caracteres"),
-    rep_role: z.string().optional(),
-    company_tax_id: z.string().optional(),
-    company_name: z.string().min(2, "Mínimo 2 caracteres no nome da empresa"),
-    company_province: z.string().min(2, "Indique a província / estado da entidade"),
-    company_municipality: z.string().min(2, "Indique o município / cidade da entidade"),
-    company_address: z.string().optional(),
-    company_activity: z.string().optional(),
-    company_phone: z.string().optional(),
-    company_email: z
-      .string()
-      .optional()
-      .refine((v) => !v || v.trim().length === 0 || z.string().email().safeParse(v.trim()).success, {
-        message: "Email da empresa inválido",
-      }),
-    company_website: z
-      .string()
-      .optional()
-      .refine(
-        (v) => {
-          if (!v || v.trim().length === 0) return true;
-          const normalized = /^https?:\/\//i.test(v.trim()) ? v.trim() : `https://${v.trim()}`;
-          return z.string().url().safeParse(normalized).success;
-        },
-        {
-          message: "URL de website inválida (ex: https://empresa.co.ao ou empresa.com)",
-        },
-      ),
-    company_latitude: z.string().optional(),
-    company_longitude: z.string().optional(),
-    geocode_verified: z.boolean(),
-    geocode_source: z.string().optional(),
-    name: z.string().min(2, "Mínimo 2 caracteres no nome do projecto"),
-    description: z.string().optional(),
-    sector: z.string().min(1, "Seleccione um sector de actividade"),
-    country: z.string().min(1, "Seleccione um país"),
-    currency: z.string().min(1, "Seleccione uma moeda"),
-    promoter_type: z.string().optional(),
-    study_tier: z.string().optional(),
-    project_mode: z.string().optional(),
-    investment_amount: z
-      .string()
-      .min(1, "Investimento total é obrigatório")
-      .refine(
-        (v) => {
-          const parsed = parseFloat(parseMoneyInput(v) || v);
-          return !isNaN(parsed) && parsed > 0;
-        },
-        {
-          message: "O montante de investimento deve ser superior a zero",
-        },
-      ),
-    project_horizon_years: z.number().min(1, "Mínimo 1 ano").max(50, "Máximo 50 anos"),
-    bank_code: z.string().optional(),
-    financing_type: z.string().optional(),
-    discount_rate: z.string().optional(),
-    loan_term_months: z.preprocess((value) => {
-      if (value === "" || value === null || value === undefined) return undefined;
-      if (typeof value === "number" && (!Number.isFinite(value) || value <= 0)) return undefined;
-      const parsed = typeof value === "number" ? value : Number(value);
-      if (!Number.isFinite(parsed) || parsed <= 0) return undefined;
-      return parsed;
-    }, z.number().int().min(1).max(360).optional()),
-    bank_branch: z.string().optional(),
-    bank_rate_label: z.string().optional(),
-    bank_rate_source_url: z.string().optional(),
-  })
-  .superRefine((val, ctx) => {
-    const isAo = (val.country || "AO").toUpperCase() === "AO";
-    if (isAo) {
-      if (val.rep_id_number.length !== 14 || !isValidBiFormat(val.rep_id_number)) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["rep_id_number"],
-          message: "BI angolano inválido: 9 dígitos + 2 letras + 3 dígitos (ex: 006151112LA041)",
-        });
-      }
-      if (!isValidLocalPhone(normalizeLocalPhone(val.rep_phone))) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["rep_phone"],
-          message: "Contacto angolano inválido: 9 dígitos começando por 9",
-        });
-      }
-      if (
-        val.company_phone &&
-        val.company_phone.trim().length > 0 &&
-        !isValidLocalPhone(normalizeLocalPhone(val.company_phone))
-      ) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["company_phone"],
-          message: "Telefone da empresa inválido: 9 dígitos começando por 9",
-        });
-      }
-    } else {
-      const digits = val.rep_phone.replace(/\D/g, "");
-      if (digits.length < 7) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["rep_phone"],
-          message: "Indique um contacto internacional válido (ex: +27110001234)",
-        });
-      }
-    }
-  });
-
-type WizardValues = z.infer<typeof wizardSchema>;
-
-const STEP_FIELDS: (keyof WizardValues)[][] = [
-  ["rep_full_name", "rep_email", "rep_id_number", "rep_phone"],
-  [], // Passo 1: Dossier Documental (suporte opcional de aceleração com IA)
-  [
-    "company_name",
-    "company_province",
-    "company_municipality",
-    "company_phone",
-    "company_email",
-    "company_website",
-  ],
-  ["name", "sector", "country", "currency", "investment_amount", "project_horizon_years"],
-  ["bank_code", "financing_type", "discount_rate", "loan_term_months", "bank_branch"],
-];
 
 const WIZARD_STEPS: FormStep[] = [
   {
@@ -215,43 +96,6 @@ const WIZARD_STEPS: FormStep[] = [
   },
 ];
 
-function toSelectOptions(items: MetadataOption[]) {
-  return items.map((item) => ({ value: item.value, label: item.label }));
-}
-
-const DEFAULT_CURRENCY_BY_COUNTRY: Record<string, string> = {
-  AO: "AOA",
-  ZA: "ZAR",
-  NG: "NGN",
-  KE: "KES",
-  GH: "GHS",
-  MZ: "MZN",
-  TZ: "TZS",
-  SN: "XOF",
-  CI: "XOF",
-  CM: "XAF",
-  GA: "XAF",
-  EG: "EGP",
-  MA: "MAD",
-  ET: "ETB",
-  BW: "BWP",
-  NA: "NAD",
-  RW: "RWF",
-  UG: "UGX",
-  ZM: "ZMW",
-  CD: "CDF",
-  ZW: "ZWG",
-  MG: "MGA",
-  MW: "MWK",
-  MU: "MUR",
-  SZ: "SZL",
-  LS: "LSL",
-  SC: "SCR",
-  KM: "KMF",
-};
-
-type SadcSectorFilter = "all" | "PROMOVIDO_COM_INCENTIVOS" | "NECESSIDADE_ESTRUTURAL" | "DUAL";
-
 interface ProjectWizardProps {
   project?: Project;
   prefill?: {
@@ -274,6 +118,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const { locale } = useI18n();
   const isEn = locale === "en";
   const [step, setStep] = useState(0);
+  const [creationMode, setCreationMode] = useState<"quick" | "full">(project ? "full" : "quick");
   const [metadata, setMetadata] = useState<ProjectMetadata | null>(null);
   const [municipalities, setMunicipalities] = useState<MetadataOption[]>([]);
   const [loadingMunicipalities, setLoadingMunicipalities] = useState(false);
@@ -308,17 +153,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const proformaFileRef = useRef<HTMLInputElement>(null);
   const balancoFileRef = useRef<HTMLInputElement>(null);
   const [extractingDoc, setExtractingDoc] = useState(false);
-  const [dossierFiles, setDossierFiles] = useState<
-    Record<
-      string,
-      {
-        filename: string;
-        category: string;
-        extracted: import("@/lib/types/project").ExtractedCompanyFields;
-        uploadedAt: Date;
-      }
-    >
-  >({});
+  const [dossierFiles, setDossierFiles] = useState<Record<string, DossierFileEntry>>({});
   const [showProformaModal, setShowProformaModal] = useState(false);
   const [proformaHtml, setProformaHtml] = useState<string | null>(null);
   const [downloadingProformaPdf, setDownloadingProformaPdf] = useState(false);
@@ -964,9 +799,74 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
 
   return (
     <div className="project-wizard-shell rounded-2xl border border-zinc-200/80 p-6 shadow-sm md:p-8">
-      <FormStepper steps={localizedSteps} currentStep={step} />
+      {!project ? (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 pb-4">
+          <div className="inline-flex rounded-xl border border-zinc-200 bg-zinc-50 p-1">
+            <button
+              type="button"
+              onClick={() => setCreationMode("quick")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                creationMode === "quick"
+                  ? "bg-teal-700 text-white shadow-xs"
+                  : "text-zinc-600 hover:text-zinc-900"
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5" />
+              {isEn ? "Quick Study (30s)" : "Criação Rápida (30s)"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreationMode("full")}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                creationMode === "full"
+                  ? "bg-zinc-900 text-white shadow-xs"
+                  : "text-zinc-600 hover:text-zinc-900"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              {isEn ? "Full Bankable Dossier (5 Steps)" : "Dossiê Bancário Completo (5 Passos)"}
+            </button>
+          </div>
+          <span className="text-[11px] text-zinc-500">
+            {creationMode === "quick"
+              ? (isEn
+                  ? "Start modeling immediately; complete BI/NIF before bank filing."
+                  : "Comece já a simular; complete BI/NIF antes de submeter a bancos.")
+              : (isEn
+                  ? "Includes legal rep BI, AGT NIF lookup & pro-forma OCR."
+                  : "Inclui validação BI, consulta NIF AGT e OCR de pró-formas.")}
+          </span>
+        </div>
+      ) : null}
 
-      <form onSubmit={handleFormSubmit} onKeyDown={handleFormKeyDown}>
+      {!project && creationMode === "quick" ? (
+        <QuickProjectForm
+          metadata={metadata}
+          isEn={isEn}
+          initialCountry={prefill?.country || w.country || "AO"}
+          initialCurrency={prefill?.currency || w.currency}
+          initialSector={prefill?.sector || w.sector || ""}
+          initialName={prefill?.name || w.name || ""}
+          initialInvestment={prefill?.investmentAmount || w.investment_amount || "50000000"}
+          selectedClientId={selectedClientId}
+          onSuccess={onSuccess}
+          onSwitchToFullWizard={(draft) => {
+            if (draft.name) form.setValue("name", draft.name);
+            if (draft.country) form.setValue("country", draft.country);
+            if (draft.currency) form.setValue("currency", draft.currency);
+            if (draft.sector) form.setValue("sector", draft.sector);
+            if (draft.investment_amount) form.setValue("investment_amount", draft.investment_amount);
+            if (draft.project_horizon_years) form.setValue("project_horizon_years", draft.project_horizon_years);
+            if (draft.company_name) form.setValue("company_name", draft.company_name);
+            if (draft.description) form.setValue("description", draft.description);
+            setCreationMode("full");
+          }}
+        />
+      ) : (
+        <>
+          <FormStepper steps={localizedSteps} currentStep={step} />
+
+          <form onSubmit={handleFormSubmit} onKeyDown={handleFormKeyDown}>
         <div key={step} className="wizard-step-enter min-h-[420px]">
           {step === 0 ? (
             <section className="space-y-6">
@@ -1165,211 +1065,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           ) : null}
 
           {step === 1 ? (
-            <section className="space-y-6">
-              <header className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <Badge variant="success" className="px-2.5 py-0.5 text-xs">
-                    Inteligência Documental Bancária
-                  </Badge>
-                  <span className="text-xs text-zinc-500">Aviso 10/2022 BNA · AIPEX</span>
-                </div>
-                <h2 className="text-xl font-semibold text-zinc-900">Dossier Documental da Empresa</h2>
-                <p className="text-sm text-zinc-600">
-                  Carregue os documentos oficiais da empresa. A inteligência do ViabilizA+ extrai automaticamente NIF,
-                  Capital Social, Sócios, Equipamentos/CAPEX e Faturação para preencher os formulários e enriquecer
-                  as 23 secções do estudo de viabilidade.
-                </p>
-              </header>
-
-              <div className="grid gap-4 md:grid-cols-3">
-                {/* Card 1: Certidão Comercial / Pacto Social */}
-                <div className="flex flex-col justify-between rounded-xl border border-emerald-100 bg-white p-5 shadow-sm transition-all hover:border-emerald-300">
-                  <div className="space-y-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                      <Building2 className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-zinc-900">Certidão Comercial / Pacto Social</h3>
-                      <p className="mt-1 text-xs text-zinc-500 leading-relaxed">
-                        Extrai NIF, Razão Social, Sede, Objecto Social, Capital Social e Sócios-Gerentes.
-                      </p>
-                    </div>
-                    {dossierFiles["certidao"] ? (
-                      <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs text-emerald-800 space-y-1">
-                        <div className="flex items-center gap-1.5 font-semibold text-emerald-900">
-                          <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                          <span className="truncate">{dossierFiles["certidao"].filename}</span>
-                        </div>
-                        {dossierFiles["certidao"].extracted.nif ? (
-                          <p>NIF: <strong>{dossierFiles["certidao"].extracted.nif}</strong></p>
-                        ) : null}
-                        {dossierFiles["certidao"].extracted.share_capital ? (
-                          <p>Capital: <strong>{dossierFiles["certidao"].extracted.share_capital}</strong></p>
-                        ) : null}
-                        {dossierFiles["certidao"].extracted.partners && dossierFiles["certidao"].extracted.partners.length > 0 ? (
-                          <p className="truncate">Sócios: <strong>{dossierFiles["certidao"].extracted.partners.join(", ")}</strong></p>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-zinc-100">
-                    <input
-                      type="file"
-                      ref={certidaoFileRef}
-                      className="hidden"
-                      accept=".pdf,.txt"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void handleExtractDossierDocument(file, "certidao");
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant={dossierFiles["certidao"] ? "outline" : "primary"}
-                      className="w-full text-xs"
-                      loading={extractingDoc}
-                      onClick={() => certidaoFileRef.current?.click()}
-                    >
-                      <FileUp className="h-3.5 w-3.5" />
-                      {dossierFiles["certidao"] ? "Substituir Certidão" : "Carregar Certidão (PDF)"}
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Card 2: Facturas Pró-Forma / Orçamentos CAPEX */}
-                <div className="flex flex-col justify-between rounded-xl border border-teal-100 bg-white p-5 shadow-sm transition-all hover:border-teal-300">
-                  <div className="space-y-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
-                      <Coins className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-zinc-900">Factura Pró-Forma / Cotações CAPEX</h3>
-                      <p className="mt-1 text-xs text-zinc-500 leading-relaxed">
-                        Cotações de máquinas, equipamentos e obras para justificar o montante de investimento.
-                      </p>
-                    </div>
-                    {dossierFiles["proforma"] ? (
-                      <div className="rounded-lg border border-teal-200 bg-teal-50/70 p-2.5 text-xs text-teal-800 space-y-1">
-                        <div className="flex items-center gap-1.5 font-semibold text-teal-900">
-                          <CheckCircle2 className="h-4 w-4 text-teal-600 shrink-0" />
-                          <span className="truncate">{dossierFiles["proforma"].filename}</span>
-                        </div>
-                        {dossierFiles["proforma"].extracted.total_budget ? (
-                          <p>Orçamento: <strong>{Number(dossierFiles["proforma"].extracted.total_budget).toLocaleString()} AOA</strong></p>
-                        ) : null}
-                        {dossierFiles["proforma"].extracted.capex_items && dossierFiles["proforma"].extracted.capex_items.length > 0 ? (
-                          <p>Itens identificados: <strong>{dossierFiles["proforma"].extracted.capex_items.length} equipamentos</strong></p>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-zinc-100 space-y-2">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      className="w-full text-xs bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-medium shadow-sm"
-                      onClick={() => setShowProformaModal(true)}
-                    >
-                      <Sparkles className="h-3.5 w-3.5 text-amber-300 mr-1" />
-                      {dossierFiles["proforma"] ? "Regerar / Personalizar Pró-Forma" : "Gerar Pró-Forma Automática"}
-                    </Button>
-
-                    <div className="flex gap-2">
-                      <input
-                        type="file"
-                        ref={proformaFileRef}
-                        className="hidden"
-                        accept=".pdf,.txt"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (file) void handleExtractDossierDocument(file, "proforma");
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="w-full text-xs"
-                        loading={extractingDoc}
-                        onClick={() => proformaFileRef.current?.click()}
-                      >
-                        <FileSpreadsheet className="h-3.5 w-3.5 mr-1" />
-                        {dossierFiles["proforma"] ? "Carregar Outro" : "Carregar Ficheiro (PDF)"}
-                      </Button>
-
-                      {proformaHtml ? (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="text-xs shrink-0 px-2.5 text-teal-700 hover:bg-teal-50"
-                          onClick={() => void handleDownloadProformaPdf()}
-                          loading={downloadingProformaPdf}
-                          title="Descarregar PDF Oficial da Factura Pró-Forma"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Card 3: Demonstrações / Balanço / Modelo 1 */}
-                <div className="flex flex-col justify-between rounded-xl border border-sky-100 bg-white p-5 shadow-sm transition-all hover:border-sky-300">
-                  <div className="space-y-3">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
-                      <TrendingUp className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-zinc-900">Balanço / Modelo 1 AGT</h3>
-                      <p className="mt-1 text-xs text-zinc-500 leading-relaxed">
-                        Demonstrações financeiras de exercícios anteriores (opcional para empresas em constituição).
-                      </p>
-                    </div>
-                    {dossierFiles["balanco"] ? (
-                      <div className="rounded-lg border border-sky-200 bg-sky-50/70 p-2.5 text-xs text-sky-800 space-y-1">
-                        <div className="flex items-center gap-1.5 font-semibold text-sky-900">
-                          <CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" />
-                          <span className="truncate">{dossierFiles["balanco"].filename}</span>
-                        </div>
-                        <p>Métricas fiscais extraídas com sucesso.</p>
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="mt-4 pt-3 border-t border-zinc-100">
-                    <input
-                      type="file"
-                      ref={balancoFileRef}
-                      className="hidden"
-                      accept=".pdf,.txt"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) void handleExtractDossierDocument(file, "balanco");
-                      }}
-                    />
-                    <Button
-                      type="button"
-                      variant={dossierFiles["balanco"] ? "outline" : "secondary"}
-                      className="w-full text-xs"
-                      loading={extractingDoc}
-                      onClick={() => balancoFileRef.current?.click()}
-                    >
-                      <FileText className="h-3.5 w-3.5" />
-                      {dossierFiles["balanco"] ? "Substituir Balanço" : "Carregar Balanço (PDF)"}
-                    </Button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Informação contextual de apoio */}
-              <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-4 text-xs text-amber-900 flex items-start gap-3">
-                <Sparkles className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-medium text-amber-950">Avançar com inserção manual ou documentos existentes:</p>
-                  <p className="mt-0.5 text-amber-800">
-                    Se não tiver os ficheiros agora, pode clicar directamente em <strong>«Seguinte»</strong> para preencher ou validar os dados da empresa e do investimento manualmente. Poderá anexar o dossier documental a qualquer momento.
-                  </p>
-                </div>
-              </div>
-            </section>
+            <WizardDossierStep
+              certidaoFileRef={certidaoFileRef}
+              proformaFileRef={proformaFileRef}
+              balancoFileRef={balancoFileRef}
+              dossierFiles={dossierFiles}
+              extractingDoc={extractingDoc}
+              proformaHtml={proformaHtml}
+              downloadingProformaPdf={downloadingProformaPdf}
+              onExtractDocument={(file, cat) => void handleExtractDossierDocument(file, cat)}
+              onOpenProformaModal={() => setShowProformaModal(true)}
+              onDownloadProformaPdf={() => void handleDownloadProformaPdf()}
+            />
           ) : null}
 
           {step === 2 ? (
@@ -1844,186 +1551,24 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           ) : null}
 
           {step === 4 ? (
-            <section className="space-y-6">
-              <header className="space-y-1">
-                <h2 className="text-xl font-semibold text-zinc-900">Dados bancários</h2>
-                <p className="text-sm text-zinc-500">
-                  Instituição financiadora, tipo de crédito e taxa de referência para análise de viabilidade.
-                </p>
-              </header>
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-1.5 md:col-span-2">
-                  <div className="flex flex-col gap-3 md:flex-row md:items-end">
-                    <div className="min-w-0 flex-1">
-                      <SearchableSelect
-                        label="Banco financiador"
-                        placeholder="Seleccionar banco..."
-                        searchPlaceholder="Pesquisar banco..."
-                        value={selectedBankCode}
-                        onChange={(value) => void handleBankChange(value)}
-                        options={toSelectOptions(banks)}
-                      />
-                    </div>
-                    {selectedBank?.logo ? (
-                      <div className="flex h-[46px] w-full shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 md:w-[140px]">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={selectedBank.logo}
-                          alt={selectedBank.label}
-                          className="max-h-9 max-w-full object-contain"
-                          onError={(e) => {
-                            e.currentTarget.style.display = "none";
-                          }}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                  {selectedBank?.website ? (
-                    <a
-                      href={selectedBank.website}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-emerald-700 hover:underline"
-                    >
-                      Portal oficial: {selectedBank.website.replace(/^https?:\/\//, "")}
-                    </a>
-                  ) : null}
-                </div>
-                <SearchableSelect
-                  label="Tipo de financiamento"
-                  placeholder="Seleccionar tipo..."
-                  searchPlaceholder="Pesquisar..."
-                  value={w.financing_type || ""}
-                  onChange={(value) => form.setValue("financing_type", value)}
-                  options={toSelectOptions(metadata.financing_types ?? [])}
-                />
-                <div className="space-y-1.5">
-                  <Input
-                    label="Taxa de desconto / juro (%)"
-                    type="number"
-                    step="0.001"
-                    {...form.register("discount_rate")}
-                    disabled={loadingRate}
-                  />
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-zinc-500">WACC Privado (12%–18%):</span>
-                    {[12, 14, 16, 18].map((rate) => {
-                      const active = Number(watchedDiscountRate) === rate;
-                      return (
-                        <button
-                          key={rate}
-                          type="button"
-                          onClick={() =>
-                            form.setValue("discount_rate", String(rate), {
-                              shouldValidate: true,
-                              shouldDirty: true,
-                            })
-                          }
-                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
-                            active
-                              ? "border-teal-700 bg-teal-50 text-teal-800"
-                              : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
-                          }`}
-                        >
-                          {rate}%
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <Input
-                  label="Prazo do financiamento (meses)"
-                  type="number"
-                  min={1}
-                  max={360}
-                  placeholder="Opcional (1–360)"
-                  value={
-                    Number.isFinite(w.loan_term_months)
-                      ? String(w.loan_term_months)
-                      : ""
-                  }
-                  onChange={(event) => {
-                    const raw = event.target.value.trim();
-                    if (!raw) {
-                      form.setValue("loan_term_months", undefined, { shouldValidate: true });
-                      return;
-                    }
-                    const parsed = Number(raw);
-                    form.setValue(
-                      "loan_term_months",
-                      Number.isFinite(parsed) ? parsed : undefined,
-                      { shouldValidate: true },
-                    );
-                  }}
-                  error={form.formState.errors.loan_term_months?.message}
-                />
-                <SearchableSelect
-                  label="Agência bancária"
-                  placeholder={
-                    !province
-                      ? "Seleccione primeiro a província da empresa"
-                      : !selectedBankCode
-                      ? "Seleccione primeiro o banco"
-                      : loadingBranches
-                        ? "A carregar agências..."
-                        : "Seleccionar agência..."
-                  }
-                  searchPlaceholder="Pesquisar agência ou morada..."
-                  value={resolvedBankBranchValue}
-                  onChange={(value) => form.setValue("bank_branch", value, { shouldValidate: true })}
-                  options={bankBranches}
-                  disabled={!province || !selectedBankCode || loadingBranches}
-                  emptyMessage={
-                    !province
-                      ? "Seleccione a província da empresa"
-                      : selectedBankCode
-                        ? "Este banco não possui agência disponível na província seleccionada"
-                        : "Seleccione um banco"
-                  }
-                  error={form.formState.errors.bank_branch?.message}
-                />
-                {selectedBankCode && bankBranches.length > 0 && province ? (
-                  <p className="text-xs text-emerald-700 md:col-span-2">
-                    A mostrar exclusivamente agências disponíveis na província seleccionada.
-                  </p>
-                ) : null}
-              </div>
-              {loadingRate ? (
-                <p className="text-xs text-zinc-500">A obter taxa real do site do banco...</p>
-              ) : null}
-              {rateInfo ? <p className="text-xs text-emerald-700">Fonte: {rateInfo}</p> : null}
-
-              <div className="rounded-xl border border-dashed border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/50 p-4 text-sm text-emerald-900 shadow-sm">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <p className="font-semibold">Resumo antes de criar</p>
-                    <ul className="mt-2 space-y-1 text-emerald-800/90">
-                      <li>
-                        <strong>Empresa:</strong> {w.company_name || "—"}
-                      </li>
-                      <li>
-                        <strong>Projecto:</strong> {w.name || "—"} ·{" "}
-                        {metadata.sectors.find((s) => s.value === watchedSector)?.label ??
-                          "—"}
-                      </li>
-                      <li>
-                        <strong>Investimento:</strong> {w.investment_amount || "—"}{" "}
-                        {w.currency}
-                      </li>
-                    </ul>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="shrink-0 border-emerald-300 bg-white/90 text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50"
-                    onClick={openReviewModal}
-                  >
-                    <Eye className="h-4 w-4" />
-                    Ver resumo completo
-                  </Button>
-                </div>
-              </div>
-            </section>
+            <WizardBankStep
+              form={form}
+              values={w}
+              metadata={metadata}
+              banks={banks}
+              selectedBank={selectedBank ?? undefined}
+              selectedBankCode={selectedBankCode}
+              watchedSector={watchedSector}
+              watchedDiscountRate={watchedDiscountRate}
+              province={province ?? ""}
+              bankBranches={bankBranches}
+              resolvedBankBranchValue={resolvedBankBranchValue}
+              loadingRate={loadingRate}
+              loadingBranches={loadingBranches}
+              rateInfo={rateInfo}
+              onBankChange={(value) => void handleBankChange(value)}
+              onOpenReviewModal={openReviewModal}
+            />
           ) : null}
         </div>
 
@@ -2064,6 +1609,8 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           </div>
         </div>
       </form>
+        </>
+      )}
 
       <ProjectReviewModal
         open={showReviewModal}

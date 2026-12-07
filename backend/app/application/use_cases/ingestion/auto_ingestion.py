@@ -175,7 +175,10 @@ class RunAutoIngestionUseCase:
         if sources:
             global_selected = [s for s in sources if s in impl][:10]
 
-        catalog_items = self._catalog.list_for_sector(ctx.project.sector.value)
+        try:
+            catalog_items = self._catalog.list_for_sector(ctx.project.sector.value, country=project_country)
+        except TypeError:
+            catalog_items = self._catalog.list_for_sector(ctx.project.sector.value)
         catalog_items = self._apply_item_overrides(catalog_items, item_overrides)
         if not catalog_items:
             raise ValidationError(

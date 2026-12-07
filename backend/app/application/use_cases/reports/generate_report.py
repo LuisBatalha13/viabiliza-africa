@@ -104,7 +104,7 @@ class GenerateReportUseCase:
         data.deliverable_format = ReportDeliverable.resolve(deliverable_format).value
         data.include_teacher_guide = bool(include_teacher_guide)
 
-        if not data.indicators and rtype not in (ReportType.BDA, ReportType.FADA):
+        if not data.indicators:
             raise ValidationError(
                 "Execute o cálculo de indicadores (Módulo 4) antes de gerar o relatório"
             )
@@ -116,16 +116,31 @@ class GenerateReportUseCase:
             )
         data.integrity_warnings = integrity.warnings
 
+        assumptions_digest = self._hash.hash_string(
+            json.dumps(data.assumptions or {}, sort_keys=True, default=str)
+        )
+        cost_items_digest = self._hash.hash_string(
+            json.dumps(data.cost_items or [], sort_keys=True, default=str)
+        )
+        cash_flows_digest = self._hash.hash_string(
+            json.dumps(data.cash_flows or {}, sort_keys=True, default=str)
+        )
+
         hash_input = json.dumps(
             {
                 "project_id": str(project_id),
                 "type": report_type,
                 "language": language,
-                "currency": currency,
+                "currency": resolved_currency,
                 "template_style": tpl.value,
+                "deliverable_format": data.deliverable_format,
+                "assumptions_digest": assumptions_digest,
+                "cost_items_digest": cost_items_digest,
+                "cash_flows_digest": cash_flows_digest,
                 "summary": data.indicators_summary,
             },
             sort_keys=True,
+            default=str,
         )
         verification_hash = self._hash.hash_string(hash_input)
         data.verification_hash = verification_hash
@@ -148,7 +163,7 @@ class GenerateReportUseCase:
             project_id=project_id,
             report_type=rtype,
             language=ReportLanguage(language),
-            currency=currency,
+            currency=resolved_currency,
             title=title,
             verification_hash=verification_hash,
             pdf_storage_path=storage_path,

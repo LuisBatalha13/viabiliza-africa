@@ -7,6 +7,7 @@ import traceback
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
+from xml.sax.saxutils import escape as _xml_esc
 
 import pypdf
 from reportlab.lib import colors
@@ -16,6 +17,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm, mm
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
+    CondPageBreak,
     HRFlowable,
     Image,
     PageBreak,
@@ -26,6 +28,7 @@ from reportlab.platypus import (
 )
 
 from app.application.dto.report_data import ReportDataBundle
+from app.domain.catalog.operational_taxonomy import build_operational_model_summary
 from app.infrastructure.pdf.bfa_template_asset import get_bfa_template_bytes
 from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 
@@ -429,61 +432,156 @@ class BfaReportPdf(PdfReportBuilder):
         )
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("1.1. Ficha Cadastral da Entidade Promotora", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("1.1. Ficha Cadastral da Entidade Promotora", "1.1. Promoter Registration Profile"), self.styles["BfaSubchapter"]))
         s = self.data.indicators_summary or {}
         inv_total = self._safe_num(
             s.get("global_investment_i0") or s.get("initial_investment") or p.investment_amount,
             0.0,
         )
+        op_mod = build_operational_model_summary(
+            sector=getattr(p, "sector", None),
+            country=getattr(p, "country", "AO"),
+            currency=self.currency,
+            language=self.lang,
+            assumptions=self.data.assumptions or {},
+            cost_items=self.data.cost_items or [],
+            cash_flows=self.data.cash_flows or {},
+        )
+        sec_code = (p.sector or "multisector").strip().lower()
+        macro_tier = op_mod.get("macro_tier") or "tertiary"
+        is_agro = sec_code in ("agriculture", "agroindustry", "livestock", "fisheries", "forestry")
+        is_fintech = (
+            sec_code in ("fintech", "technology", "software", "telecom", "digital_payments")
+            and op_mod.get("macro_tier") == "quaternary"
+        )
+        prov_lbl = _xml_esc(p.company_province or "Luanda")
+        mun_lbl = _xml_esc(p.company_municipality or "—")
+        reg_fw_lbl = (
+            self._t("Aviso BNA N.º 4/25 &amp; Regulação de Pagamentos / SADC", "BNA Notice 4/25 &amp; Payment Systems Regulation")
+            if is_fintech
+            else self._t("Aviso BNA N.º 10/2020 &amp; PAC (Crédito ao Sector Real)", "BNA Notice 10/2020 &amp; Real Sector Credit")
+        )
         t_promotor = self._bfa_table(
-            ["CAMPO", "DISCRIMINAÇÃO"],
+            [self._t("CAMPO", "FIELD"), self._t("DISCRIMINAÇÃO", "DETAILS")],
             [
-                ["Denominação Social", p.company_name or p.name or "Promotor Não Informado"],
-                ["Número de Identificação Fiscal (NIF)", p.company_tax_id or "Não informado"],
-                ["País / Província / Município", f"{p.country} / {p.company_province or 'Luanda'} / {p.company_municipality or 'Maianga'}"],
-                ["Sector de Actividade Económica", (p.sector or "Agricultura / Agro-pecuária").upper()],
-                ["Capital Social Subscrito e Realizado", self._safe_money(inv_total * 0.20)],
-                ["Representante Legal / Gerência", f"{self._rep_name} (BI: {self._rep_id})"],
-                ["Enquadramento Regulamentar", "Aviso BNA N.º 10/2020 & PAC (Crédito ao Sector Real)"],
+                [self._t("Denominação Social", "Company Legal Name"), _xml_esc(p.company_name or p.name or self._t("Promotor Não Informado", "Promoter Not Provided"))],
+                [self._t("Número de Identificação Fiscal (NIF)", "Tax ID (NIF)"), _xml_esc(p.company_tax_id or self._t("Não informado", "Not provided"))],
+                [self._t("País / Província / Município", "Country / Province / Municipality"), f"{_xml_esc(p.country)} / {prov_lbl} / {mun_lbl}"],
+                [self._t("Sector de Actividade Económica", "Economic Sector"), f"{_xml_esc((p.sector or 'Multisector').upper())} ({_xml_esc(op_mod.get('macro_tier_label') or '')})"],
+                [self._t("Capital Social Subscrito e Realizado", "Subscribed &amp; Paid-in Capital"), self._safe_money(inv_total * 0.20)],
+                [self._t("Representante Legal / Gerência", "Legal Representative / Management"), f"{_xml_esc(self._rep_name)} (ID: {_xml_esc(self._rep_id)})"],
+                [self._t("Enquadramento Regulamentar", "Regulatory Framework"), reg_fw_lbl],
             ],
             col_widths=[6.5 * cm, 11.0 * cm],
         )
         self.elements.append(t_promotor)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("1.2. Estrutura Societária e Equipa de Gestão", self.styles["BfaSubchapter"]))
+        if is_agro:
+            qual_main = self._t("Licenciatura em Gestão / Engenharia Agronómica", "B.Sc. in Management / Agronomy Engineering")
+            qual_tech = self._t("Especialista Técnico Agro-Industrial", "Senior Agro-Industrial Technical Specialist")
+        elif macro_tier == "quaternary":
+            qual_main = self._t("Licenciatura em Gestão Financeira / Sistemas", "B.Sc. in Financial Management / Systems")
+            qual_tech = self._t("Arquitecto Tecnológico &amp; Compliance Financeiro", "Technology Architect &amp; Financial Compliance Lead")
+        elif macro_tier == "secondary":
+            qual_main = self._t("Licenciatura em Gestão / Engenharia Industrial", "B.Sc. in Management / Industrial Engineering")
+            qual_tech = self._t("Engenheiro de Operações e Produção", "Operations &amp; Production Engineering Lead")
+        else:
+            qual_main = self._t("Licenciatura em Gestão Empresarial / Economia", "B.Sc. in Business Management / Economics")
+            qual_tech = self._t("Director Técnico e de Operações Sectoriais", "Sector Technical &amp; Operations Director")
+
+        self.elements.append(Paragraph(self._t("1.2. Estrutura Societária e Equipa de Gestão", "1.2. Shareholding Structure &amp; Management Team"), self.styles["BfaSubchapter"]))
         t_socios = self._bfa_table(
-            ["ACCIONISTA / GESTOR", "QUALIFICAÇÃO", "PART. (%)", "FUNÇÃO NO PROJECTO"],
+            [self._t("ACCIONISTA / GESTOR", "SHAREHOLDER / MANAGER"), self._t("QUALIFICAÇÃO", "QUALIFICATION"), self._t("PART. (%)", "EQUITY (%)"), self._t("FUNÇÃO NO PROJECTO", "PROJECT ROLE")],
             [
-                [self._rep_name, "Licenciatura em Gestão / Agronomia", "85.0%", "Director Geral"],
-                ["Sócio Técnico Operacional", "Engenheiro Agrónomo Especialista", "15.0%", "Director de Produção"],
+                [_xml_esc(self._rep_name), qual_main, "85.0%", _xml_esc(getattr(p, "rep_role", None) or self._t("Director Geral", "Managing Director"))],
+                [self._t("Sócio Técnico Operacional", "Technical Operating Partner"), qual_tech, "15.0%", self._t("Director de Operações", "Chief Operating Officer")],
             ],
             col_widths=[5.5 * cm, 6.0 * cm, 2.5 * cm, 3.5 * cm],
         )
         self.elements.append(t_socios)
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("1.3. Objecto, Motivação e Localização Estratégica", self.styles["BfaSubchapter"]))
-        desc_text = (
-            f"O projecto «<b>{p.name or 'Projecto de Investimento'}</b>» tem como motivação central o incremento da produção nacional no sector de "
-            f"<b>{p.sector or 'agronegócio'}</b>, respondendo ao défice da oferta interna e promovendo a substituição "
-            f"efectiva de importações. A localização em <b>{p.company_province or 'Huambo'}</b> confere vantagens "
-            f"competitivas inequívocas: disponibilidade contínua de água subterrânea e fluvial, excelentes solos agrícolas, "
-            f"vias de comunicação transitáveis e facilidade logística para abastecimento dos principais mercados consumidores "
-            f"de Luanda e regiões adjacentes."
+        self.elements.append(Paragraph(self._t("1.3. Objecto, Motivação e Localização Estratégica", "1.3. Purpose, Rationale &amp; Strategic Location"), self.styles["BfaSubchapter"]))
+        proj_nm = _xml_esc(p.name or self._t("Projecto de Investimento", "Investment Project"))
+        sec_lbl = _xml_esc(p.sector or self._t("multissectorial", "multisector"))
+        if is_agro:
+            loc_adv_pt = (
+                f"A localização em <b>{prov_lbl}</b> confere vantagens competitivas inequívocas: disponibilidade hídrica, solos produtivos, "
+                "vias de escoamento transitáveis e acesso logístico aos principais mercados consumidores nacionais e regionais."
+            )
+            loc_adv_en = (
+                f"Operating from <b>{prov_lbl}</b> offers strong competitive advantages: reliable water availability, productive land, "
+                "transit corridors, and direct logistics access to primary domestic and regional consumer markets."
+            )
+        elif macro_tier == "quaternary":
+            loc_adv_pt = (
+                f"A operação sediada em <b>{prov_lbl}</b> beneficia de conectividade de baixa latência, massa crítica de talento técnico, "
+                "interligação directa com infraestruturas de pagamentos e cobertura escalável para clientes empresariais e institucionais."
+            )
+            loc_adv_en = (
+                f"Headquartered in <b>{prov_lbl}</b>, operations benefit from low-latency connectivity, specialized technical talent pools, "
+                "direct integration with payment clearing rails, and scalable coverage for B2B and institutional clients."
+            )
+        else:
+            loc_adv_pt = (
+                f"A implantação em <b>{prov_lbl}</b> assegura acesso estratégico a cadeias de fornecimento, mão-de-obra qualificada, "
+                "corredores logísticos de distribuição e proximidade aos polos de procura empresarial e retalhista."
+            )
+            loc_adv_en = (
+                f"Operating in <b>{prov_lbl}</b> ensures strategic access to supply chains, skilled workforce, logistics corridors, "
+                "and direct proximity to enterprise and retail demand hubs."
+            )
+        desc_text = self._t(
+            f"O projecto «<b>{proj_nm}</b>» tem como motivação central o fortalecimento da capacidade produtiva e de serviços no sector de "
+            f"<b>{sec_lbl}</b> ({_xml_esc(op_mod.get('macro_tier_label') or '')}), respondendo ao défice da oferta interna com estrutura de custos auditável. {loc_adv_pt}",
+            f"The project «<b>{proj_nm}</b>» is structured to expand domestic capacity in the <b>{sec_lbl}</b> sector "
+            f"({_xml_esc(op_mod.get('macro_tier_label') or '')}), addressing structural demand gaps with an auditable operating model. {loc_adv_en}",
         )
         self.elements.append(Paragraph(desc_text, self.styles["BfaBody"]))
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        self.elements.append(Paragraph("1.4. Matriz SWOT e Vantagens Competitivas", self.styles["BfaSubchapter"]))
+        self.elements.append(Paragraph(self._t("1.4. Matriz SWOT e Vantagens Competitivas", "1.4. SWOT Matrix &amp; Competitive Advantages"), self.styles["BfaSubchapter"]))
+        sw = p.swot_analysis if isinstance(getattr(p, "swot_analysis", None), dict) else {}
+        s_list = sw.get("strengths") if isinstance(sw.get("strengths"), list) and sw.get("strengths") else None
+        o_list = sw.get("opportunities") if isinstance(sw.get("opportunities"), list) and sw.get("opportunities") else None
+        if s_list:
+            swot_strengths_html = "<br/>".join(f"• {_xml_esc(str(x))}" for x in s_list[:3])
+        elif is_agro:
+            swot_strengths_html = self._t(
+                "• Solos produtivos e disponibilidade hídrica.<br/>• Experiência técnica sectorial comprovada.<br/>• Estrutura de custos operacionais optimizada.",
+                "• Productive land and water availability.<br/>• Proven sector technical expertise.<br/>• Optimized operating cost structure.",
+            )
+        elif macro_tier == "quaternary":
+            swot_strengths_html = self._t(
+                "• Arquitectura modular API-first e segurança reforçada.<br/>• Conformidade regulatória nativa e segregação OPEX.<br/>• Escalabilidade digital com custos marginais reduzidos.",
+                "• Modular API-first architecture and cybersecurity controls.<br/>• Built-in regulatory compliance and OPEX segregation.<br/>• High digital scalability with low marginal costs.",
+            )
+        else:
+            swot_strengths_html = self._t(
+                "• Modelo operacional estruturado por centros de custo.<br/>• Liderança experiente e cadeia de valor integrada.<br/>• Disciplina de tesouraria e cobertura de serviço da dívida.",
+                "• Structured operating model by cost centers.<br/>• Experienced management and integrated value chain.<br/>• Cash discipline and strong debt service coverage.",
+            )
+        if o_list:
+            swot_opps_html = "<br/>".join(f"• {_xml_esc(str(x))}" for x in o_list[:3])
+        elif is_agro:
+            swot_opps_html = self._t(
+                "• Linha de crédito bonificada Aviso BNA 10/2020.<br/>• Elevada procura alimentar e agroindustrial.<br/>• Programas de substituição de importações.",
+                "• Subsidized credit lines (BNA Notice 10/2020).<br/>• Strong domestic food &amp; agro-processing demand.<br/>• Import-substitution public incentives.",
+            )
+        elif macro_tier == "quaternary":
+            swot_opps_html = self._t(
+                "• Digitalização acelerada de pagamentos e serviços B2B.<br/>• Parcerias institucionais e integração aberta (APIs).<br/>• Inclusão financeira com enquadramento Aviso BNA 4/25.",
+                "• Rapid B2B and digital payments adoption.<br/>• Institutional partnerships and Open API integrations.<br/>• Financial inclusion compliant with BNA Notice 4/25.",
+            )
+        else:
+            swot_opps_html = self._t(
+                "• Linhas de financiamento produtivo e incentivos SADC.<br/>• Substituição directa de importações no mercado local.<br/>• Expansão de contratos institucionais e corporativos.",
+                "• Productive credit facilities and regional SADC incentives.<br/>• Direct domestic import substitution.<br/>• Growth of corporate and institutional contracts.",
+            )
         t_swot = self._bfa_table(
-            ["PONTOS FORTES (STRENGTHS)", "OPORTUNIDADES (OPPORTUNITIES)"],
-            [
-                [
-                    "• Solos altamente produtivos e água abundante.<br/>• Experiência técnica agronómica comprovada.<br/>• Estrutura de custos operacionais optimizada.",
-                    "• Linha de crédito bonificada Aviso BNA 10/2020.<br/>• Elevada procura da cesta básica e agroindústria.<br/>• Apoio governamental à produção nacional (PRODESI).",
-                ]
-            ],
+            [self._t("PONTOS FORTES (STRENGTHS)", "STRENGTHS"), self._t("OPORTUNIDADES (OPPORTUNITIES)", "OPPORTUNITIES")],
+            [[swot_strengths_html, swot_opps_html]],
             col_widths=[8.75 * cm, 8.75 * cm],
         )
         self.elements.append(t_swot)
@@ -565,8 +663,16 @@ class BfaReportPdf(PdfReportBuilder):
         t_garantias = self._bfa_table(
             [self._t("NATUREZA DA GARANTIA", "COLLATERAL TYPE"), self._t("DESCRIÇÃO DOS ACTIVOS", "ASSET DESCRIPTION"), self._t(f"VALOR ESTIMADO ({self.currency})", f"EST. VALUE ({self.currency})"), self._t("GRAU DE COBERTURA", "COVERAGE RATIO")],
             [
-                [self._t("Garantia Real / Penhor", "Asset Pledge"), self._t("Equipamentos, Tractores e Sistemas Adquiridos", "Equipment, Machinery &amp; Systems Acquired"), self._safe_money(inv_total * 0.70), self._t("82.4% da Dívida", "82.4% of Debt")],
-                [self._t("Hipoteca Imobiliária", "Real Estate Mortgage"), self._t("Benfeitorias e Instalações Industriais / Armazéns", "Facilities, Buildings &amp; Warehouses"), self._safe_money(inv_total * 0.40), self._t("47.1% da Dívida", "47.1% of Debt")],
+                [
+                    self._t("Garantia Real / Penhor", "Asset Pledge"),
+                    self._t(
+                        "Equipamentos, Tractores e Sistemas Adquiridos" if is_agro else "Equipamentos, Sistemas Tecnológicos e Activos Adquiridos",
+                        "Equipment, Machinery &amp; Systems Acquired" if is_agro else "Equipment, Tech Infrastructure &amp; Acquired Assets",
+                    ),
+                    self._safe_money(inv_total * 0.70),
+                    self._t("82.4% da Dívida", "82.4% of Debt"),
+                ],
+                [self._t("Hipoteca Imobiliária", "Real Estate Mortgage"), self._t("Benfeitorias e Instalações Operacionais / Armazéns", "Facilities, Buildings &amp; Operating Premises"), self._safe_money(inv_total * 0.40), self._t("47.1% da Dívida", "47.1% of Debt")],
                 [self._t("Fiança Pessoal / Aval", "Sponsor Guarantee"), self._t("Aval Pessoal e Solidário dos Sócios da Empresa", "Joint &amp; Several Guarantee by Shareholders"), self._safe_money(debt_val), self._t("100.0% da Dívida", "100.0% of Debt")],
             ],
             col_widths=[4.5 * cm, 7.0 * cm, 3.5 * cm, 2.5 * cm],
@@ -616,12 +722,103 @@ class BfaReportPdf(PdfReportBuilder):
         net_s = _cf_op("net_income")
         base_rev = rev_s[0] if rev_s else 0.0
 
-        press_text = (
+        press_text = self._t(
             f"As projecções para o horizonte de <b>{n_yrs} anos</b> reflectem integralmente o modelo financeiro consolidado do estudo "
-            f"(Single Source of Truth), em conformidade com o PGC Angolano e as normas prudenciais do Aviso BNA N.º 10/2020."
+            f"(Single Source of Truth), em conformidade com o PGC Angolano e as normas prudenciais aplicáveis ({reg_fw_lbl}).",
+            f"Financial projections across the <b>{n_yrs}-year</b> horizon mirror the study's Single Source of Truth financial engine, "
+            f"aligned with local accounting standards and prudential requirements ({reg_fw_lbl}).",
         )
         self.elements.append(Paragraph(press_text, self.styles["BfaBody"]))
         self.elements.append(Spacer(1, 0.2 * cm))
+
+        # 3.1.B Modelo Financeiro Operacional (Fontes de Receita, Normas & OPEX por Bloco)
+        if op_mod.get("revenue_streams") or op_mod.get("opex_groups"):
+            self.elements.append(
+                Paragraph(
+                    self._t(
+                        "3.1.B. Modelo Financeiro Operacional — Fontes de Receita &amp; Estrutura Funcional de OPEX",
+                        "3.1.B. Operational Financial Model — Revenue Streams &amp; Functional OPEX",
+                    ),
+                    self.styles["BfaSubchapter"],
+                )
+            )
+            rev_mod_rows = []
+            for st in (op_mod.get("revenue_streams") or [])[:10]:
+                status_lbl = (
+                    self._t("Permitida", "Allowed")
+                    if st.get("enabled", True)
+                    else self._t("Excluída (Norma)", "Excluded (Rule)")
+                )
+                amt_lbl = (
+                    self._safe_money(st.get("annual_amount_base") or 0.0)
+                    if st.get("enabled", True)
+                    else self._t("0,00 (Vedado)", "0.00 (Excluded)")
+                )
+                rev_mod_rows.append([
+                    _xml_esc(str(st.get("name") or "")),
+                    _xml_esc(str(st.get("billing_model") or "")),
+                    amt_lbl,
+                    f"{float(st.get('share_pct') or 0.0):.1f}%",
+                    status_lbl,
+                ])
+            if rev_mod_rows:
+                self.elements.append(
+                    self._bfa_table(
+                        [
+                            self._t("FONTE DE RECEITA", "REVENUE STREAM"),
+                            self._t("BASE / COBRANÇA", "BILLING MODEL"),
+                            self._t(f"ANO 1 ({self.currency})", f"YEAR 1 ({self.currency})"),
+                            "%",
+                            self._t("ENQUADRAMENTO", "STATUS"),
+                        ],
+                        rev_mod_rows,
+                        col_widths=[5.2 * cm, 4.3 * cm, 3.2 * cm, 1.8 * cm, 3.0 * cm],
+                    )
+                )
+                self.elements.append(Spacer(1, 0.15 * cm))
+
+            reg_notes = op_mod.get("regulatory_notes") or []
+            if reg_notes:
+                notes_html = " · ".join(_xml_esc(str(n)) for n in reg_notes[:4])
+                self.elements.append(
+                    Paragraph(
+                        f"<b>{self._t('Enquadramento Normativo:', 'Regulatory Framework:')}</b> {notes_html}",
+                        self.styles["BfaBody"],
+                    )
+                )
+                self.elements.append(Spacer(1, 0.15 * cm))
+
+            opex_mod_rows = []
+            for grp in (op_mod.get("opex_groups") or [])[:6]:
+                grp_lbl = _xml_esc(str(grp.get("label") or "").upper())
+                opex_mod_rows.append([
+                    Paragraph(f"<b>{grp_lbl}</b>", self.styles["BfaCellBold"]),
+                    Paragraph(f"<b>{self._t('Subtotal do bloco', 'Group subtotal')}</b>", self.styles["BfaCellBold"]),
+                    Paragraph(f"<b>{self._safe_money(grp.get('total_base') or 0.0)}</b>", self.styles["BfaCellRight"]),
+                    Paragraph(f"<b>{float(grp.get('share_pct') or 0.0):.1f}%</b>", self.styles["BfaCellRight"]),
+                ])
+                for si in (grp.get("items") or [])[:8]:
+                    opex_mod_rows.append([
+                        "",
+                        f"• {_xml_esc(str(si.get('label') or ''))}",
+                        self._safe_money(si.get("annual_amount_base") or 0.0),
+                        f"{float(si.get('share_pct') or 0.0):.1f}%",
+                    ])
+            if opex_mod_rows:
+                self.elements.append(CondPageBreak(4.5 * cm))
+                self.elements.append(
+                    self._bfa_table(
+                        [
+                            self._t("BLOCO OPEX", "OPEX GROUP"),
+                            self._t("SUB-RUBRICA OPERACIONAL", "OPERATING SUB-ITEM"),
+                            self._t(f"ANO 1 ({self.currency})", f"YEAR 1 ({self.currency})"),
+                            self._t("PESO", "SHARE"),
+                        ],
+                        opex_mod_rows,
+                        col_widths=[4.4 * cm, 7.8 * cm, 3.3 * cm, 2.0 * cm],
+                    )
+                )
+                self.elements.append(Spacer(1, 0.2 * cm))
 
         self.elements.append(Paragraph(self._t(f"3.2. Demonstração de Resultados ({self.currency})", f"3.2. Projected Income Statement ({self.currency})"), self.styles["BfaSubchapter"]))
         dre_data = [

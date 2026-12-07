@@ -581,6 +581,185 @@ def _build_scenarios_4(
     return out
 
 
+def compute_dynamic_vuiff_pillars(
+    *,
+    vpl: float,
+    tir: float | None,
+    discount_rate_pct: float,
+    pi: float | None = None,
+    ebitda_margin_pct: float = 0.0,
+    dscr_min: float | None = None,
+    llcr: float | None = None,
+    is_unlevered: bool = False,
+    enpv: float = 0.0,
+    bcr: float = 1.0,
+    vab_avg: float = 0.0,
+    initial_investment: float = 0.0,
+    revenue_growth_pct: float = 0.0,
+    inflation_pct: float = 0.0,
+    revenue_streams_count: int = 0,
+    opex_groups_count: int = 0,
+    cost_items_count: int = 0,
+    has_operational_drivers: bool = False,
+    uses_legal_depreciation: bool = False,
+    capacity_exceeded: bool = False,
+    capacity_max_util_pct: float | None = None,
+    margin_of_safety_pct: float | None = None,
+    fx_coverage_ratio: float | None = None,
+    sens_rev_minus_10_pct_of_vpl: float | None = None,
+    construction_years: int = 0,
+    mc_prob_pos_pct: float | None = None,
+    total_jobs: int | None = None,
+    women_pct: float | None = None,
+    youth_pct: float | None = None,
+    sector: str = "other",
+    bankable_diagnostics: dict[str, Any] | None = None,
+    language: str = "pt",
+) -> dict[str, Any]:
+    """Calcula os 8 pilares dinâmicos VUIFF v1.0 (SSoT partilhada entre API/Dashboard e Relatórios)."""
+    is_en = (language or "pt").strip().lower() == "en"
+    diag = bankable_diagnostics or {}
+    esg_d = diag.get("esg") or {}
+    gov_d = diag.get("governance") or {}
+    comm_d = diag.get("commercial") or {}
+    tech_d = diag.get("technical") or {}
+    bank_idx = diag.get("bankability_index") or {}
+    pillar_raw = bank_idx.get("pillar_scores") or {}
+
+    tir_f = float(tir) if tir is not None else 0.0
+    pi_f = float(pi) if pi is not None else (1.0 + vpl / initial_investment if initial_investment > 0 else 0.0)
+
+    # 1. Mercado & Procura (10%) — diversificação de receitas, crescimento real, drivers & diagnóstico comercial
+    real_rev_g = float(revenue_growth_pct) - float(inflation_pct)
+    mkt_base = 52.0
+    if revenue_streams_count >= 4:
+        mkt_base += 18.0
+    elif revenue_streams_count >= 2:
+        mkt_base += 11.0
+    elif has_operational_drivers:
+        mkt_base += 9.0
+    mkt_base += max(-12.0, min(14.0, real_rev_g * 1.4 + 4.0))
+    if margin_of_safety_pct is not None and margin_of_safety_pct > 0:
+        mkt_base += min(12.0, margin_of_safety_pct * 0.25)
+    p_market = _clamp(
+        _f(pillar_raw.get("comercial"), mkt_base if not comm_d else max(mkt_base, 72.0))
+    )
+
+    # 2. Técnico & Operacional (15%) — capacidade instalada, drivers técnicos, depreciação legal & itens CAPEX
+    tech_base = 56.0
+    if has_operational_drivers:
+        tech_base += 12.0
+    if uses_legal_depreciation or cost_items_count >= 3:
+        tech_base += 10.0
+    if capacity_exceeded:
+        tech_base -= 22.0
+    elif capacity_max_util_pct is not None:
+        if 45.0 <= capacity_max_util_pct <= 92.0:
+            tech_base += 14.0
+        elif capacity_max_util_pct <= 100.0:
+            tech_base += 8.0
+    elif not capacity_exceeded:
+        tech_base += 6.0
+    p_technical = _clamp(
+        _f(pillar_raw.get("tecnico"), tech_base if not tech_d else max(tech_base, 74.0))
+    )
+
+    # 3. Financeiro & Bancabilidade (20%) — curva contínua sem piso artificial de 50 pts para inviáveis
+    fin_pts = 18.0
+    if vpl > 0:
+        fin_pts += 32.0
+    elif pi_f > 0.7:
+        fin_pts += 12.0
+    if tir is not None and tir_f > discount_rate_pct:
+        fin_pts += min(20.0, max(4.0, (tir_f - discount_rate_pct) * 1.1))
+    if pi_f > 1.0:
+        fin_pts += min(10.0, (pi_f - 1.0) * 12.0)
+    fin_pts += min(8.0, max(0.0, ebitda_margin_pct * 0.25))
+    if is_unlevered:
+        fin_pts += 7.0
+    else:
+        if dscr_min is not None and _f(dscr_min) >= 1.25:
+            fin_pts += 8.0
+        elif dscr_min is not None and _f(dscr_min) >= 1.10:
+            fin_pts += 4.0
+        if llcr is not None and _f(llcr) >= 1.25:
+            fin_pts += 4.0
+    p_financial = _clamp(fin_pts)
+
+    # 4. Económico & Macro (10%) — ENPV, BCR, produtividade VAB/I0 e cobertura cambial
+    vab_prod = (vab_avg * 5.0 / initial_investment) if initial_investment > 0 else 0.5
+    econ_pts = 32.0 + (26.0 if enpv > 0 else 0.0) + min(22.0, max(0.0, (bcr - 0.8) * 28.0)) + min(12.0, vab_prod * 6.0)
+    if fx_coverage_ratio is not None and fx_coverage_ratio >= 1.0:
+        econ_pts += 8.0
+    p_economic = _clamp(econ_pts)
+
+    # 5. Impacto Social & Inclusão (10%) — emprego gerado + género + juventude (sem inflação de base)
+    jobs_v = max(0, int(total_jobs if total_jobs is not None else (6 + cost_items_count // 2)))
+    w_pct = _f(women_pct if women_pct is not None else esg_d.get("women_pct"), 25.0)
+    y_pct = _f(youth_pct if youth_pct is not None else esg_d.get("youth_pct"), 35.0)
+    p_social = _clamp(44.0 + min(22.0, jobs_v * 0.55) + min(14.0, w_pct * 0.30) + min(12.0, y_pct * 0.22))
+
+    # 6. Ambiental & ESG (10%) — diagnóstico ESG + perfil sectorial limpo/transversal
+    green_bonus = 10.0 if sector in ("energy", "water_sanitation", "agriculture", "education", "health") else 4.0
+    esg_default = 52.0 + green_bonus + (14.0 if esg_d.get("has_ethics_code") else 0.0) + (6.0 if cost_items_count >= 5 else 0.0)
+    p_esg = _clamp(_f(pillar_raw.get("esg"), esg_default))
+
+    # 7. Gestão de Risco & Resiliência (15%) — Monte Carlo real OU proxy quantitativo contínuo (zero 82/52 binário)
+    if mc_prob_pos_pct is not None:
+        risk_pts = 30.0 + _clamp(mc_prob_pos_pct) * 0.58 + (10.0 if (dscr_min is None or _f(dscr_min) >= 1.20) else 0.0)
+    else:
+        mos = max(0.0, min(60.0, _f(margin_of_safety_pct, 25.0 if vpl > 0 else 5.0)))
+        dscr_r = 14.0 if (dscr_min is not None and _f(dscr_min) >= 1.25) else (7.0 if is_unlevered else 2.0)
+        fx_r = 8.0 if (fx_coverage_ratio is None or fx_coverage_ratio >= 1.0) else 2.0
+        sens_pen = 0.0 if (sens_rev_minus_10_pct_of_vpl is None or sens_rev_minus_10_pct_of_vpl > -0.35) else -10.0
+        risk_pts = 36.0 + (18.0 if vpl > 0 else 0.0) + mos * 0.45 + dscr_r + fx_r + sens_pen
+    p_risk = _clamp(risk_pts)
+
+    # 8. Implementação & Governança (10%) — estrutura OPEX/centros de custo, prazo EPC & governação
+    impl_default = 50.0 + (12.0 if opex_groups_count >= 3 else (6.0 if opex_groups_count >= 1 else 0.0))
+    impl_default += 10.0 if cost_items_count >= 4 else 0.0
+    impl_default += 8.0 if construction_years <= 2 else 4.0
+    if gov_d:
+        impl_default = max(impl_default, 76.0)
+    p_impl = _clamp(_f(pillar_raw.get("governanca"), impl_default))
+
+    raw_scores = {
+        "market": round(p_market, 1),
+        "technical": round(p_technical, 1),
+        "financial": round(p_financial, 1),
+        "economic": round(p_economic, 1),
+        "social": round(p_social, 1),
+        "esg": round(p_esg, 1),
+        "risk": round(p_risk, 1),
+        "implementation": round(p_impl, 1),
+    }
+
+    pillar_rows: list[dict[str, Any]] = []
+    overall_score = 0.0
+    for key, label, weight in VUIFF_PILLARS_WEIGHTS:
+        sc = raw_scores[key]
+        contrib = round(sc * weight, 2)
+        overall_score += contrib
+        pillar_rows.append(
+            {
+                "key": key,
+                "label": PILLAR_LABELS_EN.get(key, label) if is_en else label,
+                "weight_pct": int(round(weight * 100)),
+                "score": sc,
+                "weighted_points": contrib,
+            }
+        )
+    overall_score = round(_clamp(overall_score), 1)
+    rating, decision = _vuiff_rating_and_decision(overall_score, language=language)
+    return {
+        "overall_score": overall_score,
+        "rating": rating,
+        "decision": decision,
+        "raw_scores": raw_scores,
+        "pillars": pillar_rows,
+    }
+
+
 def compute_vuiff_assessment(
     *,
     project: Any,
@@ -699,66 +878,56 @@ def compute_vuiff_assessment(
     bank_idx = diag.get("bankability_index") or {}
     pillar_raw = bank_idx.get("pillar_scores") or {}
 
-    # 8 Pilares exactos VUIFF v1.0 (0–100 cada)
-    p_market = _clamp(_f(pillar_raw.get("comercial"), 78.0 if comm_d else 74.0))
-    p_technical = _clamp(_f(pillar_raw.get("tecnico"), 80.0 if tech_d else 76.0))
-    # Financeiro & Bancabilidade baseado em VPL, TIR vs WACC, DSCR e LLCR (sem bónus artificial em dívida < 5%)
-    fin_pts = 50.0
-    if vpl > 0:
-        fin_pts += 18.0
-    if tir is not None and tir_f > disc_rate:
-        fin_pts += min(16.0, max(4.0, (tir_f - disc_rate) * 0.8))
-    if is_unlevered:
-        fin_pts += 7.0  # estabilidade operacional com capital próprio (sem alavancagem bancária testada)
-    else:
-        if dscr_min is not None and _f(dscr_min) >= 1.25:
-            fin_pts += 10.0
-        elif dscr_min is not None and _f(dscr_min) >= 1.10:
-            fin_pts += 5.0
-        if llcr_val is not None and _f(llcr_val) >= 1.25:
-            fin_pts += 6.0
-    p_financial = _clamp(fin_pts)
-
-    econ_pts = 68.0 + (14.0 if enpv > 0 else 0.0) + (min(12.0, max(0.0, (bcr - 1.0) * 15.0)))
-    p_economic = _clamp(econ_pts)
-
+    # 8 Pilares dinâmicos SSoT (partilhados com ViabilityCalculator)
+    ebitda_margin_val = ebitda_margin
     women_pct = _f(esg_d.get("women_pct"), 38.0)
     youth_pct = _f(esg_d.get("youth_pct"), 48.0)
     total_jobs = int(_f(eco.get("total_jobs"), 18))
-    p_social = _clamp(62.0 + min(15.0, total_jobs * 0.35) + min(12.0, women_pct * 0.25) + min(11.0, youth_pct * 0.18))
-
-    p_esg = _clamp(_f(pillar_raw.get("esg"), 78.0 if esg_d.get("has_ethics_code") else 72.0))
-    p_risk = _clamp(42.0 + mc_prob_pos * 0.48 + (8.0 if (dscr_min is None or _f(dscr_min) >= 1.20) else 0.0))
-    p_impl = _clamp(_f(pillar_raw.get("governanca"), 79.0 if gov_d else 74.0))
-
-    raw_scores = {
-        "market": round(p_market, 1),
-        "technical": round(p_technical, 1),
-        "financial": round(p_financial, 1),
-        "economic": round(p_economic, 1),
-        "social": round(p_social, 1),
-        "esg": round(p_esg, 1),
-        "risk": round(p_risk, 1),
-        "implementation": round(p_impl, 1),
-    }
-
-    pillar_rows: list[dict[str, Any]] = []
-    overall_score = 0.0
-    for key, label, weight in VUIFF_PILLARS_WEIGHTS:
-        sc = raw_scores[key]
-        contrib = round(sc * weight, 2)
-        overall_score += contrib
-        pillar_rows.append(
-            {
-                "key": key,
-                "label": PILLAR_LABELS_EN.get(key, label) if is_en else label,
-                "weight_pct": int(round(weight * 100)),
-                "score": sc,
-                "weighted_points": contrib,
-            }
-        )
-    overall_score = round(_clamp(overall_score), 1)
-    rating, decision = _vuiff_rating_and_decision(overall_score, language=language)
+    rev_streams = assump.get("revenue_streams") or []
+    active_streams = [
+        st for st in rev_streams
+        if isinstance(st, dict)
+        and st.get("enabled", True) is not False
+        and str(st.get("regulatory_status") or "allowed").lower() != "excluded_by_regulation"
+    ]
+    opex_bd = assump.get("opex_breakdown") or []
+    dyn_vuiff = compute_dynamic_vuiff_pillars(
+        vpl=vpl,
+        tir=tir if tir is None else tir_f,
+        discount_rate_pct=disc_rate,
+        pi=s.get("pi"),
+        ebitda_margin_pct=ebitda_margin_val,
+        dscr_min=dscr_min,
+        llcr=llcr_val,
+        is_unlevered=is_unlevered,
+        enpv=enpv,
+        bcr=bcr,
+        vab_avg=_f(eco.get("vab_avg_year"), _f(s.get("ecba_value_added_avg"), 0.0)),
+        initial_investment=i0,
+        revenue_growth_pct=_f(assump.get("revenue_growth_rate"), 8.0),
+        inflation_pct=_f(assump.get("inflation_rate"), 10.0),
+        revenue_streams_count=len(active_streams),
+        opex_groups_count=len(opex_bd),
+        cost_items_count=len(cost_items or []),
+        has_operational_drivers=bool(assump.get("operational_drivers")),
+        uses_legal_depreciation=bool(assump.get("use_legal_depreciation_table")),
+        capacity_exceeded=bool(s.get("capacity_exceeded", False)),
+        capacity_max_util_pct=s.get("capacity_max_utilization_pct"),
+        margin_of_safety_pct=s.get("margin_of_safety"),
+        fx_coverage_ratio=s.get("fx_coverage_ratio"),
+        construction_years=int(_f(s.get("construction_years") or assump.get("construction_years"), 0)),
+        mc_prob_pos_pct=mc_prob_pos if monte_carlo else None,
+        total_jobs=total_jobs,
+        women_pct=women_pct,
+        youth_pct=youth_pct,
+        sector=sector,
+        bankable_diagnostics=diag,
+        language=language,
+    )
+    pillar_rows = dyn_vuiff["pillars"]
+    overall_score = dyn_vuiff["overall_score"]
+    rating = dyn_vuiff["rating"]
+    decision = dyn_vuiff["decision"]
 
     if is_en:
         conditions = [

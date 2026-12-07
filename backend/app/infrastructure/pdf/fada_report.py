@@ -4,6 +4,7 @@ import base64
 import io
 from datetime import datetime
 from decimal import Decimal
+from xml.sax.saxutils import escape as _xml_esc
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
@@ -23,6 +24,7 @@ from reportlab.platypus import (
 
 from app.application.dto.report_data import ReportDataBundle
 from app.application.services.report_data_aggregator import ReportDataAggregator
+from app.domain.catalog.operational_taxonomy import build_operational_model_summary
 from app.infrastructure.pdf.pdf_base import PdfReportBuilder
 
 
@@ -781,8 +783,25 @@ class FadaReportPdf(PdfReportBuilder):
         self.elements.append(t_origem)
         self.elements.append(Spacer(1, 0.4 * cm))
 
+        op_mod = build_operational_model_summary(
+            sector=getattr(p, "sector", None),
+            country=getattr(p, "country", "AO"),
+            currency=self.currency,
+            language=self.lang,
+            assumptions=self.data.assumptions or {},
+            cost_items=self.data.cost_items or [],
+            cash_flows=self.data.cash_flows or {},
+        )
+        sec_code = (getattr(p, "sector", None) or "agriculture").strip().lower()
+        is_agro_sector = sec_code in ("agriculture", "agroindustry", "livestock", "forestry")
+
         self.elements.append(Paragraph("3.3. CUSTO COM PESSOAL", self.styles["FadaSubchapter"]))
-        tot_staff = float(self.data.opex_total or (p.investment_amount * Decimal("0.18")))
+        opex_base_y1 = float(
+            op_mod.get("total_opex_y1_base")
+            or self.data.opex_total
+            or (p.investment_amount * Decimal("0.18"))
+        )
+        tot_staff = opex_base_y1
         perm_staff = tot_staff * 0.65
         temp_staff = tot_staff * 0.35
         t_pessoal = self._fada_table(
@@ -798,21 +817,50 @@ class FadaReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.4 * cm))
 
         self.elements.append(Paragraph("3.4. CUSTOS E PROVEITOS", self.styles["FadaSubchapter"]))
-        self.elements.append(Paragraph("3.4.1. CUSTOS", self.styles["FadaSubchapter"]))
-        cost_rows = [
-            ["Adubos / Fertilizantes NPK", "15 ton", self._money(tot_staff * 0.25 / 15), self._money(tot_staff * 0.25)],
-            ["Sementes Certificadas", "2.5 ton", self._money(tot_staff * 0.20 / 2.5), self._money(tot_staff * 0.20)],
-            ["Combustíveis e Lubrificantes", "8.000 L", self._money(tot_staff * 0.18 / 8000), self._money(tot_staff * 0.18)],
-            ["Defensivos Agrícolas e Tratamentos", "450 L", self._money(tot_staff * 0.12 / 450), self._money(tot_staff * 0.12)],
-            ["Embalagens e Sacaria", "2.000 un", self._money(tot_staff * 0.10 / 2000), self._money(tot_staff * 0.10)],
-            ["Manutenção Preventiva de Equipamentos", "Global", self._money(tot_staff * 0.15), self._money(tot_staff * 0.15)],
-            [Paragraph("<b>Total</b>", self.styles["FadaCellBold"]), "", "", Paragraph(f"<b>{self._money(tot_staff)}</b>", self.styles["FadaCellBold"])],
-        ]
-        t_custos = self._fada_table(
-            ["DESPESAS", "Qtd (Kg-ton)", "Pr. Unitário (Kz)", "Valor"],
-            cost_rows,
-            col_widths=[7 * cm, 3 * cm, 3.5 * cm, 3.5 * cm],
-        )
+        self.elements.append(Paragraph("3.4.1. CUSTOS OPERACIONAIS (OPEX)", self.styles["FadaSubchapter"]))
+        has_real_opex = bool(op_mod.get("has_explicit_opex_items") or (not is_agro_sector and op_mod.get("opex_groups")))
+        if has_real_opex and op_mod.get("opex_groups"):
+            cost_rows = []
+            for grp in op_mod["opex_groups"][:6]:
+                cost_rows.append([
+                    Paragraph(f"<b>{_xml_esc(str(grp.get('label') or '').upper())}</b>", self.styles["FadaCellBold"]),
+                    Paragraph("<b>Bloco</b>", self.styles["FadaCellBold"]),
+                    Paragraph(f"<b>{float(grp.get('share_pct') or 0.0):.1f}%</b>", self.styles["FadaCellBold"]),
+                    Paragraph(f"<b>{self._money(grp.get('total_base') or 0.0)}</b>", self.styles["FadaCellBold"]),
+                ])
+                for si in (grp.get("items") or [])[:6]:
+                    cost_rows.append([
+                        f"• {_xml_esc(str(si.get('label') or ''))}",
+                        _xml_esc(str(si.get("cost_center") or "Anual")),
+                        f"{float(si.get('share_pct') or 0.0):.1f}%",
+                        self._money(si.get("annual_amount_base") or 0.0),
+                    ])
+            cost_rows.append([
+                Paragraph("<b>Total OPEX (Ano 1)</b>", self.styles["FadaCellBold"]),
+                "",
+                Paragraph("<b>100.0%</b>", self.styles["FadaCellBold"]),
+                Paragraph(f"<b>{self._money(op_mod.get('total_opex_y1_base') or tot_staff)}</b>", self.styles["FadaCellBold"]),
+            ])
+            t_custos = self._fada_table(
+                ["DESPESAS / BLOCO FUNCIONAL", "CENTRO / BASE", "PESO OPEX", "VALOR ANUAL"],
+                cost_rows,
+                col_widths=[7.5 * cm, 3.0 * cm, 2.5 * cm, 4.0 * cm],
+            )
+        else:
+            cost_rows = [
+                ["Adubos / Fertilizantes NPK", "15 ton", self._money(tot_staff * 0.25 / 15), self._money(tot_staff * 0.25)],
+                ["Sementes Certificadas", "2.5 ton", self._money(tot_staff * 0.20 / 2.5), self._money(tot_staff * 0.20)],
+                ["Combustíveis e Lubrificantes", "8.000 L", self._money(tot_staff * 0.18 / 8000), self._money(tot_staff * 0.18)],
+                ["Defensivos Agrícolas e Tratamentos", "450 L", self._money(tot_staff * 0.12 / 450), self._money(tot_staff * 0.12)],
+                ["Embalagens e Sacaria", "2.000 un", self._money(tot_staff * 0.10 / 2000), self._money(tot_staff * 0.10)],
+                ["Manutenção Preventiva de Equipamentos", "Global", self._money(tot_staff * 0.15), self._money(tot_staff * 0.15)],
+                [Paragraph("<b>Total</b>", self.styles["FadaCellBold"]), "", "", Paragraph(f"<b>{self._money(tot_staff)}</b>", self.styles["FadaCellBold"])],
+            ]
+            t_custos = self._fada_table(
+                ["DESPESAS", "Qtd (Kg-ton)", "Pr. Unitário (Kz)", "Valor"],
+                cost_rows,
+                col_widths=[7 * cm, 3 * cm, 3.5 * cm, 3.5 * cm],
+            )
         self.elements.append(t_custos)
         self._fada_footer(8)
 
@@ -828,19 +876,53 @@ class FadaReportPdf(PdfReportBuilder):
         if op_idx_all and len(rev_arr) > op_idx_all[0]:
             annual_rev = float(rev_arr[op_idx_all[0]])
         else:
-            annual_rev = float(self._safe_num(self.data.indicators_summary.get("total_revenue_y1"), 0.0)) if hasattr(self, "_safe_num") else 0.0
-        prov_rows = [
-            ["Milho Grão Comercial", "85 ton", self._money(annual_rev * 0.50 / 85), self._money(annual_rev * 0.50)],
-            ["Feijão Catarino / Manteiga", "25 ton", self._money(annual_rev * 0.30 / 25), self._money(annual_rev * 0.30)],
-            ["Hortícolas Diversas (Tomate / Cebola)", "30 ton", self._money(annual_rev * 0.20 / 30), self._money(annual_rev * 0.20)],
-            [Paragraph("<b>Total</b>", self.styles["FadaCellBold"]), "", "", Paragraph(f"<b>{self._money(annual_rev)}</b>", self.styles["FadaCellBold"])],
-        ]
-        t_prov = self._fada_table(
-            ["PRODUTO", "Qtd (Kg-ton)", "Pr. unitário", "Valor"],
-            prov_rows,
-            col_widths=[7 * cm, 3 * cm, 3.5 * cm, 3.5 * cm],
-        )
-        self.elements.append(t_prov)
+            annual_rev = float(self.data.indicators_summary.get("total_revenue_y1") or op_mod.get("total_revenue_y1_base") or 0.0)
+
+        has_real_rev = bool(op_mod.get("has_explicit_revenue_streams") or (not is_agro_sector and op_mod.get("revenue_streams")))
+        if has_real_rev and op_mod.get("revenue_streams"):
+            prov_rows = []
+            for st in op_mod["revenue_streams"][:10]:
+                enabled = bool(st.get("enabled", True))
+                prov_rows.append([
+                    _xml_esc(str(st.get("name") or "")),
+                    _xml_esc(str(st.get("billing_model") or "")),
+                    f"{float(st.get('share_pct') or 0.0):.1f}%",
+                    self._money(st.get("annual_amount_base") or 0.0) if enabled else "0,00 (Vedado)",
+                ])
+            prov_rows.append([
+                Paragraph("<b>Total Receita Autorizada (Ano 1)</b>", self.styles["FadaCellBold"]),
+                "",
+                Paragraph("<b>100.0%</b>", self.styles["FadaCellBold"]),
+                Paragraph(f"<b>{self._money(op_mod.get('total_revenue_y1_base') or annual_rev)}</b>", self.styles["FadaCellBold"]),
+            ])
+            t_prov = self._fada_table(
+                ["FONTE DE RECEITA", "BASE / COBRANÇA", "PESO", "VALOR ANUAL"],
+                prov_rows,
+                col_widths=[6.5 * cm, 4.5 * cm, 2.2 * cm, 3.8 * cm],
+            )
+            self.elements.append(t_prov)
+            reg_notes = op_mod.get("regulatory_notes") or []
+            if reg_notes:
+                self.elements.append(Spacer(1, 0.15 * cm))
+                self.elements.append(
+                    Paragraph(
+                        f"<b>Enquadramento Normativo:</b> {' · '.join(_xml_esc(str(n)) for n in reg_notes[:3])}",
+                        self.styles["FadaCellText"],
+                    )
+                )
+        else:
+            prov_rows = [
+                ["Milho Grão Comercial", "85 ton", self._money(annual_rev * 0.50 / 85), self._money(annual_rev * 0.50)],
+                ["Feijão Catarino / Manteiga", "25 ton", self._money(annual_rev * 0.30 / 25), self._money(annual_rev * 0.30)],
+                ["Hortícolas Diversas (Tomate / Cebola)", "30 ton", self._money(annual_rev * 0.20 / 30), self._money(annual_rev * 0.20)],
+                [Paragraph("<b>Total</b>", self.styles["FadaCellBold"]), "", "", Paragraph(f"<b>{self._money(annual_rev)}</b>", self.styles["FadaCellBold"])],
+            ]
+            t_prov = self._fada_table(
+                ["PRODUTO", "Qtd (Kg-ton)", "Pr. unitário", "Valor"],
+                prov_rows,
+                col_widths=[7 * cm, 3 * cm, 3.5 * cm, 3.5 * cm],
+            )
+            self.elements.append(t_prov)
         self.elements.append(Spacer(1, 0.4 * cm))
 
         self.elements.append(Paragraph("3.5. DEMONSTRAÇÃO DE RESULTADOS", self.styles["FadaSubchapter"]))
@@ -891,16 +973,27 @@ class FadaReportPdf(PdfReportBuilder):
         self.elements.append(Paragraph("3.6. CRONOGRAMA DE EXECUÇÃO FÍSICA E FINANCEIRA", self.styles["FadaChapter"]))
         self.elements.append(Spacer(1, 0.2 * cm))
 
-        activities = [
-            ("Desmatação, lavoura e preparação do solo", 0.15, [1, 2]),
-            ("Aquisição e entrega do tractor e alfaias", 0.35, [2, 3]),
-            ("Instalação do sistema de irrigação solar", 0.20, [3, 4]),
-            ("Aquisição de sementes, calcário e adubos", 0.10, [4, 5]),
-            ("Sementeira e adubação de cobertura", 0.05, [5, 6]),
-            ("Maneio fitossanitário e irrigação", 0.05, [6, 7, 8]),
-            ("Colheita, secagem e armazenamento", 0.05, [8, 9, 10]),
-            ("Comercialização e escoamento", 0.05, [10, 11, 12]),
-        ]
+        if is_agro_sector:
+            activities = [
+                ("Desmatação, lavoura e preparação do solo", 0.15, [1, 2]),
+                ("Aquisição e entrega do tractor e alfaias", 0.35, [2, 3]),
+                ("Instalação do sistema de irrigação solar", 0.20, [3, 4]),
+                ("Aquisição de sementes, calcário e adubos", 0.10, [4, 5]),
+                ("Sementeira e adubação de cobertura", 0.05, [5, 6]),
+                ("Maneio fitossanitário e irrigação", 0.05, [6, 7, 8]),
+                ("Colheita, secagem e armazenamento", 0.05, [8, 9, 10]),
+                ("Comercialização e escoamento", 0.05, [10, 11, 12]),
+            ]
+        else:
+            activities = [
+                ("Licenciamento, constituição & compliance", 0.10, [1, 2]),
+                ("Adequação de instalações & infraestrutura", 0.25, [2, 3, 4]),
+                ("Aquisição de equipamentos & sistemas core", 0.35, [3, 4, 5]),
+                ("Contratação & formação da equipa técnica", 0.10, [4, 5, 6]),
+                ("Testes operacionais & certificação", 0.08, [6, 7]),
+                ("Lançamento comercial & go-live", 0.07, [7, 8, 9]),
+                ("Escala operacional & monitorização", 0.05, [9, 10, 11, 12]),
+            ]
 
         crono_headers = ["Descrição da actividade", "Valor"] + [f"{i}ºM" for i in range(1, 13)]
         crono_rows = []

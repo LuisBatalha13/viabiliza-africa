@@ -57,6 +57,9 @@ class FinancialAssumptionsSchema(Schema):
     revenue_streams = fields.List(fields.Dict(), required=False, allow_none=True)
     opex_breakdown = fields.List(fields.Dict(), required=False, allow_none=True)
     operational_notes = fields.List(fields.String(), required=False, allow_none=True)
+    tax_loss_carryforward_years = fields.Integer(required=False, validate=validate.Range(min=0, max=20))
+    year1_ramp_months = fields.Integer(required=False, validate=validate.Range(min=0, max=12))
+    cap_table = fields.List(fields.Dict(), required=False, allow_none=True)
 
 
 class CalculateIndicatorsSchema(Schema):

@@ -101,7 +101,8 @@ def _validate_intl_phone(value: str | None, field_name: str) -> None:
 class CreateProjectSchema(Schema):
     name = fields.String(required=True, validate=validate.Length(min=2, max=200))
     description = fields.String(allow_none=True, validate=validate.Length(max=5000))
-    company_name = fields.String(required=True, validate=validate.Length(min=2, max=200))
+    quick_mode = fields.Boolean(load_default=False)
+    company_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(min=2, max=200))
     company_tax_id = fields.String(allow_none=True, validate=validate.Length(max=50))
     sector = fields.String(required=True, validate=validate.OneOf(ProjectSector.values()))
     country = fields.String(required=True, validate=validate.OneOf(Country.values()))
@@ -124,13 +125,13 @@ class CreateProjectSchema(Schema):
     )
     bank_rate_label = fields.String(allow_none=True, validate=validate.Length(max=300))
     bank_rate_source_url = fields.String(allow_none=True, validate=validate.Length(max=500))
-    rep_full_name = fields.String(required=True, validate=validate.Length(min=2, max=200))
-    rep_email = fields.Email(required=True)
-    rep_id_number = fields.String(required=True, validate=validate.Length(min=4, max=40))
-    rep_phone = fields.String(required=True, validate=validate.Length(min=7, max=20))
+    rep_full_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(min=2, max=200))
+    rep_email = fields.Email(allow_none=True, load_default=None)
+    rep_id_number = fields.String(allow_none=True, load_default=None, validate=validate.Length(min=4, max=40))
+    rep_phone = fields.String(allow_none=True, load_default=None, validate=validate.Length(min=7, max=20))
     rep_role = fields.String(allow_none=True, validate=validate.Length(max=100))
-    company_province = fields.String(required=True, validate=validate.Length(min=2, max=80))
-    company_municipality = fields.String(required=True, validate=validate.Length(min=2, max=100))
+    company_province = fields.String(allow_none=True, load_default=None, validate=validate.Length(min=2, max=80))
+    company_municipality = fields.String(allow_none=True, load_default=None, validate=validate.Length(min=2, max=100))
     company_address = fields.String(allow_none=True, validate=validate.Length(max=1000))
     company_activity = fields.String(allow_none=True, validate=validate.Length(max=300))
     company_phone = fields.String(allow_none=True, validate=validate.Length(min=7, max=20))
@@ -160,15 +161,38 @@ class CreateProjectSchema(Schema):
 
     @validates_schema
     def _validate_country_identity(self, data, **kwargs) -> None:
+        quick = bool(data.get("quick_mode"))
+        if not quick:
+            required_full = (
+                "company_name",
+                "rep_full_name",
+                "rep_email",
+                "rep_id_number",
+                "rep_phone",
+                "company_province",
+                "company_municipality",
+            )
+            missing = {
+                f: ["Missing data for required field."]
+                for f in required_full
+                if not data.get(f)
+            }
+            if missing:
+                raise ValidationError(missing)
+
         country = (data.get("country") or "AO").upper()
         if country == "AO":
-            _validate_bi_field(data.get("rep_id_number") or "")
-            _validate_phone_field(data.get("rep_phone") or "", "rep_phone")
+            if data.get("rep_id_number"):
+                _validate_bi_field(data["rep_id_number"])
+            if data.get("rep_phone"):
+                _validate_phone_field(data["rep_phone"], "rep_phone")
             if data.get("company_phone"):
                 _validate_phone_field(data["company_phone"], "company_phone")
         else:
-            _validate_intl_phone(data.get("rep_phone"), "rep_phone")
-            _validate_intl_phone(data.get("company_phone"), "company_phone")
+            if data.get("rep_phone"):
+                _validate_intl_phone(data.get("rep_phone"), "rep_phone")
+            if data.get("company_phone"):
+                _validate_intl_phone(data.get("company_phone"), "company_phone")
 
     @staticmethod
     def validate_location(data: dict) -> None:

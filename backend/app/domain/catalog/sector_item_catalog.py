@@ -56,26 +56,39 @@ def _i(
     )
 
 
-# Itens transversais a quase todos os projectos
-_COMMON: list[CatalogItem] = [
-    _i("doc_licencas", "capex", "Documentação", "Licenças e registos (GUE/AGT/actividade)", 1, "un",
-       "taxa licença empresa", pricing_mode="reference", reference_price="250000",
-       reference_note="Estimativa administrativa GUE/AGT"),
-    _i("doc_estudo", "capex", "Documentação", "Elaboração de estudo de viabilidade / diligências", 1, "un",
-       "consultoria estudo viabilidade", pricing_mode="reference", reference_price="1500000",
-       reference_note="Referência mercado consultoria AO"),
-    _i("it_computador", "capex", "IT", "Computador portátil / posto de trabalho", 2, "un",
-       "computador portátil"),
-    _i("it_impressora", "capex", "IT", "Impressora multifunções", 1, "un",
-       "impressora multifunções"),
-    _i("movel_escritorio", "capex", "Mobiliário", "Mobiliário de escritório (mesa + cadeiras)", 1, "lote",
-       "mesa escritório cadeira"),
-    _i("opex_internet", "opex", "Telecom", "Internet / comunicações (anual)", 12, "mês",
-       "internet fibra casa"),
-    _i("opex_contabilidade", "opex", "Serviços", "Contabilidade e compliance fiscal (anual)", 12, "mês",
-       "contabilidade empresa", pricing_mode="hybrid", reference_price="150000",
-       reference_note="Honorário mensal típico contabilista AO"),
-]
+def _common_items_for_country(country: str | None = "AO") -> list[CatalogItem]:
+    from app.domain.catalog.country_packs import get_country_pack
+
+    pack = get_country_pack(country)
+    c_code = pack.get("code") or "AO"
+    tax_auth = (
+        "GUE/AGT"
+        if c_code == "AO"
+        else f"{pack.get('registry_agency', c_code).split(' (')[0]}/{pack.get('tax_authority', c_code).split(' (')[0]}"
+    )
+    return [
+        _i("doc_licencas", "capex", "Documentação", f"Licenças e registos ({tax_auth}/actividade)", 1, "un",
+           "taxa licença empresa", pricing_mode="reference", reference_price="250000",
+           reference_note=f"Estimativa administrativa {tax_auth}"),
+        _i("doc_estudo", "capex", "Documentação", "Elaboração de estudo de viabilidade / diligências", 1, "un",
+           "consultoria estudo viabilidade", pricing_mode="reference", reference_price="1500000",
+           reference_note=f"Referência mercado consultoria {c_code}"),
+        _i("it_computador", "capex", "IT", "Computador portátil / posto de trabalho", 2, "un",
+           "computador portátil"),
+        _i("it_impressora", "capex", "IT", "Impressora multifunções", 1, "un",
+           "impressora multifunções"),
+        _i("movel_escritorio", "capex", "Mobiliário", "Mobiliário de escritório (mesa + cadeiras)", 1, "lote",
+           "mesa escritório cadeira"),
+        _i("opex_internet", "opex", "Telecom", "Internet / comunicações (anual)", 12, "mês",
+           "internet fibra casa"),
+        _i("opex_contabilidade", "opex", "Serviços", "Contabilidade e compliance fiscal (anual)", 12, "mês",
+           "contabilidade empresa", pricing_mode="hybrid", reference_price="150000",
+           reference_note=f"Honorário mensal típico contabilista {c_code}"),
+    ]
+
+
+# Itens transversais padrão (AO) preservados para compatibilidade retroactiva
+_COMMON: list[CatalogItem] = _common_items_for_country("AO")
 
 
 _SECTOR: dict[str, list[CatalogItem]] = {
@@ -402,7 +415,7 @@ _MODULE_EXTRAS: dict[str, list[CatalogItem]] = {
 class SectorItemCatalog:
     """Fornece lista de itens necessários por setor de projecto."""
 
-    def list_for_sector(self, sector: str) -> list[CatalogItem]:
+    def list_for_sector(self, sector: str, country: str = "AO") -> list[CatalogItem]:
         key = (sector or ProjectSector.OTHER.value).lower()
         if not ProjectSector.is_valid(key):
             key = ProjectSector.OTHER.value
@@ -416,15 +429,10 @@ class SectorItemCatalog:
             if extra.key not in existing_keys:
                 sector_items.append(extra)
                 existing_keys.add(extra.key)
-        # Evitar duplicar IT/common se já coberto pelo setor
-        sector_keys = {i.category for i in sector_items}
-        extras = [
-            c for c in _COMMON
-            if c.category not in sector_keys or c.key.startswith("doc_")
-        ]
-        # Preferir itens do setor + documentação transversal
-        docs = [c for c in _COMMON if c.key.startswith("doc_")]
-        transversais = [c for c in _COMMON if not c.key.startswith("doc_")]
+        common_items = _common_items_for_country(country)
+        # Preferir itens do setor + documentação transversal parametrizada pelo país
+        docs = [c for c in common_items if c.key.startswith("doc_")]
+        transversais = [c for c in common_items if not c.key.startswith("doc_")]
         # filtrar transversais que já existem por description similar
         combined = docs + sector_items
         existing_desc = {i.description.lower() for i in combined}
@@ -433,7 +441,7 @@ class SectorItemCatalog:
                 combined.append(item)
         return combined
 
-    def to_preview(self, sector: str) -> list[dict]:
+    def to_preview(self, sector: str, country: str = "AO") -> list[dict]:
         return [
             {
                 "key": i.key,
@@ -446,5 +454,5 @@ class SectorItemCatalog:
                 "pricing_mode": i.pricing_mode,
                 "has_reference_price": i.reference_price is not None,
             }
-            for i in self.list_for_sector(sector)
+            for i in self.list_for_sector(sector, country=country)
         ]

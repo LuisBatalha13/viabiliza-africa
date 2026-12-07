@@ -193,6 +193,37 @@ def get_country_depreciation_regime(country_code: str | None, language: str = "p
     }
 
 
+def _accelerated_weights(country_code: str, class_code: str, default_life: int, *, solar_ratio: float = 0.0) -> tuple[list[float] | None, str | None, str | None]:
+    """Retorna pesos anuais estatutários (somando 1.0) para regimes SADC com depreciação acelerada."""
+    if country_code == "ZA":
+        if class_code == "machinery_industrial":
+            if solar_ratio >= 0.999:
+                return ([1.0], "100% Ano 1 (SARS Sec. 12B Energia Renovável/Solar)", "100% Year 1 (SARS Sec. 12B Renewable/Solar)")
+            if solar_ratio > 0.0:
+                std_w = [0.40, 0.20, 0.20, 0.20]
+                mix = [
+                    round(solar_ratio * 1.0 + (1.0 - solar_ratio) * std_w[0], 6),
+                    round((1.0 - solar_ratio) * std_w[1], 6),
+                    round((1.0 - solar_ratio) * std_w[2], 6),
+                    round((1.0 - solar_ratio) * std_w[3], 6),
+                ]
+                return (mix, "Mix SARS Sec. 12B (100% Solar) + Sec. 12C (40/20/20/20 Maquinaria)", "Blend SARS Sec. 12B (100% Solar) + Sec. 12C (40/20/20/20 Machinery)")
+            return ([0.40, 0.20, 0.20, 0.20], "40% Ano 1, 20% Anos 2–4 (SARS Sec. 12C)", "40% Year 1, 20% Years 2–4 (SARS Sec. 12C)")
+        if class_code == "equipment_general":
+            return ([0.40, 0.20, 0.20, 0.20], "40% Ano 1, 20% Anos 2–4 (SARS Sec. 12C)", "40% Year 1, 20% Years 2–4 (SARS Sec. 12C)")
+        if class_code in ("buildings_industrial", "buildings_commercial"):
+            return ([0.05] * 20, "5% ao ano — 20 anos (SARS Sec. 13 / Sec. 13quin)", "5% p.a. — 20 yrs (SARS Sec. 13 / Sec. 13quin)")
+    elif country_code == "NA":
+        if class_code in ("machinery_industrial", "equipment_general", "vehicles_heavy", "vehicles_light", "it_software"):
+            return ([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], "33,33% ao ano — 3 anos (NamRA Sec. 17)", "33.33% p.a. — 3 yrs (NamRA Sec. 17)")
+    elif country_code == "MZ":
+        if class_code == "machinery_industrial":
+            return ([0.20] * 5, "20% ao ano — 5 anos (Dec. 72/2013 AT)", "20% p.a. — 5 yrs (Decree 72/2013 AT)")
+        if class_code == "it_software":
+            return ([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], "33,33% ao ano — 3 anos (Dec. 72/2013 AT)", "33.33% p.a. — 3 yrs (Decree 72/2013 AT)")
+    return (None, None, None)
+
+
 def _country_legal_note(c_spec: dict[str, Any], country_code: str, is_en: bool) -> tuple[str, str]:
     """Parametriza nota legal da classe de ativo por regime país (evita 'DP 207/15' fora de Angola)."""
     note_pt = c_spec["legal_note_pt"]
@@ -308,7 +339,9 @@ def compute_legal_depreciation_schedule(
             explicit_cls = meta.get("asset_class") if isinstance(meta, dict) else None
         if itype == "capex" and tot > 0:
             cls_code = str(explicit_cls).strip() if (explicit_cls and str(explicit_cls).strip() in _ASSET_CLASS_MAP) else infer_asset_class(cat, desc)
-            capex_rows.append({"asset_class": cls_code, "total": tot, "category": cat, "description": desc})
+            blob = f"{cat} {desc}".lower()
+            is_solar = any(k in blob for k in ("solar", "fotovolta", "inversor", "pv ", "wind"))
+            capex_rows.append({"asset_class": cls_code, "total": tot, "category": cat, "description": desc, "is_solar": is_solar})
 
     if not capex_rows and fallback_capex > 0:
         capex_rows.append({
@@ -316,13 +349,17 @@ def compute_legal_depreciation_schedule(
             "total": float(fallback_capex),
             "category": "CAPEX",
             "description": "Global CAPEX",
+            "is_solar": False,
         })
 
     grouped: dict[str, float] = {}
+    solar_grouped: dict[str, float] = {}
     items_count: dict[str, int] = {}
     for row in capex_rows:
         code = row["asset_class"]
         grouped[code] = grouped.get(code, 0.0) + row["total"]
+        if row.get("is_solar"):
+            solar_grouped[code] = solar_grouped.get(code, 0.0) + row["total"]
         items_count[code] = items_count.get(code, 0) + 1
 
     total_capex_base = round(sum(grouped.values()), 2)
@@ -337,12 +374,39 @@ def compute_legal_depreciation_schedule(
         depreciable = bool(c_spec["depreciable"])
         life = int(c_spec["useful_life_years"])
         rate_pct = float(c_spec["rate_pct"])
+        solar_ratio = (solar_grouped.get(code, 0.0) / gross_base) if gross_base > 0 else 0.0
+        acc_weights, acc_note_pt, acc_note_en = (
+            _accelerated_weights(regime["country"], code, life, solar_ratio=solar_ratio)
+            if depreciable
+            else (None, None, None)
+        )
+        if acc_weights:
+            life = len(acc_weights)
+            rate_pct = round(acc_weights[0] * 100.0, 2)
 
         if not depreciable or life <= 0:
             residual_base = gross_base
             dep_base = 0.0
             annual_dep_base = 0.0
             cumulative_horizon_base = 0.0
+        elif acc_weights:
+            residual_base = round(gross_base * salv_pct, 2)
+            dep_base = max(0.0, round(gross_base - residual_base, 2))
+            annual_dep_base = round(dep_base * acc_weights[0], 2)
+            cum_c = 0.0
+            for y in range(1, horizon + 1):
+                if y <= constr:
+                    continue
+                op_y = y - constr
+                if op_y < life:
+                    d_y = round(min(dep_base * acc_weights[op_y - 1], max(0.0, dep_base - cum_c)), 2)
+                elif op_y == life:
+                    d_y = round(max(0.0, dep_base - cum_c), 2)
+                else:
+                    d_y = 0.0
+                annual_series_base[y] = round(annual_series_base[y] + d_y, 2)
+                cum_c = round(cum_c + d_y, 2)
+            cumulative_horizon_base = cum_c
         else:
             residual_base = round(gross_base * salv_pct, 2)
             dep_base = max(0.0, round(gross_base - residual_base, 2))
@@ -363,7 +427,11 @@ def compute_legal_depreciation_schedule(
             cumulative_horizon_base = cum_c
 
         share_pct = round((gross_base / total_capex_base * 100.0), 1) if total_capex_base > 0 else 0.0
-        note_pt, note_en = _country_legal_note(c_spec, regime["country"], is_en)
+        note_pt, note_en = (
+            (acc_note_pt, acc_note_en)
+            if (acc_note_pt and acc_note_en)
+            else _country_legal_note(c_spec, regime["country"], is_en)
+        )
         classes_out.append({
             "code": code,
             "pgc_account": c_spec["pgc_account"] if regime["country"] == "AO" else f"IAS 16 ({c_spec['pgc_account']})",

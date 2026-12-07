@@ -50,6 +50,7 @@ class CreateProjectInput:
     vim_stage: str | None = None
     study_tier: str | None = None
     project_mode: str | None = None
+    quick_mode: bool = False
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,7 @@ class UpdateProjectInput:
     vim_stage: str | None = None
     study_tier: str | None = None
     project_mode: str | None = None
+    quick_mode: bool = False
 
 
 @dataclass(frozen=True)
@@ -235,6 +237,7 @@ class ProjectOutput:
     vim_stage: str | None = None
     study_tier: str | None = None
     project_mode: str | None = None
+    quick_mode: bool = False
     opportunity_profile: dict | None = None
     viri_assessment: dict | None = None
     my_access: dict | None = None

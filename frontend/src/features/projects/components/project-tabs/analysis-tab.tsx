@@ -14,13 +14,13 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
 import {
-  CostCenterBreakdownChart,
   ExecutiveKpiDashboard,
   KpiDimensionShowcase,
-  LegalDepreciationChart,
   MonteCarloChart,
   ScenarioCompareChart,
 } from "@/features/projects/components/analysis-charts";
+import { AnalysisComparisonPanel } from "./analysis-comparison-panel";
+import { AnalysisSpecialBlocks } from "./analysis-depreciation-costcenter-panel";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
 import { SectorDriversPanel } from "@/features/projects/components/sector-drivers-panel";
 import { VimDepthSummary } from "@/features/projects/components/vim-depth-summary";
@@ -281,6 +281,10 @@ export function AnalysisTab({
       debtCapacity: typeof s.debt_capacity === "number" ? s.debt_capacity : null,
       collateralCoverage:
         typeof s.collateral_coverage === "number" ? s.collateral_coverage : null,
+      kePct: typeof s.cost_of_equity_ke_pct === "number" ? s.cost_of_equity_ke_pct : null,
+      vplEquity: typeof s.vpl_equity === "number" ? s.vpl_equity : null,
+      year1CashTrough: typeof s.year1_cash_trough === "number" ? s.year1_cash_trough : null,
+      year1TroughMonth: typeof s.year1_trough_month === "string" ? s.year1_trough_month : null,
     };
   }, [latest]);
 
@@ -324,8 +328,13 @@ export function AnalysisTab({
         count:
           (latest?.cash_flows?.years?.length ? 1 : 0) + (benchmarks.length ? 1 : 0) || undefined,
       },
+      {
+        id: "compare",
+        label: locale === "en" ? "Compare Runs" : "Comparar Versões",
+        count: analyses.length >= 2 ? analyses.length : undefined,
+      },
     ],
-    [t, locale, indicatorCount, monteCarlo.length, sensitivity.length, scenarios, latest, benchmarks.length],
+    [t, locale, indicatorCount, monteCarlo.length, sensitivity.length, scenarios, latest, benchmarks.length, analyses.length],
   );
 
   if (loading) return <PageLoader />;
@@ -806,6 +815,30 @@ export function AnalysisTab({
                           : "—"}
                       </p>
                     </article>
+                    {vuiffSummary.vplEquity !== null ? (
+                      <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
+                        <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                          {locale === "en"
+                            ? `Equity NPV (Ke ${vuiffSummary.kePct !== null ? `${vuiffSummary.kePct.toFixed(1)}%` : "CAPM"})`
+                            : `VPL Accionista (Ke ${vuiffSummary.kePct !== null ? `${vuiffSummary.kePct.toFixed(1)}%` : "CAPM"})`}
+                        </p>
+                        <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                          {formatIndicatorValue(vuiffSummary.vplEquity, project.currency, intlLocale)}
+                        </p>
+                      </article>
+                    ) : null}
+                    {vuiffSummary.year1CashTrough !== null ? (
+                      <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
+                        <p className="text-[10px] font-semibold uppercase text-zinc-500">
+                          {locale === "en"
+                            ? `Yr-1 Cash Trough (${vuiffSummary.year1TroughMonth ?? "M1"})`
+                            : `Vale Caixa Ano 1 (${vuiffSummary.year1TroughMonth ?? "M1"})`}
+                        </p>
+                        <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
+                          {formatIndicatorValue(vuiffSummary.year1CashTrough, project.currency, intlLocale)}
+                        </p>
+                      </article>
+                    ) : null}
                   </div>
                 </div>
               ) : null}
@@ -893,243 +926,14 @@ export function AnalysisTab({
                 </div>
               ) : null}
 
-              {latest?.indicators?.summary &&
-              (latest.indicators.summary.dcf_enterprise_value !== undefined ||
-                latest.indicators.summary.expanded_npv !== undefined) ? (
-                <div className="mb-4 rounded-xl border border-amber-200/80 bg-gradient-to-br from-slate-50 to-amber-50/30 p-4">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">
-                        {locale === "en"
-                          ? "DCF Valuation & Black-Scholes Real Options"
-                          : "Valuation DCF & Opções Reais (Black-Scholes)"}
-                      </p>
-                      <p className="text-[11px] text-slate-600">
-                        {locale === "en"
-                          ? "Enterprise Value, Equity Value and strategic option flexibility (Expand, Defer, Abandon)"
-                          : "Enterprise Value, Equity Value e valor estratégico de flexibilidade (Expandir, Diferir, Abandonar)"}
-                      </p>
-                    </div>
-                    <Badge variant="info">
-                      {String(latest.indicators.summary.terminal_value_method || "salvage").toUpperCase()}
-                    </Badge>
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-4">
-                    <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <p className="text-[11px] font-medium uppercase text-slate-500">Enterprise Value (DCF)</p>
-                      <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
-                        {formatIndicatorValue(
-                          Number(latest.indicators.summary.dcf_enterprise_value ?? 0),
-                          project.currency,
-                          intlLocale,
-                        )}
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        TV:{" "}
-                        {formatIndicatorValue(
-                          Number(latest.indicators.summary.terminal_value ?? 0),
-                          project.currency,
-                          intlLocale,
-                        )}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <p className="text-[11px] font-medium uppercase text-slate-500">Equity Value (DCF)</p>
-                      <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
-                        {formatIndicatorValue(
-                          Number(latest.indicators.summary.equity_value_dcf ?? 0),
-                          project.currency,
-                          intlLocale,
-                        )}
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-500">
-                        {locale === "en" ? "Net of initial debt" : "Líquido da dívida inicial"}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-3">
-                      <p className="text-[11px] font-medium uppercase text-amber-900">
-                        {locale === "en" ? "Expanded NPV (ROV)" : "VPL Expandido (ROV)"}
-                      </p>
-                      <p className="mt-1 text-base font-bold text-amber-950 tabular-nums">
-                        {formatIndicatorValue(
-                          Number(latest.indicators.summary.expanded_npv ?? 0),
-                          project.currency,
-                          intlLocale,
-                        )}
-                      </p>
-                      <p className="mt-1 text-[11px] text-amber-800">
-                        {locale === "en" ? "NPV + Strategic Options" : "VPL Base + Opções Reais"}
-                      </p>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 bg-white p-3">
-                      <p className="text-[11px] font-medium uppercase text-slate-500">
-                        {locale === "en" ? "Real Options Breakdown" : "Prémios Black-Scholes"}
-                      </p>
-                      <div className="mt-1 space-y-0.5 text-[11px] text-slate-700 tabular-nums">
-                        <div className="flex justify-between">
-                          <span>{locale === "en" ? "Expand Call:" : "Expansão (Call):"}</span>
-                          <span className="font-semibold">
-                            {formatIndicatorValue(
-                              Number(latest.indicators.summary.real_options_expand ?? 0),
-                              project.currency,
-                              intlLocale,
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>{locale === "en" ? "Defer Option:" : "Diferimento:"}</span>
-                          <span className="font-semibold">
-                            {formatIndicatorValue(
-                              Number(latest.indicators.summary.real_options_defer ?? 0),
-                              project.currency,
-                              intlLocale,
-                            )}
-                          </span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>{locale === "en" ? "Abandon Put:" : "Abandono (Put):"}</span>
-                          <span className="font-semibold">
-                            {formatIndicatorValue(
-                              Number(latest.indicators.summary.real_options_abandon ?? 0),
-                              project.currency,
-                              intlLocale,
-                            )}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
-              {latest?.indicators?.legal_depreciation_schedule?.classes?.length ? (
-                <div className="mb-4 rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-wide text-emerald-900">
-                        {(project.country || "AO").toUpperCase() === "AO"
-                          ? locale === "en"
-                            ? "Statutory Depreciation & Amortization Schedule (DP 207/15 Angola)"
-                            : "Mapa Legal de Reintegrações & Amortizações (DP 207/15 Angola)"
-                          : locale === "en"
-                            ? `Statutory Depreciation & Amortization Schedule (${project.country || "SADC"} / IAS 16)`
-                            : `Mapa Legal de Reintegrações & Amortizações (${project.country || "SADC"} / IAS 16)`}
-                      </p>
-                      <p className="text-[11px] text-emerald-800">
-                        {locale === "en"
-                          ? (latest.indicators.legal_depreciation_schedule.statute_en || latest.indicators.legal_depreciation_schedule.statute)
-                          : (latest.indicators.legal_depreciation_schedule.statute_pt || latest.indicators.legal_depreciation_schedule.statute)}
-                      </p>
-                    </div>
-                    <Badge variant="success">
-                      {latest.indicators.legal_depreciation_schedule.effective_annual_rate_pct.toFixed(2)}%{" "}
-                      {locale === "en" ? "/ yr" : "/ ano"} ·{" "}
-                      {latest.indicators.legal_depreciation_schedule.weighted_useful_life_years.toFixed(1)}{" "}
-                      {locale === "en" ? "yrs" : "anos"}
-                    </Badge>
-                  </div>
-                  <LegalDepreciationChart
-                    schedule={latest.indicators.legal_depreciation_schedule}
-                    currency={project.currency}
-                    locale={locale}
-                  />
-                  <div className="overflow-x-auto rounded-lg border border-emerald-100 bg-white">
-                    <table className="w-full text-xs">
-                      <thead className="bg-zinc-50 text-left text-[10px] uppercase text-zinc-500">
-                        <tr>
-                          <th className="p-2">{locale === "en" ? "Asset Class" : "Classe Legal"}</th>
-                          <th className="p-2 text-right">{locale === "en" ? "Rate" : "Taxa"}</th>
-                          <th className="p-2 text-right">{locale === "en" ? "Life" : "Vida Útil"}</th>
-                          <th className="p-2 text-right">{locale === "en" ? "Gross CAPEX" : "Valor Bruto"}</th>
-                          <th className="p-2 text-right">{locale === "en" ? "Annual Quota" : "Quota Anual"}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {latest.indicators.legal_depreciation_schedule.classes.map((cls) => (
-                          <tr key={cls.code} className="border-t border-zinc-100">
-                            <td className="p-2 font-medium text-zinc-800">
-                              <span className="mr-1.5 font-mono text-[10px] text-zinc-400">{cls.pgc_account}</span>
-                              {locale === "en" ? (cls.label_en || cls.label) : (cls.label_pt || cls.label)}
-                            </td>
-                            <td className="p-2 text-right tabular-nums">{cls.rate_pct.toFixed(2)}%</td>
-                            <td className="p-2 text-right tabular-nums">
-                              {cls.depreciable ? `${cls.useful_life_years} ${locale === "en" ? "yrs" : "a"}` : "—"}
-                            </td>
-                            <td className="p-2 text-right tabular-nums">
-                              {formatIndicatorValue(cls.gross_value_base, project.currency, intlLocale)}
-                            </td>
-                            <td className="p-2 text-right font-semibold tabular-nums text-emerald-800">
-                              {formatIndicatorValue(cls.annual_depreciation_base, project.currency, intlLocale)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ) : null}
-
-              {latest?.indicators?.cost_center_analytics?.centers?.length ? (
-                <div className="mb-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-900">
-                      {locale === "en"
-                        ? "Analytical Accounting — Cost Centers & Contribution Margin"
-                        : "Contabilidade Analítica — Centros de Custos & Margem de Contribuição"}
-                    </p>
-                    <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
-                      <Badge variant="info">
-                        {locale === "en" ? "Direct OPEX:" : "Custos Directos:"}{" "}
-                        {latest.indicators.cost_center_analytics.direct_share_pct.toFixed(1)}%
-                      </Badge>
-                      <Badge variant="default">
-                        {locale === "en" ? "Contribution Margin:" : "Margem Contribuição:"}{" "}
-                        {latest.indicators.cost_center_analytics.contribution_margin_pct.toFixed(1)}%
-                      </Badge>
-                    </div>
-                  </div>
-                  <CostCenterBreakdownChart
-                    analytics={latest.indicators.cost_center_analytics}
-                    currency={project.currency}
-                    locale={locale}
-                  />
-                  <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-                    <table className="w-full text-xs">
-                      <thead className="bg-zinc-50 text-left text-[10px] uppercase text-zinc-500">
-                        <tr>
-                          <th className="p-2">{locale === "en" ? "Cost Center" : "Centro de Custos"}</th>
-                          <th className="p-2">{locale === "en" ? "Nature" : "Natureza"}</th>
-                          <th className="p-2 text-right">CAPEX</th>
-                          <th className="p-2 text-right">CAPEX %</th>
-                          <th className="p-2 text-right">{locale === "en" ? "Annual OPEX" : "OPEX Anual"}</th>
-                          <th className="p-2 text-right">OPEX %</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {latest.indicators.cost_center_analytics.centers.map((cc) => (
-                          <tr key={cc.code} className="border-t border-zinc-100">
-                            <td className="p-2 font-medium text-zinc-800">
-                              {locale === "en" ? (cc.label_en || cc.label) : (cc.label_pt || cc.label)}
-                            </td>
-                            <td className="p-2 text-zinc-500">
-                              {locale === "en" ? (cc.nature_label_en || cc.nature_label) : (cc.nature_label_pt || cc.nature_label)}
-                            </td>
-                            <td className="p-2 text-right tabular-nums">
-                              {formatIndicatorValue(cc.capex_base, project.currency, intlLocale)}
-                            </td>
-                            <td className="p-2 text-right tabular-nums text-zinc-500">{cc.capex_share_pct.toFixed(1)}%</td>
-                            <td className="p-2 text-right tabular-nums">
-                              {formatIndicatorValue(cc.opex_base, project.currency, intlLocale)}
-                            </td>
-                            <td className="p-2 text-right font-semibold tabular-nums text-slate-800">
-                              {cc.opex_share_pct.toFixed(1)}%
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+              {latest ? (
+                <AnalysisSpecialBlocks
+                  latest={latest}
+                  country={project.country}
+                  currency={project.currency}
+                  locale={locale}
+                  intlLocale={intlLocale}
+                />
               ) : null}
 
               <KpiDimensionShowcase
@@ -1606,6 +1410,16 @@ export function AnalysisTab({
             </Card>
           ) : null}
         </div>
+      ) : null}
+
+      {section === "compare" ? (
+        <AnalysisComparisonPanel
+          analyses={analyses}
+          currency={project.currency}
+          locale={locale}
+          intlLocale={intlLocale}
+          onExportRun={(id) => void handleExport(id)}
+        />
       ) : null}
     </div>
   );

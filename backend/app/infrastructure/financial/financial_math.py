@@ -239,3 +239,66 @@ def compute_var_cvar(samples: list[float] | object) -> dict[str, float]:
         "cvar_95": round(cvar, 2),
         "var_99": round(p1, 2),
     }
+
+
+def apply_tax_loss_carryforward(
+    taxable_income_series: list[float],
+    tax_rate: float,
+    carryforward_years: int = 5,
+    *,
+    includes_year_zero: bool = True,
+) -> tuple[list[float], list[float], list[float]]:
+    """Calcula imposto anual com reporte FIFO de prejuízos fiscais (ex.: 5 anos AGT Lei 26/20).
+
+    Retorna ``(tax_series, offset_used_series, closing_nol_pool_series)``.
+    Se ``includes_year_zero=True``, o índice 0 representa o Ano 0 (0.0 em todas as séries).
+    """
+    rate = max(0.0, float(tax_rate or 0.0))
+    window = max(0, int(carryforward_years if carryforward_years is not None else 5))
+    buckets: list[list[float | int]] = []  # [remaining_loss, expiry_period]
+    taxes: list[float] = []
+    offsets: list[float] = []
+    pools: list[float] = []
+
+    for idx, raw_base in enumerate(taxable_income_series):
+        if includes_year_zero and idx == 0:
+            taxes.append(0.0)
+            offsets.append(0.0)
+            pools.append(0.0)
+            continue
+
+        base = float(raw_base or 0.0)
+        # Expira prejuízos cujo prazo venceu antes do período idx
+        buckets = [b for b in buckets if int(b[1]) >= idx and float(b[0]) > 1e-6]
+
+        if base < 0.0:
+            if window > 0:
+                buckets.append([abs(base), idx + window])
+            taxes.append(0.0)
+            offsets.append(0.0)
+        elif base > 0.0:
+            remaining_profit = base
+            used_total = 0.0
+            for bucket in buckets:
+                if remaining_profit <= 1e-9:
+                    break
+                avail = float(bucket[0])
+                if avail <= 0.0:
+                    continue
+                used = min(remaining_profit, avail)
+                bucket[0] = round(avail - used, 6)
+                remaining_profit -= used
+                used_total += used
+            buckets = [b for b in buckets if float(b[0]) > 1e-6]
+            tax_amt = round(max(0.0, remaining_profit) * rate, 2)
+            taxes.append(tax_amt)
+            offsets.append(round(used_total, 2))
+        else:
+            taxes.append(0.0)
+            offsets.append(0.0)
+
+        # Prejuízo ainda elegível para o período seguinte (idx + 1)
+        pool_next = sum(float(b[0]) for b in buckets if int(b[1]) >= idx + 1)
+        pools.append(round(pool_next, 2))
+
+    return taxes, offsets, pools

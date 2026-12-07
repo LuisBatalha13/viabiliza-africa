@@ -286,10 +286,11 @@ def compute_ipo_valuation(
     perp_g = perp_g_pct / 100.0
     exit_mult = max(2.0, _f(drivers.get("exit_ev_ebitda"), float(ex_spec["benchmark_ev_ebitda"])))
 
-    proj_years: list[dict[str, Any]] = []
+    proj_pre: list[dict[str, Any]] = []
     prev_rev = latest_h["revenue"]
     pv_fcff_sum = 0.0
     tax_r = wacc_data["tax_rate_pct"] / 100.0
+    carry_yrs = int(_f(drivers.get("tax_loss_carryforward_years"), 5))
 
     for t in range(1, horizon + 1):
         # Crescimento suaviza gradualmente em direcção à maturidade
@@ -303,12 +304,40 @@ def compute_ipo_valuation(
         ebit_t = ebitda_t - da_t
         interest_t = latest_h["interest"] * max(0.5, 1.0 - 0.08 * t)
         ebt_t = ebit_t - interest_t
-        taxes_t = max(0.0, ebt_t * tax_r)
-        net_inc_t = ebt_t - taxes_t
         capex_t = rev_t * (capex_pct_rev / 100.0)
         delta_nwc = (rev_t - prev_rev) * (nwc_pct_rev / 100.0)
-        nopat_t = ebit_t * (1.0 - tax_r)
-        fcff_t = nopat_t + da_t - capex_t - delta_nwc
+        proj_pre.append(
+            {
+                "t": t,
+                "g_yr": g_yr,
+                "rev_t": rev_t,
+                "gross_t": gross_t,
+                "opex_t": opex_t,
+                "ebitda_t": ebitda_t,
+                "da_t": da_t,
+                "ebit_t": ebit_t,
+                "interest_t": interest_t,
+                "ebt_t": ebt_t,
+                "capex_t": capex_t,
+                "delta_nwc": delta_nwc,
+            }
+        )
+        prev_rev = rev_t
+
+    ebt_taxes, _, _ = fm.apply_tax_loss_carryforward(
+        [r["ebt_t"] for r in proj_pre], tax_r, carry_yrs, includes_year_zero=False
+    )
+    ebit_taxes, _, _ = fm.apply_tax_loss_carryforward(
+        [r["ebit_t"] for r in proj_pre], tax_r, carry_yrs, includes_year_zero=False
+    )
+
+    proj_years: list[dict[str, Any]] = []
+    for idx, r in enumerate(proj_pre):
+        t = r["t"]
+        taxes_t = ebt_taxes[idx]
+        net_inc_t = r["ebt_t"] - taxes_t
+        nopat_t = r["ebit_t"] - ebit_taxes[idx]
+        fcff_t = nopat_t + r["da_t"] - r["capex_t"] - r["delta_nwc"]
         disc_factor = 1.0 / ((1.0 + wacc) ** t)
         pv_fcff_t = fcff_t * disc_factor
         pv_fcff_sum += pv_fcff_t
@@ -317,26 +346,25 @@ def compute_ipo_valuation(
             {
                 "year": f"Ano {t}",
                 "year_index": t,
-                "growth_pct": round(g_yr * 100.0, 2),
-                "revenue": round(rev_t, 2),
-                "cogs": round(rev_t - gross_t, 2),
-                "gross_profit": round(gross_t, 2),
-                "opex": round(opex_t, 2),
-                "ebitda": round(ebitda_t, 2),
-                "depreciation": round(da_t, 2),
-                "ebit": round(ebit_t, 2),
-                "interest": round(interest_t, 2),
-                "ebt": round(ebt_t, 2),
+                "growth_pct": round(r["g_yr"] * 100.0, 2),
+                "revenue": round(r["rev_t"], 2),
+                "cogs": round(r["rev_t"] - r["gross_t"], 2),
+                "gross_profit": round(r["gross_t"], 2),
+                "opex": round(r["opex_t"], 2),
+                "ebitda": round(r["ebitda_t"], 2),
+                "depreciation": round(r["da_t"], 2),
+                "ebit": round(r["ebit_t"], 2),
+                "interest": round(r["interest_t"], 2),
+                "ebt": round(r["ebt_t"], 2),
                 "taxes": round(taxes_t, 2),
                 "net_income": round(net_inc_t, 2),
-                "capex": round(capex_t, 2),
-                "delta_nwc": round(delta_nwc, 2),
+                "capex": round(r["capex_t"], 2),
+                "delta_nwc": round(r["delta_nwc"], 2),
                 "fcff": round(fcff_t, 2),
                 "discount_factor": round(disc_factor, 4),
                 "pv_fcff": round(pv_fcff_t, 2),
             }
         )
-        prev_rev = rev_t
 
     last_p = proj_years[-1]
     tv_gordon = fm.gordon_terminal_value(last_p["fcff"], wacc, perp_g)
@@ -377,6 +405,7 @@ def compute_ipo_valuation(
 
     # ── Múltiplos Comparáveis (EV/EBITDA, EV/Revenue, P/E, PEG, P/BV, P/Sales) ─
     raw_peers = inputs.get("peers") or []
+    peers_are_synthetic = not bool(raw_peers)
     if not raw_peers:
         b_ev_eb = float(ex_spec["benchmark_ev_ebitda"])
         b_pe = float(ex_spec["benchmark_pe"])
@@ -415,6 +444,7 @@ def compute_ipo_valuation(
 
     # ── Sum-of-the-Parts (SOTP) ───────────────────────────────────────────────
     raw_segments = inputs.get("sotp_segments") or []
+    sotp_is_synthetic = not bool(raw_segments)
     if not raw_segments:
         raw_segments = [
             {"name": "Unidade Principal (Core Business)", "ebitda": round(latest_h["ebitda"] * 0.72, 2), "ev_ebitda_multiple": med_ev_ebitda},
@@ -671,6 +701,27 @@ def compute_ipo_valuation(
                 "Ready for regulatory filing and institutional roadshow."
                 if readiness_score_pct >= 80.0 and audit_years_met
                 else "Complete pending Due Diligence and Corporate Governance items prior to exchange filing."
+            ),
+        },
+        "data_provenance": {
+            "historical_is_synthetic": not bool(historical_financials),
+            "peers_are_synthetic": peers_are_synthetic,
+            "fintech_is_synthetic": not bool(ft),
+            "sotp_is_synthetic": sotp_is_synthetic,
+            "nav_is_synthetic": not bool(nav_in),
+            "market_is_synthetic": not bool(mkt),
+            "any_synthetic": bool(
+                not historical_financials
+                or peers_are_synthetic
+                or not ft
+                or sotp_is_synthetic
+                or not nav_in
+                or not mkt
+            ),
+            "source_summary": (
+                "Audited / user-supplied model"
+                if (bool(historical_financials) and not peers_are_synthetic and not sotp_is_synthetic)
+                else "Contains benchmark / fallback estimates for unpopulated sections"
             ),
         },
     }

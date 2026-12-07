@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Any
+from xml.sax.saxutils import escape as _xml_esc
 
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
@@ -11,6 +12,7 @@ from reportlab.platypus import KeepTogether, PageBreak, Spacer
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metrics
+from app.domain.catalog.operational_taxonomy import build_operational_model_summary
 from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
 from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
@@ -682,6 +684,95 @@ class BdaReportPdf(PdfReportBuilder):
                 col_widths=[1.8 * cm, 3.4 * cm, 6.4 * cm, 3.4 * cm, 2.0 * cm],
                 table_title=self._t("6.1 Quadro Discriminado de Investimentos e Custos (CAPEX / OPEX)", "6.1 CAPEX & OPEX Breakdown"),
             )
+
+        # 6.1.B Modelo Financeiro Operacional (Taxonomia SSoT: Fontes de Receita, OPEX Funcional & Normas)
+        p = self.data.project
+        op_mod = build_operational_model_summary(
+            sector=getattr(p, "sector", None),
+            country=getattr(p, "country", "AO"),
+            currency=self.currency,
+            language=self.lang,
+            assumptions=self.data.assumptions or {},
+            cost_items=self.data.cost_items or [],
+            cash_flows=self.data.cash_flows or {},
+        )
+        if op_mod.get("revenue_streams") or op_mod.get("opex_groups"):
+            rev_rows = []
+            for st in (op_mod.get("revenue_streams") or [])[:10]:
+                status_lbl = (
+                    self._t("Permitida", "Allowed")
+                    if st.get("enabled", True)
+                    else self._t("Excluída (Norma)", "Excluded (Rule)")
+                )
+                amt_lbl = (
+                    self._money_safe(st.get("annual_amount_base"), 0.0)
+                    if st.get("enabled", True)
+                    else self._t("0,00 (Vedado)", "0.00 (Excluded)")
+                )
+                rev_rows.append([
+                    _xml_esc(str(st.get("name") or "")),
+                    _xml_esc(str(st.get("billing_model") or "")),
+                    amt_lbl,
+                    f"{float(st.get('share_pct') or 0.0):.1f}%",
+                    status_lbl,
+                ])
+            if rev_rows:
+                self.add_table(
+                    [
+                        self._t("FONTE DE RECEITA", "REVENUE STREAM"),
+                        self._t("MODELO / BASE", "BILLING MODEL"),
+                        self._t(f"ANO 1 ({self.currency})", f"YEAR 1 ({self.currency})"),
+                        self._t("PESO", "SHARE"),
+                        self._t("ENQUADRAMENTO", "STATUS"),
+                    ],
+                    rev_rows,
+                    col_widths=[5.2 * cm, 4.3 * cm, 3.2 * cm, 1.5 * cm, 2.8 * cm],
+                    table_title=self._t(
+                        "6.1.B Fontes de Receita &amp; Enquadramento Regulatório",
+                        "6.1.B Revenue Streams &amp; Regulatory Compliance",
+                    ),
+                )
+            reg_notes = op_mod.get("regulatory_notes") or []
+            if reg_notes:
+                notes_html = " · ".join(_xml_esc(str(n)) for n in reg_notes[:4])
+                self.elements.append(
+                    Paragraph(
+                        f"<b>{self._t('Notas Regulatórias Sectoriais:', 'Sector Regulatory Notes:')}</b> {notes_html}",
+                        self.styles["BodyText"] if "BodyText" in self.styles else self.styles["Normal"],
+                    )
+                )
+                self.elements.append(Spacer(1, 0.2 * cm))
+
+            opx_mod_rows = []
+            for grp in (op_mod.get("opex_groups") or [])[:6]:
+                opx_mod_rows.append([
+                    f"<b>{_xml_esc(str(grp.get('label') or '').upper())}</b>",
+                    f"<b>{self._t('Subtotal do bloco', 'Group subtotal')}</b>",
+                    f"<b>{self._money_safe(grp.get('total_base'), 0.0)}</b>",
+                    f"<b>{float(grp.get('share_pct') or 0.0):.1f}%</b>",
+                ])
+                for si in (grp.get("items") or [])[:8]:
+                    opx_mod_rows.append([
+                        "",
+                        f"• {_xml_esc(str(si.get('label') or ''))}",
+                        self._money_safe(si.get("annual_amount_base"), 0.0),
+                        f"{float(si.get('share_pct') or 0.0):.1f}%",
+                    ])
+            if opx_mod_rows:
+                self.add_table(
+                    [
+                        self._t("BLOCO OPEX", "OPEX GROUP"),
+                        self._t("SUB-RUBRICA OPERACIONAL", "OPERATING SUB-ITEM"),
+                        self._t(f"ANO 1 ({self.currency})", f"YEAR 1 ({self.currency})"),
+                        self._t("PESO", "SHARE"),
+                    ],
+                    opx_mod_rows,
+                    col_widths=[4.4 * cm, 7.6 * cm, 3.3 * cm, 1.7 * cm],
+                    table_title=self._t(
+                        "6.1.C Estrutura Funcional de OPEX (2 Níveis)",
+                        "6.1.C Two-Level Functional OPEX Breakdown",
+                    ),
+                )
 
         cf = self.data.cash_flows or {}
         total_years = self._years_count()

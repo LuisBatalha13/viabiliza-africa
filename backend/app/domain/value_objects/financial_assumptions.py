@@ -63,6 +63,10 @@ class FinancialAssumptions:
     revenue_streams: list[dict] = field(default_factory=list)
     opex_breakdown: list[dict] = field(default_factory=list)
     operational_notes: list[str] = field(default_factory=list)
+    # P0 — Reporte de Prejuízos Fiscais, Ramp-Up Mensal Ano 1 & Cap Table
+    tax_loss_carryforward_years: int = 5
+    year1_ramp_months: int = 0
+    cap_table: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         data = {
@@ -129,6 +133,12 @@ class FinancialAssumptions:
             data["opex_breakdown"] = list(self.opex_breakdown)
         if isinstance(self.operational_notes, list) and self.operational_notes:
             data["operational_notes"] = list(self.operational_notes)
+        if self.tax_loss_carryforward_years != 5:
+            data["tax_loss_carryforward_years"] = int(self.tax_loss_carryforward_years)
+        if self.year1_ramp_months > 0:
+            data["year1_ramp_months"] = int(self.year1_ramp_months)
+        if isinstance(self.cap_table, list) and self.cap_table:
+            data["cap_table"] = list(self.cap_table)
         return data
 
     @classmethod
@@ -223,6 +233,9 @@ class FinancialAssumptions:
             revenue_streams=list(data["revenue_streams"]) if isinstance(data.get("revenue_streams"), list) else [],
             opex_breakdown=list(data["opex_breakdown"]) if isinstance(data.get("opex_breakdown"), list) else [],
             operational_notes=[str(x) for x in data["operational_notes"]] if isinstance(data.get("operational_notes"), list) else [],
+            tax_loss_carryforward_years=max(0, min(20, opt_int("tax_loss_carryforward_years", 5))),
+            year1_ramp_months=max(0, min(12, opt_int("year1_ramp_months", 0))),
+            cap_table=list(data["cap_table"]) if isinstance(data.get("cap_table"), list) else [],
         )
 
 
@@ -257,8 +270,14 @@ class CashFlowProjection:
     nfm_initial: float = 0.0
     global_investment_i0: float = 0.0
     salvage_terminal: float = 0.0
+    salvage_terminal_equity: float = 0.0
     vgf_grant_amount: float = 0.0
     construction_years: int = 0
+    unlevered_tax: list[float] = field(default_factory=list)
+    tax_loss_carryforward: list[float] = field(default_factory=list)
+    revenue_by_stream: list[dict] = field(default_factory=list)
+    opex_by_group: list[dict] = field(default_factory=list)
+    monthly_year1: list[dict] = field(default_factory=list)
     expansion_summary: dict | None = None
     dual_currency_summary: dict | None = None
     ecba_summary: dict | None = None
@@ -292,9 +311,20 @@ class CashFlowProjection:
             "nfm_initial": self.nfm_initial,
             "global_investment_i0": self.global_investment_i0,
             "salvage_terminal": self.salvage_terminal,
+            "salvage_terminal_equity": self.salvage_terminal_equity,
             "vgf_grant_amount": self.vgf_grant_amount,
             "construction_years": self.construction_years,
         }
+        if self.unlevered_tax:
+            out["unlevered_tax"] = self.unlevered_tax
+        if self.tax_loss_carryforward:
+            out["tax_loss_carryforward"] = self.tax_loss_carryforward
+        if self.revenue_by_stream:
+            out["revenue_by_stream"] = self.revenue_by_stream
+        if self.opex_by_group:
+            out["opex_by_group"] = self.opex_by_group
+        if self.monthly_year1:
+            out["monthly_year1"] = self.monthly_year1
         if self.expansion_summary is not None:
             out["expansion_summary"] = self.expansion_summary
         if self.dual_currency_summary is not None:

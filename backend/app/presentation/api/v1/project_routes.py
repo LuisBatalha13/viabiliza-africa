@@ -194,7 +194,7 @@ def create_project():
             actor_id=g.current_user.id,
             name=data["name"],
             description=data.get("description"),
-            company_name=data["company_name"],
+            company_name=data.get("company_name") or data["name"],
             company_tax_id=data.get("company_tax_id"),
             sector=data["sector"],
             country=data["country"],
@@ -243,6 +243,7 @@ def create_project():
             vim_stage=data.get("vim_stage"),
             study_tier=data.get("study_tier"),
             project_mode=data.get("project_mode"),
+            quick_mode=bool(data.get("quick_mode", False)),
             **_client_meta(),
         )
     )
@@ -352,6 +353,7 @@ def update_project(project_id: UUID):
             vim_stage=data.get("vim_stage"),
             study_tier=data.get("study_tier"),
             project_mode=data.get("project_mode"),
+            quick_mode=bool(data.get("quick_mode", False)),
             **_client_meta(),
         )
     )

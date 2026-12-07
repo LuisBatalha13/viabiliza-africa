@@ -188,22 +188,27 @@ class FinancialReconciliationEngine:
                 break
         record(11, "Resultado Líquido = EBT - Impostos", ni_ok, "Exacto", "OK" if ni_ok else "Divergência")
 
-        # 12. Definições FCFF e FCFE
+        # 12. Definições FCFF e FCFE (com reporte de prejuízos fiscais FIFO e ajuste de dívida no valor terminal do accionista)
         fc_ok = True
         tax_r = float(assumptions.tax_rate) / 100.0
+        carry_yrs = max(0, int(getattr(assumptions, "tax_loss_carryforward_years", 5) or 5))
         sust_arr = getattr(cash_flows, "sustaining_capex", None) or []
+        ebit_in = [0.0] + [float(cash_flows.ebit[idx]) for idx in range(1, len(years))]
+        exp_unlev_taxes, _, _ = fm.apply_tax_loss_carryforward(ebit_in, tax_r, carry_yrs, includes_year_zero=True)
         for idx in range(1, len(years)):
             eb = float(cash_flows.ebit[idx])
             dep = float(cash_flows.depreciation[idx])
             dwc = float(cash_flows.delta_working_capital[idx])
             sust_t = float(sust_arr[idx]) if idx < len(sust_arr) else 0.0
             salv = float(cash_flows.salvage_terminal or 0.0) if idx == len(years) - 1 else 0.0
-            exp_fcff = eb - max(0.0, eb * tax_r) + dep - dwc - sust_t + salv
+            exp_fcff = eb - exp_unlev_taxes[idx] + dep - dwc - sust_t + salv
             if abs(exp_fcff - float(cash_flows.free_cash_flow[idx])) > self.TOLERANCE:
                 fc_ok = False
                 break
             prin = float(cash_flows.debt_principal[idx])
-            exp_fcfe = float(cash_flows.net_income[idx]) + dep - dwc - sust_t - prin + salv
+            debt_rem = float(cash_flows.debt_balance[idx]) if idx < len(cash_flows.debt_balance) else 0.0
+            salv_eq = max(0.0, salv - debt_rem) if idx == len(years) - 1 else 0.0
+            exp_fcfe = float(cash_flows.net_income[idx]) + dep - dwc - sust_t - prin + salv_eq
             if cash_flows.fcfe and abs(exp_fcfe - float(cash_flows.fcfe[idx])) > self.TOLERANCE:
                 fc_ok = False
                 break

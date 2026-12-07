@@ -3640,6 +3640,36 @@ class InternationalReportPdf(PdfReportBuilder):
                     self.styles["ExecBody"],
                 )
             )
+        monthly_y1 = cf.get("monthly_year1") or []
+        s_ind = self.data.indicators_summary or {}
+        ke_val = s_ind.get("cost_of_equity_ke_pct")
+        vpl_eq_val = s_ind.get("vpl_equity")
+        if monthly_y1 or ke_val is not None:
+            self.elements.append(Spacer(1, 0.16 * cm))
+            parts_p0: list[str] = []
+            if ke_val is not None and vpl_eq_val is not None:
+                parts_p0.append(
+                    self._t(
+                        f"<b>Rentabilidade do Accionista (FCFE @ Ke={float(ke_val):.2f}%):</b> VPL do Accionista de <b>{self._safe_money(float(vpl_eq_val))}</b> (valor terminal líquido de dívida remanescente).",
+                        f"<b>Shareholder Valuation (FCFE @ Ke={float(ke_val):.2f}%):</b> Equity NPV of <b>{self._safe_money(float(vpl_eq_val))}</b> (terminal value net of remaining debt).",
+                    )
+                )
+            if monthly_y1:
+                trough_m = s_ind.get("year1_trough_month") or "M1"
+                trough_v = float(s_ind.get("year1_cash_trough") or 0.0)
+                m12_cash = float(monthly_y1[-1].get("closing_cash") or 0.0)
+                parts_p0.append(
+                    self._t(
+                        f"<b>Tesouraria Mensal Ano 1 (M1–M12):</b> Vale mínimo de caixa em <b>{trough_m}</b> ({self._safe_money(trough_v)}), fechando M12 com <b>{self._safe_money(m12_cash)}</b>.",
+                        f"<b>Year-1 Monthly Treasury (M1–M12):</b> Minimum cash trough at <b>{trough_m}</b> ({self._safe_money(trough_v)}), closing M12 at <b>{self._safe_money(m12_cash)}</b>.",
+                    )
+                )
+            self.elements.append(
+                self._insight_callout(
+                    self._t("6.3. Valoração ao Accionista (Ke) & Tesouraria Mensal Ano 1", "6.3. Equity Valuation (Ke) & Year-1 Monthly Treasury"),
+                    " ".join(parts_p0),
+                )
+            )
         self.elements.append(CondPageBreak(11.5 * cm))
         self.elements.append(Spacer(1, 0.35 * cm))
 

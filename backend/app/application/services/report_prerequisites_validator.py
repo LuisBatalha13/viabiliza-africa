@@ -100,6 +100,8 @@ class ReportPrerequisitesValidator:
                 pending.append("Definir horizonte do projecto (mín. 1 ano)")
             if not items:
                 pending.append("Adicionar dados de investimento / itens de custo")
+            if not analyses:
+                pending.append("Calcular indicadores financeiros (tab Análise)")
 
         elif report_type == ReportType.FADA:
             if currency != "AOA" and project.currency.value != "AOA":
@@ -108,5 +110,9 @@ class ReportPrerequisitesValidator:
                 pending.append("Definir montante de investimento no projecto")
             if not project.company_name:
                 pending.append("Preencher nome da entidade promotora / empresa")
+            if not items:
+                pending.append("Adicionar dados de investimento / itens de custo")
+            if not analyses:
+                pending.append("Calcular indicadores financeiros (tab Análise)")
 
         return pending

@@ -68,20 +68,26 @@ class CreateProjectUseCase:
         is_angola = input_data.country.upper() == "AO"
         if is_angola:
             try:
-                normalized_bi = validate_bi_format(input_data.rep_id_number or "")
-                normalized_rep_phone = validate_local_phone(
-                    input_data.rep_phone or "", field_label="Contacto do representante"
+                normalized_bi = (
+                    validate_bi_format(input_data.rep_id_number)
+                    if input_data.rep_id_number and input_data.rep_id_number.strip()
+                    else None
                 )
-                normalized_company_phone = None
-                if input_data.company_phone and input_data.company_phone.strip():
-                    normalized_company_phone = validate_local_phone(
-                        input_data.company_phone, field_label="Telefone da empresa"
-                    )
+                normalized_rep_phone = (
+                    validate_local_phone(input_data.rep_phone, field_label="Contacto do representante")
+                    if input_data.rep_phone and input_data.rep_phone.strip()
+                    else None
+                )
+                normalized_company_phone = (
+                    validate_local_phone(input_data.company_phone, field_label="Telefone da empresa")
+                    if input_data.company_phone and input_data.company_phone.strip()
+                    else None
+                )
             except ValueError as exc:
                 raise ValidationError(str(exc)) from exc
         else:
-            normalized_bi = (input_data.rep_id_number or "").strip()
-            normalized_rep_phone = (input_data.rep_phone or "").strip()
+            normalized_bi = (input_data.rep_id_number or "").strip() or None
+            normalized_rep_phone = (input_data.rep_phone or "").strip() or None
             normalized_company_phone = (
                 input_data.company_phone.strip()
                 if input_data.company_phone and input_data.company_phone.strip()
@@ -114,11 +120,23 @@ class CreateProjectUseCase:
             explicit_commodities=input_data.commodity_tags,
         )
 
+        effective_company_name = (input_data.company_name or input_data.name).strip()
+        effective_rep_name = (
+            input_data.rep_full_name.strip()
+            if input_data.rep_full_name and input_data.rep_full_name.strip()
+            else (getattr(actor, "full_name", None) or None)
+        )
+        effective_rep_email = (
+            input_data.rep_email.strip()
+            if input_data.rep_email and input_data.rep_email.strip()
+            else (getattr(actor, "email", None) or None)
+        )
+
         project = self._projects.create(
             owner_id=actor.id,
             name=input_data.name.strip(),
             description=input_data.description.strip() if input_data.description else None,
-            company_name=input_data.company_name.strip(),
+            company_name=effective_company_name,
             company_tax_id=input_data.company_tax_id.strip() if input_data.company_tax_id else None,
             sector=ProjectSector(input_data.sector),
             country=Country(input_data.country.upper()),
@@ -129,8 +147,8 @@ class CreateProjectUseCase:
             bank_code=input_data.bank_code,
             bank_rate_label=input_data.bank_rate_label,
             bank_rate_source_url=input_data.bank_rate_source_url,
-            rep_full_name=input_data.rep_full_name.strip() if input_data.rep_full_name else None,
-            rep_email=input_data.rep_email.strip() if input_data.rep_email else None,
+            rep_full_name=effective_rep_name,
+            rep_email=effective_rep_email,
             rep_id_number=normalized_bi,
             rep_phone=normalized_rep_phone,
             rep_role=input_data.rep_role.strip() if input_data.rep_role else None,
@@ -189,7 +207,7 @@ class CreateProjectUseCase:
     def _validate(self, input_data: CreateProjectInput) -> None:
         if not input_data.name.strip():
             raise ValidationError("Nome do projeto é obrigatório")
-        if not input_data.company_name.strip():
+        if not input_data.quick_mode and (not input_data.company_name or not input_data.company_name.strip()):
             raise ValidationError("Nome da empresa é obrigatório")
         if not ProjectSector.is_valid(input_data.sector):
             raise ValidationError(f"Setor inválido. Valores: {', '.join(ProjectSector.values())}")
@@ -210,25 +228,28 @@ class CreateProjectUseCase:
             raise ValidationError(
                 f"Banco inválido. Valores: {', '.join(FinancingBank.values())}"
             )
-        if not input_data.rep_full_name or not input_data.rep_full_name.strip():
-            raise ValidationError("Nome do representante é obrigatório")
-        if not input_data.rep_email or not input_data.rep_email.strip():
-            raise ValidationError("Email do representante é obrigatório")
-        if not input_data.rep_id_number or not input_data.rep_id_number.strip():
-            raise ValidationError("Documento de identificação do representante é obrigatório")
-        if not input_data.rep_phone or not input_data.rep_phone.strip():
-            raise ValidationError("Contacto do representante é obrigatório")
+        if not input_data.quick_mode:
+            if not input_data.rep_full_name or not input_data.rep_full_name.strip():
+                raise ValidationError("Nome do representante é obrigatório")
+            if not input_data.rep_email or not input_data.rep_email.strip():
+                raise ValidationError("Email do representante é obrigatório")
+            if not input_data.rep_id_number or not input_data.rep_id_number.strip():
+                raise ValidationError("Documento de identificação do representante é obrigatório")
+            if not input_data.rep_phone or not input_data.rep_phone.strip():
+                raise ValidationError("Contacto do representante é obrigatório")
 
         is_angola = input_data.country.upper() == "AO"
         if is_angola:
             try:
-                bi_result = self._angola.validate_bi(input_data.rep_id_number)
-                if not bi_result.valid:
-                    raise ValidationError(bi_result.message)
+                if input_data.rep_id_number and input_data.rep_id_number.strip():
+                    bi_result = self._angola.validate_bi(input_data.rep_id_number)
+                    if not bi_result.valid:
+                        raise ValidationError(bi_result.message)
 
-                phone_result = self._angola.validate_phone(input_data.rep_phone)
-                if not phone_result.valid:
-                    raise ValidationError(phone_result.message)
+                if input_data.rep_phone and input_data.rep_phone.strip():
+                    phone_result = self._angola.validate_phone(input_data.rep_phone)
+                    if not phone_result.valid:
+                        raise ValidationError(phone_result.message)
 
                 if input_data.company_phone and input_data.company_phone.strip():
                     company_phone_result = self._angola.validate_phone(
@@ -239,19 +260,28 @@ class CreateProjectUseCase:
             except ValueError as exc:
                 raise ValidationError(str(exc)) from exc
 
-            if not input_data.company_province or not is_valid_province(input_data.company_province):
+            if input_data.company_province:
+                if not is_valid_province(input_data.company_province):
+                    raise ValidationError("Província da empresa é obrigatória e deve ser válida")
+                if input_data.company_municipality and not is_valid_municipality(
+                    input_data.company_province, input_data.company_municipality
+                ):
+                    raise ValidationError("Município da empresa é obrigatório e deve ser válido")
+            elif not input_data.quick_mode:
                 raise ValidationError("Província da empresa é obrigatória e deve ser válida")
-            if not input_data.company_municipality or not is_valid_municipality(
-                input_data.company_province, input_data.company_municipality
+            if not input_data.quick_mode and (
+                not input_data.company_municipality
+                or not is_valid_municipality(input_data.company_province or "", input_data.company_municipality)
             ):
                 raise ValidationError("Município da empresa é obrigatório e deve ser válido")
         else:
-            if len(input_data.rep_id_number.strip()) < 4:
+            if input_data.rep_id_number and len(input_data.rep_id_number.strip()) < 4:
                 raise ValidationError("Documento de identificação inválido (mínimo 4 caracteres)")
-            if not input_data.company_province or not input_data.company_province.strip():
-                raise ValidationError("Província / Estado da entidade é obrigatório")
-            if not input_data.company_municipality or not input_data.company_municipality.strip():
-                raise ValidationError("Cidade / Município da entidade é obrigatório")
+            if not input_data.quick_mode:
+                if not input_data.company_province or not input_data.company_province.strip():
+                    raise ValidationError("Província / Estado da entidade é obrigatório")
+                if not input_data.company_municipality or not input_data.company_municipality.strip():
+                    raise ValidationError("Cidade / Município da entidade é obrigatório")
         if input_data.financing_type and not FinancingType.is_valid(input_data.financing_type):
             raise ValidationError(
                 f"Tipo de financiamento inválido. Valores: {', '.join(FinancingType.values())}"

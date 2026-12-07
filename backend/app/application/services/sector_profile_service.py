@@ -30,7 +30,7 @@ class SectorProfileService:
         lang = "en" if language == "en" else "pt"
         primary, esg, related = SectorModuleRegistry.resolve(sector)
 
-        catalog_items = self._catalog.to_preview(sector)
+        catalog_items = self._catalog.to_preview(sector, country=country)
         benchmarks = self._benchmarks.find_by_sector(sector)
         bench_out = [
             {

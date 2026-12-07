@@ -215,6 +215,12 @@ export function SectorDriversPanel({
   const [useLegalDepreciationTable, setUseLegalDepreciationTable] = useState<boolean>(() =>
     Boolean(initialAssumptions?.use_legal_depreciation_table ?? false),
   );
+  const [taxCarryforwardYears, setTaxCarryforwardYears] = useState(() =>
+    String(initialAssumptions?.tax_loss_carryforward_years ?? 5),
+  );
+  const [year1RampMonths, setYear1RampMonths] = useState(() =>
+    String(initialAssumptions?.year1_ramp_months ?? 0),
+  );
   const [sectorKpis, setSectorKpis] = useState<SectorKpiItem[]>([]);
 
   useEffect(() => {
@@ -243,6 +249,8 @@ export function SectorDriversPanel({
     setAvailabilityPayAnnual(String(initialAssumptions?.availability_payment_annual ?? 0));
     setEconomicMult(String(initialAssumptions?.economic_benefit_multiplier ?? 1.35));
     setUseLegalDepreciationTable(Boolean(initialAssumptions?.use_legal_depreciation_table ?? false));
+    setTaxCarryforwardYears(String(initialAssumptions?.tax_loss_carryforward_years ?? 5));
+    setYear1RampMonths(String(initialAssumptions?.year1_ramp_months ?? 0));
     setRevenueStreams(
       Array.isArray(initialAssumptions?.revenue_streams)
         ? (initialAssumptions.revenue_streams as RevenueStreamInput[])
@@ -419,6 +427,8 @@ export function SectorDriversPanel({
       availability_payment_annual: Math.max(0, parseNumOr(availabilityPayAnnual, 0)),
       economic_benefit_multiplier: Math.max(1, Math.min(5, parseNumOr(economicMult, 1.35))),
       use_legal_depreciation_table: useLegalDepreciationTable,
+      tax_loss_carryforward_years: Math.max(0, Math.min(20, parseIntOr(taxCarryforwardYears, 5))),
+      year1_ramp_months: Math.max(0, Math.min(12, parseIntOr(year1RampMonths, 0))),
       operational_drivers,
       revenue_streams: revenueStreams,
       operational_notes: parsedNotes,
@@ -585,7 +595,7 @@ export function SectorDriversPanel({
                       key={idx}
                       className="grid gap-1.5 rounded-md border border-zinc-200/80 bg-zinc-50/60 p-2 sm:grid-cols-12 items-center"
                     >
-                      <div className="sm:col-span-4">
+                      <div className="sm:col-span-3">
                         <input
                           type="text"
                           value={st.name}
@@ -598,7 +608,7 @@ export function SectorDriversPanel({
                           className="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-900"
                         />
                       </div>
-                      <div className="sm:col-span-3">
+                      <div className="sm:col-span-2">
                         <input
                           type="text"
                           value={st.billing_model}
@@ -624,6 +634,29 @@ export function SectorDriversPanel({
                               ),
                             )
                           }
+                          className="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-right tabular-nums text-zinc-900 disabled:bg-zinc-100"
+                        />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <input
+                          type="number"
+                          step="0.5"
+                          min={-20}
+                          max={200}
+                          value={st.growth_rate_pct ?? ""}
+                          placeholder={`CAGR (${revenueGrowthRate}%)`}
+                          disabled={st.regulatory_status === "excluded_by_regulation" || !st.enabled}
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            setRevenueStreams((prev) =>
+                              prev.map((row, i) =>
+                                i === idx
+                                  ? { ...row, growth_rate_pct: raw === "" ? undefined : Number(raw) }
+                                  : row,
+                              ),
+                            );
+                          }}
+                          title={isEn ? "Individual stream annual growth %" : "Crescimento anual % desta fonte"}
                           className="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-right tabular-nums text-zinc-900 disabled:bg-zinc-100"
                         />
                       </div>
@@ -775,6 +808,22 @@ export function SectorDriversPanel({
                 step="0.5"
                 value={treasuryMonths}
                 onChange={(e) => setTreasuryMonths(e.target.value)}
+              />
+              <Input
+                label={isEn ? "Yr-1 ramp (mos)" : "Rampa Ano 1 (meses)"}
+                type="number"
+                min={0}
+                max={12}
+                value={year1RampMonths}
+                onChange={(e) => setYear1RampMonths(e.target.value)}
+              />
+              <Input
+                label={isEn ? "NOL carryfwd (yrs)" : "Reporte Prejuízo (anos)"}
+                type="number"
+                min={0}
+                max={20}
+                value={taxCarryforwardYears}
+                onChange={(e) => setTaxCarryforwardYears(e.target.value)}
               />
             </div>
             <label className="mt-2.5 flex items-center gap-2 text-xs font-medium text-teal-900 cursor-pointer">

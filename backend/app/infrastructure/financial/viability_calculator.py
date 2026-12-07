@@ -214,6 +214,230 @@ def _compute_ecba_evaluation(
     return enpv, eirr, bcr, vfm_pct, summary
 
 
+def _project_operational_series(
+    assumptions: FinancialAssumptions,
+    horizon_years: int,
+    constr_yrs: int,
+    base_revenue: float,
+    base_opex: float,
+    rev_g: float,
+    opex_g: float,
+    avail_pay: float,
+) -> tuple[list[float], list[float], list[dict], list[dict]]:
+    """Projeta receitas multi-fonte (com CAGR individual) e OPEX fixo vs variável (Ano 0..N)."""
+    rev_series = [0.0] * (horizon_years + 1)
+    rev_excl_avail = [0.0] * (horizon_years + 1)
+    opex_series = [0.0] * (horizon_years + 1)
+    stream_rows: list[dict] = []
+    opex_rows: list[dict] = []
+
+    raw_streams = getattr(assumptions, "revenue_streams", None) or []
+    active_streams: list[dict] = []
+    for st in raw_streams:
+        if not isinstance(st, dict):
+            continue
+        if st.get("enabled", True) is False:
+            continue
+        if str(st.get("regulatory_status") or "allowed").lower().strip() == "excluded_by_regulation":
+            continue
+        amt = st.get("annual_amount")
+        if amt in (None, ""):
+            try:
+                amt_val = float(st.get("volume") or 0.0) * float(st.get("unit_price") or 0.0)
+            except (TypeError, ValueError):
+                amt_val = 0.0
+        else:
+            try:
+                amt_val = float(amt)
+            except (TypeError, ValueError):
+                amt_val = 0.0
+        if amt_val > 0:
+            try:
+                g_val = float(st["growth_rate_pct"]) / 100.0 if st.get("growth_rate_pct") not in (None, "") else rev_g
+            except (TypeError, ValueError):
+                g_val = rev_g
+            active_streams.append({**st, "_amt": amt_val, "_g": g_val})
+
+    active_sum = sum(st["_amt"] for st in active_streams)
+    if active_streams and active_sum > 0:
+        rev_scale = base_revenue / active_sum
+        for st in active_streams:
+            st_series = [0.0] * (horizon_years + 1)
+            st_base = st["_amt"] * rev_scale
+            g_i = st["_g"]
+            for year in range(1, horizon_years + 1):
+                if year > constr_yrs:
+                    op_yr = year - constr_yrs
+                    val_y = round(st_base * ((1.0 + g_i) ** (op_yr - 1)), 2)
+                    st_series[year] = val_y
+                    rev_excl_avail[year] = round(rev_excl_avail[year] + val_y, 2)
+            stream_rows.append(
+                {
+                    "name": str(st.get("name") or "Receita"),
+                    "category": str(st.get("category") or "Operacional"),
+                    "billing_model": str(st.get("billing_model") or "Recorrente"),
+                    "growth_rate_pct": round(g_i * 100.0, 2),
+                    "y1_amount": round(st_base, 2),
+                    "series": st_series,
+                }
+            )
+        for year in range(1, horizon_years + 1):
+            if year > constr_yrs:
+                rev_series[year] = round(rev_excl_avail[year] + avail_pay, 2)
+    else:
+        for year in range(1, horizon_years + 1):
+            if year > constr_yrs:
+                op_yr = year - constr_yrs
+                core = round(base_revenue * ((1.0 + rev_g) ** (op_yr - 1)), 2)
+                rev_excl_avail[year] = core
+                rev_series[year] = round(core + avail_pay, 2)
+
+    raw_opex_bd = getattr(assumptions, "opex_breakdown", None) or []
+    active_opex: list[dict] = []
+    for ob in raw_opex_bd:
+        if not isinstance(ob, dict):
+            continue
+        try:
+            amt_ob = float(ob.get("annual_amount") or 0.0)
+        except (TypeError, ValueError):
+            amt_ob = 0.0
+        if amt_ob > 0:
+            beh = str(ob.get("cost_behavior") or "fixed").lower().strip()
+            if beh not in ("fixed", "variable"):
+                beh = "fixed"
+            try:
+                g_ob = (
+                    float(ob["growth_rate_pct"]) / 100.0
+                    if ob.get("growth_rate_pct") not in (None, "")
+                    else None
+                )
+            except (TypeError, ValueError):
+                g_ob = None
+            active_opex.append({**ob, "_amt": amt_ob, "_beh": beh, "_g": g_ob})
+
+    opex_sum = sum(ob["_amt"] for ob in active_opex)
+    if active_opex and opex_sum > 0:
+        opex_scale = base_opex / opex_sum
+        grouped: dict[str, dict] = {}
+        for ob in active_opex:
+            grp_code = str(ob.get("group_code") or ob.get("category") or "operational_costs")
+            grp_lbl = str(ob.get("group_label") or ob.get("category") or grp_code)
+            beh = ob["_beh"]
+            ob_base = ob["_amt"] * opex_scale
+            g_custom = ob["_g"]
+            ob_series = [0.0] * (horizon_years + 1)
+            for year in range(1, horizon_years + 1):
+                if year > constr_yrs:
+                    op_yr = year - constr_yrs
+                    if g_custom is not None:
+                        val_y = round(ob_base * ((1.0 + g_custom) ** (op_yr - 1)), 2)
+                    elif beh == "variable" and base_revenue > 0:
+                        rev_idx = rev_excl_avail[year] / base_revenue
+                        val_y = round(ob_base * rev_idx, 2)
+                    else:
+                        val_y = round(ob_base * ((1.0 + opex_g) ** (op_yr - 1)), 2)
+                    ob_series[year] = val_y
+                    opex_series[year] = round(opex_series[year] + val_y, 2)
+            bucket = grouped.setdefault(
+                f"{grp_code}:{beh}",
+                {
+                    "group_code": grp_code,
+                    "label": grp_lbl,
+                    "cost_behavior": beh,
+                    "y1_amount": 0.0,
+                    "series": [0.0] * (horizon_years + 1),
+                },
+            )
+            bucket["y1_amount"] = round(bucket["y1_amount"] + ob_base, 2)
+            for yr in range(1, horizon_years + 1):
+                bucket["series"][yr] = round(bucket["series"][yr] + ob_series[yr], 2)
+        opex_rows = list(grouped.values())
+    else:
+        for year in range(1, horizon_years + 1):
+            if year > constr_yrs:
+                op_yr = year - constr_yrs
+                opex_series[year] = round(base_opex * ((1.0 + opex_g) ** (op_yr - 1)), 2)
+
+    return rev_series, opex_series, stream_rows, opex_rows
+
+
+def _build_year1_monthly_treasury(
+    *,
+    cash_0: float,
+    rev_y1: float,
+    opex_y1: float,
+    tax_y1: float,
+    debt_service_y1: float,
+    rec_days: int,
+    pay_days: int,
+    ramp_months: int,
+    is_construction_y1: bool,
+    opex_by_group: list[dict],
+) -> list[dict]:
+    """Constrói mapa mensal de tesouraria do Ano 1 (M1..M12) com rampa e prazos de recebimento/pagamento."""
+    var_y1 = sum(g["y1_amount"] for g in opex_by_group if g.get("cost_behavior") == "variable")
+    fix_y1 = max(0.0, opex_y1 - var_y1)
+    if is_construction_y1:
+        weights = [0.0] * 12
+    elif ramp_months and ramp_months > 0:
+        ramp = max(1, min(12, int(ramp_months)))
+        raw_w = [min(1.0, (m + 1) / ramp) for m in range(12)]
+        total_w = sum(raw_w) or 12.0
+        weights = [w / total_w for w in raw_w]
+    else:
+        weights = [1.0 / 12.0] * 12
+
+    rec_lag_frac = min(0.75, max(0.0, float(rec_days) / 60.0))
+    pay_lag_frac = min(0.75, max(0.0, float(pay_days) / 60.0))
+
+    monthly_rows: list[dict] = []
+    running_cash = float(cash_0)
+    prev_rec_hold = 0.0
+    prev_pay_hold = 0.0
+    m_fix_opex = round(fix_y1 / 12.0, 2)
+    m_tax = round(tax_y1 / 12.0, 2)
+    m_ds = round(debt_service_y1 / 12.0, 2)
+
+    for m_idx in range(12):
+        w = weights[m_idx]
+        m_rev_accrued = round(rev_y1 * w, 2)
+        m_var_opex = round(var_y1 * w, 2)
+        m_opex_accrued = round(m_fix_opex + m_var_opex, 2)
+        m_ebitda = round(m_rev_accrued - m_opex_accrued, 2)
+
+        # Caixa efectivo ajustado pelo desfasamento clientes/fornecedores nos primeiros meses
+        if m_idx == 11:
+            cash_in = round(m_rev_accrued + prev_rec_hold, 2)
+            cash_out_opex = round(m_opex_accrued + prev_pay_hold, 2)
+            prev_rec_hold = 0.0
+            prev_pay_hold = 0.0
+        else:
+            deferred_in = round(m_rev_accrued * rec_lag_frac, 2)
+            cash_in = round(m_rev_accrued - deferred_in + prev_rec_hold, 2)
+            prev_rec_hold = deferred_in
+
+            deferred_out = round(m_opex_accrued * pay_lag_frac, 2)
+            cash_out_opex = round(m_opex_accrued - deferred_out + prev_pay_hold, 2)
+            prev_pay_hold = deferred_out
+
+        net_cf = round(cash_in - cash_out_opex - m_tax - m_ds, 2)
+        running_cash = round(running_cash + net_cf, 2)
+        monthly_rows.append(
+            {
+                "month": f"M{m_idx + 1}",
+                "month_index": m_idx + 1,
+                "revenue": m_rev_accrued,
+                "opex": m_opex_accrued,
+                "ebitda": m_ebitda,
+                "tax": m_tax,
+                "debt_service": m_ds,
+                "net_cash_flow": net_cf,
+                "closing_cash": running_cash,
+            }
+        )
+    return monthly_rows
+
+
 class ViabilityCalculator(IFinancialCalculator):
     """Motor de cálculo financeiro V2.0 (Single Source of Truth, FCFF/FCFE, Price/SAC, Balanço PGC)."""
 
@@ -345,16 +569,31 @@ class ViabilityCalculator(IFinancialCalculator):
         retained_prior = 0.0
         prev_debt = debt
 
+        rev_series, opex_series, stream_rows, opex_rows = _project_operational_series(
+            assumptions=assumptions,
+            horizon_years=horizon_years,
+            constr_yrs=constr_yrs,
+            base_revenue=base_revenue,
+            base_opex=base_opex,
+            rev_g=rev_g,
+            opex_g=opex_g,
+            avail_pay=avail_pay,
+        )
+        cf.revenue_by_stream = stream_rows
+        cf.opex_by_group = opex_rows
+
+        pre_rows: list[dict] = []
+        ebit_series = [0.0]
+        ebt_series = [0.0]
+
         for year in range(1, horizon_years + 1):
+            revenue = rev_series[year]
+            opex = opex_series[year]
             if year <= constr_yrs:
-                revenue = 0.0
-                opex = 0.0
                 depreciation = 0.0
                 sust_capex_t = 0.0
             else:
                 op_yr = year - constr_yrs
-                revenue = round(base_revenue * ((1 + rev_g) ** (op_yr - 1)) + avail_pay, 2)
-                opex = round(base_opex * ((1 + opex_g) ** (op_yr - 1)), 2)
                 legal_series = getattr(assumptions, "legal_depreciation_series", None)
                 if getattr(assumptions, "use_legal_depreciation_table", False) and isinstance(legal_series, list) and year < len(legal_series):
                     depreciation = round(min(max(0.0, float(legal_series[year])), max(0.0, gross_fixed_t - cum_dep)), 2)
@@ -380,13 +619,7 @@ class ViabilityCalculator(IFinancialCalculator):
                 closing_debt = prev_debt
 
             prev_debt = closing_debt
-
             ebt = round(ebit - interest, 2)
-            tax_amt = round(max(0.0, ebt * tax), 2)
-            net_income = round(ebt - tax_amt, 2)
-
-            # Taxa efectiva unlevered para FCFF
-            unlevered_tax = round(max(0.0, ebit * tax), 2)
 
             inv_t = round(opex * (stock_days / 365.0), 2)
             rec_t = round(revenue * (rec_days / 365.0), 2)
@@ -395,10 +628,72 @@ class ViabilityCalculator(IFinancialCalculator):
             delta_wc = round(net_trade_wc_t - net_trade_wc_prev, 2)
             net_trade_wc_prev = net_trade_wc_t
 
-            # Acumulação contabilística de CAPEX de manutenção, depreciação e valor terminal no Ano N
             gross_fixed_t = round(gross_fixed_t + sust_capex_t, 2)
             cum_dep = round(cum_dep + depreciation, 2)
             non_current_net_t = round(max(0.0, gross_fixed_t - cum_dep), 2)
+
+            ebit_series.append(ebit)
+            ebt_series.append(ebt)
+            pre_rows.append(
+                {
+                    "year": year,
+                    "revenue": revenue,
+                    "opex": opex,
+                    "ebitda": ebitda,
+                    "depreciation": depreciation,
+                    "ebit": ebit,
+                    "interest": interest,
+                    "principal_pay": principal_pay,
+                    "closing_debt": closing_debt,
+                    "ebt": ebt,
+                    "inv_t": inv_t,
+                    "rec_t": rec_t,
+                    "pay_t": pay_t,
+                    "net_trade_wc_t": net_trade_wc_t,
+                    "delta_wc": delta_wc,
+                    "gross_fixed_t": gross_fixed_t,
+                    "cum_dep": cum_dep,
+                    "non_current_net_t": non_current_net_t,
+                    "sust_capex_t": sust_capex_t,
+                }
+            )
+
+        # Reporte FIFO de Prejuízos Fiscais (EBT alavancado e EBIT unlevered)
+        carry_yrs = max(0, int(getattr(assumptions, "tax_loss_carryforward_years", 5) or 5))
+        lev_taxes, _lev_offsets, nol_pools = fm.apply_tax_loss_carryforward(
+            ebt_series, tax, carry_yrs, includes_year_zero=True
+        )
+        unlev_taxes, _unlev_offsets, _unlev_pools = fm.apply_tax_loss_carryforward(
+            ebit_series, tax, carry_yrs, includes_year_zero=True
+        )
+        cf.unlevered_tax = [0.0] + [unlev_taxes[idx] for idx in range(1, horizon_years + 1)]
+        cf.tax_loss_carryforward = [0.0] + [nol_pools[idx] for idx in range(1, horizon_years + 1)]
+
+        for item in pre_rows:
+            year = item["year"]
+            revenue = item["revenue"]
+            opex = item["opex"]
+            ebitda = item["ebitda"]
+            depreciation = item["depreciation"]
+            ebit = item["ebit"]
+            interest = item["interest"]
+            principal_pay = item["principal_pay"]
+            closing_debt = item["closing_debt"]
+            ebt = item["ebt"]
+            inv_t = item["inv_t"]
+            rec_t = item["rec_t"]
+            pay_t = item["pay_t"]
+            net_trade_wc_t = item["net_trade_wc_t"]
+            delta_wc = item["delta_wc"]
+            gross_fixed_t = item["gross_fixed_t"]
+            cum_dep = item["cum_dep"]
+            non_current_net_t = item["non_current_net_t"]
+            sust_capex_t = item["sust_capex_t"]
+
+            tax_amt = lev_taxes[year]
+            unlevered_tax = unlev_taxes[year]
+            net_income = round(ebt - tax_amt, 2)
+
             if year == horizon_years:
                 tv_method = str(getattr(assumptions, "terminal_value_method", "salvage") or "salvage").lower()
                 if tv_method == "gordon_growth":
@@ -413,15 +708,19 @@ class ViabilityCalculator(IFinancialCalculator):
                 else:
                     terminal_salvage = non_current_net_t
                 cf.salvage_terminal = terminal_salvage
+                # Valor Terminal do Accionista deduz dívida remanescente no fecho do horizonte
+                equity_terminal = round(max(0.0, terminal_salvage - closing_debt), 2)
+                cf.salvage_terminal_equity = equity_terminal
             else:
                 terminal_salvage = 0.0
+                equity_terminal = 0.0
 
             # FCFF (Fluxo Livre do Projecto, antes do serviço da dívida)
             fcff_t = round(ebit - unlevered_tax + depreciation - delta_wc - sust_capex_t + terminal_salvage, 2)
 
-            # FCFE operacional (tesouraria) e FCFE de avaliação (inclui residual no Ano N)
+            # FCFE operacional (tesouraria) e FCFE do accionista (com Valor Terminal líquido da dívida remanescente)
             fcfe_op_t = round(net_income + depreciation - delta_wc - sust_capex_t - principal_pay, 2)
-            fcfe_t = round(fcfe_op_t + terminal_salvage, 2)
+            fcfe_t = round(fcfe_op_t + equity_terminal, 2)
 
             # CFADS (Fase 1.3): EBITDA - Imposto_Industrial - ΔNFM - CAPEX manutenção
             cfads_t = round(ebitda - tax_amt - delta_wc - sust_capex_t, 2)
@@ -489,6 +788,19 @@ class ViabilityCalculator(IFinancialCalculator):
             )
             retained_prior = round(retained_prior + net_income, 2)
 
+        cf.monthly_year1 = _build_year1_monthly_treasury(
+            cash_0=cash_0,
+            rev_y1=cf.revenue[1] if len(cf.revenue) > 1 else 0.0,
+            opex_y1=cf.opex[1] if len(cf.opex) > 1 else 0.0,
+            tax_y1=cf.tax[1] if len(cf.tax) > 1 else 0.0,
+            debt_service_y1=cf.debt_service[1] if len(cf.debt_service) > 1 else 0.0,
+            rec_days=rec_days,
+            pay_days=pay_days,
+            ramp_months=int(getattr(assumptions, "year1_ramp_months", 0) or 0),
+            is_construction_y1=(constr_yrs >= 1),
+            opex_by_group=opex_rows,
+        )
+
         disc_dec = float(assumptions.discount_rate) / 100.0
         cf.expansion_summary = _compute_expansion_summary(
             assumptions, cf, horizon_years, tax, disc_dec, equity_capital, debt
@@ -518,7 +830,13 @@ class ViabilityCalculator(IFinancialCalculator):
         total_net_income = sum(cash_flows.net_income[1:])
         total_dep = sum(cash_flows.depreciation[1:])
         total_interest = sum(cash_flows.interest[1:])
-        total_nopat = sum(eb - max(0.0, eb * tax_rate_f) for eb in cash_flows.ebit[1:])
+        unlev_tax_series = getattr(cash_flows, "unlevered_tax", None) or []
+        if len(unlev_tax_series) >= len(cash_flows.ebit):
+            total_nopat = sum(
+                float(eb) - float(ut) for eb, ut in zip(cash_flows.ebit[1:], unlev_tax_series[1:])
+            )
+        else:
+            total_nopat = sum(eb - max(0.0, eb * tax_rate_f) for eb in cash_flows.ebit[1:])
 
         bs0 = cash_flows.balance_sheet[0] if cash_flows.balance_sheet else {}
         if bs0 and ("share_capital" in bs0 or "debt_long_term" in bs0):
@@ -534,6 +852,27 @@ class ViabilityCalculator(IFinancialCalculator):
                 equity = round(i0 - debt, 2)
         eff_debt_ratio = fm.safe_div(debt, i0) * 100.0 if i0 > 0 else float(assumptions.debt_ratio)
 
+        from app.domain.catalog.country_packs import compute_capm_wacc
+
+        capm_audit = compute_capm_wacc(
+            country_code=getattr(assumptions, "country", None) or "AO",
+            currency=ccy,
+            debt_ratio_pct=eff_debt_ratio,
+            interest_rate_pct=float(assumptions.interest_rate or 0.0),
+            tax_rate_pct=float(assumptions.tax_rate or 25.0),
+            applied_wacc_pct=float(assumptions.discount_rate),
+        )
+        # Taxa de desconto própria do accionista (Ke): em projecto alavancado nunca inferior ao Ke CAPM / implícito
+        if debt <= 0.0 or eff_debt_ratio < 1e-6:
+            ke_pct = float(assumptions.discount_rate)
+        else:
+            kd_at_pct = float(assumptions.interest_rate or 0.0) * (1.0 - tax_rate_f)
+            w_d_frac = eff_debt_ratio / 100.0
+            w_e_frac = max(0.01, 1.0 - w_d_frac)
+            implied_ke = (float(assumptions.discount_rate) - w_d_frac * kd_at_pct) / w_e_frac
+            ke_pct = round(max(float(capm_audit["ke_pct"]), implied_ke), 2)
+        ke_rate = ke_pct / 100.0
+
         last_revenue = cash_flows.revenue[-1] if len(cash_flows.revenue) > 1 else 0.0
         last_ebitda = cash_flows.ebitda[-1] if len(cash_flows.ebitda) > 1 else 0.0
 
@@ -544,7 +883,7 @@ class ViabilityCalculator(IFinancialCalculator):
         dpayback = fm.discounted_payback(rate, fcff)
         pi = fm.profitability_index(rate, fcff)
 
-        vpl_equity = fm.npv(rate, fcfe) if fcfe else None
+        vpl_equity = fm.npv(ke_rate, fcfe) if fcfe else None
         tir_equity = fm.irr(fcfe) if fcfe else None
 
         # Coerência matemática absoluta Fase 2.2
@@ -725,7 +1064,7 @@ class ViabilityCalculator(IFinancialCalculator):
         from app.domain.catalog.bankable_manual import DSCR_BANKABLE_TARGET
         from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
         from app.domain.catalog.vuiff_framework import (
-            _vuiff_rating_and_decision,
+            compute_dynamic_vuiff_pillars,
             compute_institutional_banking_and_investment_metrics,
         )
 
@@ -770,57 +1109,7 @@ class ViabilityCalculator(IFinancialCalculator):
         tir_ok = (tir is not None and tir > float(assumptions.discount_rate)) if has_neg_initial else True
         is_viable = bool((vpl > 0 and tir_ok and dscr_ok) or (is_ppp and enpv > 0 and dscr_ok))
 
-        # Índice Universal VUIFF v1.0 resumido (SSoT para UI & API — sem bónus artificial em dívida < 5%)
-        dscr_pts = 5.0 if is_unlevered else (10.0 if (dscr_min is not None and dscr_min >= 1.25) else (5.0 if (dscr_min is not None and dscr_min >= 1.10) else 2.0))
-        llcr_pts = 2.0 if is_unlevered else (6.0 if (llcr_rep is not None and llcr_rep >= 1.25) else 0.0)
-        fin_p = 50.0 + (18.0 if vpl > 0 else 0.0) + (min(16.0, max(4.0, (float(tir) - float(assumptions.discount_rate)) * 0.8)) if tir and float(tir) > float(assumptions.discount_rate) else 0.0) + dscr_pts + llcr_pts
-        eco_p = 68.0 + (14.0 if enpv > 0 else 0.0) + min(12.0, max(0.0, (bcr - 1.0) * 15.0))
-        base_vuiff = round(
-            min(100.0, max(0.0, 0.10 * 78.0 + 0.15 * 79.0 + 0.20 * min(100.0, fin_p) + 0.10 * min(100.0, eco_p) + 0.10 * 78.0 + 0.10 * 76.0 + 0.15 * (82.0 if is_viable else 52.0) + 0.10 * 79.0)),
-            1,
-        )
-        vuiff_rating, vuiff_decision = _vuiff_rating_and_decision(base_vuiff)
-        from app.domain.catalog.vim_methodology import classify_viri_score
-
-        viri_meta = classify_viri_score(
-            base_vuiff,
-            dscr_min=round(dscr_min, 2) if dscr_min is not None else None,
-            vpl=round(vpl, 2),
-        )
-
-        cf_dict = {
-            "revenue": cash_flows.revenue,
-            "opex": cash_flows.opex,
-            "global_investment_i0": cash_flows.global_investment_i0,
-        }
-        sec_kpis = compute_sector_specific_kpis(
-            getattr(assumptions, "sector", None) or "other",
-            getattr(assumptions, "operational_drivers", None),
-            cash_flows=cf_dict,
-            indicators_summary={"vpl": round(vpl, 2), "ebitda_margin": round(ebitda_margin, 4), "dscr_min": round(dscr_min, 2) if dscr_min is not None else None, "initial_investment": i0},
-        )
-
-        vgf_amt = float(getattr(cash_flows, "vgf_grant_amount", 0.0) or 0.0)
-        constr_yrs = int(getattr(cash_flows, "construction_years", 0) or 0)
-        tv_method = str(getattr(assumptions, "terminal_value_method", "salvage") or "salvage").lower()
-        tv_amt = round(float(getattr(cash_flows, "salvage_terminal", 0.0) or 0.0), 2)
-        dcf_ev = round(max(0.0, vpl + i0), 2)
-        dcf_eq = round(max(0.0, dcf_ev - debt), 2)
-        ro_sigma = 0.22
-        ro_r = max(0.01, float(assumptions.discount_rate) / 100.0)
-        ro_expand = fm.black_scholes_real_option(dcf_ev * 0.30, cash_flows.capex_initial * 0.30, 2.0, ro_r, ro_sigma, "call")
-        ro_defer = round(max(0.0, fm.black_scholes_real_option(dcf_ev, i0, 1.0, ro_r, ro_sigma, "call") - max(0.0, dcf_ev - i0)), 2)
-        ro_abandon = fm.black_scholes_real_option(dcf_ev * 0.55, cash_flows.capex_initial * 0.55, 2.0, ro_r, ro_sigma, "put")
-        from app.domain.catalog.country_packs import compute_capm_wacc
-
-        capm_audit = compute_capm_wacc(
-            country_code=getattr(assumptions, "country", None) or "AO",
-            currency=ccy,
-            debt_ratio_pct=eff_debt_ratio,
-            interest_rate_pct=float(assumptions.interest_rate or 0.0),
-            tax_rate_pct=float(assumptions.tax_rate or 25.0),
-            applied_wacc_pct=float(assumptions.discount_rate),
-        )
+        # Check de capacidade instalada ANTES do cálculo dinâmico do índice VUIFF (SSoT)
         cap_exceeded = False
         cap_exceeded_year = None
         cap_max_util_pct = None
@@ -849,16 +1138,104 @@ class ViabilityCalculator(IFinancialCalculator):
             except (TypeError, ValueError):
                 pass
 
+        # Índice Universal VUIFF v1.0 dinâmico (mesma SSoT de compute_vuiff_assessment nos relatórios)
+        active_rev_streams = [
+            st for st in (getattr(assumptions, "revenue_streams", None) or [])
+            if isinstance(st, dict)
+            and st.get("enabled", True) is not False
+            and str(st.get("regulatory_status") or "allowed").lower() != "excluded_by_regulation"
+        ]
+        opex_bd_groups = getattr(assumptions, "opex_breakdown", None) or []
+        constr_yrs = int(getattr(cash_flows, "construction_years", 0) or 0)
+        mos_pct = fm.safe_div(last_revenue - break_even_rev, last_revenue) * 100 if last_revenue else 0.0
+        sens_rel = (sens_rev_minus_10 / abs(vpl)) if abs(vpl) > 1.0 else None
+
+        dyn_vuiff = compute_dynamic_vuiff_pillars(
+            vpl=vpl,
+            tir=tir,
+            discount_rate_pct=float(assumptions.discount_rate),
+            pi=pi,
+            ebitda_margin_pct=ebitda_margin,
+            dscr_min=dscr_min,
+            llcr=llcr_rep,
+            is_unlevered=is_unlevered,
+            enpv=enpv,
+            bcr=bcr,
+            vab_avg=ecba_sum["value_added_annual_avg"],
+            initial_investment=i0,
+            revenue_growth_pct=float(assumptions.revenue_growth_rate),
+            inflation_pct=float(assumptions.inflation_rate),
+            revenue_streams_count=len(active_rev_streams),
+            opex_groups_count=len(opex_bd_groups),
+            cost_items_count=len(cash_flows.revenue_by_stream) + len(cash_flows.opex_by_group),
+            has_operational_drivers=bool(op_drv),
+            uses_legal_depreciation=bool(getattr(assumptions, "use_legal_depreciation_table", False)),
+            capacity_exceeded=cap_exceeded,
+            capacity_max_util_pct=cap_max_util_pct,
+            margin_of_safety_pct=mos_pct,
+            fx_coverage_ratio=fx_sum.get("fx_coverage_ratio"),
+            sens_rev_minus_10_pct_of_vpl=sens_rel,
+            construction_years=constr_yrs,
+        )
+        base_vuiff = dyn_vuiff["overall_score"]
+        vuiff_rating = dyn_vuiff["rating"]
+        vuiff_decision = dyn_vuiff["decision"]
+        from app.domain.catalog.vim_methodology import classify_viri_score
+
+        viri_meta = classify_viri_score(
+            base_vuiff,
+            dscr_min=round(dscr_min, 2) if dscr_min is not None else None,
+            vpl=round(vpl, 2),
+        )
+
+        cf_dict = {
+            "revenue": cash_flows.revenue,
+            "opex": cash_flows.opex,
+            "global_investment_i0": cash_flows.global_investment_i0,
+        }
+        sec_kpis = compute_sector_specific_kpis(
+            getattr(assumptions, "sector", None) or "other",
+            getattr(assumptions, "operational_drivers", None),
+            cash_flows=cf_dict,
+            indicators_summary={"vpl": round(vpl, 2), "ebitda_margin": round(ebitda_margin, 4), "dscr_min": round(dscr_min, 2) if dscr_min is not None else None, "initial_investment": i0},
+        )
+
+        vgf_amt = float(getattr(cash_flows, "vgf_grant_amount", 0.0) or 0.0)
+        tv_method = str(getattr(assumptions, "terminal_value_method", "salvage") or "salvage").lower()
+        tv_amt = round(float(getattr(cash_flows, "salvage_terminal", 0.0) or 0.0), 2)
+        tv_eq_amt = round(float(getattr(cash_flows, "salvage_terminal_equity", tv_amt) or 0.0), 2)
+        dcf_ev = round(max(0.0, vpl + i0), 2)
+        dcf_eq = round(max(0.0, dcf_ev - debt), 2)
+        ro_sigma = 0.22
+        ro_r = max(0.01, float(assumptions.discount_rate) / 100.0)
+        ro_expand = fm.black_scholes_real_option(dcf_ev * 0.30, cash_flows.capex_initial * 0.30, 2.0, ro_r, ro_sigma, "call")
+        ro_defer = round(max(0.0, fm.black_scholes_real_option(dcf_ev, i0, 1.0, ro_r, ro_sigma, "call") - max(0.0, dcf_ev - i0)), 2)
+        ro_abandon = fm.black_scholes_real_option(dcf_ev * 0.55, cash_flows.capex_initial * 0.55, 2.0, ro_r, ro_sigma, "put")
+
+        monthly_y1 = getattr(cash_flows, "monthly_year1", None) or []
+        y1_trough = None
+        y1_trough_month = None
+        if monthly_y1:
+            min_m = min(monthly_y1, key=lambda r: float(r.get("closing_cash", 0.0)))
+            y1_trough = round(float(min_m.get("closing_cash", 0.0)), 2)
+            y1_trough_month = min_m.get("month")
+            add("year1_cash_trough", "Caixa Mínimo Mensal (Ano 1)", y1_trough, ccy, "fluxo_caixa")
+        add("cost_of_equity_ke", "Custo do Capital Próprio (Ke)", ke_pct, "%", "valor")
+
         summary = {
             "vpl": round(vpl, 2),
             "tir": round(tir, 4) if tir is not None else None,
             "mirr": adv_vuiff["mirr"],
             "vpl_equity": round(vpl_equity, 2) if vpl_equity is not None else None,
             "tir_equity": round(tir_equity, 4) if tir_equity is not None else None,
+            "cost_of_equity_ke_pct": ke_pct,
             "dcf_enterprise_value": dcf_ev,
             "equity_value_dcf": dcf_eq,
             "terminal_value": tv_amt,
+            "terminal_value_equity": tv_eq_amt,
             "terminal_value_method": tv_method,
+            "year1_cash_trough": y1_trough,
+            "year1_trough_month": y1_trough_month,
             "real_options_expand": ro_expand,
             "real_options_defer": ro_defer,
             "real_options_abandon": ro_abandon,
@@ -890,6 +1267,7 @@ class ViabilityCalculator(IFinancialCalculator):
             "vuiff_score": base_vuiff,
             "vuiff_rating": vuiff_rating,
             "vuiff_recommendation": vuiff_decision,
+            "vuiff_pillars": dyn_vuiff["pillars"],
             "viri_score": viri_meta["viri_score"],
             "viri_class": viri_meta["viri_class"],
             "viri_gate": viri_meta["viri_gate"],

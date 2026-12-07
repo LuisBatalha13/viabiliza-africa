@@ -90,6 +90,7 @@ export interface RevenueStreamInput {
   category: string;
   billing_model: string;
   annual_amount: number;
+  growth_rate_pct?: number;
   enabled: boolean;
   regulatory_status: "allowed" | "excluded_by_regulation";
   regulatory_note?: string;

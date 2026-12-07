@@ -424,7 +424,18 @@ def compute_equity_valuation_metrics(
 
     fcff_arr = cf.get("free_cash_flow") or cf.get("fcff") or cf.get("fcf") or []
     fcfe_arr = cf.get("fcfe") or []
+    salvage_eq_in_cf = _f(
+        s.get("terminal_value_equity")
+        if s.get("terminal_value_equity") is not None
+        else cf.get("salvage_terminal_equity")
+        if cf.get("salvage_terminal_equity") is not None
+        else cf.get("salvage_terminal"),
+        0.0,
+    )
     fcfe_op = [_f(fcfe_arr[i]) for i in op_idx] if len(fcfe_arr) > max(op_idx or [0]) else []
+    if fcfe_op and salvage_eq_in_cf > 0:
+        # Remove o residual/terminal embutido no último ano para obter FCFE estritamente operacional (sem dupla contagem na saída)
+        fcfe_op[-1] = round(fcfe_op[-1] - salvage_eq_in_cf, 2)
     fcfe_total_op = sum(fcfe_op)
 
     i0 = _f(cf.get("global_investment_i0") or s.get("initial_investment"), 0.0)
@@ -447,19 +458,20 @@ def compute_equity_valuation_metrics(
     cash_end = _f(last_bs.get("cash"), 0.0)
     net_debt_end = debt_end - cash_end
 
-    # Tabela de múltiplos EV/EBITDA estabilizados na saída (Ano N)
+    # Tabela de múltiplos EV/EBITDA estabilizados na saída (Ano N) — sem dupla contagem de caixa distribuído em FCFE operacional
     multiples = []
     for mult in (4.0, 5.0, 6.0, 7.0):
         ev_mult = round(ebitda_final * mult, 2)
-        eq_exit = round(max(0.0, ev_mult - debt_end + cash_end), 2)
-        total_cash_return = fcfe_total_op + eq_exit
+        eq_exit_net = round(max(0.0, ev_mult - debt_end), 2)
+        total_cash_return = fcfe_total_op + eq_exit_net
         moic = round(total_cash_return / equity_invested, 2) if equity_invested > 0 else 0.0
         cash_on_cash_pct = round(((moic - 1.0) / max(1, horizon)) * 100.0, 1) if moic > 0 else 0.0
         multiples.append(
             {
                 "multiple": mult,
                 "enterprise_value": ev_mult,
-                "equity_value_exit": eq_exit,
+                "equity_value_exit": eq_exit_net,
+                "equity_value_with_cash": round(max(0.0, ev_mult - debt_end + cash_end), 2),
                 "total_cash_to_equity": round(total_cash_return, 2),
                 "moic": moic,
                 "avg_annual_return_pct": cash_on_cash_pct,
@@ -467,34 +479,52 @@ def compute_equity_valuation_metrics(
         )
 
     base_case = multiples[1]  # 5.0x EV/EBITDA padrão mercados emergentes / SADC
-    # IRR do accionista considerando venda no horizonte a 5.0x EV/EBITDA
-    fcfe_exit_stream = [_f(v) for v in fcfe_arr[: (horizon + 1)]] if fcfe_arr else []
+    # IRR do accionista considerando fluxos operacionais distribuídos + venda líquida no horizonte a 5.0x EV/EBITDA
+    eq0_flow = _f(fcfe_arr[0], -equity_invested) if fcfe_arr else -equity_invested
+    fcfe_exit_stream = [eq0_flow] + list(fcfe_op)
     if len(fcfe_exit_stream) >= 2:
-        fcfe_exit_stream[-1] += base_case["equity_value_exit"]
+        fcfe_exit_stream[-1] = round(fcfe_exit_stream[-1] + base_case["equity_value_exit"], 2)
     irr_equity_with_exit = _compute_irr_bisection(fcfe_exit_stream)
     irr_equity_pure = _compute_irr_bisection([_f(v) for v in fcfe_arr[: (horizon + 1)]]) if fcfe_arr else None
 
-    # Cap Table Pro-Forma (Referência para entrada de Fundo / Parceiro Estratégico em 30% do Equity)
-    promoter_eq_pct = 70.0
-    fund_eq_pct = 30.0
+    # Cap Table configurável (ou Pro-Forma 70%/30% quando não fornecida)
     is_en = (language or "pt").strip().lower() == "en"
     yr_lbl = "Year" if is_en else "Ano"
-    cap_table = [
-        {
-            "stakeholder": "Lead Sponsor / Founding Shareholders" if is_en else "Promotor Principal / Sócios Fundadores",
-            "instrument": "Common Shares (Class A)" if is_en else "Acções Ordinárias (Classe A)",
-            "share_pct": promoter_eq_pct,
-            "capital_amount": round(equity_invested * (promoter_eq_pct / 100.0), 2),
-            "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (promoter_eq_pct / 100.0), 2),
-        },
-        {
-            "stakeholder": "Private Equity Fund / Strategic Co-Investor (Pro-Forma)" if is_en else "Fundo de Investimento / Parceiro Estratégico (Pro-Forma)",
-            "instrument": "Preferred Equity / Minority Stake" if is_en else "Capital Preferencial / Participação Minoritária",
-            "share_pct": fund_eq_pct,
-            "capital_amount": round(equity_invested * (fund_eq_pct / 100.0), 2),
-            "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (fund_eq_pct / 100.0), 2),
-        },
-    ]
+    raw_cap_table = assump.get("cap_table") if isinstance(assump.get("cap_table"), list) else []
+    if raw_cap_table:
+        cap_table = []
+        for row in raw_cap_table:
+            if not isinstance(row, dict):
+                continue
+            spct = _f(row.get("share_pct"), 0.0)
+            cap_table.append(
+                {
+                    "stakeholder": str(row.get("stakeholder") or "Accionista"),
+                    "instrument": str(row.get("instrument") or ("Common Shares" if is_en else "Acções Ordinárias")),
+                    "share_pct": round(spct, 2),
+                    "capital_amount": round(_f(row.get("capital_amount"), equity_invested * (spct / 100.0)), 2),
+                    "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (spct / 100.0), 2),
+                }
+            )
+    else:
+        promoter_eq_pct = 70.0
+        fund_eq_pct = 30.0
+        cap_table = [
+            {
+                "stakeholder": "Lead Sponsor / Founding Shareholders" if is_en else "Promotor Principal / Sócios Fundadores",
+                "instrument": "Common Shares (Class A)" if is_en else "Acções Ordinárias (Classe A)",
+                "share_pct": promoter_eq_pct,
+                "capital_amount": round(equity_invested * (promoter_eq_pct / 100.0), 2),
+                "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (promoter_eq_pct / 100.0), 2),
+            },
+            {
+                "stakeholder": "Private Equity Fund / Strategic Co-Investor (Pro-Forma)" if is_en else "Fundo de Investimento / Parceiro Estratégico (Pro-Forma)",
+                "instrument": "Preferred Equity / Minority Stake" if is_en else "Capital Preferencial / Participação Minoritária",
+                "share_pct": fund_eq_pct,
+                "capital_amount": round(equity_invested * (fund_eq_pct / 100.0), 2),
+                "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (fund_eq_pct / 100.0), 2),
+            },
+        ]
 
     exit_options = [
         {

@@ -379,7 +379,9 @@ export interface CreateProjectPayload {
 
   description?: string;
 
-  company_name: string;
+  quick_mode?: boolean;
+
+  company_name?: string;
 
   company_tax_id?: string;
 
@@ -411,19 +413,19 @@ export interface CreateProjectPayload {
 
   bank_rate_source_url?: string;
 
-  rep_full_name: string;
+  rep_full_name?: string;
 
-  rep_email: string;
+  rep_email?: string;
 
-  rep_id_number: string;
+  rep_id_number?: string;
 
-  rep_phone: string;
+  rep_phone?: string;
 
   rep_role?: string;
 
-  company_province: string;
+  company_province?: string;
 
-  company_municipality: string;
+  company_municipality?: string;
 
   company_address?: string;
 
