@@ -19,18 +19,20 @@ interface AppHeaderActionsProps {
 export function AppHeaderActions({ user, onLogout }: AppHeaderActionsProps) {
   const { locale } = useI18n();
   return (
-    <div className="flex items-center gap-1.5 sm:gap-2.5">
+    <div className="flex items-center gap-1.5 sm:gap-2">
       <Link
         href="/academia"
         title={locale === "en" ? "ViabilizA+ Academia Reference Manual (MIT / SADC)" : "Manual Didático ViabilizA+ Academia (MIT / SADC)"}
-        className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-[#0B2265] transition hover:bg-amber-100"
+        className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold text-[#0B2265] transition hover:bg-amber-100"
       >
         <GraduationCap className="h-3.5 w-3.5 text-amber-600" />
-        <span className="hidden sm:inline">Manual Academia</span>
+        <span className="hidden md:inline">{locale === "en" ? "Guide" : "Manual"}</span>
       </Link>
       <NotificationCenter />
-      <ThemeSelector />
-      <div className="hidden md:flex items-center gap-2">
+      <div className="hidden sm:block">
+        <ThemeSelector />
+      </div>
+      <div className="hidden md:flex items-center gap-1.5">
         <CurrencySelector />
         <LocaleSelector />
       </div>

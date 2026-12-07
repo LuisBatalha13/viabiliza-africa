@@ -6,8 +6,10 @@ import {
   FolderKanban,
   LayoutDashboard,
   Menu,
+  Plus,
   Shield,
   Briefcase,
+  CreditCard,
   Landmark,
 } from "lucide-react";
 
@@ -22,50 +24,64 @@ interface MobileBottomNavProps {
 
 export function MobileBottomNav({ user, onOpenMenu }: MobileBottomNavProps) {
   const pathname = usePathname();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const isEn = locale === "en";
 
   const isBank = user.role === "bank";
   const isAdmin = user.role === "admin";
   const isFinancial = user.role === "financial";
 
-  // Terceiro item contextual: Financiador, Escritório ou Admin
   const contextualItem = isBank
     ? { href: "/financiador", label: t("nav.financier"), icon: Landmark }
     : isAdmin
-    ? { href: "/admin", label: "Admin", icon: Shield }
-    : isFinancial
-    ? { href: "/escritorio", label: t("nav.myOffice"), icon: Briefcase }
-    : { href: "/conta/assinatura", label: t("nav.subscription"), icon: Landmark };
+      ? { href: "/admin", label: "Admin", icon: Shield }
+      : isFinancial
+        ? { href: "/escritorio", label: t("nav.myOffice"), icon: Briefcase }
+        : { href: "/conta/assinatura", label: isEn ? "Plan" : "Conta", icon: CreditCard };
 
-  const items = [
-    { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
-    { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
-    contextualItem,
-  ];
+  const items = isBank
+    ? [contextualItem]
+    : [
+        { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
+        { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
+        { href: "/projects/new", label: isEn ? "New" : "Novo", icon: Plus, isCta: true },
+        contextualItem,
+      ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-zinc-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur-md shadow-lg lg:hidden">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-zinc-200 bg-white/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md shadow-lg lg:hidden">
       {items.map((item) => {
         const Icon = item.icon;
-        const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(`${item.href}/`));
+        const active =
+          item.href === "/projects/new"
+            ? pathname === "/projects/new"
+            : item.href === "/dashboard"
+              ? pathname === "/dashboard"
+              : item.href === "/projects"
+                ? pathname === "/projects" || (pathname.startsWith("/projects/") && pathname !== "/projects/new")
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
         return (
           <Link
             key={item.href}
             href={item.href}
             className={cn(
-              "flex flex-1 flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-medium transition",
+              "flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium transition",
               active ? "text-teal-800 font-bold" : "text-zinc-500 hover:text-zinc-900",
             )}
           >
             <div
               className={cn(
                 "flex h-7 w-7 items-center justify-center rounded-lg transition",
-                active ? "bg-teal-100/70 text-teal-800" : "text-zinc-500",
+                "isCta" in item && item.isCta
+                  ? "bg-teal-700 text-white shadow-sm"
+                  : active
+                    ? "bg-teal-100/70 text-teal-800"
+                    : "text-zinc-500",
               )}
             >
               <Icon className="h-4 w-4" />
             </div>
-            <span className="truncate max-w-[70px]">{item.label}</span>
+            <span className="truncate max-w-[66px]">{item.label}</span>
           </Link>
         );
       })}

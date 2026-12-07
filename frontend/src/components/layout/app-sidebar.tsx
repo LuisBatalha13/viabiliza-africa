@@ -107,13 +107,13 @@ export function AppSidebar({
         />
       </div>
 
-      {user.role !== "bank" && user.role !== "admin" && user.role !== "financial" ? (
+      {user.role !== "bank" ? (
         <div className="p-2 border-b border-slate-100">
           <Tooltip label={collapsed ? t("projects.newProject") : ""}>
             <Link
               href="/projects/new"
               className={cn(
-                "flex items-center justify-center gap-2 rounded-lg bg-teal-700 text-white font-medium text-xs py-2 px-3 hover:bg-teal-800 transition shadow-sm",
+                "flex items-center justify-center gap-2 rounded-lg bg-teal-700 text-white font-semibold text-xs py-2.5 px-3 hover:bg-teal-800 transition shadow-sm",
                 collapsed && "px-0"
               )}
             >

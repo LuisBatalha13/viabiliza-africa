@@ -37,6 +37,17 @@ function NewProjectContent() {
         </div>
       </div>
 
+      {clientId ? (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-[#0B1F3A]">
+          <span>
+            Estudo associado a uma <strong>Empresa Cliente do Escritório</strong>.
+          </span>
+          <Link href="/escritorio?tab=clients" className="font-semibold text-teal-800 hover:underline">
+            Voltar ao Escritório
+          </Link>
+        </div>
+      ) : null}
+
       {(sector || province || commodity || importCategory) ? (
         <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 px-4 py-2.5 text-xs text-teal-900">
           <Globe2 className="h-4 w-4 text-teal-700 shrink-0" />

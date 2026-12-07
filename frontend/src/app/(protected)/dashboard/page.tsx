@@ -6,7 +6,6 @@ import { BarChart2, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
 import { ComfarDashboardWorkspace } from "@/features/dashboard/components/comfar-dashboard-workspace";
-import { DashboardRecentProjects } from "@/features/dashboard/components/dashboard-recent-projects";
 import { DashboardViabilityPanel } from "@/features/dashboard/components/dashboard-viability-panel";
 import { PageLoader } from "@/components/ui/spinner";
 import { PlanLimitBanner } from "@/features/dashboard/components/plan-limit-banner";
@@ -113,26 +112,25 @@ function DashboardContent() {
 
       {subscription && !isAdmin ? <PlanLimitBanner subscription={subscription} /> : null}
 
-      {/* Secção opcional expansível para gráficos detalhados e tabela de projetos recentes */}
-      <div className="rounded-sm border border-[var(--border)] bg-[var(--card)] shadow-xs">
+      {/* Secção opcional expansível para gráficos analíticos detalhados */}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xs">
         <button
           type="button"
           onClick={() => setShowAnalytics((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-bold"
+          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold"
         >
           <span className="inline-flex items-center gap-2">
-            <BarChart2 className="h-4 w-4 text-amber-400" />
+            <BarChart2 className="h-4 w-4 text-teal-600" />
             {locale === "en" || isWelcome
-              ? "Executive Portfolio Charts & Recent Projects"
-              : "Gráficos Executivos do Portfólio & Lista de Projetos"}
+              ? "Executive Viability Charts (NPV, IRR & Portfolio Cash Flow)"
+              : "Gráficos Executivos de Viabilidade (VPL, TIR & Fluxo do Portfólio)"}
           </span>
           {showAnalytics ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
 
         {showAnalytics ? (
-          <div className="space-y-4 border-t border-[var(--border)] p-4">
+          <div className="border-t border-[var(--border)] p-4">
             <DashboardViabilityPanel projects={allProjects} canCreate={canCreate} enterDelay={0} />
-            <DashboardRecentProjects projects={recentProjects} canCreate={canCreate} total={total} enterDelay={0} />
           </div>
         ) : null}
       </div>

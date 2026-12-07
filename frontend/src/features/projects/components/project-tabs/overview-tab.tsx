@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { toast } from "sonner";
 import {
   Briefcase,
   CalendarDays,
@@ -13,20 +12,13 @@ import {
   Percent,
   Phone,
   Share2,
-  Trash2,
   User,
-  UserPlus,
-  Users,
   Wallet,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Modal } from "@/components/ui/modal";
-import { Select } from "@/components/ui/select";
-import { BulkShareModal } from "@/features/projects/components/bulk-share-modal";
 import { ProjectInfoTile } from "@/features/projects/components/project-info-tile";
 import { ProjectWizard } from "@/features/projects/components/project-wizard";
 import { SectorProfilePanel } from "@/features/projects/components/sector-profile-panel";
@@ -35,12 +27,11 @@ import { VimMethodologyPanel } from "@/features/projects/components/vim-methodol
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { analysisApi } from "@/lib/api/analysis-api";
-import { ApiError } from "@/lib/api/http-client";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { projectsApi } from "@/lib/api/projects-api";
 import type { FinancialAnalysis } from "@/lib/types/analysis";
 import type { CostItem } from "@/lib/types/ingestion";
-import type { MetadataOption, Project, ProjectShare } from "@/lib/types/project";
+import type { MetadataOption, Project } from "@/lib/types/project";
 
 const TILE_ACCENTS = ["#2dd4bf", "#34d399", "#4ade80", "#14b8a6", "#22d3ee", "#a3e635"];
 
@@ -54,13 +45,7 @@ export function OverviewTab({
   const { user } = useAuth();
   const { t, locale, intlLocale, formatMoney } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [shares, setShares] = useState<ProjectShare[]>([]);
   const [banks, setBanks] = useState<MetadataOption[]>([]);
-  const [shareModal, setShareModal] = useState(false);
-  const [bulkShareModal, setBulkShareModal] = useState(false);
-  const [shareEmail, setShareEmail] = useState("");
-  const [sharePermission, setSharePermission] = useState("view");
-  const [sharing, setSharing] = useState(false);
   const [latestAnalysis, setLatestAnalysis] = useState<FinancialAnalysis | null>(null);
   const [costItems, setCostItems] = useState<CostItem[]>([]);
 
@@ -70,10 +55,6 @@ export function OverviewTab({
     () => banks.find((bank) => bank.value === project.bank_code) ?? null,
     [banks, project.bank_code],
   );
-
-  useEffect(() => {
-    void projectsApi.listShares(project.id).then((r) => setShares(r.items));
-  }, [project.id]);
 
   const autoCalcRef = useRef<Set<string>>(new Set());
 
@@ -111,36 +92,6 @@ export function OverviewTab({
       .then((meta) => setBanks(meta.banks ?? []))
       .catch(() => setBanks([]));
   }, []);
-
-  async function handleShare() {
-    setSharing(true);
-    try {
-      const result = await projectsApi.share(project.id, shareEmail, sharePermission);
-      if ("pending_invite" in result && result.pending_invite) {
-        toast.success(result.message ?? t("overview.shareInviteSent"));
-      } else {
-        toast.success(t("overview.shareSuccess"));
-      }
-      setShareModal(false);
-      setShareEmail("");
-      const updated = await projectsApi.listShares(project.id);
-      setShares(updated.items);
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t("overview.shareError"));
-    } finally {
-      setSharing(false);
-    }
-  }
-
-  async function handleRemoveShare(userId: string) {
-    try {
-      await projectsApi.removeShare(project.id, userId);
-      toast.success(t("overview.removeShareSuccess"));
-      setShares((prev) => prev.filter((s) => s.user_id !== userId));
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : t("overview.removeShareError"));
-    }
-  }
 
   if (editing) {
     return (
@@ -386,104 +337,6 @@ export function OverviewTab({
           ))}
         </div>
       </Card>
-
-      {canEdit ? (
-        <Card variant="panel">
-          <CardHeader
-            eyebrow={t("projectTabs.collaboration")}
-            title={t("overview.collaborators")}
-            description={
-              shares.length === 0
-                ? t("overview.noCollaborators")
-                : `${shares.length} ${locale === "en" ? "member(s)" : "membro(s)"}`
-            }
-            action={
-              <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="outline" onClick={() => setBulkShareModal(true)}>
-                  <Users className="h-4 w-4" />
-                  {locale === "en" ? "Batch Share" : "Partilha em Lote"}
-                </Button>
-                <Button size="sm" onClick={() => setShareModal(true)}>
-                  <UserPlus className="h-4 w-4" />
-                  {t("overview.share")}
-                </Button>
-              </div>
-            }
-          />
-          {shares.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-200 bg-zinc-50/50 px-6 py-10 text-center">
-              <UserPlus className="mb-2 h-8 w-8 text-zinc-300" />
-              <p className="text-sm text-zinc-500">{t("overview.noCollaborators")}</p>
-            </div>
-          ) : (
-            <ul className="space-y-2">
-              {shares.map((share) => (
-                <li
-                  key={share.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-zinc-100 bg-gradient-to-r from-white to-zinc-50/80 px-4 py-3 transition hover:border-teal-100 hover:shadow-sm"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-teal-100 text-sm font-bold text-teal-800">
-                      {share.user_full_name.charAt(0).toUpperCase()}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-zinc-900">{share.user_full_name}</p>
-                      <p className="truncate text-xs text-zinc-500">{share.user_email}</p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Badge>
-                      {share.permission === "collaborate"
-                        ? t("overview.canEdit")
-                        : t("overview.viewOnly")}
-                    </Badge>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void handleRemoveShare(share.user_id)}
-                      aria-label={t("common.delete")}
-                    >
-                      <Trash2 className="h-4 w-4 text-red-500" />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      ) : null}
-
-      <Modal open={shareModal} onClose={() => setShareModal(false)} title={t("overview.shareModal")}>
-        <div className="space-y-4">
-          <Input
-            label={t("overview.shareEmail")}
-            type="email"
-            value={shareEmail}
-            onChange={(e) => setShareEmail(e.target.value)}
-            placeholder="user@company.com"
-          />
-          <Select
-            label={t("overview.permission")}
-            value={sharePermission}
-            onChange={(e) => setSharePermission(e.target.value)}
-          >
-            <option value="view">{t("overview.viewOnly")}</option>
-            <option value="collaborate">{t("overview.canEdit")}</option>
-          </Select>
-          <Button onClick={() => void handleShare()} loading={sharing} disabled={!shareEmail}>
-            {t("overview.share")}
-          </Button>
-        </div>
-      </Modal>
-      <BulkShareModal
-        open={bulkShareModal}
-        onClose={() => setBulkShareModal(false)}
-        projectId={project.id}
-        onShared={async () => {
-          const updated = await projectsApi.listShares(project.id);
-          setShares(updated.items);
-        }}
-      />
     </div>
   );
 }

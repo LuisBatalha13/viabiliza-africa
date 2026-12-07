@@ -3,19 +3,16 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Building2,
   CandlestickChart,
   CreditCard,
   Briefcase,
   FolderKanban,
   Globe2,
-  GraduationCap,
   Landmark,
   LayoutDashboard,
   Megaphone,
   Menu,
   Network,
-  Plus,
   ScrollText,
   Settings,
   TrendingUp,
@@ -62,7 +59,10 @@ export default function ProtectedLayout({
       icon: typeof LayoutDashboard;
       group?: "primary" | "ecosystem";
       children?: Array<{ href: string; label: string; icon?: typeof LayoutDashboard; isCta?: boolean }>;
-    }> = [{ href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard, group: "primary" }];
+    }> = [
+      { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard, group: "primary" },
+      { href: "/projects", label: t("nav.projects"), icon: FolderKanban, group: "primary" },
+    ];
 
     if (isOfficeUser) {
       items.push({
@@ -70,18 +70,7 @@ export default function ProtectedLayout({
         label: t("nav.myOffice"),
         icon: Briefcase,
         group: "primary",
-        children: [
-          { href: "/escritorio", label: t("nav.officeClients"), icon: Building2 },
-          { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
-          { href: "/projects/new", label: t("projects.newProject"), icon: Plus, isCta: true },
-        ],
       });
-    } else {
-      items.push({ href: "/projects", label: t("nav.projects"), icon: FolderKanban, group: "primary" });
-    }
-
-    if (isOfficeUser) {
-      items.push({ href: "/financiador", label: t("nav.financier"), icon: Landmark, group: "primary" });
     }
     items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard, group: "primary" });
 

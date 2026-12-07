@@ -137,6 +137,9 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const [selectedClientId, setSelectedClientId] = useState<string>(
     project?.client_company_id ?? prefill?.clientId ?? "",
   );
+  const [showOfficeClientPicker, setShowOfficeClientPicker] = useState<boolean>(
+    Boolean(prefill?.clientId),
+  );
   const [sectorFilter, setSectorFilter] = useState<SadcSectorFilter>("all");
   const [rateInfo, setRateInfo] = useState<string | null>(
     project?.bank_rate_label
@@ -881,54 +884,80 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 </p>
               </header>
               {officeClients.length > 0 ? (
-                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="text-xs font-bold uppercase tracking-wide text-[#0B1F3A]">
-                        {isEn
-                          ? "Office Client / Promoter Company Registry"
-                          : "Empresa Promotora Cadastrada no Escritório"}
-                      </p>
-                      <p className="text-[11px] text-zinc-600">
-                        {isEn
-                          ? "Select a registered client company to auto-fill entity and representative details."
-                          : "Seleccione um cliente cadastrado no seu escritório para preencher automaticamente empresa, NIF, morada e representante."}
-                      </p>
+                showOfficeClientPicker ? (
+                  <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold uppercase tracking-wide text-[#0B1F3A]">
+                          {isEn
+                            ? "Office Client / Promoter Company"
+                            : "Empresa Promotora do Escritório"}
+                        </p>
+                        <p className="text-[11px] text-zinc-600">
+                          {isEn
+                            ? "Select a registered client company to auto-fill entity and representative details."
+                            : "Seleccione um cliente cadastrado no escritório para pré-preencher empresa, NIF, morada e representante."}
+                        </p>
+                      </div>
+                      {!prefill?.clientId ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowOfficeClientPicker(false)}
+                          className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-800"
+                        >
+                          {isEn ? "Hide" : "Ocultar"}
+                        </button>
+                      ) : null}
+                    </div>
+                    <div className="mt-2.5">
+                      <select
+                        value={selectedClientId}
+                        onChange={(e) => {
+                          const cid = e.target.value;
+                          setSelectedClientId(cid);
+                          const match = officeClients.find((c) => c.id === cid);
+                          if (match) {
+                            applyClientCompany(match);
+                            toast.success(
+                              isEn
+                                ? `Client "${match.company_name}" loaded`
+                                : `Empresa promotora "${match.company_name}" pré-preenchida`,
+                            );
+                          }
+                        }}
+                        className="w-full rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-medium text-zinc-900 focus:border-[#0B1F3A] focus:outline-none"
+                      >
+                        <option value="">
+                          {isEn
+                            ? "— Fill manually or select a registered promoter company —"
+                            : "— Preencher manualmente ou escolher empresa promotora —"}
+                        </option>
+                        {officeClients.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.company_name}
+                            {c.company_tax_id ? ` · NIF ${c.company_tax_id}` : ""}
+                            {c.company_province ? ` (${c.company_province})` : ""}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </div>
-                  <div className="mt-2.5">
-                    <select
-                      value={selectedClientId}
-                      onChange={(e) => {
-                        const cid = e.target.value;
-                        setSelectedClientId(cid);
-                        const match = officeClients.find((c) => c.id === cid);
-                        if (match) {
-                          applyClientCompany(match);
-                          toast.success(
-                            isEn
-                              ? `Client "${match.company_name}" loaded`
-                              : `Empresa promotora "${match.company_name}" pré-preenchida`,
-                          );
-                        }
-                      }}
-                      className="w-full rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-medium text-zinc-900 focus:border-[#0B1F3A] focus:outline-none"
+                ) : (
+                  <div className="flex items-center justify-between rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 px-3.5 py-2 text-xs">
+                    <span className="text-zinc-600">
+                      {isEn
+                        ? "Preparing this study for an office client company?"
+                        : "Este estudo pertence a uma empresa cliente do seu Escritório?"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setShowOfficeClientPicker(true)}
+                      className="font-semibold text-teal-700 hover:underline"
                     >
-                      <option value="">
-                        {isEn
-                          ? "— Fill manually or select a registered promoter company —"
-                          : "— Preencher manualmente ou escolher empresa promotora do escritório —"}
-                      </option>
-                      {officeClients.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.company_name}
-                          {c.company_tax_id ? ` · NIF ${c.company_tax_id}` : ""}
-                          {c.company_province ? ` (${c.company_province})` : ""}
-                        </option>
-                      ))}
-                    </select>
+                      {isEn ? "Link office client" : "Associar cliente"}
+                    </button>
                   </div>
-                </div>
+                )
               ) : null}
               <div className="grid gap-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 md:grid-cols-2">
                 <SearchableSelect

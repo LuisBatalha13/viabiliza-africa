@@ -7,16 +7,19 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
+  BarChart3,
   ChevronLeft,
   ChevronRight,
   Copy,
   Download,
   ExternalLink,
+  FileText,
   MoreHorizontal,
   RefreshCw,
   Share2,
   Trash2,
   Users,
+  Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -101,23 +104,57 @@ function RowActionsMenu({
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        className="w-44 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
+        className="w-52 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
         backdropClassName="bg-transparent"
       >
         <button
           type="button"
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-zinc-800 hover:bg-zinc-50"
           onClick={() => {
             setOpen(false);
             router.push(`/projects/${project.id}`);
           }}
         >
-          <ExternalLink className="h-3.5 w-3.5" />
-          {en ? "Open" : "Abrir"}
+          <ExternalLink className="h-3.5 w-3.5 text-teal-700" />
+          {en ? "Open study" : "Abrir estudo"}
         </button>
         <button
           type="button"
-          className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-zinc-700 hover:bg-zinc-50"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-700 hover:bg-zinc-50"
+          onClick={() => {
+            setOpen(false);
+            router.push(`/projects/${project.id}?tab=ingestion`);
+          }}
+        >
+          <Wallet className="h-3.5 w-3.5 text-zinc-500" />
+          {en ? "Costs & Budget" : "Custos & Orçamento"}
+        </button>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-700 hover:bg-zinc-50"
+          onClick={() => {
+            setOpen(false);
+            router.push(`/projects/${project.id}?tab=analysis`);
+          }}
+        >
+          <BarChart3 className="h-3.5 w-3.5 text-zinc-500" />
+          {en ? "Financial Analysis" : "Análise Financeira"}
+        </button>
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-700 hover:bg-zinc-50"
+          onClick={() => {
+            setOpen(false);
+            router.push(`/projects/${project.id}?tab=reports`);
+          }}
+        >
+          <FileText className="h-3.5 w-3.5 text-zinc-500" />
+          {en ? "Reports & PDF" : "Relatórios & PDF"}
+        </button>
+        <div className="my-1 border-t border-zinc-100" />
+        <button
+          type="button"
+          className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-zinc-600 hover:bg-zinc-50"
           onClick={() => void copyId()}
         >
           <Copy className="h-3.5 w-3.5" />

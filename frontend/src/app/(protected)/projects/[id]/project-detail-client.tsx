@@ -88,15 +88,17 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
   const { unread: chatUnread } = useProjectChatAlerts(projectId, chatTabActive);
 
   useEffect(() => {
+    if (!ESSENTIAL_TABS.has(activeTab)) {
+      setUiMode("institutional");
+      return;
+    }
     const stored = localStorage.getItem(UI_MODE_STORAGE_KEY);
     if (stored === "essential" || stored === "institutional") {
       setUiMode(stored);
       return;
     }
-    const isAdvRole =
-      user?.role === "admin" || user?.role === "financial" || user?.role === "bank";
-    setUiMode(isAdvRole ? "institutional" : "essential");
-  }, [user?.role]);
+    setUiMode("essential");
+  }, [activeTab]);
 
   function handleToggleUiMode(nextMode: ProjectUiMode) {
     setUiMode(nextMode);
@@ -254,7 +256,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
               onClick={() => handleToggleUiMode("institutional")}
               className="mb-2 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
             >
-              {locale === "en" ? "+3 advanced tabs" : "+3 avançados (Dossier, Equipa, Banco)"}
+              {locale === "en" ? "+3 advanced (Dossier, Tasks, Bank)" : "+ Avançados (Dossiê, Tarefas, Financiamento)"}
             </button>
           ) : null}
         </div>

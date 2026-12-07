@@ -111,12 +111,12 @@ export function MobileDrawer({
 
         {/* Links de Navegação com Scroll */}
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
-          {user.role !== "bank" && user.role !== "admin" && user.role !== "financial" ? (
+          {user.role !== "bank" ? (
             <div>
               <Link
                 href="/projects/new"
                 onClick={onClose}
-                className="flex items-center justify-center gap-2 rounded-lg bg-teal-800 text-white font-medium text-sm py-2.5 px-4 shadow-sm hover:bg-teal-900 transition"
+                className="flex items-center justify-center gap-2 rounded-lg bg-teal-800 text-white font-semibold text-sm py-2.5 px-4 shadow-sm hover:bg-teal-900 transition"
               >
                 <Plus className="h-4 w-4" />
                 <span>{t("projects.newProject")}</span>

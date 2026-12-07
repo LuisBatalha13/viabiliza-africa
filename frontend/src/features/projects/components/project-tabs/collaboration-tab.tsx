@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
+  Briefcase,
   GitBranch,
   GripVertical,
   Link2,
@@ -219,10 +221,18 @@ export function CollaborationTab({ project }: { project: Project }) {
             description={`${totalTasks} ${en ? "tasks" : "tarefas"}`}
             action={
               <div className="flex flex-wrap gap-2">
-                {(user?.role === "admin" || project.is_owner) ? (
+                {user?.role === "admin" || user?.role === "financial" ? (
+                  <Link
+                    href="/escritorio?tab=team"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-900 transition hover:bg-teal-100"
+                  >
+                    <Briefcase className="h-3.5 w-3.5" />
+                    {en ? "Manage Team in Office" : "Gerir Equipa no Escritório"}
+                  </Link>
+                ) : project.is_owner ? (
                   <Button size="sm" variant="outline" onClick={() => setBulkShareModal(true)}>
                     <Users className="h-3.5 w-3.5" />
-                    {en ? "Batch Share (Class/PPP)" : "Partilha em Lote"}
+                    {en ? "External Batch Share" : "Partilha Externa"}
                   </Button>
                 ) : null}
                 <Button size="sm" variant="outline" onClick={() => setDepModal(true)}>
