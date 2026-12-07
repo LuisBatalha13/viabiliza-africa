@@ -21,6 +21,10 @@ import {
 } from "@/features/projects/components/analysis-charts";
 import { AnalysisComparisonPanel } from "./analysis-comparison-panel";
 import { AnalysisSpecialBlocks } from "./analysis-depreciation-costcenter-panel";
+import {
+  ExpansionEnterprisePanel,
+  type ExpansionEnterpriseValues,
+} from "@/features/projects/components/expansion-enterprise-panel";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
 import { SectorDriversPanel } from "@/features/projects/components/sector-drivers-panel";
 import { VimDepthSummary } from "@/features/projects/components/vim-depth-summary";
@@ -104,10 +108,22 @@ export function AnalysisTab({
   const [fxOpexPct, setFxOpexPct] = useState("25");
   const [fxDebtPct, setFxDebtPct] = useState("40");
   const [fxRateUsd, setFxRateUsd] = useState("915");
-  const [baselineRev, setBaselineRev] = useState("0");
-  const [baselineOpex, setBaselineOpex] = useState("0");
-  const [existingAssets, setExistingAssets] = useState("0");
-  const [existingDebt, setExistingDebt] = useState("0");
+  const [expansionValues, setExpansionValues] = useState<ExpansionEnterpriseValues>({
+    baseline_revenue_without_project: "0",
+    baseline_opex_without_project: "0",
+    baseline_revenue_growth_pct: "0",
+    existing_assets_value: "0",
+    existing_cash_balance: "0",
+    existing_working_capital: "0",
+    existing_debt_balance: "0",
+    existing_debt_annual_service: "0",
+    existing_debt_remaining_years: "0",
+    current_capacity_utilization_pct: "0",
+    expansion_downtime_months: "0",
+    asset_disposal_proceeds: "0",
+    retained_earnings_contribution: "0",
+    historical_financials: [],
+  });
   const [ecbaScf, setEcbaScf] = useState("");
   const [ecbaSwr, setEcbaSwr] = useState("");
   const [ecbaSerPct, setEcbaSerPct] = useState("");
@@ -136,14 +152,65 @@ export function AnalysisTab({
         if (a0.fx_opex_share_pct !== undefined) setFxOpexPct(String(a0.fx_opex_share_pct));
         if (a0.fx_debt_share_pct !== undefined) setFxDebtPct(String(a0.fx_debt_share_pct));
         if (a0.exchange_rate_local_per_usd !== undefined) setFxRateUsd(String(a0.exchange_rate_local_per_usd));
-        if (a0.baseline_revenue_without_project !== undefined) setBaselineRev(String(a0.baseline_revenue_without_project));
-        if (a0.baseline_opex_without_project !== undefined) setBaselineOpex(String(a0.baseline_opex_without_project));
-        if (a0.existing_assets_value !== undefined) setExistingAssets(String(a0.existing_assets_value));
-        if (a0.existing_debt_balance !== undefined) setExistingDebt(String(a0.existing_debt_balance));
+        setExpansionValues({
+          baseline_revenue_without_project: String(a0.baseline_revenue_without_project ?? "0"),
+          baseline_opex_without_project: String(a0.baseline_opex_without_project ?? "0"),
+          baseline_revenue_growth_pct: String(a0.baseline_revenue_growth_pct ?? "0"),
+          existing_assets_value: String(a0.existing_assets_value ?? "0"),
+          existing_cash_balance: String(a0.existing_cash_balance ?? "0"),
+          existing_working_capital: String(a0.existing_working_capital ?? "0"),
+          existing_debt_balance: String(a0.existing_debt_balance ?? "0"),
+          existing_debt_annual_service: String(a0.existing_debt_annual_service ?? "0"),
+          existing_debt_remaining_years: String(a0.existing_debt_remaining_years ?? "0"),
+          current_capacity_utilization_pct: String(a0.current_capacity_utilization_pct ?? "0"),
+          expansion_downtime_months: String(a0.expansion_downtime_months ?? "0"),
+          asset_disposal_proceeds: String(a0.asset_disposal_proceeds ?? "0"),
+          retained_earnings_contribution: String(a0.retained_earnings_contribution ?? "0"),
+          historical_financials: Array.isArray(a0.historical_financials)
+            ? (a0.historical_financials as ExpansionEnterpriseValues["historical_financials"])
+            : [],
+        });
         if (a0.ecba_scf !== undefined && a0.ecba_scf !== null) setEcbaScf(String(a0.ecba_scf));
         if (a0.ecba_swr !== undefined && a0.ecba_swr !== null) setEcbaSwr(String(a0.ecba_swr));
         if (a0.ecba_ser_premium_pct !== undefined && a0.ecba_ser_premium_pct !== null) setEcbaSerPct(String(a0.ecba_ser_premium_pct));
         if (a0.ecba_externalities_annual !== undefined) setEcbaExtAnnual(String(a0.ecba_externalities_annual));
+      }
+      if (!a0 && typeof window !== "undefined") {
+        try {
+          const rawPrefill = sessionStorage.getItem(`va-expansion-prefill-${project.id}`);
+          if (rawPrefill) {
+            const num = JSON.parse(rawPrefill) as Record<string, number>;
+            const prevYr = new Date().getFullYear() - 1;
+            const rev = num.revenue ?? 0;
+            const opex = num.opex ?? (num.ebitda ? Math.max(0, rev - num.ebitda) : 0);
+            const assets = num.total_assets ?? 0;
+            const debt = num.total_debt ?? 0;
+            const cash = num.cash ?? 0;
+            setExpansionValues((prev) => ({
+              ...prev,
+              baseline_revenue_without_project: String(rev || 0),
+              baseline_opex_without_project: String(opex || 0),
+              existing_assets_value: String(assets || 0),
+              existing_debt_balance: String(debt || 0),
+              existing_cash_balance: String(cash || 0),
+              historical_financials: [
+                {
+                  year: prevYr,
+                  revenue: rev,
+                  opex,
+                  ebitda: num.ebitda ?? Math.max(0, rev - opex),
+                  net_income: num.net_income ?? 0,
+                  total_assets: assets,
+                  total_debt: debt,
+                  equity: num.equity ?? Math.max(0, assets - debt),
+                  cash,
+                },
+              ],
+            }));
+          }
+        } catch {
+          /* ignore invalid prefill */
+        }
       }
       setMonteCarlo(mcRes.items ?? []);
       setSensitivity(sensRes.items ?? []);
@@ -172,10 +239,20 @@ export function AnalysisTab({
         fx_opex_share_pct: parseFloat(fxOpexPct) || 25,
         fx_debt_share_pct: parseFloat(fxDebtPct) || 40,
         exchange_rate_local_per_usd: parseFloat(fxRateUsd) || 915,
-        baseline_revenue_without_project: parseFloat(baselineRev) || 0,
-        baseline_opex_without_project: parseFloat(baselineOpex) || 0,
-        existing_assets_value: parseFloat(existingAssets) || 0,
-        existing_debt_balance: parseFloat(existingDebt) || 0,
+        baseline_revenue_without_project: parseFloat(expansionValues.baseline_revenue_without_project) || 0,
+        baseline_opex_without_project: parseFloat(expansionValues.baseline_opex_without_project) || 0,
+        baseline_revenue_growth_pct: parseFloat(expansionValues.baseline_revenue_growth_pct) || 0,
+        existing_assets_value: parseFloat(expansionValues.existing_assets_value) || 0,
+        existing_cash_balance: parseFloat(expansionValues.existing_cash_balance) || 0,
+        existing_working_capital: parseFloat(expansionValues.existing_working_capital) || 0,
+        existing_debt_balance: parseFloat(expansionValues.existing_debt_balance) || 0,
+        existing_debt_annual_service: parseFloat(expansionValues.existing_debt_annual_service) || 0,
+        existing_debt_remaining_years: parseInt(expansionValues.existing_debt_remaining_years, 10) || 0,
+        current_capacity_utilization_pct: parseFloat(expansionValues.current_capacity_utilization_pct) || 0,
+        expansion_downtime_months: parseInt(expansionValues.expansion_downtime_months, 10) || 0,
+        asset_disposal_proceeds: parseFloat(expansionValues.asset_disposal_proceeds) || 0,
+        retained_earnings_contribution: parseFloat(expansionValues.retained_earnings_contribution) || 0,
+        historical_financials: expansionValues.historical_financials,
         ecba_externalities_annual: parseFloat(ecbaExtAnnual) || 0,
         ...(ecbaScf.trim() ? { ecba_scf: parseFloat(ecbaScf) } : {}),
         ...(ecbaSwr.trim() ? { ecba_swr: parseFloat(ecbaSwr) } : {}),
@@ -368,6 +445,21 @@ export function AnalysisTab({
             </button>
           </div>
 
+          {project.project_mode === "expansion_modernization" ? (
+            <div className="mt-3">
+              <ExpansionEnterprisePanel
+                projectId={project.id}
+                currency={project.currency}
+                locale={locale}
+                canRun={canRun}
+                calculating={calculating}
+                values={expansionValues}
+                onChange={setExpansionValues}
+                onCalculate={() => handleCalculate()}
+              />
+            </div>
+          ) : null}
+
           {showAdvancedControls ? (
             <div className="mt-3 space-y-3 border-t border-zinc-100 pt-3">
               <div className="flex flex-wrap items-end gap-2">
@@ -557,38 +649,6 @@ export function AnalysisTab({
                     value={ecbaExtAnnual}
                     onChange={(e) => setEcbaExtAnnual(e.target.value)}
                   />
-                  {project.project_mode === "expansion_modernization" ? (
-                    <>
-                      <Input
-                        label="Receita Sem Proj."
-                        type="number"
-                        min={0}
-                        value={baselineRev}
-                        onChange={(e) => setBaselineRev(e.target.value)}
-                      />
-                      <Input
-                        label="OPEX Sem Proj."
-                        type="number"
-                        min={0}
-                        value={baselineOpex}
-                        onChange={(e) => setBaselineOpex(e.target.value)}
-                      />
-                      <Input
-                        label="Activos Existentes"
-                        type="number"
-                        min={0}
-                        value={existingAssets}
-                        onChange={(e) => setExistingAssets(e.target.value)}
-                      />
-                      <Input
-                        label="Dívida Existente"
-                        type="number"
-                        min={0}
-                        value={existingDebt}
-                        onChange={(e) => setExistingDebt(e.target.value)}
-                      />
-                    </>
-                  ) : null}
                 </div>
               </div>
               <SectorDriversPanel

@@ -288,16 +288,53 @@ class CompanyDocumentExtractor:
         return None
 
     @staticmethod
-    def _find_financial_metrics(text: str) -> dict[str, Any]:
-        """Extrai métricas de balanços e DRE se presentes."""
+    def _parse_pt_number(raw: str | None) -> float | None:
+        if not raw:
+            return None
+        s = re.sub(r"[^\d,\.\-]", "", raw.strip())
+        if not s:
+            return None
+        if "," in s and "." in s:
+            s = s.replace(".", "").replace(",", ".") if s.rfind(",") > s.rfind(".") else s.replace(",", "")
+        elif "," in s:
+            parts = s.split(",")
+            s = s.replace(",", "") if len(parts) == 2 and len(parts[1]) == 3 else s.replace(",", ".")
+        elif re.match(r"^\d{1,3}(\.\d{3})+$", s):
+            s = s.replace(".", "")
+        try:
+            val = float(s)
+            return val if val >= 0 else None
+        except ValueError:
+            return None
+
+    @classmethod
+    def _find_financial_metrics(cls, text: str) -> dict[str, Any]:
+        """Extrai métricas numéricas e textuais de Balanços, DRE e Modelo 1 AGT."""
         metrics: dict[str, Any] = {}
-        rev_m = re.search(r"(?:Volume\s+de\s+Neg[oó]cios|Vendas\s+e\s+Servi[çc]os|Receitas)\s*[:\-]?\s*([0-9\.,]+)", text, re.I)
-        if rev_m:
-            metrics["revenue"] = rev_m.group(1).strip()
-        ebitda_m = re.search(r"(?:EBITDA|Resultados\s+Operacionais)\s*[:\-]?\s*([0-9\.,]+)", text, re.I)
-        if ebitda_m:
-            metrics["ebitda"] = ebitda_m.group(1).strip()
-        net_m = re.search(r"(?:Resultado\s+L[ií]quido|Lucro\s+L[ií]quido)\s*[:\-]?\s*([0-9\.,]+)", text, re.I)
-        if net_m:
-            metrics["net_income"] = net_m.group(1).strip()
+        num_re = r"(?:(?:Kz|KZ|AOA|USD|EUR)\s*)?([0-9]{1,3}(?:[\.\s][0-9]{3})*(?:,[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)"
+        patterns = {
+            "revenue": rf"(?:Volume\s+de\s+Neg[oó]cios|Vendas\s+e\s+Servi[çc]os\s+Prestados|Receita\s+Total|Total\s+de\s+Vendas|Receitas)\s*[:\-]?\s*{num_re}",
+            "opex": rf"(?:Custos\s+Operacionais|Gastos\s+Operacionais|Custos\s+e\s+Perdas\s+Operacionais|CMVMC(?:\s*\+\s*FSE)?)\s*[:\-]?\s*{num_re}",
+            "ebitda": rf"(?:EBITDA|Resultados?\s+Operacionais?|Resultado\s+Antes\s+de\s+Amortiza[çc][oõ]es)\s*[:\-]?\s*{num_re}",
+            "net_income": rf"(?:Resultado\s+L[ií]quido(?:\s+do\s+Exerc[ií]cio)?|Lucro\s+L[ií]quido)\s*[:\-]?\s*{num_re}",
+            "total_assets": rf"(?:Total\s+do\s+Act?ivo|Act?ivo\s+Total|Imobilizado\s+L[ií]quido)\s*[:\-]?\s*{num_re}",
+            "total_debt": rf"(?:Empr[eé]stimos\s+Obtidos|Passivo\s+Banc[aá]rio|D[ií]vida\s+Financeira(?:\s+Total)?|Financiamentos\s+Obtidos)\s*[:\-]?\s*{num_re}",
+            "equity": rf"(?:Total\s+do\s+Capital\s+Pr[oó]prio|Capital\s+Pr[oó]prio|Fundos\s+Pr[oó]prios|Situa[çc][aã]o\s+L[ií]quida)\s*[:\-]?\s*{num_re}",
+            "cash": rf"(?:Caixa\s+e\s+Equivalentes|Disponibilidades|Meios\s+Monet[aá]rios)\s*[:\-]?\s*{num_re}",
+        }
+        numeric: dict[str, float] = {}
+        for key, pat in patterns.items():
+            m = re.search(pat, text, re.I)
+            if m:
+                raw_val = m.group(1).strip()
+                parsed = cls._parse_pt_number(raw_val)
+                if parsed is not None and parsed > 0:
+                    metrics[key] = raw_val
+                    numeric[key] = round(parsed, 2)
+        if "opex" not in numeric and "revenue" in numeric and "ebitda" in numeric:
+            implied_opex = round(max(0.0, numeric["revenue"] - numeric["ebitda"]), 2)
+            if implied_opex > 0:
+                numeric["opex"] = implied_opex
+        if numeric:
+            metrics["numeric"] = numeric
         return metrics

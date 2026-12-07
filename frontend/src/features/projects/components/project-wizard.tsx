@@ -401,6 +401,10 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           form.setValue("investment_amount", String(extracted.total_budget), { shouldValidate: true });
         }
 
+        if (category === "balanco") {
+          form.setValue("project_mode", "expansion_modernization", { shouldValidate: true });
+        }
+
         if (extracted.partners && extracted.partners.length > 0 && !form.getValues("rep_full_name")?.trim()) {
           form.setValue("rep_full_name", extracted.partners[0]);
         }
@@ -711,6 +715,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         ? await projectsApi.update(project.id, payload)
         : await projectsApi.create(payload);
 
+      const balancoNum = dossierFiles["balanco"]?.extracted?.financial_metrics?.numeric;
+      if (!project && balancoNum && typeof window !== "undefined") {
+        try {
+          sessionStorage.setItem(
+            `va-expansion-prefill-${result.id}`,
+            JSON.stringify(balancoNum),
+          );
+        } catch {
+          /* ignore storage quota errors */
+        }
+      }
+
       toast.success(project ? "Projeto actualizado" : "Projeto criado com sucesso");
       onSuccess?.(result);
       if (!project) router.push(`/projects/${result.id}`);
@@ -862,6 +878,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
             if (draft.project_horizon_years) form.setValue("project_horizon_years", draft.project_horizon_years);
             if (draft.company_name) form.setValue("company_name", draft.company_name);
             if (draft.description) form.setValue("description", draft.description);
+            if (draft.project_mode) form.setValue("project_mode", draft.project_mode);
             setCreationMode("full");
           }}
         />

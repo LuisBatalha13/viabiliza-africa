@@ -108,19 +108,68 @@ export interface BalanceSheetYear {
   balance_diff: number;
 }
 
+export interface HistoricalFinancialYear {
+  year: number;
+  revenue: number;
+  opex: number;
+  ebitda?: number;
+  net_income?: number;
+  total_assets?: number;
+  total_debt?: number;
+  equity?: number;
+  cash?: number;
+}
+
 export interface ExpansionSummary {
   is_expansion: boolean;
   project_mode: string;
   baseline_revenue_without_project: number;
   baseline_opex_without_project: number;
+  baseline_revenue_growth_pct?: number;
   without_project_fcf_annual: number;
+  without_project_revenue?: number[];
+  without_project_opex?: number[];
+  without_project_fcf?: number[];
   incremental_fcf: number[];
+  incremental_revenue?: number[];
+  incremental_ebitda?: number[];
   incremental_npv: number;
   incremental_irr: number | null;
+  incremental_payback_years?: number | null;
+  existing_debt_annual_service?: number;
+  existing_debt_remaining_years?: number;
+  consolidated_debt_service?: number[];
+  consolidated_dscr_series?: Array<number | null>;
+  consolidated_min_dscr?: number | null;
+  current_capacity_utilization_pct?: number;
+  expansion_downtime_months?: number;
+  downtime_y1_impact?: number;
+  asset_disposal_proceeds?: number;
+  retained_earnings_contribution?: number;
+  historical_summary?: {
+    years_count: number;
+    years: HistoricalFinancialYear[];
+    latest_year: number;
+    latest_revenue: number;
+    latest_opex: number;
+    latest_ebitda: number;
+    latest_ebitda_margin_pct: number;
+    latest_total_assets: number;
+    latest_total_debt: number;
+    latest_equity: number;
+    latest_cash: number;
+    latest_debt_to_equity: number | null;
+    latest_net_debt_to_ebitda: number | null;
+    historical_revenue_cagr_pct: number;
+    historical_ebitda_cagr_pct: number;
+  } | null;
   starting_balance_sheet?: {
     existing_assets_value: number;
+    existing_cash_balance?: number;
+    existing_working_capital?: number;
     existing_debt_balance: number;
     existing_equity_balance: number;
+    retained_earnings_contribution?: number;
     new_capex: number;
     new_nfm: number;
     new_debt: number;
@@ -128,6 +177,7 @@ export interface ExpansionSummary {
     total_post_expansion_assets: number;
     total_post_expansion_debt: number;
     total_post_expansion_equity: number;
+    post_expansion_debt_to_equity?: number | null;
     balance_diff: number;
   };
 }

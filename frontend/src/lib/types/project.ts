@@ -193,6 +193,26 @@ export interface ExtractedCompanyFields {
   supplier_nif?: string | null;
   currency?: string | null;
   document_type?: string;
+  financial_metrics?: {
+    revenue?: string;
+    opex?: string;
+    ebitda?: string;
+    net_income?: string;
+    total_assets?: string;
+    total_debt?: string;
+    equity?: string;
+    cash?: string;
+    numeric?: {
+      revenue?: number;
+      opex?: number;
+      ebitda?: number;
+      net_income?: number;
+      total_assets?: number;
+      total_debt?: number;
+      equity?: number;
+      cash?: number;
+    };
+  };
   text_preview?: string;
   fields_found?: number;
 }

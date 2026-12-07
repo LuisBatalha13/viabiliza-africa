@@ -47,8 +47,18 @@ class FinancialAssumptions:
     project_mode: str = "greenfield"                  # greenfield | expansion_modernization
     baseline_revenue_without_project: Decimal = Decimal("0")
     baseline_opex_without_project: Decimal = Decimal("0")
+    baseline_revenue_growth_pct: Decimal = Decimal("0")
     existing_assets_value: Decimal = Decimal("0")
     existing_debt_balance: Decimal = Decimal("0")
+    existing_debt_annual_service: Decimal = Decimal("0")
+    existing_debt_remaining_years: int = 0
+    existing_cash_balance: Decimal = Decimal("0")
+    existing_working_capital: Decimal = Decimal("0")
+    current_capacity_utilization_pct: Decimal = Decimal("0")
+    expansion_downtime_months: int = 0
+    asset_disposal_proceeds: Decimal = Decimal("0")
+    retained_earnings_contribution: Decimal = Decimal("0")
+    historical_financials: list[dict] = field(default_factory=list)
     fx_revenue_share_pct: Decimal = Decimal("0")      # % receita em moeda forte (USD/EUR)
     fx_capex_share_pct: Decimal = Decimal("50")       # % CAPEX importado em moeda forte
     fx_opex_share_pct: Decimal = Decimal("25")        # % OPEX importado em moeda forte
@@ -139,6 +149,26 @@ class FinancialAssumptions:
             data["year1_ramp_months"] = int(self.year1_ramp_months)
         if isinstance(self.cap_table, list) and self.cap_table:
             data["cap_table"] = list(self.cap_table)
+        if self.baseline_revenue_growth_pct != Decimal("0"):
+            data["baseline_revenue_growth_pct"] = str(self.baseline_revenue_growth_pct)
+        if self.existing_debt_annual_service != Decimal("0"):
+            data["existing_debt_annual_service"] = str(self.existing_debt_annual_service)
+        if self.existing_debt_remaining_years > 0:
+            data["existing_debt_remaining_years"] = int(self.existing_debt_remaining_years)
+        if self.existing_cash_balance != Decimal("0"):
+            data["existing_cash_balance"] = str(self.existing_cash_balance)
+        if self.existing_working_capital != Decimal("0"):
+            data["existing_working_capital"] = str(self.existing_working_capital)
+        if self.current_capacity_utilization_pct != Decimal("0"):
+            data["current_capacity_utilization_pct"] = str(self.current_capacity_utilization_pct)
+        if self.expansion_downtime_months > 0:
+            data["expansion_downtime_months"] = int(self.expansion_downtime_months)
+        if self.asset_disposal_proceeds != Decimal("0"):
+            data["asset_disposal_proceeds"] = str(self.asset_disposal_proceeds)
+        if self.retained_earnings_contribution != Decimal("0"):
+            data["retained_earnings_contribution"] = str(self.retained_earnings_contribution)
+        if isinstance(self.historical_financials, list) and self.historical_financials:
+            data["historical_financials"] = list(self.historical_financials)
         return data
 
     @classmethod
@@ -214,8 +244,18 @@ class FinancialAssumptions:
             project_mode=str(data.get("project_mode") or "greenfield").strip().lower(),
             baseline_revenue_without_project=dec("baseline_revenue_without_project", "0"),
             baseline_opex_without_project=dec("baseline_opex_without_project", "0"),
+            baseline_revenue_growth_pct=dec("baseline_revenue_growth_pct", "0"),
             existing_assets_value=dec("existing_assets_value", "0"),
             existing_debt_balance=dec("existing_debt_balance", "0"),
+            existing_debt_annual_service=dec("existing_debt_annual_service", "0"),
+            existing_debt_remaining_years=max(0, min(50, opt_int("existing_debt_remaining_years", 0))),
+            existing_cash_balance=dec("existing_cash_balance", "0"),
+            existing_working_capital=dec("existing_working_capital", "0"),
+            current_capacity_utilization_pct=dec("current_capacity_utilization_pct", "0"),
+            expansion_downtime_months=max(0, min(12, opt_int("expansion_downtime_months", 0))),
+            asset_disposal_proceeds=dec("asset_disposal_proceeds", "0"),
+            retained_earnings_contribution=dec("retained_earnings_contribution", "0"),
+            historical_financials=list(data["historical_financials"]) if isinstance(data.get("historical_financials"), list) else [],
             fx_revenue_share_pct=dec("fx_revenue_share_pct", "0"),
             fx_capex_share_pct=dec("fx_capex_share_pct", "50"),
             fx_opex_share_pct=dec("fx_opex_share_pct", "25"),

@@ -228,7 +228,24 @@ export function WizardDossierStep({
                   <CheckCircle2 className="h-4 w-4 text-sky-600 shrink-0" />
                   <span className="truncate">{dossierFiles["balanco"].filename}</span>
                 </div>
-                <p>Métricas fiscais extraídas com sucesso.</p>
+                {dossierFiles["balanco"].extracted.financial_metrics?.revenue ? (
+                  <p>
+                    Receita: <strong>{dossierFiles["balanco"].extracted.financial_metrics.revenue}</strong>
+                  </p>
+                ) : null}
+                {dossierFiles["balanco"].extracted.financial_metrics?.total_assets ? (
+                  <p>
+                    Activos: <strong>{dossierFiles["balanco"].extracted.financial_metrics.total_assets}</strong>
+                  </p>
+                ) : null}
+                {dossierFiles["balanco"].extracted.financial_metrics?.total_debt ? (
+                  <p>
+                    Dívida: <strong>{dossierFiles["balanco"].extracted.financial_metrics.total_debt}</strong>
+                  </p>
+                ) : null}
+                <p className="text-[11px] text-sky-700">
+                  Métricas integradas automaticamente no modo Expansão.
+                </p>
               </div>
             ) : null}
           </div>

@@ -39,6 +39,7 @@ interface QuickProjectFormProps {
     project_horizon_years: number;
     company_name: string;
     description: string;
+    project_mode?: string;
   }) => void;
   onSuccess?: (project: Project) => void;
 }
@@ -65,6 +66,7 @@ export function QuickProjectForm({
   const [sector, setSector] = useState(initialSector);
   const [investment, setInvestment] = useState(initialInvestment);
   const [horizonYears, setHorizonYears] = useState(5);
+  const [projectMode, setProjectMode] = useState<"greenfield" | "expansion_modernization">("greenfield");
   const [description, setDescription] = useState("");
   const [sectorFilter, setSectorFilter] = useState<SadcSectorFilter>("all");
   const [submitting, setSubmitting] = useState(false);
@@ -104,6 +106,7 @@ export function QuickProjectForm({
       company_name: companyName,
       description,
       client_company_id: selectedClientId,
+      project_mode: projectMode,
     });
 
     if (Number(payload.investment_amount) <= 0 || Number.isNaN(Number(payload.investment_amount))) {
@@ -278,6 +281,50 @@ export function QuickProjectForm({
           </div>
         </div>
 
+        <div className="md:col-span-2 space-y-1.5">
+          <label className="block text-xs font-semibold text-zinc-700">
+            {isEn ? "Project Regime *" : "Regime do Projecto *"}
+          </label>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => setProjectMode("greenfield")}
+              className={`rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
+                projectMode === "greenfield"
+                  ? "border-teal-700 bg-teal-50/90 text-teal-950 ring-1 ring-teal-700"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+              }`}
+            >
+              <p className="font-bold">
+                {isEn ? "New Venture (Greenfield)" : "Novo Empreendimento (Greenfield)"}
+              </p>
+              <p className="mt-0.5 text-[11px] opacity-80">
+                {isEn
+                  ? "Empresa em constituição ou projecto iniciado do zero."
+                  : "Empresa em constituição ou unidade criada de raiz."}
+              </p>
+            </button>
+            <button
+              type="button"
+              onClick={() => setProjectMode("expansion_modernization")}
+              className={`rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
+                projectMode === "expansion_modernization"
+                  ? "border-amber-600 bg-amber-50/90 text-amber-950 ring-1 ring-amber-600"
+                  : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50"
+              }`}
+            >
+              <p className="font-bold">
+                {isEn ? "Expansion / Operating Company (Brownfield)" : "Expansão / Empresa em Operação"}
+              </p>
+              <p className="mt-0.5 text-[11px] opacity-80">
+                {isEn
+                  ? "Already operating — includes historical financials, existing assets/debt & incremental ROI."
+                  : "Empresa já activa — inclui histórico de Balanço/DRE, dívida pré-existente e retorno incremental."}
+              </p>
+            </button>
+          </div>
+        </div>
+
         <div className="md:col-span-2">
           <Textarea
             label={isEn ? "Brief scope (optional)" : "Objecto sumário (opcional)"}
@@ -307,6 +354,7 @@ export function QuickProjectForm({
               project_horizon_years: horizonYears,
               company_name: companyName || name,
               description,
+              project_mode: projectMode,
             })
           }
         >

@@ -12,6 +12,81 @@ from app.domain.value_objects.financial_assumptions import CashFlowProjection, F
 from app.infrastructure.financial import financial_math as fm
 
 
+def _summarize_historical_financials(rows: list[dict] | None) -> dict | None:
+    """Normaliza e apura tendência/rácios históricos de empresas já em operação (últimos 2–5 anos)."""
+    if not isinstance(rows, list) or not rows:
+        return None
+    cleaned: list[dict] = []
+    for raw in rows:
+        if not isinstance(raw, dict):
+            continue
+        yr_raw = raw.get("year")
+        try:
+            yr = int(yr_raw) if yr_raw not in (None, "") else 0
+        except (TypeError, ValueError):
+            yr = 0
+        rev = max(0.0, float(raw.get("revenue") or 0))
+        opex = max(0.0, float(raw.get("opex") or 0))
+        ebitda = float(raw.get("ebitda") if raw.get("ebitda") not in (None, "") else (rev - opex))
+        net_inc = float(raw.get("net_income") or 0)
+        tot_assets = max(0.0, float(raw.get("total_assets") or 0))
+        tot_debt = max(0.0, float(raw.get("total_debt") or 0))
+        eq_raw = raw.get("equity")
+        eq = float(eq_raw) if eq_raw not in (None, "") else round(max(0.0, tot_assets - tot_debt), 2)
+        cash = max(0.0, float(raw.get("cash") or 0))
+        if yr <= 0 and rev <= 0 and tot_assets <= 0:
+            continue
+        cleaned.append(
+            {
+                "year": yr or (2022 + len(cleaned)),
+                "revenue": round(rev, 2),
+                "opex": round(opex, 2),
+                "ebitda": round(ebitda, 2),
+                "net_income": round(net_inc, 2),
+                "total_assets": round(tot_assets, 2),
+                "total_debt": round(tot_debt, 2),
+                "equity": round(eq, 2),
+                "cash": round(cash, 2),
+            }
+        )
+    if not cleaned:
+        return None
+    cleaned.sort(key=lambda r: r["year"])
+    latest = cleaned[-1]
+    first = cleaned[0]
+    n_spans = max(1, len(cleaned) - 1)
+    rev_cagr = (
+        round(((latest["revenue"] / first["revenue"]) ** (1.0 / n_spans) - 1.0) * 100.0, 2)
+        if len(cleaned) >= 2 and first["revenue"] > 0 and latest["revenue"] > 0
+        else 0.0
+    )
+    ebitda_cagr = (
+        round(((latest["ebitda"] / first["ebitda"]) ** (1.0 / n_spans) - 1.0) * 100.0, 2)
+        if len(cleaned) >= 2 and first["ebitda"] > 0 and latest["ebitda"] > 0
+        else 0.0
+    )
+    latest_margin = round((latest["ebitda"] / latest["revenue"] * 100.0), 2) if latest["revenue"] > 0 else 0.0
+    d_e = round(latest["total_debt"] / latest["equity"], 2) if latest["equity"] > 0 else None
+    net_d_ebitda = round((latest["total_debt"] - latest["cash"]) / latest["ebitda"], 2) if latest["ebitda"] > 0 else None
+    return {
+        "years_count": len(cleaned),
+        "years": cleaned,
+        "latest_year": latest["year"],
+        "latest_revenue": latest["revenue"],
+        "latest_opex": latest["opex"],
+        "latest_ebitda": latest["ebitda"],
+        "latest_ebitda_margin_pct": latest_margin,
+        "latest_total_assets": latest["total_assets"],
+        "latest_total_debt": latest["total_debt"],
+        "latest_equity": latest["equity"],
+        "latest_cash": latest["cash"],
+        "latest_debt_to_equity": d_e,
+        "latest_net_debt_to_ebitda": net_d_ebitda,
+        "historical_revenue_cagr_pct": rev_cagr,
+        "historical_ebitda_cagr_pct": ebitda_cagr,
+    }
+
+
 def _compute_expansion_summary(
     assumptions: FinancialAssumptions,
     cf: CashFlowProjection,
@@ -21,51 +96,140 @@ def _compute_expansion_summary(
     equity_capital: float,
     debt: float,
 ) -> dict | None:
-    """Apura fluxo incremental (Com vs Sem Projecto) & Balanço Inicial (UNIDO IPPA Mód. 6)."""
+    """Apura fluxo incremental (Com vs Sem Projecto), DSCR consolidado e Balanço Inicial (UNIDO IPPA Mód. 6)."""
     mode = str(getattr(assumptions, "project_mode", "greenfield") or "greenfield").lower()
+    hist_sum = _summarize_historical_financials(getattr(assumptions, "historical_financials", None))
     base_rev = max(0.0, float(getattr(assumptions, "baseline_revenue_without_project", 0) or 0))
     base_opex = max(0.0, float(getattr(assumptions, "baseline_opex_without_project", 0) or 0))
     existing_assets = max(0.0, float(getattr(assumptions, "existing_assets_value", 0) or 0))
     existing_debt = max(0.0, float(getattr(assumptions, "existing_debt_balance", 0) or 0))
-    is_exp = mode == "expansion_modernization" or base_rev > 0 or existing_assets > 0
+    if mode == "expansion_modernization" and hist_sum:
+        if base_rev == 0:
+            base_rev = hist_sum["latest_revenue"]
+        if base_opex == 0:
+            base_opex = hist_sum["latest_opex"]
+        if existing_assets == 0:
+            existing_assets = hist_sum["latest_total_assets"]
+        if existing_debt == 0:
+            existing_debt = hist_sum["latest_total_debt"]
+
+    base_growth_dec = float(getattr(assumptions, "baseline_revenue_growth_pct", 0) or 0) / 100.0
+    existing_debt_svc = max(0.0, float(getattr(assumptions, "existing_debt_annual_service", 0) or 0))
+    rem_debt_yrs = int(getattr(assumptions, "existing_debt_remaining_years", 0) or 0)
+    if existing_debt_svc > 0 and rem_debt_yrs <= 0:
+        rem_debt_yrs = horizon_years
+    existing_cash = max(0.0, float(getattr(assumptions, "existing_cash_balance", 0) or 0))
+    if existing_cash == 0 and hist_sum:
+        existing_cash = hist_sum["latest_cash"]
+    existing_wc = float(getattr(assumptions, "existing_working_capital", 0) or 0)
+    cap_util = max(0.0, min(100.0, float(getattr(assumptions, "current_capacity_utilization_pct", 0) or 0)))
+    downtime_months = max(0, min(12, int(getattr(assumptions, "expansion_downtime_months", 0) or 0)))
+    disposal_proceeds = max(0.0, float(getattr(assumptions, "asset_disposal_proceeds", 0) or 0))
+    retained_contrib = max(0.0, float(getattr(assumptions, "retained_earnings_contribution", 0) or 0))
+
+    is_exp = (
+        mode == "expansion_modernization"
+        or base_rev > 0
+        or existing_assets > 0
+        or hist_sum is not None
+    )
     if not is_exp:
         return None
 
-    without_ebitda = round(base_rev - base_opex, 2)
-    without_tax = round(max(0.0, without_ebitda) * tax_dec, 2)
-    without_fcf_yr = round(without_ebitda - without_tax, 2)
+    without_ebitda_y1 = round(base_rev - base_opex, 2)
+    without_tax_y1 = round(max(0.0, without_ebitda_y1) * tax_dec, 2)
+    without_fcf_yr = round(without_ebitda_y1 - without_tax_y1, 2)
 
-    inc_fcf = [cf.free_cash_flow[0]]
+    inc_fcf = [round(cf.free_cash_flow[0] + disposal_proceeds, 2)]
     without_series = [0.0]
+    without_rev_series = [0.0]
+    without_opex_series = [0.0]
     inc_rev_series = [0.0]
+    inc_ebitda_series = [0.0]
+    consolidated_ds_series = [0.0]
+    consolidated_dscr_series: list[float | None] = [None]
+    downtime_y1_impact = 0.0
+
     for idx in range(1, horizon_years + 1):
+        scale = (1.0 + base_growth_dec) ** (idx - 1) if base_growth_dec != 0.0 else 1.0
+        w_rev_t = round(base_rev * scale, 2)
+        w_opex_t = round(base_opex * scale, 2)
+        w_ebitda_t = round(w_rev_t - w_opex_t, 2)
+        w_tax_t = round(max(0.0, w_ebitda_t) * tax_dec, 2)
+        w_fcf_t = round(w_ebitda_t - w_tax_t, 2) if base_growth_dec != 0.0 else without_fcf_yr
+
         with_fcf_t = cf.free_cash_flow[idx] if idx < len(cf.free_cash_flow) else 0.0
         with_rev_t = cf.revenue[idx] if idx < len(cf.revenue) else 0.0
-        without_series.append(without_fcf_yr)
-        inc_fcf.append(round(with_fcf_t - without_fcf_yr, 2))
-        inc_rev_series.append(round(with_rev_t - base_rev, 2))
+        with_ebitda_t = cf.ebitda[idx] if idx < len(cf.ebitda) else 0.0
+
+        # Impacto de paragem/transição no Ano 1 durante modernização (desconta proporcionalmente ao baseline)
+        if idx == 1 and downtime_months > 0 and w_fcf_t > 0:
+            downtime_y1_impact = round(w_fcf_t * (downtime_months / 12.0) * 0.5, 2)
+            with_fcf_t = round(with_fcf_t - downtime_y1_impact, 2)
+
+        without_rev_series.append(w_rev_t)
+        without_opex_series.append(w_opex_t)
+        without_series.append(w_fcf_t)
+        inc_fcf.append(round(with_fcf_t - w_fcf_t, 2))
+        inc_rev_series.append(round(with_rev_t - w_rev_t, 2))
+        inc_ebitda_series.append(round(with_ebitda_t - w_ebitda_t, 2))
+
+        new_ds_t = cf.debt_service[idx] if idx < len(cf.debt_service) else 0.0
+        old_ds_t = existing_debt_svc if idx <= rem_debt_yrs else 0.0
+        tot_ds_t = round(new_ds_t + old_ds_t, 2)
+        consolidated_ds_series.append(tot_ds_t)
+        base_cfads_t = cf.cfads[idx] if idx < len(cf.cfads) else 0.0
+        # Se a receita baseline não estiver incluída no cfads do projecto, preservamos cfads tal como modelado
+        cons_dscr = round(base_cfads_t / tot_ds_t, 4) if tot_ds_t > 0 else None
+        consolidated_dscr_series.append(cons_dscr)
+
+    valid_cons_dscrs = [d for d in consolidated_dscr_series[1:] if d is not None]
+    cons_min_dscr = round(min(valid_cons_dscrs), 4) if valid_cons_dscrs else None
 
     inc_npv = round(fm.npv(discount_rate_dec, inc_fcf), 2)
     inc_irr = fm.irr(inc_fcf)
+    inc_payback = fm.payback_period(inc_fcf)
+
     existing_equity = round(existing_assets - existing_debt, 2)
     total_assets_post = round(existing_assets + cf.capex_initial + cf.nfm_initial, 2)
     total_debt_post = round(existing_debt + debt, 2)
     total_equity_post = round(existing_equity + equity_capital, 2)
+    post_de = round(total_debt_post / total_equity_post, 2) if total_equity_post > 0 else None
+
     return {
         "is_expansion": True,
         "project_mode": mode,
         "baseline_revenue_without_project": round(base_rev, 2),
         "baseline_opex_without_project": round(base_opex, 2),
+        "baseline_revenue_growth_pct": round(base_growth_dec * 100.0, 2),
         "without_project_fcf_annual": without_fcf_yr,
+        "without_project_revenue": without_rev_series,
+        "without_project_opex": without_opex_series,
+        "without_project_fcf": without_series,
         "incremental_fcf": inc_fcf,
         "incremental_revenue": inc_rev_series,
-        "without_project_fcf": without_series,
+        "incremental_ebitda": inc_ebitda_series,
         "incremental_npv": inc_npv,
         "incremental_irr": round(inc_irr, 4) if inc_irr is not None else None,
+        "incremental_payback_years": round(inc_payback, 2) if inc_payback is not None else None,
+        "existing_debt_annual_service": round(existing_debt_svc, 2),
+        "existing_debt_remaining_years": rem_debt_yrs,
+        "consolidated_debt_service": consolidated_ds_series,
+        "consolidated_dscr_series": consolidated_dscr_series,
+        "consolidated_min_dscr": cons_min_dscr,
+        "current_capacity_utilization_pct": round(cap_util, 1),
+        "expansion_downtime_months": downtime_months,
+        "downtime_y1_impact": downtime_y1_impact,
+        "asset_disposal_proceeds": round(disposal_proceeds, 2),
+        "retained_earnings_contribution": round(retained_contrib, 2),
+        "historical_summary": hist_sum,
         "starting_balance_sheet": {
             "existing_assets_value": round(existing_assets, 2),
+            "existing_cash_balance": round(existing_cash, 2),
+            "existing_working_capital": round(existing_wc, 2),
             "existing_debt_balance": round(existing_debt, 2),
             "existing_equity_balance": existing_equity,
+            "retained_earnings_contribution": round(retained_contrib, 2),
             "new_capex": round(cf.capex_initial, 2),
             "new_nfm": round(cf.nfm_initial, 2),
             "new_debt": round(debt, 2),
@@ -73,6 +237,7 @@ def _compute_expansion_summary(
             "total_post_expansion_assets": total_assets_post,
             "total_post_expansion_debt": total_debt_post,
             "total_post_expansion_equity": total_equity_post,
+            "post_expansion_debt_to_equity": post_de,
             "balance_diff": round(total_assets_post - (total_debt_post + total_equity_post), 2),
         },
     }
@@ -1299,6 +1464,8 @@ class ViabilityCalculator(IFinancialCalculator):
             "net_fx_position_annual_usd": fx_sum.get("net_fx_position_annual_usd"),
             "incremental_npv": (cash_flows.expansion_summary or {}).get("incremental_npv"),
             "incremental_irr": (cash_flows.expansion_summary or {}).get("incremental_irr"),
+            "incremental_payback_years": (cash_flows.expansion_summary or {}).get("incremental_payback_years"),
+            "consolidated_min_dscr": (cash_flows.expansion_summary or {}).get("consolidated_min_dscr"),
             "is_expansion_project": bool((cash_flows.expansion_summary or {}).get("is_expansion")),
         }
 

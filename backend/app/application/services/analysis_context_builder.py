@@ -162,6 +162,9 @@ class AnalysisContextBuilder:
             if was_legal and "depreciation_years" not in override_keys:
                 base_data["depreciation_years"] = "5"
 
+        if "project_mode" not in base_data and getattr(project, "project_mode", None):
+            base_data["project_mode"] = str(project.project_mode)
+
         return FinancialAssumptions.from_dict(base_data)
 
     def resolve_investment_decimal(

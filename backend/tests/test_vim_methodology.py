@@ -321,6 +321,70 @@ class TestVimMethodology(unittest.TestCase):
         )
         self.assertEqual(validated_task["wbs_code"], "2.5")
 
+    def test_expansion_historical_consolidated_dscr_and_extractor(self) -> None:
+        from app.application.services.company_document_extractor import CompanyDocumentExtractor
+
+        sample_balanco = (
+            "BALANÇO E DEMONSTRAÇÃO DE RESULTADOS 2025\n"
+            "NIF: 5401234567\n"
+            "Volume de Negócios: Kz 120.000.000,00\n"
+            "Custos Operacionais: Kz 78.000.000,00\n"
+            "EBITDA: Kz 42.000.000,00\n"
+            "Resultado Líquido do Exercício: Kz 24.500.000,00\n"
+            "Total do Activo: Kz 210.000.000,00\n"
+            "Empréstimos Obtidos: Kz 50.000.000,00\n"
+            "Total do Capital Próprio: Kz 140.000.000,00\n"
+            "Caixa e Equivalentes: Kz 18.000.000,00\n"
+        )
+        extracted = CompanyDocumentExtractor().extract(sample_balanco.encode("utf-8"), filename="balanco_2025.txt")
+        num = extracted["financial_metrics"]["numeric"]
+        self.assertEqual(num["revenue"], 120_000_000.0)
+        self.assertEqual(num["opex"], 78_000_000.0)
+        self.assertEqual(num["total_assets"], 210_000_000.0)
+        self.assertEqual(num["total_debt"], 50_000_000.0)
+        self.assertEqual(num["equity"], 140_000_000.0)
+        self.assertEqual(num["cash"], 18_000_000.0)
+
+        calc = ViabilityCalculator()
+        assump = FinancialAssumptions(
+            annual_revenue_year1=Decimal("260000000"),
+            opex_annual=Decimal("130000000"),
+            discount_rate=Decimal("14"),
+            tax_rate=Decimal("25"),
+            debt_ratio=Decimal("40"),
+            interest_rate=Decimal("15"),
+            depreciation_years=5,
+            project_mode="expansion_modernization",
+            baseline_revenue_growth_pct=Decimal("4"),
+            existing_debt_annual_service=Decimal("15000000"),
+            existing_debt_remaining_years=3,
+            existing_cash_balance=Decimal("18000000"),
+            current_capacity_utilization_pct=Decimal("82"),
+            expansion_downtime_months=2,
+            asset_disposal_proceeds=Decimal("10000000"),
+            retained_earnings_contribution=Decimal("20000000"),
+            historical_financials=[
+                {"year": 2023, "revenue": 90_000_000, "opex": 62_000_000, "total_assets": 180_000_000, "total_debt": 65_000_000, "equity": 100_000_000},
+                {"year": 2024, "revenue": 105_000_000, "opex": 70_000_000, "total_assets": 195_000_000, "total_debt": 58_000_000, "equity": 120_000_000},
+                {"year": 2025, "revenue": 120_000_000, "opex": 78_000_000, "total_assets": 210_000_000, "total_debt": 50_000_000, "equity": 140_000_000, "cash": 18_000_000},
+            ],
+        )
+        cf = calc.build_cash_flows(assump, horizon_years=5, initial_investment=160_000_000.0)
+        res = calc.calculate_indicators(assump, cf, initial_investment=160_000_000.0, horizon_years=5, currency="AOA")
+        exp = cf.expansion_summary
+        self.assertIsNotNone(exp)
+        self.assertEqual(exp["baseline_revenue_without_project"], 120_000_000.0)
+        self.assertEqual(exp["starting_balance_sheet"]["existing_assets_value"], 210_000_000.0)
+        self.assertEqual(exp["starting_balance_sheet"]["existing_debt_balance"], 50_000_000.0)
+        self.assertEqual(exp["starting_balance_sheet"]["balance_diff"], 0.0)
+        self.assertGreater(exp["downtime_y1_impact"], 0.0)
+        self.assertIsNotNone(exp["consolidated_min_dscr"])
+        self.assertIsNotNone(res.summary["consolidated_min_dscr"])
+        hist = exp["historical_summary"]
+        self.assertEqual(hist["years_count"], 3)
+        self.assertEqual(hist["latest_year"], 2025)
+        self.assertGreater(hist["historical_revenue_cagr_pct"], 10.0)
+
 
 if __name__ == "__main__":
     unittest.main()

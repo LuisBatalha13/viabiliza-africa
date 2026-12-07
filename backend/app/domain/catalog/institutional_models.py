@@ -362,10 +362,16 @@ def _build_unido_dossier(
         ])
 
     # Módulo 6 — Análise Incremental (Expansão vs Greenfield)
-    if is_expansion:
-        existing_assets_val = round(capex * 0.45, 2)
-        without_rev = round(rev_y1 * 0.52, 2)
+    exp_cf = cf.get("expansion_summary") if isinstance(cf.get("expansion_summary"), dict) else None
+    if is_expansion or (exp_cf and exp_cf.get("is_expansion")):
+        sb = (exp_cf.get("starting_balance_sheet") or {}) if exp_cf else {}
+        existing_assets_val = _f(sb.get("existing_assets_value"), round(capex * 0.45, 2))
+        existing_debt_val = _f(sb.get("existing_debt_balance"), 0.0)
+        without_rev = _f((exp_cf or {}).get("baseline_revenue_without_project"), round(rev_y1 * 0.52, 2))
         inc_rev = round(rev_y1 - without_rev, 2)
+        inc_npv_v = (exp_cf or {}).get("incremental_npv")
+        inc_irr_v = (exp_cf or {}).get("incremental_irr")
+        cons_dscr_v = (exp_cf or {}).get("consolidated_min_dscr")
         module6_title = _t(
             language,
             "Módulo 6 UNIDO: Análise Incremental de Expansão / Modernização (Com vs Sem Projecto)",
@@ -375,7 +381,11 @@ def _build_unido_dossier(
             [
                 _t(language, "Valorização de Activos Existentes (Starting Balance)", "Existing Assets Valuation (Starting Balance)"),
                 f"{existing_assets_val:,.2f}",
-                _t(language, "Património produtivo pré-existente reavaliado a valor de mercado", "Pre-existing productive assets revalued at fair market value"),
+                _t(
+                    language,
+                    f"Património pré-existente (Dívida anterior: {existing_debt_val:,.2f})",
+                    f"Pre-existing assets (Prior debt: {existing_debt_val:,.2f})",
+                ),
             ],
             [
                 _t(language, "Capacidade / Receita Sem Projecto (Baseline)", "Without-Project Capacity / Revenue (Baseline)"),
@@ -390,9 +400,19 @@ def _build_unido_dossier(
             [
                 _t(language, "Incremento Líquido de Receita (Com - Sem)", "Net Incremental Revenue (With - Without)"),
                 f"+{inc_rev:,.2f} / {_t(language, 'ano', 'yr')}",
-                _t(language, f"Margem EBITDA incremental de {ebitda_m:.1f}% e redução de perdas", f"Incremental EBITDA margin of {ebitda_m:.1f}% & loss reduction"),
+                _t(
+                    language,
+                    (f"VPL Inc.: {inc_npv_v:,.0f} · TIR Inc.: {inc_irr_v:.1f}%" if inc_npv_v is not None and inc_irr_v is not None else f"Margem EBITDA de {ebitda_m:.1f}%"),
+                    (f"Inc. NPV: {inc_npv_v:,.0f} · Inc. IRR: {inc_irr_v:.1f}%" if inc_npv_v is not None and inc_irr_v is not None else f"EBITDA margin of {ebitda_m:.1f}%"),
+                ),
             ],
         ]
+        if cons_dscr_v is not None:
+            module6_rows.append([
+                _t(language, "DSCR Consolidado Mínimo (Dívida Antiga + Nova)", "Minimum Consolidated DSCR (Existing + New Debt)"),
+                f"{float(cons_dscr_v):.2f}x",
+                _t(language, "Cobertura conjunta das prestações existentes e novas", "Joint coverage of existing and new debt service"),
+            ])
         module6_comment = _t(
             language,
             f"Segundo o <b>Módulo 6 da UNIDO</b>, a avaliação de projectos de expansão exige comparar os fluxos <b>Com Projecto</b> vs <b>Sem Projecto</b>, "

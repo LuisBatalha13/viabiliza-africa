@@ -54,13 +54,56 @@ export function VimDepthSummary({
                 {expansion.incremental_irr !== null ? `${expansion.incremental_irr.toFixed(1)}%` : "—"}
               </dd>
             </div>
-            {expansion.starting_balance_sheet ? (
+            {expansion.incremental_payback_years !== undefined && expansion.incremental_payback_years !== null ? (
               <div className="flex justify-between gap-2">
-                <dt className="text-zinc-500">{isEn ? "Existing Assets" : "Activos Existentes"}</dt>
-                <dd className="font-mono text-zinc-700 dark:text-zinc-300">
-                  {formatMoney(expansion.starting_balance_sheet.existing_assets_value, currency)}
+                <dt className="text-zinc-500">{isEn ? "Incremental Payback" : "Payback Incremental"}</dt>
+                <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                  {expansion.incremental_payback_years.toFixed(1)} {isEn ? "yrs" : "anos"}
                 </dd>
               </div>
+            ) : null}
+            {expansion.consolidated_min_dscr !== undefined && expansion.consolidated_min_dscr !== null ? (
+              <div className="flex justify-between gap-2">
+                <dt className="text-zinc-500">{isEn ? "Consolidated DSCR (Min)" : "DSCR Consolidado (Mín.)"}</dt>
+                <dd className="font-mono font-semibold text-teal-700">
+                  {expansion.consolidated_min_dscr.toFixed(2)}x
+                </dd>
+              </div>
+            ) : null}
+            {expansion.historical_summary ? (
+              <div className="flex justify-between gap-2">
+                <dt className="text-zinc-500">
+                  {isEn ? `Hist. CAGR (${expansion.historical_summary.years_count}y)` : `CAGR Hist. (${expansion.historical_summary.years_count}a)`}
+                </dt>
+                <dd className="font-mono text-zinc-700 dark:text-zinc-300">
+                  {expansion.historical_summary.historical_revenue_cagr_pct.toFixed(1)}%
+                </dd>
+              </div>
+            ) : null}
+            {expansion.starting_balance_sheet ? (
+              <>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-zinc-500">{isEn ? "Existing Assets" : "Activos Existentes"}</dt>
+                  <dd className="font-mono text-zinc-700 dark:text-zinc-300">
+                    {formatMoney(expansion.starting_balance_sheet.existing_assets_value, currency)}
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <dt className="text-zinc-500">{isEn ? "Post-Expansion Assets" : "Activos Pós-Expansão"}</dt>
+                  <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                    {formatMoney(expansion.starting_balance_sheet.total_post_expansion_assets, currency)}
+                  </dd>
+                </div>
+                {expansion.starting_balance_sheet.post_expansion_debt_to_equity !== undefined &&
+                expansion.starting_balance_sheet.post_expansion_debt_to_equity !== null ? (
+                  <div className="flex justify-between gap-2">
+                    <dt className="text-zinc-500">{isEn ? "Post-Exp. Debt/Equity" : "Dívida/CP Pós-Expansão"}</dt>
+                    <dd className="font-mono text-zinc-700 dark:text-zinc-300">
+                      {expansion.starting_balance_sheet.post_expansion_debt_to_equity.toFixed(2)}x
+                    </dd>
+                  </div>
+                ) : null}
+              </>
             ) : null}
           </dl>
         </div>
