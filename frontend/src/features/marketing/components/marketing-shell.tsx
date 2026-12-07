@@ -1,12 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { MessageCircle, Users, X } from "lucide-react";
 
 import { MarketingHeader } from "@/features/marketing/components/marketing-header";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import {
+  WHATSAPP_COMMERCIAL_PHONE,
+  WHATSAPP_COMMERCIAL_URL,
+  WHATSAPP_GROUP_INVITE_URL,
+} from "@/lib/constants/community-links";
 
 export function MarketingShell({ children }: { children: ReactNode }) {
+  const [waOpen, setWaOpen] = useState(false);
+
   return (
     <div className="landing-page min-h-screen bg-[#f8faf9] font-[family-name:var(--font-inter)] text-zinc-900">
       <MarketingHeader />
@@ -55,11 +63,35 @@ export function MarketingShell({ children }: { children: ReactNode }) {
               </div>
               <div className="col-span-2 sm:col-span-1">
                 <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">Contacto</p>
-                <p className="mt-3 text-sm text-zinc-600">
-                  <a href="mailto:comercial@viabiliza.africa" className="transition hover:text-[#047857]">
-                    comercial@viabiliza.africa
-                  </a>
-                </p>
+                <ul className="mt-3 space-y-2 text-sm text-zinc-600">
+                  <li>
+                    <a href="mailto:comercial@viabiliza.africa" className="transition hover:text-[#047857]">
+                      comercial@viabiliza.africa
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href={WHATSAPP_COMMERCIAL_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-medium text-[#047857] transition hover:underline"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      <span>WhatsApp: {WHATSAPP_COMMERCIAL_PHONE}</span>
+                    </a>
+                  </li>
+                  <li>
+                    <a
+                      href={WHATSAPP_GROUP_INVITE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 font-medium text-zinc-700 transition hover:text-[#047857] hover:underline"
+                    >
+                      <Users className="h-3.5 w-3.5" />
+                      <span>Grupo Oficial WhatsApp</span>
+                    </a>
+                  </li>
+                </ul>
               </div>
             </div>
           </div>
@@ -68,6 +100,61 @@ export function MarketingShell({ children }: { children: ReactNode }) {
           </p>
         </div>
       </footer>
+
+      {/* Floating Commercial WhatsApp & Official Group Widget (Public Pages Only) */}
+      <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-2">
+        {waOpen ? (
+          <div className="w-72 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-100 pb-2">
+              <p className="text-xs font-bold text-zinc-900">ViabilizA+ no WhatsApp</p>
+              <button
+                type="button"
+                onClick={() => setWaOpen(false)}
+                className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700"
+                aria-label="Fechar WhatsApp"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="mt-2.5 space-y-2">
+              <a
+                href={WHATSAPP_COMMERCIAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs font-semibold text-emerald-950 transition hover:bg-emerald-100"
+              >
+                <MessageCircle className="h-4 w-4 shrink-0 text-[#047857]" />
+                <div>
+                  <p>Atendimento Comercial</p>
+                  <p className="text-[11px] font-normal text-emerald-800">{WHATSAPP_COMMERCIAL_PHONE}</p>
+                </div>
+              </a>
+              <a
+                href={WHATSAPP_GROUP_INVITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-2.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-semibold text-zinc-900 transition hover:bg-zinc-100"
+              >
+                <Users className="h-4 w-4 shrink-0 text-[#047857]" />
+                <div>
+                  <p>Grupo Oficial de Novidades</p>
+                  <p className="text-[11px] font-normal text-zinc-600">Dicas bancárias, planos & campanhas</p>
+                </div>
+              </a>
+            </div>
+          </div>
+        ) : null}
+
+        <button
+          type="button"
+          onClick={() => setWaOpen((v) => !v)}
+          className="inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-2.5 text-xs font-bold text-white shadow-lg transition hover:bg-[#1ebe5d]"
+          aria-label="WhatsApp ViabilizA+"
+        >
+          <MessageCircle className="h-4 w-4" />
+          <span className="hidden sm:inline">WhatsApp</span>
+        </button>
+      </div>
     </div>
   );
 }

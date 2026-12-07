@@ -14,6 +14,7 @@ import {
   CircleDollarSign,
   FolderOpen,
   Globe2,
+  MessageCircle,
   Network,
   Palette,
   Play,
@@ -21,12 +22,18 @@ import {
   ShieldCheck,
   Sparkles,
   TrendingUp,
+  Users,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { THEME_OPTIONS, useTheme } from "@/components/providers/theme-provider";
+import {
+  WHATSAPP_COMMERCIAL_PHONE,
+  WHATSAPP_COMMERCIAL_URL,
+  WHATSAPP_GROUP_INVITE_URL,
+} from "@/lib/constants/community-links";
 import type { DashboardAlert, DashboardMetrics } from "@/features/dashboard/lib/dashboard-analytics";
 import type { User } from "@/lib/types/auth";
 import type { Project } from "@/lib/types/project";
@@ -539,6 +546,46 @@ export function ComfarDashboardWorkspace({
                 </Link>
               </div>
             ) : null}
+          </div>
+
+          {/* Community & Commercial WhatsApp Card */}
+          <div className="va-light-surface overflow-hidden rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/70 via-white to-teal-50/40 p-3.5 text-slate-900 shadow-xs">
+            <div className="flex items-center gap-2">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#25D366]/15 text-[#047857]">
+                <MessageCircle className="h-4 w-4" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-slate-900">
+                  {isEn ? "ViabilizA+ Community & Support" : "Comunidade & Suporte WhatsApp"}
+                </p>
+                <p className="text-[11px] text-slate-600">
+                  {isEn
+                    ? "Bankable tips, updates & commercial support"
+                    : "Novidades, dicas bancárias e atendimento comercial"}
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <a
+                href={WHATSAPP_GROUP_INVITE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#047857] px-2.5 py-2 text-[11px] font-bold text-white transition hover:bg-[#065f46]"
+              >
+                <Users className="h-3.5 w-3.5" />
+                <span>{isEn ? "Official Group" : "Grupo Oficial"}</span>
+              </a>
+              <a
+                href={WHATSAPP_COMMERCIAL_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={WHATSAPP_COMMERCIAL_PHONE}
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-2 text-[11px] font-bold text-emerald-900 transition hover:bg-emerald-50"
+              >
+                <MessageCircle className="h-3.5 w-3.5 text-[#047857]" />
+                <span>{isEn ? "Commercial" : "Comercial"}</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>

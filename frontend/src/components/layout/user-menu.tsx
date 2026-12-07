@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, CreditCard, LogOut, Shield } from "lucide-react";
+import { ChevronDown, CreditCard, LogOut, MessageCircle, Shield, Users } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { AnchoredPanel } from "@/components/ui/anchored-panel";
 import { useI18n } from "@/components/providers/locale-provider";
+import {
+  WHATSAPP_COMMERCIAL_PHONE,
+  WHATSAPP_COMMERCIAL_URL,
+  WHATSAPP_GROUP_INVITE_URL,
+} from "@/lib/constants/community-links";
 import { cn } from "@/lib/utils/cn";
 import type { User, UserRole } from "@/lib/types/auth";
 
@@ -98,6 +103,28 @@ export function UserMenu({ user, onLogout, className }: UserMenuProps) {
               <CreditCard className="h-4 w-4 text-zinc-400" />
               {t("userMenu.profile")}
             </Link>
+            <a
+              href={WHATSAPP_GROUP_INVITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-zinc-700 transition hover:bg-emerald-50/70"
+            >
+              <Users className="h-4 w-4 text-emerald-600" />
+              Grupo Oficial WhatsApp
+            </a>
+            <a
+              href={WHATSAPP_COMMERCIAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-zinc-700 transition hover:bg-emerald-50/70"
+            >
+              <MessageCircle className="h-4 w-4 text-emerald-600" />
+              Suporte ({WHATSAPP_COMMERCIAL_PHONE})
+            </a>
             <button
               type="button"
               role="menuitem"

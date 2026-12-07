@@ -4,7 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 
+import { MessageCircle, Users } from "lucide-react";
+
 import { BRAND_LOGO_PATH } from "@/lib/constants/brand-assets";
+import {
+  WHATSAPP_COMMERCIAL_PHONE,
+  WHATSAPP_COMMERCIAL_URL,
+  WHATSAPP_GROUP_INVITE_URL,
+} from "@/lib/constants/community-links";
 
 export function LandingCtaSection() {
   const reduce = useReducedMotion();
@@ -83,6 +90,27 @@ export function LandingCtaSection() {
               </Link>
             </motion.div>
           </motion.div>
+          <div className="mt-5 flex flex-wrap items-center justify-center gap-4 text-xs text-emerald-100/90">
+            <a
+              href={WHATSAPP_GROUP_INVITE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:text-white hover:underline"
+            >
+              <Users className="h-3.5 w-3.5 text-[#25D366]" />
+              <span>Entrar no Grupo Oficial WhatsApp</span>
+            </a>
+            <span className="opacity-40">·</span>
+            <a
+              href={WHATSAPP_COMMERCIAL_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:text-white hover:underline"
+            >
+              <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
+              <span>Comercial: {WHATSAPP_COMMERCIAL_PHONE}</span>
+            </a>
+          </div>
         </div>
       </motion.div>
     </section>
