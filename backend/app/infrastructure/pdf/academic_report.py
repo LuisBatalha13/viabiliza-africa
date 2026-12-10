@@ -416,6 +416,7 @@ class AcademicReportPdf(InternationalReportPdf):
         )
 
         self._build_page1_cover()
+        self._build_page1b_inner_guard()
         self._build_academic_toc_and_objectives()
         self._build_page3_executive_summary_and_kpis()
         self._build_page4_business_and_market()
@@ -434,6 +435,7 @@ class AcademicReportPdf(InternationalReportPdf):
         self._build_academic_case_study_and_teacher_guide()
         self._build_page11_honor_declaration_and_certification()
         self._build_academic_bibliography()
+        self._build_back_cover()
 
         prefix = "Academic Case:" if self._is_en else "Caso Académico:"
 
@@ -448,6 +450,9 @@ class AcademicReportPdf(InternationalReportPdf):
             c.promoter_type = getattr(self.data.project, "promoter_type", None)
             c.report_kind = "academic"
             c.teaser_mode = False
+            c.lang = self.lang
+            c.country_label = self._country_name
+            c.sector_label = self._sector_pt
             return c
 
         doc.build(self.elements, canvasmaker=make_canvas)

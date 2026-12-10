@@ -36,15 +36,15 @@ def _resolve_chart_colors(theme: ReportTheme | None) -> dict:
     if theme is None:
         return {
             "primary": NAVY,
-            "accent": EMERALD,
+            "accent": colors.HexColor("#2F5D50"),
             "accent_soft": EMERALD_SOFT,
-            "secondary": GOLD,
+            "secondary": colors.HexColor("#C6973F"),
             "muted": SLATE,
             "muted_light": SLATE_LIGHT,
             "grid": GRID_COLOR,
-            "danger": ROSE,
+            "danger": colors.HexColor("#B44C34"),
             "danger_soft": ROSE_SOFT,
-            "bg": BG_CARD,
+            "bg": colors.white,
             "palette": PALETTE,
         }
     if theme.key == "executive":
@@ -56,39 +56,39 @@ def _resolve_chart_colors(theme: ReportTheme | None) -> dict:
             "muted": theme.text_muted,
             "muted_light": colors.HexColor("#94A3B8"),
             "grid": colors.HexColor("#E5DDD3"),
-            "danger": theme.danger,
+            "danger": colors.HexColor("#B44C34"),
             "danger_soft": theme.soft_danger,
             "bg": colors.white,
             "palette": [
                 colors.HexColor("#0B2265"),
                 colors.HexColor("#F5A623"),
-                colors.HexColor("#2563EB"),
-                colors.HexColor("#475569"),
+                colors.HexColor("#2F5D50"),
+                colors.HexColor("#6482A0"),
                 colors.HexColor("#D98218"),
                 colors.HexColor("#64748B"),
             ],
         }
     return {
         "primary": theme.primary,
-        "accent": theme.accent_secondary if theme.key == "classic" else theme.accent,
+        "accent": colors.HexColor("#2F5D50") if theme.key in ("modern", "minimal") else (theme.accent_secondary if theme.key == "classic" else theme.accent),
         "accent_soft": theme.soft_positive,
-        "secondary": theme.accent if theme.key == "classic" else theme.accent_secondary,
+        "secondary": colors.HexColor("#C6973F") if theme.key in ("modern", "minimal") else (theme.accent if theme.key == "classic" else theme.accent_secondary),
         "muted": theme.text_muted,
         "muted_light": theme.border,
         "grid": theme.border_light,
-        "danger": theme.danger,
+        "danger": colors.HexColor("#B44C34"),
         "danger_soft": theme.soft_danger,
-        "bg": theme.bg_card,
+        "bg": colors.white if theme.key in ("modern", "minimal") else theme.bg_card,
         "palette": theme.chart_palette,
     }
 
 
 def _draw_editorial_chart_frame(d: Drawing, width: float, height: float, c: dict, title: str) -> None:
-    """Fundo editorial limpo com filete superior duplo BDC (sem caixas pesadas)."""
-    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.45))
-    d.add(Rect(0, height - 2.2, width, 2.2, fillColor=c["primary"], strokeColor=c["primary"], strokeWidth=0))
-    d.add(Rect(0, height - 2.2, min(28.0, width * 0.14), 2.2, fillColor=c["accent"], strokeColor=c["accent"], strokeWidth=0))
-    d.add(String(10, height - 16, title, fontName="Helvetica-Bold", fontSize=8.4, fillColor=c["primary"]))
+    """Fundo editorial limpo estilo Pareto/BDC com filete superior fino e sem caixas pesadas."""
+    d.add(Rect(0, 0, width, height, fillColor=c["bg"], strokeColor=c["grid"], strokeWidth=0.35))
+    d.add(Line(0, height - 1.2, width, height - 1.2, strokeColor=c["primary"], strokeWidth=1.5))
+    d.add(Line(0, height - 1.2, min(30.0, width * 0.14), height - 1.2, strokeColor=c["secondary"], strokeWidth=2.0))
+    d.add(String(10, height - 15, title, fontName="Helvetica-Bold", fontSize=8.2, fillColor=c["primary"]))
 
 
 def _is_en(language: str | None) -> bool:
@@ -305,17 +305,26 @@ def build_tornado_sensitivity_chart(
     theme: ReportTheme | None = None,
     language: str = "pt",
 ) -> Drawing:
-    """Gráfico 4: Gráfico Tornado da Análise de Sensibilidade (Impacto no VPL)."""
+    """Gráfico Tornado divergente estilo Pareto Fig. 75 (Tijolo Desfavorável vs Pinho Favorável)."""
     c = _resolve_chart_colors(theme)
     d = Drawing(width, height)
-    _draw_editorial_chart_frame(d, width, height, c, _t(language, "Diagrama Tornado — Impacto no VPL", "Tornado Chart — NPV Sensitivity"))
+    _draw_editorial_chart_frame(d, width, height, c, _t(language, "Diagrama Tornado — Sensibilidade do VPL", "Tornado Chart — NPV Sensitivity"))
 
     items = tornado_items[:5]
     if not items:
         d.add(String(width / 2, height / 2, _t(language, "Sem análise de sensibilidade", "No sensitivity data"), fontName="Helvetica", fontSize=7.5, fillColor=c["muted"], textAnchor="middle"))
         return d
 
-    px0, py0, pw, ph = 85, 22, width - 98, height - 44
+    brick = colors.HexColor("#B44C34")
+    pine = colors.HexColor("#2F5D50")
+
+    # Legenda discreta topo direito
+    d.add(Rect(width - 134, height - 26, 6, 6, fillColor=brick, strokeColor=brick, strokeWidth=0))
+    d.add(String(width - 125, height - 25.2, _t(language, "Desfavorável", "Downside"), fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    d.add(Rect(width - 68, height - 26, 6, 6, fillColor=pine, strokeColor=pine, strokeWidth=0))
+    d.add(String(width - 59, height - 25.2, _t(language, "Favorável", "Upside"), fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+
+    px0, py0, pw, ph = 86, 22, width - 118, height - 52
     deltas = []
     for it in items:
         low_d = float(it.get("low_npv", base_npv)) - base_npv
@@ -326,30 +335,37 @@ def build_tornado_sensitivity_chart(
     if dmax <= dmin:
         dmax = dmin + 1.0
     span = dmax - dmin
+    bar_x0 = px0 + 26
+    bar_pw = max(40.0, pw - 42)
 
     def x_map(v: float) -> float:
-        return px0 + ((v - dmin) / span) * pw
+        return bar_x0 + ((v - dmin) / span) * bar_pw
 
     x_zero = x_map(0.0)
     d.add(Line(x_zero, py0, x_zero, py0 + ph, strokeColor=c["primary"], strokeWidth=0.9))
 
     row_h = ph / len(items)
-    bar_h = min(13.0, row_h * 0.58)
+    bar_h = min(13.0, row_h * 0.56)
     for idx, it in enumerate(items):
         cy = py0 + ph - (idx + 0.5) * row_h
-        lbl = str(it.get("label") or it.get("key") or _t(language, "Variável", "Variable"))[:16]
+        lbl = str(it.get("label") or it.get("key") or _t(language, "Variável", "Variable"))[:15]
         low_d = float(it.get("low_npv", base_npv)) - base_npv
         high_d = float(it.get("high_npv", base_npv)) - base_npv
 
-        d.add(String(px0 - 4, cy - 2.5, lbl, fontName="Helvetica", fontSize=6.2, fillColor=c["primary"], textAnchor="end"))
+        d.add(Line(px0, cy, px0 + pw, cy, strokeColor=c["grid"], strokeWidth=0.35, strokeDashArray=[2, 2]))
+        d.add(String(px0 - 4, cy - 2.3, lbl, fontName="Helvetica-Bold" if idx == 0 else "Helvetica", fontSize=6.1, fillColor=c["primary"], textAnchor="end"))
         for delta in (low_d, high_d):
-            col = c["accent"] if delta >= 0 else c["danger"]
+            col = pine if delta >= 0 else brick
             x_d = x_map(delta)
             bx = min(x_zero, x_d)
             bw = max(1.0, abs(x_d - x_zero))
             d.add(Rect(bx, cy - bar_h / 2.0, bw, bar_h, fillColor=col, strokeColor=col, strokeWidth=0))
+            if abs(delta) > span * 0.04:
+                lbl_val = f"{'+' if delta > 0 else ''}{_fmt_compact(delta)}"
+                tx = x_d + (2.5 if delta >= 0 else -2.5)
+                d.add(String(tx, cy - 2.1, lbl_val, fontName="Helvetica", fontSize=5.2, fillColor=col, textAnchor="start" if delta >= 0 else "end"))
 
-    d.add(String(x_zero, py0 - 11, f"Base: {_fmt_compact(base_npv)} {currency}", fontName="Helvetica-Bold", fontSize=6.2, fillColor=c["primary"], textAnchor="middle"))
+    d.add(String(x_zero, py0 - 11, f"Base: {_fmt_compact(base_npv)} {currency}", fontName="Helvetica-Bold", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
     return d
 
 
@@ -1700,3 +1716,156 @@ def build_wacc_stress_chart(
         tag = f"{wacc_rates_pct[i]:.1f}%*" if is_base else f"{wacc_rates_pct[i]:.1f}%"
         d.add(String(cx, 8, tag, fontName="Helvetica-Bold" if is_base else "Helvetica", fontSize=6.0, fillColor=c["primary"], textAnchor="middle"))
     return d
+
+
+def build_dumbbell_comparison_chart(
+    items: list[tuple[str, float, float, str]],
+    *,
+    start_label: str = "Ano 1",
+    end_label: str = "Ano N",
+    title: str = "Evolução Comparativa dos Rácios e Margens",
+    width: float = 510,
+    height: float = 148,
+    theme: ReportTheme | None = None,
+    language: str = "pt",
+) -> Drawing:
+    """Gráfico Dumbbell (Amplitude por Pontos) estilo Pareto Fig. 2 — Ano 1 (○) vs Horizonte Final (●)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    _draw_editorial_chart_frame(d, width, height, c, title)
+
+    rows = list(items[:6])
+    if not rows:
+        return d
+
+    navy = c["primary"]
+    steel = colors.HexColor("#6482A0")
+    pine = colors.HexColor("#2F5D50")
+    brick = colors.HexColor("#B44C34")
+
+    # Legenda superior direita
+    d.add(Circle(width - 132, height - 13, 3.0, fillColor=colors.white, strokeColor=steel, strokeWidth=1.1))
+    d.add(String(width - 126, height - 15.5, start_label[:12], fontName="Helvetica", fontSize=6.2, fillColor=c["muted"]))
+    d.add(Circle(width - 66, height - 13, 3.2, fillColor=navy, strokeColor=navy, strokeWidth=0))
+    d.add(String(width - 60, height - 15.5, end_label[:12], fontName="Helvetica-Bold", fontSize=6.2, fillColor=navy))
+
+    all_vals = [float(v1) for _, v1, _, _ in rows] + [float(v2) for _, _, v2, _ in rows] + [0.0]
+    vmin, vmax = min(all_vals), max(all_vals)
+    if vmax <= vmin:
+        vmax = vmin + 1.0
+    pad = (vmax - vmin) * 0.08
+    vmin -= pad
+    vmax += pad
+    span = vmax - vmin
+
+    px0, py0, pw, ph = 118, 20, width - 175, height - 44
+
+    def x_map(v: float) -> float:
+        return px0 + ((v - vmin) / span) * pw
+
+    if vmin <= 0 <= vmax:
+        xz = x_map(0.0)
+        d.add(Line(xz, py0, xz, py0 + ph, strokeColor=c["grid"], strokeWidth=0.8))
+
+    row_h = ph / len(rows)
+    for idx, (lbl, v_start, v_end, unit) in enumerate(rows):
+        cy = py0 + ph - (idx + 0.5) * row_h
+        x1 = x_map(float(v_start))
+        x2 = x_map(float(v_end))
+        improved = float(v_end) >= float(v_start)
+        bar_col = colors.HexColor("#CBD5E1")
+        dot_end_col = pine if improved else brick
+
+        d.add(Line(px0, cy, px0 + pw, cy, strokeColor=c["grid"], strokeWidth=0.35, strokeDashArray=[2, 2]))
+        d.add(String(px0 - 6, cy - 2.3, str(lbl)[:22], fontName="Helvetica-Bold", fontSize=6.3, fillColor=navy, textAnchor="end"))
+
+        # Barra conectora entre os dois marcos
+        d.add(Line(x1, cy, x2, cy, strokeColor=bar_col, strokeWidth=3.2))
+        d.add(Circle(x1, cy, 3.5, fillColor=colors.white, strokeColor=steel, strokeWidth=1.2))
+        d.add(Circle(x2, cy, 3.8, fillColor=dot_end_col, strokeColor=colors.white, strokeWidth=0.6))
+
+        delta_val = float(v_end) - float(v_start)
+        delta_txt = f"{delta_val:+.1f}{unit}" if abs(delta_val) < 1000 else f"{'+' if delta_val >= 0 else ''}{_fmt_compact(delta_val)}{unit}"
+        d.add(String(width - 10, cy - 2.3, delta_txt, fontName="Helvetica-Bold", fontSize=6.3, fillColor=dot_end_col, textAnchor="end"))
+
+    return d
+
+
+def build_diverging_waterfall_chart(
+    years: list[int],
+    annual_values: list[float],
+    *,
+    cumulative_values: list[float] | None = None,
+    currency: str = "AOA",
+    title: str = "Fluxo Líquido Anual & Acumulado (Divergência Positivo/Negativo)",
+    width: float = 510,
+    height: float = 148,
+    theme: ReportTheme | None = None,
+    language: str = "pt",
+) -> Drawing:
+    """Gráfico de barras divergentes + linha acumulada estilo Pareto Fig. 11 (Navy > 0 vs Tijolo < 0)."""
+    c = _resolve_chart_colors(theme)
+    d = Drawing(width, height)
+    _draw_editorial_chart_frame(d, width, height, c, title)
+
+    n = min(len(years), len(annual_values))
+    if n <= 0:
+        return d
+
+    navy = c["primary"]
+    brick = colors.HexColor("#B44C34")
+    gold = colors.HexColor("#C6973F")
+
+    vals = [float(v) for v in annual_values[:n]]
+    cums = [float(v) for v in (cumulative_values[:n] if cumulative_values and len(cumulative_values) >= n else [])]
+    all_v = vals + cums + [0.0]
+    vmin, vmax = min(all_v), max(all_v)
+    if vmax <= vmin:
+        vmax = vmin + 1.0
+    span = vmax - vmin
+
+    px0, py0, pw, ph = 52, 24, width - 72, height - 52
+
+    def y_map(v: float) -> float:
+        return py0 + ((v - vmin) / span) * ph
+
+    y_zero = y_map(0.0)
+    for frac in (0.0, 0.5, 1.0):
+        yp = py0 + frac * ph
+        yv = vmin + frac * span
+        d.add(Line(px0, yp, px0 + pw, yp, strokeColor=c["grid"], strokeWidth=0.45, strokeDashArray=[2, 2]))
+        d.add(String(px0 - 4, yp - 2.3, _fmt_compact(yv), fontName="Helvetica", fontSize=6.0, fillColor=c["muted"], textAnchor="end"))
+
+    d.add(Line(px0, y_zero, px0 + pw, y_zero, strokeColor=navy, strokeWidth=0.85))
+
+    slot = pw / n
+    bw = max(8.0, min(26.0, slot * 0.52))
+    cum_pts: list[tuple[float, float]] = []
+    yr_p = _t(language, "Ano", "Yr")
+
+    for i in range(n):
+        cx = px0 + (i + 0.5) * slot
+        v = vals[i]
+        yv = y_map(v)
+        by = min(y_zero, yv)
+        bh = max(1.0, abs(yv - y_zero))
+        col = navy if v >= 0 else brick
+        d.add(Rect(cx - bw / 2.0, by, bw, bh, fillColor=col, strokeColor=col, strokeWidth=0))
+        d.add(String(cx, py0 - 11, f"{yr_p} {years[i]}", fontName="Helvetica", fontSize=6.1, fillColor=navy, textAnchor="middle"))
+        if cums:
+            cum_pts.append((cx, y_map(cums[i])))
+
+    if len(cum_pts) >= 2:
+        for i in range(len(cum_pts) - 1):
+            d.add(Line(cum_pts[i][0], cum_pts[i][1], cum_pts[i + 1][0], cum_pts[i + 1][1], strokeColor=gold, strokeWidth=1.7))
+        for cx, cy in cum_pts:
+            d.add(Circle(cx, cy, 2.5, fillColor=gold, strokeColor=colors.white, strokeWidth=0.6))
+
+    d.add(Rect(width - 170, height - 15, 6, 6, fillColor=navy, strokeColor=navy, strokeWidth=0))
+    d.add(String(width - 161, height - 14.2, _t(language, "Superávit", "Surplus"), fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    d.add(Rect(width - 116, height - 15, 6, 6, fillColor=brick, strokeColor=brick, strokeWidth=0))
+    d.add(String(width - 107, height - 14.2, _t(language, "Défice", "Deficit"), fontName="Helvetica", fontSize=5.8, fillColor=c["muted"]))
+    d.add(Line(width - 66, height - 12, width - 54, height - 12, strokeColor=gold, strokeWidth=1.7))
+    d.add(String(width - 51, height - 14.2, _t(language, "Acum.", "Cum."), fontName="Helvetica", fontSize=5.8, fillColor=gold))
+    return d
+

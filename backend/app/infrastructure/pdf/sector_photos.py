@@ -216,8 +216,9 @@ def _load_faded_cover_image_bytes(
     top_bg_hex: str = "#EFE6DC",
     tint_hex: str = "#0B2265",
     tint_strength: float = 0.24,
+    max_alpha: int = 255,
 ) -> bytes:
-    """Funde fotografia sectorial num degradê atmosférico vertical estilo editorial BDC sobre fundo creme."""
+    """Funde fotografia sectorial num degradê atmosférico vertical estilo editorial sobre fundo especificado."""
     from PIL import Image, ImageEnhance, ImageOps
 
     im = Image.open(photo_path_str).convert("RGB")
@@ -238,8 +239,7 @@ def _load_faded_cover_image_bytes(
     br, bg, bb = int(bh[0:2], 16), int(bh[2:4], 16), int(bh[4:6], 16)
     bg_layer = Image.new("RGB", (w, h), (br, bg, bb))
 
-    # Máscara vertical suave: topo 0..16% transparente (fundo creme puro),
-    # 16..58% transição suave para fotografia, 58..100% fotografia plena com leve brilho dourado.
+    capped = max(0, min(255, int(max_alpha)))
     alpha_band = Image.new("L", (1, h))
     band_px = []
     for y in range(h):
@@ -248,11 +248,10 @@ def _load_faded_cover_image_bytes(
             a = 0
         elif frac < 0.56:
             t = (frac - 0.14) / 0.42
-            # curva cúbica ease-in-out para dissolução fotográfica contínua
             t_smooth = t * t * (3.0 - 2.0 * t)
-            a = int(round(255 * t_smooth))
+            a = int(round(capped * t_smooth))
         else:
-            a = 255
+            a = capped
         band_px.append(a)
     alpha_band.putdata(band_px)
     mask = alpha_band.resize((w, h))
@@ -274,8 +273,9 @@ def draw_faded_cover_photo(
     top_bg_hex: str = "#EFE6DC",
     tint_hex: str = "#0B2265",
     tint_strength: float = 0.24,
+    max_alpha: int = 255,
 ) -> None:
-    """Desenha fotografia sectorial de capa com fusão atmosférica superior limpa (estilo BDC Annual Report)."""
+    """Desenha fotografia sectorial de capa com fusão atmosférica superior limpa."""
     if photo_path is None or not photo_path.exists():
         return
     c.saveState()
@@ -285,6 +285,7 @@ def draw_faded_cover_photo(
             top_bg_hex=top_bg_hex,
             tint_hex=tint_hex,
             tint_strength=tint_strength,
+            max_alpha=max_alpha,
         )
         img_reader = ImageReader(io.BytesIO(raw_bytes))
         iw, ih = img_reader.getSize()

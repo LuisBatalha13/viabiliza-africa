@@ -43,6 +43,8 @@ from app.infrastructure.pdf.report_charts import (
     build_cumulative_cashflow_chart,
     build_debt_service_dscr_chart,
     build_economic_impact_chart,
+    build_diverging_waterfall_chart,
+    build_dumbbell_comparison_chart,
     build_esg_bankability_bars_chart,
     build_financing_wbs_chart,
     build_implementation_gantt_chart,
@@ -61,6 +63,32 @@ from app.infrastructure.pdf.report_charts import (
     build_value_chain_infographic,
     build_vuiff_pillars_chart,
     build_wacc_stress_chart,
+)
+from app.infrastructure.pdf.editorial_layouts import (
+    PARETO_BRICK_HEX,
+    PARETO_GOLD_HEX,
+    PARETO_LINE,
+    PARETO_MUTED_HEX,
+    PARETO_NAVY,
+    PARETO_NAVY_HEX,
+    PARETO_PINE,
+    PARETO_PINE_HEX,
+    PARETO_STEEL_HEX,
+    FigureEntryAnchor,
+    PageKindAnchor,
+    SectionEntryAnchor,
+    TableEntryAnchor,
+    build_action_title_block,
+    build_editorial_caixa,
+    build_figure_caption_header,
+    build_inline_sparkline,
+    build_pareto_kpi_hero_strip,
+    build_section_divider_flowables,
+    build_source_note,
+    build_triangle_marker,
+    draw_inner_guard_background,
+    draw_pareto_back_cover_background,
+    draw_pareto_cover_background,
 )
 from app.infrastructure.pdf.report_themes import (
     ReportTheme,
@@ -125,10 +153,43 @@ class InternationalNumberedCanvas(canvas.Canvas):
         self.theme: ReportTheme = get_report_theme("classic")
         self.footnotes_by_page: dict[int, list[str]] = {}
         self.page_surfaces: dict[int, str] = {}
+        self.page_kinds: dict[int, str] = {}
+        self.toc_registry: dict | None = None
+        self.country_label: str = "Angola"
+        self.sector_label: str = ""
+        self.unit_label: str = "ViabilizA+ Market Intelligence"
 
     def set_page_surface(self, surface_hex: str) -> None:
         if surface_hex:
             self.page_surfaces[self._pageNumber] = surface_hex
+
+    def set_page_kind(self, kind: str) -> None:
+        self.page_kinds[self._pageNumber] = kind
+
+    def register_toc_section(self, code: str, title: str, group: str = "main") -> None:
+        reg = self.toc_registry
+        if reg is None or reg.get("frozen"):
+            return
+        entry = (code, title, int(self._pageNumber), group)
+        sections = reg.setdefault("sections", [])
+        if not any(c == code and g == group for c, _, _, g in sections):
+            sections.append(entry)
+
+    def register_figure_entry(self, label: str, title: str) -> None:
+        reg = self.toc_registry
+        if reg is None or reg.get("frozen"):
+            return
+        figs = reg.setdefault("figures", [])
+        if not any(lbl == label for lbl, _, _ in figs):
+            figs.append((label, title, int(self._pageNumber)))
+
+    def register_table_entry(self, label: str, title: str) -> None:
+        reg = self.toc_registry
+        if reg is None or reg.get("frozen"):
+            return
+        tbls = reg.setdefault("tables", [])
+        if not any(lbl == label for lbl, _, _ in tbls):
+            tbls.append((label, title, int(self._pageNumber)))
 
     def add_page_footnote(self, text: str) -> None:
         notes = self.footnotes_by_page.setdefault(self._pageNumber, [])
@@ -149,17 +210,38 @@ class InternationalNumberedCanvas(canvas.Canvas):
 
     def draw_page_decorations(self, page_count: int):
         en = (getattr(self, "lang", "pt") or "pt").lower().startswith("en")
+        kind = self.page_kinds.get(self._pageNumber)
         if self._pageNumber == 1 and not getattr(self, "teaser_mode", False):
-            draw_themed_cover_background(
+            draw_pareto_cover_background(
                 self,
                 self.theme,
                 company_tax_id=self.company_tax_id,
                 year_label=str(datetime.now().year),
                 currency=self.currency,
                 normative_label=getattr(self, "normative_label", "IFC · IFRS · VUIFF v1.0"),
+                brand_title="VIABILIZA+ AFRICA" if en else "VIABILIZA+ ÁFRICA",
+                unit_label=getattr(self, "unit_label", "ViabilizA+ Market Intelligence"),
                 sector=getattr(self, "sector", None),
-                promoter_type=getattr(self, "promoter_type", None),
                 report_kind=getattr(self, "report_kind", None),
+            )
+            return
+
+        if kind == "guard":
+            draw_inner_guard_background(
+                self,
+                year_label=str(datetime.now().year),
+                country_label=getattr(self, "country_label", "Angola"),
+                sector_label=getattr(self, "sector_label", getattr(self, "sector", "") or ""),
+                project_name=self.project_name or "ViabilizA+ África",
+            )
+            return
+
+        if kind == "backcover":
+            draw_pareto_back_cover_background(
+                self,
+                year_label=str(datetime.now().year),
+                theme=self.theme,
+                language="en" if en else "pt",
             )
             return
 
@@ -1133,12 +1215,11 @@ class InternationalReportPdf(PdfReportBuilder):
         return box
 
     # -------------------------------------------------------------------------
-    # PÁGINA 1: CAPA EXECUTIVA MULTI-MODELO (SPLIT / HERO / MINIMAL / BANKING)
+    # PÁGINA 1: CAPA ARCHITECTURAL EDITORIAL (ESTILO PARETO / MARKET INTELLIGENCE)
     # -------------------------------------------------------------------------
     def _build_page1_cover(self) -> None:
         p = self.data.project
         s = self.data.indicators_summary or {}
-        now = datetime.now()
         t = self.theme
 
         horizon = self._horizon
@@ -1155,19 +1236,11 @@ class InternationalReportPdf(PdfReportBuilder):
 
         nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
         inv_label = (
-            f"<b>{self._safe_money(i0_amt)}</b> <font size='7' color='{t.text_muted_hex}'>(CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)})</font>"
+            f"<b>{self._safe_money(i0_amt)}</b> <font size='7' color='{PARETO_MUTED_HEX}'>(CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)})</font>"
             if nfm0_amt > 0
             else f"<b>{self._safe_money(i0_amt)}</b>"
         )
 
-        prov = p.company_province or self._t("Sede", "HQ")
-        months_pt = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
-        months_en = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
-        date_cover_str = (
-            f"<b>{prov}</b>, <b>{months_en[now.month - 1]} {now.day:02d}, {now.year}</b>"
-            if self.lang == "en"
-            else f"<b>{prov}</b>, aos <b>{now.day:02d}</b> de <b>{months_pt[now.month - 1]}</b> de <b>{now.year}</b>"
-        )
         vuiff_idx = self._vuiff.get("vuiff_index") or {}
         inst_d = self._inst_dossier
         inst_spec = inst_d.get("spec") if inst_d else None
@@ -1176,565 +1249,292 @@ class InternationalReportPdf(PdfReportBuilder):
         vuiff_decision = str(inst_d.get("decision") if inst_d else vuiff_idx.get("decision", verdict_badge))
         cover_top_eye = (
             (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang == "en" else inst_spec["cover_badge_pt"]
-        ) if inst_spec else self._t("RELATÓRIO VIABILIZA+AFRICA · VUIFF v1.0", "VIABILIZA+AFRICA REPORT · VUIFF v1.0")
-        cover_pill = f"{inst_spec['short_name'].upper()} {vuiff_score:.0f}/100" if inst_spec else f"VUIFF {vuiff_score:.0f}/100"
+        ) if inst_spec else self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA · VUIFF v1.0", "ECONOMIC & FINANCIAL FEASIBILITY STUDY · VUIFF v1.0")
         promoter_lbl = p.company_name or p.owner_name or p.name
         best_use = (inst_spec.get("best_use_en") or inst_spec["best_use_pt"]) if (inst_spec and self.lang == "en") else (inst_spec["best_use_pt"] if inst_spec else self._t("Bancos / DFIs / Fundos (IFC, AfDB, BDA)", "Banks / DFIs / Funds (IFC, AfDB)"))
-        investors_lbl = f"{self._t('Promotores', 'Sponsors')} ({promoter_lbl}) · {best_use}"
-        if inst_spec:
-            sp_focus = (inst_spec.get("focus_en") or inst_spec["focus_pt"]) if self.lang == "en" else inst_spec["focus_pt"]
-            sp_risk = (inst_spec.get("risk_level_en") or inst_spec["risk_level"]) if self.lang == "en" else inst_spec["risk_level"]
-            sp_esg = (inst_spec.get("esg_level_en") or inst_spec["esg_level"]) if self.lang == "en" else inst_spec["esg_level"]
-            sp_stk = (inst_spec.get("stakeholder_level_en") or inst_spec["stakeholder_level"]) if self.lang == "en" else inst_spec["stakeholder_level"]
-            vuiff_motto = self._t(
-                f"Foco {inst_spec['short_name']}: {sp_focus} · Risco: {sp_risk} · ESG: {sp_esg} · Stakeholder: {sp_stk}",
-                f"{inst_spec['short_name']} Focus: {sp_focus} · Risk: {sp_risk} · ESG: {sp_esg} · Stakeholder: {sp_stk}",
-            )
-        else:
-            vuiff_motto = self._t(
-                "Um único modelo para decidir investimentos públicos, privados, PPPs, startups, infraestruturas, fundos de investimento e projetos de desenvolvimento.",
-                "A single framework to appraise public, private, PPP, startup, infrastructure, fund, and development investments.",
-            )
         deliv_badge = self._deliverable_meta.get("badge_en") if self.lang == "en" else self._deliverable_meta["badge_pt"]
         deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
         c_name = self._country_name
+        prov = p.company_province or self._t("Sede", "HQ")
+        wacc_pct = float(s.get("discount_rate") or p.discount_rate or 12.0)
 
-        if t.key == "executive":
-            # Capa Editorial BDC Flagship: topo areia quente ('26 + marca hex), tagline empilhada Navy/Ouro,
-            # cartão executivo elegante e tira KPI sobre a transição fotográfica sectorial.
-            self.elements.append(Spacer(1, 3.65 * cm))
-
-            # Tagline empilhada BDC em 2 cores: Título em Royal Navy + Subtítulo em Ouro Âmbar
-            eyebrow_lbl = f"{deliv_badge.upper()} · {c_name.upper()} · {self._sector_pt.upper()}"
-            self.elements.append(
+        # Topo reservado abaixo da barra de logotipo da capa (~2.48 cm do topo)
+        self.elements.append(Spacer(1, 1.55 * cm))
+        eye_row = Table(
+            [[
+                build_triangle_marker(PARETO_PINE, size=10.5),
                 Paragraph(
-                    f"<font color='{t.accent_secondary_hex}'><b>{eyebrow_lbl}</b></font>",
-                    ParagraphStyle("BdcCovEye", fontName="Helvetica-Bold", fontSize=7.4, leading=10, textColor=t.accent_secondary),
-                )
+                    f"<font color='{PARETO_PINE_HEX}'><b>{cover_top_eye.upper()}</b></font>",
+                    ParagraphStyle("ParCovEye", fontName="Helvetica-Bold", fontSize=7.4, leading=10.0),
+                ),
+            ]],
+            colWidths=[0.55 * cm, 17.45 * cm],
+        )
+        eye_row.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
+        self.elements.append(eye_row)
+        self.elements.append(Spacer(1, 0.22 * cm))
+
+        # Título Display em Azul-Marinho Profundo + Subtítulo com separador vertical "|"
+        self.elements.append(
+            Paragraph(
+                f"<b>{p.name}</b>",
+                ParagraphStyle("ParCovTitle", fontName="Helvetica-Bold", fontSize=23.0, leading=27.5, textColor=PARETO_NAVY if t.key != "classic" else t.primary),
             )
-            self.elements.append(Spacer(1, 0.14 * cm))
-            self.elements.append(
-                Paragraph(
-                    f"<b>{p.name.upper()}</b>",
-                    ParagraphStyle("BdcCovTitle", fontName="Helvetica-Bold", fontSize=21, leading=25, textColor=t.primary),
-                )
+        )
+        self.elements.append(Spacer(1, 0.16 * cm))
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_STEEL_HEX}'>{deliv_label}  |  {c_name}  |  {self._sector_pt}  |  {horizon} {yr_unit}</font>",
+                ParagraphStyle("ParCovSub", fontName="Helvetica", fontSize=11.0, leading=14.5),
             )
-            self.elements.append(
-                Paragraph(
-                    self._t(
-                        f"ESTRUTURANDO O LEGADO ECONÓMICO · {promoter_lbl.upper()}",
-                        f"SHAPING ECONOMIC VALUE · {promoter_lbl.upper()}",
-                    ),
-                    ParagraphStyle("BdcCovGold", fontName="Helvetica-Bold", fontSize=11.5, leading=15, textColor=t.accent_secondary),
-                )
+        )
+        self.elements.append(Spacer(1, 0.42 * cm))
+
+        # Faixa Hero de 3 Indicadores Pareto (limpa, sem caixas pesadas)
+        self.elements.append(
+            build_pareto_kpi_hero_strip(
+                [
+                    (self._t("INVESTIMENTO GLOBAL (I0)", "TOTAL INVESTMENT (I0)"), self._safe_money(i0_amt), f"CAPEX {self._safe_money(capex_amt)} · {horizon} {yr_unit}"),
+                    (self._t(f"VAL / VPL · WACC {wacc_pct:.1f}%", f"NPV · WACC {wacc_pct:.1f}%"), self._safe_money(vpl_val), f"TIR / IRR: {tir_str} · Payback: {payback_str}"),
+                    (self._t("PARECER & SCORE VUIFF", "OPINION & VUIFF SCORE"), verdict_badge, f"VUIFF {vuiff_score:.1f}/100 ({vuiff_rating}) · {vuiff_decision}"),
+                ],
+                t,
+                width=18.0 * cm,
             )
-            self.elements.append(Spacer(1, 0.22 * cm))
-            self.elements.append(
-                Paragraph(
-                    f"<i>“{vuiff_motto}”</i>",
-                    ParagraphStyle("BdcCovMot", fontName="Helvetica-Oblique", fontSize=7.4, leading=10, textColor=t.text_muted),
-                )
-            )
-            self.elements.append(Spacer(1, 0.65 * cm))
+        )
+        self.elements.append(Spacer(1, 0.38 * cm))
 
-            # Quadro Dossiê Translúcido sobre a linha do horizonte fotográfico
-            info_bdc = [
-                [Paragraph(f"<b>{self._t('Promotor / Representante', 'Sponsor / Lead')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} ({self._rep_name} · {self._rep_role})", self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('Enquadramento & Destino', 'Investors & Mandate')}</b>", self.styles["ExecCellBold"]), Paragraph(investors_lbl, self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('Localização & Sector', 'Location & Sector')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{c_name} ({prov} / {p.company_municipality or prov}) · {self._sector_pt}", self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('Investimento Global (I<sub>0</sub>)', 'Total Investment (I<sub>0</sub>)')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{inv_label} · {horizon} {yr_unit} · WACC {float(s.get('discount_rate') or p.discount_rate or 12.0):.2f}%", self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('Score Universal VUIFF', 'Universal VUIFF Score')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{vuiff_score:.1f}/100 ({vuiff_rating})</b> · {self._t('Recomendação', 'Decision')}: <b>{vuiff_decision}</b>", self.styles["ExecCellBold"])],
-            ]
-            t_bdc_cov = Table(info_bdc, colWidths=[4.8 * cm, 13.2 * cm])
-            t_bdc_cov.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), colors.Color(1, 1, 1, alpha=0.92)),
-                ("BACKGROUND", (0, 0), (0, -1), colors.Color(0.98, 0.96, 0.93, alpha=0.96)),
-                ("LINEABOVE", (0, 0), (-1, 0), 2.4, t.accent),
-                ("LINEBELOW", (0, 0), (-1, -1), 0.4, t.border_light),
-                ("LINEBELOW", (0, -1), (-1, -1), 1.4, t.primary),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("TOPPADDING", (0, 0), (-1, -1), 4.0),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4.0),
-                ("LEFTPADDING", (0, 0), (-1, -1), 7),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 7),
-            ]))
-            self.elements.append(t_bdc_cov)
-            self.elements.append(Spacer(1, 0.35 * cm))
-
-            kpi_bdc = [
-                (self._t("VPL / VAL (DCF)", "NET PRESENT VALUE"), self._safe_money(vpl_val), f"WACC: {float(s.get('discount_rate') or p.discount_rate or 12.0):.1f}%"),
-                (self._t("TIR (FCFF)", "IRR (FCFF)"), tir_str, self._t("Retorno do Projecto", "Project Return")),
-                (self._t("PAYBACK DESCONTADO", "DISCOUNTED PAYBACK"), payback_str, f"VUIFF: {vuiff_score:.0f}/100"),
-                (self._t("PARECER TÉCNICO", "TECHNICAL OPINION"), verdict_badge, cover_pill),
-            ]
-            self.elements.append(self._kpi_strip_4(kpi_bdc))
-            self.elements.append(Spacer(1, 0.32 * cm))
-
-            eco_b = self._economic_impact
-            cf_b = self.data.cash_flows or {}
-            ebitda_b = cf_b.get("ebitda") or []
-            ebitda_tot_b = sum(self._safe_num(x) for x in ebitda_b[1:]) if len(ebitda_b) > 1 else 0.0
-            revs_b = cf_b.get("revenue") or []
-            rev_y1_b = self._safe_num(revs_b[1]) if len(revs_b) > 1 else self._safe_num((self.data.assumptions or {}).get("annual_revenue_year1"))
-            dscr_b = s.get("dscr_min")
-            fx_b = float(self.data.exchange_rate or 1.0)
-            self.elements.append(
-                build_value_chain_infographic(
-                    i0_label=f"{_fmt_compact(float(i0_amt) * fx_b)} {self.currency}",
-                    rev_y1_label=f"{_fmt_compact(float(rev_y1_b) * fx_b)} {self.currency}",
-                    ebitda_total_label=f"{_fmt_compact(float(ebitda_tot_b) * fx_b)} {self.currency}",
-                    vab_total_label=f"{_fmt_compact(self._safe_num(eco_b.get('vab_total')) * fx_b)} {self.currency}",
-                    dscr_label=f"{float(dscr_b):.2f}x" if dscr_b is not None else "N/A",
-                    jobs_total=int(eco_b.get("total_jobs") or 12),
-                    width=510,
-                    height=74,
-                    theme=t,
-                    language=self.lang,
-                )
-            )
-            self.elements.append(PageBreak())
-            return
-
-        if t.cover_layout == "split_right":
-            # Layout Assimétrico Clássico / Corporativo (inspirado directamente no PDF Contabiliza)
-            col_w = 12.2 * cm
-
-            def _wrap_left(flowable):
-                w = Table([[flowable]], colWidths=[col_w], hAlign="LEFT")
-                w.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-                return w
-
-            top_split = Table(
-                [[
-                    Paragraph(f"<font color='{t.accent_secondary_hex}'>●</font> <b>{cover_top_eye}</b>", ParagraphStyle("SpEye", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, textColor=t.text_muted)),
-                    Paragraph(f"<font color='{t.accent_secondary_hex}'><b>{cover_pill}</b></font>", ParagraphStyle("SpPill", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, alignment=TA_CENTER)),
-                ]],
-                colWidths=[8.4 * cm, 3.8 * cm],
-            )
-            top_split.setStyle(TableStyle([
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LINEBELOW", (0, 0), (-1, -1), 0.6, t.border_light),
-                ("BACKGROUND", (1, 0), (1, 0), t.soft_positive),
-                ("BOX", (1, 0), (1, 0), 0.6, t.accent_secondary),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-            ]))
-            self.elements.append(_wrap_left(top_split))
-            self.elements.append(Spacer(1, 0.9 * cm))
-
-            self.elements.append(_wrap_left(Paragraph(f"<b>{deliv_badge} · VUIFF v1.0 (IFC / BM / AfDB / UNIDO / ADB)</b>", ParagraphStyle("SpOver", fontName="Helvetica-Bold", fontSize=6.8, leading=9.5, textColor=t.accent))))
-            self.elements.append(Spacer(1, 0.18 * cm))
-
-            comp_bar = Table(
-                [[Paragraph(f"<b>{(promoter_lbl).upper()}</b>", ParagraphStyle("SpComp", fontName="Helvetica-Bold", fontSize=9.5, leading=12, textColor=t.text_dark))]],
-                colWidths=[col_w],
-            )
-            comp_bar.setStyle(TableStyle([("LINEBEFORE", (0, 0), (0, -1), 3.0, t.accent_secondary), ("LEFTPADDING", (0, 0), (-1, -1), 7), ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
-            self.elements.append(_wrap_left(comp_bar))
-            self.elements.append(Spacer(1, 0.28 * cm))
-
-            self.elements.append(_wrap_left(Paragraph(p.name, ParagraphStyle("SpTitle", fontName=t.font_heading, fontSize=20, leading=24, textColor=t.text_dark))))
-            self.elements.append(Spacer(1, 0.14 * cm))
-            self.elements.append(_wrap_left(Paragraph(f"<i>\"{vuiff_motto}\"</i>", ParagraphStyle("SpMotto", fontName="Helvetica-Oblique", fontSize=7.0, leading=9.5, textColor=t.text_muted))))
-            self.elements.append(Spacer(1, 0.14 * cm))
-
-            year_row = Table(
-                [[
-                    Paragraph(f"<b>{now.year}</b>", ParagraphStyle("SpYr", fontName="Helvetica-Bold", fontSize=22, leading=24, textColor=t.accent)),
-                    HRFlowable(width=7.8 * cm, thickness=2.2, color=t.accent_secondary, spaceBefore=0, spaceAfter=0),
-                ]],
-                colWidths=[2.8 * cm, 9.4 * cm],
-            )
-            year_row.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0)]))
-            self.elements.append(_wrap_left(year_row))
-            self.elements.append(Spacer(1, 0.16 * cm))
-
-            self.elements.append(_wrap_left(Paragraph(self._t(f"País: {c_name} · Setor: {self._sector_pt} · Horizonte {horizon} Anos · Viabiliza+ Africa VUIFF v1.0", f"Country: {c_name} · Sector: {self._sector_pt} · Horizon {horizon} Years · Viabiliza+ Africa VUIFF v1.0"), ParagraphStyle("SpSub", fontName="Helvetica", fontSize=8.0, leading=11.0, textColor=t.text_muted))))
-            self.elements.append(Spacer(1, 0.4 * cm))
-
-            info_split = [
-                [Paragraph(f"<b>{self._t('Promotor', 'Sponsor')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} ({self._rep_name} · {self._rep_role})", self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('Investidores', 'Investors')}</b>", self.styles["ExecCellBold"]), Paragraph(investors_lbl, self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('País / Localização', 'Country / Location')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{c_name} · {prov} / {p.company_municipality or prov}", self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('Setor / Data', 'Sector / Date')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{self._sector_pt} · {now.strftime('%d/%m/%Y')}", self.styles["ExecCell"])],
-                [Paragraph(f"<b>{self._t('Valor do Investimento', 'Investment Amount')}</b>", self.styles["ExecCellBold"]), Paragraph(inv_label, self.styles["ExecCellBold"])],
-                [Paragraph(f"<b>{self._t('Índice VUIFF v1.0', 'VUIFF v1.0 Index')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{vuiff_score:.1f}/100 ({vuiff_rating})</b> · {self._t('Decisão', 'Decision')}: <b>{vuiff_decision}</b>", self.styles["ExecCellBold"])],
-            ]
-            t_info_s = Table(info_split, colWidths=[4.2 * cm, 8.0 * cm])
-            t_info_s.setStyle(TableStyle([
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("INNERGRID", (0, 0), (-1, -1), 0.4, t.border_light),
-                ("BOX", (0, 0), (-1, -1), 0.85, t.primary),
-                ("BACKGROUND", (0, 0), (-1, -1), colors.white),
-                ("ROWBACKGROUNDS", (0, 0), (-1, -1), [colors.white, t.bg_card]),
-                ("TOPPADDING", (0, 0), (-1, -1), 3.5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
-                ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-            ]))
-            self.elements.append(_wrap_left(t_info_s))
-            self.elements.append(Spacer(1, 0.5 * cm))
-
-            kpi_split = Table(
-                [[
-                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>{self._t('VPL / VAL', 'NPV (DCF)')}</b></font><br/><font size='9' color='{t.primary_hex}'><b>{self._safe_money(vpl_val)}</b></font>", ParagraphStyle("KS1", alignment=TA_CENTER, leading=11)),
-                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>{self._t('TIR (FCFF)', 'IRR (FCFF)')}</b></font><br/><font size='9' color='{t.accent_hex}'><b>{tir_str}</b></font>", ParagraphStyle("KS2", alignment=TA_CENTER, leading=11)),
-                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>PAYBACK</b></font><br/><font size='9' color='{t.primary_hex}'><b>{payback_str}</b></font>", ParagraphStyle("KS3", alignment=TA_CENTER, leading=11)),
-                    Paragraph(f"<font size='6.2' color='{t.text_muted_hex}'><b>{self._t('PARECER', 'OPINION')}</b></font><br/><font size='8' color='{t.accent_secondary_hex}'><b>{verdict_badge}</b></font>", ParagraphStyle("KS4", alignment=TA_CENTER, leading=10.5)),
-                ]],
-                colWidths=[3.3 * cm, 2.7 * cm, 2.8 * cm, 3.4 * cm],
-            )
-            kpi_split.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), t.bg_card),
-                ("BOX", (0, 0), (-1, -1), 0.75, t.border),
-                ("INNERGRID", (0, 0), (-1, -1), 0.4, t.border_light),
-                ("LINEABOVE", (0, 0), (-1, 0), 2.5, t.accent_secondary),
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("TOPPADDING", (0, 0), (-1, -1), 6),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ]))
-            self.elements.append(_wrap_left(kpi_split))
-            self.elements.append(Spacer(1, 0.32 * cm))
-
-            eco = self._economic_impact
-            cf_cov = self.data.cash_flows or {}
-            ebitda_arr = cf_cov.get("ebitda") or []
-            ebitda_tot = sum(self._safe_num(x) for x in ebitda_arr[1:]) if len(ebitda_arr) > 1 else 0.0
-            revs_arr = cf_cov.get("revenue") or []
-            rev_y1 = self._safe_num(revs_arr[1]) if len(revs_arr) > 1 else self._safe_num((self.data.assumptions or {}).get("annual_revenue_year1"))
-            dscr_min_c = s.get("dscr_min")
-            fx_cov = float(self.data.exchange_rate or 1.0)
-            infographic_split = build_value_chain_infographic(
-                i0_label=f"{_fmt_compact(float(i0_amt) * fx_cov)} {self.currency}",
-                rev_y1_label=f"{_fmt_compact(float(rev_y1) * fx_cov)} {self.currency}",
-                ebitda_total_label=f"{_fmt_compact(float(ebitda_tot) * fx_cov)} {self.currency}",
-                vab_total_label=f"{_fmt_compact(self._safe_num(eco.get('vab_total')) * fx_cov)} {self.currency}",
-                dscr_label=f"{float(dscr_min_c):.2f}x" if dscr_min_c is not None else "N/A",
-                jobs_total=int(eco.get("total_jobs") or 12),
-                width=345,
-                height=66,
-                theme=t,
-                language=self.lang,
-            )
-            self.elements.append(_wrap_left(infographic_split))
-            self.elements.append(Spacer(1, 0.45 * cm))
-
-            foot_split = Table(
-                [[
-                    Paragraph(f"<b>{self._t('SEDE', 'HQ')}:</b> {prov}, {c_name} · {date_cover_str}", ParagraphStyle("FS1", fontName="Helvetica", fontSize=7.0, textColor=t.text_muted)),
-                    Paragraph(f"<b>VIABILIZA+ · {self.currency}</b>", ParagraphStyle("FS2", fontName="Helvetica-Bold", fontSize=7.0, textColor=t.primary, alignment=TA_RIGHT)),
-                ]],
-                colWidths=[8.6 * cm, 3.6 * cm],
-            )
-            foot_split.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, -1), 1.2, t.text_dark), ("TOPPADDING", (0, 0), (-1, -1), 5)]))
-            self.elements.append(_wrap_left(foot_split))
-            self.elements.append(PageBreak())
-            return
-
-        # Layouts alternativos: hero_banner (Diagonal Fotográfica), swiss_minimal (Quadro Editorial), split_left (Panorâmica Banking)
-        indent_left = 1.6 * cm if t.cover_layout == "split_left" else 0.0
-        cov_w = 18.0 * cm - indent_left
-        top_cov_w = 11.4 * cm if t.cover_layout == "swiss_minimal" else cov_w
-
-        def _place(flowable):
-            if indent_left <= 0:
-                self.elements.append(flowable)
-            else:
-                w = Table([["", flowable]], colWidths=[indent_left, cov_w])
-                w.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-                self.elements.append(w)
-
-        def _place_top(flowable):
-            if t.cover_layout == "swiss_minimal":
-                wt = Table([[flowable]], colWidths=[top_cov_w], hAlign="LEFT")
-                wt.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-                self.elements.append(wt)
-            else:
-                _place(flowable)
-
-        if t.cover_layout == "hero_banner":
-            self.elements.append(Spacer(1, 2.35 * cm))
-        else:
-            self.elements.append(Spacer(1, 0.35 * cm))
-
-        top_bar = Table(
+        # Quadro Dossiê Compacto (deixando toda a metade inferior livre para a ilustração arquitectónica)
+        meta_rows = [
             [
-                [
-                    Paragraph(f"<b>{cover_top_eye}</b> ({t.key.upper()})", ParagraphStyle("TBLeft", fontName="Helvetica-Bold", fontSize=7.4, leading=10, textColor=self.EMERALD_DARK)),
-                    Paragraph(inst_spec["normative_footer"] if inst_spec else "UNIVERSAL INVESTMENT FEASIBILITY FRAMEWORK · IFC / WB / AfDB", ParagraphStyle("TBRight", fontName="Helvetica", fontSize=6.8, leading=10, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
-                ]
+                Paragraph(f"<b>{self._t('Promotor / Representante', 'Sponsor / Lead')}</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"{promoter_lbl} ({self._rep_name} · {self._rep_role})", self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('Localização', 'Location')}</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"{prov} / {p.company_municipality or prov}, {c_name}", self.styles["ExecCell"]),
             ],
-            colWidths=[top_cov_w * 0.54, top_cov_w * 0.46],
-        )
-        top_bar.setStyle(
-            TableStyle(
-                [
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                    ("LINEBELOW", (0, 0), (-1, -1), 1.0, self.BORDER_LIGHT),
-                ]
-            )
-        )
-        _place_top(top_bar)
-        self.elements.append(Spacer(1, 0.45 * cm))
-
-        inst_nm = (inst_spec["name_en"] if self.lang == "en" else inst_spec["name_pt"]).upper() if inst_spec else deliv_badge
-        badge = Table(
-            [[Paragraph(f"<b>{inst_nm} · SCORE {vuiff_score:.1f}/100 ({vuiff_decision.upper()})</b>", ParagraphStyle("BText", fontName="Helvetica-Bold", fontSize=7.2, leading=10.5, textColor=colors.white, alignment=TA_CENTER))]],
-            colWidths=[min(14.5 * cm, top_cov_w)],
-        )
-        badge.setStyle(
-            TableStyle(
-                [
-                    ("BACKGROUND", (0, 0), (-1, -1), self.NAVY),
-                    ("LINEBEFORE", (0, 0), (0, -1), 3.0, self.EMERALD),
-                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("TOPPADDING", (0, 0), (-1, -1), 4),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-                ]
-            )
-        )
-        _place_top(badge)
-        self.elements.append(Spacer(1, 0.25 * cm))
-
-        _place_top(Paragraph(p.name, self.styles["DocMainTitle"]))
-        sub_desc = self._t(
-            f"Relatório Viabiliza+Africa (VUIFF v1.0) · Setor de {self._sector_pt.upper()} — {c_name}",
-            f"Viabiliza+Africa Report (VUIFF v1.0) · {self._sector_pt.upper()} Sector — {c_name}",
-        )
-        _place_top(Paragraph(sub_desc, self.styles["DocSubtitle"]))
-        _place_top(Paragraph(f"<i>\"{vuiff_motto}\"</i>", ParagraphStyle("CovMotto", fontName="Helvetica-Oblique", fontSize=7.2, leading=9.5, textColor=self.TEXT_MUTED)))
-        self.elements.append(Spacer(1, 0.35 * cm if t.cover_layout != "swiss_minimal" else 1.25 * cm))
-
-        info_data = [
-            [Paragraph(f"<b>{self._t('Promotor', 'Sponsor')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{promoter_lbl} ({self._t('NIF', 'Tax ID')}: {p.company_tax_id or '—'})", self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Investidores', 'Investors')}</b>", self.styles["ExecCellBold"]), Paragraph(investors_lbl, self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('País & Localização', 'Country & Location')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{c_name} · {prov} / {p.company_municipality or prov}", self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Data de Emissão', 'Issue Date')}</b>", self.styles["ExecCellBold"]), Paragraph(now.strftime("%d/%m/%Y"), self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Setor de Actividade', 'Business Sector')}</b>", self.styles["ExecCellBold"]), Paragraph(self._sector_pt, self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Valor do Investimento (I<sub>0</sub>)', 'Total Investment (I<sub>0</sub>)')}</b>", self.styles["ExecCellBold"]), Paragraph(inv_label, ParagraphStyle("CapInv", fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY))],
-            [Paragraph(f"<b>{self._t('Horizonte / WACC', 'Horizon / WACC')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{horizon} {yr_unit} · WACC {float(s.get('discount_rate') or p.discount_rate or 12.0):.2f}%", self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Score Universal VUIFF', 'Universal VUIFF Score')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{vuiff_score:.1f}/100 ({vuiff_rating})</b> · {self._t('Recomendação', 'Recommendation')}: <b>{vuiff_decision}</b>", self.styles["ExecCellBold"])],
+            [
+                Paragraph(f"<b>{self._t('Destinatários', 'Audience')}</b>", self.styles["ExecCellBold"]),
+                Paragraph(best_use, self.styles["ExecCell"]),
+                Paragraph(f"<b>{self._t('Investimento & Moeda', 'Investment & CCY')}</b>", self.styles["ExecCellBold"]),
+                Paragraph(f"{inv_label} ({self.currency})", self.styles["ExecCell"]),
+            ],
         ]
-        t_cover_info = Table(info_data, colWidths=[cov_w * 0.36, cov_w * 0.64])
-        cov_tbl_style = [
+        t_cov_meta = Table(meta_rows, colWidths=[3.3 * cm, 6.2 * cm, 3.0 * cm, 5.5 * cm])
+        t_cov_meta.setStyle(TableStyle([
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("TOPPADDING", (0, 0), (-1, -1), 3.5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
-            ("LEFTPADDING", (0, 0), (-1, -1), 6),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ("ROWBACKGROUNDS", (0, 0), (-1, -1), [colors.white, self.ROW_ALT]),
-        ]
-        if t.open_table_grid:
-            cov_tbl_style.extend([
-                ("LINEABOVE", (0, 0), (-1, 0), 1.0, self.NAVY),
-                ("LINEBELOW", (0, 0), (-1, -1), 0.35, self.BORDER_LIGHT),
-            ])
-        else:
-            cov_tbl_style.extend([
-                ("INNERGRID", (0, 0), (-1, -1), 0.5, self.BORDER_LIGHT),
-                ("BOX", (0, 0), (-1, -1), 1.0, self.NAVY),
-            ])
-        t_cover_info.setStyle(TableStyle(cov_tbl_style))
-        _place(t_cover_info)
-        self.elements.append(Spacer(1, 0.35 * cm))
-
-        kpi_cover = [
-            (self._t("VALOR ACTUAL LÍQUIDO (VAL)", "NET PRESENT VALUE (NPV)"), self._safe_money(vpl_val), f"{self._t('Taxa WACC', 'WACC Rate')}: {float(s.get('discount_rate') or p.discount_rate or 12.0):.1f}%"),
-            (self._t("TAXA INTERNA DE RETORNO (TIR)", "INTERNAL RATE OF RETURN (IRR)"), tir_str, self._t("Rentabilidade Unlevered (FCFF)", "Unlevered Return (FCFF)")),
-            (self._t("PAYBACK DESCONTADO", "DISCOUNTED PAYBACK"), payback_str, self._t("Retorno do Investimento I<sub>0</sub>", "Investment Recovery I<sub>0</sub>")),
-            (self._t("PARECER CONCLUSIVO", "FINAL OPINION"), verdict_badge, self._t("Comité de Avaliação Técnica", "Technical Appraisal Committee")),
-        ]
-        if indent_left <= 0:
-            self.elements.append(self._kpi_strip_4(kpi_cover))
-        else:
-            _place(self._kpi_strip_4(kpi_cover))
-        self.elements.append(Spacer(1, 0.24 * cm))
-
-        eco_c = self._economic_impact
-        cf_c2 = self.data.cash_flows or {}
-        ebitda_c2 = cf_c2.get("ebitda") or []
-        ebitda_tot2 = sum(self._safe_num(x) for x in ebitda_c2[1:]) if len(ebitda_c2) > 1 else 0.0
-        revs_c2 = cf_c2.get("revenue") or []
-        rev_y1_2 = self._safe_num(revs_c2[1]) if len(revs_c2) > 1 else self._safe_num((self.data.assumptions or {}).get("annual_revenue_year1"))
-        dscr_min_c2 = s.get("dscr_min")
-        fx_cov2 = float(self.data.exchange_rate or 1.0)
-        info_w = 10.2 * cm if t.cover_layout == "hero_banner" else cov_w
-        infographic_full = build_value_chain_infographic(
-            i0_label=f"{_fmt_compact(float(i0_amt) * fx_cov2)} {self.currency}",
-            rev_y1_label=f"{_fmt_compact(float(rev_y1_2) * fx_cov2)} {self.currency}",
-            ebitda_total_label=f"{_fmt_compact(float(ebitda_tot2) * fx_cov2)} {self.currency}",
-            vab_total_label=f"{_fmt_compact(self._safe_num(eco_c.get('vab_total')) * fx_cov2)} {self.currency}",
-            dscr_label=f"{float(dscr_min_c2):.2f}x" if dscr_min_c2 is not None else "N/A",
-            jobs_total=int(eco_c.get("total_jobs") or 12),
-            width=int(info_w / cm * 28.35),
-            height=54 if t.cover_layout == "split_left" else 60,
-            theme=t,
-            language=self.lang,
-        )
-        if t.cover_layout == "hero_banner":
-            w_inf = Table([[infographic_full]], colWidths=[info_w], hAlign="LEFT")
-            w_inf.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-            self.elements.append(w_inf)
-        else:
-            _place(infographic_full)
-        self.elements.append(Spacer(1, 0.25 * cm))
-
-        bot_w = 8.9 * cm if t.cover_layout == "hero_banner" else cov_w
-        bottom_table = Table(
-            [
-                [
-                    Paragraph(f"{self._t('Local e Data', 'Location & Date')}: {date_cover_str}", ParagraphStyle("CovDate", fontName="Helvetica", fontSize=7.2, leading=9.5, textColor=self.NAVY)),
-                    Paragraph(self._t("Certificação Digital · SHA-256", "Digital Certification · SHA-256"), ParagraphStyle("CovCert", fontName="Helvetica", fontSize=7.0, leading=9.5, textColor=self.TEXT_MUTED, alignment=TA_RIGHT)),
-                ]
-            ],
-            colWidths=[bot_w * 0.62, bot_w * 0.38],
-        )
-        bottom_table.setStyle(
-            TableStyle(
-                [
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("LINEABOVE", (0, 0), (-1, -1), 0.5, self.BORDER_LIGHT),
-                    ("TOPPADDING", (0, 0), (-1, -1), 4),
-                ]
-            )
-        )
-        if t.cover_layout == "hero_banner":
-            wb = Table([[bottom_table]], colWidths=[bot_w], hAlign="LEFT")
-            wb.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
-            self.elements.append(wb)
-        else:
-            _place(bottom_table)
+            ("LINEBELOW", (0, 0), (-1, -1), 0.45, PARETO_LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 4.0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4.0),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        self.elements.append(t_cov_meta)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
-    # PÁGINA 2: ÍNDICE GERAL ESTILO BDC (PÍLULAS ROMANAS 2x2) & FICHA TÉCNICA
+    # PÁGINA 1B: FOLHA DE GUARDA INSTITUCIONAL (AZUL PETRÓLEO + LINE-ART)
     # -------------------------------------------------------------------------
-    def _build_page2_toc_master_sheet(self) -> None:
-        from app.domain.catalog.vuiff_framework import VUIFF_22_CHAPTERS, VUIFF_22_CHAPTERS_EN
+    def _build_page1b_inner_guard(self) -> None:
+        self.elements.append(PageKindAnchor("guard"))
+        self.elements.append(Spacer(1, 1.0 * cm))
+        self.elements.append(PageBreak())
 
-        # Superfície de papel areia quente editorial na página de Índice (estilo BDC p.2)
-        if not self.theme.open_table_grid:
-            self.elements.append(_PageSurfaceAnchor("#EFE6DC" if self.theme.key in ("executive", "classic") else self.theme.bg_card_hex))
+    # -------------------------------------------------------------------------
+    # PÁGINA 2A: FICHA TÉCNICA, ADVERTÊNCIA LEGAL & CITAÇÃO SUGERIDA
+    # -------------------------------------------------------------------------
+    def _build_page2a_ficha_tecnica(self) -> None:
+        p = self.data.project
+        now = datetime.now()
+        cp = self._country_profile
+        c_name = self._country_name
+        v_idx = self._vuiff.get("vuiff_index") or {}
+        v_hash = self.data.verification_hash or (self.data.indicators_summary or {}).get("verification_hash") or "N/D"
+        deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
+        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
 
-        chapters_list = VUIFF_22_CHAPTERS_EN if self.lang == "en" else VUIFF_22_CHAPTERS
+        self.elements.append(SectionEntryAnchor("00", self._t("Ficha Técnica e Advertência", "Technical Sheet & Legal Notice"), group="front"))
         self.elements.append(
-            self._banner_header(
-                self._t("FP", "TOC"),
-                self._t("ÍNDICE GERAL · ESTRUTURA UNIVERSAL VUIFF v1.0", "TABLE OF CONTENTS · UNIVERSAL VUIFF v1.0 STRUCTURE"),
-                self._t("22 Capítulos Institucionais (IFC / Banco Mundial / AfDB / UNIDO / ADB)", "22 Institutional Chapters (IFC / World Bank / AfDB / UNIDO / ADB)"),
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}'><b>{self._t('FICHA TÉCNICA', 'TECHNICAL SHEET')}</b></font>",
+                ParagraphStyle("FTTitle", fontName="Helvetica-Bold", fontSize=13.5, leading=16.5, spaceAfter=6),
             )
         )
+        self.elements.append(
+            Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)]))
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        ft_rows = [
+            [Paragraph(f"<b>{self._t('Título do Estudo', 'Study Title')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{p.name} — {deliv_label}", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Entidade Promotora', 'Sponsoring Entity')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{p.company_name or p.name} ({self._t('NIF', 'Tax ID')}: {p.company_tax_id or '—'})", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Âmbito Geográfico', 'Geographic Scope')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{c_name} ({p.company_province or self._t('Sede', 'HQ')} / {p.company_municipality or '—'}) · {self._sector_pt}", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Natureza & Normativo', 'Nature & Standards')}</b>", self.styles["ExecCellBold"]), Paragraph(f"VUIFF v1.0 · IFC / World Bank / AfDB / UNIDO · {acc_std} · {cp['central_bank']}", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Fecho da Informação', 'Data Cutoff')}</b>", self.styles["ExecCellBold"]), Paragraph(now.strftime(f"%d/%m/%Y {self._t('às', 'at')} %H:%M UTC"), self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Moeda & Câmbio Base', 'Currency & FX Rate')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{self.currency} ({self._t('Taxa de conversão aplicada', 'Applied conversion rate')}: {float(self.data.exchange_rate or 1.0):.4f})", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Score Universal VUIFF', 'Universal VUIFF Score')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{float(v_idx.get('overall_score', 0.0)):.1f} / 100</b> ({v_idx.get('rating', self._t('Viável', 'Viable'))}) · {self._t('Decisão', 'Decision')}: <b>{v_idx.get('decision', self._t('Aprovar', 'Approve'))}</b>", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Elaboração & Responsável', 'Prepared by')}</b>", self.styles["ExecCellBold"]), Paragraph(f"ViabilizA+ África Market Intelligence · {self._rep_name} ({self._rep_role})", self.styles["ExecCell"])],
+            [Paragraph(f"<b>{self._t('Rastreabilidade SHA-256', 'SHA-256 Traceability')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<font name='Courier' size='6.8'>{v_hash}</font>", self.styles["ExecCell"])],
+        ]
+        t_ft = Table(ft_rows, colWidths=[4.8 * cm, 13.2 * cm])
+        t_ft.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LINEBELOW", (0, 0), (-1, -1), 0.45, PARETO_LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 5.0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5.0),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+        ]))
+        self.elements.append(t_ft)
+        self.elements.append(Spacer(1, 0.75 * cm))
+
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}' size='8.5'><b>{self._t('A D V E R T Ê N C I A', 'D I S C L A I M E R')}</b></font>",
+                ParagraphStyle("AdvH", fontName="Helvetica-Bold", fontSize=8.5, leading=11.0, spaceAfter=4),
+            )
+        )
+        adv_txt = self._t(
+            "Os mapas previsionais, cenários de sensibilidade e simulações estocásticas apresentados neste documento têm "
+            "por base os pressupostos operacionais, fiscais e macroeconómicos fornecidos pelo promotor e validados em regime "
+            "Single Source of Truth (SSoT) pela plataforma ViabilizA+ África. A decisão final de financiamento ou investimento "
+            "cabe às entidades financiadoras, comités de crédito ou investidores destinatários após devida diligência.",
+            "The financial schedules, sensitivity matrices, and stochastic simulations in this report are compiled from operational, "
+            "tax, and macroeconomic inputs validated under Single Source of Truth (SSoT) controls on ViabilizA+ Africa. Final lending "
+            "or investment decisions remain subject to due diligence by the receiving financial institutions or investment committees.",
+        )
+        self.elements.append(Paragraph(adv_txt, ParagraphStyle("AdvB", fontName="Helvetica", fontSize=8.0, leading=11.2, alignment=TA_JUSTIFY, textColor=self.TEXT_DARK, spaceAfter=14)))
+
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}' size='8.5'><b>{self._t('C I T A Ç Ã O   S U G E R I D A', 'S U G G E S T E D   C I T A T I O N')}</b></font>",
+                ParagraphStyle("CitH", fontName="Helvetica-Bold", fontSize=8.5, leading=11.0, spaceAfter=4),
+            )
+        )
+        cit_txt = f"ViabilizA+ África ({now.year}). <i>{p.name} — {deliv_label} ({c_name}, {self.currency})</i>. Plataforma VUIFF v1.0 · Talatona, Luanda · www.viabiliza-africa.com."
+        self.elements.append(Paragraph(cit_txt, ParagraphStyle("CitB", fontName="Helvetica", fontSize=8.0, leading=11.2, textColor=self.TEXT_DARK)))
+        self.elements.append(PageBreak())
+
+    # -------------------------------------------------------------------------
+    # PÁGINA 4: CONTEÚDO EXECUTIVO + REFERÊNCIA DINÂMICA & MAPA VUIFF v1.0
+    # -------------------------------------------------------------------------
+    def _build_page2_toc_master_sheet(self, toc_registry: dict | None = None) -> None:
+        from app.domain.catalog.vuiff_framework import VUIFF_22_CHAPTERS, VUIFF_22_CHAPTERS_EN
+
+        reg_sections = (toc_registry or {}).get("sections") or []
+        page_by_code = {(code, grp): str(pg) for code, _, pg, grp in reg_sections}
+        main_entries = [
+            ("01", self._t("Sumário Executivo, KPIs e Veredicto", "Executive Summary, KPIs & Verdict")),
+            ("I", self._t("Parte I — Enquadramento, Mercado & Ambiente Económico", "Part I — Profile, Market & Economic Outlook")),
+            ("II", self._t("Parte II — Estratégia, Governação, CAPEX/OPEX & Financiamento", "Part II — Strategy, Governance, CAPEX/OPEX & Financing")),
+            ("III", self._t("Parte III — Demonstrações Financeiras (DRE, Fluxos, Balanço & Rácios)", "Part III — Financial Statements (P&L, Cash Flow, Balance Sheet & Ratios)")),
+            ("IV", self._t("Parte IV — Risco, Monte Carlo, ESG (IFC) & Orçamentos", "Part IV — Risk, Monte Carlo, ESG (IFC) & Audited Budgets")),
+            ("15", self._t("Termo de Responsabilidade & Certificação SHA-256", "Declaration of Responsibility & SHA-256 Seal")),
+        ]
+        ref_entries = [
+            ("R", self._t("Referências bibliográficas e fontes", "References & statistical sources")),
+            ("G", self._t("Glossário e siglas técnicas", "Glossary & technical acronyms")),
+            ("F", self._t("Índice de figuras e gráficos", "Index of figures & charts")),
+            ("Q", self._t("Índice de quadros e tabelas", "Index of tables & schedules")),
+        ]
+
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}'><b>{self._t('Conteúdo', 'Contents')}</b></font>",
+                ParagraphStyle("ParTocHdr", fontName="Helvetica-Bold", fontSize=18.5, leading=22.0, spaceAfter=6),
+            )
+        )
+        self.elements.append(Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)])))
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        # Secções principais numeradas com página exacta
+        toc_rows = []
+        for code, title in main_entries:
+            grp = "main" if code in ("I", "II", "III", "IV") else "sec"
+            pg_str = page_by_code.get((code, grp)) or "—"
+            toc_rows.append([
+                Paragraph(f"<font color='{PARETO_PINE_HEX}' size='10'><b>{code}</b></font>", ParagraphStyle(f"TC_{code}", fontName="Helvetica-Bold", fontSize=10.0, leading=13.5)),
+                Paragraph(f"<font color='{PARETO_NAVY_HEX}' size='9.2'><b>{title}</b></font>", ParagraphStyle(f"TT_{code}", fontName="Helvetica-Bold", fontSize=9.2, leading=13.5)),
+                Paragraph(f"<font color='{PARETO_STEEL_HEX}' size='9.2'><b>{pg_str}</b></font>", ParagraphStyle(f"TP_{code}", fontName="Helvetica-Bold", fontSize=9.2, leading=13.5, alignment=TA_RIGHT)),
+            ])
+        t_main_toc = Table(toc_rows, colWidths=[1.3 * cm, 15.2 * cm, 1.5 * cm])
+        t_main_toc.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LINEBELOW", (0, 0), (-1, -1), 0.45, PARETO_LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 5.0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5.0),
+            ("LEFTPADDING", (0, 0), (-1, -1), 2),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ]))
+        self.elements.append(t_main_toc)
         self.elements.append(Spacer(1, 0.35 * cm))
 
-        # Agrupa os 22 capítulos nos 4 Quadrantes Romanos estilo Índice BDC
+        # Bloco REFERÊNCIA (ao estilo Pareto p. 4)
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_PINE_HEX}' size='8.8'><b>{self._t('R E F E R Ê N C I A', 'R E F E R E N C E')}</b></font>",
+                ParagraphStyle("RefHdr", fontName="Helvetica-Bold", fontSize=8.8, leading=11.0, spaceAfter=4),
+            )
+        )
+        ref_rows = []
+        for r_code, r_title in ref_entries:
+            pg_str = page_by_code.get((r_code, "ref")) or "—"
+            ref_rows.append([
+                Paragraph(f"<font color='{PARETO_NAVY_HEX}' size='8.4'>—  {r_title}</font>", ParagraphStyle(f"RT_{r_code}", leading=11.5)),
+                Paragraph(f"<font color='{PARETO_STEEL_HEX}' size='8.4'><b>{pg_str}</b></font>", ParagraphStyle(f"RP_{r_code}", alignment=TA_RIGHT, leading=11.5)),
+            ])
+        t_ref_toc = Table(ref_rows, colWidths=[16.5 * cm, 1.5 * cm])
+        t_ref_toc.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LINEBELOW", (0, 0), (-1, -1), 0.35, PARETO_LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 3.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 3.5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ]))
+        self.elements.append(t_ref_toc)
+        self.elements.append(Spacer(1, 0.45 * cm))
+
+        # Mapa Sintético dos 22 Capítulos VUIFF v1.0 em 4 Quadrantes compactos
+        chapters_list = VUIFF_22_CHAPTERS_EN if self.lang == "en" else VUIFF_22_CHAPTERS
         quadrants = [
             ("I", self._t("ENQUADRAMENTO & ESTRATÉGIA", "PROFILE & STRATEGY"), chapters_list[0:4]),
-            ("II", self._t("GOVERNANÇA, LEGAL & EXECUÇÃO", "GOVERNANCE, LEGAL & PLAN"), chapters_list[4:7]),
+            ("II", self._t("GOVERNANÇA, LEGAL & PLANO", "GOVERNANCE, LEGAL & PLAN"), chapters_list[4:7]),
             ("III", self._t("FINANÇAS, ECONOMIA & ESG", "FINANCIALS, ECONOMICS & ESG"), chapters_list[7:12]),
             ("IV", self._t("RISCOS, DECISÃO & ANEXOS", "RISKS, DECISION & ANNEXES"), chapters_list[12:22]),
         ]
-
-        def _build_quadrant(roman: str, q_title: str, items: list) -> Table:
-            pill = build_bdc_roman_pill_drawing(roman, self.theme, width=62.0, height=34.0)
-            hdr = Table(
-                [[
-                    pill,
-                    Paragraph(
-                        f"<font color='{self.theme.accent_secondary_hex}' size='6.8'><b>{roman}</b></font><br/>"
-                        f"<font color='{self.theme.primary_hex}' size='8.2'><b>{q_title}</b></font>",
-                        ParagraphStyle(f"QH_{roman}", leading=10.5),
-                    ),
-                ]],
-                colWidths=[2.3 * cm, 6.4 * cm],
+        self.elements.append(
+            build_section_accent_heading(
+                self.theme,
+                self._t("MAPA DE CONFORMIDADE UNIVERSAL · 22 CAPÍTULOS VUIFF v1.0", "UNIVERSAL COMPLIANCE MAP · 22 VUIFF v1.0 CHAPTERS"),
+                width=18.0 * cm,
             )
-            hdr.setStyle(TableStyle([
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-                ("TOPPADDING", (0, 0), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-            ]))
-
-            line_rows = []
-            for ch_num, sec, desc in items:
-                line_rows.append([
-                    Paragraph(
-                        f"<b>{str(ch_num).zfill(2)}</b>",
-                        ParagraphStyle(f"TN_{ch_num}", fontName="Helvetica-Bold", fontSize=7.4, leading=9.5, textColor=self.NAVY),
-                    ),
-                    Paragraph(
-                        f"<b>{sec}</b> <font color='{self.theme.text_muted_hex}' size='6.2'>— {desc[:54]}{'…' if len(desc) > 54 else ''}</font>",
-                        ParagraphStyle(f"TD_{ch_num}", fontName="Helvetica", fontSize=7.2, leading=9.5, textColor=self.TEXT_DARK),
-                    ),
-                ])
-
-            t_lines = Table(line_rows, colWidths=[0.85 * cm, 7.85 * cm])
-            t_lines.setStyle(TableStyle([
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LINEBELOW", (0, 0), (-1, -2), 0.35, self.BORDER_LIGHT),
-                ("TOPPADDING", (0, 0), (-1, -1), 2.2),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 2.2),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 2),
-            ]))
-
-            box = Table([[hdr], [t_lines]], colWidths=[8.7 * cm])
-            box.setStyle(TableStyle([
-                ("BACKGROUND", (0, 0), (-1, -1), colors.Color(1, 1, 1, alpha=0.72) if not self.theme.open_table_grid else colors.white),
-                ("LINEABOVE", (0, 0), (-1, 0), 1.8, self.theme.accent),
-                ("TOPPADDING", (0, 0), (-1, -1), 5),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-                ("LEFTPADDING", (0, 0), (-1, -1), 6),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ]))
-            return box
-
-        q_cells = [_build_quadrant(r, qt, qitems) for r, qt, qitems in quadrants]
-        toc_grid = Table(
-            [[q_cells[0], "", q_cells[1]], ["", "", ""], [q_cells[2], "", q_cells[3]]],
-            colWidths=[8.85 * cm, 0.30 * cm, 8.85 * cm],
-            rowHeights=[None, 0.28 * cm, None],
         )
-        toc_grid.setStyle(TableStyle([
+        self.elements.append(Spacer(1, 0.14 * cm))
+        q_cards = []
+        for r, qt, qitems in quadrants:
+            lines = "<br/>".join(
+                f"<b>{str(ch_num).zfill(2)}</b> · {sec}"
+                for ch_num, sec, _ in qitems
+            )
+            q_cards.append(
+                Paragraph(
+                    f"<font color='{PARETO_PINE_HEX}' size='7.2'><b>{r}. {qt}</b></font><br/>"
+                    f"<font color='{self.theme.text_dark_hex}' size='6.4'>{lines}</font>",
+                    ParagraphStyle(f"QC_{r}", fontName="Helvetica", leading=8.8),
+                )
+            )
+        t_vuiff_map = Table([[q_cards[0], q_cards[1]], [q_cards[2], q_cards[3]]], colWidths=[9.0 * cm, 9.0 * cm])
+        t_vuiff_map.setStyle(TableStyle([
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-            ("TOPPADDING", (0, 0), (-1, -1), 0),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 0),
+            ("BACKGROUND", (0, 0), (-1, -1), self.CARD_BG),
+            ("INNERGRID", (0, 0), (-1, -1), 0.45, PARETO_LINE),
+            ("BOX", (0, 0), (-1, -1), 0.65, PARETO_LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
         ]))
-        self.elements.append(toc_grid)
-        self.elements.append(Spacer(1, 0.32 * cm))
-
-        # Ficha Técnica Institucional VUIFF v1.0
-        v_idx = self._vuiff.get("vuiff_index") or {}
-        self.elements.append(build_section_accent_heading(self.theme, self._t("FICHA TÉCNICA E RESPONSABILIDADE DE ELABORAÇÃO", "TECHNICAL SHEET & PREPARATION RESPONSIBILITY"), width=18.0 * cm))
-        self.elements.append(Spacer(1, 0.12 * cm))
-        deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
-        sheet_data = [
-            [Paragraph(f"<b>{self._t('Plataforma & Metodologia', 'Platform & Methodology')}</b>", self.styles["ExecCellBold"]), Paragraph(self._t("Relatório Viabiliza+Africa — VUIFF v1.0 (IFC / BM / AfDB / UNIDO / ADB)", "Viabiliza+Africa Report — VUIFF v1.0 (IFC / WB / AfDB / UNIDO / ADB)"), self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Score Universal VUIFF (0–100)', 'Universal VUIFF Score (0–100)')}</b>", self.styles["ExecCellBold"]), Paragraph(f"<b>{float(v_idx.get('overall_score', 0.0)):.1f} / 100</b> ({v_idx.get('rating', self._t('Viável', 'Viable'))}) — {self._t('Decisão', 'Decision')}: <b>{v_idx.get('decision', self._t('Aprovar', 'Approve'))}</b>", self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Responsável pelo Projecto', 'Project Sponsor / Lead')}</b>", self.styles["ExecCellBold"]), Paragraph(f"{self._rep_name} ({self._rep_role})", self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Classificação do Documento', 'Document Classification')}</b>", self.styles["ExecCellBold"]), Paragraph(deliv_label, self.styles["ExecCell"])],
-            [Paragraph(f"<b>{self._t('Data de Fecho e Validação', 'Validation Timestamp')}</b>", self.styles["ExecCellBold"]), Paragraph(datetime.now().strftime(f"%d/%m/%Y {self._t('às', 'at')} %H:%M UTC"), self.styles["ExecCell"])],
-        ]
-        t_sheet = Table(sheet_data, colWidths=[6.0 * cm, 12.0 * cm])
-        t_sheet.setStyle(
-            TableStyle(
-                [
-                    ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                    ("LINEABOVE", (0, 0), (-1, 0), 1.4, self.NAVY),
-                    ("LINEBELOW", (0, 0), (-1, -1), 0.4, self.BORDER_LIGHT),
-                    ("TOPPADDING", (0, 0), (-1, -1), 2.8),
-                    ("BOTTOMPADDING", (0, 0), (-1, -1), 2.8),
-                    ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                    ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                    ("BACKGROUND", (0, 0), (-1, -1), colors.white),
-                    ("BACKGROUND", (0, 0), (0, -1), self.ROW_ALT),
-                ]
-            )
-        )
-        self.elements.append(t_sheet)
+        self.elements.append(t_vuiff_map)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -1756,13 +1556,14 @@ class InternationalReportPdf(PdfReportBuilder):
         yr_unit = self._t("Anos", "Years")
         nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
 
+        self.elements.append(SectionEntryAnchor("01", self._t("Sumário Executivo, KPIs e Veredicto", "Executive Summary, KPIs & Verdict"), group="sec"))
         self.elements.append(
             self._banner_header(
-                "1",
+                "01",
                 self._t("RESUMO EXECUTIVO & INDICADORES VUIFF v1.0", "EXECUTIVE SUMMARY & VUIFF v1.0 INDICATORS"),
                 self._t(
-                    "1.1 Visão Geral · 1.2 Indicadores Principais (FCFF / WACC / Bancabilidade) · 1.3 Recomendação Final",
-                    "1.1 Overview · 1.2 Core Financial Metrics (FCFF / WACC / Bankability) · 1.3 Final Recommendation",
+                    "1.1 Tese de Investimento · 1.2 Trajectória Operacional & KPIs · 1.3 Parecer Final VUIFF",
+                    "1.1 Investment Thesis · 1.2 Operating Trajectory & KPIs · 1.3 Final VUIFF Opinion",
                 ),
             )
         )
@@ -1781,26 +1582,6 @@ class InternationalReportPdf(PdfReportBuilder):
         mirr_v = v_inv.get("mirr")
         mirr_str = f"{float(mirr_v):.2f}%" if mirr_v is not None else "N/A"
         bcr_v = float(s.get("bcr") or 1.0)
-
-        # 1.1 Visão Geral + Enquadramento Normativo
-        self.elements.append(Paragraph(f"<b>{self._t('1.1. Visão Geral (O Que É, Problema a Resolver & Solução Proposta)', '1.1. Overview (Project Scope, Problem Addressed & Proposed Solution)')}</b>", self.styles["ExecH2"]))
-        self._footnote("[1] IFC / World Bank Group — Project Finance & Bankability Appraisal Standards (Washington, D.C.).")
-        self._footnote(f"[2] {cp['central_bank']} — {self._t('Directrizes Prudenciais de Crédito Corporativo e Project Finance.', 'Prudential Guidelines for Corporate & Project Finance Credit.')}")
-        exec_summary_tbl = self._exec_table(
-            [self._t("DIMENSÃO VUIFF", "VUIFF DIMENSION"), self._t("SÍNTESE EXECUTIVA DO PROJECTO", "EXECUTIVE PROJECT SUMMARY"), self._t("ALINHAMENTO / ENQUADRAMENTO [1][2]", "ALIGNMENT / FRAMEWORK [1][2]")],
-            [
-                [self._t("O Que É o Projecto", "Project Overview"), f"<b>{p.name}</b> ({p.company_name or p.name}) · {self._t('Sector', 'Sector')} {self._sector_pt}", f"{c_name} ({p.company_province or self._t('Sede', 'HQ')}) · {horizon} {yr_unit}"],
-                [self._t("Problema a Resolver", "Problem Addressed"), f"{(p.description or self._t('Défice de oferta qualificada, custo logístico/energético e necessidade de criação de valor local.', 'Supply deficit, logistics/energy bottlenecks, and need for local value addition.'))[:145]}", f"{self._t('Prioridade Nacional', 'National Priority')}: {(v_str.get('national_strategy') or (cp.get('strategy_en') if self.lang == 'en' else cp['strategy']) or cp['strategy'])[:65]}"],
-                [self._t("Solução & Escala", "Solution & Scale"), f"{self._t('Investimento Global', 'Total Investment')} I<sub>0</sub>: <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)})", f"{self._t('Receita Acum.', 'Cum. Revenue')}: {self._safe_money(tot_rev_p3)} · OPEX: {self._safe_money(tot_opx_p3)}"],
-            ],
-            col_widths=[3.6 * cm, 7.6 * cm, 6.8 * cm],
-        )
-        self.elements.append(exec_summary_tbl)
-        self.elements.append(Spacer(1, 0.12 * cm))
-
-        # 1.2 Indicadores Principais
-        self.elements.append(Paragraph(f"<b>{self._t('1.2. Indicadores Principais (CAPEX, OPEX, Receitas, EBITDA, FCF, NPV, IRR, Payback, BCR & DSCR)', '1.2. Core Indicators (CAPEX, OPEX, Revenue, EBITDA, FCF, NPV, IRR, Payback, BCR & DSCR)')}</b>", self.styles["ExecH2"]))
-
         dpayback = s.get("payback_discounted_years") if s.get("payback_discounted_years") is not None else s.get("payback_years")
         payback_display = f"{float(dpayback):.1f} {yr_unit}" if dpayback is not None else f"> {horizon} {yr_unit}"
         il_val = float(s["pi"]) if s.get("pi") is not None else ((vpl_val + i0_amt) / i0_amt if i0_amt > 0 else 0.0)
@@ -1810,84 +1591,107 @@ class InternationalReportPdf(PdfReportBuilder):
         ebitda_margin_val = self._safe_num(s.get("ebitda_margin"), 0.0)
         llcr_v = v_bnk.get("llcr")
         llcr_str = f"{float(llcr_v):.2f}x" if llcr_v is not None else "N/A"
-
         tir_display = f"{tir_val:.2f}%" if tir_val is not None else self._t("Inviável (< 0%)", "Unviable (< 0%)")
+        tir_spread = (tir_val - wacc_val) if tir_val is not None else -wacc_val
+
+        # Action Title analítico estilo Pareto (tese executiva numérica antes dos quadros)
+        thesis_headline = self._t(
+            f"Retorno previsto de {tir_display} ({tir_spread:+.1f} p.p. vs WACC) com VPL de {self._safe_money(vpl_val)} em {horizon} {yr_unit}",
+            f"Projected {tir_display} IRR ({tir_spread:+.1f} pp vs WACC) with {self._safe_money(vpl_val)} NPV over {horizon} {yr_unit}",
+        ) if vpl_val > 0 else self._t(
+            f"Projecto exige optimização estrutural de capital (VPL {self._safe_money(vpl_val)} a WACC {wacc_val:.1f}%)",
+            f"Project requires capital restructuring (NPV {self._safe_money(vpl_val)} at {wacc_val:.1f}% WACC)",
+        )
+        thesis_lead = self._t(
+            f"Com investimento global I<sub>0</sub> de <b>{self._safe_money(i0_amt)}</b>, <b>{p.name}</b> projecta receitas acumuladas de "
+            f"<b>{self._safe_money(tot_rev_p3)}</b> e EBITDA de <b>{self._safe_money(tot_ebitda_p3)}</b> (margem média {ebitda_margin_val:.1f}%), "
+            f"alcançando Payback Descontado em <b>{payback_display}</b> e DSCR mínimo de <b>{dscr_str}</b> em {c_name}.",
+            f"On a total capital outlay I<sub>0</sub> of <b>{self._safe_money(i0_amt)}</b>, <b>{p.name}</b> projects cumulative revenues of "
+            f"<b>{self._safe_money(tot_rev_p3)}</b> and EBITDA of <b>{self._safe_money(tot_ebitda_p3)}</b> ({ebitda_margin_val:.1f}% avg margin), "
+            f"reaching discounted payback in <b>{payback_display}</b> and minimum DSCR of <b>{dscr_str}</b> in {c_name}.",
+        )
+        self.elements.extend(build_action_title_block(thesis_headline, thesis_lead, self.theme, width=18.0 * cm))
+
+        # Faixa KPI Hero 3 colunas estilo Pareto
+        self.elements.append(
+            build_pareto_kpi_hero_strip(
+                [
+                    (self._t("VAL / VPL · DESCONTO", "NPV · DISCOUNT RATE"), self._safe_money(vpl_val), f"WACC {wacc_val:.1f}% · PI {il_val:.2f}x · BCR {bcr_v:.2f}x"),
+                    (self._t("TIR / MIRR & PAYBACK", "IRR / MIRR & PAYBACK"), f"{tir_display}", f"MIRR {mirr_str} · Payback: {payback_display}"),
+                    (self._t("BANCABILIDADE & VUIFF", "BANKABILITY & VUIFF"), f"DSCR {dscr_str}", f"LLCR {llcr_str} · VUIFF {float(v_idx.get('overall_score', 0.0)):.1f}/100"),
+                ],
+                self.theme,
+                width=18.0 * cm,
+            )
+        )
+        self.elements.append(Spacer(1, 0.20 * cm))
+
+        # QUADRO 1: Painel Multianual com Sparklines Inline (○ -> ●) estilo Fig. 1 Pareto
+        rev_s = [float(x or 0.0) for x in (cf_p3.get("revenue") or [])[1:]]
+        opx_s = [float(x or 0.0) for x in (cf_p3.get("opex") or [])[1:]]
+        eb_s = [float(x or 0.0) for x in (cf_p3.get("ebitda") or [])[1:]]
+        fcf_s = [float(x or 0.0) for x in (cf_p3.get("free_cash_flow") or [])[1:]]
+        cum_s = [float(x or 0.0) for x in (cf_p3.get("cumulative_fcf") or [])[1:]]
+
+        def _sp_row(label: str, series: list[float], agg_txt: str, bench_txt: str, good: bool = True) -> list:
+            y1_t = self._safe_money(series[0]) if series else "—"
+            yn_t = self._safe_money(series[-1]) if series else "—"
+            sp = build_inline_sparkline(
+                series,
+                stroke_color=colors.HexColor(PARETO_NAVY_HEX if good else PARETO_BRICK_HEX),
+                end_color=colors.HexColor(PARETO_PINE_HEX if good else PARETO_BRICK_HEX),
+                width=64.0,
+                height=15.0,
+            )
+            return [
+                Paragraph(f"<b>{label}</b>", self.styles["ExecCellBold"]),
+                Paragraph(y1_t, self.styles["ExecNum"]),
+                sp,
+                Paragraph(f"<b>{yn_t}</b>", self.styles["ExecNumBold"]),
+                Paragraph(f"<b>{agg_txt}</b>", self.styles["ExecNumBold"]),
+                Paragraph(bench_txt, self.styles["ExecCell"]),
+            ]
+
+        self.elements.append(TableEntryAnchor(self._t("QUADRO 1", "TABLE 1"), self._t("Trajectória Operacional & Fluxos de Caixa (Ano 1 vs Ano N)", "Operating Trajectory & Cash Flows (Year 1 vs Year N)")))
+        self.elements.append(
+            Paragraph(
+                f"<b>{self._t(f'QUADRO 1 — Trajectória Operacional & Sparklines (Ano 1 -> Ano {horizon})', f'TABLE 1 — Operating Trajectory & Inline Sparklines (Yr 1 -> Yr {horizon})')}</b>",
+                self.styles["ExecH2"],
+            )
+        )
+        t_spark = self._exec_table(
+            [
+                self._t("RUBRICA CHAVE", "KEY LINE ITEM"),
+                self._t("ANO 1", "YEAR 1"),
+                self._t("TENDÊNCIA", "TREND"),
+                self._t(f"ANO {horizon}", f"YEAR {horizon}"),
+                self._t("ACUMULADO", "CUMULATIVE"),
+                self._t("REFERÊNCIA / MARGEM", "BENCHMARK / MARGIN"),
+            ],
+            [
+                _sp_row(self._t("Receitas Brutas", "Gross Revenue"), rev_s, self._safe_money(tot_rev_p3), f"BEP: {self._safe_money(be_rev)}", good=True),
+                _sp_row(self._t("OPEX Operacional", "Operating OPEX"), opx_s, self._safe_money(tot_opx_p3), f"{(tot_opx_p3 / tot_rev_p3 * 100.0 if tot_rev_p3 > 0 else 0.0):.1f}% {self._t('das receitas', 'of revenue')}", good=True),
+                _sp_row(self._t("EBITDA Operacional", "Operating EBITDA"), eb_s, self._safe_money(tot_ebitda_p3), f"{self._t('Margem', 'Margin')}: {ebitda_margin_val:.1f}%", good=tot_ebitda_p3 > 0),
+                _sp_row(self._t("Fluxo Livre (FCFF)", "Free Cash Flow (FCFF)"), fcf_s, self._safe_money(tot_fcf_p3), f"VPL: {self._safe_money(vpl_val)}", good=vpl_val > 0),
+                _sp_row(self._t("Saldo FCFF Acumulado", "Cumulative FCFF Balance"), cum_s, self._safe_money(cum_s[-1] if cum_s else 0.0), f"Payback: {payback_display}", good=(cum_s[-1] if cum_s else 0.0) > 0),
+            ],
+            col_widths=[3.6 * cm, 2.7 * cm, 2.5 * cm, 2.7 * cm, 3.0 * cm, 3.5 * cm],
+            h_pad=2.5,
+        )
+        self.elements.append(t_spark)
+        self.elements.append(build_source_note(f"ViabilizA+ SSoT Financial Engine ({self.currency}) · {cp['central_bank']}", self._t("No gráfico de tendência, o círculo aberto marca o Ano 1 e o ponto sólido o último exercício.", "In the trend sparkline, the open dot marks Year 1 and the filled dot marks the final horizon year.")))
+
+        # 1.1 Visão Geral + Enquadramento Normativo
+        self.elements.append(Paragraph(f"<b>{self._t('1.1. Visão Geral & Critérios de Aceitação Bancável [1][2]', '1.1. Overview & Bankable Hurdle Criteria [1][2]')}</b>", self.styles["ExecH2"]))
+        self._footnote("[1] IFC / World Bank Group — Project Finance & Bankability Appraisal Standards (Washington, D.C.).")
+        self._footnote(f"[2] {cp['central_bank']} — {self._t('Directrizes Prudenciais de Crédito Corporativo e Project Finance.', 'Prudential Guidelines for Corporate & Project Finance Credit.')}")
+
         vpl_verdict = self._t("Aprovado", "Passed") if vpl_val > 0 else self._t("Reprovado", "Failed")
         vpl_interp = self._t("Criação líquida de valor económico", "Net economic value creation") if vpl_val > 0 else self._t("Destruição de valor face ao WACC", "Value destruction below WACC")
         tir_verdict = self._t("Aprovado", "Passed") if (tir_val is not None and tir_val > wacc_val) else self._t("Reprovado", "Failed")
         tir_interp = self._t("Supera o custo de oportunidade do capital", "Exceeds opportunity cost of capital") if (tir_val is not None and tir_val > wacc_val) else self._t("Inferior à taxa de desconto WACC (ou fluxos negativos)", "Below WACC hurdle rate (or negative cash flows)")
         payback_verdict = self._t("Aprovado", "Passed") if dpayback is not None else self._t("Excede Horizonte", "Exceeds Horizon")
         dscr_verdict = "N/A" if dscr_min is None else (self._t("Aprovado", "Passed") if float(dscr_min) >= 1.2 else self._t("Insuficiente (<1.20x)", "Insufficient (<1.20x)"))
-
-        row1 = [
-            (self._t("VALOR ACTUAL LÍQUIDO (NPV)", "NET PRESENT VALUE (NPV)"), self._safe_money(vpl_val), f"{self._t('Taxa WACC', 'WACC Rate')}: {wacc_val:.1f}%"),
-            (self._t("TIR (IRR) / MIRR", "IRR / MODIFIED IRR"), f"{tir_display}", f"{self._t('MIRR Modificada', 'Modified IRR')}: {mirr_str}"),
-            (self._t("EBITDA / FCF ACUMULADO", "CUMULATIVE EBITDA / FCF"), self._safe_money(tot_ebitda_p3), f"{self._t('FCF Livre', 'Free Cash Flow')}: {self._safe_money(tot_fcf_p3)}"),
-            (self._t("PAYBACK / ÍNDICE VUIFF", "PAYBACK / VUIFF SCORE"), payback_display, f"VUIFF: {float(v_idx.get('overall_score', 0.0)):.1f}/100 ({v_idx.get('rating', self._t('Viável', 'Viable'))})"),
-        ]
-        self.elements.append(self._kpi_strip_4(row1))
-        self.elements.append(Spacer(1, 0.12 * cm))
-
-        row2 = [
-            ("CAPEX / OPEX (TOTAL)", self._safe_money(capex_amt), f"{self._t('OPEX Acum.', 'Cum. OPEX')}: {self._safe_money(tot_opx_p3)}"),
-            (self._t("MARGEM EBITDA / BREAK-EVEN", "EBITDA MARGIN / BREAK-EVEN"), f"{ebitda_margin_val:.1f}%", f"{self._t('P. Equilíbrio', 'Break-Even')}: {self._safe_money(be_rev)}"),
-            (self._t("DSCR MÍN. / LLCR BANCÁRIO", "MIN. DSCR / BANK LLCR"), dscr_str, f"LLCR: {llcr_str} · {self._t('Mín.', 'Min.')} 1.20x"),
-            (self._t("BCR ECONÓMICO / IL (PI)", "ECONOMIC BCR / PI"), f"{bcr_v:.2f}x", f"PI: {il_val:.2f}x · WACC {wacc_val:.1f}%"),
-        ]
-        self.elements.append(self._kpi_strip_4(row2))
-        self.elements.append(Spacer(1, 0.12 * cm))
-
-        # Painel de Destaques Comparativos em Cápsulas estilo BDC Annual Report (Projecto vs Meta / Referência)
-        fx_p3 = float(self.data.exchange_rate or 1.0)
-        cap_cards = [
-            build_bdc_highlight_capsule(
-                title=self._t("VPL vs Investimento Global (I0)", "NPV vs Total Investment (I0)"),
-                left_label=self._t("VPL Apurado", "Project NPV"),
-                left_value=f"{_fmt_compact(vpl_val * fx_p3)} {self.currency}",
-                right_label="Cap. I0",
-                right_value=f"{_fmt_compact(i0_amt * fx_p3)} {self.currency}",
-                delta_badge=f"{(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.0f}%",
-                positive=vpl_val > 0,
-                theme=self.theme,
-                width=164.0,
-            ),
-            build_bdc_highlight_capsule(
-                title=self._t("TIR do Projecto vs Custo WACC", "Project IRR vs WACC Hurdle"),
-                left_label="TIR",
-                left_value=f"{tir_val:.1f}%" if tir_val is not None else "<0%",
-                right_label="WACC",
-                right_value=f"{wacc_val:.1f}%",
-                delta_badge=f"{((tir_val or 0.0) - wacc_val):+.1f}pp",
-                positive=(tir_val is not None and tir_val > wacc_val),
-                theme=self.theme,
-                width=164.0,
-            ),
-            build_bdc_highlight_capsule(
-                title=self._t("DSCR Mínimo vs Limiar DFI/BNA", "Min. DSCR vs DFI/Banking Covenant"),
-                left_label="DSCR",
-                left_value=dscr_str[:12],
-                right_label=self._t("Meta", "Floor"),
-                right_value="1.20x",
-                delta_badge=f"{((float(dscr_min) - 1.2) / 1.2 * 100.0):+.0f}%" if dscr_min is not None else "0 debt",
-                positive=(dscr_min is None or float(dscr_min) >= 1.2),
-                theme=self.theme,
-                width=164.0,
-            ),
-        ]
-        cap_tbl = Table([cap_cards], colWidths=[6.0 * cm, 6.0 * cm, 6.0 * cm])
-        cap_tbl.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, -1), self.CARD_BG),
-            ("LINEABOVE", (0, 0), (-1, 0), 1.2, self.NAVY),
-            ("LINEBELOW", (0, -1), (-1, -1), 0.6, self.BORDER_LIGHT),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
-            ("TOPPADDING", (0, 0), (-1, -1), 4),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
-            ("LEFTPADDING", (0, 0), (-1, -1), 3),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-        ]))
-        self.elements.append(cap_tbl)
-        self.elements.append(Spacer(1, 0.12 * cm))
 
         table_ind_rows = [
             [self._t("VAL / VPL (Valor Actual Líquido)", "NPV (Net Present Value)"), self._safe_money(vpl_val), "> 0.00", vpl_interp, vpl_verdict],
@@ -1902,28 +1706,29 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[5.0 * cm, 3.2 * cm, 3.0 * cm, 5.0 * cm, 1.8 * cm],
         )
         self.elements.append(t_ind)
-        self.elements.append(Spacer(1, 0.10 * cm))
+        self.elements.append(Spacer(1, 0.14 * cm))
 
-        tir_spread = (tir_val - wacc_val) if tir_val is not None else -wacc_val
         rev_y1_p3 = self._safe_num((cf_p3.get("revenue") or [0, 0])[1])
         be_headroom = ((rev_y1_p3 - be_rev) / rev_y1_p3 * 100.0) if rev_y1_p3 > 0 else 0.0
-        self.elements.append(
-            self._insight_callout(
-                self._t("O Que os Números Dizem (Interpretação Executiva)", "What the Numbers Say (Executive Interpretation)"),
+        caixa_1 = build_editorial_caixa(
+            1,
+            self._t("O Que os Números Dizem — Criação de Valor & Margem de Segurança", "What the Numbers Say — Value Creation & Margin of Safety"),
+            [
                 self._t(
-                    f"O projecto exige <b>{self._safe_money(i0_amt)}</b> e gera um VPL de <b>{self._safe_money(vpl_val)}</b> "
-                    f"({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% de criação líquida de valor sobre I<sub>0</sub>). "
-                    f"O spread da TIR face ao WACC ({wacc_val:.1f}%) é de <b>{tir_spread:+.2f} p.p.</b> (MIRR {mirr_str}), "
-                    f"com margem de segurança de <b>{be_headroom:+.1f}%</b> sobre o ponto de equilíbrio logo no Ano 1 "
-                    f"e cobertura DSCR mínima de <b>{dscr_str}</b>.",
-                    f"The project requires <b>{self._safe_money(i0_amt)}</b> and delivers an NPV of <b>{self._safe_money(vpl_val)}</b> "
-                    f"({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% net value creation over I<sub>0</sub>). "
-                    f"The IRR spread over WACC ({wacc_val:.1f}%) stands at <b>{tir_spread:+.2f} pp</b> (MIRR {mirr_str}), "
-                    f"with a break-even safety margin of <b>{be_headroom:+.1f}%</b> in Year 1 and minimum DSCR of <b>{dscr_str}</b>.",
-                ),
-            )
+                    f"<b>CAPEX & Escala:</b> O investimento global de <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)}) "
+                    f"gera um VPL de <b>{self._safe_money(vpl_val)}</b> ({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% de criação líquida sobre I<sub>0</sub>), "
+                    f"com margem de segurança de <b>{be_headroom:+.1f}%</b> sobre o ponto de equilíbrio no Ano 1 e cobertura DSCR mínima de <b>{dscr_str}</b>.",
+                    f"<b>CAPEX & Scale:</b> Total capital expenditure of <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)}) "
+                    f"yields an NPV of <b>{self._safe_money(vpl_val)}</b> ({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% net value creation over I<sub>0</sub>), "
+                    f"with a <b>{be_headroom:+.1f}%</b> Year-1 break-even cushion and minimum DSCR of <b>{dscr_str}</b>.",
+                )
+            ],
+            self.theme,
+            width=18.0 * cm,
+            label_prefix=self._t("CAIXA", "BOX"),
         )
-        self.elements.append(Spacer(1, 0.10 * cm))
+        self.elements.append(caixa_1)
+        self.elements.append(Spacer(1, 0.14 * cm))
         # 1.3 Recomendação Final
         _, verdict_title, verdict_body, verdict_bg, verdict_border = self._compute_verdict()
         v_dec = str(v_idx.get("decision", self._t("Aprovar", "Approve")))
@@ -1944,9 +1749,17 @@ class InternationalReportPdf(PdfReportBuilder):
                 ]
             )
         )
+        fig1_hdr = build_figure_caption_header(
+            self._t("FIGURA 1", "FIGURE 1"),
+            self._t("Índice Multidimensional de Bancabilidade & Viabilidade VUIFF v1.0", "Multidimensional VUIFF v1.0 Bankability & Feasibility Score"),
+            "VUIFF v1.0",
+            self.theme,
+            width=18.0 * cm,
+        )
         self.elements.append(
             KeepTogether(
                 [
+                    *fig1_hdr,
                     build_vuiff_pillars_chart(
                         pillars=v_idx.get("pillars") or [],
                         overall_score=float(v_idx.get("overall_score") or 0.0),
@@ -1956,7 +1769,8 @@ class InternationalReportPdf(PdfReportBuilder):
                         theme=self.theme,
                         language=self.lang,
                     ),
-                    Spacer(1, 0.10 * cm),
+                    build_source_note("ViabilizA+ África VUIFF Engine · IFC / World Bank / AfDB"),
+                    Spacer(1, 0.08 * cm),
                     t_verdict,
                 ]
             )
@@ -3670,6 +3484,36 @@ class InternationalReportPdf(PdfReportBuilder):
                     " ".join(parts_p0),
                 )
             )
+        fx_cf = float(self.data.exchange_rate or 1.0)
+        fcf_op_scaled = [fcff_s[i] * fx_cf for i in op_indices]
+        cum_op_scaled = [cum_fcf_s[i] * fx_cf for i in op_indices]
+        if len(op_years) >= 2:
+            self.elements.append(Spacer(1, 0.18 * cm))
+            self.elements.append(
+                KeepTogether(
+                    [
+                        *build_figure_caption_header(
+                            self._t("FIGURA 2", "FIGURE 2"),
+                            self._t("Fluxo de Caixa Livre Anual & Saldo Acumulado (Superávit vs Défice)", "Annual Free Cash Flow & Cumulative Balance (Surplus vs Deficit)"),
+                            self._t("TESOURARIA", "CASH FLOW"),
+                            self.theme,
+                            width=18.0 * cm,
+                        ),
+                        build_diverging_waterfall_chart(
+                            years=op_years,
+                            annual_values=fcf_op_scaled,
+                            cumulative_values=cum_op_scaled,
+                            currency=self.currency,
+                            title=self._t(f"FCFF Anual (Barras) vs Acumulado (Linha) — {self.currency}", f"Annual FCFF (Bars) vs Cumulative (Line) — {self.currency}"),
+                            width=510,
+                            height=136,
+                            theme=self.theme,
+                            language=self.lang,
+                        ),
+                        build_source_note(f"ViabilizA+ SSoT Cash Flow Model ({self.currency}) · {cp['central_bank']}"),
+                    ]
+                )
+            )
         self.elements.append(CondPageBreak(11.5 * cm))
         self.elements.append(Spacer(1, 0.35 * cm))
 
@@ -3945,20 +3789,59 @@ class InternationalReportPdf(PdfReportBuilder):
             theme=self.theme,
             language=self.lang,
         )
+        # Gráfico Dumbbell comparando Ano 1 (○) vs Ano Final (●) nos indicadores-chave
+        liq_nums: list[float] = []
+        mnl_nums: list[float] = []
+        meb_nums: list[float] = []
+        for idx, yr in zip(op_idx, op_years):
+            b = bs_by_yr.get(yr, {})
+            ac = self._safe_num(b.get("inventory")) + self._safe_num(b.get("receivables")) + self._safe_num(b.get("cash"))
+            pc = self._safe_num(b.get("current_liabilities"))
+            rev_y = self._safe_num(rev_arr[idx] if idx < len(rev_arr) else 0.0)
+            eb_y = self._safe_num(ebitda_arr[idx] if idx < len(ebitda_arr) else 0.0)
+            ni_y = self._safe_num(net_arr[idx] if idx < len(net_arr) else b.get("net_income_yr", 0.0))
+            liq_nums.append((ac / pc) if pc > 0 else 3.0)
+            meb_nums.append((eb_y / rev_y * 100.0) if rev_y > 0 else 0.0)
+            mnl_nums.append((ni_y / rev_y * 100.0) if rev_y > 0 else 0.0)
+        yr_first = op_years[0] if op_years else 1
+        yr_last = op_years[-1] if op_years else self._horizon
+        dumbbell_items = [
+            (self._t("Margem EBITDA (%)", "EBITDA Margin (%)"), meb_nums[0] if meb_nums else 0.0, meb_nums[-1] if meb_nums else 0.0, "pp"),
+            (self._t("Margem Líquida (%)", "Net Margin (%)"), mnl_nums[0] if mnl_nums else 0.0, mnl_nums[-1] if mnl_nums else 0.0, "pp"),
+            (self._t("Autonomia Fin. (%)", "Equity Autonomy (%)"), aut_series[0] if aut_series else 0.0, aut_series[-1] if aut_series else 0.0, "pp"),
+            (self._t("ROE Cap. Próprio (%)", "Return on Equity (%)"), roe_series[0] if roe_series else 0.0, roe_series[-1] if roe_series else 0.0, "pp"),
+        ]
+        dumbbell_chart = build_dumbbell_comparison_chart(
+            dumbbell_items,
+            start_label=f"{yr_col_p} {yr_first}",
+            end_label=f"{yr_col_p} {yr_last}",
+            title=self._t(f"Comparação Estrutural de Rácios: Ano {yr_first} -> Ano {yr_last}", f"Structural Ratio Shift: Year {yr_first} -> Year {yr_last}"),
+            width=510,
+            height=130,
+            theme=self.theme,
+            language=self.lang,
+        )
         aut_last = aut_series[-1] if aut_series else 0.0
         roe_avg = sum(roe_series) / len(roe_series) if roe_series else 0.0
         ratios_callout = self._insight_callout(
             self._t("Leitura de Bancabilidade, Liquidez & Retorno (Cap. 9 & 18)", "Bankability, Liquidity & Return Readout (Ch. 9 & 18)"),
             self._t(
-                f"A Autonomia Financeira converge para <b>{aut_last:.1f}%</b> no Ano {op_years[-1] if op_years else self._horizon}, "
+                f"A Autonomia Financeira converge para <b>{aut_last:.1f}%</b> no Ano {yr_last}, "
                 f"com ROE médio de <b>{roe_avg:.1f}%</b>/ano. Em óptica bancária, o projecto apresenta <b>MIRR {mirr_8}</b>, "
                 f"<b>LLCR {llcr_8}</b> e capacidade máxima de dívida de <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> a DSCR 1.25x.",
-                f"Equity Autonomy converges to <b>{aut_last:.1f}%</b> in Year {op_years[-1] if op_years else self._horizon}, "
+                f"Equity Autonomy converges to <b>{aut_last:.1f}%</b> in Year {yr_last}, "
                 f"with average ROE of <b>{roe_avg:.1f}%</b>/yr. From a lender perspective, the project achieves <b>MIRR {mirr_8}</b>, "
                 f"<b>LLCR {llcr_8}</b>, and maximum bankable debt capacity of <b>{self._safe_money(v_bnk8.get('debt_capacity', 0.0))}</b> at 1.25x DSCR.",
             ),
         )
-        self.elements.append(KeepTogether([ratios_chart, Spacer(1, 0.14 * cm), ratios_callout]))
+        fig3_hdr = build_figure_caption_header(
+            self._t("FIGURA 3", "FIGURE 3"),
+            self._t(f"Evolução da Solvência, Retorno e Rácios ({yr_first}–{yr_last})", f"Solvency, Return & Structural Ratio Shift ({yr_first}–{yr_last})"),
+            self._t("RÁCIOS", "RATIOS"),
+            self.theme,
+            width=18.0 * cm,
+        )
+        self.elements.append(KeepTogether([*fig3_hdr, dumbbell_chart, Spacer(1, 0.12 * cm), ratios_chart, build_source_note(f"ViabilizA+ SSoT · {acc_std}"), Spacer(1, 0.10 * cm), ratios_callout]))
         self.elements.append(CondPageBreak(11.5 * cm))
         self.elements.append(Spacer(1, 0.35 * cm))
 
@@ -4058,26 +3941,41 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         risk_charts = Table([[chart4, chart5]], colWidths=[9.0 * cm, 9.0 * cm])
         risk_charts.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+        fig4_hdr = build_figure_caption_header(
+            self._t("FIGURA 4", "FIGURE 4"),
+            self._t("Análise de Sensibilidade Tornado & Distribuição Estocástica (Monte Carlo)", "Tornado Sensitivity Analysis & Stochastic Distribution (Monte Carlo)"),
+            self._t("RISCO", "RISK"),
+            self.theme,
+            width=18.0 * cm,
+        )
+        self.elements.extend(fig4_hdr)
         self.elements.append(risk_charts)
-        self.elements.append(Spacer(1, 0.16 * cm))
+        self.elements.append(build_source_note(f"ViabilizA+ Stochastic Engine · {iterations:,} {self._t('iterações', 'trials')} ({self.currency})"))
+        self.elements.append(Spacer(1, 0.14 * cm))
         top_t_lbl = str(tornado_npv[0].get("label") or tornado_npv[0].get("key") or self._t("Receita", "Revenue")) if tornado_npv else self._t("Receita / OPEX", "Revenue / OPEX")
         self.elements.append(
-            self._insight_callout(
-                self._t("Leitura Estocástica & Sensibilidade (Monte Carlo & Tornado)", "Stochastic & Sensitivity Readout (Monte Carlo & Tornado)"),
-                self._t(
-                    (
-                        f"Nas {iterations:,} simulações de Monte Carlo, a probabilidade de VPL positivo é de <b>{prob_pct:.1f}%</b> "
-                        f"(mediana P50 de <b>{self._safe_money(pcts.get('p50', stats.get('median', 0.0)))}</b>). "
-                        if iterations > 0 and mc_results
-                        else "Simulação estocástica complementar baseada nos desvios de volatilidade sectorial. "
-                    ) + f"No diagrama Tornado, o factor com maior alavancagem sobre o VPL base ({self._safe_money(base_npv_raw)}) é <b>{top_t_lbl}</b>.",
-                    (
-                        f"Across {iterations:,} Monte Carlo trials, probability of positive NPV stands at <b>{prob_pct:.1f}%</b> "
-                        f"(P50 median of <b>{self._safe_money(pcts.get('p50', stats.get('median', 0.0)))}</b>). "
-                        if iterations > 0 and mc_results
-                        else "Complementary stochastic stress testing based on sector volatility bounds. "
-                    ) + f"In the Tornado diagram, the primary value driver for base NPV ({self._safe_money(base_npv_raw)}) is <b>{top_t_lbl}</b>.",
-                ),
+            build_editorial_caixa(
+                2,
+                self._t("Leitura Estocástica & Mitigação de Risco (Monte Carlo & Tornado)", "Stochastic & Risk Mitigation Takeaway (Monte Carlo & Tornado)"),
+                [
+                    self._t(
+                        (
+                            f"Nas {iterations:,} simulações de Monte Carlo, a probabilidade de VPL positivo é de <b>{prob_pct:.1f}%</b> "
+                            f"(mediana P50 de <b>{self._safe_money(pcts.get('p50', stats.get('median', 0.0)))}</b>). "
+                            if iterations > 0 and mc_results
+                            else "Simulação estocástica complementar baseada nos desvios de volatilidade sectorial. "
+                        ) + f"No diagrama Tornado divergente (Tijolo vs Pinho), o factor com maior elasticidade sobre o VPL base ({self._safe_money(base_npv_raw)}) é <b>{top_t_lbl}</b>.",
+                        (
+                            f"Across {iterations:,} Monte Carlo trials, probability of positive NPV stands at <b>{prob_pct:.1f}%</b> "
+                            f"(P50 median of <b>{self._safe_money(pcts.get('p50', stats.get('median', 0.0)))}</b>). "
+                            if iterations > 0 and mc_results
+                            else "Complementary stochastic stress testing based on sector volatility bounds. "
+                        ) + f"In the diverging Tornado diagram (Brick vs Pine), the primary elasticity driver on base NPV ({self._safe_money(base_npv_raw)}) is <b>{top_t_lbl}</b>.",
+                    )
+                ],
+                self.theme,
+                width=18.0 * cm,
+                label_prefix=self._t("CAIXA", "BOX"),
             )
         )
         self.elements.append(Spacer(1, 0.2 * cm))
@@ -5769,7 +5667,7 @@ class InternationalReportPdf(PdfReportBuilder):
             self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
-    # CAPÍTULO XVI: REFERÊNCIAS BIBLIOGRÁFICAS, FONTES & QUADRO NORMATIVO
+    # CAPÍTULO XVI: REFERÊNCIAS BIBLIOGRÁFICAS, GLOSSÁRIO & ÍNDICES FINAIS
     # -------------------------------------------------------------------------
     def _build_page12_references_bibliography(self) -> None:
         cp = self._country_profile
@@ -5779,6 +5677,7 @@ class InternationalReportPdf(PdfReportBuilder):
         labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
         ppp_law = cp["ppp_law_en"] if self.lang == "en" else cp["ppp_law"]
 
+        self.elements.append(SectionEntryAnchor("R", self._t("Referências bibliográficas e fontes", "References & statistical sources"), group="ref"))
         self.elements.append(
             self._banner_header(
                 "XVI",
@@ -5812,10 +5711,10 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(
             Paragraph(
                 self._t(
-                    "<b>Nota Metodológica Final:</b> Todas as tabelas, gráficos vectoriais minimalistas e pranchas fotográficas deste documento "
+                    "<b>Nota Metodológica Final:</b> Todas as tabelas, gráficos vectoriais minimalistas e elementos visuais deste documento "
                     "são gerados em regime Single Source of Truth (SSoT) pela plataforma ViabilizA+ África, assegurando correspondência directa entre "
                     "os mapas previsionais, os orçamentos auditados e as referências normativas acima listadas.",
-                    "<b>Final Methodological Note:</b> All tables, vector charts, and editorial plates in this report are compiled under "
+                    "<b>Final Methodological Note:</b> All tables, vector charts, and visual exhibits in this report are compiled under "
                     "Single Source of Truth (SSoT) integrity on the ViabilizA+ Africa platform, guaranteeing full numerical consistency between "
                     "financial projections, audited budgets, and the regulatory standards cited above.",
                 ),
@@ -5823,68 +5722,395 @@ class InternationalReportPdf(PdfReportBuilder):
             )
         )
 
-    # -------------------------------------------------------------------------
-    # CONSTRUÇÃO FINAL DO DOCUMENTO
-    # -------------------------------------------------------------------------
-    def build(self) -> bytes:
-        """Gera o relatório geral institucional completo (20–50 páginas enquadradas)."""
-        buffer = io.BytesIO()
-        doc = SimpleDocTemplate(
-            buffer,
-            pagesize=A4,
-            leftMargin=1.5 * cm,
-            rightMargin=1.5 * cm,
-            topMargin=1.4 * cm,
-            bottomMargin=2.15 * cm,
-            title=f"{self._t('Estudo de Viabilidade', 'Feasibility Study')} — {self.data.project.name}",
-            author=self._t("ViabilizA+ África", "ViabilizA+ Africa"),
+    def _build_endmatter_glossary_and_indices(self, toc_registry: dict | None = None) -> None:
+        """Glossário & Siglas + Índice de Figuras + Índice de Quadros com paginação dinâmica."""
+        self.elements.append(PageBreak())
+        self.elements.append(SectionEntryAnchor("G", self._t("Glossário e siglas técnicas", "Glossary & technical acronyms"), group="ref"))
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}'><b>{self._t('Glossário e siglas', 'Glossary and acronyms')}</b></font>",
+                ParagraphStyle("GlosHdr", fontName="Helvetica-Bold", fontSize=16.5, leading=20.0, spaceAfter=4),
+            )
+        )
+        self.elements.append(Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)])))
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        glossary_rows = [
+            ["VAL / VPL (NPV)", self._t("Valor Actual Líquido dos fluxos de caixa livres descontados ao WACC.", "Net Present Value of future Free Cash Flows discounted at project WACC.")],
+            ["TIR / IRR · MIRR", self._t("Taxa Interna de Retorno e Taxa Interna de Retorno Modificada (reinvestimento ao WACC).", "Internal Rate of Return and Modified IRR assuming reinvestment at WACC.")],
+            ["WACC", self._t("Custo Médio Ponderado do Capital entre capital próprio (Ke) e dívida líquida de benefício fiscal.", "Weighted Average Cost of Capital blending equity cost (Ke) and after-tax debt.")],
+            ["DSCR / LLCR", self._t("Rácio de Cobertura do Serviço da Dívida anual (CFADS / Dívida) e ao longo da maturidade.", "Debt Service Coverage Ratio (CFADS / Debt Service) and Loan Life Coverage Ratio.")],
+            ["CAPEX / OPEX", self._t("Despesas de capital (investimento fixo) e despesas operacionais recorrentes anuais.", "Capital Expenditures (fixed assets) and annual recurring Operating Expenditures.")],
+            ["NFM (NWC)", self._t("Necessidades de Fundo de Maneio operacionais para ciclo de recebimentos, stocks e fornecedores.", "Net Working Capital required to fund receivables, inventory, and payables cycle.")],
+            ["FCFF / FCFE", self._t("Fluxo de Caixa Livre da Firma (antes da dívida) e Fluxo Livre do Accionista (após dívida).", "Free Cash Flow to the Firm (unlevered) and Free Cash Flow to Equity (levered).")],
+            ["VAB (GVA)", self._t("Valor Acrescentado Bruto gerado na economia doméstica (salários + encargos + EBITDA).", "Gross Value Added contributed to the domestic economy (payroll + statutory + EBITDA).")],
+            ["VUIFF v1.0", self._t("Universal Investment Feasibility Framework — matriz multidimensional de avaliação bancável (0–100).", "Universal Investment Feasibility Framework — multidimensional bankability scoring (0–100).")],
+            ["IFC PS1–PS8", self._t("Normas de Desempenho Ambiental e Social da International Finance Corporation (Banco Mundial).", "International Finance Corporation Performance Standards on Environmental & Social Sustainability.")],
+            ["SADC / SSoT", self._t("Comunidade de Desenvolvimento da África Austral / Single Source of Truth (consistência auditável).", "Southern African Development Community / Single Source of Truth auditability engine.")],
+        ]
+        self.elements.append(
+            self._exec_table(
+                [self._t("SIGLA / TERMO", "ACRONYM / TERM"), self._t("DEFINIÇÃO TÉCNICA E ÂMBITO ANALÍTICO", "TECHNICAL DEFINITION & ANALYTICAL SCOPE")],
+                glossary_rows,
+                col_widths=[3.8 * cm, 14.2 * cm],
+            )
         )
 
+        # Página dedicada a Índice de Figuras e Índice de Quadros
+        self.elements.append(PageBreak())
+        self.elements.append(SectionEntryAnchor("F", self._t("Índice de figuras e gráficos", "Index of figures & charts"), group="ref"))
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}'><b>{self._t('Índice de figuras', 'Index of figures')}</b></font>",
+                ParagraphStyle("FigIdxHdr", fontName="Helvetica-Bold", fontSize=16.0, leading=19.5, spaceAfter=4),
+            )
+        )
+        self.elements.append(Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)])))
+        self.elements.append(Spacer(1, 0.18 * cm))
+
+        figs = (toc_registry or {}).get("figures") or [
+            (self._t("FIGURA 1", "FIGURE 1"), self._t("Índice Multidimensional VUIFF v1.0", "Multidimensional VUIFF v1.0 Score"), "—"),
+            (self._t("FIGURA 2", "FIGURE 2"), self._t("Fluxo de Caixa Livre Anual & Acumulado", "Annual Free Cash Flow & Cumulative Balance"), "—"),
+            (self._t("FIGURA 3", "FIGURE 3"), self._t("Evolução da Solvência, Retorno e Rácios", "Solvency, Return & Structural Ratio Shift"), "—"),
+            (self._t("FIGURA 4", "FIGURE 4"), self._t("Análise de Sensibilidade Tornado & Monte Carlo", "Tornado Sensitivity & Monte Carlo Distribution"), "—"),
+        ]
+        fig_rows = [
+            [
+                Paragraph(f"<font color='{PARETO_PINE_HEX}'><b>{lbl}</b></font>", self.styles["ExecCellBold"]),
+                Paragraph(title, self.styles["ExecCell"]),
+                Paragraph(f"<b>{pg}</b>", self.styles["ExecNumBold"]),
+            ]
+            for lbl, title, pg in figs
+        ]
+        t_figs = Table(fig_rows, colWidths=[2.6 * cm, 13.8 * cm, 1.6 * cm])
+        t_figs.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LINEBELOW", (0, 0), (-1, -1), 0.35, PARETO_LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 4.0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4.0),
+        ]))
+        self.elements.append(t_figs)
+        self.elements.append(Spacer(1, 0.65 * cm))
+
+        self.elements.append(SectionEntryAnchor("Q", self._t("Índice de quadros e tabelas", "Index of tables & schedules"), group="ref"))
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}'><b>{self._t('Índice de quadros', 'Index of tables')}</b></font>",
+                ParagraphStyle("TblIdxHdr", fontName="Helvetica-Bold", fontSize=16.0, leading=19.5, spaceAfter=4),
+            )
+        )
+        self.elements.append(Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)])))
+        self.elements.append(Spacer(1, 0.18 * cm))
+
+        tbls = (toc_registry or {}).get("tables") or [
+            (self._t("QUADRO 1", "TABLE 1"), self._t("Trajectória Operacional & Sparklines (Ano 1 vs Ano N)", "Operating Trajectory & Inline Sparklines"), "—"),
+        ]
+        tbl_rows = [
+            [
+                Paragraph(f"<font color='{PARETO_PINE_HEX}'><b>{lbl}</b></font>", self.styles["ExecCellBold"]),
+                Paragraph(title, self.styles["ExecCell"]),
+                Paragraph(f"<b>{pg}</b>", self.styles["ExecNumBold"]),
+            ]
+            for lbl, title, pg in tbls
+        ]
+        t_tbls = Table(tbl_rows, colWidths=[2.6 * cm, 13.8 * cm, 1.6 * cm])
+        t_tbls.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LINEBELOW", (0, 0), (-1, -1), 0.35, PARETO_LINE),
+            ("TOPPADDING", (0, 0), (-1, -1), 4.0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4.0),
+        ]))
+        self.elements.append(t_tbls)
+
+    def _build_back_cover(self) -> None:
+        """Contracapa institucional digna em Navy profundo (#0F2B46) ao estilo Pareto p. 99."""
+        self.elements.append(PageBreak())
+        self.elements.append(PageKindAnchor("backcover"))
+        self.elements.append(Spacer(1, 3.6 * cm))
+
+        about_txt = self._t(
+            "A <b>ViabilizA+ África</b> é uma plataforma especializada em modelação económico-financeira, análise de risco estocástico "
+            "e estruturação de dossiês de viabilidade bancáveis para projectos de investimento público, privado, expansões empresariais "
+            "e Parcerias Público-Privadas em Angola e nos mercados da SADC.",
+            "<b>ViabilizA+ Africa</b> is a specialized platform for economic and financial modelling, stochastic risk analytics, "
+            "and bankable feasibility dossier structuring across public, private, corporate expansion, and PPP projects in Angola and SADC.",
+        )
+        self.elements.append(
+            Paragraph(
+                f"<font color='#FFFFFF' size='9.8'>{about_txt}</font>",
+                ParagraphStyle("BCAbout", fontName="Helvetica", fontSize=9.8, leading=14.8, alignment=TA_JUSTIFY),
+            )
+        )
+        self.elements.append(Spacer(1, 0.75 * cm))
+        self.elements.append(Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.65, colors.HexColor("#476582"))])))
+        self.elements.append(Spacer(1, 0.45 * cm))
+
+        # Colunas Módulos & Metodologia / Soluções Institucionais
+        col1_html = (
+            f"<font color='{PARETO_GOLD_HEX}' size='8.4'><b>{self._t('MÓDULOS & METODOLOGIA', 'MODULES & METHODOLOGY')}</b></font><br/><br/>"
+            f"<font color='#E2E8F0' size='8.2'>"
+            f"• {self._t('Matriz Universal VUIFF v1.0 (22 Capítulos)', 'Universal VUIFF v1.0 Matrix (22 Chapters)')}<br/>"
+            f"• {self._t('Modelos 3-Statements (DRE, Cash Flow FCFF/FCFE, Balanço)', '3-Statement Models (P&L, FCFF/FCFE, Balance Sheet)')}<br/>"
+            f"• {self._t('Simulação de Monte Carlo & Sensibilidade Tornado', 'Monte Carlo Simulation & Tornado Sensitivity')}<br/>"
+            f"• {self._t('Rácios Bancários (DSCR, LLCR, ICR) & Matriz ESG IFC PS1–PS8', 'Bankability Ratios (DSCR, LLCR, ICR) & IFC PS1–PS8 ESG Matrix')}"
+            f"</font>"
+        )
+        col2_html = (
+            f"<font color='{PARETO_GOLD_HEX}' size='8.4'><b>{self._t('SOLUÇÕES & ENTREGÁVEIS', 'SOLUTIONS & DELIVERABLES')}</b></font><br/><br/>"
+            f"<font color='#E2E8F0' size='8.2'>"
+            f"• {self._t('Dossiês Bancários Oficiais (BFA · BDA · FADA)', 'Official Bank Dossiers (BFA · BDA · FADA)')}<br/>"
+            f"• {self._t('Relatórios DFI / Institucionais (IFC · BM · AfDB · UNIDO)', 'DFI / Institutional Reports (IFC · WB · AfDB · UNIDO)')}<br/>"
+            f"• {self._t('Valuation, Readiness IPO & Estudos de Expansão', 'Valuation, IPO Readiness & Corporate Expansion Studies')}<br/>"
+            f"• {self._t('Exportação Auditável Excel SSoT & Certificação SHA-256', 'Auditable SSoT Excel Export & SHA-256 Verification')}"
+            f"</font>"
+        )
+        t_cols = Table(
+            [[
+                Paragraph(col1_html, ParagraphStyle("BCC1", leading=13.0)),
+                Paragraph(col2_html, ParagraphStyle("BCC2", leading=13.0)),
+            ]],
+            colWidths=[9.0 * cm, 9.0 * cm],
+        )
+        t_cols.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 10)]))
+        self.elements.append(t_cols)
+        self.elements.append(Spacer(1, 0.75 * cm))
+        self.elements.append(Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.65, colors.HexColor("#476582"))])))
+        self.elements.append(Spacer(1, 0.55 * cm))
+
+        # QR de Verificação SHA-256 em bloco branco discreto
+        v_hash = self.data.verification_hash or (self.data.indicators_summary or {}).get("verification_hash") or "N/D"
+        qr_img = None
+        if self.qr_image_b64:
+            try:
+                qr_img = Image(io.BytesIO(base64.b64decode(self.qr_image_b64)), width=2.0 * cm, height=2.0 * cm)
+            except Exception:
+                qr_img = None
+        if qr_img is None:
+            qr_img = Paragraph("<font color='#0F2B46' size='7'><b>[SHA-256]</b></font>", ParagraphStyle("BCQR", alignment=TA_CENTER))
+        qr_pill = Table(
+            [[
+                qr_img,
+                Paragraph(
+                    f"<font color='{PARETO_NAVY_HEX}' size='7.4'><b>{self._t('CERTIFICAÇÃO CRIPTOGRÁFICA SHA-256', 'SHA-256 CRYPTOGRAPHIC SEAL')}</b></font><br/>"
+                    f"<font name='Courier' size='6.4' color='#334155'>{v_hash[:64]}</font><br/>"
+                    f"<font size='6.8' color='#475569'>{self.verification_url}</font>",
+                    ParagraphStyle("BCQRT", leading=9.8),
+                ),
+            ]],
+            colWidths=[2.4 * cm, 15.6 * cm],
+        )
+        qr_pill.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.white),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("ALIGN", (0, 0), (0, 0), "CENTER"),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 8),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ]))
+        self.elements.append(qr_pill)
+
+    # -------------------------------------------------------------------------
+    # CONSTRUÇÃO FINAL DO DOCUMENTO (TWO-PASS PARA ÍNDICE & PAGINAÇÃO EXACTA)
+    # -------------------------------------------------------------------------
+    def _populate_story(self, toc_registry: dict | None = None) -> None:
+        self.elements = []
         if self.summary_2p:
             self._build_executive_2page_teaser()
-        else:
-            self._build_page1_cover()
-            self._build_page2_toc_master_sheet()
-            self._build_page3_executive_summary_and_kpis()
-            if self.institutional_model:
-                self._build_institutional_model_focus_section()
-            self._build_page4_business_and_market()
-            self._build_page4b_economic_environment_and_vab()
-            self._build_page5_strategic_swot_regulatory()
-            self._build_vuiff_governance_legal_implementation()
-            self._build_page6_capex_opex_financing()
-            self._build_page7_income_statement_dre()
-            self._build_page8_cash_flows_and_dscr()
-            self._build_page8b_balance_sheet_and_charts()
-            self._build_page8c_financial_ratios_and_liquidity()
-            self._build_page9_risk_sensitivity_monte_carlo()
-            self._build_page9b_equity_valuation_and_funds()
-            self._build_vuiff_social_donor_index_decision()
-            self._build_page9c_debt_amortization_schedule()
-            self._build_page9d_risk_matrix_ifc_esg()
-            self._build_page9e_bivariate_sensitivity_and_competition()
-            self._build_page9f_detailed_cost_inventory()
-            self._build_page10_budgets_and_audit()
-            self._build_page11_honor_declaration_and_certification()
-            self._build_page12_references_bibliography()
+            return
 
         cp = self._country_profile
+        c_name = self._country_name
+        horizon = self._horizon
+        s = self.data.indicators_summary or {}
+        cutoff_str = self._t(
+            f"Fecho: {datetime.now().strftime('%d/%m/%Y')} · Horizonte {horizon} anos",
+            f"Cutoff: {datetime.now().strftime('%Y-%m-%d')} · {horizon}-year horizon",
+        )
+        src_base = self._t(
+            f"Fontes: {cp['stats_agency']}, {cp['central_bank']}, IFC/Banco Mundial e Motor SSoT ViabilizA+",
+            f"Sources: {cp['stats_agency']}, {cp['central_bank']}, IFC/World Bank & ViabilizA+ SSoT",
+        )
+        vpl_val = self._safe_num(s.get("vpl"), 0.0)
+        tir_val = s.get("tir")
+        tir_s = f"{float(tir_val):.1f}%" if tir_val is not None else "N/A"
+        dscr_m = s.get("dscr_min")
+        dscr_s = f"{float(dscr_m):.2f}x" if dscr_m is not None else "Unlevered"
+
+        # 1. Capa Arquitectónica + 2. Guarda Petrol + 3. Ficha Técnica + 4. Conteúdo Dinâmico
+        self._build_page1_cover()
+        self._build_page1b_inner_guard()
+        self._build_page2a_ficha_tecnica()
+        self._build_page2_toc_master_sheet(toc_registry=toc_registry)
+
+        def _strip_trailing_breaks_and_pagebreak() -> None:
+            while self.elements and isinstance(self.elements[-1], (Spacer, CondPageBreak, PageBreak)):
+                self.elements.pop()
+            self.elements.append(PageBreak())
+
+        # 5. Sumário Executivo + KPIs + Quadro Sparklines
+        self._build_page3_executive_summary_and_kpis()
+        if self.institutional_model:
+            self._build_institutional_model_focus_section()
+
+        # Parte I — Enquadramento, Mercado & Ambiente Económico
+        _strip_trailing_breaks_and_pagebreak()
+        self.elements.extend(
+            build_section_divider_flowables(
+                section_code="I",
+                roman="I",
+                title=self._t("ENQUADRAMENTO, MERCADO & AMBIENTE ECONÓMICO", "BUSINESS PROFILE, MARKET & ECONOMIC OUTLOOK"),
+                cutoff_label=cutoff_str,
+                sources_label=src_base,
+                key_messages=[
+                    self._t(f"Posicionamento estratégico no sector <b>{self._sector_pt}</b> em <b>{c_name}</b> com foco na procura interna e substituição de importações.", f"Strategic positioning in <b>{self._sector_pt}</b> across <b>{c_name}</b> targeting domestic demand and import substitution."),
+                    self._t(f"Valor Acrescentado Bruto (VAB) acumulado de <b>{self._safe_money(self._economic_impact.get('vab_total', 0.0))}</b> e criação de <b>{int(self._economic_impact.get('total_jobs', 0))} empregos</b> directos e indirectos.", f"Cumulative Gross Value Added of <b>{self._safe_money(self._economic_impact.get('vab_total', 0.0))}</b> and <b>{int(self._economic_impact.get('total_jobs', 0))} direct & indirect jobs</b>."),
+                    self._t("Dimensionamento TAM/SAM/SOM alinhado aos corredores logísticos e ao plano nacional de fomento produtivo.", "TAM/SAM/SOM market sizing aligned with regional logistics corridors and national industrial priorities."),
+                ],
+                theme=self.theme,
+                language=self.lang,
+                sector=self.data.project.sector,
+            )
+        )
+        self._build_page4_business_and_market()
+        self._build_page4b_economic_environment_and_vab()
+
+        # Parte II — Estratégia, Governação, CAPEX/OPEX & Financiamento
+        _strip_trailing_breaks_and_pagebreak()
+        self.elements.extend(
+            build_section_divider_flowables(
+                section_code="II",
+                roman="II",
+                title=self._t("ESTRATÉGIA, GOVERNAÇÃO, CAPEX & FINANCIAMENTO", "STRATEGY, GOVERNANCE, CAPEX & FINANCING"),
+                cutoff_label=cutoff_str,
+                sources_label=src_base,
+                key_messages=[
+                    self._t(f"Investimento inicial I<sub>0</sub> de <b>{self._safe_money(self._i0_val)}</b> (CAPEX {self._safe_money(self._capex_val)} + NFM<sub>0</sub> {self._safe_money(self._nfm0_val)}).", f"Initial outlay I<sub>0</sub> of <b>{self._safe_money(self._i0_val)}</b> (CAPEX {self._safe_money(self._capex_val)} + NWC<sub>0</sub> {self._safe_money(self._nfm0_val)})."),
+                    self._t("Estrutura de governação, cronograma WBS de execução e licenciamento regulatório conforme quadro legal aplicável.", "Governance framework, WBS implementation roadmap, and statutory licensing compliant with local law."),
+                    self._t("Decomposição granular de custos operacionais (OPEX) por centro de custo e fontes de financiamento.", "Granular OPEX breakdown by cost center and capital stack allocation across equity and senior debt."),
+                ],
+                theme=self.theme,
+                language=self.lang,
+                sector=self.data.project.sector,
+            )
+        )
+        self._build_page5_strategic_swot_regulatory()
+        self._build_vuiff_governance_legal_implementation()
+        self._build_page6_capex_opex_financing()
+
+        # Parte III — Demonstrações Financeiras & Bancabilidade
+        _strip_trailing_breaks_and_pagebreak()
+        self.elements.extend(
+            build_section_divider_flowables(
+                section_code="III",
+                roman="III",
+                title=self._t("DEMONSTRAÇÕES FINANCEIRAS & BANCABILIDADE", "FINANCIAL STATEMENTS & BANKABILITY"),
+                cutoff_label=cutoff_str,
+                sources_label=src_base,
+                key_messages=[
+                    self._t(f"VPL apurado de <b>{self._safe_money(vpl_val)}</b> e TIR do projecto de <b>{tir_s}</b> com visibilidade completa a 3 mapas (DRE, Fluxos e Balanço).", f"Project NPV of <b>{self._safe_money(vpl_val)}</b> and IRR of <b>{tir_s}</b> backed by integrated P&L, Cash Flow, and Balance Sheet."),
+                    self._t(f"Cobertura do serviço da dívida (DSCR mínimo de <b>{dscr_s}</b>) e evolução estrutural dos rácios de liquidez, autonomia e ROE.", f"Debt service coverage (min DSCR <b>{dscr_s}</b>) alongside multi-year liquidity, equity autonomy, and ROE progression."),
+                    self._t("Consistência contabilística SSoT auditável entre premissas operacionais, tributação e mapas previsionais.", "Auditable SSoT accounting reconciliation across operating drivers, statutory tax, and 3-statement outputs."),
+                ],
+                theme=self.theme,
+                language=self.lang,
+                sector=self.data.project.sector,
+            )
+        )
+        self._build_page7_income_statement_dre()
+        self._build_page8_cash_flows_and_dscr()
+        self._build_page8b_balance_sheet_and_charts()
+        self._build_page8c_financial_ratios_and_liquidity()
+
+        # Parte IV — Risco, Sensibilidade, ESG & Orçamentos
+        _strip_trailing_breaks_and_pagebreak()
+        self.elements.extend(
+            build_section_divider_flowables(
+                section_code="IV",
+                roman="IV",
+                title=self._t("RISCO, MONTE CARLO, ESG (IFC) & ORÇAMENTOS", "RISK, MONTE CARLO, ESG (IFC) & BUDGETS"),
+                cutoff_label=cutoff_str,
+                sources_label=src_base,
+                key_messages=[
+                    self._t("Análise estocástica de Monte Carlo e Diagrama Tornado divergente para quantificação dos factores críticos de risco.", "Stochastic Monte Carlo distribution and diverging Tornado sensitivity mapping key value-at-risk drivers."),
+                    self._t("Valoração Equity para fundos e investidores (múltiplos EBITDA / MOIC) e cronograma completo de amortização da dívida.", "Sponsor & fund equity valuation (EBITDA multiples / MOIC) and full senior debt amortization table."),
+                    self._t("Conformidade socioambiental IFC PS1–PS8, inventário detalhado de itens e declaração formal sob compromisso de honra.", "IFC PS1–PS8 environmental & social matrix, detailed cost inventory, and formal signed attestation."),
+                ],
+                theme=self.theme,
+                language=self.lang,
+                sector=self.data.project.sector,
+            )
+        )
+        self._build_page9_risk_sensitivity_monte_carlo()
+        self._build_page9b_equity_valuation_and_funds()
+        self._build_vuiff_social_donor_index_decision()
+        self._build_page9c_debt_amortization_schedule()
+        self._build_page9d_risk_matrix_ifc_esg()
+        self._build_page9e_bivariate_sensitivity_and_competition()
+        self._build_page9f_detailed_cost_inventory()
+        self._build_page10_budgets_and_audit()
+        self.elements.append(SectionEntryAnchor("15", self._t("Termo de Responsabilidade & Certificação SHA-256", "Declaration of Responsibility & SHA-256 Seal"), group="sec"))
+        self._build_page11_honor_declaration_and_certification()
+
+        # Referências, Glossário, Índices Dinâmicos & Contracapa
+        self._build_page12_references_bibliography()
+        self._build_endmatter_glossary_and_indices(toc_registry=toc_registry)
+        self._build_back_cover()
+
+    def build(self) -> bytes:
+        """Gera o relatório geral institucional completo em 2 passagens (para índices exactos)."""
+        cp = self._country_profile
         norm_lbl = f"IFC · IFRS · {cp['central_bank']}" if (self.data.project.country or "AO").upper() != "AO" else "IFC · PGC · BNA 10/2020"
+        doc_title = f"{self._t('Estudo de Viabilidade', 'Feasibility Study')} — {self.data.project.name}"
+        doc_author = self._t("ViabilizA+ África", "ViabilizA+ Africa")
 
-        def make_canvas(*args, **kwargs):
-            c = InternationalNumberedCanvas(*args, **kwargs)
-            c.theme = self.theme
-            c.project_name = self.data.project.name
-            c.company_name = self.data.project.company_name or ""
-            c.company_tax_id = self.data.project.company_tax_id
-            c.currency = self.currency
-            c.sector = self.data.project.sector
-            c.promoter_type = getattr(self.data.project, "promoter_type", None)
-            c.report_kind = self.institutional_model or getattr(self, "_report_kind", "international")
-            c.teaser_mode = self.summary_2p
-            c.lang = self.lang
-            c.normative_label = norm_lbl
-            return c
+        def _make_doc(out_buf: io.BytesIO) -> SimpleDocTemplate:
+            return SimpleDocTemplate(
+                out_buf,
+                pagesize=A4,
+                leftMargin=1.5 * cm,
+                rightMargin=1.5 * cm,
+                topMargin=1.4 * cm,
+                bottomMargin=2.15 * cm,
+                title=doc_title,
+                author=doc_author,
+            )
 
-        doc.build(self.elements, canvasmaker=make_canvas)
+        def _make_canvas_factory(toc_reg: dict | None):
+            def make_canvas(*args, **kwargs):
+                c = InternationalNumberedCanvas(*args, **kwargs)
+                c.theme = self.theme
+                c.project_name = self.data.project.name
+                c.company_name = self.data.project.company_name or ""
+                c.company_tax_id = self.data.project.company_tax_id
+                c.currency = self.currency
+                c.sector = self.data.project.sector
+                c.promoter_type = getattr(self.data.project, "promoter_type", None)
+                c.report_kind = self.institutional_model or getattr(self, "_report_kind", "international")
+                c.teaser_mode = self.summary_2p
+                c.lang = self.lang
+                c.normative_label = norm_lbl
+                c.country_label = self._country_name
+                c.sector_label = self._sector_pt
+                c.toc_registry = toc_reg
+                return c
+
+            return make_canvas
+
+        if self.summary_2p:
+            buffer = io.BytesIO()
+            self._populate_story(None)
+            _make_doc(buffer).build(self.elements, canvasmaker=_make_canvas_factory(None))
+            return buffer.getvalue()
+
+        # Passagem 1: recolhe números reais de página das secções, figuras e quadros
+        toc_registry: dict = {"sections": [], "figures": [], "tables": [], "frozen": False}
+        self._populate_story(toc_registry)
+        _make_doc(io.BytesIO()).build(self.elements, canvasmaker=_make_canvas_factory(toc_registry))
+        toc_registry["frozen"] = True
+
+        # Passagem 2: renderiza o PDF final com índices 100% exactos
+        buffer = io.BytesIO()
+        self._populate_story(toc_registry)
+        _make_doc(buffer).build(self.elements, canvasmaker=_make_canvas_factory(toc_registry))
         return buffer.getvalue()

@@ -1,0 +1,783 @@
+"""Primitivas editoriais, ilustrações vectoriais e layouts padrão Pareto Consulting / PMI."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from reportlab.graphics.shapes import Circle, Drawing, Line, PolyLine, Rect, String
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.platypus import Flowable, KeepTogether, PageBreak, Spacer, Table, TableStyle
+
+from app.infrastructure.pdf.report_themes import Paragraph, ReportTheme, _prepend_canvas_ops
+
+# Paleta Editorial Pareto Consulting / Institucional ViabilizA+
+PARETO_NAVY_HEX = "#0F2B46"
+PARETO_PETROL_HEX = "#0E3A5D"
+PARETO_STEEL_HEX = "#6482A0"
+PARETO_GOLD_HEX = "#C6973F"
+PARETO_PINE_HEX = "#2F5D50"
+PARETO_OLIVE_HEX = "#8C9B6E"
+PARETO_BRICK_HEX = "#B44C34"
+PARETO_CREAM_HEX = "#F4F6F1"
+PARETO_LINE_HEX = "#CBD5E1"
+PARETO_MUTED_HEX = "#64748B"
+
+PARETO_NAVY = colors.HexColor(PARETO_NAVY_HEX)
+PARETO_PETROL = colors.HexColor(PARETO_PETROL_HEX)
+PARETO_STEEL = colors.HexColor(PARETO_STEEL_HEX)
+PARETO_GOLD = colors.HexColor(PARETO_GOLD_HEX)
+PARETO_PINE = colors.HexColor(PARETO_PINE_HEX)
+PARETO_OLIVE = colors.HexColor(PARETO_OLIVE_HEX)
+PARETO_BRICK = colors.HexColor(PARETO_BRICK_HEX)
+PARETO_CREAM = colors.HexColor(PARETO_CREAM_HEX)
+PARETO_LINE = colors.HexColor(PARETO_LINE_HEX)
+PARETO_MUTED = colors.HexColor(PARETO_MUTED_HEX)
+
+
+# ---------------------------------------------------------------------------
+# ÂNCORAS PARA ÍNDICE DINÂMICO (TWO-PASS MULTIBUILD)
+# ---------------------------------------------------------------------------
+
+class SectionEntryAnchor(Flowable):
+    """Regista uma secção numerada (ex: 01, 02, REF) com a página exacta na Passagem 1."""
+
+    def __init__(self, code: str, title: str, group: str = "main") -> None:
+        super().__init__()
+        self.code = code
+        self.title = title
+        self.group = group
+        self.width = 0
+        self.height = 0
+
+    def draw(self) -> None:
+        fn = getattr(self.canv, "register_toc_section", None)
+        if callable(fn):
+            fn(self.code, self.title, self.group)
+
+
+class FigureEntryAnchor(Flowable):
+    """Regista uma figura numerada (FIGURA N - Título) com a página exacta."""
+
+    def __init__(self, label: str, title: str) -> None:
+        super().__init__()
+        self.label = label
+        self.title = title
+        self.width = 0
+        self.height = 0
+
+    def draw(self) -> None:
+        fn = getattr(self.canv, "register_figure_entry", None)
+        if callable(fn):
+            fn(self.label, self.title)
+
+
+class TableEntryAnchor(Flowable):
+    """Regista um quadro/tabela numerada (QUADRO N - Título) com a página exacta."""
+
+    def __init__(self, label: str, title: str) -> None:
+        super().__init__()
+        self.label = label
+        self.title = title
+        self.width = 0
+        self.height = 0
+
+    def draw(self) -> None:
+        fn = getattr(self.canv, "register_table_entry", None)
+        if callable(fn):
+            fn(self.label, self.title)
+
+
+class PageKindAnchor(Flowable):
+    """Marca o tipo especial de página no canvas (cover, guard, backcover) para controlo de chrome."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__()
+        self.kind = kind
+        self.width = 0
+        self.height = 0
+
+    def draw(self) -> None:
+        fn = getattr(self.canv, "set_page_kind", None)
+        if callable(fn):
+            fn(self.kind)
+
+
+# ---------------------------------------------------------------------------
+# ILUSTRAÇÕES VECTORIAIS (SKYLINE ARQUITECTÓNICO, DIVISOR E EMBLEMA)
+# ---------------------------------------------------------------------------
+
+def draw_architectural_skyline_vector(
+    c,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    *,
+    primary_color: colors.Color = PARETO_NAVY,
+    gold_color: colors.Color = PARETO_GOLD,
+    stroke_scale: float = 1.0,
+    sector: str | None = None,
+) -> None:
+    """Desenha ilustração vectorial arquitectónica em linha fina (Navy + Ouro) inspirada na capa Pareto."""
+    c.saveState()
+    sx = width / 520.0
+    sy = height / 240.0
+
+    def _px(vx: float) -> float:
+        return x + vx * sx
+
+    def _py(vy: float) -> float:
+        return y + vy * sy
+
+    # Linhas de horizonte & textura arquitectónica subtil
+    c.setStrokeColor(colors.Color(primary_color.red, primary_color.green, primary_color.blue, alpha=0.20))
+    c.setLineWidth(0.55 * stroke_scale)
+    c.line(_px(0), _py(22), _px(520), _py(22))
+    c.line(_px(0), _py(15), _px(520), _py(15))
+    c.line(_px(0), _py(9), _px(520), _py(9))
+
+    # Torres corporativas e edifícios institucionais (contorno limpo navy + pormenores em ouro)
+    buildings = [
+        # (bx, bw, bh, style)
+        (16, 44, 118, "step"),
+        (68, 36, 92, "flat"),
+        (114, 52, 162, "gable"),
+        (174, 40, 110, "tower"),
+        (222, 58, 198, "spire"),     # Torre principal financeira
+        (288, 46, 146, "arch"),      # Edifício institucional / Banco Central
+        (342, 60, 174, "modern"),    # Complexo tecnológico / industrial
+        (410, 42, 128, "step"),
+        (458, 46, 98, "dome"),       # Infraestrutura / sectorial
+    ]
+
+    for bx, bw, bh, bstyle in buildings:
+        x0, x1 = _px(bx), _px(bx + bw)
+        y0, y1 = _py(22), _py(22 + bh)
+        c.setStrokeColor(primary_color)
+        c.setLineWidth(0.85 * stroke_scale)
+        c.rect(x0, y0, x1 - x0, y1 - y0, stroke=1, fill=0)
+
+        # Fachadas verticais / grelha de janelas (traço fino)
+        c.setLineWidth(0.42 * stroke_scale)
+        cols = max(2, int(bw / 11))
+        step_x = (x1 - x0) / (cols + 1)
+        for ci in range(1, cols + 1):
+            vx = x0 + ci * step_x
+            c.line(vx, y0 + 6 * sy, vx, y1 - 6 * sy)
+
+        # Frisos horizontais em ouro (elegância Pareto)
+        c.setStrokeColor(gold_color)
+        c.setLineWidth(0.75 * stroke_scale)
+        rows = max(2, int(bh / 28))
+        step_y = (y1 - y0) / (rows + 1)
+        for ri in range(1, rows + 1):
+            vy = y0 + ri * step_y
+            c.line(x0 + 3 * sx, vy, x1 - 3 * sx, vy)
+
+        # Coroamentos específicos
+        c.setStrokeColor(primary_color)
+        c.setLineWidth(0.85 * stroke_scale)
+        xm = (x0 + x1) / 2.0
+        if bstyle == "spire":
+            c.line(x0 + 8 * sx, y1, xm, y1 + 26 * sy)
+            c.line(xm, y1 + 26 * sy, x1 - 8 * sx, y1)
+            c.setStrokeColor(gold_color)
+            c.line(xm, y1 + 26 * sy, xm, y1 + 42 * sy)
+            c.circle(xm, y1 + 44 * sy, 2.2 * stroke_scale, stroke=1, fill=0)
+        elif bstyle == "gable":
+            c.line(x0, y1, xm, y1 + 14 * sy)
+            c.line(xm, y1 + 14 * sy, x1, y1)
+        elif bstyle == "step":
+            c.rect(x0 + 7 * sx, y1, (x1 - x0) - 14 * sx, 12 * sy, stroke=1, fill=0)
+        elif bstyle == "arch":
+            # Pórtico institucional com arcos dourados
+            c.setStrokeColor(gold_color)
+            c.arc(x0 + 6 * sx, y0, x1 - 6 * sx, y0 + 26 * sy, startAng=0, extent=180)
+        elif bstyle == "dome":
+            c.setStrokeColor(gold_color)
+            c.arc(x0 + 4 * sx, y1 - 14 * sy, x1 - 4 * sx, y1 + 18 * sy, startAng=0, extent=180)
+
+    # Elemento emblemático inferior direito: Ponte estaiada / corredor logístico SADC (Ouro + Navy)
+    c.setStrokeColor(gold_color)
+    c.setLineWidth(1.1 * stroke_scale)
+    pylon_x = _px(316)
+    c.line(pylon_x, _py(22), pylon_x, _py(196))
+    for anchor_x in (250, 274, 296, 336, 360, 386):
+        c.setLineWidth(0.55 * stroke_scale)
+        c.line(pylon_x, _py(192), _px(anchor_x), _py(22))
+
+    # Detalhe sectorial no canto esquerdo (grua portuária/industrial ou turbina eólica/solar)
+    sec = (sector or "").strip().lower()
+    if sec in ("energy", "water_sanitation"):
+        c.setStrokeColor(gold_color)
+        c.setLineWidth(0.9 * stroke_scale)
+        tx, ty = _px(494), _py(158)
+        c.line(tx, _py(22), tx, ty)
+        for ang_dx, ang_dy in ((0, 26), (-22, -14), (22, -14)):
+            c.line(tx, ty, tx + ang_dx * sx, ty + ang_dy * sy)
+    elif sec in ("agriculture", "agroindustry", "livestock", "fisheries", "fada"):
+        # Arcos botânicos e silos agro-industriais ao fundo
+        c.setStrokeColor(gold_color)
+        c.setLineWidth(0.75 * stroke_scale)
+        c.circle(_px(42), _py(168), 16 * stroke_scale, stroke=1, fill=0)
+        c.circle(_px(42), _py(168), 9 * stroke_scale, stroke=1, fill=0)
+
+    c.restoreState()
+
+
+def draw_pareto_cover_background(
+    c,
+    theme: ReportTheme,
+    *,
+    company_tax_id: str | None,
+    year_label: str,
+    currency: str,
+    normative_label: str,
+    brand_title: str = "VIABILIZA+ ÁFRICA",
+    unit_label: str = "ViabilizA+ Market Intelligence",
+    sector: str | None = None,
+    report_kind: str | None = None,
+) -> None:
+    """Desenha capa editorial limpa em branco com textura sectorial subtil e skyline arquitectónico Navy/Ouro."""
+    from app.infrastructure.pdf.sector_photos import (
+        draw_faded_cover_photo,
+        draw_segmented_hex_emblem,
+        resolve_sector_photo_path,
+    )
+
+    W, H = A4
+    margin_x = 1.65 * cm
+    navy = PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary
+    gold = PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary
+
+    c.saveState()
+    # Base branca limpa (ou marfim subtil no tema clássico)
+    bg_hex = "#FFFFFF" if theme.key != "classic" else "#FCFBF8"
+
+    def _paint_cover() -> None:
+        c.saveState()
+        c.setFillColor(colors.HexColor(bg_hex))
+        c.rect(0, 0, W, H, fill=1, stroke=0)
+
+        # Textura fotográfica sectorial ultra-discreta (12% opacidade) atrás do horizonte arquitectónico
+        photo_path = resolve_sector_photo_path(sector, report_kind=report_kind)
+        if photo_path is not None:
+            draw_faded_cover_photo(
+                c,
+                photo_path=photo_path,
+                x=0,
+                y=1.32 * cm,
+                width=W,
+                height=9.8 * cm,
+                top_bg_hex=bg_hex,
+                tint_hex=theme.primary_hex,
+                tint_strength=0.65,
+                max_alpha=32,
+            )
+
+        # Topo esquerdo: Emblema geométrico hexagonal + VIABILIZA+ ÁFRICA
+        draw_segmented_hex_emblem(
+            c,
+            cx=margin_x + 0.42 * cm,
+            cy=H - 1.75 * cm,
+            radius=0.40 * cm,
+            navy_color=navy,
+            gold_color=gold,
+            bg_color=colors.HexColor(bg_hex),
+        )
+        c.setFillColor(navy)
+        c.setFont("Helvetica-Bold", 11.5)
+        c.drawString(margin_x + 1.05 * cm, H - 1.68 * cm, brand_title)
+        c.setFillColor(PARETO_MUTED)
+        c.setFont("Helvetica", 6.8)
+        c.drawString(margin_x + 1.05 * cm, H - 2.02 * cm, "ESTUDOS DE VIABILIDADE & VALUATION · SADC / ÁFRICA")
+
+        # Topo direito: Unidade editorial + ano
+        c.setFillColor(navy)
+        c.setFont("Helvetica-Bold", 8.8)
+        c.drawRightString(W - margin_x, H - 1.68 * cm, unit_label)
+        c.setFillColor(gold)
+        c.setFont("Helvetica-Bold", 7.2)
+        nif_lbl = f"NIF {company_tax_id}" if company_tax_id else normative_label[:34]
+        c.drawRightString(W - margin_x, H - 2.02 * cm, f"{year_label} · {currency} · {nif_lbl}")
+
+        # Filete de separação superior muito subtil
+        c.setStrokeColor(PARETO_LINE)
+        c.setLineWidth(0.55)
+        c.line(margin_x, H - 2.48 * cm, W - margin_x, H - 2.48 * cm)
+
+        # Ilustração vectorial arquitectónica Navy + Ouro na metade inferior (44% da página)
+        draw_architectural_skyline_vector(
+            c,
+            x=margin_x * 0.55,
+            y=1.65 * cm,
+            width=W - margin_x * 1.1,
+            height=9.2 * cm,
+            primary_color=navy,
+            gold_color=gold,
+            stroke_scale=1.0,
+            sector=sector,
+        )
+
+        # Rodapé da capa limpo com copyright
+        c.setStrokeColor(PARETO_LINE)
+        c.setLineWidth(0.55)
+        c.line(margin_x, 1.32 * cm, W - margin_x, 1.32 * cm)
+        c.setFillColor(PARETO_MUTED)
+        c.setFont("Helvetica", 7.2)
+        c.drawString(margin_x, 0.85 * cm, f"© {year_label} {brand_title}. Todos os direitos reservados.")
+        c.setFillColor(navy)
+        c.setFont("Helvetica-Bold", 7.0)
+        c.drawRightString(W - margin_x, 0.85 * cm, "www.viabiliza-africa.com · +244 923 605 853")
+        c.restoreState()
+
+    c.restoreState()
+    _prepend_canvas_ops(c, _paint_cover)
+
+
+def draw_inner_guard_background(
+    c,
+    *,
+    year_label: str,
+    country_label: str,
+    sector_label: str,
+    project_name: str,
+) -> None:
+    """Página 2 de Guarda Institucional: Azul Petróleo profundo (#0E3A5D) com line-art em creme."""
+    W, H = A4
+    margin_x = 1.65 * cm
+
+    def _paint_guard() -> None:
+        c.saveState()
+        c.setFillColor(PARETO_PETROL)
+        c.rect(0, 0, W, H, fill=1, stroke=0)
+
+        # Line-art estilizado ao centro-esquerda em tom creme translúcido
+        draw_architectural_skyline_vector(
+            c,
+            x=-1.0 * cm,
+            y=H * 0.16,
+            width=W * 0.88,
+            height=H * 0.52,
+            primary_color=colors.Color(0.92, 0.95, 0.98, alpha=0.42),
+            gold_color=colors.Color(0.85, 0.72, 0.44, alpha=0.58),
+            stroke_scale=1.15,
+        )
+
+        # Emblema triangular minimalista + legenda discreta no terço inferior direito
+        tx, ty = W - margin_x - 6.8 * cm, 3.8 * cm
+        p = c.beginPath()
+        p.moveTo(tx, ty + 0.35 * cm)
+        p.lineTo(tx + 0.38 * cm, ty + 0.54 * cm)
+        p.lineTo(tx, ty + 0.73 * cm)
+        p.close()
+        c.setFillColor(PARETO_PINE)
+        c.drawPath(p, stroke=0, fill=1)
+
+        c.setFillColor(colors.Color(0.94, 0.96, 0.98, alpha=0.90))
+        c.setFont("Helvetica-Bold", 8.0)
+        c.drawString(tx + 0.55 * cm, ty + 0.52 * cm, f"{project_name[:42]}")
+        c.setFont("Helvetica", 7.4)
+        c.setFillColor(colors.Color(0.82, 0.88, 0.94, alpha=0.82))
+        c.drawString(tx + 0.55 * cm, ty + 0.18 * cm, f"{country_label} · {sector_label} · {year_label}")
+        c.restoreState()
+
+    _prepend_canvas_ops(c, _paint_guard)
+
+
+def draw_pareto_back_cover_background(
+    c,
+    *,
+    year_label: str,
+    theme: ReportTheme,
+    language: str = "pt",
+) -> None:
+    """Contracapa institucional em Navy profundo (#0F2B46) com emblema em pílula branca e contactos."""
+    from app.infrastructure.pdf.sector_photos import draw_segmented_hex_emblem
+
+    W, H = A4
+    margin_x = 1.65 * cm
+    en = (language or "pt").lower().startswith("en")
+
+    def _paint_back() -> None:
+        c.saveState()
+        c.setFillColor(PARETO_NAVY)
+        c.rect(0, 0, W, H, fill=1, stroke=0)
+
+        # Marca d'água arquitectónica subtil na parte inferior direita
+        draw_architectural_skyline_vector(
+            c,
+            x=W * 0.22,
+            y=0.6 * cm,
+            width=W * 0.82,
+            height=7.5 * cm,
+            primary_color=colors.Color(0.25, 0.42, 0.58, alpha=0.28),
+            gold_color=colors.Color(0.78, 0.59, 0.25, alpha=0.22),
+            stroke_scale=0.95,
+        )
+
+        # Pílula branca no topo esquerdo com logótipo ViabilizA+ África (exactamente ao estilo Pareto p.99)
+        pill_w, pill_h = 5.2 * cm, 2.35 * cm
+        pill_y = H - 1.8 * cm - pill_h
+        c.setFillColor(colors.white)
+        c.roundRect(margin_x, pill_y, pill_w, pill_h, 10, fill=1, stroke=0)
+
+        draw_segmented_hex_emblem(
+            c,
+            cx=margin_x + 0.95 * cm,
+            cy=pill_y + pill_h / 2.0,
+            radius=0.52 * cm,
+            navy_color=PARETO_NAVY,
+            gold_color=PARETO_GOLD,
+            bg_color=colors.white,
+        )
+        c.setFillColor(PARETO_NAVY)
+        c.setFont("Helvetica-Bold", 11.5)
+        c.drawString(margin_x + 1.72 * cm, pill_y + pill_h / 2.0 + 0.12 * cm, "VIABILIZA+")
+        c.setFillColor(PARETO_GOLD)
+        c.setFont("Helvetica-Bold", 9.0)
+        c.drawString(margin_x + 1.72 * cm, pill_y + pill_h / 2.0 - 0.32 * cm, "ÁFRICA")
+
+        # Rodapé de copyright + morada e contactos
+        foot_y = 3.2 * cm
+        c.setFillColor(colors.Color(0.75, 0.82, 0.89, alpha=0.88))
+        c.setFont("Helvetica", 7.4)
+        c.drawString(
+            margin_x,
+            foot_y + 1.35 * cm,
+            f"© {year_label} ViabilizA+ África. {'All rights reserved.' if en else 'Todos os direitos reservados.'}",
+        )
+        c.setStrokeColor(colors.Color(0.40, 0.53, 0.66, alpha=0.55))
+        c.setLineWidth(0.55)
+        c.line(margin_x, foot_y + 1.05 * cm, W - margin_x, foot_y + 1.05 * cm)
+
+        c.setFillColor(colors.white)
+        c.setFont("Helvetica-Bold", 7.5)
+        c.drawString(margin_x, foot_y + 0.62 * cm, "JURISDIÇÃO & SEDE" if not en else "JURISDICTION & HQ")
+        c.drawString(margin_x + 7.2 * cm, foot_y + 0.62 * cm, "CONTACTOS" if not en else "CONTACTS")
+
+        c.setFillColor(colors.Color(0.84, 0.89, 0.94, alpha=0.92))
+        c.setFont("Helvetica", 7.5)
+        c.drawString(margin_x, foot_y + 0.24 * cm, "Talatona, Luanda · Angola")
+        c.drawString(margin_x, foot_y - 0.12 * cm, "Comunidade SADC & Mercados Africanos")
+
+        c.drawString(margin_x + 7.2 * cm, foot_y + 0.24 * cm, "WhatsApp / Tel: +244 923 605 853")
+        c.drawString(margin_x + 7.2 * cm, foot_y - 0.12 * cm, "comercial@viabiliza.africa · www.viabiliza-africa.com")
+        c.restoreState()
+
+    _prepend_canvas_ops(c, _paint_back)
+
+
+# ---------------------------------------------------------------------------
+# PRIMITIVAS DE LAYOUT EDITORIAIS (KPI STRIP, ACTION TITLE, CAIXA, DIVISOR)
+# ---------------------------------------------------------------------------
+
+def build_triangle_marker(color: colors.Color = PARETO_PINE, size: float = 10.0) -> Drawing:
+    """Marcador triangular editorial usado em capas, divisores de capítulo e títulos."""
+    from reportlab.graphics.shapes import Polygon
+
+    d = Drawing(size + 2, size + 2)
+    d.add(Polygon([0, 0, size, size * 0.5, 0, size], fillColor=color, strokeColor=color, strokeWidth=0))
+    return d
+
+
+def build_action_title_block(
+    headline: str,
+    lead_text: str,
+    theme: ReportTheme,
+    *,
+    width: float = 18.0 * cm,
+) -> list:
+    """Título analítico (Action Title) que resume a tese + parágrafo introdutório curto."""
+    navy = PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary
+    h_style = ParagraphStyle(
+        f"ActTitle_{theme.key}",
+        fontName="Helvetica-Bold",
+        fontSize=11.0,
+        leading=14.0,
+        textColor=navy,
+        spaceBefore=2,
+        spaceAfter=3,
+    )
+    l_style = ParagraphStyle(
+        f"ActLead_{theme.key}",
+        fontName="Helvetica",
+        fontSize=8.3,
+        leading=11.4,
+        alignment=TA_JUSTIFY,
+        textColor=theme.text_dark,
+        spaceAfter=5,
+    )
+    return [Paragraph(headline, h_style), Paragraph(lead_text, l_style)]
+
+
+def build_pareto_kpi_hero_strip(
+    kpis: list[tuple[str, str, str]],
+    theme: ReportTheme,
+    *,
+    width: float = 18.0 * cm,
+) -> Table:
+    """Faixa KPI Pareto de 3 colunas sem caixas pesadas: filete superior forte + números grandes + divisórias finas."""
+    n = min(3, max(1, len(kpis)))
+    col_w = width / n
+    navy = PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary
+    cells = []
+    for label, big_val, sub_note in kpis[:n]:
+        p = Paragraph(
+            f"<font size='7.0' color='{PARETO_MUTED_HEX}'><b>{label.upper()}</b></font><br/>"
+            f"<font size='15.5' color='{theme.primary_hex}'><b>{big_val}</b></font><br/>"
+            f"<font size='6.8' color='{PARETO_STEEL_HEX}'>{sub_note}</font>",
+            ParagraphStyle(f"PKpi_{theme.key}", fontName="Helvetica", leading=15.0, alignment=TA_LEFT),
+        )
+        cells.append(p)
+
+    t = Table([cells], colWidths=[col_w] * n)
+    cmds = [
+        ("LINEABOVE", (0, 0), (-1, 0), 1.8, navy),
+        ("LINEBELOW", (0, -1), (-1, -1), 0.7, PARETO_LINE),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+    ]
+    if n > 1:
+        cmds.append(("LINEBEFORE", (1, 0), (-1, -1), 0.6, PARETO_LINE))
+    t.setStyle(TableStyle(cmds))
+    return t
+
+
+def build_figure_caption_header(
+    fig_label: str,
+    title: str,
+    badge_text: str,
+    theme: ReportTheme,
+    *,
+    width: float = 18.0 * cm,
+    register_as_figure: bool = True,
+) -> list:
+    """Cabeçalho editorial 'FIGURA N - Título' com pílula de categoria à direita e registo no índice."""
+    left_p = Paragraph(
+        f"<font color='{theme.primary_hex}'><b>{fig_label} - {title}</b></font>",
+        ParagraphStyle(f"FigHdr_{theme.key}", fontName="Helvetica-Bold", fontSize=8.2, leading=10.5),
+    )
+    badge_p = Paragraph(
+        f"<b>{badge_text.upper()}</b>",
+        ParagraphStyle(f"FigBdg_{theme.key}", fontName="Helvetica-Bold", fontSize=6.4, leading=8.5, textColor=colors.white, alignment=TA_CENTER),
+    )
+    badge_tbl = Table([[badge_p]], colWidths=[2.35 * cm])
+    badge_tbl.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), PARETO_PINE if theme.key != "executive" else theme.primary),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 4),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+    ]))
+    row_t = Table([[left_p, badge_tbl]], colWidths=[width - 2.45 * cm, 2.45 * cm])
+    row_t.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LINEABOVE", (0, 0), (-1, 0), 0.8, PARETO_LINE),
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+    ]))
+    out: list = []
+    if register_as_figure:
+        out.append(FigureEntryAnchor(fig_label, title))
+    out.append(row_t)
+    return out
+
+
+def build_source_note(source: str, note: str | None = None, *, width: float = 18.0 * cm) -> Paragraph:
+    """Linha de fonte e nota metodológica discreta por baixo de gráficos e quadros."""
+    txt = f"<font color='{PARETO_MUTED_HEX}' size='6.6'><b>Fonte:</b> {source}"
+    if note:
+        txt += f" · <i>Nota: {note}</i>"
+    txt += "</font>"
+    return Paragraph(txt, ParagraphStyle("SrcNote", fontName="Helvetica", fontSize=6.6, leading=8.8, spaceBefore=2, spaceAfter=4))
+
+
+def build_editorial_caixa(
+    caixa_num: int,
+    title: str,
+    paragraphs: list[str],
+    theme: ReportTheme,
+    *,
+    width: float = 18.0 * cm,
+    label_prefix: str = "CAIXA",
+) -> Table:
+    """Bloco 'CAIXA N' ao estilo Pareto: fundo creme (#F4F6F1), barra lateral oliva e pílula verde-pinho."""
+    pill = Table(
+        [[Paragraph(f"<b>{label_prefix} {caixa_num}</b>", ParagraphStyle(f"CxP_{caixa_num}", fontName="Helvetica-Bold", fontSize=6.8, leading=8.5, textColor=colors.white, alignment=TA_CENTER))]],
+        colWidths=[2.0 * cm],
+    )
+    pill.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), PARETO_PINE),
+        ("TOPPADDING", (0, 0), (-1, -1), 2.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2.5),
+    ]))
+    hdr = Table(
+        [[
+            pill,
+            Paragraph(f"<font color='{PARETO_NAVY_HEX}'><b>{title}</b></font>", ParagraphStyle(f"CxT_{caixa_num}", fontName="Helvetica-Bold", fontSize=8.6, leading=11.0)),
+        ]],
+        colWidths=[2.2 * cm, width - 2.8 * cm],
+    )
+    hdr.setStyle(TableStyle([
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+        ("TOPPADDING", (0, 0), (-1, -1), 0),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+    ]))
+
+    body_rows = [[hdr]]
+    for body_txt in paragraphs:
+        body_rows.append([
+            Paragraph(body_txt, ParagraphStyle(f"CxB_{caixa_num}", fontName="Helvetica", fontSize=7.8, leading=10.8, alignment=TA_JUSTIFY, textColor=theme.text_dark))
+        ])
+
+    box = Table(body_rows, colWidths=[width])
+    box.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, -1), PARETO_CREAM),
+        ("LINEBEFORE", (0, 0), (0, -1), 3.2, PARETO_OLIVE),
+        ("LINEBELOW", (0, -1), (-1, -1), 0.5, PARETO_LINE),
+        ("TOPPADDING", (0, 0), (-1, -1), 5.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 9),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 9),
+    ]))
+    return box
+
+
+def build_section_divider_flowables(
+    *,
+    section_code: str,
+    roman: str,
+    title: str,
+    cutoff_label: str,
+    sources_label: str,
+    key_messages: list[str],
+    theme: ReportTheme,
+    language: str = "pt",
+    sector: str | None = None,
+    width: float = 18.0 * cm,
+) -> list:
+    """Constrói página divisora de secção ao estilo Pareto com 'MENSAGENS-CHAVE' e ilustração vectorial."""
+    en = (language or "pt").lower().startswith("en")
+    msg_title = "KEY MESSAGES" if en else "MENSAGENS-CHAVE"
+    bullets_html = "".join(
+        f"<font color='{PARETO_PINE_HEX}'><b>•</b></font> {m}<br/>"
+        for m in key_messages[:4]
+    )
+
+    class _DividerVector(Flowable):
+        def __init__(self, w: float, h: float) -> None:
+            super().__init__()
+            self.width = w
+            self.height = h
+
+        def draw(self) -> None:
+            draw_architectural_skyline_vector(
+                self.canv,
+                0,
+                0,
+                self.width,
+                self.height,
+                primary_color=PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary,
+                gold_color=PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary,
+                stroke_scale=0.85,
+                sector=sector,
+            )
+
+    out: list = [
+        SectionEntryAnchor(section_code, f"{roman}. {title}", group="main"),
+        Spacer(1, 0.5 * cm),
+        build_triangle_marker(PARETO_PINE, size=11.0),
+        Spacer(1, 0.35 * cm),
+        Paragraph(
+            f"<font color='{PARETO_NAVY_HEX}'><b>{roman}. {title.upper()}</b></font>",
+            ParagraphStyle(f"DivTitle_{section_code}", fontName="Helvetica-Bold", fontSize=18.5, leading=23.0),
+        ),
+        Spacer(1, 0.45 * cm),
+    ]
+    rule_t = Table([[""]], colWidths=[width])
+    rule_t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)]))
+    out.append(rule_t)
+    out.append(Spacer(1, 0.45 * cm))
+
+    msg_box = Table(
+        [
+            [
+                Paragraph(
+                    f"<font color='{PARETO_NAVY_HEX}' size='10.5'><b>{msg_title}</b></font><br/>"
+                    f"<font color='{PARETO_MUTED_HEX}' size='7.4'>{cutoff_label} · {sources_label}</font>",
+                    ParagraphStyle(f"DivMH_{section_code}", leading=12.5),
+                )
+            ],
+            [
+                Paragraph(
+                    bullets_html,
+                    ParagraphStyle(f"DivMB_{section_code}", fontName="Helvetica", fontSize=8.6, leading=13.5, textColor=theme.text_dark),
+                )
+            ],
+        ],
+        colWidths=[width],
+    )
+    msg_box.setStyle(TableStyle([
+        ("TOPPADDING", (0, 0), (-1, -1), 4),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+    ]))
+    out.append(msg_box)
+    out.append(Spacer(1, 2.2 * cm))
+    out.append(_DividerVector(width, 6.2 * cm))
+    out.append(PageBreak())
+    return out
+
+
+# ---------------------------------------------------------------------------
+# SPARKLINE PARA TABELAS DE INDICADORES (FIG. 1 ESTILO PARETO)
+# ---------------------------------------------------------------------------
+
+def build_inline_sparkline(
+    values: list[float],
+    *,
+    stroke_color: colors.Color = PARETO_NAVY,
+    end_color: colors.Color = PARETO_GOLD,
+    width: float = 64.0,
+    height: float = 16.0,
+) -> Drawing:
+    """Mini-gráfico de evolução temporal inline com marcador ○ no início e ● no fim."""
+    d = Drawing(width, height)
+    nums = [float(v) for v in (values or [])]
+    if len(nums) < 2:
+        d.add(Line(4, height / 2.0, width - 4, height / 2.0, strokeColor=PARETO_LINE, strokeWidth=0.8))
+        return d
+
+    vmin, vmax = min(nums), max(nums)
+    if vmax <= vmin:
+        vmax = vmin + 1.0
+    span = vmax - vmin
+    px0, py0, pw, ph = 5.0, 3.5, width - 10.0, height - 7.0
+    pts: list[float] = []
+    coords: list[tuple[float, float]] = []
+    for idx, val in enumerate(nums):
+        xp = px0 + (idx / max(1, len(nums) - 1)) * pw
+        yp = py0 + ((val - vmin) / span) * ph
+        pts.extend([xp, yp])
+        coords.append((xp, yp))
+
+    # Linha base discreta
+    d.add(Line(px0, py0, px0 + pw, py0, strokeColor=PARETO_LINE, strokeWidth=0.35))
+    d.add(PolyLine(pts, strokeColor=stroke_color, strokeWidth=1.15))
+    x_start, y_start = coords[0]
+    x_end, y_end = coords[-1]
+    d.add(Circle(x_start, y_start, 2.0, fillColor=colors.white, strokeColor=stroke_color, strokeWidth=0.9))
+    d.add(Circle(x_end, y_end, 2.2, fillColor=end_color, strokeColor=end_color, strokeWidth=0))
+    return d
