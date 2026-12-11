@@ -226,6 +226,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 country=getattr(self, "country_code", None),
                 province=getattr(self, "province", None),
                 municipality=getattr(self, "municipality", None),
+                project_name=getattr(self, "project_name", None),
                 project_photos=getattr(self, "project_photos", None),
                 branding=getattr(self, "branding", None),
                 consultancy_name=getattr(self, "consultancy_name", None),

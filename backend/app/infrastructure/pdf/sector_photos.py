@@ -6,6 +6,7 @@ import base64
 from functools import lru_cache
 import io
 from pathlib import Path
+import re
 from typing import Any
 
 from reportlab.lib import colors
@@ -30,9 +31,26 @@ DIVIDER_CAPTION_BY_SECTION: dict[str, tuple[str, str]] = {
 }
 
 PLACE_PHOTO_BY_TOKEN: tuple[tuple[tuple[str, ...], str], ...] = (
-    (("lubango", "huila", "huíla", "leba", "namibe"), "place_serra_da_leba.jpg"),
-    (("cunene", "kunene", "cuando", "kwando", "baobab", "embondeiro", "madagascar"), "place_baobab_savanna.jpg"),
-    (("cazengo", "malanje", "kwanza norte", "cuanza norte", "ecoturismo", "floresta", "gruta"), "place_eco_cave.jpg"),
+    (("tundavala",), "place_fenda_tundavala.jpg"),
+    (("lubango", "huila", "huíla", "leba"), "place_serra_da_leba.jpg"),
+    (("namibe", "mocamedes", "moçâmedes", "tombwa", "tômbwa"), "place_serra_da_leba_dusk.jpg"),
+    (("huambo", "caala", "caála", "bailundo", "bie", "bié", "kuito", "cuito", "planalto", "moco"), "place_huambo_peak.jpg"),
+    (("pungo andongo", "pedras negras", "cacuso"), "place_pungo_andongo.jpg"),
+    (("malanje", "cangandala", "luando", "palanca", "kalandula"), "place_palanca_negra.jpg"),
+    (("cazengo", "ndalatando", "kwanza norte", "cuanza norte", "ecoturismo", "floresta", "gruta"), "place_eco_cave.jpg"),
+    (("cambambe", "dondo", "capanda", "lauca", "laúca", "caculo", "barragem", "hidro"), "place_hydro_dam.jpg"),
+    (("waku", "celes", "farinha", "bombom", "bombóm", "mandioca", "agropecuaria"), "place_green_baobab.jpg"),
+    (("cana", "acucar", "açúcar", "acucareira", "açucareira", "biocom", "etanol", "bioenergia"), "agro_sugarcane_harvest.jpg"),
+    (("milho", "trigo", "cereais", "cereal", "soja", "sorgo", "arroz", "moagem", "fuba", "fubá", "silagem"), "agro_grain_harvest.jpg"),
+    (("sementeira", "plantio", "algodao", "algodão", "feijao", "feijão", "girassol", "sesamo", "sésamo", "mecanizacao", "mecanização", "fazenda", "lavoura"), "agro_tractor_planting.jpg"),
+    (("vinha", "vinho", "uva", "citrinos", "laranja", "manga", "abacate", "banana", "pomar", "fruticultura", "horticultura", "café", "cafe"), "agro_orchard_vineyard.jpg"),
+    (("moxico", "luena", "cuando", "kwando", "cubango", "okavango", "cuanza", "kwanza sul", "cuanza sul", "sumbe"), "place_cuanza_valley.jpg"),
+    (("uige", "uíge", "negage", "zaire", "mbanza", "soyo", "cabinda"), "place_baobab_sunset.jpg"),
+    (("cunene", "kunene", "ondjiva", "baobab", "embondeiro", "madagascar"), "place_baobab_savanna.jpg"),
+    (("lunda", "saurimo", "dundo", "tchokwe", "tshokwe", "chokwe", "sona"), "place_tchokwe_sona.jpg"),
+    (("miradouro", "cabo ledo", "belas", "talatona", "benfica", "mussulo", "baia azul", "baía azul", "benguela", "lobito"), "place_miradouro_lua.jpg"),
+    (("maianga", "viana", "kilamba", "cazenga", "rangel", "sambizanga", "praca", "praça", "independencia", "independência"), "place_luanda_plaza.jpg"),
+    (("luanda", "ingombota", "marginal", "baia de luanda", "baía de luanda", "maculusso", "kinaxixi"), "place_luanda_bay.jpg"),
 )
 
 # Mapeamento exaustivo dos 21 sectores do ProjectSector para fotografias dedicadas
@@ -424,11 +442,12 @@ def resolve_cover_photo_source(
     country: str | None = None,
     province: str | None = None,
     municipality: str | None = None,
+    project_name: str | None = None,
     report_kind: str | None = None,
     project_photos: list | None = None,
     branding: dict[str, Any] | None = None,
 ) -> Path | bytes | None:
-    """Resolve imagem HD para capa: upload dedicado > cidade/província > foto do sector."""
+    """Resolve imagem HD para capa: upload dedicado > cidade/província/marco > foto do sector."""
     if isinstance(branding, dict):
         b_bytes = decode_branding_image_bytes(branding.get("cover_image") or branding.get("cover_photo"))
         if b_bytes:
@@ -441,12 +460,15 @@ def resolve_cover_photo_source(
             if k in ("cover", "hero", "sector", "infra") and p and Path(str(p)).exists():
                 return Path(str(p))
 
-    loc_blob = " ".join(str(x or "").lower() for x in (municipality, province, country))
-    for tokens, filename in PLACE_PHOTO_BY_TOKEN:
-        if any(tok in loc_blob for tok in tokens):
-            cand = PHOTOS_DIR / filename
-            if cand.exists():
-                return cand
+    for candidate in (municipality, project_name, province, country):
+        blob = str(candidate or "").strip().lower()
+        if not blob:
+            continue
+        for tokens, filename in PLACE_PHOTO_BY_TOKEN:
+            if any(re.search(rf"(?<!\w){re.escape(tok)}(?!\w)", blob) for tok in tokens):
+                cand = PHOTOS_DIR / filename
+                if cand.exists():
+                    return cand
 
     return resolve_sector_photo_path(sector, report_kind=report_kind)
 

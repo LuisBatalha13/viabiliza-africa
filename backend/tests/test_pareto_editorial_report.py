@@ -5,10 +5,12 @@ from __future__ import annotations
 import io
 import unittest
 
+from pathlib import Path
 from pypdf import PdfReader
 
 from app.infrastructure.pdf.academic_report import AcademicReportPdf
 from app.infrastructure.pdf.international_report import InternationalReportPdf
+from app.infrastructure.pdf.sector_photos import PHOTOS_DIR, resolve_cover_photo_source
 from tests.test_p1_bank_pdfs_excel_hash_and_sadc_tax import _build_fintech_bundle
 
 
@@ -153,6 +155,147 @@ class TestParetoEditorialReport(unittest.TestCase):
         ).build()
         r_ac = PdfReader(io.BytesIO(acad_pdf))
         self.assertIn("www.viabiliza-africa.com", r_ac.pages[-1].extract_text() or "")
+
+    def test_place_photo_resolution_covers_curated_regions_without_watermarks(self):
+        new_assets = [
+            "place_fenda_tundavala.jpg",
+            "place_baobab_sunset.jpg",
+            "place_hydro_dam.jpg",
+            "place_miradouro_lua.jpg",
+            "place_cuanza_valley.jpg",
+            "place_green_baobab.jpg",
+            "place_tchokwe_sona.jpg",
+            "place_serra_da_leba_dusk.jpg",
+            "place_huambo_peak.jpg",
+            "place_palanca_negra.jpg",
+            "place_pungo_andongo.jpg",
+            "place_luanda_bay.jpg",
+            "place_luanda_plaza.jpg",
+            "agro_grain_harvest.jpg",
+            "agro_tractor_planting.jpg",
+            "agro_sugarcane_harvest.jpg",
+            "agro_orchard_vineyard.jpg",
+        ]
+        for filename in new_assets:
+            path = PHOTOS_DIR / filename
+            self.assertTrue(path.is_file(), f"Missing curated place photo: {filename}")
+            self.assertGreater(path.stat().st_size, 10_000, f"Empty/corrupt place photo: {filename}")
+
+        cases = [
+            (
+                {"sector": "tourism", "country": "AO", "province": "Huíla", "municipality": "Tundavala"},
+                "place_fenda_tundavala.jpg",
+            ),
+            (
+                {"sector": "services", "country": "AO", "province": "Luanda", "municipality": "Talatona"},
+                "place_miradouro_lua.jpg",
+            ),
+            (
+                {"sector": "agroindustry", "country": "AO", "province": "Huambo", "municipality": "Caála"},
+                "place_huambo_peak.jpg",
+            ),
+            (
+                {"sector": "tourism", "country": "AO", "province": "Malanje", "municipality": "Cangandala"},
+                "place_palanca_negra.jpg",
+            ),
+            (
+                {"sector": "agriculture", "country": "AO", "province": "Kwanza Sul", "municipality": "Sumbe"},
+                "place_cuanza_valley.jpg",
+            ),
+            (
+                {"sector": "agriculture", "country": "AO", "province": "Bié", "municipality": "Cuanza"},
+                "place_cuanza_valley.jpg",
+            ),
+            (
+                {
+                    "sector": "agroindustry",
+                    "country": "AO",
+                    "province": "Kwanza Sul",
+                    "municipality": "Waku Kungo",
+                    "project_name": "Indústria de Farinha de Bombóm",
+                },
+                "place_green_baobab.jpg",
+            ),
+            (
+                {"sector": "commerce", "country": "AO", "province": "Lunda Sul", "municipality": "Saurimo"},
+                "place_tchokwe_sona.jpg",
+            ),
+            (
+                {"sector": "technology", "country": "AO", "province": "Luanda", "municipality": "Ingombota"},
+                "place_luanda_bay.jpg",
+            ),
+            (
+                {"sector": "retail", "country": "AO", "province": "Luanda", "municipality": "Viana"},
+                "place_luanda_plaza.jpg",
+            ),
+            (
+                {
+                    "sector": "agriculture",
+                    "country": "AO",
+                    "province": "Huambo",
+                    "municipality": "Bailundo",
+                    "project_name": "Produção de Milho e Cereais",
+                },
+                "place_huambo_peak.jpg",
+            ),
+            (
+                {
+                    "sector": "agriculture",
+                    "country": "AO",
+                    "province": "Huambo",
+                    "municipality": None,
+                    "project_name": "Produção de Milho e Cereais",
+                },
+                "agro_grain_harvest.jpg",
+            ),
+            (
+                {
+                    "sector": "agriculture",
+                    "country": "AO",
+                    "province": "Kwanza Sul",
+                    "municipality": None,
+                    "project_name": "Sementeira e Fazenda Mecanizada",
+                },
+                "agro_tractor_planting.jpg",
+            ),
+            (
+                {
+                    "sector": "agroindustry",
+                    "country": "AO",
+                    "province": "Malanje",
+                    "municipality": None,
+                    "project_name": "Complexo Açucareiro de Cana",
+                },
+                "agro_sugarcane_harvest.jpg",
+            ),
+            (
+                {
+                    "sector": "agriculture",
+                    "country": "AO",
+                    "province": "Huíla",
+                    "municipality": None,
+                    "project_name": "Pomar de Fruticultura & Vinha",
+                },
+                "agro_orchard_vineyard.jpg",
+            ),
+        ]
+        for kwargs, expected_name in cases:
+            resolved = resolve_cover_photo_source(**kwargs)
+            self.assertIsInstance(resolved, Path, f"Expected Path for {kwargs}, got {type(resolved)}")
+            self.assertEqual(resolved.name, expected_name)
+
+        bundle, _, _, _ = _build_fintech_bundle()
+        bundle.province = "Luanda"
+        bundle.municipality = "Miradouro da Lua"
+        pdf_bytes = InternationalReportPdf(
+            bundle,
+            verification_url="https://app.viabiliza-africa.com/verify/report/miradouro",
+            qr_image_b64=None,
+            template_style="modern",
+        ).build()
+        self.assertLess(len(pdf_bytes), 1_450_000)
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        self.assertGreaterEqual(len(getattr(reader.pages[0], "images", [])), 1)
 
 
 if __name__ == "__main__":
