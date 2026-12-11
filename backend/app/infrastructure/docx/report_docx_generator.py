@@ -390,6 +390,7 @@ class _InstitutionalDocxBuilder:
         self._configure_page()
         self._build_cover()
         self._build_executive_summary()
+        self._build_expansion_section()
         self._build_business_and_strategy()
         self._build_capex_opex()
         self._build_dre()
@@ -406,6 +407,80 @@ class _InstitutionalDocxBuilder:
         buf = io.BytesIO()
         self.doc.save(buf)
         return buf.getvalue()
+
+    def _build_expansion_section(self) -> None:
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        exp = build_expansion_report_context(
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            assumptions=self.data.assumptions,
+            exchange_rate=1.0,
+            language=self.lang,
+        )
+        if not exp:
+            return
+
+        self._add_chapter_banner(
+            "EXP",
+            self._t(
+                "Avaliação Incremental de Expansão Empresarial (Brownfield)",
+                "Brownfield Corporate Expansion & Incremental Appraisal",
+            ),
+            self._t(
+                "Balanço de partida, receitas com/sem projecto, histórico e DSCR consolidado",
+                "Opening balance, with-vs-without-project revenue, historical baseline & consolidated DSCR",
+            ),
+        )
+        rows = [
+            [(lbl, True), self._money(val), note]
+            for lbl, val, note in exp["summary_rows"]
+        ]
+        if exp.get("incremental_npv") is not None:
+            rows.append([
+                (self._t("VAL Incremental (Standalone Expansão)", "Incremental NPV (Expansion Only)"), True),
+                self._money(exp["incremental_npv"]),
+                self._t("Valor criado estritamente pela expansão", "Value added strictly by the expansion"),
+            ])
+        if exp.get("incremental_irr") is not None:
+            rows.append([
+                (self._t("TIR Incremental", "Incremental IRR"), True),
+                f"{exp['incremental_irr']:.2f}%",
+                self._t("Rentabilidade sobre o CAPEX incremental", "IRR on incremental capital outlay"),
+            ])
+        if exp.get("consolidated_min_dscr") is not None:
+            rows.append([
+                (self._t("DSCR Consolidado Mínimo (Dívida Antiga + Nova)", "Consolidated Min. DSCR (Existing + New)"), True),
+                f"{exp['consolidated_min_dscr']:.2f}x",
+                self._t("Cobertura global dos encargos de dívida", "Consolidated debt coverage ratio"),
+            ])
+        self._add_styled_table(
+            [self._t("RUBRICA BROWNFIELD", "BROWNFIELD METRIC"), f"{self._t('VALOR', 'VALUE')} ({self.currency})", self._t("ENQUADRAMENTO", "CONTEXT")],
+            rows,
+            col_widths_cm=[6.4, 4.0, 7.6],
+            right_align_cols={1},
+        )
+        hist = exp.get("historical_years") or []
+        if hist:
+            self._add_subhead(self._t("Série Histórica Auditada da Empresa (Pré-Expansão)", "Audited Historical Financial Track Record (Pre-Expansion)"))
+            h_rows = [
+                [
+                    (str(r.get("year") or "—"), True),
+                    self._money(r.get("revenue", 0)),
+                    self._money(r.get("ebitda", 0)),
+                    self._money(r.get("net_income", 0)),
+                    self._money(r.get("total_assets", 0)),
+                    self._money(r.get("debt_total", 0)),
+                ]
+                for r in hist[-6:]
+            ]
+            self._add_styled_table(
+                [self._t("ANO", "YEAR"), self._t("RECEITAS", "REVENUE"), "EBITDA", self._t("RES. LÍQ.", "NET INC."), self._t("ACTIVO TOTAL", "TOTAL ASSETS"), self._t("DÍVIDA TOTAL", "TOTAL DEBT")],
+                h_rows,
+                col_widths_cm=[2.0, 3.2, 3.2, 3.2, 3.2, 3.2],
+                right_align_cols={1, 2, 3, 4, 5},
+                font_pt=8.0,
+            )
 
     def _build_bda_compliance_section(self) -> None:
         a = self.data.assumptions or {}

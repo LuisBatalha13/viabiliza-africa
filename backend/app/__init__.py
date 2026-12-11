@@ -39,6 +39,7 @@ def create_app(config: Config | None = None) -> Flask:
         cfg.validate()
     app.config["SECRET_KEY"] = cfg.SECRET_KEY
     app.config["DEBUG"] = cfg.DEBUG
+    app.config.setdefault("MAX_CONTENT_LENGTH", 25 * 1024 * 1024)
 
     container: Container = build_container(cfg)
     app.extensions["container"] = container

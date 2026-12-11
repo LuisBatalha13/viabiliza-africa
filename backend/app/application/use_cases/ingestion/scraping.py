@@ -201,6 +201,14 @@ class SelectSupplierUseCase:
         if result is None or result.project_id != project_id:
             raise EntityNotFoundError("Resultado de scraping", str(result_id))
 
+        from app.application.services.fx_service import normalize_currency
+        from app.infrastructure.scraping.http_utils import convert_scraped_price
+
+        target_currency = ctx.project.currency.value
+        source_currency = normalize_currency(getattr(result, "currency", None), default=target_currency)
+        converted_price = convert_scraped_price(result.price, source_currency, target_currency)
+        effective_price = converted_price if converted_price is not None else result.price
+
         item_type_enum = CostItemType(item_type)
         description = result.product_name
         data_hash = self._hash_builder.build_hash(
@@ -210,10 +218,24 @@ class SelectSupplierUseCase:
             description=description,
             quantity=quantity,
             unit="un",
-            unit_price=result.price,
+            unit_price=effective_price,
             source=DataSource.SCRAPING,
             supplier_name=result.supplier_name,
         )
+
+        # Guarda anti-duplicação caso este resultado já tenha sido convertido em item idêntico
+        existing_hashes = {i.data_hash for i in self._items.find_by_project(project_id)}
+        if data_hash in existing_hashes:
+            raise ValidationError("Este fornecedor/item já foi adicionado aos custos do projecto.")
+
+        item_metadata: dict = {
+            "scraping_source": result.source,
+            "source_display": result.supplier_name or result.source,
+            "price_source": result.source,
+        }
+        if source_currency != target_currency:
+            item_metadata["fx_converted_from"] = source_currency
+            item_metadata["original_price"] = str(result.price)
 
         item = self._items.create(
             project_id=project_id,
@@ -222,7 +244,7 @@ class SelectSupplierUseCase:
             description=description,
             quantity=quantity,
             unit="un",
-            unit_price=result.price,
+            unit_price=effective_price,
             currency=ctx.project.currency,
             source=DataSource.SCRAPING,
             data_hash=data_hash,
@@ -230,7 +252,7 @@ class SelectSupplierUseCase:
             supplier_nif=None,
             supplier_url=result.product_url,
             scraping_result_id=result.id,
-            metadata={"scraping_source": result.source, "source_display": result.supplier_name or result.source, "price_source": result.source},
+            metadata=item_metadata,
             created_by=actor_id,
         )
 
@@ -243,11 +265,38 @@ class SelectSupplierUseCase:
             actor_id=actor_id,
             data_hash=data_hash,
             ip_address=ip_address,
-            metadata={"cost_item_id": str(item.id), "supplier": result.supplier_name},
+            metadata={
+                "cost_item_id": str(item.id),
+                "supplier": result.supplier_name,
+                "fx_converted_from": source_currency if source_currency != target_currency else None,
+            },
         )
         from app.application.use_cases.ingestion.mappers import to_cost_item_output as _out
 
         return _out(item)
+
+
+class ListScrapingJobsUseCase:
+    def __init__(
+        self,
+        context_resolver: ProjectContextResolver,
+        scraping_repository: IScrapingRepository,
+    ) -> None:
+        self._ctx = context_resolver
+        self._scraping = scraping_repository
+
+    def execute(self, *, actor_id: UUID, project_id: UUID) -> dict:
+        self._ctx.resolve(actor_id, project_id)
+        jobs = self._scraping.find_jobs_by_project(project_id)
+        items = []
+        for job in jobs[:25]:
+            job_out = to_scraping_job_output(job)
+            results = self._scraping.find_results_by_job(job.id)
+            items.append({
+                "job": job_out,
+                "results": [to_scraping_result_output(r) for r in results],
+            })
+        return {"items": items, "total": len(items)}
 
 
 class GetScrapingJobUseCase:

@@ -25,11 +25,34 @@ def _validation_error(exc: MarshmallowValidationError):
     return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
 
 
+@reports_bp.get("/api/v1/projects/<uuid:project_id>/reports/prerequisites")
+@require_auth
+def check_report_prerequisites(project_id: UUID):
+    """Lista pré-requisitos em falta antes de gerar relatório."""
+    container: Container = reports_bp.container  # type: ignore[attr-defined]
+    report_type = request.args.get("report_type", "international")
+    currency = request.args.get("currency")
+    result = container.check_report_prerequisites_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        report_type=report_type,
+        currency=currency,
+    )
+    return jsonify(result), 200
+
+
 @reports_bp.get("/api/v1/projects/<uuid:project_id>/reports")
 @require_auth
 def list_reports(project_id: UUID):
+    limit = min(max(int(request.args.get("limit", 20)), 1), 100)
+    offset = max(int(request.args.get("offset", 0)), 0)
     container: Container = reports_bp.container  # type: ignore[attr-defined]
-    result = container.list_reports_use_case.execute(actor_id=g.current_user.id, project_id=project_id)
+    result = container.list_reports_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        limit=limit,
+        offset=offset,
+    )
     return jsonify(result), 200
 
 

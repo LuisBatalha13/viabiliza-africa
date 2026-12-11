@@ -985,9 +985,16 @@ class BdaReportPdf(PdfReportBuilder):
         )
 
         loan = fin["bda_amount"]
+        sec_str = str(getattr(self.data.project, "sector", "") or "").lower()
+        is_asset_light = any(k in sec_str for k in ("fintech", "tech", "soft", "consult", "educa", "commerce", "retail", "service"))
+        prim_guarantee_lbl = (
+            self._t("1. Consignação Contratual / Activos Tecnológicos & Imobiliário", "1. Revenue Assignment / Tech Assets & Premises")
+            if is_asset_light
+            else self._t("1. Hipoteca de Imóveis / Instalações Produtivas do Projecto", "1. Real Estate / Production Facility Mortgage")
+        )
         gar_rows = [
             [
-                self._t("1. Hipoteca de Imóveis / Instalações do Projecto", "1. Real Estate / Facility Mortgage"),
+                prim_guarantee_lbl,
                 self._money_safe(loan * 0.80),
                 self._t("Avaliação Independente + Registo Predial exigido pré-desembolso", "Independent valuation required"),
             ],
@@ -1053,6 +1060,33 @@ class BdaReportPdf(PdfReportBuilder):
                 sched_rows,
                 col_widths=[1.8 * cm, 3.2 * cm, 2.8 * cm, 3.4 * cm, 3.8 * cm, 2.0 * cm],
                 table_title=self._t("Plano Financeiro: Mapa Anual de Serviço da Dívida BDA", "Annual BDA Debt Service Schedule"),
+            )
+
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        exp_ctx = build_expansion_report_context(
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            assumptions=self.data.assumptions,
+            exchange_rate=1.0,
+            language=self.lang,
+        )
+        if exp_ctx:
+            exp_rows = [
+                [lbl, self._money_safe(val), note]
+                for lbl, val, note in exp_ctx["summary_rows"]
+            ]
+            if exp_ctx.get("consolidated_min_dscr") is not None:
+                exp_rows.append([
+                    self._t("DSCR Consolidado Mínimo (Dívida Antiga + BDA)", "Consolidated Min. DSCR (Existing + BDA Debt)"),
+                    f"{exp_ctx['consolidated_min_dscr']:.2f}x",
+                    self._t("Cobertura global dos encargos financeiros da empresa", "Consolidated corporate debt coverage"),
+                ])
+            self.add_table(
+                [self._t("RUBRICA BROWNFIELD", "BROWNFIELD ITEM"), f"{self._t('MONTANTE', 'AMOUNT')} ({self.currency})", self._t("ENQUADRAMENTO BDA", "CREDIT REVIEW")],
+                exp_rows,
+                col_widths=[5.8 * cm, 4.2 * cm, 7.0 * cm],
+                table_title=self._t("Avaliação Incremental de Expansão / Modernização (Brownfield)", "Brownfield Expansion & Incremental Viability"),
             )
 
     def _build_chapter_7_8_conclusion_and_checklist(self, fin: dict[str, Any]) -> None:

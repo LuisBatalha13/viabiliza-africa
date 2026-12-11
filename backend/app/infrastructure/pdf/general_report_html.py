@@ -1,4 +1,8 @@
-"""Relatório Geral — preenche o modelo HTML institucional e gera PDF."""
+"""Relatório Geral — legado HTML substituído pelo InternationalReportPdf.
+
+Deprecated: mantido apenas para compatibilidade retroactiva de importações.
+Novas emissões devem usar `InternationalReportPdf` (`international_report.py`).
+"""
 
 from __future__ import annotations
 

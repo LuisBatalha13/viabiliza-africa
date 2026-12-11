@@ -12,8 +12,23 @@ import type {
 } from "@/lib/types/reports";
 
 export const reportsApi = {
-  list(projectId: string) {
-    return apiRequest<ReportsListResponse>(`/projects/${projectId}/reports`, "GET");
+  list(projectId: string, params?: { limit?: number; offset?: number }) {
+    const search = new URLSearchParams();
+    if (params?.limit) search.set("limit", String(params.limit));
+    if (params?.offset !== undefined) search.set("offset", String(params.offset));
+    const qs = search.toString() ? `?${search.toString()}` : "";
+    return apiRequest<ReportsListResponse>(`/projects/${projectId}/reports${qs}`, "GET");
+  },
+
+  checkPrerequisites(projectId: string, reportType: ReportType, currency?: string) {
+    const search = new URLSearchParams({ report_type: reportType });
+    if (currency) search.set("currency", currency);
+    return apiRequest<{
+      ready: boolean;
+      pending: string[];
+      report_type: string;
+      currency: string;
+    }>(`/projects/${projectId}/reports/prerequisites?${search.toString()}`, "GET");
   },
 
   listTemplates() {

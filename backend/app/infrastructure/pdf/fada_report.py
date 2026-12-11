@@ -246,10 +246,11 @@ class FadaReportPdf(PdfReportBuilder):
         self.elements.append(header_table)
         self.elements.append(HRFlowable(width="100%", thickness=1.5, color=self.FADA_GREEN, spaceAfter=12))
 
-    def _fada_footer(self, page_num: int) -> None:
+    def _fada_footer(self, page_num: int, total_pages: int | None = None) -> None:
+        tot = total_pages or getattr(self, "_total_pages", 11)
         self.elements.append(Spacer(1, 0.4 * cm))
         footer_p = Paragraph(
-            f"<b>Página {page_num} de 11</b>",
+            self._t(f"<b>Página {page_num} de {tot}</b>", f"<b>Page {page_num} of {tot}</b>"),
             ParagraphStyle("PageN", fontName="Helvetica", fontSize=8, leading=10, textColor=self.FADA_DARK, alignment=TA_RIGHT),
         )
         self.elements.append(footer_p)
@@ -258,6 +259,9 @@ class FadaReportPdf(PdfReportBuilder):
     def build(self) -> bytes:
         p = self.data.project
         s = self.data.indicators_summary
+        sec_str = str(getattr(p, "sector", "") or "").lower()
+        is_agro = sec_str in ("agriculture", "agroindustry", "livestock", "forestry")
+        self._total_pages = 11
 
         # =========================================================================
         # PÁGINA 1 — CAPA
@@ -542,28 +546,36 @@ class FadaReportPdf(PdfReportBuilder):
         self.elements.append(t_dim)
         self.elements.append(Spacer(1, 0.4 * cm))
 
-        self.elements.append(Paragraph("2.2. PROCESSO PRODUTIVO", self.styles["FadaSubchapter"]))
-        prod_process = [
-            ["Preparação da terra:", ""],
-            ["    • Manual:", "[   ] Sim    [ X ] Não"],
-            ["    • Tracção Animal:", "[   ] Sim    [ X ] Não"],
-            ["    • Mecanizada:", "[ X ] Sim    [   ] Não"],
-            ["Uso de Corretivos:", "[ X ] Sim    [   ] Não (Calcário Agrícola)"],
-            ["Uso de Fertilizantes:", "[ X ] Sim    [   ] Não"],
-            ["    • Se sim, qual?", "[ X ] Orgânico    [ X ] Químico (NPK 12-24-12, Ureia)"],
-            ["Uso de Pesticidas:", "[ X ] Sim    [   ] Não"],
-            ["    • Se sim, qual?", "[   ] Orgânico    [ X ] Químico (Fungicidas e Inseticidas)"],
-            ["Modo de cultivo:", ""],
-            ["    • Manual:", "[   ] Sim    [ X ] Não"],
-            ["    • Mecanizada:", "[ X ] Sim    [   ] Não"],
-            ["Uso de sementes:", ""],
-            ["    • Sementes de variedades melhoradas", "[ X ]"],
-            ["    • Sementes de variedades locais", "[   ]"],
-        ]
+        self.elements.append(Paragraph(self._t("2.2. PROCESSO PRODUTIVO / OPERACIONAL", "2.2. PRODUCTION &amp; OPERATING PROCESS"), self.styles["FadaSubchapter"]))
+        if is_agro:
+            prod_process = [
+                ["Preparação da terra:", ""],
+                ["    • Manual:", "[   ] Sim    [ X ] Não"],
+                ["    • Tracção Animal:", "[   ] Sim    [ X ] Não"],
+                ["    • Mecanizada:", "[ X ] Sim    [   ] Não"],
+                ["Uso de Corretivos:", "[ X ] Sim    [   ] Não (Calcário Agrícola)"],
+                ["Uso de Fertilizantes:", "[ X ] Sim    [   ] Não"],
+                ["    • Se sim, qual?", "[ X ] Orgânico    [ X ] Químico (NPK 12-24-12, Ureia)"],
+                ["Uso de Pesticidas:", "[ X ] Sim    [   ] Não"],
+                ["    • Se sim, qual?", "[   ] Orgânico    [ X ] Químico (Fungicidas e Inseticidas)"],
+                ["Modo de cultivo:", ""],
+                ["    • Manual:", "[   ] Sim    [ X ] Não"],
+                ["    • Mecanizada:", "[ X ] Sim    [   ] Não"],
+                ["Uso de sementes:", ""],
+                ["    • Sementes de variedades melhoradas", "[ X ]"],
+                ["    • Sementes de variedades locais", "[   ]"],
+            ]
+        else:
+            prod_process = [
+                [self._t("Regime Operacional:", "Operating Mode:"), self._t("[ X ] Automatizado / Contínuo    [   ] Manual", "[ X ] Automated / Continuous    [   ] Manual")],
+                [self._t("Licenciamento Sectorial:", "Sector Licensing:"), self._t("[ X ] Conforme Normativo Nacional", "[ X ] Compliant with National Regulator")],
+                [self._t("Controlo de Qualidade &amp; Segurança:", "QA &amp; Compliance:"), self._t("[ X ] Protocolos Auditáveis    [   ] Em Implementação", "[ X ] Auditable Controls    [   ] Pending")],
+                [self._t("Fornecedores / Matéria-Prima Core:", "Core Suppliers / Inputs:"), self._t("[ X ] Contratos Regionais &amp; Importação", "[ X ] Regional Contracts &amp; Direct Sourcing")],
+            ]
         t_proc = Table(
             [
                 [
-                    Paragraph("<b>Descrição do processo de produção dos principais produtos</b>", self.styles["FadaCellBold"]),
+                    Paragraph(self._t("<b>Descrição do processo operacional dos principais produtos/serviços</b>", "<b>Operating process specification of main products/services</b>"), self.styles["FadaCellBold"]),
                     Table([[Paragraph(k, self.styles["FadaCellText"]), Paragraph(v, self.styles["FadaCellText"])] for k, v in prod_process], colWidths=[6.5 * cm, 6 * cm]),
                 ]
             ],
@@ -588,22 +600,29 @@ class FadaReportPdf(PdfReportBuilder):
         # PÁGINA 6 — SISTEMAS, MÃO-DE-OBRA E INFRAESTRUTURA
         # =========================================================================
         self._fada_header(6)
-        system_block = [
-            ["Sistema de Irrigação:", ""],
-            ["    • Gota-gota:", "[ X ] Sim    [   ] Não"],
-            ["    • Aspersão:", "[ X ] Sim    [   ] Não"],
-            ["    • Inundação:", "[   ] Sim    [ X ] Não"],
-            ["Tipo de Colheita:", ""],
-            ["    • Manual:", "[ X ] Sim    [   ] Não"],
-            ["    • Mecanizada:", "[ X ] Sim    [   ] Não"],
-            ["Armazenamento e conservação de produtos:", ""],
-            ["    • Armazenamento a seco:", "[ X ] Sim    [   ] Não (Armazém ventilado)"],
-            ["    • Conservação a fria:", "[ X ] Sim    [   ] Não (Câmara frigorífica solar)"],
-        ]
+        if is_agro:
+            system_block = [
+                ["Sistema de Irrigação:", ""],
+                ["    • Gota-gota:", "[ X ] Sim    [   ] Não"],
+                ["    • Aspersão:", "[ X ] Sim    [   ] Não"],
+                ["    • Inundação:", "[   ] Sim    [ X ] Não"],
+                ["Tipo de Colheita:", ""],
+                ["    • Manual:", "[ X ] Sim    [   ] Não"],
+                ["    • Mecanizada:", "[ X ] Sim    [   ] Não"],
+                ["Armazenamento e conservação de produtos:", ""],
+                ["    • Armazenamento a seco:", "[ X ] Sim    [   ] Não (Armazém ventilado)"],
+                ["    • Conservação a fria:", "[ X ] Sim    [   ] Não (Câmara frigorífica solar)"],
+            ]
+        else:
+            system_block = [
+                [self._t("Capacidade / SLA Operacional:", "Operational Capacity / SLA:"), self._t("[ X ] Turno Contínuo 24/7    [   ] Turno Parcial", "[ X ] Continuous Operation    [   ] Single Shift")],
+                [self._t("Infraestrutura Digital &amp; Segurança:", "IT Systems &amp; Security:"), self._t("[ X ] Redundância Cloud &amp; Backups", "[ X ] Redundant Cloud &amp; Backups")],
+                [self._t("Continuidade &amp; Contingência:", "Business Continuity:"), self._t("[ X ] Plano de Contingência Documentado", "[ X ] Documented Contingency Plan")],
+            ]
         t_sys = Table(
             [
                 [
-                    Paragraph("<b>Sistemas Operacionais & Maneio Pós-Colheita</b>", self.styles["FadaCellBold"]),
+                    Paragraph(self._t("<b>Sistemas Operacionais &amp; Execução</b>", "<b>Operating Systems &amp; Delivery</b>"), self.styles["FadaCellBold"]),
                     Table([[Paragraph(k, self.styles["FadaCellText"]), Paragraph(v, self.styles["FadaCellText"])] for k, v in system_block], colWidths=[6.5 * cm, 6 * cm]),
                 ]
             ],
@@ -847,21 +866,56 @@ class FadaReportPdf(PdfReportBuilder):
                 col_widths=[7.5 * cm, 3.0 * cm, 2.5 * cm, 4.0 * cm],
             )
         else:
-            cost_rows = [
-                ["Adubos / Fertilizantes NPK", "15 ton", self._money(tot_staff * 0.25 / 15), self._money(tot_staff * 0.25)],
-                ["Sementes Certificadas", "2.5 ton", self._money(tot_staff * 0.20 / 2.5), self._money(tot_staff * 0.20)],
-                ["Combustíveis e Lubrificantes", "8.000 L", self._money(tot_staff * 0.18 / 8000), self._money(tot_staff * 0.18)],
-                ["Defensivos Agrícolas e Tratamentos", "450 L", self._money(tot_staff * 0.12 / 450), self._money(tot_staff * 0.12)],
-                ["Embalagens e Sacaria", "2.000 un", self._money(tot_staff * 0.10 / 2000), self._money(tot_staff * 0.10)],
-                ["Manutenção Preventiva de Equipamentos", "Global", self._money(tot_staff * 0.15), self._money(tot_staff * 0.15)],
-                [Paragraph("<b>Total</b>", self.styles["FadaCellBold"]), "", "", Paragraph(f"<b>{self._money(tot_staff)}</b>", self.styles["FadaCellBold"])],
-            ]
-            t_custos = self._fada_table(
-                ["DESPESAS", "Qtd (Kg-ton)", "Pr. Unitário (Kz)", "Valor"],
-                cost_rows,
-                col_widths=[7 * cm, 3 * cm, 3.5 * cm, 3.5 * cm],
-            )
+            if is_agro_sector:
+                cost_rows = [
+                    ["Adubos / Fertilizantes NPK", "15 ton", self._money(tot_staff * 0.25 / 15), self._money(tot_staff * 0.25)],
+                    ["Sementes Certificadas", "2.5 ton", self._money(tot_staff * 0.20 / 2.5), self._money(tot_staff * 0.20)],
+                    ["Combustíveis e Lubrificantes", "8.000 L", self._money(tot_staff * 0.18 / 8000), self._money(tot_staff * 0.18)],
+                    ["Defensivos Agrícolas e Tratamentos", "450 L", self._money(tot_staff * 0.12 / 450), self._money(tot_staff * 0.12)],
+                    ["Embalagens e Sacaria", "2.000 un", self._money(tot_staff * 0.10 / 2000), self._money(tot_staff * 0.10)],
+                    ["Manutenção Preventiva de Equipamentos", "Global", self._money(tot_staff * 0.15), self._money(tot_staff * 0.15)],
+                    [Paragraph("<b>Total</b>", self.styles["FadaCellBold"]), "", "", Paragraph(f"<b>{self._money(tot_staff)}</b>", self.styles["FadaCellBold"])],
+                ]
+                t_custos = self._fada_table(
+                    [self._t("DESPESAS", "EXPENSE"), self._t("Qtd (Kg-ton)", "Qty"), self._t(f"Pr. Unitário ({self.currency})", f"Unit Price ({self.currency})"), self._t("Valor", "Amount")],
+                    cost_rows,
+                    col_widths=[7 * cm, 3 * cm, 3.5 * cm, 3.5 * cm],
+                )
+            else:
+                cost_rows = [
+                    [self._t("Infraestrutura Tecnológica / Cloud &amp; Energia", "Core Tech Infrastructure &amp; Energy"), "12 meses", self._money(tot_staff * 0.30 / 12), self._money(tot_staff * 0.30)],
+                    [self._t("Custos Regulatórios, Auditoria &amp; Compliance", "Regulatory, Audit &amp; Compliance"), "Anual", self._money(tot_staff * 0.20), self._money(tot_staff * 0.20)],
+                    [self._t("Operações, Atendimento &amp; Logística", "Operations, Support &amp; Logistics"), "12 meses", self._money(tot_staff * 0.30 / 12), self._money(tot_staff * 0.30)],
+                    [self._t("Comercialização &amp; Formação Contínua", "Commercial, Sales &amp; Training"), "12 meses", self._money(tot_staff * 0.20 / 12), self._money(tot_staff * 0.20)],
+                    [Paragraph("<b>Total</b>", self.styles["FadaCellBold"]), "", "", Paragraph(f"<b>{self._money(tot_staff)}</b>", self.styles["FadaCellBold"])],
+                ]
+                t_custos = self._fada_table(
+                    [self._t("BLOCO OPERACIONAL", "OPERATIONAL BLOCK"), self._t("UNIDADE", "UNIT"), self._t(f"CUSTO MÉDIO ({self.currency})", f"UNIT COST ({self.currency})"), self._t("VALOR ANUAL", "ANNUAL VALUE")],
+                    cost_rows,
+                    col_widths=[7 * cm, 3 * cm, 3.5 * cm, 3.5 * cm],
+                )
         self.elements.append(t_custos)
+
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        exp_ctx = build_expansion_report_context(
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            assumptions=self.data.assumptions,
+            exchange_rate=1.0,
+            language=self.lang,
+        )
+        if exp_ctx:
+            self.elements.append(Spacer(1, 0.2 * cm))
+            self.elements.append(Paragraph(self._t("3.4.1B. EXPANSÃO EMPRESARIAL (BROWNFIELD)", "3.4.1B. BROWNFIELD EXPANSION APPRAISAL"), self.styles["FadaSubchapter"]))
+            exp_rows = [[lbl, self._money(val), note] for lbl, val, note in exp_ctx["summary_rows"]]
+            self.elements.append(
+                self._fada_table(
+                    [self._t("INDICADOR BROWNFIELD", "BROWNFIELD METRIC"), f"{self._t('VALOR', 'VALUE')} ({self.currency})", self._t("OBSERVAÇÃO", "NOTE")],
+                    exp_rows,
+                    col_widths=[6.0 * cm, 4.0 * cm, 7.0 * cm],
+                )
+            )
         self._fada_footer(8)
 
         # =========================================================================

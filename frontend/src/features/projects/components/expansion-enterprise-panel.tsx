@@ -40,6 +40,7 @@ interface ExpansionEnterprisePanelProps {
 }
 
 export function ExpansionEnterprisePanel({
+  projectId,
   currency,
   locale,
   canRun,
@@ -117,10 +118,86 @@ export function ExpansionEnterprisePanel({
     );
   }
 
+  async function handleDownloadTemplate() {
+    try {
+      const { blob, filename } = await projectsApi.downloadHistoricalTemplate(projectId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || `historico_brownfield_${currency}.xlsx`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : isEn ? "Template error" : "Erro ao baixar modelo");
+    }
+  }
+
   async function handleImportBalanco(file: File) {
     setImporting(true);
     try {
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".xlsx") || lower.endsWith(".xlsm") || lower.endsWith(".csv")) {
+        const res = await projectsApi.importHistoricalFinancials(projectId, file);
+        const mappedHist: HistoricalFinancialYear[] = (res.historical_years ?? []).map((r) => ({
+          year: Number(r.year) || new Date().getFullYear() - 1,
+          revenue: Number(r.revenue || 0),
+          opex: Number(r.opex || 0),
+          ebitda: Number(r.ebitda ?? Math.max(0, Number(r.revenue || 0) - Number(r.opex || 0))),
+          net_income: Number(r.net_income || 0),
+          total_assets: Number(r.total_assets || 0),
+          total_debt: Number(r.debt_total || 0),
+          equity: Number(r.equity ?? Math.max(0, Number(r.total_assets || 0) - Number(r.debt_total || 0))),
+          cash: Number(r.cash || 0),
+        }));
+        const ls = res.latest_summary;
+        onChange({
+          ...values,
+          baseline_revenue_without_project: ls.historical_revenue > 0 ? String(ls.historical_revenue) : values.baseline_revenue_without_project,
+          baseline_opex_without_project: ls.historical_opex > 0 ? String(ls.historical_opex) : values.baseline_opex_without_project,
+          existing_assets_value: ls.historical_assets > 0 ? String(ls.historical_assets) : values.existing_assets_value,
+          existing_debt_balance: ls.existing_debt > 0 ? String(ls.existing_debt) : values.existing_debt_balance,
+          existing_cash_balance: ls.existing_cash > 0 ? String(ls.existing_cash) : values.existing_cash_balance,
+          historical_financials: mappedHist.length > 0 ? mappedHist.sort((a, b) => a.year - b.year) : values.historical_financials,
+        });
+        toast.success(
+          isEn
+            ? `Imported ${mappedHist.length} audited historical year(s) into Brownfield baseline!`
+            : `${mappedHist.length} exercício(s) histórico(s) importado(s) com sucesso!`,
+        );
+        return;
+      }
+
       const res = await projectsApi.extractCompanyDocument(file);
+      const multi = (res.extracted as unknown as { historical_years?: Array<Record<string, unknown>> })?.historical_years;
+      if (Array.isArray(multi) && multi.length >= 2) {
+        const mappedMulti: HistoricalFinancialYear[] = multi.map((r) => ({
+          year: Number(r.year) || new Date().getFullYear() - 1,
+          revenue: Number(r.revenue || 0),
+          opex: Number(r.opex || 0),
+          ebitda: Number(r.ebitda || 0),
+          net_income: Number(r.net_income || 0),
+          total_assets: Number(r.total_assets || 0),
+          total_debt: Number(r.debt_total || 0),
+          equity: Number(r.equity || 0),
+          cash: Number(r.cash || 0),
+        }));
+        const latest = mappedMulti[mappedMulti.length - 1]!;
+        onChange({
+          ...values,
+          baseline_revenue_without_project: latest.revenue > 0 ? String(latest.revenue) : values.baseline_revenue_without_project,
+          baseline_opex_without_project: latest.opex > 0 ? String(latest.opex) : values.baseline_opex_without_project,
+          existing_assets_value: (latest.total_assets ?? 0) > 0 ? String(latest.total_assets) : values.existing_assets_value,
+          existing_debt_balance: (latest.total_debt ?? 0) > 0 ? String(latest.total_debt) : values.existing_debt_balance,
+          historical_financials: mappedMulti,
+        });
+        toast.success(
+          isEn
+            ? `Extracted ${mappedMulti.length} historical year(s) from ${file.name}!`
+            : `${mappedMulti.length} exercício(s) histórico(s) extraído(s) de ${file.name}!`,
+        );
+        return;
+      }
+
       const num = res.extracted?.financial_metrics?.numeric;
       if (!num || Object.keys(num).length === 0) {
         toast.info(
@@ -203,7 +280,7 @@ export function ExpansionEnterprisePanel({
           <input
             ref={fileRef}
             type="file"
-            accept=".pdf,.txt"
+            accept=".pdf,.docx,.xlsx,.xlsm,.csv,.txt"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -214,12 +291,20 @@ export function ExpansionEnterprisePanel({
           <Button
             type="button"
             size="sm"
+            variant="ghost"
+            onClick={() => void handleDownloadTemplate()}
+          >
+            {isEn ? "5-Yr Excel Template" : "Modelo Excel 5 Anos"}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
             variant="outline"
             loading={importing}
             onClick={() => fileRef.current?.click()}
           >
             <FileUp className="h-3.5 w-3.5 text-sky-700" />
-            {isEn ? "Import Balance Sheet (PDF/TXT)" : "Importar Balanço / DRE (PDF)"}
+            {isEn ? "Import History (XLSX/PDF/DOCX)" : "Importar Balanço / Excel Multi-Ano"}
           </Button>
           {canRun ? (
             <Button type="button" size="sm" loading={calculating} onClick={() => void onCalculate()}>

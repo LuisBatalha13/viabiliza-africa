@@ -1247,13 +1247,13 @@ class InternationalReportPdf(PdfReportBuilder):
         vuiff_score = float(inst_d.get("institutional_score") if inst_d else vuiff_idx.get("overall_score", 0.0))
         vuiff_rating = str(inst_d.get("rating") if inst_d else vuiff_idx.get("rating", self._t("Viável", "Viable")))
         vuiff_decision = str(inst_d.get("decision") if inst_d else vuiff_idx.get("decision", verdict_badge))
-        cover_top_eye = (
-            (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang == "en" else inst_spec["cover_badge_pt"]
-        ) if inst_spec else self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA · VUIFF v1.0", "ECONOMIC & FINANCIAL FEASIBILITY STUDY · VUIFF v1.0")
-        promoter_lbl = p.company_name or p.owner_name or p.name
-        best_use = (inst_spec.get("best_use_en") or inst_spec["best_use_pt"]) if (inst_spec and self.lang == "en") else (inst_spec["best_use_pt"] if inst_spec else self._t("Bancos / DFIs / Fundos (IFC, AfDB, BDA)", "Banks / DFIs / Funds (IFC, AfDB)"))
         deliv_badge = self._deliverable_meta.get("badge_en") if self.lang == "en" else self._deliverable_meta["badge_pt"]
         deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
+        cover_top_eye = (
+            (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang == "en" else inst_spec["cover_badge_pt"]
+        ) if inst_spec else (deliv_badge or self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA · VUIFF v1.0", "ECONOMIC & FINANCIAL FEASIBILITY STUDY · VUIFF v1.0"))
+        promoter_lbl = p.company_name or p.owner_name or p.name
+        best_use = (inst_spec.get("best_use_en") or inst_spec["best_use_pt"]) if (inst_spec and self.lang == "en") else (inst_spec["best_use_pt"] if inst_spec else self._t("Bancos / DFIs / Fundos (IFC, AfDB, BDA)", "Banks / DFIs / Funds (IFC, AfDB)"))
         c_name = self._country_name
         prov = p.company_province or self._t("Sede", "HQ")
         wacc_pct = float(s.get("discount_rate") or p.discount_rate or 12.0)
@@ -1264,7 +1264,7 @@ class InternationalReportPdf(PdfReportBuilder):
             [[
                 build_triangle_marker(PARETO_PINE, size=10.5),
                 Paragraph(
-                    f"<font color='{PARETO_PINE_HEX}'><b>{cover_top_eye.upper()}</b></font>",
+                    f"<font color='{PARETO_PINE_HEX}'><b>{cover_top_eye}</b></font>",
                     ParagraphStyle("ParCovEye", fontName="Helvetica-Bold", fontSize=7.4, leading=10.0),
                 ),
             ]],
@@ -5831,9 +5831,10 @@ class InternationalReportPdf(PdfReportBuilder):
         about_txt = self._t(
             "A <b>ViabilizA+ África</b> é uma plataforma especializada em modelação económico-financeira, análise de risco estocástico "
             "e estruturação de dossiês de viabilidade bancáveis para projectos de investimento público, privado, expansões empresariais "
-            "e Parcerias Público-Privadas em Angola e nos mercados da SADC.",
+            f"e Parcerias Público-Privadas em {self._country_name} e nos mercados africanos.",
             "<b>ViabilizA+ Africa</b> is a specialized platform for economic and financial modelling, stochastic risk analytics, "
-            "and bankable feasibility dossier structuring across public, private, corporate expansion, and PPP projects in Angola and SADC.",
+            "and bankable feasibility dossier structuring across public, private, corporate expansion, and PPP projects "
+            f"across {self._country_name} and Pan-African markets.",
         )
         self.elements.append(
             Paragraph(
@@ -5913,6 +5914,112 @@ class InternationalReportPdf(PdfReportBuilder):
     # -------------------------------------------------------------------------
     # CONSTRUÇÃO FINAL DO DOCUMENTO (TWO-PASS PARA ÍNDICE & PAGINAÇÃO EXACTA)
     # -------------------------------------------------------------------------
+    def _build_expansion_appraisal_section(self) -> None:
+        """Capítulo dedicado à Avaliação Incremental de Expansão / Modernização (Brownfield)."""
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        exp = build_expansion_report_context(
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            assumptions=self.data.assumptions,
+            exchange_rate=1.0,
+            language=self.lang,
+        )
+        if not exp:
+            return
+
+        self.elements.append(Spacer(1, 0.35 * cm))
+        self.elements.append(
+            SectionEntryAnchor(
+                "3B",
+                self._t("Avaliação Incremental de Expansão Empresarial (Brownfield)", "Brownfield Corporate Expansion Appraisal"),
+                group="sec",
+            )
+        )
+        self.elements.append(
+            self._banner_header(
+                self._t("EXPANSÃO EMPRESARIAL", "BROWNFIELD EXPANSION"),
+                self._t(
+                    "AVALIAÇÃO INCREMENTAL & BALANÇO DE PARTIDA (COM VS SEM PROJECTO)",
+                    "INCREMENTAL VIABILITY & STARTING BALANCE SHEET (WITH VS WITHOUT PROJECT)",
+                ),
+                self._t(
+                    "Isolamento de fluxos incrementais, activos pré-existentes e DSCR consolidado (dívida antiga + nova)",
+                    "Incremental cash flow isolation, opening asset valuation and consolidated debt coverage (existing + new)",
+                ),
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+
+        rows = [
+            [
+                lbl,
+                self._safe_money(val),
+                note,
+            ]
+            for lbl, val, note in exp["summary_rows"]
+        ]
+        if exp.get("incremental_npv") is not None:
+            rows.append([
+                self._t("VAL / NPV Incremental (Apenas Expansão)", "Incremental NPV (Expansion Standalone)"),
+                self._safe_money(exp["incremental_npv"]),
+                self._t("Valor criado acima dos fluxos base existentes", "Value created strictly above existing baseline"),
+            ])
+        if exp.get("incremental_irr") is not None:
+            rows.append([
+                self._t("TIR / IRR Incremental", "Incremental IRR"),
+                f"{exp['incremental_irr']:.2f}%",
+                self._t("Taxa de retorno sobre o CAPEX de modernização", "Return rate on modernization CAPEX"),
+            ])
+        if exp.get("incremental_payback") is not None:
+            rows.append([
+                self._t("Payback Incremental", "Incremental Payback"),
+                f"{exp['incremental_payback']:.1f} {self._t('anos', 'yrs')}",
+                self._t("Recuperação do investimento adicional", "Payback of incremental outlay"),
+            ])
+        if exp.get("consolidated_min_dscr") is not None:
+            rows.append([
+                self._t("DSCR Consolidado Mínimo (Dívida Antiga + Nova)", "Consolidated Min. DSCR (Existing + New Debt)"),
+                f"{exp['consolidated_min_dscr']:.2f}x",
+                self._t("Cobertura total das prestações da empresa", "Combined debt service coverage ratio"),
+            ])
+        self.elements.append(
+            self._exec_table(
+                [self._t("PARÂMETRO BROWNFIELD", "BROWNFIELD METRIC"), f"{self._t('VALOR', 'AMOUNT')} ({self.currency})", self._t("INTERPRETAÇÃO TÉCNICA", "TECHNICAL INTERPRETATION")],
+                rows,
+                col_widths=[6.2 * cm, 4.0 * cm, 7.8 * cm],
+            )
+        )
+
+        hist = exp.get("historical_years") or []
+        if hist:
+            self.elements.append(Spacer(1, 0.25 * cm))
+            h_rows = [
+                [
+                    str(r.get("year") or "—"),
+                    self._safe_money(r.get("revenue", 0)),
+                    self._safe_money(r.get("ebitda", 0)),
+                    self._safe_money(r.get("net_income", 0)),
+                    self._safe_money(r.get("total_assets", 0)),
+                    self._safe_money(r.get("debt_total", 0)),
+                ]
+                for r in hist[-6:]
+            ]
+            self.elements.append(
+                self._exec_table(
+                    [
+                        self._t("EXERCÍCIO", "FY"),
+                        self._t("RECEITAS", "REVENUE"),
+                        "EBITDA",
+                        self._t("RES. LÍQ.", "NET INC."),
+                        self._t("ACTIVO TOTAL", "TOTAL ASSETS"),
+                        self._t("DÍVIDA TOTAL", "TOTAL DEBT"),
+                    ],
+                    h_rows,
+                    col_widths=[2.0 * cm, 3.2 * cm, 3.2 * cm, 3.2 * cm, 3.2 * cm, 3.2 * cm],
+                )
+            )
+
     def _populate_story(self, toc_registry: dict | None = None) -> None:
         self.elements = []
         if self.summary_2p:
@@ -5950,6 +6057,7 @@ class InternationalReportPdf(PdfReportBuilder):
 
         # 5. Sumário Executivo + KPIs + Quadro Sparklines
         self._build_page3_executive_summary_and_kpis()
+        self._build_expansion_appraisal_section()
         if self.institutional_model:
             self._build_institutional_model_focus_section()
 

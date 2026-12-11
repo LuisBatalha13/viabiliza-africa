@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import base64
+import logging
+import os
 import re
 from io import BytesIO
 from typing import Any
+
+logger = logging.getLogger(__name__)
 
 
 _NIF_RE = re.compile(r"\b(?:NIF|N\.?I\.?F\.?|Contribuinte|N)\s*[:\-]?\s*([0-9]{9,14})\b", re.I)
@@ -51,7 +56,7 @@ ANGOLA_PROVINCES = {
 
 class CompanyDocumentExtractor:
     def extract(self, file_bytes: bytes, *, filename: str) -> dict[str, Any]:
-        text = self._read_text(file_bytes, filename)
+        text, extraction_method, is_scanned, ocr_warning = self._read_text_with_meta(file_bytes, filename)
         cleaned = " ".join(text.split())
         doc_type = self._detect_document_type(text, filename)
         nif = self._find_nif(cleaned) or self._find_nif(text)
@@ -69,6 +74,9 @@ class CompanyDocumentExtractor:
             sum(item["total"] for item in capex_items if "total" in item) if capex_items else None
         )
         financial_metrics = self._find_financial_metrics(text)
+        historical_years = self._extract_historical_years(file_bytes, filename, text)
+        if historical_years:
+            financial_metrics["historical_years"] = historical_years
 
         fields_found = sum(
             1
@@ -82,12 +90,16 @@ class CompanyDocumentExtractor:
                 share_capital,
                 partners,
                 capex_items,
+                historical_years,
             )
             if value
         )
 
         return {
             "document_type": doc_type,
+            "extraction_method": extraction_method,
+            "is_scanned_pdf": is_scanned,
+            "ocr_warning": ocr_warning,
             "nif": nif,
             "company_name": name,
             "email": email,
@@ -101,17 +113,51 @@ class CompanyDocumentExtractor:
             "capex_items": capex_items,
             "total_budget": total_budget,
             "financial_metrics": financial_metrics,
+            "historical_years": historical_years,
             "text_preview": cleaned[:2000],
             "fields_found": fields_found,
         }
 
     def _read_text(self, file_bytes: bytes, filename: str) -> str:
+        text, _, _, _ = self._read_text_with_meta(file_bytes, filename)
+        return text
+
+    def _read_text_with_meta(
+        self, file_bytes: bytes, filename: str
+    ) -> tuple[str, str, bool, str | None]:
         lower = filename.lower()
         if lower.endswith(".pdf"):
-            return self._read_pdf(file_bytes)
+            text = self._read_pdf(file_bytes)
+            if len(text.strip()) >= 50:
+                return text, "pdf_text", False, None
+            ocr_text, method = self._try_ocr_extract(file_bytes, filename, is_pdf=True)
+            if ocr_text and len(ocr_text.strip()) >= 10:
+                return ocr_text, method, True, None
+            return (
+                text,
+                "scanned_no_ocr",
+                True,
+                "PDF digitalizado sem camada de texto detectada. Configure OCR/Vision (OPENAI_API_KEY) ou importe o Excel/DOCX/CSV original.",
+            )
+        if lower.endswith(".docx"):
+            return self._read_docx(file_bytes), "docx_text", False, None
+        if lower.endswith((".xlsx", ".xlsm")):
+            return self._read_xlsx(file_bytes), "xlsx_text", False, None
+        if lower.endswith((".png", ".jpg", ".jpeg", ".webp")):
+            ocr_text, method = self._try_ocr_extract(file_bytes, filename, is_pdf=False)
+            if ocr_text and len(ocr_text.strip()) >= 10:
+                return ocr_text, method, True, None
+            return (
+                "",
+                "image_no_ocr",
+                True,
+                "Imagem carregada sem motor OCR configurado. Configure OPENAI_API_KEY ou pytesseract para transcrição automática.",
+            )
         if lower.endswith((".txt", ".csv")):
-            return file_bytes.decode("utf-8", errors="ignore")
-        raise ValueError("Formato não suportado. Use PDF ou TXT.")
+            return file_bytes.decode("utf-8-sig", errors="ignore"), "plain_text", False, None
+        raise ValueError(
+            "Formato não suportado. Use PDF, DOCX, XLSX, CSV, TXT ou imagem (PNG/JPG)."
+        )
 
     @staticmethod
     def _read_pdf(file_bytes: bytes) -> str:
@@ -125,6 +171,186 @@ class CompanyDocumentExtractor:
         for page in reader.pages[:30]:
             pages.append(page.extract_text() or "")
         return "\n".join(pages)
+
+    @staticmethod
+    def _read_docx(file_bytes: bytes) -> str:
+        try:
+            from docx import Document
+        except ImportError as exc:
+            raise ValueError("Dependência python-docx necessária para ler DOCX") from exc
+
+        doc = Document(BytesIO(file_bytes))
+        parts: list[str] = []
+        for p in doc.paragraphs:
+            txt = (p.text or "").strip()
+            if txt:
+                parts.append(txt)
+        for tbl in doc.tables:
+            for row in tbl.rows:
+                cells = [re.sub(r"\s+", " ", (c.text or "").strip()) for c in row.cells]
+                if any(cells):
+                    parts.append(" | ".join(cells))
+        return "\n".join(parts)
+
+    @staticmethod
+    def _read_xlsx(file_bytes: bytes) -> str:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(BytesIO(file_bytes), read_only=True, data_only=True)
+        lines: list[str] = []
+        for ws in wb.worksheets[:4]:
+            for row in ws.iter_rows(values_only=True):
+                vals = [str(c).strip() if c is not None else "" for c in row]
+                if any(vals):
+                    lines.append(" | ".join(vals))
+        return "\n".join(lines)
+
+    @staticmethod
+    def _try_ocr_extract(
+        file_bytes: bytes, filename: str, *, is_pdf: bool
+    ) -> tuple[str | None, str]:
+        """Tenta OCR local (pytesseract) ou OpenAI Vision caso configurado no ambiente."""
+        image_bytes_list: list[bytes] = []
+        if is_pdf:
+            try:
+                from pypdf import PdfReader
+
+                reader = PdfReader(BytesIO(file_bytes))
+                for page in reader.pages[:3]:
+                    for img in getattr(page, "images", []) or []:
+                        data = getattr(img, "data", None)
+                        if data:
+                            image_bytes_list.append(data)
+                            break
+            except Exception:
+                pass
+        else:
+            image_bytes_list.append(file_bytes)
+
+        # 1) pytesseract local se disponível
+        if image_bytes_list:
+            try:
+                import pytesseract  # type: ignore[import-not-found]
+                from PIL import Image
+
+                ocr_pages = []
+                for raw_img in image_bytes_list[:3]:
+                    im = Image.open(BytesIO(raw_img))
+                    ocr_pages.append(pytesseract.image_to_string(im, lang="por+eng"))
+                combined = "\n".join(p.strip() for p in ocr_pages if p and p.strip())
+                if combined:
+                    return combined, "ocr_tesseract"
+            except Exception:
+                pass
+
+        # 2) OpenAI Vision API (gpt-4o-mini) se OPENAI_API_KEY presente
+        api_key = os.environ.get("OPENAI_API_KEY", "").strip()
+        if api_key and image_bytes_list:
+            try:
+                import requests
+
+                b64 = base64.b64encode(image_bytes_list[0]).decode("ascii")
+                mime = "image/jpeg" if filename.lower().endswith((".jpg", ".jpeg")) else "image/png"
+                resp = requests.post(
+                    "https://api.openai.com/v1/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": "gpt-4o-mini",
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": [
+                                    {
+                                        "type": "text",
+                                        "text": (
+                                            "Transcreve fielmente todo o texto, tabelas, NIF, valores e rubricas "
+                                            "deste documento financeiro/proforma em texto plano legível."
+                                        ),
+                                    },
+                                    {
+                                        "type": "image_url",
+                                        "image_url": {"url": f"data:{mime};base64,{b64}"},
+                                    },
+                                ],
+                            }
+                        ],
+                        "max_tokens": 1800,
+                    },
+                    timeout=18,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    content = (
+                        ((data.get("choices") or [{}])[0].get("message") or {}).get("content")
+                        or ""
+                    ).strip()
+                    if content:
+                        return content, "ocr_vision"
+            except Exception as exc:
+                logger.warning("Fallback OCR Vision falhou para %s: %s", filename, exc)
+
+        return None, "none"
+
+    @classmethod
+    def _extract_historical_years(
+        cls, file_bytes: bytes, filename: str, text: str
+    ) -> list[dict[str, Any]]:
+        """Extrai séries plurianuais (ex: 2021..2025) de XLSX/CSV ou tabelas de texto."""
+        lower = filename.lower()
+        if lower.endswith((".xlsx", ".xlsm", ".csv")):
+            try:
+                from app.infrastructure.excel.ipo_financial_importer import (
+                    parse_historical_financials_file,
+                )
+
+                return parse_historical_financials_file(filename, file_bytes)
+            except Exception:
+                pass
+
+        # Tentativa de detectar cabeçalho multi-ano em texto extraído (ex: Receitas | 2022 | 2023 | 2024)
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+        year_cols: list[str] = []
+        hdr_idx = -1
+        for idx, ln in enumerate(lines[:30]):
+            yrs = re.findall(r"\b(20[1-2]\d)\b", ln)
+            if len(yrs) >= 2:
+                year_cols = list(dict.fromkeys(yrs))[:6]
+                hdr_idx = idx
+                break
+        if not year_cols:
+            return []
+
+        by_year: dict[str, dict[str, Any]] = {y: {"year": y, "audited": True} for y in year_cols}
+        metric_patterns = {
+            "revenue": r"(?:volume\s+de\s+neg[oó]cios|receitas?|vendas|turnover)",
+            "opex": r"(?:custos?\s+operacionais|opex|gastos\s+operacionais)",
+            "ebitda": r"\bebitda\b",
+            "net_income": r"(?:resultado\s+l[ií]quido|lucro\s+l[ií]quido|net\s+income)",
+            "total_assets": r"(?:total\s+(?:do\s+)?act?ivo|act?ivo\s+total|total\s+assets)",
+            "debt_total": r"(?:d[ií]vida\s+total|empr[eé]stimos|financiamentos)",
+            "equity": r"(?:capital\s+pr[oó]prio|equity|patrim[oó]nio)",
+        }
+        num_tokens_re = re.compile(r"(?:[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]+)(?:,[0-9]{1,2})?")
+        for ln in lines[hdr_idx + 1 : hdr_idx + 60]:
+            low = ln.lower()
+            matched_key = next((k for k, pat in metric_patterns.items() if re.search(pat, low, re.I)), None)
+            if not matched_key:
+                continue
+            nums = [
+                cls._parse_pt_number(tok)
+                for tok in num_tokens_re.findall(ln)
+            ]
+            nums = [n for n in nums if n is not None and n >= 100]
+            if len(nums) >= len(year_cols):
+                for y, val in zip(year_cols, nums[-len(year_cols):]):
+                    by_year[y][matched_key] = round(val, 2)
+        return [
+            rec for rec in sorted(by_year.values(), key=lambda x: x["year"])
+            if any(k in rec for k in ("revenue", "ebitda", "net_income", "total_assets"))
+        ]
 
     @staticmethod
     def _detect_document_type(text: str, filename: str) -> str:
@@ -236,39 +462,76 @@ class CompanyDocumentExtractor:
             return items[:5]
         return []
 
-    @staticmethod
-    def _find_capex_items(text: str) -> list[dict[str, Any]]:
-        """Extrai cotações de equipamentos e máquinas de facturas pró-forma."""
+    @classmethod
+    def _find_capex_items(cls, text: str) -> list[dict[str, Any]]:
+        """Extrai cotações de equipamentos, bens e serviços de facturas pró-forma."""
         items: list[dict[str, Any]] = []
-        # Look for table lines like: 1 | Trator Massey Ferguson | 1 un | 25.000.000 Kz
         lines = text.splitlines()
+        currency_match = re.search(r"\b(USD|EUR|ZAR|AOA|Kz)\b", text, re.I)
+        default_currency = "AOA"
+        if currency_match:
+            tok = currency_match.group(1).upper()
+            default_currency = "AOA" if tok == "KZ" else tok
+
+        opex_keywords = ("manut", "servi", "alug", "licen", "consult", "combust", "energia", "agua", "internet", "seguro")
+        ignore_desc = ("total", "subtotal", "iva", "imposto", "desconto", "descrição", "descricao", "artigo", "quantidade", "ref", "item", "rubrica")
         for line in lines:
             line = line.strip()
             if not line:
                 continue
-            # Regex for item description followed by numbers/currency
-            m = re.search(
-                r"(?:^|\s)([\w\s\-\/\.]{4,45})\s+([0-9]{1,3})\s*(?:un|unid|pç|kg|m2|m3)?\s+([0-9]{1,3}(?:\.[0-9]{3})*(?:,[0-9]{2})?|[0-9]{5,10})",
-                line,
-                re.I,
-            )
-            if m:
-                desc = m.group(1).strip()
-                if desc.lower() in ("total", "subtotal", "iva", "imposto", "desconto", "descrição", "artigo", "quantidade"):
+
+            desc = None
+            qty: float | None = None
+            unit = "un"
+            price: float | None = None
+
+            if "|" in line:
+                cols = [c.strip() for c in line.split("|") if c.strip()]
+                if len(cols) >= 3:
+                    cand_desc = cols[0]
+                    qty_m = re.match(
+                        r"^([0-9]{1,5}(?:[.,][0-9]{1,2})?)\s*(un|unid|pç|kg|l|m2|m3|mês|mes|hora)?$",
+                        cols[1],
+                        re.I,
+                    )
+                    if qty_m and not cand_desc[0].isdigit():
+                        desc = cand_desc
+                        qty = cls._parse_pt_number(qty_m.group(1))
+                        unit = (qty_m.group(2) or "un").strip()
+                        price_col = cols[2]
+                        if len(cols) >= 4 and re.fullmatch(r"(?:un|unid|pç|kg|l|m2|m3|mês|mes|hora)", price_col, re.I):
+                            unit = price_col.strip()
+                            price_col = cols[3]
+                        price = cls._parse_pt_number(price_col)
+
+            if desc is None:
+                m = re.search(
+                    r"(?:^|\s)([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\s\-\/\.,]{3,60}?)\s+\b([0-9]{1,4}(?:[.,][0-9]{1,2})?)\s*(un|unid|pç|kg|l|m2|m3|mês|mes|hora)?\s+(?:(?:Kz|KZ|AOA|USD|EUR|ZAR)\s*)?([0-9]{1,3}(?:\.[0-9]{3})+(?:,[0-9]{1,2})?|[0-9]{3,12}(?:[.,][0-9]{1,2})?)",
+                    line,
+                    re.I,
+                )
+                if m:
+                    desc = m.group(1).strip(" |-–")
+                    qty = cls._parse_pt_number(m.group(2))
+                    unit = (m.group(3) or "un").strip()
+                    price = cls._parse_pt_number(m.group(4))
+
+            if desc and price is not None and price > 0 and len(desc) >= 3:
+                low_desc = desc.lower()
+                if any(low_desc == bad or low_desc.startswith(f"{bad} ") for bad in ignore_desc):
                     continue
-                qty = int(m.group(2))
-                price_str = m.group(3).replace(".", "").replace(",", ".")
-                try:
-                    price = float(price_str)
-                    items.append({
-                        "name": desc,
-                        "quantity": qty,
-                        "unit_price": price,
-                        "total": qty * price,
-                    })
-                except ValueError:
-                    pass
-            if len(items) >= 10:
+                eff_qty = qty or 1.0
+                is_opex = any(kw in low_desc for kw in opex_keywords)
+                items.append({
+                    "name": desc,
+                    "quantity": eff_qty,
+                    "unit": unit,
+                    "unit_price": round(price, 2),
+                    "total": round(eff_qty * price, 2),
+                    "currency": default_currency,
+                    "suggested_item_type": "opex" if is_opex else "capex",
+                })
+            if len(items) >= 25:
                 break
         return items
 

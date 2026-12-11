@@ -171,6 +171,7 @@ class GenerateReportUseCase:
             qr_code_data=qr.data,
             qr_code_image=qr.image_base64,
             metadata={
+                "status": "ready",
                 "sections": 22 if (rtype == ReportType.INTERNATIONAL or rtype.is_institutional_model()) else (10 if rtype == ReportType.ACADEMIC else None),
                 "print_optimized": print_optimized,
                 "indicators_count": len(data.indicators),

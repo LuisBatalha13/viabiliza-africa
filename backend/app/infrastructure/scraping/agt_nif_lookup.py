@@ -211,10 +211,18 @@ class AgtNifLookupService:
             except Exception as e:
                 logger.warning("Falha ao consultar histórico local de NIF: %s", e)
 
-        # 4. Tentativa de busca em tempo real no portal da AGT
+        # 4. Tentativa de busca em tempo real no portal da AGT (TLS estrito com fallback controlado)
         try:
-            session = self._session()
-            page = session.get(AGT_NIF_URL, timeout=8)
+            session = self._session(verify=True)
+            try:
+                page = session.get(AGT_NIF_URL, timeout=8)
+            except requests.exceptions.SSLError as ssl_exc:
+                logger.warning(
+                    "Certificado SSL da AGT falhou validação estrita (%s); a tentar fallback TLS controlado.",
+                    ssl_exc,
+                )
+                session = self._session(verify=False)
+                page = session.get(AGT_NIF_URL, timeout=8)
             page.raise_for_status()
             form = self._discover_form(page.text)
             if form:
@@ -250,11 +258,10 @@ class AgtNifLookupService:
             "Por favor, preencha o nome da empresa manualmente para prosseguir."
         )
 
-    def _session(self) -> requests.Session:
+    def _session(self, *, verify: bool = True) -> requests.Session:
         session = requests.Session()
         session.headers.update(HEADERS)
-        # Certificado do portal Minfin frequentemente incompleto na cadeia local.
-        session.verify = False
+        session.verify = verify
         return session
 
     def _discover_form(self, html: str) -> _FormSpec | None:

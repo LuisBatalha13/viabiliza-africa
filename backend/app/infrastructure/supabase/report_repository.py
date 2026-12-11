@@ -92,12 +92,21 @@ class SupabaseReportRepository(IReportRepository):
         self._bucket_checked = True
 
     def _upload_remote(self, storage_path: str, content: bytes) -> None:
+        lower = storage_path.lower()
+        if lower.endswith(".docx"):
+            ctype = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        elif lower.endswith(".pptx"):
+            ctype = "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        elif lower.endswith(".xlsx"):
+            ctype = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        else:
+            ctype = "application/pdf"
         try:
             self._ensure_bucket()
             self._client.storage.from_(self.STORAGE_BUCKET).upload(
                 storage_path,
                 content,
-                file_options={"content-type": "application/pdf", "upsert": "true"},
+                file_options={"content-type": ctype, "upsert": "true"},
             )
         except Exception as exc:
             logger.warning("Upload para Supabase Storage falhou (%s); mantido cache local: %s", storage_path, exc)

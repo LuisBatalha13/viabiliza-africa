@@ -342,6 +342,39 @@ export const projectsApi = {
       opportunity_profile: import("@/lib/types/project").VimOpportunityProfile;
     }>(`/projects/${projectId}/vim/opportunity-profile`, "POST", payload ?? {});
   },
+
+  downloadHistoricalTemplate(projectId: string) {
+    return apiBlob(`/projects/${projectId}/historical-financials/template.xlsx`);
+  },
+
+  importHistoricalFinancials(projectId: string, file: File) {
+    const formData = new FormData();
+    formData.append("file", file);
+    return apiUpload<{
+      historical_years: Array<{
+        year: string | number;
+        revenue?: number;
+        opex?: number;
+        ebitda?: number;
+        net_income?: number;
+        total_assets?: number;
+        debt_total?: number;
+        equity?: number;
+        cash?: number;
+      }>;
+      years_count: number;
+      latest_summary: {
+        year?: string | number;
+        historical_revenue: number;
+        historical_opex: number;
+        historical_ebitda: number;
+        historical_assets: number;
+        existing_debt: number;
+        existing_equity: number;
+        existing_cash: number;
+      };
+    }>(`/projects/${projectId}/historical-financials/import`, formData);
+  },
 };
 
 export { apiBlob };

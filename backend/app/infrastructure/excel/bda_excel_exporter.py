@@ -86,6 +86,9 @@ class BdaExcelExporter:
         wb.save(buf)
         return buf.getvalue()
 
+    def _t(self, pt: str, en: str) -> str:
+        return en if self.lang == "en" else pt
+
     @staticmethod
     def _num(val: Any, default: float = 0.0) -> float:
         if val is None or val == "":
@@ -506,8 +509,14 @@ class BdaExcelExporter:
 
     def _sheet_mapas_ep(self, ws) -> None:
         max_c = 1 + self.horizon
-        r = self._banner(ws, "MAPAS - EP · CONTA DE EXPLORAÇÃO PREVISIONAL (DRE)", "Projecção Anual com Fórmulas BDA", max_col=max_c)
-        self._style_header_row(ws, r, ["RUBRICA CONTABILÍSTICA (MAPAS - EP)"] + [f"Ano {y}" for y in range(1, self.horizon + 1)])
+        r = self._banner(
+            ws,
+            self._t("MAPAS - EP · CONTA DE EXPLORAÇÃO PREVISIONAL (DRE)", "MAPAS - EP · PROJECTED INCOME STATEMENT (P&L)"),
+            self._t("Projecção Anual com Fórmulas BDA & Desagregação Operacional", "Annual Forecast with BDA Formulas & Operational Taxonomy"),
+            max_col=max_c,
+        )
+        yr_lbl = self._t("Ano", "Year")
+        self._style_header_row(ws, r, [self._t("RUBRICA CONTABILÍSTICA (MAPAS - EP)", "P&L LINE ITEM (MAPAS - EP)")] + [f"{yr_lbl} {y}" for y in range(1, self.horizon + 1)])
 
         revs = self._series("revenue")
         opex = self._series("opex")
@@ -515,26 +524,16 @@ class BdaExcelExporter:
         intr = self._series("interest")
         tax_rate = self._num(self.assump.get("tax_rate"), 25.0) / 100.0
 
-        # Row mapping:
-        # 5: 1. Volume de vendas (+)
-        # 6: 2. Custos Operacionais (OPEX) (-)
-        # 7: 3. EBITDA (1-2)
-        # 8: 4. Amortizações e Depreciações (-)
-        # 9: 5. EBIT (3-4)
-        # 10: 6. Encargos Financeiros (-)
-        # 11: 7. Resultado Antes de Imposto (EBT)
-        # 12: 8. Impostos (-)
-        # 13: 9. Resultado Líquido do Exercício (7-8)
         labels = [
-            (5, "1. Volume de vendas (+)", False),
-            (6, "2. Custos Operacionais / OPEX (-)", False),
+            (5, self._t("1. Volume de vendas (+)", "1. Gross Revenue (+)"), False),
+            (6, self._t("2. Custos Operacionais / OPEX (-)", "2. Operating Expenses / OPEX (-)"), False),
             (7, "3. EBITDA (1 - 2)", True),
-            (8, "4. Amortizações e depreciações (-)", False),
+            (8, self._t("4. Amortizações e depreciações (-)", "4. Depreciation & Amortization (-)"), False),
             (9, "5. EBIT (3 - 4)", True),
-            (10, "6. Encargos Financeiros (-)", False),
-            (11, "7. Resultado antes de Imposto (5 - 6)", True),
-            (12, f"8. Imposto Industrial ({tax_rate*100:.0f}%)", False),
-            (13, "9. Resultado Líquido (7 - 8)", True),
+            (10, self._t("6. Encargos Financeiros (-)", "6. Interest Expense (-)"), False),
+            (11, self._t("7. Resultado antes de Imposto (5 - 6)", "7. Profit Before Tax (5 - 6)"), True),
+            (12, self._t(f"8. Imposto Industrial ({tax_rate*100:.0f}%)", f"8. Corporate Income Tax ({tax_rate*100:.0f}%)"), False),
+            (13, self._t("9. Resultado Líquido (7 - 8)", "9. Net Profit (7 - 8)"), True),
         ]
         for row_idx, lbl, is_tot in labels:
             ws.row_dimensions[row_idx].height = 20
@@ -564,7 +563,49 @@ class BdaExcelExporter:
                 if is_tot:
                     cell.fill = self._styles["total"]
 
-        widths = {1: 38}
+        from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+
+        op_mod = build_operational_model_summary(
+            sector=self.p.sector,
+            country=getattr(self.p, "country", "AO") or "AO",
+            currency=self.currency,
+            language=self.lang,
+            assumptions=self.assump,
+            cost_items=self.data.cost_items,
+            cash_flows=self.cf,
+        )
+        if op_mod and (op_mod.get("revenue_streams") or op_mod.get("cost_groups")):
+            r_op = 15
+            self._style_header_row(
+                ws,
+                r_op,
+                [
+                    self._t("TAXONOMIA OPERACIONAL (FONTES DE RECEITA & BLOCOS DE CUSTO)", "OPERATIONAL TAXONOMY (REVENUE STREAMS & COST BLOCKS)"),
+                    self._t(f"ANO 1 ({self.currency})", f"YEAR 1 ({self.currency})"),
+                    self._t("PESO (%)", "SHARE (%)"),
+                ],
+            )
+            r_op += 1
+            for st in op_mod.get("revenue_streams") or []:
+                ws.cell(r_op, 1, f"[+] {st.get('label') or st.get('code') or '—'}").font = self._styles["f_val"]
+                c_v = ws.cell(r_op, 2, self._m(st.get("annual_amount_base") or 0.0))
+                c_v.number_format = self._styles["num_fmt"]
+                c_s = ws.cell(r_op, 3, self._num(st.get("share_pct") or 0.0) / 100.0)
+                c_s.number_format = self._styles["pct_fmt"]
+                for ci in range(1, 4):
+                    ws.cell(r_op, ci).border = self._styles["border"]
+                r_op += 1
+            for grp in op_mod.get("cost_groups") or []:
+                ws.cell(r_op, 1, f"[-] {grp.get('label') or grp.get('code') or '—'}").font = self._styles["f_val"]
+                c_v = ws.cell(r_op, 2, self._m(grp.get("annual_amount_base") or 0.0))
+                c_v.number_format = self._styles["num_fmt"]
+                c_s = ws.cell(r_op, 3, self._num(grp.get("share_pct") or 0.0) / 100.0)
+                c_s.number_format = self._styles["pct_fmt"]
+                for ci in range(1, 4):
+                    ws.cell(r_op, ci).border = self._styles["border"]
+                r_op += 1
+
+        widths = {1: 42}
         for i in range(self.horizon):
             widths[2 + i] = 17
         self._apply_col_widths(ws, widths)
@@ -709,8 +750,22 @@ class BdaExcelExporter:
         self._apply_col_widths(ws, widths)
 
     def _sheet_indicadores(self, ws) -> None:
-        r = self._banner(ws, "INDICADORES DE RENTABILIDADE E BANCABILIDADE BDA", "VAL, TIR, Payback, DSCR, Net Debt/EBITDA", max_col=4)
-        self._style_header_row(ws, r, ["INDICADOR OFICIAL BDA", "VALOR APURADO", "REFERÊNCIA / META BDA", "PARECER"])
+        r = self._banner(
+            ws,
+            self._t("INDICADORES DE RENTABILIDADE E BANCABILIDADE BDA", "BDA PROFITABILITY & BANKABILITY INDICATORS"),
+            self._t("VAL, TIR, Payback, DSCR, Net Debt/EBITDA & Expansão Brownfield", "NPV, IRR, Payback, DSCR, Net Debt/EBITDA & Brownfield Appraisal"),
+            max_col=4,
+        )
+        self._style_header_row(
+            ws,
+            r,
+            [
+                self._t("INDICADOR OFICIAL BDA", "OFFICIAL BDA METRIC"),
+                self._t("VALOR APURADO", "COMPUTED VALUE"),
+                self._t("REFERÊNCIA / META BDA", "BENCHMARK / TARGET"),
+                self._t("PARECER", "VERDICT"),
+            ],
+        )
         r += 1
 
         npv = self._m(self.summary.get("vpl") if self.summary.get("vpl") is not None else self.summary.get("npv"), 0.0)
@@ -722,16 +777,37 @@ class BdaExcelExporter:
         ebitda_y1 = ebitda_s[0] if ebitda_s else 0.0
 
         rows = [
-            (f"VAL — Valor Actual Líquido ({self.currency})", npv, "VAL > 0", '=IF(B5>0,"Viável","Rever")', self._styles["num_fmt"]),
-            ("TIR — Taxa Interna de Rentabilidade", irr / 100.0, f"> {self._num(self.assump.get('discount_rate'), 12.0):.1f}% (WACC)", '=IF(B6>Pressupostos!B11,"Atrativa","Abaixo WACC")', self._styles["pct_fmt"]),
-            ("Payback Period (Anos)", self._num(payback, 0.0) if payback is not None else "—", f"<= {self.horizon} anos", "Recuperação do Capital", "0.00"),
-            ("Índice de Lucratividade (IL)", self._num(pi, 0.0) if pi is not None else "—", "> 1.00x", '=IF(ISNUMBER(B8),IF(B8>1,"Criação Valor","Margem Baixa"),"—")', "0.00"),
-            ("DSCR Mínimo (Cobertura Dívida)", self._num(dscr_min, 0.0) if dscr_min is not None else "—", ">= 1.25x", '=IF(ISNUMBER(B9),IF(B9>=1.25,"Bancável BDA","Ajuste Necessário"),"—")', "0.00"),
-            ("Net Debt / EBITDA (Ano 1)", f"=IFERROR('Pl. Financiamento'!B6/'Mapas - EP'!B7,0)" if ebitda_y1 > 0 else "—", "<= 4.00x", '=IF(ISNUMBER(B10),IF(B10<=4,"Alavancagem Saudável","Elevada"),"—")', "0.00"),
-            ("Net Debt / Capitais Próprios", "=IFERROR('Pl. Financiamento'!B6/'Pl. Financiamento'!B7,0)", "Estrutura Equilibrada", "Rácio Dívida / Equity", "0.00"),
-            ("Conformidade Capital Próprio (>= 10%)", "='Inicial'!B8", ">= 10%", "Regra BDA Obrigatória", "@"),
-            ("Cumprimento Serviço da Dívida", "='Inicial'!B10", "Todos os anos positivos", "Controlo Cash-Flow", "@"),
+            (self._t(f"VAL — Valor Actual Líquido ({self.currency})", f"NPV — Net Present Value ({self.currency})"), npv, "VAL > 0", '=IF(B5>0,"Viável","Rever")', self._styles["num_fmt"]),
+            (self._t("TIR — Taxa Interna de Rentabilidade", "IRR — Internal Rate of Return"), irr / 100.0, f"> {self._num(self.assump.get('discount_rate'), 12.0):.1f}% (WACC)", '=IF(B6>Pressupostos!B11,"Atrativa","Abaixo WACC")', self._styles["pct_fmt"]),
+            (self._t("Payback Period (Anos)", "Discounted Payback (Years)"), self._num(payback, 0.0) if payback is not None else "—", f"<= {self.horizon} yrs", self._t("Recuperação do Capital", "Capital Recovery"), "0.00"),
+            (self._t("Índice de Lucratividade (IL)", "Profitability Index (PI)"), self._num(pi, 0.0) if pi is not None else "—", "> 1.00x", '=IF(ISNUMBER(B8),IF(B8>1,"Criação Valor","Margem Baixa"),"—")', "0.00"),
+            (self._t("DSCR Mínimo (Cobertura Dívida)", "Minimum DSCR (Debt Coverage)"), self._num(dscr_min, 0.0) if dscr_min is not None else "—", ">= 1.25x", '=IF(ISNUMBER(B9),IF(B9>=1.25,"Bancável BDA","Ajuste Necessário"),"—")', "0.00"),
+            (self._t("Net Debt / EBITDA (Ano 1)", "Net Debt / EBITDA (Year 1)"), f"=IFERROR('Pl. Financiamento'!B6/'Mapas - EP'!B7,0)" if ebitda_y1 > 0 else "—", "<= 4.00x", '=IF(ISNUMBER(B10),IF(B10<=4,"Alavancagem Saudável","Elevada"),"—")', "0.00"),
+            (self._t("Net Debt / Capitais Próprios", "Net Debt / Equity"), "=IFERROR('Pl. Financiamento'!B6/'Pl. Financiamento'!B7,0)", self._t("Estrutura Equilibrada", "Balanced Capital"), self._t("Rácio Dívida / Equity", "Debt / Equity Ratio"), "0.00"),
+            (self._t("Conformidade Capital Próprio (>= 10%)", "Promoter Equity Rule (>= 10%)"), "='Inicial'!B8", ">= 10%", self._t("Regra BDA Obrigatória", "Mandatory BDA Rule"), "@"),
+            (self._t("Cumprimento Serviço da Dívida", "Debt Service Compliance"), "='Inicial'!B10", self._t("Todos os anos positivos", "All Years Positive"), self._t("Controlo Cash-Flow", "Cash-Flow Check"), "@"),
         ]
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        exp_ctx = build_expansion_report_context(
+            cash_flows=self.cf,
+            indicators_summary=self.summary,
+            assumptions=self.assump,
+            exchange_rate=self.fx,
+            language=self.lang,
+        )
+        if exp_ctx:
+            for lbl, val, note in exp_ctx["summary_rows"]:
+                rows.append((f"[Brownfield] {lbl}", float(val), self.currency, note, self._styles["num_fmt"]))
+            if exp_ctx.get("consolidated_min_dscr") is not None:
+                rows.append((
+                    self._t("[Brownfield] DSCR Consolidado Mínimo", "[Brownfield] Consolidated Min. DSCR"),
+                    float(exp_ctx["consolidated_min_dscr"]),
+                    ">= 1.20x",
+                    self._t("Dívida Pré-Existente + Nova", "Existing + New Debt"),
+                    "0.00",
+                ))
+
         for idx, (lbl, val, ref, verdict, fmt) in enumerate(rows):
             ws.row_dimensions[r].height = 21
             c1 = ws.cell(r, 1, lbl)
@@ -745,4 +821,4 @@ class BdaExcelExporter:
                 if idx % 2 == 1:
                     c.fill = self._styles["alt"]
             r += 1
-        self._apply_col_widths(ws, {1: 42, 2: 24, 3: 28, 4: 26})
+        self._apply_col_widths(ws, {1: 44, 2: 24, 3: 28, 4: 30})

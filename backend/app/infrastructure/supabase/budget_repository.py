@@ -143,6 +143,16 @@ class SupabaseBudgetRepository(IBudgetRepository):
             raise EntityNotFoundError("Orçamento", str(budget_id))
         return map_budget(rows[0])
 
+    def mark_superseded_by_project(self, project_id: UUID) -> int:
+        response = (
+            self._client.table(self.BUDGETS)
+            .update({"status": BudgetStatus.SUPERSEDED.value})
+            .eq("project_id", str(project_id))
+            .in_("status", [BudgetStatus.DRAFT.value, BudgetStatus.APPROVED.value])
+            .execute()
+        )
+        return len(get_rows(response))
+
     def create_proforma(
         self,
         *,

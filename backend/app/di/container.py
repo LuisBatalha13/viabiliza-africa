@@ -197,6 +197,7 @@ from app.application.use_cases.ingestion.budgets import (
     VerifyBudgetUseCase,
 )
 from app.application.use_cases.ingestion.cost_items import (
+    BulkCreateCostItemsUseCase,
     CreateCostItemUseCase,
     DeleteCostItemUseCase,
     ImportCostItemsExcelUseCase,
@@ -206,6 +207,7 @@ from app.application.use_cases.ingestion.cost_items import (
 from app.application.use_cases.ingestion.scraping import (
     ExecuteScrapingUseCase,
     GetScrapingJobUseCase,
+    ListScrapingJobsUseCase,
     ListScrapingSourcesUseCase,
     SelectSupplierUseCase,
 )
@@ -259,6 +261,7 @@ from app.application.use_cases.office.office_use_cases import (
 )
 from app.application.use_cases.reports.generate_report import GenerateReportUseCase
 from app.application.use_cases.reports.report_actions import (
+    CheckReportPrerequisitesUseCase,
     DownloadReportUseCase,
     GetReportUseCase,
     GetSharedReportUseCase,
@@ -580,11 +583,13 @@ class Container:
 
     # Ingestion (M3)
     create_cost_item_use_case: CreateCostItemUseCase
+    bulk_create_cost_items_use_case: BulkCreateCostItemsUseCase
     import_cost_items_excel_use_case: ImportCostItemsExcelUseCase
     list_cost_items_use_case: ListCostItemsUseCase
     update_cost_item_use_case: UpdateCostItemUseCase
     delete_cost_item_use_case: DeleteCostItemUseCase
     execute_scraping_use_case: ExecuteScrapingUseCase
+    list_scraping_jobs_use_case: ListScrapingJobsUseCase
     get_scraping_job_use_case: GetScrapingJobUseCase
     list_scraping_sources_use_case: ListScrapingSourcesUseCase
     select_supplier_use_case: SelectSupplierUseCase
@@ -642,6 +647,7 @@ class Container:
     bank_submission_repository: IBankSubmissionRepository
     report_access_policy: ReportAccessPolicy
     generate_report_use_case: GenerateReportUseCase
+    check_report_prerequisites_use_case: CheckReportPrerequisitesUseCase
     list_reports_use_case: ListReportsUseCase
     get_report_use_case: GetReportUseCase
     download_report_use_case: DownloadReportUseCase
@@ -1377,6 +1383,18 @@ def build_container(config: Config | None = None) -> Container:
             audit_trail_repository,
             hash_builder,
             nif_lookup_service,
+            budget_repository=budget_repository,
+            project_repository=project_repository,
+        ),
+        bulk_create_cost_items_use_case=BulkCreateCostItemsUseCase(
+            context_resolver,
+            cost_item_repository,
+            audit_trail_repository,
+            hash_builder,
+            hash_service,
+            nif_lookup_service,
+            budget_repository=budget_repository,
+            project_repository=project_repository,
         ),
         import_cost_items_excel_use_case=ImportCostItemsExcelUseCase(
             context_resolver,
@@ -1385,6 +1403,8 @@ def build_container(config: Config | None = None) -> Container:
             hash_builder,
             hash_service,
             excel_parser,
+            budget_repository=budget_repository,
+            project_repository=project_repository,
         ),
         list_cost_items_use_case=ListCostItemsUseCase(context_resolver, cost_item_repository),
         update_cost_item_use_case=UpdateCostItemUseCase(
@@ -1392,9 +1412,15 @@ def build_container(config: Config | None = None) -> Container:
             cost_item_repository,
             audit_trail_repository,
             hash_builder,
+            budget_repository=budget_repository,
+            project_repository=project_repository,
         ),
         delete_cost_item_use_case=DeleteCostItemUseCase(
-            context_resolver, cost_item_repository, audit_trail_repository, budget_repository
+            context_resolver,
+            cost_item_repository,
+            audit_trail_repository,
+            budget_repository,
+            project_repository=project_repository,
         ),
         execute_scraping_use_case=ExecuteScrapingUseCase(
             context_resolver,
@@ -1404,6 +1430,7 @@ def build_container(config: Config | None = None) -> Container:
             hash_service,
             subscription_service,
         ),
+        list_scraping_jobs_use_case=ListScrapingJobsUseCase(context_resolver, scraping_repository),
         get_scraping_job_use_case=GetScrapingJobUseCase(context_resolver, scraping_repository),
         list_scraping_sources_use_case=ListScrapingSourcesUseCase(scraping_repository),
         select_supplier_use_case=SelectSupplierUseCase(
@@ -1460,6 +1487,7 @@ def build_container(config: Config | None = None) -> Container:
             config,
             subscription_service,
             connect_cost_repository,
+            project_repository=project_repository,
         ),
         calculate_indicators_use_case=CalculateIndicatorsUseCase(
             context_resolver,
@@ -1654,6 +1682,9 @@ def build_container(config: Config | None = None) -> Container:
         ),
         list_reports_use_case=ListReportsUseCase(
             context_resolver, report_access_policy, report_repository
+        ),
+        check_report_prerequisites_use_case=CheckReportPrerequisitesUseCase(
+            context_resolver, report_access_policy, report_prerequisites_validator
         ),
         get_report_use_case=GetReportUseCase(
             context_resolver, report_access_policy, report_repository

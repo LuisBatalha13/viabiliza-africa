@@ -10,6 +10,7 @@ from reportlab.platypus import PageBreak, SimpleDocTemplate, Spacer, Table, Tabl
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.academic_didactic import build_academic_pedagogical_pack
+from app.infrastructure.pdf.editorial_layouts import SectionEntryAnchor
 from app.infrastructure.pdf.international_report import (
     InternationalNumberedCanvas,
     InternationalReportPdf,
@@ -50,12 +51,23 @@ class AcademicReportPdf(InternationalReportPdf):
         )
         self._is_en = self._pack.get("language") == "en"
 
-    def _build_academic_toc_and_objectives(self) -> None:
+    def _build_academic_toc_and_objectives(self, toc_registry: dict | None = None) -> None:
         p = self.data.project
         h = self._horizon
         capm = self._pack["capm_breakdown"]
         self._footnote("[1] Brealey, Myers & Allen — Principles of Corporate Finance (McGraw-Hill Education).")
         self._footnote("[2] Damodaran, A. — Investment Valuation (John Wiley & Sons).")
+
+        reg_secs = {
+            str(s.get("code")): int(s["page"])
+            for s in ((toc_registry or {}).get("sections") or [])
+            if isinstance(s, dict) and s.get("code") and s.get("page")
+        }
+
+        def _pg(code: str, fallback: str) -> str:
+            if code in reg_secs:
+                return f"P. {reg_secs[code]}" if self._is_en else f"Pág. {reg_secs[code]}"
+            return fallback
 
         if self._is_en:
             self.elements.append(
@@ -84,19 +96,19 @@ class AcademicReportPdf(InternationalReportPdf):
                 else "Operational profile, TAM/SAM/SOM, trade context and GVA waterfall"
             )
             toc_rows = [
-                ["01 · Executive Case Summary & KPIs", "Investment framing, WACC, NPV, IRR and viability verdict", "Sec. 1"],
-                [sec_t2, sec_d2, "Sec. 2"],
-                ["03 · CAPEX (I0), Financing, Income Statement & Break-Even", "CAPEX + NWC0, payroll, P&L and Break-Even analysis", "Sec. 3"],
-                ["04 · FCFF Cash Flows, Balance Sheet & Financial Ratios", "CFADS, DSCR debt coverage, Balance Sheet & liquidity/ROE", "Sec. 4"],
-                ["05 · Risk (Tornado/Monte Carlo) & IFC ESG Radar", "Stochastic simulation, IFC PS1–PS8 and Bankability A–F", "Sec. 5"],
-                ["06 · Debt Amortization & Cost Schedule", "Annuity/Linear schedule, CFADS vs Debt & top cost items", "Sec. 6"],
-                ["07 · Open-Box Audit: Step-by-Step Math & CAPM/Fisher", "Worked formulas, real numbers and (1+r)^-t discounting proof", "Mod. I"],
-                ["08 · Classroom Concepts & Bilingual Glossary (PT/EN)", "Theory vs bank practice and finance acronym reference", "Mod. II"],
-                ["09 · Case Study Workbook (6 Seminar Questions)", "Quantitative & policy questions built on project actuals", "Mod. III"],
+                ["01 · Executive Case Summary & KPIs", "Investment framing, WACC, NPV, IRR and viability verdict", _pg("1", "Sec. 1")],
+                [sec_t2, sec_d2, _pg("2", "Sec. 2")],
+                ["03 · CAPEX (I0), Financing, Income Statement & Break-Even", "CAPEX + NWC0, payroll, P&L and Break-Even analysis", _pg("3", "Sec. 3")],
+                ["04 · FCFF Cash Flows, Balance Sheet & Financial Ratios", "CFADS, DSCR debt coverage, Balance Sheet & liquidity/ROE", _pg("4", "Sec. 4")],
+                ["05 · Risk (Tornado/Monte Carlo) & IFC ESG Radar", "Stochastic simulation, IFC PS1–PS8 and Bankability A–F", _pg("5", "Sec. 5")],
+                ["06 · Debt Amortization & Cost Schedule", "Annuity/Linear schedule, CFADS vs Debt & top cost items", _pg("6", "Sec. 6")],
+                ["07 · Open-Box Audit: Step-by-Step Math & CAPM/Fisher", "Worked formulas, real numbers and (1+r)^-t discounting proof", _pg("M1", "Mod. I")],
+                ["08 · Classroom Concepts & Bilingual Glossary (PT/EN)", "Theory vs bank practice and finance acronym reference", _pg("M2", "Mod. II")],
+                ["09 · Case Study Workbook (6 Seminar Questions)", "Quantitative & policy questions built on project actuals", _pg("M3", "Mod. III")],
             ]
             if self.include_teacher_guide:
-                toc_rows.append(["10 · Instructor Solution Key & Stress Test", "Worked solutions and +4.0 pp WACC monetary shock proof", "Teacher"])
-            toc_rows.append(["11 · Academic Bibliography & SHA-256 QR", "Textbooks [1]–[7], IFRS/AfDB norms and QR seal", "End"])
+                toc_rows.append(["10 · Instructor Solution Key & Stress Test", "Worked solutions and +4.0 pp WACC monetary shock proof", _pg("TG", "Teacher")])
+            toc_rows.append(["11 · Academic Bibliography & SHA-256 QR", "Textbooks [1]–[7], IFRS/AfDB norms and QR seal", _pg("BIB", "End")])
             col_hdrs1 = ["UNIVERSITY SYLLABUS CARD", "CLASSROOM SPECIFICATION"]
             col_hdrs2 = ["DIDACTIC MODULE", "PEDAGOGICAL CONTENT & TOOLS", "SECTION"]
         else:
@@ -127,19 +139,19 @@ class AcademicReportPdf(InternationalReportPdf):
             )
             pt_t5 = "05 · Riscos (Tornado/Monte Carlo) & ESG Radar (Foto HD)" if has_body_photos else "05 · Riscos (Tornado/Monte Carlo) & ESG Radar (IFC)"
             toc_rows = [
-                ["01 · Sumário do Caso de Estudo & KPIs", "Enquadramento do investimento, WACC, VAL, TIR e Parecer", "Pág. 3"],
-                [pt_t2, pt_d2, "Pág. 4–6"],
-                ["03 · CAPEX (I0), Financiamento, DRE & Break-Even", "CAPEX + NFM0, RH/INSS, DRE e Gráfico Ponto de Equilíbrio", "Pág. 7–8"],
-                ["04 · Fluxos FCFF, Balanço & Rácios Financeiros", "CFADS, DSCR, Balanço Patrimonial e Liquidez/ROA/ROE", "Pág. 9–11"],
-                [pt_t5, "Simulação estocástica, IFC PS1–PS8 e Radar Bancável A–F", "Pág. 12–14"],
-                ["06 · Amortização da Dívida & Inventário de Custos", "Tabela Price/SAC, Gráfico Capital vs CFADS e Top Custos", "Pág. 15–16"],
-                ["07 · Caixa Aberta: Memória de Cálculo & CAPM/Fisher", "Fórmulas, substituições reais e tabela de desconto (1+r)^-t", "Mód. I"],
-                ["08 · Conceitos-Chave & Glossário Bilingue (PT/EN)", "Teoria vs prática e dicionário de siglas financeiras", "Mód. II"],
-                ["09 · Roteiro de Estudo de Caso (6 Exercícios)", "Questões de seminário/exame baseadas nos números do projecto", "Mód. III"],
+                ["01 · Sumário do Caso de Estudo & KPIs", "Enquadramento do investimento, WACC, VAL, TIR e Parecer", _pg("1", "Pág. 3")],
+                [pt_t2, pt_d2, _pg("2", "Pág. 4–6")],
+                ["03 · CAPEX (I0), Financiamento, DRE & Break-Even", "CAPEX + NFM0, RH/INSS, DRE e Gráfico Ponto de Equilíbrio", _pg("3", "Pág. 7–8")],
+                ["04 · Fluxos FCFF, Balanço & Rácios Financeiros", "CFADS, DSCR, Balanço Patrimonial e Liquidez/ROA/ROE", _pg("4", "Pág. 9–11")],
+                [pt_t5, "Simulação estocástica, IFC PS1–PS8 e Radar Bancável A–F", _pg("5", "Pág. 12–14")],
+                ["06 · Amortização da Dívida & Inventário de Custos", "Tabela Price/SAC, Gráfico Capital vs CFADS e Top Custos", _pg("6", "Pág. 15–16")],
+                ["07 · Caixa Aberta: Memória de Cálculo & CAPM/Fisher", "Fórmulas, substituições reais e tabela de desconto (1+r)^-t", _pg("M1", "Mód. I")],
+                ["08 · Conceitos-Chave & Glossário Bilingue (PT/EN)", "Teoria vs prática e dicionário de siglas financeiras", _pg("M2", "Mód. II")],
+                ["09 · Roteiro de Estudo de Caso (6 Exercícios)", "Questões de seminário/exame baseadas nos números do projecto", _pg("M3", "Mód. III")],
             ]
             if self.include_teacher_guide:
-                toc_rows.append(["10 · Folha de Soluções & Notas do Professor", "Gabarito comentado e stress-test WACC +4 p.p.", "Docente"])
-            toc_rows.append(["11 · Bibliografia Académica & Certificação QR", "Referências universitárias [1]–[7], normas e selo SHA-256", "Finais"])
+                toc_rows.append(["10 · Folha de Soluções & Notas do Professor", "Gabarito comentado e stress-test WACC +4 p.p.", _pg("TG", "Docente")])
+            toc_rows.append(["11 · Bibliografia Académica & Certificação QR", "Referências universitárias [1]–[7], normas e selo SHA-256", _pg("BIB", "Finais")])
             col_hdrs1 = ["FICHA PEDAGÓGICA UNIVERSITÁRIA", "ESPECIFICAÇÃO PARA SALA DE AULA"]
             col_hdrs2 = ["MÓDULO / CAPÍTULO DIDÁCTICO", "CONTEÚDO PEDAGÓGICO & FERRAMENTAS", "SECÇÃO"]
 
@@ -396,64 +408,91 @@ class AcademicReportPdf(InternationalReportPdf):
         self.elements.append(Spacer(1, 0.35 * cm))
         self.elements.append(Paragraph(note_txt, self.styles["ExecBody"]))
 
+    def _populate_academic_story(self, toc_registry: dict | None = None) -> None:
+        self.elements = []
+        self._build_page1_cover()
+        self._build_page1b_inner_guard()
+        self._build_academic_toc_and_objectives(toc_registry=toc_registry)
+        self.elements.append(SectionEntryAnchor("1", "Executive Summary", group="sec"))
+        self._build_page3_executive_summary_and_kpis()
+        self._build_expansion_appraisal_section()
+        self.elements.append(SectionEntryAnchor("2", "Market & Economic Context", group="sec"))
+        self._build_page4_business_and_market()
+        self._build_page4b_economic_environment_and_vab()
+        self._build_page5_strategic_swot_regulatory()
+        self.elements.append(SectionEntryAnchor("3", "CAPEX & DRE", group="sec"))
+        self._build_page6_capex_opex_financing()
+        self._build_page7_income_statement_dre()
+        self.elements.append(SectionEntryAnchor("4", "Cash Flow & Balance", group="sec"))
+        self._build_page8_cash_flows_and_dscr()
+        self._build_page8b_balance_sheet_and_charts()
+        self._build_page8c_financial_ratios_and_liquidity()
+        self.elements.append(SectionEntryAnchor("5", "Risk & Monte Carlo", group="sec"))
+        self._build_page9_risk_sensitivity_monte_carlo()
+        self.elements.append(SectionEntryAnchor("6", "Debt & Cost Schedule", group="sec"))
+        self._build_page9c_debt_amortization_schedule()
+        self._build_page9f_detailed_cost_inventory()
+        self.elements.append(SectionEntryAnchor("M1", "Open-Box Math", group="sec"))
+        self._build_academic_calculation_memory()
+        self.elements.append(SectionEntryAnchor("M2", "Glossary", group="sec"))
+        self._build_academic_glossary_and_concepts()
+        self.elements.append(SectionEntryAnchor("M3", "Case Study & Key", group="sec"))
+        self._build_academic_case_study_and_teacher_guide()
+        self._build_page11_honor_declaration_and_certification()
+        self.elements.append(SectionEntryAnchor("BIB", "Bibliography", group="sec"))
+        self._build_academic_bibliography()
+        self._build_back_cover()
+
     def build(self) -> bytes:
-        """Gera o Relatório Académico & Universitário completo (PT ou EN)."""
-        buffer = io.BytesIO()
+        """Gera o Relatório Académico & Universitário completo (2 passagens para índice dinâmico exacto)."""
         doc_title = (
             f"University Case Study & Workbook — {self.data.project.name}"
             if self._is_en
             else f"Estudo Académico & Didáctico — {self.data.project.name}"
         )
-        doc = SimpleDocTemplate(
-            buffer,
-            pagesize=A4,
-            leftMargin=1.5 * cm,
-            rightMargin=1.5 * cm,
-            topMargin=1.4 * cm,
-            bottomMargin=2.15 * cm,
-            title=doc_title,
-            author="ViabilizA+ Academia",
-        )
 
-        self._build_page1_cover()
-        self._build_page1b_inner_guard()
-        self._build_academic_toc_and_objectives()
-        self._build_page3_executive_summary_and_kpis()
-        self._build_page4_business_and_market()
-        self._build_page4b_economic_environment_and_vab()
-        self._build_page5_strategic_swot_regulatory()
-        self._build_page6_capex_opex_financing()
-        self._build_page7_income_statement_dre()
-        self._build_page8_cash_flows_and_dscr()
-        self._build_page8b_balance_sheet_and_charts()
-        self._build_page8c_financial_ratios_and_liquidity()
-        self._build_page9_risk_sensitivity_monte_carlo()
-        self._build_page9c_debt_amortization_schedule()
-        self._build_page9f_detailed_cost_inventory()
-        self._build_academic_calculation_memory()
-        self._build_academic_glossary_and_concepts()
-        self._build_academic_case_study_and_teacher_guide()
-        self._build_page11_honor_declaration_and_certification()
-        self._build_academic_bibliography()
-        self._build_back_cover()
+        def _make_doc(out_buf: io.BytesIO) -> SimpleDocTemplate:
+            return SimpleDocTemplate(
+                out_buf,
+                pagesize=A4,
+                leftMargin=1.5 * cm,
+                rightMargin=1.5 * cm,
+                topMargin=1.4 * cm,
+                bottomMargin=2.15 * cm,
+                title=doc_title,
+                author="ViabilizA+ Academia",
+            )
 
         prefix = "Academic Case:" if self._is_en else "Caso Académico:"
 
-        def make_canvas(*args, **kwargs):
-            c = InternationalNumberedCanvas(*args, **kwargs)
-            c.theme = self.theme
-            c.project_name = f"{prefix} {self.data.project.name}"
-            c.company_name = self.data.project.company_name or ""
-            c.company_tax_id = self.data.project.company_tax_id
-            c.currency = self.currency
-            c.sector = self.data.project.sector
-            c.promoter_type = getattr(self.data.project, "promoter_type", None)
-            c.report_kind = "academic"
-            c.teaser_mode = False
-            c.lang = self.lang
-            c.country_label = self._country_name
-            c.sector_label = self._sector_pt
-            return c
+        def _make_canvas_factory(toc_reg: dict | None):
+            def make_canvas(*args, **kwargs):
+                c = InternationalNumberedCanvas(*args, **kwargs)
+                c.theme = self.theme
+                c.project_name = f"{prefix} {self.data.project.name}"
+                c.company_name = self.data.project.company_name or ""
+                c.company_tax_id = self.data.project.company_tax_id
+                c.currency = self.currency
+                c.sector = self.data.project.sector
+                c.promoter_type = getattr(self.data.project, "promoter_type", None)
+                c.report_kind = "academic"
+                c.teaser_mode = False
+                c.lang = self.lang
+                c.country_label = self._country_name
+                c.sector_label = self._sector_pt
+                c.toc_registry = toc_reg
+                return c
 
-        doc.build(self.elements, canvasmaker=make_canvas)
+            return make_canvas
+
+        # Passagem 1: recolhe paginação real
+        toc_registry: dict = {"sections": [], "figures": [], "tables": [], "frozen": False}
+        self._populate_academic_story(toc_registry)
+        _make_doc(io.BytesIO()).build(self.elements, canvasmaker=_make_canvas_factory(toc_registry))
+        toc_registry["frozen"] = True
+
+        # Passagem 2: renderiza índice exacto
+        buffer = io.BytesIO()
+        self._populate_academic_story(toc_registry)
+        _make_doc(buffer).build(self.elements, canvasmaker=_make_canvas_factory(toc_registry))
         return buffer.getvalue()

@@ -49,6 +49,11 @@ class IBudgetRepository(ABC):
         ...
 
     @abstractmethod
+    def mark_superseded_by_project(self, project_id: UUID) -> int:
+        """Marca orçamentos activos (draft/approved) do projecto como superseded."""
+        ...
+
+    @abstractmethod
     def create_proforma(
         self,
         *,

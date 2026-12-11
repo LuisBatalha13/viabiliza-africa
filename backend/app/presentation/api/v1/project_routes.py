@@ -1,7 +1,7 @@
 from decimal import Decimal
 from uuid import UUID
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.application.dto.project_dto import (
@@ -663,3 +663,61 @@ def generate_project_opportunity_profile(project_id: UUID):
         advance_stage=bool(data.get("advance_stage", False)),
     )
     return jsonify(to_dict(result)), 200
+
+
+@projects_bp.get("/<uuid:project_id>/historical-financials/template.xlsx")
+@require_auth
+def download_project_historical_template(project_id: UUID):
+    """Descarrega modelo Excel (2021–2025) para empresas em expansão (Brownfield)."""
+    from app.infrastructure.excel.ipo_financial_importer import (
+        generate_historical_financials_template,
+    )
+
+    container: Container = projects_bp.container  # type: ignore[attr-defined]
+    ctx = container.context_resolver.resolve(g.current_user.id, project_id)
+    currency = ctx.project.currency.value if ctx.project.currency else "AOA"
+    payload = generate_historical_financials_template(currency=currency)
+    return Response(
+        payload,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="historico_brownfield_{currency}.xlsx"'},
+    )
+
+
+@projects_bp.post("/<uuid:project_id>/historical-financials/import")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def import_project_historical_financials(project_id: UUID):
+    """Importa histórico financeiro plurianual (1–8 anos) de Excel/CSV para projecto Brownfield."""
+    from app.infrastructure.excel.ipo_financial_importer import (
+        parse_historical_financials_file,
+    )
+
+    container: Container = projects_bp.container  # type: ignore[attr-defined]
+    ctx = container.context_resolver.resolve(g.current_user.id, project_id)
+    container.context_resolver.require_ingest(ctx)
+
+    if "file" not in request.files:
+        return jsonify({"error": {"code": "validation_error", "message": "Ficheiro em falta"}}), 400
+    file = request.files["file"]
+    raw_bytes = file.read()
+    years = parse_historical_financials_file(file.filename or "historico.xlsx", raw_bytes)
+    latest = years[-1] if years else {}
+    return (
+        jsonify(
+            {
+                "historical_years": years,
+                "years_count": len(years),
+                "latest_summary": {
+                    "year": latest.get("year"),
+                    "historical_revenue": latest.get("revenue", 0),
+                    "historical_opex": latest.get("opex", 0),
+                    "historical_ebitda": latest.get("ebitda", 0),
+                    "historical_assets": latest.get("total_assets", 0),
+                    "existing_debt": latest.get("debt_total", 0),
+                    "existing_equity": latest.get("equity", 0),
+                    "existing_cash": latest.get("cash", 0),
+                },
+            }
+        ),
+        200,
+    )

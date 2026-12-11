@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Calculator, Database, FileSpreadsheet, FileText, Pencil, Plus, Search, Sparkles, Trash2, Upload } from "lucide-react";
+import { Calculator, Database, Download, FileSpreadsheet, FileText, Pencil, Plus, Search, Sparkles, Trash2, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -109,6 +109,7 @@ export function IngestionTab({
     quantity: "1",
     unit: "un",
     unit_price: "",
+    currency: project.currency || "AOA",
     supplier_nif: "",
     asset_class: "",
     cost_center: "",
@@ -150,7 +151,9 @@ export function IngestionTab({
     category: "",
     description: "",
     quantity: "",
+    unit: "un",
     unit_price: "",
+    currency: project.currency || "AOA",
     asset_class: "",
     cost_center: "",
     cost_group: "",
@@ -166,7 +169,10 @@ export function IngestionTab({
     Array<{ key: string; label: string; cost_center: string; sub_items: Array<{ label: string }> }>
   >([]);
 
-  const canEdit = user?.role === "admin" || (user?.role === "financial" && project.is_owner);
+  const canEdit =
+    user?.role === "admin" ||
+    Boolean(project.is_owner) ||
+    (user?.role === "financial" && Boolean(project.is_shared));
   const autoIngestionAllowed =
     user?.role === "admin" || mySubscription?.capabilities?.auto_ingestion_enabled === true;
   const scrapingAllowed =
@@ -175,14 +181,18 @@ export function IngestionTab({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [costRes, budgetRes, proformaRes] = await Promise.all([
+      const [costRes, budgetRes, proformaRes, jobsRes] = await Promise.all([
         ingestionApi.listCostItems(project.id),
         ingestionApi.listBudgets(project.id),
         ingestionApi.listProformas(project.id).catch(() => ({ items: [], total: 0 })),
+        ingestionApi.listScrapingJobs(project.id).catch(() => ({ items: [], total: 0 })),
       ]);
       setItems(Array.isArray(costRes.items) ? costRes.items : []);
       setBudgets(Array.isArray(budgetRes.items) ? budgetRes.items : []);
       setProformas(Array.isArray(proformaRes.items) ? proformaRes.items : []);
+      if (Array.isArray(jobsRes.items) && jobsRes.items.length > 0) {
+        setScrapingJobs(jobsRes.items.map((entry) => entry.job));
+      }
       try {
         const res = await ingestionApi.listScrapingSources();
         setScrapingSources(Array.isArray(res.items) ? res.items : []);
@@ -237,14 +247,34 @@ export function IngestionTab({
       .catch(() => setMySubscription(null));
   }, [user?.role]);
 
+  async function handleDownloadTemplate() {
+    try {
+      const { blob, filename } = await ingestionApi.downloadCostItemsTemplate(project.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || "modelo_custos_viabiliza.xlsx";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t("ingestion.importError"));
+    }
+  }
+
   async function handleUpload(file: File) {
     setUploading(true);
     try {
       const result = await ingestionApi.importExcel(project.id, file);
+      const skippedMsg =
+        result.skipped_duplicates && result.skipped_duplicates > 0
+          ? locale === "en"
+            ? ` (${result.skipped_duplicates} duplicate row(s) skipped)`
+            : ` (${result.skipped_duplicates} duplicado(s) ignorado(s))`
+          : "";
       toast.success(
-        locale === "en"
+        (locale === "en"
           ? `${result.imported} item(s) imported`
-          : `${result.imported} item(ns) importado(s)`,
+          : `${result.imported} item(ns) importado(s)`) + skippedMsg,
       );
       void reloadAfterMutation();
     } catch (error) {
@@ -288,6 +318,7 @@ export function IngestionTab({
       quantity: "1",
       unit: "un",
       unit_price: "",
+      currency: project.currency || "AOA",
       supplier_nif: "",
       asset_class: "",
       cost_center: "",
@@ -374,23 +405,25 @@ export function IngestionTab({
     if (rowsToImport.length === 0) return;
     setCostingImporting(true);
     try {
-      for (const row of rowsToImport) {
-        await ingestionApi.createCostItem(project.id, {
+      const res = await ingestionApi.bulkCreateCostItems(
+        project.id,
+        rowsToImport.map((row) => ({
           item_type: row.item_type,
           category: row.category,
           description: row.description,
           quantity: String(row.quantity || 1),
           unit: row.unit || "un",
           unit_price: String(row.unit_price),
+          currency: costingPreview.currency || project.currency,
           supplier_name: "Africa Cost DB (ACIP)",
           asset_class: row.item_type === "capex" ? row.asset_class || null : null,
           cost_center: row.cost_center || null,
-        });
-      }
+        })),
+      );
       toast.success(
         locale === "en"
-          ? `${rowsToImport.length} CAPEX & OPEX items imported from Cost Connect`
-          : `${rowsToImport.length} itens CAPEX & OPEX importados do Cost Connect`,
+          ? `${res.imported} CAPEX & OPEX items imported from Cost Connect`
+          : `${res.imported} itens CAPEX & OPEX importados do Cost Connect`,
       );
       setCostingModal(false);
       void reloadAfterMutation();
@@ -405,17 +438,8 @@ export function IngestionTab({
     const unitPrice = parseMoneyInput(newItem.unit_price);
     const quantity = parseMoneyInput(newItem.quantity) || "1";
     const nif = newItem.supplier_nif.trim();
-    const isAngola = (project.country || "AO").toUpperCase() === "AO";
     if (!newItem.category.trim() || !newItem.description.trim() || !unitPrice) {
       toast.error(t("ingestion.fillRequired"));
-      return;
-    }
-    if (isAngola && !nif && !costDbSupplierName) {
-      toast.error(t("ingestion.nifConsultRequired"));
-      return;
-    }
-    if (isAngola && !supplierInfo && !costDbSupplierName) {
-      toast.error(t("ingestion.nifBeforeAdd"));
       return;
     }
     try {
@@ -426,6 +450,7 @@ export function IngestionTab({
         quantity,
         unit: newItem.unit || "un",
         unit_price: unitPrice,
+        currency: newItem.currency || project.currency,
         supplier_nif: nif || undefined,
         supplier_name: supplierInfo?.company_name || costDbSupplierName || undefined,
         asset_class: newItem.item_type === "capex" ? newItem.asset_class || null : null,
@@ -459,7 +484,9 @@ export function IngestionTab({
       category: item.category,
       description: item.description,
       quantity: item.quantity,
+      unit: item.unit || "un",
       unit_price: item.unit_price,
+      currency: item.currency || project.currency || "AOA",
       asset_class: typeof meta.asset_class === "string" ? meta.asset_class : "",
       cost_center: typeof meta.cost_center === "string" ? meta.cost_center : "",
       cost_group: typeof meta.cost_group === "string" ? meta.cost_group : "",
@@ -480,7 +507,9 @@ export function IngestionTab({
         category: editForm.category,
         description: editForm.description,
         quantity,
+        unit: editForm.unit || "un",
         unit_price: unitPrice,
+        currency: editForm.currency || project.currency,
         asset_class: editItem.item_type === "capex" ? editForm.asset_class : undefined,
         cost_center: editForm.cost_center,
         cost_group: editItem.item_type === "opex" ? editForm.cost_group || editForm.category : undefined,
@@ -765,12 +794,15 @@ export function IngestionTab({
           {locale === "en" ? "Cost Connect (CAPEX + OPEX)" : "Cost Connect (CAPEX + OPEX)"}
         </Button>
         <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} loading={uploading}>
-          <Upload className="h-4 w-4" /> {locale === "en" ? "Import Excel" : "Importar Excel"}
+          <Upload className="h-4 w-4" /> {locale === "en" ? "Import Excel/CSV" : "Importar Excel/CSV"}
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => void handleDownloadTemplate()}>
+          <Download className="h-4 w-4" /> {locale === "en" ? "Template .xlsx" : "Modelo .xlsx"}
         </Button>
         <input
           ref={fileRef}
           type="file"
-          accept=".xlsx,.xls"
+          accept=".xlsx,.xlsm,.csv"
           className="hidden"
           onChange={(e) => {
             const file = e.target.files?.[0];
@@ -1176,11 +1208,29 @@ export function IngestionTab({
             maxDecimals={4}
             onValueChange={(raw) => setEditForm((p) => ({ ...p, quantity: raw || "1" }))}
           />
+          <Input
+            label={locale === "en" ? "Unit" : "Unidade"}
+            placeholder="un / kg / L / mês"
+            value={editForm.unit}
+            onChange={(e) => setEditForm((p) => ({ ...p, unit: e.target.value }))}
+          />
           <MoneyInput
             label={t("ingestion.unitPrice")}
             value={editForm.unit_price}
             onValueChange={(raw) => setEditForm((p) => ({ ...p, unit_price: raw }))}
           />
+          <Select
+            label={locale === "en" ? "Input Currency (auto-FX)" : "Moeda (câmbio auto.)"}
+            value={editForm.currency}
+            onChange={(e) => setEditForm((p) => ({ ...p, currency: e.target.value }))}
+          >
+            <option value={project.currency}>{project.currency}</option>
+            {["AOA", "USD", "EUR", "ZAR", "MZN", "NGN", "KES", "BWP", "NAD", "ZMW"]
+              .filter((c) => c !== project.currency)
+              .map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+          </Select>
           <Select
             label={locale === "en" ? "Cost Center (Analytical)" : "Centro de Custos (Analítica)"}
             value={editForm.cost_center}
@@ -1386,12 +1436,30 @@ export function IngestionTab({
             maxDecimals={4}
             onValueChange={(raw) => setNewItem((p) => ({ ...p, quantity: raw || "1" }))}
           />
+          <Input
+            label={locale === "en" ? "Unit" : "Unidade"}
+            placeholder="un / kg / L / mês"
+            value={newItem.unit}
+            onChange={(e) => setNewItem((p) => ({ ...p, unit: e.target.value }))}
+          />
           <MoneyInput
             label={t("ingestion.unitPrice")}
             placeholder="Ex: 250.000"
             value={newItem.unit_price}
             onValueChange={(raw) => setNewItem((p) => ({ ...p, unit_price: raw }))}
           />
+          <Select
+            label={locale === "en" ? "Price Currency (auto-FX)" : "Moeda do Preço (auto FX)"}
+            value={newItem.currency}
+            onChange={(e) => setNewItem((p) => ({ ...p, currency: e.target.value }))}
+          >
+            <option value={project.currency}>{project.currency}</option>
+            {["AOA", "USD", "EUR", "ZAR", "MZN", "NGN", "KES", "BWP", "NAD", "ZMW"]
+              .filter((c) => c !== project.currency)
+              .map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+          </Select>
           <Select
             label={locale === "en" ? "Cost Center (Analytical)" : "Centro de Custos (Analítica)"}
             value={newItem.cost_center}

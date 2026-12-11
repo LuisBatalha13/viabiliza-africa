@@ -216,6 +216,8 @@ export function ReportsTab({ project }: { project: Project }) {
   const [actionModal, setActionModal] = useState<ActionModal>(null);
   const [selectedReport, setSelectedReport] = useState<Report | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [prereqCheck, setPrereqCheck] = useState<{ ready: boolean; pending: string[] } | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [reportType, setReportType] = useState<ReportType>("international");
@@ -330,11 +332,27 @@ export function ReportsTab({ project }: { project: Project }) {
     if (reportType === "bfa" || reportType === "fada") {
       setReportCurrency("AOA");
     } else if (reportType === "bda") {
-      setReportCurrency("USD");
+      setReportCurrency(project.currency === "AOA" ? "AOA" : "USD");
     } else {
       setReportCurrency(project.currency || displayCurrency);
     }
   }, [reportType, project.currency, displayCurrency]);
+
+  useEffect(() => {
+    if (!generateModal) return;
+    let cancelled = false;
+    reportsApi
+      .checkPrerequisites(project.id, reportType, reportCurrency)
+      .then((res) => {
+        if (!cancelled) setPrereqCheck({ ready: res.ready, pending: res.pending });
+      })
+      .catch(() => {
+        if (!cancelled) setPrereqCheck(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [generateModal, project.id, reportType, reportCurrency]);
 
   const loadEmailHistory = useCallback(async () => {
     if (!canSendEmail) {
@@ -416,6 +434,8 @@ export function ReportsTab({ project }: { project: Project }) {
     reportId: string,
     format: "pdf" | "docx" | "xlsx" | "pptx" | "teaser_pdf" = "pdf",
   ) {
+    const key = `${reportId}:${format}`;
+    setDownloadingKey(key);
     try {
       const { blob, filename } = await reportsApi.download(project.id, reportId, format);
       const url = URL.createObjectURL(blob);
@@ -426,6 +446,8 @@ export function ReportsTab({ project }: { project: Project }) {
       URL.revokeObjectURL(url);
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t("reports.downloadError"));
+    } finally {
+      setDownloadingKey(null);
     }
   }
 
@@ -827,6 +849,7 @@ export function ReportsTab({ project }: { project: Project }) {
                       <Button
                         variant="outline"
                         size="sm"
+                        loading={downloadingKey === `${report.id}:pdf`}
                         onClick={() => void handleDownload(report.id, "pdf")}
                         title={`${t("common.download")} PDF`}
                       >
@@ -836,6 +859,7 @@ export function ReportsTab({ project }: { project: Project }) {
                       <Button
                         variant="outline"
                         size="sm"
+                        loading={downloadingKey === `${report.id}:teaser_pdf`}
                         onClick={() => void handleDownload(report.id, "teaser_pdf")}
                         title={locale === "en" ? "2-Page Executive Summary PDF" : "Resumo Executivo (2 Páginas PDF)"}
                       >
@@ -847,6 +871,7 @@ export function ReportsTab({ project }: { project: Project }) {
                       <Button
                         variant="outline"
                         size="sm"
+                        loading={downloadingKey === `${report.id}:docx`}
                         onClick={() => void handleDownload(report.id, "docx")}
                         title={`${t("common.download")} Word (.docx)`}
                       >
@@ -856,6 +881,7 @@ export function ReportsTab({ project }: { project: Project }) {
                       <Button
                         variant="outline"
                         size="sm"
+                        loading={downloadingKey === `${report.id}:pptx`}
                         onClick={() => void handleDownload(report.id, "pptx")}
                         title={
                           report.report_type === "academic"
@@ -876,31 +902,36 @@ export function ReportsTab({ project }: { project: Project }) {
                             : "PPTX"}
                         </span>
                       </Button>
-                      {(report.report_type === "bda" || report.report_type === "academic") && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void handleDownload(report.id, "xlsx")}
-                          title={
-                            report.report_type === "academic"
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        loading={downloadingKey === `${report.id}:xlsx`}
+                        onClick={() => void handleDownload(report.id, "xlsx")}
+                        title={
+                          report.report_type === "academic"
+                            ? locale === "en"
+                              ? "Download Teaching Spreadsheet (.xlsx with live Excel formulas)"
+                              : "Descarregar Caderno Excel Didáctico (.xlsx com fórmulas vivas)"
+                            : report.report_type === "bda"
                               ? locale === "en"
-                                ? "Download Teaching Spreadsheet (.xlsx with live Excel formulas)"
-                                : "Descarregar Caderno Excel Didáctico (.xlsx com fórmulas vivas)"
-                              : locale === "en"
                                 ? "Download Official BDA Excel (.xlsx)"
                                 : "Descarregar Formulário Excel BDA (.xlsx)"
-                          }
-                        >
-                          <FileSpreadsheet className="h-4 w-4 text-amber-600" />
-                          <span className="ml-1 text-[11px] font-semibold text-amber-700">
-                            {report.report_type === "academic"
-                              ? locale === "en"
-                                ? "Teaching .xlsx"
-                                : "Excel Aula"
-                              : "Excel BDA"}
-                          </span>
-                        </Button>
-                      )}
+                              : locale === "en"
+                                ? "Download 12-Sheet Financial Model (.xlsx SSoT)"
+                                : "Descarregar Modelo Financeiro Excel (12 Folhas SSoT)"
+                        }
+                      >
+                        <FileSpreadsheet className="h-4 w-4 text-amber-600" />
+                        <span className="ml-1 text-[11px] font-semibold text-amber-700">
+                          {report.report_type === "academic"
+                            ? locale === "en"
+                              ? "Teaching .xlsx"
+                              : "Excel Aula"
+                            : report.report_type === "bda"
+                              ? "Excel BDA"
+                              : "Excel SSoT"}
+                        </span>
+                      </Button>
                       <Button
                         variant="outline"
                         size="sm"
@@ -1028,6 +1059,19 @@ export function ReportsTab({ project }: { project: Project }) {
                 {locale === "en" ? "Missing prerequisites:" : "Pré-requisitos em falta:"}
               </p>
               {generateError}
+            </div>
+          )}
+
+          {prereqCheck && !prereqCheck.ready && prereqCheck.pending.length > 0 && (
+            <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900 sm:col-span-2">
+              <p className="font-semibold text-rose-950 mb-1">
+                {locale === "en" ? "Action required before generating:" : "Itens pendentes para este formato:"}
+              </p>
+              <ul className="list-disc pl-4 space-y-0.5">
+                {prereqCheck.pending.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
             </div>
           )}
 

@@ -301,7 +301,7 @@ def draw_pareto_cover_background(
         c.drawRightString(W - margin_x, H - 1.68 * cm, unit_label)
         c.setFillColor(gold)
         c.setFont("Helvetica-Bold", 7.2)
-        nif_lbl = f"NIF {company_tax_id}" if company_tax_id else normative_label[:34]
+        nif_lbl = f"NIF {company_tax_id}" if company_tax_id else normative_label
         c.drawRightString(W - margin_x, H - 2.02 * cm, f"{year_label} · {currency} · {nif_lbl}")
 
         # Filete de separação superior muito subtil
@@ -461,8 +461,12 @@ def draw_pareto_back_cover_background(
 
         c.setFillColor(colors.Color(0.84, 0.89, 0.94, alpha=0.92))
         c.setFont("Helvetica", 7.5)
-        c.drawString(margin_x, foot_y + 0.24 * cm, "Talatona, Luanda · Angola")
-        c.drawString(margin_x, foot_y - 0.12 * cm, "Comunidade SADC & Mercados Africanos")
+        country_lbl = str(getattr(c, "country_label", "") or "").strip()
+        is_ao = (not country_lbl) or ("angola" in country_lbl.lower())
+        hq_line = "Talatona, Luanda · Angola" if (is_ao and not en) else (f"{country_lbl} · SADC Regional Hub" if country_lbl else "SADC · Pan-African Coverage")
+        sub_line = "Comunidade SADC & Mercados Africanos" if not en else "SADC & Pan-African Advisory Network"
+        c.drawString(margin_x, foot_y + 0.24 * cm, hq_line)
+        c.drawString(margin_x, foot_y - 0.12 * cm, sub_line)
 
         c.drawString(margin_x + 7.2 * cm, foot_y + 0.24 * cm, "WhatsApp / Tel: +244 923 605 853")
         c.drawString(margin_x + 7.2 * cm, foot_y - 0.12 * cm, "comercial@viabiliza.africa · www.viabiliza-africa.com")

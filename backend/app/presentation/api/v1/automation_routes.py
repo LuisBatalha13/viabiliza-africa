@@ -21,15 +21,26 @@ def lookup_company_nif(nif: str):
 @automation_bp.post("/companies/extract-document")
 @require_auth
 def extract_company_document():
-    """Extrair NIF, nome e contactos de PDF/TXT para auto-preencher empresa."""
+    """Extrair NIF, nome, contactos, itens de proforma e balanços de PDF/DOCX/XLSX/CSV/TXT/Imagem."""
     if "file" not in request.files:
         return jsonify({"error": {"code": "validation_error", "message": "Ficheiro em falta"}}), 400
     file = request.files["file"]
     if not file.filename:
         return jsonify({"error": {"code": "validation_error", "message": "Nome de ficheiro inválido"}}), 400
     lower = file.filename.lower()
-    if not lower.endswith((".pdf", ".txt")):
-        return jsonify({"error": {"code": "validation_error", "message": "Formato deve ser PDF ou TXT"}}), 400
+    allowed = (".pdf", ".txt", ".csv", ".docx", ".xlsx", ".xlsm", ".png", ".jpg", ".jpeg", ".webp")
+    if not lower.endswith(allowed):
+        return (
+            jsonify(
+                {
+                    "error": {
+                        "code": "validation_error",
+                        "message": "Formato não suportado. Utilize PDF, DOCX, XLSX, CSV, TXT ou imagem (PNG/JPG).",
+                    }
+                }
+            ),
+            400,
+        )
 
     container: Container = automation_bp.container  # type: ignore[attr-defined]
     try:

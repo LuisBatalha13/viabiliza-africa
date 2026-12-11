@@ -7,6 +7,7 @@ import html as html_lib
 from html.parser import HTMLParser
 import io
 import re
+import subprocess
 from typing import Any
 
 from reportlab.lib import colors
@@ -380,5 +381,5 @@ class GenerateProformaInvoiceUseCase:
     def render_pdf(self, html: str, *, proforma_data: dict[str, Any] | None = None) -> bytes:
         try:
             return html_to_pdf(html)
-        except RuntimeError:
+        except (RuntimeError, OSError, subprocess.SubprocessError):
             return _html_to_reportlab_fallback(html, proforma_data=proforma_data)

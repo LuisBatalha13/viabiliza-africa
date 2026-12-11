@@ -29,7 +29,7 @@ type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 let refreshPromise: Promise<boolean> | null = null;
 
-const REQUEST_TIMEOUT_MS = 60_000;
+const REQUEST_TIMEOUT_MS = 120_000;
 
 function isTimeoutError(error: unknown): boolean {
   return (
@@ -45,7 +45,7 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise
     }).catch((error) => {
       if (isTimeoutError(error)) {
         throw new ApiError(
-          "O servidor demorou demasiado a responder. Confirme que o backend (porta 5000) está activo.",
+          "O servidor demorou demasiado a responder (timeout). Verifique a ligação e tente novamente.",
           408,
         );
       }
@@ -148,7 +148,7 @@ export async function apiRequest<T>(
     if (error instanceof ApiError) throw error;
     if (isTimeoutError(error)) {
       throw new ApiError(
-        "O servidor demorou demasiado a responder. Confirme que o backend (porta 5000) está activo.",
+        "O servidor demorou demasiado a responder (timeout). Verifique a ligação e tente novamente.",
         408,
       );
     }

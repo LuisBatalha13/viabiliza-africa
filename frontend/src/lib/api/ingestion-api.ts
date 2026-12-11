@@ -1,4 +1,4 @@
-import { apiRequest, apiUpload } from "@/lib/api/http-client";
+import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
 import type {
   AuditTrailEntry,
   AutoIngestionPreview,
@@ -11,7 +11,9 @@ import type {
   ProformaInvoice,
   ProformasResponse,
   ReportVerification,
+  ScrapingJob,
   ScrapingJobResponse,
+  ScrapingResult,
   ScrapingSourcesResponse,
 } from "@/lib/types/ingestion";
 
@@ -34,6 +36,7 @@ export const ingestionApi = {
       quantity: string;
       unit?: string;
       unit_price: string;
+      currency?: string;
       supplier_nif?: string;
       supplier_name?: string;
       asset_class?: string | null;
@@ -44,10 +47,38 @@ export const ingestionApi = {
     return apiRequest<CostItem>(`/projects/${projectId}/cost-items`, "POST", payload);
   },
 
+  bulkCreateCostItems(
+    projectId: string,
+    items: Array<{
+      item_type: string;
+      category: string;
+      description: string;
+      quantity: string;
+      unit?: string;
+      unit_price: string;
+      currency?: string;
+      supplier_nif?: string;
+      supplier_name?: string;
+      asset_class?: string | null;
+      cost_center?: string | null;
+      cost_group?: string | null;
+    }>,
+  ) {
+    return apiRequest<{ imported: number; skipped_duplicates?: number; items: CostItem[] }>(
+      `/projects/${projectId}/cost-items/bulk`,
+      "POST",
+      { items },
+    );
+  },
+
+  downloadCostItemsTemplate(projectId: string) {
+    return apiBlob(`/projects/${projectId}/cost-items/template.xlsx`);
+  },
+
   importExcel(projectId: string, file: File) {
     const formData = new FormData();
     formData.append("file", file);
-    return apiUpload<{ imported: number; items: CostItem[] }>(
+    return apiUpload<{ imported: number; skipped_duplicates?: number; items: CostItem[] }>(
       `/projects/${projectId}/cost-items/import/excel`,
       formData,
     );
@@ -69,6 +100,7 @@ export const ingestionApi = {
       quantity?: string;
       unit?: string;
       unit_price?: string;
+      currency?: string;
       asset_class?: string | null;
       cost_center?: string | null;
       cost_group?: string | null;
@@ -109,6 +141,13 @@ export const ingestionApi = {
       search_query: searchQuery,
       sources: sources?.length ? sources : undefined,
     });
+  },
+
+  listScrapingJobs(projectId: string) {
+    return apiRequest<{
+      items: Array<{ job: ScrapingJob; results: ScrapingResult[] }>;
+      total: number;
+    }>(`/projects/${projectId}/scraping/jobs`, "GET");
   },
 
   getScrapingJob(projectId: string, jobId: string) {

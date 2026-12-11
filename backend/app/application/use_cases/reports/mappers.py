@@ -2,6 +2,7 @@ from app.domain.entities.report import BankReportSubmission, Report
 
 
 def to_report_output(report: Report) -> dict:
+    meta = report.metadata if isinstance(report.metadata, dict) else {}
     return {
         "id": str(report.id),
         "project_id": str(report.project_id),
@@ -10,8 +11,7 @@ def to_report_output(report: Report) -> dict:
         "language": report.language.value,
         "currency": report.currency,
         "title": report.title,
-        # Relatório persistido = pronto para download (entidade Report não tem coluna status)
-        "status": "ready",
+        "status": str(meta.get("status") or "ready"),
         "verification_hash": report.verification_hash,
         "file_size_bytes": report.file_size_bytes,
         "qr_code_data": report.qr_code_data,

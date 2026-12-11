@@ -33,6 +33,109 @@ class IndicatorsExcelExporter:
     DANGER = "B91C1C"
     BORDER = "E2E8F0"
 
+    @staticmethod
+    def _scale_analysis_for_fx(
+        analysis: FinancialAnalysisResult,
+        fx: float,
+        cost_items: list[dict],
+        sensitivity: dict,
+        assumptions: dict,
+        investment_amount: float | None,
+    ) -> tuple[FinancialAnalysisResult, list[dict], dict, dict, float | None]:
+        """Escala valores monetários para a moeda do relatório quando exchange_rate != 1."""
+        if abs(fx - 1.0) <= 1e-9:
+            return analysis, cost_items, sensitivity, assumptions, investment_amount
+
+        from copy import deepcopy
+        from app.application.interfaces.financial_calculator import IndicatorResult
+
+        cf_copy = deepcopy(analysis.cash_flows)
+        money_cf_lists = (
+            "revenue", "opex", "ebitda", "depreciation", "ebit", "interest",
+            "ebt", "tax", "net_income", "free_cash_flow", "cumulative_fcf",
+            "fcfe", "cfads", "debt_principal", "debt_service", "debt_balance",
+            "working_capital", "delta_working_capital", "closing_cash",
+        )
+        for attr in money_cf_lists:
+            arr = getattr(cf_copy, attr, None)
+            if isinstance(arr, list):
+                setattr(cf_copy, attr, [round(float(v) * fx, 2) for v in arr])
+        for scalar in ("capex_initial", "nfm_initial", "global_investment_i0", "salvage_terminal"):
+            val = getattr(cf_copy, scalar, None)
+            if val is not None:
+                setattr(cf_copy, scalar, round(float(val) * fx, 2))
+        if isinstance(getattr(cf_copy, "balance_sheet", None), list):
+            scaled_bs = []
+            for row in cf_copy.balance_sheet:
+                if isinstance(row, dict):
+                    nr = {
+                        k: (round(float(v) * fx, 2) if k != "year" and isinstance(v, (int, float)) else v)
+                        for k, v in row.items()
+                    }
+                    scaled_bs.append(nr)
+                else:
+                    scaled_bs.append(row)
+            cf_copy.balance_sheet = scaled_bs
+
+        sum_copy = dict(analysis.summary or {})
+        for k in (
+            "vpl", "npv", "initial_investment", "capex_total", "opex_y1", "opex_annual",
+            "total_revenue_y1", "ebitda_y1", "debt_amount", "equity_amount", "nfm_initial",
+            "global_investment_i0", "working_capital_y1",
+        ):
+            if sum_copy.get(k) is not None:
+                try:
+                    sum_copy[k] = round(float(sum_copy[k]) * fx, 2)
+                except (TypeError, ValueError):
+                    pass
+
+        scaled_inds = []
+        for ind in analysis.indicators:
+            u = str(getattr(ind, "unit", "") or "").upper()
+            v = getattr(ind, "value", None)
+            if v is not None and any(cur in u for cur in ("AOA", "KZ", "USD", "EUR", "ZAR", "MZN", "NAD", "BWP", "ZMW")):
+                try:
+                    v = round(float(v) * fx, 2)
+                except (TypeError, ValueError):
+                    pass
+            scaled_inds.append(
+                IndicatorResult(
+                    key=ind.key,
+                    label=ind.label,
+                    value=v,
+                    unit=ind.unit,
+                    category=ind.category,
+                )
+            )
+
+        scaled_analysis = FinancialAnalysisResult(
+            indicators=scaled_inds,
+            indicators_by_category=dict(analysis.indicators_by_category or {}),
+            cash_flows=cf_copy,
+            summary=sum_copy,
+        )
+        scaled_items = []
+        for it in cost_items:
+            nit = dict(it)
+            for k in ("unit_price", "total_amount", "total"):
+                if nit.get(k) is not None:
+                    try:
+                        nit[k] = round(float(nit[k]) * fx, 2)
+                    except (TypeError, ValueError):
+                        pass
+            scaled_items.append(nit)
+
+        scaled_assump = dict(assumptions or {})
+        for k in ("initial_working_capital", "capex_total", "annual_revenue_y1"):
+            if scaled_assump.get(k) is not None:
+                try:
+                    scaled_assump[k] = round(float(scaled_assump[k]) * fx, 2)
+                except (TypeError, ValueError):
+                    pass
+
+        scaled_inv = round(float(investment_amount) * fx, 2) if investment_amount is not None else None
+        return scaled_analysis, scaled_items, dict(sensitivity or {}), scaled_assump, scaled_inv
+
     def export(
         self,
         analysis: FinancialAnalysisResult,
@@ -42,6 +145,7 @@ class IndicatorsExcelExporter:
         sector: str | None = None,
         country: str | None = None,
         currency: str = "AOA",
+        exchange_rate: float = 1.0,
         assumptions: dict | None = None,
         calculation_hash: str | None = None,
         analysis_date: datetime | None = None,
@@ -53,11 +157,16 @@ class IndicatorsExcelExporter:
         horizon_years: int | None = None,
         reconciliation: dict | None = None,
     ) -> bytes:
+        fx = float(exchange_rate or 1.0)
+        analysis, eff_items, eff_sens, eff_assump, eff_inv = self._scale_analysis_for_fx(
+            analysis, fx, cost_items or [], sensitivity or {}, assumptions or {}, investment_amount
+        )
         self.lang = "en" if language == "en" else "pt"
         self.currency = currency or "AOA"
-        self.assumptions = assumptions or {}
-        self.cost_items = cost_items or []
-        self.sensitivity = sensitivity or {}
+        self.exchange_rate = fx
+        self.assumptions = eff_assump
+        self.cost_items = eff_items
+        self.sensitivity = eff_sens
         self.reconciliation = reconciliation or {}
         self.generated_at = analysis_date or datetime.now(timezone.utc)
         self.project_name = project_name
@@ -2452,6 +2561,24 @@ class IndicatorsExcelExporter:
         ws.add_chart(viab_chart, f"A{row + 2}")
         row += 19
 
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        cf_obj_exp = getattr(self.analysis, "cash_flows", None)
+        cf_dict_exp = (
+            cf_obj_exp.to_dict()
+            if hasattr(cf_obj_exp, "to_dict")
+            else (cf_obj_exp if isinstance(cf_obj_exp, dict) else {})
+        )
+        exp_ctx = build_expansion_report_context(
+            cash_flows=cf_dict_exp,
+            indicators_summary=self.summary,
+            assumptions=self.assumptions,
+            exchange_rate=1.0,
+            language=self.lang,
+        )
+        if exp_ctx:
+            row = self._append_expansion_to_viability(ws, row + 1, exp_ctx)
+
         if self.hash:
             row += 1
             ws.cell(row=row, column=1, value="Hash SHA-256").font = self._styles["muted"]
@@ -3036,3 +3163,85 @@ class IndicatorsExcelExporter:
             for chk in adv_checks:
                 _write_rec_row(chk, row)
                 row += 1
+
+    def _append_expansion_to_viability(self, ws, row: int, exp: dict[str, Any]) -> int:
+        """Bloco de Expansão Empresarial (Brownfield) dentro da folha Viabilidade (mantém 12 folhas SSoT)."""
+        ws.cell(
+            row=row,
+            column=1,
+            value=self._t(
+                "AVALIAÇÃO INCREMENTAL DE EXPANSÃO EMPRESARIAL (BROWNFIELD)",
+                "BROWNFIELD CORPORATE EXPANSION & INCREMENTAL VIABILITY",
+            ),
+        ).font = self._styles["section"]
+        row += 1
+        self._write_headers(
+            ws,
+            row,
+            [
+                self._t("Parâmetro Brownfield", "Brownfield Metric"),
+                f"{self._t('Valor', 'Value')} ({self.currency})",
+                self._t("Unidade", "Unit"),
+                self._t("Critério UNIDO Módulo 6", "UNIDO Module 6 Note"),
+            ],
+        )
+        row += 1
+        for lbl, val, note in exp["summary_rows"]:
+            ws.cell(row=row, column=1, value=lbl)
+            c2 = ws.cell(row=row, column=2, value=float(val))
+            c2.number_format = self._money_fmt()
+            ws.cell(row=row, column=3, value=self.currency)
+            ws.cell(row=row, column=4, value=note)
+            self._style_body_row(ws, row, 4)
+            row += 1
+        if exp.get("incremental_npv") is not None:
+            ws.cell(row=row, column=1, value=self._t("VAL / NPV Incremental (Standalone)", "Incremental NPV (Standalone)"))
+            c2 = ws.cell(row=row, column=2, value=float(exp["incremental_npv"]))
+            c2.number_format = self._money_fmt()
+            ws.cell(row=row, column=3, value=self.currency)
+            ws.cell(row=row, column=4, value=self._t("Criação de valor acima do cenário base", "Net incremental value"))
+            self._style_body_row(ws, row, 4)
+            row += 1
+        if exp.get("incremental_irr") is not None:
+            ws.cell(row=row, column=1, value=self._t("TIR / IRR Incremental", "Incremental IRR"))
+            c2 = ws.cell(row=row, column=2, value=float(exp["incremental_irr"]) / 100.0)
+            c2.number_format = self._pct_fmt()
+            ws.cell(row=row, column=3, value="%")
+            ws.cell(row=row, column=4, value=self._t("Rentabilidade sobre investimento adicional", "Return on expansion CAPEX"))
+            self._style_body_row(ws, row, 4)
+            row += 1
+        if exp.get("consolidated_min_dscr") is not None:
+            ws.cell(row=row, column=1, value=self._t("DSCR Consolidado Mínimo (Dívida Antiga + Nova)", "Consolidated Min. DSCR (Existing + New)"))
+            c2 = ws.cell(row=row, column=2, value=float(exp["consolidated_min_dscr"]))
+            c2.number_format = "0.00"
+            ws.cell(row=row, column=3, value="x")
+            ws.cell(row=row, column=4, value=self._t("Cobertura conjunta", "Joint debt coverage"))
+            self._style_body_row(ws, row, 4)
+            row += 1
+
+        hist = exp.get("historical_years") or []
+        if hist:
+            row += 1
+            ws.cell(row=row, column=1, value=self._t("SÉRIE HISTÓRICA AUDITADA DA EMPRESA", "AUDITED HISTORICAL FINANCIAL SERIES")).font = self._styles["section"]
+            row += 1
+            self._write_headers(
+                ws,
+                row,
+                [
+                    self._t("Exercício", "FY"),
+                    self._t("Receitas", "Revenue"),
+                    "EBITDA",
+                    self._t("Resultado Líquido", "Net Income"),
+                    self._t("Activo Total", "Total Assets"),
+                    self._t("Dívida Total", "Total Debt"),
+                ],
+            )
+            row += 1
+            for hr in hist:
+                ws.cell(row=row, column=1, value=str(hr.get("year") or "—"))
+                for ci, fk in enumerate(("revenue", "ebitda", "net_income", "total_assets", "debt_total"), start=2):
+                    cv = ws.cell(row=row, column=ci, value=float(hr.get(fk) or 0.0))
+                    cv.number_format = self._money_fmt()
+                self._style_body_row(ws, row, 6)
+                row += 1
+        return row + 1

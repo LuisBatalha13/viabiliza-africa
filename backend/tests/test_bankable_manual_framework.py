@@ -382,8 +382,13 @@ class TestBankableManualFramework(unittest.TestCase):
             created_at=datetime.now(timezone.utc),
         )
         uc._reports = SimpleNamespace(find_by_id=lambda rid: intl_report if rid == report_id else None)
-        with self.assertRaises(ValidationError):
-            uc.execute(actor_id=owner_id, project_id=bundle.project.id, report_id=report_id, file_format="xlsx")
+        uc._aggregator = SimpleNamespace(aggregate=lambda _pid, report_currency="AOA", report_language="pt": bundle)
+        xlsx_bytes, xlsx_fname, xlsx_inline = uc.execute(
+            actor_id=owner_id, project_id=bundle.project.id, report_id=report_id, file_format="xlsx"
+        )
+        self.assertFalse(xlsx_inline)
+        self.assertTrue(xlsx_fname.endswith(".xlsx"))
+        self.assertGreater(len(xlsx_bytes), 5000)
 
     def test_ifc_economic_environment_vab_and_5_visual_blocks(self):
         from app.domain.catalog.economic_context import compute_economic_impact_metrics
@@ -417,10 +422,10 @@ class TestBankableManualFramework(unittest.TestCase):
             ).build()
             reader = PdfReader(io.BytesIO(pdf_bytes))
             self.assertGreaterEqual(len(reader.pages), 20)
-            self.assertLessEqual(len(reader.pages), 40)
+            self.assertLessEqual(len(reader.pages), 45)
             pdf_text = "\n".join((p.extract_text() or "") for p in reader.pages)
             for marker in (
-                "INFOGRÁFICO IFC",
+                "Ponte de Criação de VAB",
                 "AMBIENTE ECONÓMICO",
                 "ECONOMIA INTERNACIONAL",
                 "PRODUTO MUNDIAL",

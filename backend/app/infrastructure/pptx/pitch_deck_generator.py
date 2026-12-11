@@ -72,8 +72,8 @@ class PitchDeckPptxGenerator:
             val = _num(base_amount, 0.0) * fx
             return ReportDataAggregator.format_money(val, currency, lang)
 
-        def _compact(base_amount: Any) -> str:
-            v = _num(base_amount, 0.0) * fx
+        def _compact_raw(converted_amount: Any) -> str:
+            v = _num(converted_amount, 0.0)
             av = abs(v)
             sign = "-" if v < 0 else ""
             if av >= 1_000_000_000:
@@ -83,6 +83,16 @@ class PitchDeckPptxGenerator:
             if av >= 1_000:
                 return f"{sign}{av / 1_000:.1f}K {currency}"
             return f"{sign}{av:,.0f} {currency}"
+
+        def _compact(base_amount: Any) -> str:
+            return _compact_raw(_num(base_amount, 0.0) * fx)
+
+        from app.application.services.fx_service import fx_rate as _fx_rate
+
+        aoa_to_report_fx = _fx_rate("AOA", currency)
+
+        def _aoa_compact(aoa_amount: Any) -> str:
+            return _compact_raw(_num(aoa_amount, 0.0) * aoa_to_report_fx)
 
         is_en_doc = (lang or "pt").strip().lower().startswith("en")
 
@@ -790,14 +800,14 @@ class PitchDeckPptxGenerator:
             _t("Dimensionamento TAM / SAM / SOM, CAGR e Proposta de Valor Competitiva", "TAM / SAM / SOM Market Sizing, CAGR & Competitive Value Proposition"),
         )
         comm = diag.get("commercial") or {}
-        _card(s3, 0.55, 1.25, 2.9, 1.6, _t("TAM (MERCADO TOTAL)", "TAM (TOTAL MARKET)"), _compact(_num(comm.get("tam_aoa")) / fx), _t("Procura total endereçável", "Total addressable demand"))
-        _card(s3, 3.65, 1.25, 2.9, 1.6, _t("SAM (SERVÍVEL)", "SAM (SERVICEABLE)"), _compact(_num(comm.get("sam_aoa")) / fx), f"{_t('Segmento geográfico', 'Geographic focus')}: {c_name}")
-        _card(s3, 6.75, 1.25, 2.9, 1.6, _t("SOM (OBJECTIVO)", "SOM (TARGET SHARE)"), _compact(_num(comm.get("som_aoa")) / fx), f"{_t('Quota alvo', 'Target share')}: {_num(comm.get('market_share_pct')):.2f}%")
-        _card(s3, 9.85, 1.25, 2.9, 1.6, _t("CAGR DO MERCADO", "MARKET CAGR"), f"{_num(comm.get('cagr_pct')):.1f}%/{_t('ano', 'yr')}", f"{_t('LTV Cliente', 'Client LTV')}: {_compact(_num(comm.get('client_ltv_aoa')) / fx)}")
+        _card(s3, 0.55, 1.25, 2.9, 1.6, _t("TAM (MERCADO TOTAL)", "TAM (TOTAL MARKET)"), _aoa_compact(comm.get("tam_aoa")), _t("Procura total endereçável", "Total addressable demand"))
+        _card(s3, 3.65, 1.25, 2.9, 1.6, _t("SAM (SERVÍVEL)", "SAM (SERVICEABLE)"), _aoa_compact(comm.get("sam_aoa")), f"{_t('Segmento geográfico', 'Geographic focus')}: {c_name}")
+        _card(s3, 6.75, 1.25, 2.9, 1.6, _t("SOM (OBJECTIVO)", "SOM (TARGET SHARE)"), _aoa_compact(comm.get("som_aoa")), f"{_t('Quota alvo', 'Target share')}: {_num(comm.get('market_share_pct')):.2f}%")
+        _card(s3, 9.85, 1.25, 2.9, 1.6, _t("CAGR DO MERCADO", "MARKET CAGR"), f"{_num(comm.get('cagr_pct')):.1f}%/{_t('ano', 'yr')}", f"{_t('LTV Cliente', 'Client LTV')}: {_aoa_compact(comm.get('client_ltv_aoa'))}")
 
         mkt_rows = [
             [_t("Compradores Alvo", "Target Buyers"), str(comm.get("target_buyers") or _t("Distribuidores regionais e clientes institucionais B2B/B2C", "Regional distributors & B2B/B2C institutional off-takers")), f"{int(_num(comm.get('buyers_count'), 1200)):,} {_t('clientes potenciais', 'target customers')}"],
-            [_t("Frequência & Ticket Médio", "Purchase Freq. & Ticket"), f"Ticket: {_compact(_num(comm.get('avg_ticket_aoa')) / fx)} · Freq.: {_num(comm.get('purchase_frequency_annual'), 12):.0f}x/{_t('ano', 'yr')}", f"{_t('Retenção média', 'Avg. retention')}: {_num(comm.get('customer_lifetime_years'), 3):.1f} {yr_u.lower()}"],
+            [_t("Frequência & Ticket Médio", "Purchase Freq. & Ticket"), f"Ticket: {_aoa_compact(comm.get('avg_ticket_aoa'))} · Freq.: {_num(comm.get('purchase_frequency_annual'), 12):.0f}x/{_t('ano', 'yr')}", f"{_t('Retenção média', 'Avg. retention')}: {_num(comm.get('customer_lifetime_years'), 3):.1f} {yr_u.lower()}"],
             [_t("Risco de Substitutos", "Substitute Threat"), _t("Importados expostos a câmbio/frete", "Imports exposed to FX & freight") if comm.get("has_substitutes") else _t("Baixa concorrência", "Low competition"), str(comm.get("substitutes_note") or _t("Vantagem de fornecimento local", "Local supply cost advantage"))[:70]],
             [_t(f"Enquadramento {c_name}", f"{c_name} Policy Fit"), _t(f"Elegível a fomento ({c_strat[:34]})", f"Aligned with {c_strat[:34]}"), f"{cp['central_bank']} & {cp['investment_agency']}"],
         ]
@@ -949,6 +959,71 @@ class PitchDeckPptxGenerator:
             [_t("DSCR Mínimo", "Minimum DSCR"), dscr_str],
         ]
         _table(s8, 7.35, 1.25, 5.42, 5.55, [_t("INDICADOR ACUMULADO / SÍNTESE", "CUMULATIVE METRIC / SUMMARY"), f"{_t('VALOR', 'VALUE')} ({currency})"], fin_sum_rows, [3.1, 2.32])
+
+        # ── SLIDE 8B: MODELO OPERACIONAL GRANULAR (RECEITAS & 4 BLOCOS DE CUSTO) ──
+        from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+
+        op_mod = build_operational_model_summary(
+            sector=p.sector,
+            country=getattr(p, "country", "AO") or "AO",
+            currency=currency,
+            language=lang,
+            assumptions=assump,
+            cost_items=data.cost_items,
+            cash_flows=cf,
+        )
+        has_custom_taxonomy = bool(assump.get("revenue_streams") or assump.get("opex_breakdown"))
+        if has_custom_taxonomy and op_mod and (op_mod.get("revenue_streams") or op_mod.get("cost_groups")):
+            s8b = prs.slides.add_slide(blank)
+            _header_footer(
+                s8b, "08B",
+                _t("MODELO OPERACIONAL: FONTES DE RECEITA & ESTRUTURA DE CUSTOS", "OPERATIONAL MODEL: REVENUE STREAMS & COST BLOCKS"),
+                _t("Taxonomia Sectorial Granular (Receitas + Custos Tecnológicos, Regulatórios, Comerciais & Operacionais)", "Granular Sector Taxonomy (Revenue Drivers + Tech, Regulatory, Commercial & Operating Cost Blocks)"),
+            )
+            rev_rows_p = [
+                [
+                    str(st.get("label") or st.get("code") or "—"),
+                    f"{_num(st.get('share_pct')):.1f}%",
+                    _compact(st.get("annual_amount_base") or 0.0),
+                ]
+                for st in (op_mod.get("revenue_streams") or [])[:7]
+            ]
+            cost_rows_p = [
+                [
+                    str(grp.get("label") or grp.get("code") or "—"),
+                    f"{_num(grp.get('share_pct')):.1f}%",
+                    _compact(grp.get("annual_amount_base") or 0.0),
+                ]
+                for grp in (op_mod.get("cost_groups") or [])[:7]
+            ]
+            if rev_rows_p:
+                _table(s8b, 0.55, 1.25, 5.95, 5.55, [_t("FONTE DE RECEITA", "REVENUE STREAM"), _t("PESO", "SHARE"), f"{_t('ANO 1', 'YEAR 1')} ({currency})"], rev_rows_p, [3.2, 1.0, 1.75])
+            if cost_rows_p:
+                _table(s8b, 6.80, 1.25, 5.95, 5.55, [_t("BLOCO / TIPO DE CUSTO", "COST BLOCK / GROUP"), _t("PESO", "SHARE"), f"{_t('ANO 1', 'YEAR 1')} ({currency})"], cost_rows_p, [3.2, 1.0, 1.75])
+
+        # ── SLIDE 8C: EXPANSÃO EMPRESARIAL (BROWNFIELD) QUANDO APLICÁVEL ──
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        exp_ctx = build_expansion_report_context(
+            cash_flows=cf,
+            indicators_summary=s,
+            assumptions=assump,
+            exchange_rate=1.0,
+            language=lang,
+        )
+        if exp_ctx:
+            s8c = prs.slides.add_slide(blank)
+            _header_footer(
+                s8c, "08C",
+                _t("EXPANSÃO EMPRESARIAL (BROWNFIELD) & VIABILIDADE INCREMENTAL", "BROWNFIELD EXPANSION & INCREMENTAL APPRAISAL"),
+                _t("Activos Pré-Existentes, Fluxos Com vs Sem Projecto & DSCR Consolidado", "Pre-Existing Balance, With-vs-Without Revenue Uplift & Consolidated DSCR"),
+            )
+            _card(s8c, 0.55, 1.25, 2.9, 1.55, _t("ACTIVOS EXISTENTES", "EXISTING ASSETS"), _compact(exp_ctx["existing_assets"]), _t("Balanço Inicial", "Opening Balance"))
+            _card(s8c, 3.65, 1.25, 2.9, 1.55, _t("INCREMENTO ANO 1", "YEAR 1 UPLIFT"), f"+{_compact(exp_ctx['incremental_rev_y1'])}", _t("Com vs Sem Projecto", "With vs Without"))
+            _card(s8c, 6.75, 1.25, 2.9, 1.55, _t("VAL INCREMENTAL", "INCREMENTAL NPV"), _compact(exp_ctx["incremental_npv"]) if exp_ctx.get("incremental_npv") is not None else "—", f"TIR: {exp_ctx.get('incremental_irr') or '—'}%")
+            _card(s8c, 9.85, 1.25, 2.9, 1.55, _t("DSCR CONSOLIDADO", "CONSOLIDATED DSCR"), f"{exp_ctx['consolidated_min_dscr']:.2f}x" if exp_ctx.get("consolidated_min_dscr") is not None else "—", _t("Dívida Antiga + Nova", "Old + New Debt"))
+            exp_tbl_rows = [[lbl, _compact(val), note] for lbl, val, note in exp_ctx["summary_rows"]]
+            _table(s8c, 0.55, 3.05, 12.22, 3.7, [_t("RUBRICA BROWNFIELD", "BROWNFIELD METRIC"), f"{_t('VALOR', 'AMOUNT')} ({currency})", _t("OBSERVAÇÃO TÉCNICA", "NOTE")], exp_tbl_rows, [4.6, 2.8, 4.82])
 
         # ── SLIDE 9: VAB, IMPACTO SOCIAL & SUBSTITUIÇÃO DE IMPORTAÇÕES ──
         s9 = prs.slides.add_slide(blank)

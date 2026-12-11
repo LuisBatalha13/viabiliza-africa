@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from decimal import Decimal
 from statistics import median
+import time
 from uuid import UUID
 
 from app.application.interfaces.hash_service import IHashService
@@ -42,6 +43,7 @@ from app.domain.repositories.audit_trail_repository import IAuditTrailRepository
 from app.domain.repositories.budget_repository import IBudgetRepository
 from app.domain.repositories.connect_cost_repository import IConnectCostRepository
 from app.domain.repositories.cost_item_repository import ICostItemRepository
+from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.repositories.scraping_repository import IScrapingRepository
 from app.infrastructure.scraping.http_utils import convert_scraped_price
 from app.infrastructure.scraping.scraping_orchestrator import ScrapingOrchestrator
@@ -115,6 +117,7 @@ class RunAutoIngestionUseCase:
         config: Config,
         subscription_service: SubscriptionService | None = None,
         connect_cost_repository: IConnectCostRepository | None = None,
+        project_repository: IProjectRepository | None = None,
     ) -> None:
         self._ctx = context_resolver
         self._catalog = catalog
@@ -129,6 +132,7 @@ class RunAutoIngestionUseCase:
         self._config = config
         self._subscription = subscription_service
         self._cost_db = connect_cost_repository
+        self._projects = project_repository
 
     def execute(
         self,
@@ -150,13 +154,6 @@ class RunAutoIngestionUseCase:
                 "O projecto já tem itens de custo. "
                 "Confirme replace_existing=true para regenerar a ingestão automática."
             )
-
-        if replace_existing and existing:
-            # budget_items.cost_item_id → ON DELETE RESTRICT;
-            # proforma.budget_id → ON DELETE RESTRICT — limpar orçamentos primeiro.
-            self._budgets.delete_by_project(project_id)
-            for item in existing:
-                self._items.delete(item.id)
 
         active_rows = self._scraping.get_active_sources()
         self._orchestrator.register_dynamic_sources(active_rows)
@@ -265,6 +262,8 @@ class RunAutoIngestionUseCase:
             except Exception:
                 cost_db_rows = []
 
+        deadline_ts = time.monotonic() + 25.0
+
         def _resolve_task(idx_and_item: tuple[int, CatalogItem, list[str]]) -> tuple[int, dict | None, str | None]:
             idx, c_item, src_list = idx_and_item
             try:
@@ -274,6 +273,7 @@ class RunAutoIngestionUseCase:
                     currency=currency,
                     country=project_country,
                     cost_db_rows=cost_db_rows,
+                    deadline_ts=deadline_ts,
                 )
                 return idx, res, None
             except ValidationError as exc:
@@ -293,6 +293,7 @@ class RunAutoIngestionUseCase:
                 for i_res, off_res, err_res in pool.map(_resolve_task, tasks_input):
                     resolved_by_idx[i_res] = (off_res, err_res)
 
+        resolved_pairs: list[tuple[CatalogItem, dict]] = []
         for idx, catalog_item in enumerate(catalog_items):
             offer, skip_err = resolved_by_idx[idx]
             if offer is None:
@@ -318,6 +319,31 @@ class RunAutoIngestionUseCase:
                     }
                 )
                 continue
+            resolved_pairs.append((catalog_item, offer))
+
+        if not resolved_pairs:
+            self._scraping.update_job_status(
+                job.id,
+                status=ScrapingJobStatus.FAILED,
+                results_count=0,
+                error_message="Nenhum item com preço encontrado nas fontes consultadas.",
+            )
+            raise ValidationError(
+                "Nenhum item com preço encontrado nas fontes consultadas. "
+                "Os itens anteriores foram preservados; tente novamente ou adicione itens manualmente."
+            )
+
+        # Só substitui os itens/orçamentos antigos após garantir nova resolução válida
+        if replace_existing and existing:
+            if hasattr(self._budgets, "delete_by_project"):
+                self._budgets.delete_by_project(project_id)
+            if self._projects is not None and hasattr(self._projects, "set_has_approved_budget"):
+                self._projects.set_has_approved_budget(project_id, False)
+            if hasattr(self._items, "delete"):
+                for old_item in existing:
+                    self._items.delete(old_item.id)
+
+        for catalog_item, offer in resolved_pairs:
 
             unit_price = offer["unit_price"]
             source_display = label_for_price_source(
@@ -489,6 +515,7 @@ class RunAutoIngestionUseCase:
             items=budget_items_payload,
         )
 
+        marketplace_count = sum(1 for t in transparency if t.get("from_marketplace"))
         self._audit.create(
             project_id=project_id,
             entity_type=AuditEntityType.BUDGET,
@@ -502,11 +529,31 @@ class RunAutoIngestionUseCase:
                 "budget_number": budget_number,
                 "items": len(created),
                 "sources": sorted(sources_used),
+                "transparency_summary": {
+                    "items_count": len(created),
+                    "marketplace_count": marketplace_count,
+                    "reference_count": max(0, len(created) - marketplace_count),
+                    "sources_count": len(sources_used),
+                },
             },
         )
 
         proforma_out = None
         if generate_proforma:
+            if hasattr(self._budgets, "approve_budget"):
+                budget = self._budgets.approve_budget(budget.id, actor_id)
+                if self._projects is not None and hasattr(self._projects, "set_has_approved_budget"):
+                    self._projects.set_has_approved_budget(project_id, True)
+                self._audit.create(
+                    project_id=project_id,
+                    entity_type=AuditEntityType.BUDGET,
+                    entity_id=budget.id,
+                    action=AuditAction.BUDGET_APPROVED,
+                    actor_id=actor_id,
+                    data_hash=verification_hash,
+                    ip_address=ip_address,
+                    metadata={"auto_ingestion": True, "budget_number": budget_number},
+                )
             invoice_number = self._budgets.next_invoice_number()
             proforma_hash = self._hash.hash_dict(
                 {
@@ -690,6 +737,7 @@ class RunAutoIngestionUseCase:
         currency: str,
         country: str = "AO",
         cost_db_rows: list[dict] | None = None,
+        deadline_ts: float | None = None,
     ) -> dict:
         products: list[ScrapedProduct] = []
         ref_converted = convert_scraped_price(
@@ -724,7 +772,8 @@ class RunAutoIngestionUseCase:
                 country=country,
             )
 
-        if not products and catalog_item.pricing_mode in ("scrape", "hybrid"):
+        within_deadline = deadline_ts is None or time.monotonic() < deadline_ts
+        if not products and within_deadline and catalog_item.pricing_mode in ("scrape", "hybrid"):
             products = self._orchestrator.search(
                 catalog_item.search_query,
                 sources,

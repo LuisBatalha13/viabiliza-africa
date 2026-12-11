@@ -660,6 +660,13 @@ class BfaReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.2 * cm))
 
         self.elements.append(Paragraph(self._t("2.3. Garantias Disponíveis e Calendarização de Execução", "2.3. Available Collateral &amp; Implementation Schedule"), self.styles["BfaSubchapter"]))
+        sec_str = str(getattr(p, "sector", "") or "").lower()
+        is_asset_light = any(k in sec_str for k in ("fintech", "tech", "soft", "consult", "educa", "commerce", "retail", "service"))
+        sec_collat_desc = (
+            self._t("Contratos Institucionais, Receitas Consignadas e Software/Activos", "Institutional Off-take Contracts, Assigned Revenues &amp; Software/IP")
+            if is_asset_light
+            else self._t("Benfeitorias e Instalações Operacionais / Infraestruturas", "Facilities, Buildings &amp; Operating Premises")
+        )
         t_garantias = self._bfa_table(
             [self._t("NATUREZA DA GARANTIA", "COLLATERAL TYPE"), self._t("DESCRIÇÃO DOS ACTIVOS", "ASSET DESCRIPTION"), self._t(f"VALOR ESTIMADO ({self.currency})", f"EST. VALUE ({self.currency})"), self._t("GRAU DE COBERTURA", "COVERAGE RATIO")],
             [
@@ -672,12 +679,48 @@ class BfaReportPdf(PdfReportBuilder):
                     self._safe_money(inv_total * 0.70),
                     self._t("82.4% da Dívida", "82.4% of Debt"),
                 ],
-                [self._t("Hipoteca Imobiliária", "Real Estate Mortgage"), self._t("Benfeitorias e Instalações Operacionais / Armazéns", "Facilities, Buildings &amp; Operating Premises"), self._safe_money(inv_total * 0.40), self._t("47.1% da Dívida", "47.1% of Debt")],
+                [self._t("Consignação de Receitas / Hipoteca", "Revenue Assignment / Mortgage"), sec_collat_desc, self._safe_money(inv_total * 0.40), self._t("47.1% da Dívida", "47.1% of Debt")],
                 [self._t("Fiança Pessoal / Aval", "Sponsor Guarantee"), self._t("Aval Pessoal e Solidário dos Sócios da Empresa", "Joint &amp; Several Guarantee by Shareholders"), self._safe_money(debt_val), self._t("100.0% da Dívida", "100.0% of Debt")],
             ],
             col_widths=[4.5 * cm, 7.0 * cm, 3.5 * cm, 2.5 * cm],
         )
         self.elements.append(t_garantias)
+
+        from app.domain.catalog.expansion_helper import build_expansion_report_context
+
+        exp_ctx = build_expansion_report_context(
+            cash_flows=self.data.cash_flows,
+            indicators_summary=self.data.indicators_summary,
+            assumptions=self.data.assumptions,
+            exchange_rate=1.0,
+            language=self.lang,
+        )
+        if exp_ctx:
+            self.elements.append(Spacer(1, 0.25 * cm))
+            self.elements.append(
+                Paragraph(
+                    self._t("2.4. Enquadramento de Expansão Empresarial (Brownfield &amp; Balanço Inicial)", "2.4. Brownfield Corporate Expansion &amp; Incremental Appraisal"),
+                    self.styles["BfaSubchapter"],
+                )
+            )
+            exp_rows = [
+                [lbl, self._format_converted_money(val) if hasattr(self, "_format_converted_money") else self._money(val), note]
+                for lbl, val, note in exp_ctx["summary_rows"]
+            ]
+            if exp_ctx.get("incremental_npv") is not None:
+                exp_rows.append([
+                    self._t("VAL Incremental / DSCR Consolidado", "Incremental NPV / Consolidated DSCR"),
+                    f"{self._money(exp_ctx['incremental_npv'])} / {exp_ctx.get('consolidated_min_dscr') or '—'}x",
+                    self._t("Rentabilidade estrita do projecto de expansão", "Incremental return above baseline operations"),
+                ])
+            self.elements.append(
+                self._bfa_table(
+                    [self._t("PARÂMETRO BROWNFIELD", "BROWNFIELD METRIC"), f"{self._t('VALOR', 'VALUE')} ({self.currency})", self._t("NOTA BNA/BFA", "CREDIT NOTE")],
+                    exp_rows,
+                    col_widths=[6.0 * cm, 4.2 * cm, 7.3 * cm],
+                )
+            )
+
         self._bfa_footer(4)
 
         # =========================================================================

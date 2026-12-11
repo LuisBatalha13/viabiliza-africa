@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   CheckCircle2,
   FileText,
@@ -74,25 +74,30 @@ export function SendReportEmailModal({
       ? t("email.subjectShort")
       : undefined;
 
-  function resetForm(nextReport: Report | null) {
-    setToEmail("");
-    setSubject(
-      nextReport
-        ? `ViabilizA+ África — ${nextReport.title || nextReport.report_type_label}`
-        : "",
-    );
-    const title = nextReport?.title || nextReport?.report_type_label || "";
-    setMessage(
-      nextReport
-        ? t("email.defaultBody", { title, project: project.name })
-        : "",
-    );
-    setSentReceipt(null);
-  }
+  const resetForm = useCallback(
+    (nextReport: Report | null) => {
+      setToEmail("");
+      setSubject(
+        nextReport
+          ? `ViabilizA+ África — ${nextReport.title || nextReport.report_type_label}`
+          : "",
+      );
+      const title = nextReport?.title || nextReport?.report_type_label || "";
+      setMessage(
+        nextReport
+          ? t("email.defaultBody", { title, project: project.name })
+          : "",
+      );
+      setSentReceipt(null);
+    },
+    [project.name, t],
+  );
 
-  if (open && report && subject === "" && !sentReceipt) {
-    resetForm(report);
-  }
+  useEffect(() => {
+    if (open && report) {
+      resetForm(report);
+    }
+  }, [open, report, resetForm]);
 
   async function handleSend() {
     if (!report) return;

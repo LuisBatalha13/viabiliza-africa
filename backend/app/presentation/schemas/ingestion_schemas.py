@@ -10,11 +10,20 @@ class CreateCostItemSchema(Schema):
     quantity = fields.Decimal(required=True, places=4, as_string=True, validate=validate.Range(min=0.0001))
     unit = fields.String(load_default="un", validate=validate.Length(max=30))
     unit_price = fields.Decimal(required=True, places=2, as_string=True, validate=validate.Range(min=0))
+    currency = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5))
     supplier_nif = fields.String(allow_none=True, validate=validate.Length(max=50))
     supplier_name = fields.String(allow_none=True, validate=validate.Length(max=200))
     asset_class = fields.String(allow_none=True, validate=validate.Length(max=50))
     cost_center = fields.String(allow_none=True, validate=validate.Length(max=80))
     cost_group = fields.String(allow_none=True, validate=validate.Length(max=100))
+
+
+class BulkCreateCostItemsSchema(Schema):
+    items = fields.List(
+        fields.Nested(CreateCostItemSchema),
+        required=True,
+        validate=validate.Length(min=1, max=100),
+    )
 
 
 class UpdateCostItemSchema(Schema):
@@ -23,6 +32,7 @@ class UpdateCostItemSchema(Schema):
     quantity = fields.Decimal(places=4, as_string=True, validate=validate.Range(min=0.0001))
     unit = fields.String(validate=validate.Length(max=30))
     unit_price = fields.Decimal(places=2, as_string=True, validate=validate.Range(min=0))
+    currency = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=5))
     asset_class = fields.String(allow_none=True, validate=validate.Length(max=50))
     cost_center = fields.String(allow_none=True, validate=validate.Length(max=80))
     cost_group = fields.String(allow_none=True, validate=validate.Length(max=100))

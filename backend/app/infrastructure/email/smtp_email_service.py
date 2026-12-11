@@ -1,4 +1,6 @@
+import base64
 import logging
+import os
 import smtplib
 import threading
 import time
@@ -6,6 +8,8 @@ from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, parseaddr
+
+import requests
 
 from app.application.interfaces.email_service import IEmailService
 from app.application.services.integration_config_service import IntegrationConfigService
@@ -15,7 +19,7 @@ from app.infrastructure.email.templates import render_password_reset_email, rend
 
 logger = logging.getLogger(__name__)
 
-SMTP_TIMEOUT_SECONDS = 12
+SMTP_TIMEOUT_SECONDS = 10
 _DEFAULT_FROM_NAME = "ViabilizA+ África"
 
 _PLACEHOLDER_SMTP_VALUES = frozenset({"...", "changeme", "your_smtp_host", "smtp.example.com"})
@@ -232,6 +236,55 @@ class SmtpEmailService(IEmailService):
             )
         return sent
 
+    def _send_via_resend(
+        self,
+        *,
+        to_email: str,
+        subject: str,
+        body_html: str,
+        body_text: str,
+        pdf_bytes: bytes | None = None,
+        filename: str | None = None,
+    ) -> bool:
+        api_key = (os.getenv("RESEND_API_KEY") or "").strip()
+        if not api_key:
+            return False
+        from_addr = (os.getenv("RESEND_FROM") or self._config.SMTP_FROM or "ViabilizA+ África <noreply@viabiliza-africa.com>").strip()
+        payload: dict = {
+            "from": from_addr,
+            "to": [to_email],
+            "subject": subject,
+            "html": body_html,
+            "text": body_text,
+        }
+        if pdf_bytes is not None and filename:
+            payload["attachments"] = [
+                {
+                    "filename": filename,
+                    "content": base64.b64encode(pdf_bytes).decode("ascii"),
+                }
+            ]
+        try:
+            resp = requests.post(
+                "https://api.resend.com/emails",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json=payload,
+                timeout=SMTP_TIMEOUT_SECONDS,
+            )
+            if 200 <= resp.status_code < 300:
+                logger.info("Email enviado via Resend API para %s | assunto=%s", to_email, subject)
+                return True
+            raise ValidationError(
+                f"Falha ao enviar email via Resend ({resp.status_code}): {resp.text[:240]}"
+            )
+        except ValidationError:
+            raise
+        except Exception as exc:
+            raise ValidationError(f"Erro na ligação ao serviço Resend: {exc}") from exc
+
     def send_report_email(
         self,
         to_email: str,
@@ -242,6 +295,16 @@ class SmtpEmailService(IEmailService):
         pdf_bytes: bytes,
         filename: str,
     ) -> None:
+        if self._send_via_resend(
+            to_email=to_email,
+            subject=subject,
+            body_html=body_html,
+            body_text=body_text,
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+        ):
+            return
+
         message = MIMEMultipart("mixed")
 
         alt = MIMEMultipart("alternative")
@@ -255,10 +318,9 @@ class SmtpEmailService(IEmailService):
 
         sent = self._send(to_email=to_email, subject=subject, message=message)
         if not sent:
-            logger.warning(
-                "Relatório PDF (%s bytes) não enviado por SMTP — modo simulado para %s",
-                len(pdf_bytes),
-                to_email,
+            raise ValidationError(
+                "Envio de email não configurado no servidor (SMTP_HOST e RESEND_API_KEY em falta). "
+                "Descarregue o relatório PDF ou utilize a partilha rápida por WhatsApp."
             )
 
     def send_report_email_async(
@@ -272,25 +334,12 @@ class SmtpEmailService(IEmailService):
         filename: str,
         on_error=None,
     ) -> None:
-        """Envia em background para a API responder de imediato."""
-
-        def _worker() -> None:
-            try:
-                self.send_report_email(
-                    to_email,
-                    subject=subject,
-                    body_html=body_html,
-                    body_text=body_text,
-                    pdf_bytes=pdf_bytes,
-                    filename=filename,
-                )
-            except Exception as exc:  # noqa: BLE001
-                logger.exception("Envio assíncrono de relatório falhou para %s", to_email)
-                if on_error is not None:
-                    on_error(exc)
-
-        threading.Thread(
-            target=_worker,
-            name=f"smtp-report-{to_email[:24]}",
-            daemon=True,
-        ).start()
+        """Deprecated em serverless: executa de forma síncrona segura para não perder entrega."""
+        self.send_report_email(
+            to_email,
+            subject=subject,
+            body_html=body_html,
+            body_text=body_text,
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+        )
