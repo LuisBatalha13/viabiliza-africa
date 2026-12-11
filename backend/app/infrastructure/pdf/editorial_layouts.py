@@ -105,6 +105,21 @@ class PageKindAnchor(Flowable):
             fn(self.kind)
 
 
+class PageSurfaceAnchor(Flowable):
+    """Define a cor de fundo integral da página actual (ex.: #003E5F no divisor Rainha Njinga)."""
+
+    def __init__(self, surface_hex: str) -> None:
+        super().__init__()
+        self.surface_hex = surface_hex
+        self.width = 0
+        self.height = 0
+
+    def draw(self) -> None:
+        fn = getattr(self.canv, "set_page_surface", None)
+        if callable(fn):
+            fn(self.surface_hex)
+
+
 # ---------------------------------------------------------------------------
 # ILUSTRAÇÕES VECTORIAIS (SKYLINE ARQUITECTÓNICO, DIVISOR E EMBLEMA)
 # ---------------------------------------------------------------------------
@@ -254,7 +269,7 @@ def draw_pareto_cover_background(
 ) -> None:
     """Desenha capa editorial limpa em branco com logótipo prioritário, imagem HD do sector/cidade e rodapé completo."""
     from app.infrastructure.pdf.sector_photos import (
-        draw_hd_cover_photo,
+        draw_faded_cover_photo,
         draw_header_logo,
         draw_segmented_hex_emblem,
         resolve_cover_logo_bytes,
@@ -335,16 +350,31 @@ def draw_pareto_cover_background(
             project_photos=project_photos,
             branding=branding,
         )
-        if cover_src is not None:
+        if cover_src is not None and hasattr(cover_src, "exists"):
+            draw_faded_cover_photo(
+                c,
+                photo_path=cover_src,
+                x=margin_x,
+                y=2.12 * cm,
+                width=W - 2 * margin_x,
+                height=13.55 * cm,
+                top_bg_hex=bg_hex,
+                tint_hex=theme.primary_hex,
+                tint_strength=0.06,
+                max_alpha=255,
+            )
+        elif cover_src is not None:
+            from app.infrastructure.pdf.sector_photos import draw_hd_cover_photo
+
             draw_hd_cover_photo(
                 c,
                 source=cover_src,
                 x=margin_x,
-                y=2.30 * cm,
+                y=2.12 * cm,
                 width=W - 2 * margin_x,
-                height=11.35 * cm,
-                border_color=PARETO_LINE,
-                corner_radius=6.0,
+                height=13.55 * cm,
+                border_color=None,
+                corner_radius=4.0,
             )
         else:
             draw_architectural_skyline_vector(
@@ -737,16 +767,22 @@ def build_section_divider_flowables(
     """Constrói página divisora de Parte (I..IV) estilo Pareto com 'MENSAGENS-CHAVE' e ilustração dedicada."""
     from app.infrastructure.pdf.sector_photos import (
         DIVIDER_CAPTION_BY_SECTION,
+        DIVIDER_DARK_BG_BY_SECTION,
         draw_divider_editorial_illustration,
         resolve_part_divider_photo_source,
     )
 
     en = (language or "pt").lower().startswith("en")
+    code_up = (section_code or "").strip().upper()
+    dark_bg_hex = None
+    if not (isinstance(branding, dict) and branding.get(f"divider_{code_up.lower()}_image")):
+        dark_bg_hex = DIVIDER_DARK_BG_BY_SECTION.get(code_up)
+
     msg_title = "KEY MESSAGES" if en else "MENSAGENS-CHAVE"
     part_prefix = f"PART {roman}" if en else f"PARTE {roman}"
     bullets_html = "".join(
-        f"<font color='{PARETO_PINE_HEX}'><b>•</b></font> {m}<br/>"
-        for m in key_messages[:4]
+        f"<font color='{'#C6973F' if dark_bg_hex else PARETO_PINE_HEX}'><b>•</b></font> {m}<br/>"
+        for m in key_messages[:3]
     )
 
     div_src = resolve_part_divider_photo_source(
@@ -754,7 +790,7 @@ def build_section_divider_flowables(
         project_photos=project_photos,
         branding=branding,
     )
-    cap_pair = DIVIDER_CAPTION_BY_SECTION.get(section_code.upper())
+    cap_pair = DIVIDER_CAPTION_BY_SECTION.get(code_up)
     div_caption = (cap_pair[1] if en else cap_pair[0]) if cap_pair else None
 
     class _DividerIllustration(Flowable):
@@ -772,9 +808,11 @@ def build_section_divider_flowables(
                     y=0,
                     width=self.width,
                     height=self.height,
+                    section_code=code_up,
                     caption=div_caption,
-                    accent_color=PARETO_PINE,
-                    muted_color=PARETO_MUTED,
+                    dark_surface_hex=dark_bg_hex,
+                    accent_color=PARETO_GOLD if dark_bg_hex else PARETO_PINE,
+                    muted_color=colors.HexColor("#CBD5E1") if dark_bg_hex else PARETO_MUTED,
                 )
             else:
                 draw_architectural_skyline_vector(
@@ -783,55 +821,69 @@ def build_section_divider_flowables(
                     0,
                     self.width,
                     self.height,
-                    primary_color=PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary,
+                    primary_color=colors.white if dark_bg_hex else (PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary),
                     gold_color=PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary,
                     stroke_scale=0.85,
                     sector=sector,
                 )
 
-    out: list = [
+    title_hex = "#FFFFFF" if dark_bg_hex else PARETO_NAVY_HEX
+    sub_hex = "#CBD5E1" if dark_bg_hex else PARETO_MUTED_HEX
+    msg_hdr_hex = "#F8FAFC" if dark_bg_hex else PARETO_NAVY_HEX
+    body_clr = colors.HexColor("#F1F5F9") if dark_bg_hex else theme.text_dark
+    rule_clr = colors.HexColor("#C6973F") if dark_bg_hex else PARETO_NAVY
+    tri_clr = PARETO_GOLD if dark_bg_hex else PARETO_PINE
+
+    meta_one_line = f"{cutoff_label} · {sources_label}"
+    if len(meta_one_line) > 96:
+        meta_one_line = meta_one_line[:93].rstrip(" ·,") + "..."
+
+    out: list = []
+    if dark_bg_hex:
+        out.append(PageSurfaceAnchor(dark_bg_hex))
+    out.extend([
         SectionEntryAnchor(section_code, f"{part_prefix} — {title}", group="main"),
-        Spacer(1, 0.4 * cm),
-        build_triangle_marker(PARETO_PINE, size=11.0),
-        Spacer(1, 0.30 * cm),
+        Spacer(1, 0.85 * cm if dark_bg_hex else 1.25 * cm),
+        build_triangle_marker(tri_clr, size=10.5),
+        Spacer(1, 0.25 * cm),
         Paragraph(
-            f"<font color='{PARETO_NAVY_HEX}'><b>{part_prefix} — {title.upper()}</b></font>",
-            ParagraphStyle(f"DivTitle_{section_code}", fontName="Helvetica-Bold", fontSize=17.5, leading=22.0),
+            f"<font color='{title_hex}'><b>{part_prefix} — {title.upper()}</b></font>",
+            ParagraphStyle(f"DivTitle_{section_code}", fontName="Helvetica-Bold", fontSize=17.0, leading=21.5),
         ),
-        Spacer(1, 0.40 * cm),
-    ]
+        Spacer(1, 0.32 * cm),
+    ])
     rule_t = Table([[""]], colWidths=[width])
-    rule_t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)]))
+    rule_t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.3, rule_clr)]))
     out.append(rule_t)
-    out.append(Spacer(1, 0.38 * cm))
+    out.append(Spacer(1, 0.30 * cm))
 
     msg_box = Table(
         [
             [
                 Paragraph(
-                    f"<font color='{PARETO_NAVY_HEX}' size='10.5'><b>{msg_title}</b></font><br/>"
-                    f"<font color='{PARETO_MUTED_HEX}' size='7.4'>{cutoff_label} · {sources_label}</font>",
-                    ParagraphStyle(f"DivMH_{section_code}", leading=12.5),
+                    f"<font color='{msg_hdr_hex}' size='9.8'><b>{msg_title}</b></font>"
+                    f"  <font color='{sub_hex}' size='7.1'>·  {meta_one_line}</font>",
+                    ParagraphStyle(f"DivMH_{section_code}", leading=12.0),
                 )
             ],
             [
                 Paragraph(
                     bullets_html,
-                    ParagraphStyle(f"DivMB_{section_code}", fontName="Helvetica", fontSize=8.6, leading=13.5, textColor=theme.text_dark),
+                    ParagraphStyle(f"DivMB_{section_code}", fontName="Helvetica", fontSize=8.5, leading=13.8, textColor=body_clr),
                 )
             ],
         ],
         colWidths=[width],
     )
     msg_box.setStyle(TableStyle([
-        ("TOPPADDING", (0, 0), (-1, -1), 4),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 2),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 3),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 0),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 0),
     ]))
     out.append(msg_box)
-    out.append(Spacer(1, 0.55 * cm))
-    out.append(_DividerIllustration(width, 10.6 * cm))
+    out.append(Spacer(1, 0.30 * cm if dark_bg_hex else 0.45 * cm))
+    out.append(_DividerIllustration(width, 12.6 * cm if dark_bg_hex else 12.0 * cm))
     out.append(PageBreak())
     return out
 

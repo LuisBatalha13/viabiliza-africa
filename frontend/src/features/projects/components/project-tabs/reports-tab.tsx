@@ -309,7 +309,7 @@ export function ReportsTab({ project }: { project: Project }) {
       audience_en: "Rapid screening for banks and investors",
     },
   ]);
-  const [templateStyle, setTemplateStyle] = useState<ReportTemplateStyle>("classic");
+  const [templateStyle, setTemplateStyle] = useState<ReportTemplateStyle>("modern");
   const [templateOptions, setTemplateOptions] =
     useState<ReportTemplateOption[]>(DEFAULT_TEMPLATE_OPTIONS);
   const [language, setLanguage] = useState(locale);

@@ -10,6 +10,7 @@ import re
 from typing import Any
 
 from reportlab.lib import colors
+from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
@@ -17,15 +18,19 @@ PHOTOS_DIR = ASSETS_DIR / "photos"
 DIVIDERS_DIR = ASSETS_DIR / "dividers"
 
 DIVIDER_PHOTO_BY_SECTION: dict[str, str] = {
-    "I": "divider_part1_africa_market.jpg",
+    "I": "divider_part1_thinker.jpg",
     "II": "divider_part2_governance_njinga.jpg",
     "III": "divider_part3_finance_leba.jpg",
     "IV": "divider_part4_esg_nature.jpg",
 }
 
+DIVIDER_DARK_BG_BY_SECTION: dict[str, str] = {
+    "II": "#003E5F",
+}
+
 DIVIDER_CAPTION_BY_SECTION: dict[str, tuple[str, str]] = {
-    "I": ("Mercados Africanos & Integração SADC", "African Markets & SADC Integration"),
-    "II": ("Rainha Njinga Mbandi · Liderança & Estratégia", "Queen Njinga Mbandi · Strategy & Governance"),
+    "I": ("O Pensador de Angola · Mercados & Visão", "The Thinker of Angola · Markets & Vision"),
+    "II": ("Rainha Njinga Mbandi · Liderança & Estratégia", "Queen Njinga Mbandi · Leadership & Strategy"),
     "III": ("Serra da Leba · Corredores & Fluxos Financeiros", "Serra da Leba · Capital Corridors & Flows"),
     "IV": ("Capital Natural, Resiliência & IFC ESG", "Natural Capital, Resilience & IFC ESG"),
 }
@@ -610,6 +615,67 @@ def draw_hd_cover_photo(
         c.restoreState()
 
 
+@lru_cache(maxsize=24)
+def _load_soft_divider_image_bytes(
+    photo_path_str: str,
+    bg_hex: str = "#FFFFFF",
+    fade_top_frac: float = 0.20,
+    fade_bottom_frac: float = 0.08,
+    fade_side_frac: float = 0.05,
+) -> bytes:
+    """Funde suavemente as bordas de uma imagem editorial no fundo da página para evitar aspecto de caixa colada."""
+    from PIL import Image
+
+    im = Image.open(photo_path_str).convert("RGB")
+    w, h = im.size
+    if w > 1100:
+        nh = int(round(h * 1100 / w))
+        im = im.resize((1100, nh), Image.Resampling.LANCZOS)
+        w, h = im.size
+
+    bh = bg_hex.lstrip("#")
+    bg_rgb = (int(bh[0:2], 16), int(bh[2:4], 16), int(bh[4:6], 16))
+    bg_layer = Image.new("RGB", (w, h), bg_rgb)
+
+    y_alpha = Image.new("L", (1, h))
+    y_px = []
+    for y in range(h):
+        yf = y / max(1, h - 1)
+        a = 255
+        if fade_top_frac > 0 and yf < fade_top_frac:
+            t = yf / fade_top_frac
+            a = int(round(255 * (t * t * (3.0 - 2.0 * t))))
+        elif fade_bottom_frac > 0 and yf > (1.0 - fade_bottom_frac):
+            t = (1.0 - yf) / fade_bottom_frac
+            a = int(round(255 * (t * t * (3.0 - 2.0 * t))))
+        y_px.append(a)
+    y_alpha.putdata(y_px)
+    mask = y_alpha.resize((w, h))
+
+    if fade_side_frac > 0:
+        x_alpha = Image.new("L", (w, 1))
+        x_px = []
+        for x in range(w):
+            xf = x / max(1, w - 1)
+            a = 255
+            if xf < fade_side_frac:
+                t = xf / fade_side_frac
+                a = int(round(255 * (t * t * (3.0 - 2.0 * t))))
+            elif xf > (1.0 - fade_side_frac):
+                t = (1.0 - xf) / fade_side_frac
+                a = int(round(255 * (t * t * (3.0 - 2.0 * t))))
+            x_px.append(a)
+        x_alpha.putdata(x_px)
+        from PIL import ImageChops
+
+        mask = ImageChops.multiply(mask, x_alpha.resize((w, h)))
+
+    composited = Image.composite(im, bg_layer, mask)
+    out = io.BytesIO()
+    composited.save(out, format="JPEG", quality=88, optimize=True)
+    return out.getvalue()
+
+
 def draw_divider_editorial_illustration(
     c,
     *,
@@ -618,22 +684,95 @@ def draw_divider_editorial_illustration(
     y: float,
     width: float,
     height: float,
+    section_code: str = "",
     caption: str | None = None,
+    dark_surface_hex: str | None = None,
     accent_color: colors.Color = colors.HexColor("#2F5D50"),
     muted_color: colors.Color = colors.HexColor("#64748B"),
 ) -> None:
-    """Desenha ilustração de alta resolução num divisor de capítulo preservando proporção (estilo Pareto)."""
+    """Desenha ilustração editorial integrada ao fundo da página divisora (sem caixas ou bordas duras)."""
     if source is None:
         return
     c.saveState()
+    code = (section_code or "").strip().upper()
     try:
+        if dark_surface_hex and isinstance(source, Path) and source.exists():
+            # Ilustração de página inteira escura (ex.: Rainha Njinga Mbandi em Azul Petróleo #003E5F)
+            img_bytes = _load_soft_divider_image_bytes(
+                str(source),
+                bg_hex=dark_surface_hex,
+                fade_top_frac=0.14,
+                fade_bottom_frac=0.06,
+                fade_side_frac=0.05,
+            )
+            img_reader = ImageReader(io.BytesIO(img_bytes))
+            iw, ih = img_reader.getSize()
+            if iw > 0 and ih > 0:
+                target_h = height + 0.6 * cm
+                scale = min((width * 0.96) / float(iw), target_h / float(ih))
+                dw = iw * scale
+                dh = ih * scale
+                dx = x + (width - dw) * 0.42
+                dy = y - 0.95 * cm
+                c.drawImage(img_reader, dx, dy, width=dw, height=dh)
+                c.restoreState()
+                if caption:
+                    c.saveState()
+                    c.setFillColor(colors.Color(0.82, 0.88, 0.94, alpha=0.82))
+                    c.setFont("Helvetica", 6.8)
+                    c.drawRightString(x + width - 0.3 * cm, y + 0.05 * cm, caption)
+                    c.restoreState()
+                return
+
+        if code == "I" and isinstance(source, Path) and source.exists():
+            # O Pensador de Angola em gravura sobre branco puro — ancorado na base sem bordas
+            img_bytes = _load_optimized_image_bytes(str(source), None, 900, 88)
+            img_reader = ImageReader(io.BytesIO(img_bytes))
+            iw, ih = img_reader.getSize()
+            if iw > 0 and ih > 0:
+                scale = min((width * 0.66) / float(iw), (height + 0.9 * cm) / float(ih))
+                dw = iw * scale
+                dh = ih * scale
+                dx = x + (width - dw) * 0.32
+                dy = y - 0.35 * cm
+                c.drawImage(img_reader, dx, dy, width=dw, height=dh)
+                c.restoreState()
+                if caption:
+                    c.saveState()
+                    cap_x = min(x + width - 4.8 * cm, dx + dw + 0.45 * cm)
+                    cap_y = dy + dh * 0.62
+                    tri = c.beginPath()
+                    tri.moveTo(cap_x, cap_y + 11.0)
+                    tri.lineTo(cap_x + 5.5, cap_y + 11.0)
+                    tri.lineTo(cap_x + 2.75, cap_y + 6.0)
+                    tri.close()
+                    c.setFillColor(accent_color)
+                    c.drawPath(tri, stroke=0, fill=1)
+                    c.setFillColor(muted_color)
+                    c.setFont("Helvetica-Bold", 8.0)
+                    parts = [p.strip() for p in caption.split("·", 1)]
+                    c.drawString(cap_x, cap_y - 4.0, parts[0])
+                    if len(parts) > 1:
+                        c.setFont("Helvetica-Oblique", 7.2)
+                        c.drawString(cap_x, cap_y - 15.0, parts[1])
+                    c.restoreState()
+                return
+
+        # Divisores fotográficos em página clara (Parte III, IV): fusão degradê suave em branco, sem rectângulos duros
         if isinstance(source, Path):
             if not source.exists():
                 c.restoreState()
                 return
-            img_bytes = _load_optimized_image_bytes(str(source), None, 950, 76)
+            img_bytes = _load_soft_divider_image_bytes(
+                str(source),
+                bg_hex="#FFFFFF",
+                fade_top_frac=0.18,
+                fade_bottom_frac=0.06,
+                fade_side_frac=0.04,
+            )
         else:
-            img_bytes = _load_optimized_image_bytes("mem-div", source, 950, 76)
+            img_bytes = _load_optimized_image_bytes("mem-div", source, 950, 80)
+
         img_reader = ImageReader(io.BytesIO(img_bytes))
         iw, ih = img_reader.getSize()
         if iw > 0 and ih > 0:
@@ -644,15 +783,12 @@ def draw_divider_editorial_illustration(
             dh = ih * scale
             dx = x + (width - dw) / 2.0
             dy = y + cap_h + (avail_h - dh) / 2.0
-            p = c.beginPath()
-            p.roundRect(dx, dy, dw, dh, 6.0)
-            c.clipPath(p, stroke=0, fill=0)
             c.drawImage(img_reader, dx, dy, width=dw, height=dh)
             c.restoreState()
 
             if caption:
                 c.saveState()
-                cx = dx
+                cx = dx + 0.15 * cm
                 cy = y + 2.0
                 tri = c.beginPath()
                 tri.moveTo(cx, cy + 5.0)
@@ -662,7 +798,7 @@ def draw_divider_editorial_illustration(
                 c.setFillColor(accent_color)
                 c.drawPath(tri, stroke=0, fill=1)
                 c.setFillColor(muted_color)
-                c.setFont("Helvetica-Oblique", 7.2)
+                c.setFont("Helvetica-Oblique", 7.4)
                 c.drawString(cx + 9.0, cy + 0.5, caption)
                 c.restoreState()
             return

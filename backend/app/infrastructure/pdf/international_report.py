@@ -76,6 +76,7 @@ from app.infrastructure.pdf.editorial_layouts import (
     PARETO_STEEL_HEX,
     FigureEntryAnchor,
     PageKindAnchor,
+    PageSurfaceAnchor,
     SectionEntryAnchor,
     TableEntryAnchor,
     build_action_title_block,
@@ -1047,6 +1048,20 @@ class InternationalReportPdf(PdfReportBuilder):
             txt = self._safe_money_nowrap(v)
         return Paragraph(f"<b>{txt}</b>" if bold else txt, st)
 
+    def _stmt_num(self, amount: float, *, bold: bool = False, compact: bool = True, zero_dash: bool = False) -> Paragraph:
+        """Formata cifra numérica pura (sem repetir moeda) para mapas multi-anuais com unidade no cabeçalho."""
+        st = (
+            (self.styles["ExecNumCompactBold"] if bold else self.styles["ExecNumCompact"])
+            if compact
+            else (self.styles["ExecNumBold"] if bold else self.styles["ExecNum"])
+        )
+        v = float(amount or 0.0) * float(self.data.exchange_rate or 1.0)
+        if zero_dash and abs(v) < 0.005:
+            return Paragraph("<b>—</b>" if bold else "—", st)
+        raw = f"{abs(v):,.2f}"
+        txt = f"({raw})" if v < -0.005 else raw
+        return Paragraph(f"<b>{txt}</b>" if bold else txt, st)
+
     def _stmt_table(
         self,
         headers: list[str],
@@ -1263,8 +1278,8 @@ class InternationalReportPdf(PdfReportBuilder):
             f"<b>Promoter Company:</b> {promoter_lbl}",
         )
 
-        # Topo reservado abaixo da barra de logotipo da capa (~2.48 cm do topo) com respiro amplo estilo Pareto
-        self.elements.append(Spacer(1, 2.25 * cm))
+        # Topo reservado abaixo da barra de logotipo da capa (~2.48 cm do topo) com respiro limpo
+        self.elements.append(Spacer(1, 1.45 * cm))
         eye_row = Table(
             [[
                 build_triangle_marker(PARETO_PINE, size=10.5),
@@ -1277,7 +1292,7 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         eye_row.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
         self.elements.append(eye_row)
-        self.elements.append(Spacer(1, 0.38 * cm))
+        self.elements.append(Spacer(1, 0.34 * cm))
 
         # Título simples e claro em Azul-Marinho Profundo
         self.elements.append(
@@ -1286,28 +1301,64 @@ class InternationalReportPdf(PdfReportBuilder):
                 ParagraphStyle(
                     "ParCovTitle",
                     fontName="Helvetica-Bold",
-                    fontSize=24.0,
-                    leading=29.5,
+                    fontSize=23.5,
+                    leading=28.5,
                     textColor=PARETO_NAVY if t.key != "classic" else t.primary,
                 ),
             )
         )
-        self.elements.append(Spacer(1, 0.42 * cm))
+        self.elements.append(Spacer(1, 0.38 * cm))
 
-        # Empresa Promotora + contexto geográfico e sectorial limpo
+        # Empresa Promotora + faixa minimalista de metadados de investimento (4 colunas limpas)
         self.elements.append(
             Paragraph(
                 f"<font color='{PARETO_NAVY_HEX}'>{promoter_line}</font>",
-                ParagraphStyle("ParCovPromoter", fontName="Helvetica", fontSize=12.5, leading=16.5),
+                ParagraphStyle("ParCovPromoter", fontName="Helvetica", fontSize=12.0, leading=15.5),
             )
         )
-        self.elements.append(Spacer(1, 0.20 * cm))
-        self.elements.append(
+        self.elements.append(Spacer(1, 0.38 * cm))
+
+        cp_cov = self._country_profile
+        norm_short = (
+            "BNA 10/2020 · IFC / PGC"
+            if str(getattr(p, "country", "AO")).upper() == "AO"
+            else f"IFRS · IFC · {cp_cov['central_bank'].split('(')[0].strip()[:14]}"
+        )
+        meta_cells = [
             Paragraph(
-                f"<font color='{PARETO_STEEL_HEX}'>{deliv_label}  |  {loc_lbl}  |  {self._sector_pt}  |  {horizon} {yr_unit}</font>",
-                ParagraphStyle("ParCovSub", fontName="Helvetica", fontSize=9.8, leading=13.5),
-            )
-        )
+                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('FINALIDADE / ESCOPO', 'DOCUMENT SCOPE')}</b></font><br/>"
+                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{deliv_label}</b></font>",
+                ParagraphStyle("CovM1", leading=11.0),
+            ),
+            Paragraph(
+                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('LOCALIZAÇÃO', 'LOCATION')}</b></font><br/>"
+                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{loc_lbl}</b></font>",
+                ParagraphStyle("CovM2", leading=11.0),
+            ),
+            Paragraph(
+                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('SECTOR & HORIZONTE', 'SECTOR & HORIZON')}</b></font><br/>"
+                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{self._sector_pt} · {horizon} {yr_unit}</b></font>",
+                ParagraphStyle("CovM3", leading=11.0),
+            ),
+            Paragraph(
+                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('MOEDA & NORMATIVO', 'CURRENCY & STANDARD')}</b></font><br/>"
+                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{self.currency} · {norm_short[:26]}</b></font>",
+                ParagraphStyle("CovM4", leading=11.0),
+            ),
+        ]
+        meta_strip = Table([meta_cells], colWidths=[4.8 * cm, 4.4 * cm, 4.4 * cm, 4.4 * cm])
+        meta_strip.setStyle(TableStyle([
+            ("LINEABOVE", (0, 0), (-1, 0), 1.1, PARETO_NAVY),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.55, PARETO_LINE),
+            ("LINEBEFORE", (1, 0), (-1, 0), 0.5, PARETO_LINE),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("LEFTPADDING", (0, 0), (0, 0), 0),
+        ]))
+        self.elements.append(meta_strip)
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -3053,8 +3104,8 @@ class InternationalReportPdf(PdfReportBuilder):
                             self._t("ENQUADRAMENTO", "STATUS"),
                         ],
                         rev_rows,
-                        col_widths=[4.8 * cm, 2.8 * cm, 3.8 * cm, 2.8 * cm, 1.4 * cm, 2.4 * cm],
-                        h_pad=2.0,
+                        col_widths=[4.6 * cm, 2.5 * cm, 3.4 * cm, 3.0 * cm, 1.4 * cm, 3.1 * cm],
+                        h_pad=1.8,
                     )
                 )
                 self.elements.append(Spacer(1, 0.16 * cm))
@@ -3131,7 +3182,7 @@ class InternationalReportPdf(PdfReportBuilder):
             num_bold_style = self.styles["ExecNumCompactBold"] if c_len > 5 else self.styles["ExecNumBold"]
 
             def _dre_num(v: float, bold: bool = False, zero_dash: bool = False) -> Paragraph:
-                return self._stmt_money(v, bold=bold, compact=(c_len > 5), zero_dash=zero_dash)
+                return self._stmt_num(v, bold=bold, compact=(c_len > 5), zero_dash=zero_dash)
 
             def _dre_pct(pct_str: str) -> Paragraph:
                 return Paragraph(pct_str, num_style)
@@ -3171,6 +3222,13 @@ class InternationalReportPdf(PdfReportBuilder):
                 highlight_col=1,
                 h_pad=1.8 if c_len <= 5 else 1.1,
             )
+            if b_idx == 0:
+                self.elements.append(
+                    TableEntryAnchor(
+                        self._t("QUADRO 2", "TABLE 2"),
+                        self._t(f"Demonstração de Resultados Previsional (DRE · {self.currency})", f"Projected Income Statement (P/L · {self.currency})"),
+                    )
+                )
             self.elements.append(t_dre)
         self.elements.append(Spacer(1, 0.35 * cm))
 
@@ -3281,15 +3339,15 @@ class InternationalReportPdf(PdfReportBuilder):
 
         cf_slices = self._chunk_list(list(range(n_cols)), 6) if n_cols > 7 else [list(range(n_cols))]
         for c_blk_i, idx_chunk in enumerate(cf_slices):
+            cont_hdr = None
             if c_blk_i > 0:
-                self.elements.append(Spacer(1, 0.2 * cm))
-                self.elements.append(Paragraph(f"<b>{self._t('6.1 (Cont.). Fluxos de Caixa — Anos', '6.1 (Cont.). Cash Flows — Years')} {years[idx_chunk[0]]}–{years[idx_chunk[-1]]}</b>", self.styles["ExecH2"]))
+                cont_hdr = Paragraph(f"<b>{self._t('6.1 (Cont.). Fluxos de Caixa — Anos', '6.1 (Cont.). Cash Flows — Years')} {years[idx_chunk[0]]}–{years[idx_chunk[-1]]}</b>", self.styles["ExecH2"])
             c_len = len(idx_chunk)
             num_style = self.styles["ExecNumCompact"] if c_len > 5 else self.styles["ExecNum"]
             num_bold = self.styles["ExecNumCompactBold"] if c_len > 5 else self.styles["ExecNumBold"]
 
             def _cf_num(v: float, bold: bool = False, zero_dash: bool = False) -> Paragraph:
-                return self._stmt_money(v, bold=bold, compact=(c_len > 5), zero_dash=zero_dash)
+                return self._stmt_num(v, bold=bold, compact=(c_len > 5), zero_dash=zero_dash)
 
             empty_cf = [Paragraph("", num_style) for _ in idx_chunk]
             cf_table_rows = [
@@ -3318,7 +3376,17 @@ class InternationalReportPdf(PdfReportBuilder):
                 highlight_col=1 if len(idx_chunk) <= 1 else 2 if int(years[idx_chunk[0]]) == 0 else 1,
                 h_pad=1.4 if c_len <= 6 else 1.0,
             )
-            self.elements.append(t_cf)
+            if c_blk_i == 0:
+                self.elements.append(
+                    TableEntryAnchor(
+                        self._t("QUADRO 3", "TABLE 3"),
+                        self._t(f"Mapa de Cash Flow Projetado (FCFF / FCFE · {self.currency})", f"Projected Cash Flow Schedule (FCFF / FCFE · {self.currency})"),
+                    )
+                )
+                self.elements.append(t_cf)
+            else:
+                self.elements.append(Spacer(1, 0.18 * cm))
+                self.elements.append(KeepTogether([cont_hdr, t_cf]))
         self.elements.append(Spacer(1, 0.14 * cm))
 
         # 6.2 Serviço da Dívida e Rácio DSCR
@@ -3357,15 +3425,15 @@ class InternationalReportPdf(PdfReportBuilder):
             d_num_bold = self.styles["ExecNumCompactBold"] if d_len > 5 else self.styles["ExecNumBold"]
 
             def _ds_num(v: float, bold: bool = False, zero_dash: bool = False) -> Paragraph:
-                return self._stmt_money(v, bold=bold, compact=(d_len > 5), zero_dash=zero_dash)
+                return self._stmt_num(v, bold=bold, compact=(d_len > 5), zero_dash=zero_dash)
 
             dscr_rows = [
-                [self._t("CFADS (Tab. 6.1)", "CFADS (Table 6.1)")] + [_ds_num(cfads_op[i]) for i in op_chunk],
-                [self._t("Amortização Capital", "Principal Repayment")] + [_ds_num(principal_op[i], zero_dash=True) for i in op_chunk],
-                [self._t("Juros Financeiros", "Interest Expense")] + [_ds_num(interest_op[i], zero_dash=True) for i in op_chunk],
-                [Paragraph(f"<b>{self._t('Total Serviço da Dívida', 'Total Debt Service')}</b>", self.styles["ExecCellBold"])] + [_ds_num(ds_op[i], bold=True) for i in op_chunk],
+                [self._t(f"CFADS (Tab. 6.1 · {self.currency})", f"CFADS (Table 6.1 · {self.currency})")] + [_ds_num(cfads_op[i]) for i in op_chunk],
+                [self._t(f"Amortização Capital ({self.currency})", f"Principal ({self.currency})")] + [_ds_num(principal_op[i], zero_dash=True) for i in op_chunk],
+                [self._t(f"Juros Financeiros ({self.currency})", f"Interest ({self.currency})")] + [_ds_num(interest_op[i], zero_dash=True) for i in op_chunk],
+                [Paragraph(f"<b>{self._t(f'Total Serviço Dívida ({self.currency})', f'Total Debt Service ({self.currency})')}</b>", self.styles["ExecCellBold"])] + [_ds_num(ds_op[i], bold=True) for i in op_chunk],
                 [Paragraph(f"<b>{self._t('RÁCIO DSCR ANUAL', 'ANNUAL DSCR RATIO')}</b>", self.styles["ExecCellBold"])] + [Paragraph(f"<b>{dscr_strs[i]}</b>", self.styles["ExecNumBold"]) for i in op_chunk],
-                [self._t("Meta Bancável / DFI", "Banking / DFI Covenant")] + [Paragraph("> 1.25x (Min 1.20x)", d_num_style) for _ in op_chunk],
+                [self._t("Meta Bancável / DFI (BNA >= 1.20x)", "Banking / DFI Covenant (BNA >= 1.20x)")] + [Paragraph(">= 1.25x", d_num_style) for _ in op_chunk],
             ]
             dscr_rtypes = ["item", "item", "item", "subtotal", "total", "pct"]
             lbl_d_w = 4.4 * cm if d_len <= 5 else 3.7 * cm
@@ -3378,6 +3446,13 @@ class InternationalReportPdf(PdfReportBuilder):
                 highlight_col=1,
                 h_pad=1.4,
             )
+            if d_blk_i == 0:
+                self.elements.append(
+                    TableEntryAnchor(
+                        self._t("QUADRO 4", "TABLE 4"),
+                        self._t("Serviço da Dívida & Rácio DSCR Anual", "Debt Service & Annual DSCR Schedule"),
+                    )
+                )
             self.elements.append(t_dscr)
         self.elements.append(Spacer(1, 0.12 * cm))
 
@@ -3532,7 +3607,7 @@ class InternationalReportPdf(PdfReportBuilder):
 
                 def _bn(key: str, bold: bool = False, zero_dash: bool = False) -> list[Paragraph]:
                     return [
-                        self._stmt_money(float(bs_list[i].get(key, 0.0)), bold=bold, compact=(c_len > 5), zero_dash=zero_dash)
+                        self._stmt_num(float(bs_list[i].get(key, 0.0)), bold=bold, compact=(c_len > 5), zero_dash=zero_dash)
                         for i in idx_chunk
                     ]
 
@@ -3568,6 +3643,13 @@ class InternationalReportPdf(PdfReportBuilder):
                     highlight_col=1 if len(idx_chunk) <= 1 else 2 if bs_years[idx_chunk[0]] == 0 else 1,
                     h_pad=1.2,
                 )
+                if bs_blk_i == 0:
+                    self.elements.append(
+                        TableEntryAnchor(
+                            self._t("QUADRO 5", "TABLE 5"),
+                            self._t(f"Balanço Previsional Consolidado ({self.currency})", f"Projected Balance Sheet ({self.currency})"),
+                        )
+                    )
                 self.elements.append(t_bs)
             self.elements.append(Spacer(1, 0.16 * cm))
             b_y0 = bs_list[0]
@@ -4173,6 +4255,12 @@ class InternationalReportPdf(PdfReportBuilder):
 
         fx_eq = float(self.data.exchange_rate or 1.0)
         mults = eq.get("multiples_table") or []
+        self.elements.append(
+            FigureEntryAnchor(
+                self._t("FIGURA 5", "FIGURE 5"),
+                self._t("Valuation de Saída por Múltiplo EV/EBITDA & MOIC", "Exit Valuation by EV/EBITDA Multiple & MOIC"),
+            )
+        )
         moic_chart = build_multiples_moic_chart(
             multiples_table=mults,
             currency=self.currency,
@@ -4227,8 +4315,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 "X",
                 self._t("ANEXO A: CRONOGRAMA DETALHADO DE AMORTIZAÇÃO DA DÍVIDA", "ANNEX A: DETAILED SENIOR DEBT AMORTIZATION SCHEDULE"),
                 self._t(
-                    f"Sistema {amort_sys} · Taxa Nominal {int_rate:.2f}% · Prazo {loan_term} Anos · Carência {grace_yrs} Ano(s)",
-                    f"System {amort_sys} · Nominal Rate {int_rate:.2f}% · Tenor {loan_term} Years · Grace {grace_yrs} Year(s)",
+                    f"Sistema {amort_sys} · Taxa {int_rate:.2f}% · Prazo {loan_term} Anos · Carência {grace_yrs} Ano(s) · Valores em {self.currency}",
+                    f"System {amort_sys} · Rate {int_rate:.2f}% · Tenor {loan_term} Years · Grace {grace_yrs} Year(s) · Figures in {self.currency}",
                 ),
             )
         )
@@ -4258,12 +4346,12 @@ class InternationalReportPdf(PdfReportBuilder):
             debt_rows.append(
                 [
                     f"{yr_lbl} {yr}",
-                    self._safe_money(bal),
-                    self._safe_money(pr),
-                    self._safe_money(itr),
-                    self._safe_money(ds),
-                    self._safe_money(shield),
-                    self._safe_money(end_bal),
+                    self._stmt_num(bal),
+                    self._stmt_num(pr, zero_dash=True),
+                    self._stmt_num(itr, zero_dash=True),
+                    self._stmt_num(ds),
+                    self._stmt_num(shield, zero_dash=True),
+                    self._stmt_num(end_bal),
                     dscr_s,
                 ]
             )
@@ -4277,25 +4365,37 @@ class InternationalReportPdf(PdfReportBuilder):
             [
                 Paragraph("<b>TOTAL</b>", self.styles["ExecCellBold"]),
                 "—",
-                Paragraph(f"<b>{self._safe_money(tot_pr)}</b>", self.styles["ExecCellRightBold"]),
-                Paragraph(f"<b>{self._safe_money(tot_int)}</b>", self.styles["ExecCellRightBold"]),
-                Paragraph(f"<b>{self._safe_money(tot_ds)}</b>", self.styles["ExecCellRightBold"]),
-                Paragraph(f"<b>{self._safe_money(tot_shield)}</b>", self.styles["ExecCellRightBold"]),
-                Paragraph(f"<b>{self._safe_money(bal)}</b>", self.styles["ExecCellRightBold"]),
+                self._stmt_num(tot_pr, bold=True),
+                self._stmt_num(tot_int, bold=True),
+                self._stmt_num(tot_ds, bold=True),
+                self._stmt_num(tot_shield, bold=True),
+                self._stmt_num(bal, bold=True),
                 "—",
             ]
         )
         t_sched = self._exec_table(
             [self._t("EXERCÍCIO", "PERIOD"), self._t("SALDO INICIAL", "OPENING BAL."), self._t("AMORTIZAÇÃO", "PRINCIPAL"), self._t("JUROS", "INTEREST"), self._t("PRESTAÇÃO", "DEBT SERVICE"), self._t("ESCUDO FISCAL", "TAX SHIELD"), self._t("SALDO FINAL", "CLOSING BAL."), "DSCR"],
             debt_rows,
-            col_widths=[1.8 * cm, 2.4 * cm, 2.4 * cm, 2.3 * cm, 2.4 * cm, 2.4 * cm, 2.5 * cm, 1.8 * cm],
+            col_widths=[1.6 * cm, 2.5 * cm, 2.4 * cm, 2.3 * cm, 2.5 * cm, 2.4 * cm, 2.5 * cm, 1.8 * cm],
             h_pad=1.5,
+        )
+        self.elements.append(
+            TableEntryAnchor(
+                self._t("QUADRO 6", "TABLE 6"),
+                self._t(f"Cronograma de Amortização da Dívida ({amort_sys} · {self.currency})", f"Senior Debt Amortization Schedule ({amort_sys} · {self.currency})"),
+            )
         )
         self.elements.append(t_sched)
         self.elements.append(Spacer(1, 0.25 * cm))
         self._footnote(f"[2] {cp['central_bank']} — {self._t('Cálculo Financeiro Price/SAC & Critérios Prudenciais.', 'Price/SAC Amortization & Prudential Banking Guidelines.')}")
         fx_d = float(self.data.exchange_rate or 1.0)
         cfads_arr_d = cf.get("cfads") or []
+        self.elements.append(
+            FigureEntryAnchor(
+                self._t("FIGURA 7", "FIGURE 7"),
+                self._t("Cobertura Bancária: Serviço da Dívida vs CFADS & Rácio DSCR", "Debt Service Coverage vs CFADS & DSCR Ratio"),
+            )
+        )
         d_chart = build_debt_service_dscr_chart(
             years=[int(years[i]) for i in op_idx],
             principal=[self._safe_num(pr_arr[i] if i < len(pr_arr) else 0.0) * fx_d for i in op_idx],
@@ -4363,19 +4463,17 @@ class InternationalReportPdf(PdfReportBuilder):
             risk_rows,
             col_widths=[3.6 * cm, 1.5 * cm, 1.6 * cm, 9.3 * cm, 2.0 * cm],
         )
-        self.elements.append(t_rm)
-        self.elements.append(PageBreak())
-
-        # Sub-página XI-B: Plano de Acção IFC PS1-PS8
         self.elements.append(
-            self._banner_header(
-                "XI-B",
-                self._t("ANEXO B (CONT.): PADRÕES DE DESEMPENHO AMBIENTAL E SOCIAL (IFC PS1–PS8)", "ANNEX B (CONT.): IFC ENVIRONMENTAL & SOCIAL PERFORMANCE STANDARDS (PS1–PS8)"),
-                self._t("Alinhamento Integral aos Critérios de Sustentabilidade da International Finance Corporation", "Full Alignment with International Finance Corporation Sustainability Criteria"),
+            TableEntryAnchor(
+                self._t("QUADRO 7", "TABLE 7"),
+                self._t("Matriz de Riscos Críticos & Conformidade IFC PS1–PS8", "Critical Risk Register & IFC PS1–PS8 Standards"),
             )
         )
-        self.elements.append(Spacer(1, 0.25 * cm))
-        self.elements.append(Paragraph(f"<b>{self._t('11.2. Conformidade por Padrão de Desempenho IFC (Performance Standards)', '11.2. Compliance by IFC Performance Standard (PS1–PS8)')}</b>", self.styles["ExecH2"]))
+        self.elements.append(t_rm)
+        self.elements.append(Spacer(1, 0.35 * cm))
+
+        # Sub-secção XI-B na mesma página limpa: Plano de Acção IFC PS1-PS8
+        self.elements.append(Paragraph(f"<b>{self._t('11.2. Conformidade por Padrão de Desempenho IFC (Performance Standards PS1–PS8)', '11.2. Compliance by IFC Performance Standard (PS1–PS8)')}</b>", self.styles["ExecH2"]))
         ps_rows = [
             [self._t("PS1 · Gestão Ambiental e Social", "PS1 · Environmental & Social Mgmt"), self._t("Sistema ESMS, triagem ambiental e código de ética activo" if esg_d.get("has_ethics_code") else "Implementação de ESMS antes do 1º desembolso", "Active ESMS, environmental screening & ethics code" if esg_d.get("has_ethics_code") else "ESMS operational prior to first disbursement"), self._t("Obrigatório (Pré-Desembolso)", "Mandatory (Pre-Disbursement)")],
             [self._t("PS2 · Condições Laborais & RH", "PS2 · Labor & Working Conditions"), self._t(f"{int(eco.get('direct_jobs', 12))} postos formais sob {labor_fw} e HSE", f"{int(eco.get('direct_jobs', 12))} formal jobs under {labor_fw} & HSE"), self._t("Cumpre integralmente", "Fully Compliant")],
@@ -4455,6 +4553,12 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[3.2 * cm] + [2.96 * cm] * 5,
             h_pad=1.5,
         )
+        self.elements.append(
+            TableEntryAnchor(
+                self._t("QUADRO 8", "TABLE 8"),
+                self._t(f"Matriz Bivariada de Sensibilidade do VPL (Receita × OPEX · {self.currency})", f"Two-Way NPV Sensitivity Matrix (Revenue × OPEX · {self.currency})"),
+            )
+        )
         self.elements.append(t_biv)
         self.elements.append(Spacer(1, 0.3 * cm))
 
@@ -4480,6 +4584,12 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(t_w)
         self.elements.append(Spacer(1, 0.2 * cm))
         fx_wacc = float(self.data.exchange_rate or 1.0)
+        self.elements.append(
+            FigureEntryAnchor(
+                self._t("FIGURA 8", "FIGURE 8"),
+                self._t("Sensibilidade do VPL à Taxa de Actualização WACC", "NPV Sensitivity to Discount Rate (WACC)"),
+            )
+        )
         self.elements.append(
             build_wacc_stress_chart(
                 wacc_rates_pct=wacc_rates_plot,
@@ -4537,7 +4647,8 @@ class InternationalReportPdf(PdfReportBuilder):
             col_widths=[3.8 * cm, 5.2 * cm, 4.8 * cm, 4.2 * cm],
         )
         self.elements.append(t_cmp)
-        self.elements.append(PageBreak())
+        self.elements.append(CondPageBreak(12.0 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
 
     # -------------------------------------------------------------------------
     # CAPÍTULO XIII: ANEXO D — INVENTÁRIO DETALHADO CAPEX & OPEX ITEM-A-ITEM
@@ -4863,7 +4974,8 @@ class InternationalReportPdf(PdfReportBuilder):
         t_b = self._exec_table(
             [self._t("N.º ORÇAMENTO", "BUDGET NO."), self._t("DESCRIÇÃO DA COTAÇÃO TÉCNICA", "TECHNICAL QUOTE DESCRIPTION"), self._t("VALOR TOTAL", "TOTAL AMOUNT"), self._t("ESTADO", "STATUS"), self._t("HASH DE RASTREIO", "AUDIT HASH")],
             b_rows,
-            col_widths=[3.0 * cm, 6.5 * cm, 3.5 * cm, 2.2 * cm, 2.8 * cm],
+            col_widths=[2.9 * cm, 6.2 * cm, 3.4 * cm, 2.7 * cm, 2.8 * cm],
+            h_pad=2.2,
         )
         self.elements.append(t_b)
         self.elements.append(Spacer(1, 0.4 * cm))
@@ -5193,6 +5305,12 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.16 * cm))
         fx_sc = float(self.data.exchange_rate or 1.0)
         sc4_list = vu.get("scenarios_4") or []
+        self.elements.append(
+            FigureEntryAnchor(
+                self._t("FIGURA 6", "FIGURE 6"),
+                self._t("Comparativo de VPL (NPV) nos 4 Cenários IFC", "NPV Comparison across 4 IFC Scenarios"),
+            )
+        )
         scen_chart = build_scenarios_npv_chart(
             scenarios=sc4_list,
             currency=self.currency,
@@ -5257,9 +5375,11 @@ class InternationalReportPdf(PdfReportBuilder):
                 [self._t("DIMENSÃO SOCIAL / DOADORES", "SOCIAL / DONOR DIMENSION"), self._t("EVIDÊNCIA QUANTIFICADA", "QUANTIFIED EVIDENCE"), self._t("IMPACTO & REPLICABILIDADE SADC", "SADC IMPACT & REPLICABILITY")],
                 soc_don_rows,
                 col_widths=[4.4 * cm, 6.8 * cm, 6.8 * cm],
+                h_pad=2.2,
             )
         )
-        self.elements.append(Spacer(1, 0.24 * cm))
+        self.elements.append(CondPageBreak(9.5 * cm))
+        self.elements.append(Spacer(1, 0.22 * cm))
 
         overall_s = float(v_idx.get("overall_score", 0.0))
         rating_s = str(v_idx.get("rating", self._t("Viável", "Viable")))

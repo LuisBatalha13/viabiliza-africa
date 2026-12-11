@@ -724,6 +724,9 @@ def draw_page_chrome(
     W, H = A4
     margin_x = 1.5 * cm
     bg_hex = page_surface_hex or theme.bg_page_hex
+    _h_clean = bg_hex.lstrip("#")
+    _r, _g, _b = int(_h_clean[0:2], 16), int(_h_clean[2:4], 16), int(_h_clean[4:6], 16)
+    is_dark_surface = (_r * 0.299 + _g * 0.587 + _b * 0.114) < 128
 
     def _paint_bg() -> None:
         if bg_hex != "#FFFFFF" or theme.margin_bar_pt > 0:
@@ -731,22 +734,28 @@ def draw_page_chrome(
             if bg_hex != "#FFFFFF":
                 c.setFillColor(colors.HexColor(bg_hex))
                 c.rect(0, 0, W, H, fill=1, stroke=0)
-            if theme.margin_bar_pt > 0:
+            if theme.margin_bar_pt > 0 and not is_dark_surface:
                 c.setFillColor(theme.primary)
                 c.rect(0, 0, theme.margin_bar_pt, H, fill=1, stroke=0)
             c.restoreState()
 
     _prepend_canvas_ops(c, _paint_bg)
 
+    fg_main = colors.Color(0.95, 0.97, 0.99, alpha=0.92) if is_dark_surface else theme.primary
+    fg_sub = colors.HexColor("#E2C07D") if is_dark_surface else theme.accent_secondary
+    fg_muted = colors.Color(0.80, 0.86, 0.92, alpha=0.80) if is_dark_surface else theme.text_muted
+    fg_rule_accent = colors.HexColor("#C6973F") if is_dark_surface else theme.accent
+    fg_rule_main = colors.Color(0.85, 0.90, 0.95, alpha=0.65) if is_dark_surface else theme.primary
+
     c.saveState()
     # Cabeçalho superior editorial BDC: título da empresa/projecto + subtítulo âmbar à esquerda; hexágono + filete à direita
     proj_lbl = (company_name or header_title or "VIABILIZA+ ÁFRICA").upper()[:46]
     c.setFont("Helvetica-Bold", 6.6)
-    c.setFillColor(theme.primary)
+    c.setFillColor(fg_main)
     c.drawString(margin_x, H - 0.80 * cm, proj_lbl)
 
     c.setFont("Helvetica-Bold", 5.8)
-    c.setFillColor(theme.accent_secondary)
+    c.setFillColor(fg_sub)
     c.drawString(margin_x, H - 1.03 * cm, left_doc_label.upper()[:64])
 
     # Pequeno emblema hexagonal segmentado no topo direito + traço de canto
@@ -755,21 +764,21 @@ def draw_page_chrome(
         cx=W - margin_x - 2.35 * cm,
         cy=H - 0.88 * cm,
         radius=0.22 * cm,
-        navy_color=theme.primary,
-        gold_color=theme.accent,
+        navy_color=fg_main,
+        gold_color=fg_rule_accent,
         bg_color=colors.HexColor(bg_hex),
     )
-    c.setStrokeColor(theme.primary)
-    c.setLineWidth(1.6)
+    c.setStrokeColor(fg_rule_main)
+    c.setLineWidth(1.4)
     c.line(W - margin_x - 1.85 * cm, H - 0.88 * cm, W - margin_x, H - 0.88 * cm)
 
     # Notas de rodapé por página (acima da linha de base)
     if page_footnotes:
-        c.setStrokeColor(theme.border_light)
+        c.setStrokeColor(fg_rule_main if is_dark_surface else theme.border_light)
         c.setLineWidth(0.5)
         c.line(margin_x, 1.88 * cm, margin_x + 4.4 * cm, 1.88 * cm)
         c.setFont("Helvetica", 5.6)
-        c.setFillColor(theme.text_muted)
+        c.setFillColor(fg_muted)
         fy = 1.68 * cm
         for note in page_footnotes[:3]:
             c.drawString(margin_x, fy, note[:122])
@@ -778,28 +787,28 @@ def draw_page_chrome(
     # Rodapé assinatura BDC: filete dourado à esquerda, fólio grande bold no respiro superior, identificação limpa na base
     rule_y = 1.06 * cm
     num_cx = W - margin_x - 3.65 * cm
-    c.setStrokeColor(theme.accent)
+    c.setStrokeColor(fg_rule_accent)
     c.setLineWidth(1.1)
     c.line(margin_x, rule_y, num_cx - 0.85 * cm, rule_y)
 
-    c.setStrokeColor(theme.primary)
+    c.setStrokeColor(fg_rule_main)
     c.setLineWidth(1.1)
     c.line(num_cx + 0.85 * cm, rule_y, W - margin_x, rule_y)
 
     # Número da página em destaque tipográfico centrado no vão da régua (sem tocar no texto inferior)
     c.setFont("Helvetica-Bold", 14.0)
-    c.setFillColor(theme.primary)
+    c.setFillColor(fg_main)
     c.drawCentredString(num_cx, 0.90 * cm, str(page_number))
 
     # Identificação institucional em duas cores bem abaixo da régua
     c.setFont("Helvetica-Bold", 6.2)
-    c.setFillColor(theme.primary)
+    c.setFillColor(fg_main)
     left_foot = f"{(header_title or 'ESTUDO DE VIABILIDADE')[:42].upper()}"
     c.drawString(margin_x, 0.44 * cm, left_foot)
 
     pg_lbl = "PG" if (language or "pt").lower().startswith("en") else "PÁG"
     c.setFont("Helvetica-Bold", 6.2)
-    c.setFillColor(theme.accent_secondary)
+    c.setFillColor(fg_sub)
     c.drawRightString(W - margin_x, 0.44 * cm, f"VIABILIZA+ · {theme.key.upper()} · {pg_lbl} {page_number}/{page_count}")
 
     c.restoreState()
@@ -839,27 +848,32 @@ def build_chapter_banner(
         badge_w = min(4.50 * cm, max(2.85 * cm, (0.20 * len(ch_str) + 0.55) * cm))
         badge_fs = 7.6
 
-    if theme.open_table_grid:
+    if theme.open_table_grid or theme.key == "modern":
         sub_html = f"<br/><font size='7.2' color='{theme.text_muted_hex}'>{subtitle}</font>" if subtitle else ""
+        badge_bg = colors.HexColor("#F1F5F9") if theme.open_table_grid else theme.primary
+        badge_txt = theme.primary_hex if theme.open_table_grid else "#FFFFFF"
         content = [[
             Paragraph(
-                f"<font size='{badge_fs}' color='{theme.primary_hex}'><b>{ch_str}</b></font>",
+                f"<font size='{badge_fs}' color='{badge_txt}'><b>{ch_str}</b></font>",
                 ParagraphStyle("MinNum", fontName=theme.font_heading, fontSize=badge_fs, leading=badge_fs + 2.0, alignment=TA_CENTER),
             ),
             Paragraph(
                 f"<font color='{theme.primary_hex}'><b>{title.upper()}</b></font>{sub_html}",
-                ParagraphStyle("MinTitle", fontName=theme.font_heading, fontSize=10, leading=13),
+                ParagraphStyle("MinTitle", fontName=theme.font_heading, fontSize=10.2, leading=13.2),
             ),
         ]]
         t = Table(content, colWidths=[badge_w, width - badge_w])
         t.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (0, 0), theme.accent),
+            ("BACKGROUND", (0, 0), (0, 0), badge_bg),
+            ("BACKGROUND", (1, 0), (1, 0), colors.white),
+            ("LINEABOVE", (0, 0), (-1, 0), 1.4, theme.primary),
+            ("LINEBELOW", (0, 0), (-1, -1), 0.75, theme.accent if theme.key == "modern" else theme.primary),
             ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LINEBELOW", (0, 0), (-1, -1), 1.1, theme.primary),
-            ("TOPPADDING", (0, 0), (-1, -1), 5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING", (0, 0), (-1, -1), 5.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5.5),
             ("LEFTPADDING", (0, 0), (0, 0), 4),
-            ("LEFTPADDING", (1, 0), (1, 0), 8),
+            ("RIGHTPADDING", (0, 0), (0, 0), 4),
+            ("LEFTPADDING", (1, 0), (1, 0), 9),
         ]))
         return t
 

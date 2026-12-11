@@ -27,6 +27,7 @@ from app.domain.repositories.report_repository import (
 from app.infrastructure.bank.bank_api_client import BankApiClient
 
 logger = logging.getLogger(__name__)
+CURRENT_PDF_LAYOUT_VERSION = "2026.12.v3"
 
 
 def _resolve_frontend_base(config: Config | None) -> str:
@@ -45,26 +46,37 @@ def _read_or_regenerate_pdf(
     pdf_generator=None,
     config: Config | None = None,
 ) -> bytes:
-    """Lê o PDF da cache/Storage; se ausente (cold start serverless), regenera deterministicamente."""
+    """Lê o PDF da cache/Storage; regenera se ausente (cold start) ou de versão editorial antiga."""
+    meta = report.metadata if isinstance(report.metadata, dict) else {}
+    layout_current = meta.get("pdf_layout_version") == CURRENT_PDF_LAYOUT_VERSION
+    can_regenerate = aggregator is not None and pdf_generator is not None
+    cache_path = (
+        report.pdf_storage_path
+        if (layout_current or not can_regenerate)
+        else f"{report.pdf_storage_path}.{CURRENT_PDF_LAYOUT_VERSION}.pdf"
+    )
     try:
-        content = reports.read_pdf_bytes(report.pdf_storage_path)
+        content = reports.read_pdf_bytes(cache_path)
         if content:
             return content
     except (FileNotFoundError, OSError):
         pass
 
-    if aggregator is None or pdf_generator is None:
+    if not can_regenerate:
         raise EntityNotFoundError("Ficheiro PDF do relatório", str(report.id))
 
-    logger.info("Regenerating missing PDF artifact on-demand for report %s", report.id)
-    meta = report.metadata if isinstance(report.metadata, dict) else {}
+    logger.info(
+        "Regenerating PDF artifact on-demand for report %s (layout=%s)",
+        report.id,
+        CURRENT_PDF_LAYOUT_VERSION,
+    )
     bundle = aggregator.aggregate(
         report.project_id,
         report_currency=report.currency,
         report_language=report.language.value,
     )
     bundle.verification_hash = report.verification_hash
-    bundle.template_style = meta.get("template_style", "classic")
+    bundle.template_style = meta.get("template_style", "modern")
     bundle.deliverable_format = meta.get("deliverable_format", "feasibility_study")
     bundle.include_teacher_guide = bool(meta.get("include_teacher_guide", True))
     verify_url = f"{_resolve_frontend_base(config)}/verify/report/{report.verification_hash}"
@@ -78,8 +90,10 @@ def _read_or_regenerate_pdf(
     )
     try:
         reports.write_pdf_bytes(report.pdf_storage_path, pdf_bytes)
+        if cache_path != report.pdf_storage_path:
+            reports.write_pdf_bytes(cache_path, pdf_bytes)
     except Exception as exc:
-        logger.warning("Could not cache regenerated PDF (%s): %s", report.pdf_storage_path, exc)
+        logger.warning("Could not cache regenerated PDF (%s): %s", cache_path, exc)
     return pdf_bytes
 
 

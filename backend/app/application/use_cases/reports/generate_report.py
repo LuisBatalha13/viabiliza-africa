@@ -10,6 +10,7 @@ from app.application.services.report_data_aggregator import ReportDataAggregator
 from app.application.services.report_prerequisites_validator import ReportPrerequisitesValidator
 from app.application.services.study_integrity_validator import StudyIntegrityValidator
 from app.application.use_cases.reports.mappers import to_report_output
+from app.application.use_cases.reports.report_actions import CURRENT_PDF_LAYOUT_VERSION
 from app.config import Config
 from app.domain.enums.audit_action import AuditAction
 from app.domain.enums.audit_entity_type import AuditEntityType
@@ -172,6 +173,7 @@ class GenerateReportUseCase:
             qr_code_image=qr.image_base64,
             metadata={
                 "status": "ready",
+                "pdf_layout_version": CURRENT_PDF_LAYOUT_VERSION,
                 "sections": 22 if (rtype == ReportType.INTERNATIONAL or rtype.is_institutional_model()) else (10 if rtype == ReportType.ACADEMIC else None),
                 "print_optimized": print_optimized,
                 "indicators_count": len(data.indicators),
