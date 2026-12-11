@@ -6,6 +6,7 @@ import {
   Download,
   FileSpreadsheet,
   FileText,
+  Image as ImageIcon,
   Landmark,
   Mail,
   MessageCircle,
@@ -29,7 +30,7 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { ApiError } from "@/lib/api/http-client";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { ipoApi } from "@/lib/api/ipo-api";
-import { reportsApi } from "@/lib/api/reports-api";
+import { reportsApi, type ReportBrandingPayload } from "@/lib/api/reports-api";
 import { formatDateTime } from "@/lib/utils/format";
 import type { AuditTrailEntry } from "@/lib/types/ingestion";
 import type {
@@ -316,6 +317,84 @@ export function ReportsTab({ project }: { project: Project }) {
   const [includeTeacherGuide, setIncludeTeacherGuide] = useState(true);
   const [whatsappPhone, setWhatsappPhone] = useState("");
   const [bankCode, setBankCode] = useState<"bfa" | "bda">("bfa");
+  const initialBranding = useMemo<ReportBrandingPayload>(() => {
+    const dossier = project.bankable_dossier as Record<string, unknown> | null | undefined;
+    const raw = dossier && typeof dossier === "object" ? (dossier.branding as ReportBrandingPayload | undefined) : undefined;
+    return {
+      consultancy_name: raw?.consultancy_name ?? "",
+      consultancy_license: raw?.consultancy_license ?? "",
+      consultancy_phone: raw?.consultancy_phone ?? project.company_phone ?? "",
+      consultancy_email: raw?.consultancy_email ?? project.company_email ?? "",
+      promoter_logo: raw?.promoter_logo ?? null,
+      consultancy_logo: raw?.consultancy_logo ?? null,
+      cover_image: raw?.cover_image ?? null,
+      divider_i_image: raw?.divider_i_image ?? null,
+      divider_ii_image: raw?.divider_ii_image ?? null,
+      divider_iii_image: raw?.divider_iii_image ?? null,
+      divider_iv_image: raw?.divider_iv_image ?? null,
+    };
+  }, [project.bankable_dossier, project.company_email, project.company_phone]);
+  const [brandingModal, setBrandingModal] = useState(false);
+  const [branding, setBranding] = useState<ReportBrandingPayload>(initialBranding);
+  const [savingBranding, setSavingBranding] = useState(false);
+
+  useEffect(() => {
+    setBranding(initialBranding);
+  }, [initialBranding]);
+
+  async function compressImageFile(file: File, maxWidth: number, preservePng: boolean): Promise<string> {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Erro ao ler imagem"));
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Imagem inválida"));
+      el.src = dataUrl;
+    });
+    const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(img.width * scale));
+    canvas.height = Math.max(1, Math.round(img.height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    if (preservePng && file.type === "image/png") {
+      return canvas.toDataURL("image/png");
+    }
+    return canvas.toDataURL("image/jpeg", 0.84);
+  }
+
+  async function handleBrandingImagePick(field: keyof ReportBrandingPayload, file: File | null, maxWidth = 1100, isLogo = false) {
+    if (!file) return;
+    try {
+      const encoded = await compressImageFile(file, maxWidth, isLogo);
+      setBranding((prev) => ({ ...prev, [field]: encoded }));
+    } catch {
+      toast.error(locale === "en" ? "Could not read selected image." : "Não foi possível processar a imagem seleccionada.");
+    }
+  }
+
+  async function handleSaveBranding() {
+    setSavingBranding(true);
+    try {
+      const res = await reportsApi.updateBranding(project.id, branding);
+      setBranding((prev) => ({ ...prev, ...(res.branding ?? {}) }));
+      toast.success(
+        locale === "en"
+          ? "Cover & consultancy branding saved for next reports!"
+          : "Identidade de capa, consultoria e imagens guardada com sucesso!",
+      );
+      setBrandingModal(false);
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t("common.error"));
+    } finally {
+      setSavingBranding(false);
+    }
+  }
 
   useEffect(() => {
     setLanguage(locale);
@@ -619,6 +698,15 @@ export function ReportsTab({ project }: { project: Project }) {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setBrandingModal(true)}
+              className="shrink-0 border-zinc-300 bg-white/90 text-zinc-800 hover:bg-zinc-50"
+            >
+              <ImageIcon className="h-4 w-4 text-teal-700" />{" "}
+              {locale === "en" ? "Cover & Consultancy" : "Capa & Consultoria"}
+            </Button>
             {activeSection === "viability" ? (
               <Button onClick={() => openViabilityModal()} className="shrink-0 shadow-sm">
                 <Plus className="h-4 w-4" />{" "}
@@ -1322,6 +1410,99 @@ export function ReportsTab({ project }: { project: Project }) {
           <option value="bfa">BFA</option>
           <option value="bda">BDA</option>
         </Select>
+      </Modal>
+
+      <Modal
+        open={brandingModal}
+        onClose={() => setBrandingModal(false)}
+        title={locale === "en" ? "Report Cover, Consultancy & Chapter Art" : "Identidade da Capa, Consultoria & Imagens"}
+        description={
+          locale === "en"
+            ? "Customize consultancy license footer, promoter/consultancy logo priority and cover/chapter illustrations."
+            : "Personalize a licença da consultoria no rodapé, o logótipo prioritário (Promotora > Consultoria) e imagens de capa/capítulos."
+        }
+        size="lg"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setBrandingModal(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button onClick={() => void handleSaveBranding()} loading={savingBranding}>
+              {locale === "en" ? "Save Branding" : "Guardar Identidade"}
+            </Button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Input
+              label={locale === "en" ? "Consultancy Firm Name" : "Nome da Consultoria"}
+              value={branding.consultancy_name ?? ""}
+              onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_name: e.target.value }))}
+              placeholder="Ex.: Horizonte Consultores, Lda"
+            />
+            <Input
+              label={locale === "en" ? "Consultancy License Number" : "Licença da Consultoria"}
+              value={branding.consultancy_license ?? ""}
+              onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_license: e.target.value }))}
+              placeholder="Ex.: Lic. N.º 042/MINFIN/2026"
+            />
+            <Input
+              label={locale === "en" ? "Contact Phone (Consultancy / Promoter)" : "Telefone (Consultoria / Promotora)"}
+              value={branding.consultancy_phone ?? ""}
+              onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_phone: e.target.value }))}
+              placeholder="+244 923 000 000"
+            />
+            <Input
+              label={locale === "en" ? "Contact Email (Consultancy / Promoter)" : "E-mail (Consultoria / Promotora)"}
+              value={branding.consultancy_email ?? ""}
+              onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_email: e.target.value }))}
+              placeholder="contacto@consultoria.co.ao"
+            />
+          </div>
+
+          <div className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 sm:grid-cols-3">
+            {(
+              [
+                ["promoter_logo", locale === "en" ? "1. Promoter Logo" : "1. Logótipo Promotora", 420, true],
+                ["consultancy_logo", locale === "en" ? "2. Consultancy Logo (Fallback)" : "2. Logótipo Consultoria", 420, true],
+                ["cover_image", locale === "en" ? "HD Cover Image (Optional)" : "Imagem HD de Capa (Opcional)", 1100, false],
+              ] as Array<[keyof ReportBrandingPayload, string, number, boolean]>
+            ).map(([field, lbl, maxW, isLogo]) => (
+              <div key={field} className="space-y-1.5">
+                <label className="block text-xs font-semibold text-zinc-700">{lbl}</label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => void handleBrandingImagePick(field, e.target.files?.[0] ?? null, maxW, isLogo)}
+                  className="block w-full text-[11px] text-zinc-600 file:mr-2 file:rounded-md file:border-0 file:bg-teal-50 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-teal-800 hover:file:bg-teal-100"
+                />
+                {branding[field] ? (
+                  <div className="flex items-center justify-between gap-2 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] text-emerald-700">
+                    <span>{locale === "en" ? "Image loaded" : "Carregada"}</span>
+                    <button
+                      type="button"
+                      onClick={() => setBranding((prev) => ({ ...prev, [field]: null }))}
+                      className="text-red-600 hover:underline"
+                    >
+                      {locale === "en" ? "Clear" : "Limpar"}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-[10px] text-zinc-500">
+                    {field === "cover_image"
+                      ? locale === "en"
+                        ? "Auto-uses Sector/City HD photo"
+                        : "Automática pelo Sector/Cidade"
+                      : locale === "en"
+                        ? "Optional PNG/JPG"
+                        : "Opcional (PNG/JPG)"}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
       </Modal>
     </div>
   );

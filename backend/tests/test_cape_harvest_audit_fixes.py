@@ -428,15 +428,16 @@ class TestCapeHarvestAuditFixes(unittest.TestCase):
         p1_txt = " ".join((r_def.pages[0].extract_text() or "").split())
         # Full central bank label on cover (no "South African R" cut)
         self.assertIn("South African Reserve Bank (SARB)", p1_txt)
-        # Only cover page (page 1) carries an embedded image by default (body stock plates disabled)
+        # Cover (page 1) + 4 Part Dividers (I..IV) carry editorial images when include_editorial_photos=False (body stock plates off)
         img_pages = [idx for idx, pg in enumerate(r_def.pages, 1) if len(pg.images) > 0]
-        self.assertEqual(img_pages, [1])
-        self.assertLess(len(pdf_default), 1_100_000)
+        self.assertEqual(len(img_pages), 5)
+        self.assertIn(1, img_pages)
+        self.assertLess(len(pdf_default), 1_450_000)
         # Zero orphan/near-empty pages across the full 10-year report (page 2 is intentional minimalist cover guard)
         low_pages = [idx for idx, pg in enumerate(r_def.pages, 1) if idx != 2 and len(" ".join((pg.extract_text() or "").split())) < 250]
         self.assertEqual(low_pages, [])
 
-        # Project-uploaded field photo (when supplied) renders in the matching slot even with editorial stock off
+        # Project-uploaded field photo (when supplied) renders in the matching body slot (+1 -> 6)
         sample_photo = resolve_sector_photo_path("agroindustry")
         bundle.project_photos = [
             {"path": str(sample_photo), "kind": "sector", "title": "Unidade Real CapeHarvest", "caption": "Foto própria do terreno."}
@@ -446,18 +447,18 @@ class TestCapeHarvestAuditFixes(unittest.TestCase):
         ).build()
         r_proj = PdfReader(io.BytesIO(pdf_proj_photo))
         img_pages_proj = [idx for idx, pg in enumerate(r_proj.pages, 1) if len(pg.images) > 0]
-        self.assertEqual(len(img_pages_proj), 2)
+        self.assertEqual(len(img_pages_proj), 6)
         proj_txt = "\n".join((pg.extract_text() or "") for pg in r_proj.pages)
         self.assertIn("Registo Fotográfico do Promotor / Projecto", proj_txt)
 
-        # Opt-in include_editorial_photos=True still renders cover + all 3 editorial plates when requested
+        # Opt-in include_editorial_photos=True adds all 3 stock body plates (5 + 3 = 8)
         bundle.project_photos = []
         pdf_with_photos = InternationalReportPdf(
             bundle, verification_url="https://app.viabiliza-africa.com", qr_image_b64=None, include_editorial_photos=True
         ).build()
         r_with = PdfReader(io.BytesIO(pdf_with_photos))
         img_pages_with = [idx for idx, pg in enumerate(r_with.pages, 1) if len(pg.images) > 0]
-        self.assertEqual(len(img_pages_with), 4)
+        self.assertEqual(len(img_pages_with), 8)
 
 
 if __name__ == "__main__":

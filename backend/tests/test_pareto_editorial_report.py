@@ -32,11 +32,15 @@ class TestParetoEditorialReport(unittest.TestCase):
             txt = (page.extract_text() or "").strip()
             self.assertGreater(len(txt), 15, f"Page {idx} unexpectedly blank")
 
-        # Página 1: Capa arquitectónica com VIABILIZA+ ÁFRICA e KPI strip
-        p1 = reader.pages[0].extract_text() or ""
+        # Página 1: Capa arquitectónica limpa com título directo, empresa promotora, imagem HD e rodapé completo
+        p1 = " ".join((reader.pages[0].extract_text() or "").split())
         self.assertIn("VIABILIZA+ ÁFRICA", p1)
-        self.assertIn("AngoPay Pagamentos Digitais", p1)
-        self.assertIn("INVESTIMENTO GLOBAL", p1)
+        self.assertIn("Estudo de Viabilidade de Investimento — AngoPay Pagamentos Digitais", p1)
+        self.assertIn("Empresa Promotora:", p1)
+        self.assertIn("Plataforma: ViabilizA+ África", p1)
+        self.assertIn("Licença da Consultoria:", p1)
+        self.assertIn("Telefone:", p1)
+        self.assertIn("E-mail:", p1)
         self.assertGreaterEqual(len(getattr(reader.pages[0], "images", [])), 1)
 
         # Página 2: Folha de guarda institucional
@@ -49,13 +53,19 @@ class TestParetoEditorialReport(unittest.TestCase):
         self.assertIn("A D V E R T Ê N C I A", p3)
         self.assertIn("C I T A Ç Ã O", p3)
 
-        # Página 4: Conteúdo dinâmico com números de página reais (sem placeholders "—")
+        # Página 4: Conteúdo dinâmico com números de página reais e blocos PARTE I..IV
         p4 = reader.pages[3].extract_text() or ""
         self.assertIn("Conteúdo", p4)
+        self.assertIn("Parte I — Enquadramento", p4)
+        self.assertIn("Parte II — Estratégia", p4)
         self.assertIn("R E F E R Ê N C I A", p4)
         self.assertIn("Glossário e siglas técnicas", p4)
         self.assertIn("Índice de figuras e gráficos", p4)
         self.assertIn("Índice de quadros e tabelas", p4)
+
+        # Divisores Parte I..IV com ilustrações e legendas próprias
+        div_img_pages = [idx for idx, pg in enumerate(reader.pages, 1) if len(getattr(pg, "images", [])) > 0]
+        self.assertEqual(len(div_img_pages), 5)
 
         # Última página: Contracapa institucional com contactos oficiais ViabilizA+
         p_last = reader.pages[-1].extract_text() or ""
@@ -65,9 +75,12 @@ class TestParetoEditorialReport(unittest.TestCase):
         self.assertIn("comercial@viabiliza.africa", p_last)
         self.assertIn("www.viabiliza-africa.com", p_last)
 
-        # End-matter: Glossário e Índice de figuras/quadros
+        # End-matter & KPIs no corpo do relatório
         full_text = "\n".join((pg.extract_text() or "") for pg in reader.pages)
         for marker in (
+            "INVESTIMENTO GLOBAL",
+            "Rainha Njinga Mbandi",
+            "Serra da Leba",
             "QUADRO 1 — Trajectória Operacional & Sparklines",
             "CAIXA 1",
             "CAIXA 2",
@@ -81,6 +94,39 @@ class TestParetoEditorialReport(unittest.TestCase):
             "FIGURA 4",
         ):
             self.assertIn(marker, full_text, f"Missing editorial marker {marker!r}")
+
+    def test_custom_consultancy_branding_and_promoter_logo_priority(self):
+        import base64
+        from PIL import Image
+
+        bundle, _, _, _ = _build_fintech_bundle()
+        # Cria mini PNG em memória para testar prioridade Promotora > Consultoria
+        buf = io.BytesIO()
+        Image.new("RGB", (120, 60), color=(15, 43, 70)).save(buf, format="PNG")
+        logo_uri = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+        bundle.project.bankable_dossier = {
+            "branding": {
+                "consultancy_name": "Horizonte Consultores, Lda",
+                "consultancy_license": "LIC-MINFIN-2026-099",
+                "consultancy_phone": "+244 912 345 678",
+                "consultancy_email": "estudos@horizonte.co.ao",
+                "promoter_logo": logo_uri,
+            }
+        }
+        pdf_bytes = InternationalReportPdf(
+            bundle,
+            verification_url="https://app.viabiliza-africa.com/verify/report/brand-test",
+            qr_image_b64=None,
+            template_style="classic",
+        ).build()
+        reader = PdfReader(io.BytesIO(pdf_bytes))
+        p1 = reader.pages[0].extract_text() or ""
+        self.assertIn("Horizonte Consultores, Lda", p1)
+        self.assertIn("LIC-MINFIN-2026-099", p1)
+        self.assertIn("+244 912 345 678", p1)
+        self.assertIn("estudos@horizonte.co.ao", p1)
+        # Capa contém logótipo personalizado + fotografia HD (>= 2 imagens na pág. 1)
+        self.assertGreaterEqual(len(getattr(reader.pages[0], "images", [])), 2)
 
     def test_english_report_and_academic_back_cover(self):
         bundle, _, _, _ = _build_fintech_bundle()

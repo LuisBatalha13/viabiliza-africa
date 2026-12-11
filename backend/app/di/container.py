@@ -270,6 +270,7 @@ from app.application.use_cases.reports.report_actions import (
     SendReportEmailUseCase,
     ShareReportWhatsAppUseCase,
     SubmitReportToBankUseCase,
+    UpdateReportBrandingUseCase,
 )
 from app.application.use_cases.reports.verify_report import VerifyReportUseCase
 from app.application.interfaces.email_service import IEmailService
@@ -648,6 +649,7 @@ class Container:
     report_access_policy: ReportAccessPolicy
     generate_report_use_case: GenerateReportUseCase
     check_report_prerequisites_use_case: CheckReportPrerequisitesUseCase
+    update_report_branding_use_case: UpdateReportBrandingUseCase
     list_reports_use_case: ListReportsUseCase
     get_report_use_case: GetReportUseCase
     download_report_use_case: DownloadReportUseCase
@@ -1685,6 +1687,9 @@ def build_container(config: Config | None = None) -> Container:
         ),
         check_report_prerequisites_use_case=CheckReportPrerequisitesUseCase(
             context_resolver, report_access_policy, report_prerequisites_validator
+        ),
+        update_report_branding_use_case=UpdateReportBrandingUseCase(
+            context_resolver, report_access_policy, project_repository
         ),
         get_report_use_case=GetReportUseCase(
             context_resolver, report_access_policy, report_repository

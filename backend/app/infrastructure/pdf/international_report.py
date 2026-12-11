@@ -223,6 +223,16 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 unit_label=getattr(self, "unit_label", "ViabilizA+ Market Intelligence"),
                 sector=getattr(self, "sector", None),
                 report_kind=getattr(self, "report_kind", None),
+                country=getattr(self, "country_code", None),
+                province=getattr(self, "province", None),
+                municipality=getattr(self, "municipality", None),
+                project_photos=getattr(self, "project_photos", None),
+                branding=getattr(self, "branding", None),
+                consultancy_name=getattr(self, "consultancy_name", None),
+                consultancy_license=getattr(self, "consultancy_license", None),
+                contact_phone=getattr(self, "contact_phone", None),
+                contact_email=getattr(self, "contact_email", None),
+                language="en" if en else "pt",
             )
             return
 
@@ -323,6 +333,13 @@ class InternationalReportPdf(PdfReportBuilder):
             else bool(getattr(data, "include_editorial_photos", False))
         )
         self._project_photos = list(getattr(data, "project_photos", None) or [])
+        _dossier = getattr(data.project, "bankable_dossier", None)
+        _bd_brand = _dossier.get("branding") if isinstance(_dossier, dict) else None
+        _data_brand = getattr(data, "branding", None)
+        self._branding = {
+            **(_bd_brand if isinstance(_bd_brand, dict) else {}),
+            **(_data_brand if isinstance(_data_brand, dict) else {}),
+        }
         t = self.theme
         self.NAVY = t.primary
         self.NAVY_SURFACE = t.primary
@@ -1219,116 +1236,77 @@ class InternationalReportPdf(PdfReportBuilder):
     # -------------------------------------------------------------------------
     def _build_page1_cover(self) -> None:
         p = self.data.project
-        s = self.data.indicators_summary or {}
         t = self.theme
 
         horizon = self._horizon
-        capex_amt = self._capex_val
-        nfm0_amt = self._nfm0_val
-        i0_amt = self._i0_val
-        vpl_val = self._safe_num(s.get("vpl"), 0.0)
-        tir_raw = s.get("tir")
-        tir_str = f"{float(tir_raw):.2f}%" if tir_raw is not None else self._t("Inviável (< 0%)", "Unviable (< 0%)")
-        payback_val = s.get("payback_discounted_years") if s.get("payback_discounted_years") is not None else s.get("payback_years")
         yr_unit = self._t("Anos", "Years")
-        payback_str = f"{float(payback_val):.1f} {yr_unit}" if payback_val is not None else f"> {horizon} {yr_unit}"
-        verdict_badge, _, _, _, _ = self._compute_verdict()
-
-        nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
-        inv_label = (
-            f"<b>{self._safe_money(i0_amt)}</b> <font size='7' color='{PARETO_MUTED_HEX}'>(CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)})</font>"
-            if nfm0_amt > 0
-            else f"<b>{self._safe_money(i0_amt)}</b>"
-        )
-
-        vuiff_idx = self._vuiff.get("vuiff_index") or {}
         inst_d = self._inst_dossier
         inst_spec = inst_d.get("spec") if inst_d else None
-        vuiff_score = float(inst_d.get("institutional_score") if inst_d else vuiff_idx.get("overall_score", 0.0))
-        vuiff_rating = str(inst_d.get("rating") if inst_d else vuiff_idx.get("rating", self._t("Viável", "Viable")))
-        vuiff_decision = str(inst_d.get("decision") if inst_d else vuiff_idx.get("decision", verdict_badge))
         deliv_badge = self._deliverable_meta.get("badge_en") if self.lang == "en" else self._deliverable_meta["badge_pt"]
         deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
         cover_top_eye = (
             (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang == "en" else inst_spec["cover_badge_pt"]
-        ) if inst_spec else (deliv_badge or self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA · VUIFF v1.0", "ECONOMIC & FINANCIAL FEASIBILITY STUDY · VUIFF v1.0"))
+        ) if inst_spec else (deliv_badge or self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA", "ECONOMIC & FINANCIAL FEASIBILITY STUDY"))
         promoter_lbl = p.company_name or p.owner_name or p.name
-        best_use = (inst_spec.get("best_use_en") or inst_spec["best_use_pt"]) if (inst_spec and self.lang == "en") else (inst_spec["best_use_pt"] if inst_spec else self._t("Bancos / DFIs / Fundos (IFC, AfDB, BDA)", "Banks / DFIs / Funds (IFC, AfDB)"))
         c_name = self._country_name
         prov = p.company_province or self._t("Sede", "HQ")
-        wacc_pct = float(s.get("discount_rate") or p.discount_rate or 12.0)
+        muni = p.company_municipality or prov
+        loc_lbl = f"{muni}, {prov} · {c_name}" if muni.lower() != prov.lower() else f"{prov} · {c_name}"
 
-        # Topo reservado abaixo da barra de logotipo da capa (~2.48 cm do topo)
-        self.elements.append(Spacer(1, 1.55 * cm))
+        cover_headline = self._t(
+            f"Estudo de Viabilidade de Investimento — {p.name}",
+            f"Investment Feasibility Study — {p.name}",
+        )
+        promoter_line = self._t(
+            f"<b>Empresa Promotora:</b> {promoter_lbl}",
+            f"<b>Promoter Company:</b> {promoter_lbl}",
+        )
+
+        # Topo reservado abaixo da barra de logotipo da capa (~2.48 cm do topo) com respiro amplo estilo Pareto
+        self.elements.append(Spacer(1, 2.25 * cm))
         eye_row = Table(
             [[
                 build_triangle_marker(PARETO_PINE, size=10.5),
                 Paragraph(
                     f"<font color='{PARETO_PINE_HEX}'><b>{cover_top_eye}</b></font>",
-                    ParagraphStyle("ParCovEye", fontName="Helvetica-Bold", fontSize=7.4, leading=10.0),
+                    ParagraphStyle("ParCovEye", fontName="Helvetica-Bold", fontSize=7.6, leading=10.5),
                 ),
             ]],
             colWidths=[0.55 * cm, 17.45 * cm],
         )
         eye_row.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
         self.elements.append(eye_row)
-        self.elements.append(Spacer(1, 0.22 * cm))
+        self.elements.append(Spacer(1, 0.38 * cm))
 
-        # Título Display em Azul-Marinho Profundo + Subtítulo com separador vertical "|"
+        # Título simples e claro em Azul-Marinho Profundo
         self.elements.append(
             Paragraph(
-                f"<b>{p.name}</b>",
-                ParagraphStyle("ParCovTitle", fontName="Helvetica-Bold", fontSize=23.0, leading=27.5, textColor=PARETO_NAVY if t.key != "classic" else t.primary),
-            )
-        )
-        self.elements.append(Spacer(1, 0.16 * cm))
-        self.elements.append(
-            Paragraph(
-                f"<font color='{PARETO_STEEL_HEX}'>{deliv_label}  |  {c_name}  |  {self._sector_pt}  |  {horizon} {yr_unit}</font>",
-                ParagraphStyle("ParCovSub", fontName="Helvetica", fontSize=11.0, leading=14.5),
+                f"<b>{cover_headline}</b>",
+                ParagraphStyle(
+                    "ParCovTitle",
+                    fontName="Helvetica-Bold",
+                    fontSize=24.0,
+                    leading=29.5,
+                    textColor=PARETO_NAVY if t.key != "classic" else t.primary,
+                ),
             )
         )
         self.elements.append(Spacer(1, 0.42 * cm))
 
-        # Faixa Hero de 3 Indicadores Pareto (limpa, sem caixas pesadas)
+        # Empresa Promotora + contexto geográfico e sectorial limpo
         self.elements.append(
-            build_pareto_kpi_hero_strip(
-                [
-                    (self._t("INVESTIMENTO GLOBAL (I0)", "TOTAL INVESTMENT (I0)"), self._safe_money(i0_amt), f"CAPEX {self._safe_money(capex_amt)} · {horizon} {yr_unit}"),
-                    (self._t(f"VAL / VPL · WACC {wacc_pct:.1f}%", f"NPV · WACC {wacc_pct:.1f}%"), self._safe_money(vpl_val), f"TIR / IRR: {tir_str} · Payback: {payback_str}"),
-                    (self._t("PARECER & SCORE VUIFF", "OPINION & VUIFF SCORE"), verdict_badge, f"VUIFF {vuiff_score:.1f}/100 ({vuiff_rating}) · {vuiff_decision}"),
-                ],
-                t,
-                width=18.0 * cm,
+            Paragraph(
+                f"<font color='{PARETO_NAVY_HEX}'>{promoter_line}</font>",
+                ParagraphStyle("ParCovPromoter", fontName="Helvetica", fontSize=12.5, leading=16.5),
             )
         )
-        self.elements.append(Spacer(1, 0.38 * cm))
-
-        # Quadro Dossiê Compacto (deixando toda a metade inferior livre para a ilustração arquitectónica)
-        meta_rows = [
-            [
-                Paragraph(f"<b>{self._t('Promotor / Representante', 'Sponsor / Lead')}</b>", self.styles["ExecCellBold"]),
-                Paragraph(f"{promoter_lbl} ({self._rep_name} · {self._rep_role})", self.styles["ExecCell"]),
-                Paragraph(f"<b>{self._t('Localização', 'Location')}</b>", self.styles["ExecCellBold"]),
-                Paragraph(f"{prov} / {p.company_municipality or prov}, {c_name}", self.styles["ExecCell"]),
-            ],
-            [
-                Paragraph(f"<b>{self._t('Destinatários', 'Audience')}</b>", self.styles["ExecCellBold"]),
-                Paragraph(best_use, self.styles["ExecCell"]),
-                Paragraph(f"<b>{self._t('Investimento & Moeda', 'Investment & CCY')}</b>", self.styles["ExecCellBold"]),
-                Paragraph(f"{inv_label} ({self.currency})", self.styles["ExecCell"]),
-            ],
-        ]
-        t_cov_meta = Table(meta_rows, colWidths=[3.3 * cm, 6.2 * cm, 3.0 * cm, 5.5 * cm])
-        t_cov_meta.setStyle(TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LINEBELOW", (0, 0), (-1, -1), 0.45, PARETO_LINE),
-            ("TOPPADDING", (0, 0), (-1, -1), 4.0),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 4.0),
-            ("LEFTPADDING", (0, 0), (-1, -1), 4),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 4),
-        ]))
-        self.elements.append(t_cov_meta)
+        self.elements.append(Spacer(1, 0.20 * cm))
+        self.elements.append(
+            Paragraph(
+                f"<font color='{PARETO_STEEL_HEX}'>{deliv_label}  |  {loc_lbl}  |  {self._sector_pt}  |  {horizon} {yr_unit}</font>",
+                ParagraphStyle("ParCovSub", fontName="Helvetica", fontSize=9.8, leading=13.5),
+            )
+        )
         self.elements.append(PageBreak())
 
     # -------------------------------------------------------------------------
@@ -6078,6 +6056,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 theme=self.theme,
                 language=self.lang,
                 sector=self.data.project.sector,
+                project_photos=self._project_photos,
+                branding=self._branding,
             )
         )
         self._build_page4_business_and_market()
@@ -6100,6 +6080,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 theme=self.theme,
                 language=self.lang,
                 sector=self.data.project.sector,
+                project_photos=self._project_photos,
+                branding=self._branding,
             )
         )
         self._build_page5_strategic_swot_regulatory()
@@ -6123,6 +6105,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 theme=self.theme,
                 language=self.lang,
                 sector=self.data.project.sector,
+                project_photos=self._project_photos,
+                branding=self._branding,
             )
         )
         self._build_page7_income_statement_dre()
@@ -6147,6 +6131,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 theme=self.theme,
                 language=self.lang,
                 sector=self.data.project.sector,
+                project_photos=self._project_photos,
+                branding=self._branding,
             )
         )
         self._build_page9_risk_sensitivity_monte_carlo()
@@ -6199,7 +6185,30 @@ class InternationalReportPdf(PdfReportBuilder):
                 c.lang = self.lang
                 c.normative_label = norm_lbl
                 c.country_label = self._country_name
+                c.country_code = self.data.project.country
+                c.province = self.data.project.company_province
+                c.municipality = self.data.project.company_municipality
                 c.sector_label = self._sector_pt
+                c.project_photos = self._project_photos
+                c.branding = self._branding
+                c.consultancy_name = (
+                    (self._branding or {}).get("consultancy_name")
+                    or (self._branding or {}).get("office_name")
+                )
+                c.consultancy_license = (
+                    (self._branding or {}).get("consultancy_license")
+                    or (self._branding or {}).get("license_number")
+                )
+                c.contact_phone = (
+                    (self._branding or {}).get("consultancy_phone")
+                    or self.data.project.company_phone
+                    or self.data.project.rep_phone
+                )
+                c.contact_email = (
+                    (self._branding or {}).get("consultancy_email")
+                    or self.data.project.company_email
+                    or self.data.project.rep_email
+                )
                 c.toc_registry = toc_reg
                 return c
 

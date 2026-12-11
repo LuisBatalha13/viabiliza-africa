@@ -11,6 +11,7 @@ from app.domain.enums.user_role import UserRole
 from app.presentation.decorators.rbac import require_auth, require_roles
 from app.presentation.schemas.report_schemas import (
     GenerateReportSchema,
+    ReportBrandingSchema,
     SendReportEmailSchema,
     ShareReportWhatsAppSchema,
     SubmitBankReportSchema,
@@ -37,6 +38,24 @@ def check_report_prerequisites(project_id: UUID):
         project_id=project_id,
         report_type=report_type,
         currency=currency,
+    )
+    return jsonify(result), 200
+
+
+@reports_bp.put("/api/v1/projects/<uuid:project_id>/reports/branding")
+@require_auth
+def update_report_branding(project_id: UUID):
+    """Guarda identidade da consultoria, licença, logótipos e imagens personalizadas do relatório."""
+    try:
+        data = ReportBrandingSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _validation_error(exc)
+
+    container: Container = reports_bp.container  # type: ignore[attr-defined]
+    result = container.update_report_branding_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        branding=data,
     )
     return jsonify(result), 200
 

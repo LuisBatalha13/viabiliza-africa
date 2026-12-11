@@ -50,6 +50,8 @@ export interface Project {
 
   viri_assessment?: Record<string, unknown> | null;
 
+  bankable_dossier?: Record<string, unknown> | null;
+
   investment_amount: string;
 
   project_horizon_years: number;

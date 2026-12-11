@@ -2,14 +2,38 @@
 
 from __future__ import annotations
 
+import base64
 from functools import lru_cache
 import io
 from pathlib import Path
+from typing import Any
 
 from reportlab.lib import colors
 from reportlab.lib.utils import ImageReader
 
-PHOTOS_DIR = Path(__file__).resolve().parent / "assets" / "photos"
+ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+PHOTOS_DIR = ASSETS_DIR / "photos"
+DIVIDERS_DIR = ASSETS_DIR / "dividers"
+
+DIVIDER_PHOTO_BY_SECTION: dict[str, str] = {
+    "I": "divider_part1_africa_market.jpg",
+    "II": "divider_part2_governance_njinga.jpg",
+    "III": "divider_part3_finance_leba.jpg",
+    "IV": "divider_part4_esg_nature.jpg",
+}
+
+DIVIDER_CAPTION_BY_SECTION: dict[str, tuple[str, str]] = {
+    "I": ("Mercados Africanos & Integração SADC", "African Markets & SADC Integration"),
+    "II": ("Rainha Njinga Mbandi · Liderança & Estratégia", "Queen Njinga Mbandi · Strategy & Governance"),
+    "III": ("Serra da Leba · Corredores & Fluxos Financeiros", "Serra da Leba · Capital Corridors & Flows"),
+    "IV": ("Capital Natural, Resiliência & IFC ESG", "Natural Capital, Resilience & IFC ESG"),
+}
+
+PLACE_PHOTO_BY_TOKEN: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("lubango", "huila", "huíla", "leba", "namibe"), "place_serra_da_leba.jpg"),
+    (("cunene", "kunene", "cuando", "kwando", "baobab", "embondeiro", "madagascar"), "place_baobab_savanna.jpg"),
+    (("cazengo", "malanje", "kwanza norte", "cuanza norte", "ecoturismo", "floresta", "gruta"), "place_eco_cave.jpg"),
+)
 
 # Mapeamento exaustivo dos 21 sectores do ProjectSector para fotografias dedicadas
 SECTOR_PHOTO_FILE: dict[str, str] = {
@@ -355,4 +379,271 @@ def draw_segmented_hex_emblem(
     core.close()
     c.setFillColor(bg_c)
     c.drawPath(core, stroke=0, fill=1)
+    c.restoreState()
+
+
+def decode_branding_image_bytes(raw: Any) -> bytes | None:
+    """Converte data-URI/base64 ou caminho local existente em bytes de imagem validados."""
+    if not raw or not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    if not s:
+        return None
+    if s.startswith("data:image/"):
+        try:
+            _, b64_part = s.split(",", 1)
+            return base64.b64decode(b64_part)
+        except Exception:
+            return None
+    p = Path(s)
+    if p.exists() and p.is_file():
+        try:
+            return p.read_bytes()
+        except OSError:
+            return None
+    return None
+
+
+@lru_cache(maxsize=24)
+def _load_optimized_image_bytes(path_or_hash_key: str, raw_bytes: bytes | None, max_w: int, quality: int) -> bytes:
+    from PIL import Image
+
+    src = io.BytesIO(raw_bytes) if raw_bytes is not None else path_or_hash_key
+    im = Image.open(src).convert("RGB")
+    w, h = im.size
+    if w > max_w > 0:
+        im = im.resize((max_w, int(round(h * max_w / w))), Image.Resampling.LANCZOS)
+    out = io.BytesIO()
+    im.save(out, format="JPEG", quality=quality, optimize=True)
+    return out.getvalue()
+
+
+def resolve_cover_photo_source(
+    *,
+    sector: str | None,
+    country: str | None = None,
+    province: str | None = None,
+    municipality: str | None = None,
+    report_kind: str | None = None,
+    project_photos: list | None = None,
+    branding: dict[str, Any] | None = None,
+) -> Path | bytes | None:
+    """Resolve imagem HD para capa: upload dedicado > cidade/província > foto do sector."""
+    if isinstance(branding, dict):
+        b_bytes = decode_branding_image_bytes(branding.get("cover_image") or branding.get("cover_photo"))
+        if b_bytes:
+            return b_bytes
+
+    for raw in project_photos or []:
+        if isinstance(raw, dict):
+            k = str(raw.get("kind") or "").strip().lower()
+            p = raw.get("path") or raw.get("file_path")
+            if k in ("cover", "hero", "sector", "infra") and p and Path(str(p)).exists():
+                return Path(str(p))
+
+    loc_blob = " ".join(str(x or "").lower() for x in (municipality, province, country))
+    for tokens, filename in PLACE_PHOTO_BY_TOKEN:
+        if any(tok in loc_blob for tok in tokens):
+            cand = PHOTOS_DIR / filename
+            if cand.exists():
+                return cand
+
+    return resolve_sector_photo_path(sector, report_kind=report_kind)
+
+
+def resolve_part_divider_photo_source(
+    section_code: str,
+    *,
+    project_photos: list | None = None,
+    branding: dict[str, Any] | None = None,
+) -> Path | bytes | None:
+    """Resolve ilustração editorial dedicada para os divisores de Parte (I, II, III, IV)."""
+    code = (section_code or "").strip().upper()
+    if isinstance(branding, dict):
+        custom = (
+            branding.get(f"divider_{code.lower()}_image")
+            or branding.get(f"part_{code.lower()}_image")
+        )
+        c_bytes = decode_branding_image_bytes(custom)
+        if c_bytes:
+            return c_bytes
+
+    for raw in project_photos or []:
+        if isinstance(raw, dict):
+            k = str(raw.get("kind") or "").strip().lower()
+            p = raw.get("path") or raw.get("file_path")
+            if k in (f"divider_{code.lower()}", f"part_{code.lower()}") and p and Path(str(p)).exists():
+                return Path(str(p))
+
+    fname = DIVIDER_PHOTO_BY_SECTION.get(code)
+    if fname:
+        cand = DIVIDERS_DIR / fname
+        if cand.exists():
+            return cand
+    return None
+
+
+def resolve_cover_logo_bytes(
+    *,
+    project_photos: list | None = None,
+    branding: dict[str, Any] | None = None,
+) -> bytes | None:
+    """Prioridade de logótipo na capa: Empresa Promotora > Consultoria > None (emblema padrão)."""
+    if isinstance(branding, dict):
+        for key in ("promoter_logo", "company_logo", "consultancy_logo", "office_logo"):
+            raw = decode_branding_image_bytes(branding.get(key))
+            if raw:
+                return raw
+
+    for target_kinds in (("promoter_logo", "company_logo", "logo"), ("consultancy_logo", "office_logo")):
+        for raw in project_photos or []:
+            if isinstance(raw, dict):
+                k = str(raw.get("kind") or "").strip().lower()
+                p = raw.get("path") or raw.get("file_path")
+                if k in target_kinds and p and Path(str(p)).exists():
+                    try:
+                        return Path(str(p)).read_bytes()
+                    except OSError:
+                        continue
+    return None
+
+
+def draw_header_logo(
+    c,
+    *,
+    logo_bytes: bytes | None,
+    x: float,
+    y: float,
+    max_w: float,
+    max_h: float,
+) -> bool:
+    """Desenha logótipo preservando proporção e fundo transparente; devolve True se desenhado."""
+    if not logo_bytes:
+        return False
+    try:
+        from PIL import Image
+
+        im = Image.open(io.BytesIO(logo_bytes))
+        if im.mode not in ("RGB", "RGBA"):
+            im = im.convert("RGBA")
+        out = io.BytesIO()
+        im.save(out, format="PNG")
+        img_reader = ImageReader(io.BytesIO(out.getvalue()))
+        iw, ih = img_reader.getSize()
+        if iw <= 0 or ih <= 0:
+            return False
+        scale = min(max_w / float(iw), max_h / float(ih))
+        dw = iw * scale
+        dh = ih * scale
+        c.drawImage(img_reader, x, y + (max_h - dh) / 2.0, width=dw, height=dh, mask="auto")
+        return True
+    except Exception:
+        return False
+
+
+def draw_hd_cover_photo(
+    c,
+    *,
+    source: Path | bytes | None,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    border_color: colors.Color | None = None,
+    corner_radius: float = 6.0,
+) -> None:
+    """Desenha fotografia nítida de alta resolução na capa em moldura arquitectónica limpa."""
+    if source is None:
+        return
+    c.saveState()
+    try:
+        if isinstance(source, Path):
+            if not source.exists():
+                c.restoreState()
+                return
+            img_bytes = _load_optimized_image_bytes(str(source), None, 1050, 80)
+        else:
+            img_bytes = _load_optimized_image_bytes("mem-cover", source, 1050, 80)
+        img_reader = ImageReader(io.BytesIO(img_bytes))
+        iw, ih = img_reader.getSize()
+        if iw > 0 and ih > 0:
+            p = c.beginPath()
+            p.roundRect(x, y, width, height, corner_radius)
+            c.clipPath(p, stroke=0, fill=0)
+            scale = max(width / float(iw), height / float(ih))
+            dw = iw * scale
+            dh = ih * scale
+            dx = x + (width - dw) / 2.0
+            dy = y + (height - dh) / 2.0
+            c.drawImage(img_reader, dx, dy, width=dw, height=dh)
+    except Exception:
+        pass
+    c.restoreState()
+
+    if border_color is not None:
+        c.saveState()
+        c.setStrokeColor(border_color)
+        c.setLineWidth(0.7)
+        c.roundRect(x, y, width, height, corner_radius, stroke=1, fill=0)
+        c.restoreState()
+
+
+def draw_divider_editorial_illustration(
+    c,
+    *,
+    source: Path | bytes | None,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    caption: str | None = None,
+    accent_color: colors.Color = colors.HexColor("#2F5D50"),
+    muted_color: colors.Color = colors.HexColor("#64748B"),
+) -> None:
+    """Desenha ilustração de alta resolução num divisor de capítulo preservando proporção (estilo Pareto)."""
+    if source is None:
+        return
+    c.saveState()
+    try:
+        if isinstance(source, Path):
+            if not source.exists():
+                c.restoreState()
+                return
+            img_bytes = _load_optimized_image_bytes(str(source), None, 950, 76)
+        else:
+            img_bytes = _load_optimized_image_bytes("mem-div", source, 950, 76)
+        img_reader = ImageReader(io.BytesIO(img_bytes))
+        iw, ih = img_reader.getSize()
+        if iw > 0 and ih > 0:
+            cap_h = 14.0 if caption else 0.0
+            avail_h = max(height - cap_h, 20.0)
+            scale = min(width / float(iw), avail_h / float(ih))
+            dw = iw * scale
+            dh = ih * scale
+            dx = x + (width - dw) / 2.0
+            dy = y + cap_h + (avail_h - dh) / 2.0
+            p = c.beginPath()
+            p.roundRect(dx, dy, dw, dh, 6.0)
+            c.clipPath(p, stroke=0, fill=0)
+            c.drawImage(img_reader, dx, dy, width=dw, height=dh)
+            c.restoreState()
+
+            if caption:
+                c.saveState()
+                cx = dx
+                cy = y + 2.0
+                tri = c.beginPath()
+                tri.moveTo(cx, cy + 5.0)
+                tri.lineTo(cx + 5.5, cy + 2.5)
+                tri.lineTo(cx, cy)
+                tri.close()
+                c.setFillColor(accent_color)
+                c.drawPath(tri, stroke=0, fill=1)
+                c.setFillColor(muted_color)
+                c.setFont("Helvetica-Oblique", 7.2)
+                c.drawString(cx + 9.0, cy + 0.5, caption)
+                c.restoreState()
+            return
+    except Exception:
+        pass
     c.restoreState()

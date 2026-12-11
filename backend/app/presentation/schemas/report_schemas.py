@@ -30,3 +30,17 @@ class ShareReportWhatsAppSchema(Schema):
 
 class SubmitBankReportSchema(Schema):
     bank_code = fields.String(required=True, validate=validate.OneOf(BankCode.values()))
+
+
+class ReportBrandingSchema(Schema):
+    consultancy_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=140))
+    consultancy_license = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
+    consultancy_phone = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=40))
+    consultancy_email = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=160))
+    promoter_logo = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_000_000))
+    consultancy_logo = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_000_000))
+    cover_image = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_500_000))
+    divider_i_image = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_500_000))
+    divider_ii_image = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_500_000))
+    divider_iii_image = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_500_000))
+    divider_iv_image = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_500_000))

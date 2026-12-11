@@ -11,7 +11,29 @@ import type {
   SendReportEmailResult,
 } from "@/lib/types/reports";
 
+export interface ReportBrandingPayload {
+  consultancy_name?: string | null;
+  consultancy_license?: string | null;
+  consultancy_phone?: string | null;
+  consultancy_email?: string | null;
+  promoter_logo?: string | null;
+  consultancy_logo?: string | null;
+  cover_image?: string | null;
+  divider_i_image?: string | null;
+  divider_ii_image?: string | null;
+  divider_iii_image?: string | null;
+  divider_iv_image?: string | null;
+}
+
 export const reportsApi = {
+  updateBranding(projectId: string, payload: ReportBrandingPayload) {
+    return apiRequest<{ branding: ReportBrandingPayload }>(
+      `/projects/${projectId}/reports/branding`,
+      "PUT",
+      payload,
+    );
+  },
+
   list(projectId: string, params?: { limit?: number; offset?: number }) {
     const search = new URLSearchParams();
     if (params?.limit) search.set("limit", String(params.limit));

@@ -200,6 +200,75 @@ class CheckReportPrerequisitesUseCase:
         }
 
 
+class UpdateReportBrandingUseCase:
+    """Actualiza identidade visual, licença de consultoria, logótipo e imagens de capa/divisores no dossier do projecto."""
+
+    _TEXT_KEYS = ("consultancy_name", "consultancy_license", "consultancy_phone", "consultancy_email")
+    _IMG_KEYS = (
+        "promoter_logo",
+        "consultancy_logo",
+        "cover_image",
+        "divider_i_image",
+        "divider_ii_image",
+        "divider_iii_image",
+        "divider_iv_image",
+    )
+
+    def __init__(
+        self,
+        context_resolver: ProjectContextResolver,
+        report_policy: ReportAccessPolicy,
+        project_repository,
+    ) -> None:
+        self._ctx = context_resolver
+        self._policy = report_policy
+        self._projects = project_repository
+
+    def execute(
+        self,
+        *,
+        actor_id: UUID,
+        project_id: UUID,
+        branding: dict,
+    ) -> dict:
+        ctx = self._ctx.resolve(actor_id, project_id)
+        if not self._policy.can_generate(ctx.actor, ctx.project, is_shared=ctx.is_shared):
+            raise AuthorizationError("Não tem permissão para configurar identidade visual de relatórios")
+
+        existing_dossier = (
+            dict(ctx.project.bankable_dossier)
+            if isinstance(getattr(ctx.project, "bankable_dossier", None), dict)
+            else {}
+        )
+        current_brand = (
+            dict(existing_dossier.get("branding"))
+            if isinstance(existing_dossier.get("branding"), dict)
+            else {}
+        )
+        for key in self._TEXT_KEYS:
+            if key in branding:
+                val = (branding.get(key) or "").strip()
+                if val:
+                    current_brand[key] = val
+                else:
+                    current_brand.pop(key, None)
+
+        for key in self._IMG_KEYS:
+            if key in branding:
+                val = branding.get(key)
+                if isinstance(val, str) and val.strip():
+                    cleaned = val.strip()
+                    if not cleaned.startswith("data:image/"):
+                        raise ValidationError(f"Imagem inválida para {key}: envie um ficheiro PNG ou JPEG válido.")
+                    current_brand[key] = cleaned
+                elif val is None or val == "":
+                    current_brand.pop(key, None)
+
+        existing_dossier["branding"] = current_brand
+        self._projects.update(project_id, bankable_dossier=existing_dossier)
+        return {"branding": current_brand}
+
+
 class ListReportsUseCase:
     def __init__(
         self,

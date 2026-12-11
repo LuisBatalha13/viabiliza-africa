@@ -240,21 +240,33 @@ def draw_pareto_cover_background(
     unit_label: str = "ViabilizA+ Market Intelligence",
     sector: str | None = None,
     report_kind: str | None = None,
+    country: str | None = None,
+    province: str | None = None,
+    municipality: str | None = None,
+    project_photos: list | None = None,
+    branding: dict | None = None,
+    consultancy_name: str | None = None,
+    consultancy_license: str | None = None,
+    contact_phone: str | None = None,
+    contact_email: str | None = None,
+    language: str = "pt",
 ) -> None:
-    """Desenha capa editorial limpa em branco com textura sectorial subtil e skyline arquitectónico Navy/Ouro."""
+    """Desenha capa editorial limpa em branco com logótipo prioritário, imagem HD do sector/cidade e rodapé completo."""
     from app.infrastructure.pdf.sector_photos import (
-        draw_faded_cover_photo,
+        draw_hd_cover_photo,
+        draw_header_logo,
         draw_segmented_hex_emblem,
-        resolve_sector_photo_path,
+        resolve_cover_logo_bytes,
+        resolve_cover_photo_source,
     )
 
     W, H = A4
     margin_x = 1.65 * cm
     navy = PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary
     gold = PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary
+    en = (language or "pt").lower().startswith("en")
 
     c.saveState()
-    # Base branca limpa (ou marfim subtil no tema clássico)
     bg_hex = "#FFFFFF" if theme.key != "classic" else "#FCFBF8"
 
     def _paint_cover() -> None:
@@ -262,40 +274,42 @@ def draw_pareto_cover_background(
         c.setFillColor(colors.HexColor(bg_hex))
         c.rect(0, 0, W, H, fill=1, stroke=0)
 
-        # Textura fotográfica sectorial ultra-discreta (12% opacidade) atrás do horizonte arquitectónico
-        photo_path = resolve_sector_photo_path(sector, report_kind=report_kind)
-        if photo_path is not None:
-            draw_faded_cover_photo(
-                c,
-                photo_path=photo_path,
-                x=0,
-                y=1.32 * cm,
-                width=W,
-                height=9.8 * cm,
-                top_bg_hex=bg_hex,
-                tint_hex=theme.primary_hex,
-                tint_strength=0.65,
-                max_alpha=32,
-            )
-
-        # Topo esquerdo: Emblema geométrico hexagonal + VIABILIZA+ ÁFRICA
-        draw_segmented_hex_emblem(
+        # Topo esquerdo: Prioridade de logótipo — Empresa Promotora > Consultoria > Emblema geométrico
+        logo_bytes = resolve_cover_logo_bytes(project_photos=project_photos, branding=branding)
+        drawn_custom_logo = draw_header_logo(
             c,
-            cx=margin_x + 0.42 * cm,
-            cy=H - 1.75 * cm,
-            radius=0.40 * cm,
-            navy_color=navy,
-            gold_color=gold,
-            bg_color=colors.HexColor(bg_hex),
+            logo_bytes=logo_bytes,
+            x=margin_x,
+            y=H - 2.25 * cm,
+            max_w=2.15 * cm,
+            max_h=0.95 * cm,
         )
+        if drawn_custom_logo:
+            txt_x = margin_x + 2.35 * cm
+        else:
+            draw_segmented_hex_emblem(
+                c,
+                cx=margin_x + 0.42 * cm,
+                cy=H - 1.75 * cm,
+                radius=0.40 * cm,
+                navy_color=navy,
+                gold_color=gold,
+                bg_color=colors.HexColor(bg_hex),
+            )
+            txt_x = margin_x + 1.05 * cm
+
         c.setFillColor(navy)
-        c.setFont("Helvetica-Bold", 11.5)
-        c.drawString(margin_x + 1.05 * cm, H - 1.68 * cm, brand_title)
+        c.setFont("Helvetica-Bold", 11.2)
+        c.drawString(txt_x, H - 1.68 * cm, brand_title)
         c.setFillColor(PARETO_MUTED)
         c.setFont("Helvetica", 6.8)
-        c.drawString(margin_x + 1.05 * cm, H - 2.02 * cm, "ESTUDOS DE VIABILIDADE & VALUATION · SADC / ÁFRICA")
+        c.drawString(
+            txt_x,
+            H - 2.02 * cm,
+            "FEASIBILITY STUDIES & VALUATION · SADC / AFRICA" if en else "ESTUDOS DE VIABILIDADE & VALUATION · SADC / ÁFRICA",
+        )
 
-        # Topo direito: Unidade editorial + ano
+        # Topo direito: Unidade editorial + ano + moeda + NIF / normativo integral
         c.setFillColor(navy)
         c.setFont("Helvetica-Bold", 8.8)
         c.drawRightString(W - margin_x, H - 1.68 * cm, unit_label)
@@ -309,29 +323,74 @@ def draw_pareto_cover_background(
         c.setLineWidth(0.55)
         c.line(margin_x, H - 2.48 * cm, W - margin_x, H - 2.48 * cm)
 
-        # Ilustração vectorial arquitectónica Navy + Ouro na metade inferior (44% da página)
-        draw_architectural_skyline_vector(
-            c,
-            x=margin_x * 0.55,
-            y=1.65 * cm,
-            width=W - margin_x * 1.1,
-            height=9.2 * cm,
-            primary_color=navy,
-            gold_color=gold,
-            stroke_scale=1.0,
+        # Fotografia em alta resolução contextual (Sector / Cidade / País) em metade inferior nítida
+        cover_src = resolve_cover_photo_source(
             sector=sector,
+            country=country,
+            province=province,
+            municipality=municipality,
+            report_kind=report_kind,
+            project_photos=project_photos,
+            branding=branding,
         )
+        if cover_src is not None:
+            draw_hd_cover_photo(
+                c,
+                source=cover_src,
+                x=margin_x,
+                y=2.30 * cm,
+                width=W - 2 * margin_x,
+                height=11.35 * cm,
+                border_color=PARETO_LINE,
+                corner_radius=6.0,
+            )
+        else:
+            draw_architectural_skyline_vector(
+                c,
+                x=margin_x * 0.55,
+                y=2.25 * cm,
+                width=W - margin_x * 1.1,
+                height=10.0 * cm,
+                primary_color=navy,
+                gold_color=gold,
+                stroke_scale=1.0,
+                sector=sector,
+            )
 
-        # Rodapé da capa limpo com copyright
+        # Rodapé institucional completo (Plataforma, Consultoria/Licença, Telefone & E-mail)
         c.setStrokeColor(PARETO_LINE)
-        c.setLineWidth(0.55)
-        c.line(margin_x, 1.32 * cm, W - margin_x, 1.32 * cm)
-        c.setFillColor(PARETO_MUTED)
-        c.setFont("Helvetica", 7.2)
-        c.drawString(margin_x, 0.85 * cm, f"© {year_label} {brand_title}. Todos os direitos reservados.")
+        c.setLineWidth(0.6)
+        c.line(margin_x, 1.84 * cm, W - margin_x, 1.84 * cm)
+
+        cons_name = (consultancy_name or "").strip() or (
+            "Independent Advisory / Promoter" if en else "Equipa Técnica / Promotor"
+        )
+        cons_lic = (consultancy_license or "").strip() or "SSoT VUIFF v1.0"
+        tel_lbl = (contact_phone or "").strip() or "+244 923 605 853"
+        mail_lbl = (contact_email or "").strip() or "comercial@viabiliza.africa"
+
+        plat_pfx = "Platform:" if en else "Plataforma:"
+        cons_pfx = "Consultancy:" if en else "Consultoria:"
+        lic_pfx = "License:" if en else "Licença da Consultoria:"
+        tel_pfx = "Phone:" if en else "Telefone:"
+        mail_pfx = "E-mail:"
+
         c.setFillColor(navy)
-        c.setFont("Helvetica-Bold", 7.0)
-        c.drawRightString(W - margin_x, 0.85 * cm, "www.viabiliza-africa.com · +244 923 605 853")
+        c.setFont("Helvetica-Bold", 7.3)
+        c.drawString(margin_x, 1.38 * cm, f"{plat_pfx} ViabilizA+ África  ·  {cons_pfx} {cons_name[:44]}")
+        c.setFillColor(PARETO_PINE)
+        c.drawRightString(W - margin_x, 1.38 * cm, f"{lic_pfx} {cons_lic[:36]}")
+
+        c.setFillColor(PARETO_MUTED)
+        c.setFont("Helvetica", 7.1)
+        c.drawString(margin_x, 0.90 * cm, f"{tel_pfx} {tel_lbl[:28]}  ·  {mail_pfx} {mail_lbl[:42]}")
+        c.setFillColor(navy)
+        c.setFont("Helvetica-Bold", 6.9)
+        c.drawRightString(
+            W - margin_x,
+            0.90 * cm,
+            f"© {year_label} {brand_title} · www.viabiliza-africa.com",
+        )
         c.restoreState()
 
     c.restoreState()
@@ -669,50 +728,80 @@ def build_section_divider_flowables(
     theme: ReportTheme,
     language: str = "pt",
     sector: str | None = None,
+    project_photos: list | None = None,
+    branding: dict | None = None,
     width: float = 18.0 * cm,
 ) -> list:
-    """Constrói página divisora de secção ao estilo Pareto com 'MENSAGENS-CHAVE' e ilustração vectorial."""
+    """Constrói página divisora de Parte (I..IV) estilo Pareto com 'MENSAGENS-CHAVE' e ilustração dedicada."""
+    from app.infrastructure.pdf.sector_photos import (
+        DIVIDER_CAPTION_BY_SECTION,
+        draw_divider_editorial_illustration,
+        resolve_part_divider_photo_source,
+    )
+
     en = (language or "pt").lower().startswith("en")
     msg_title = "KEY MESSAGES" if en else "MENSAGENS-CHAVE"
+    part_prefix = f"PART {roman}" if en else f"PARTE {roman}"
     bullets_html = "".join(
         f"<font color='{PARETO_PINE_HEX}'><b>•</b></font> {m}<br/>"
         for m in key_messages[:4]
     )
 
-    class _DividerVector(Flowable):
+    div_src = resolve_part_divider_photo_source(
+        section_code,
+        project_photos=project_photos,
+        branding=branding,
+    )
+    cap_pair = DIVIDER_CAPTION_BY_SECTION.get(section_code.upper())
+    div_caption = (cap_pair[1] if en else cap_pair[0]) if cap_pair else None
+
+    class _DividerIllustration(Flowable):
         def __init__(self, w: float, h: float) -> None:
             super().__init__()
             self.width = w
             self.height = h
 
         def draw(self) -> None:
-            draw_architectural_skyline_vector(
-                self.canv,
-                0,
-                0,
-                self.width,
-                self.height,
-                primary_color=PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary,
-                gold_color=PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary,
-                stroke_scale=0.85,
-                sector=sector,
-            )
+            if div_src is not None:
+                draw_divider_editorial_illustration(
+                    self.canv,
+                    source=div_src,
+                    x=0,
+                    y=0,
+                    width=self.width,
+                    height=self.height,
+                    caption=div_caption,
+                    accent_color=PARETO_PINE,
+                    muted_color=PARETO_MUTED,
+                )
+            else:
+                draw_architectural_skyline_vector(
+                    self.canv,
+                    0,
+                    0,
+                    self.width,
+                    self.height,
+                    primary_color=PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary,
+                    gold_color=PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary,
+                    stroke_scale=0.85,
+                    sector=sector,
+                )
 
     out: list = [
-        SectionEntryAnchor(section_code, f"{roman}. {title}", group="main"),
-        Spacer(1, 0.5 * cm),
+        SectionEntryAnchor(section_code, f"{part_prefix} — {title}", group="main"),
+        Spacer(1, 0.4 * cm),
         build_triangle_marker(PARETO_PINE, size=11.0),
-        Spacer(1, 0.35 * cm),
+        Spacer(1, 0.30 * cm),
         Paragraph(
-            f"<font color='{PARETO_NAVY_HEX}'><b>{roman}. {title.upper()}</b></font>",
-            ParagraphStyle(f"DivTitle_{section_code}", fontName="Helvetica-Bold", fontSize=18.5, leading=23.0),
+            f"<font color='{PARETO_NAVY_HEX}'><b>{part_prefix} — {title.upper()}</b></font>",
+            ParagraphStyle(f"DivTitle_{section_code}", fontName="Helvetica-Bold", fontSize=17.5, leading=22.0),
         ),
-        Spacer(1, 0.45 * cm),
+        Spacer(1, 0.40 * cm),
     ]
     rule_t = Table([[""]], colWidths=[width])
     rule_t.setStyle(TableStyle([("LINEABOVE", (0, 0), (-1, 0), 1.4, PARETO_NAVY)]))
     out.append(rule_t)
-    out.append(Spacer(1, 0.45 * cm))
+    out.append(Spacer(1, 0.38 * cm))
 
     msg_box = Table(
         [
@@ -739,8 +828,8 @@ def build_section_divider_flowables(
         ("RIGHTPADDING", (0, 0), (-1, -1), 2),
     ]))
     out.append(msg_box)
-    out.append(Spacer(1, 2.2 * cm))
-    out.append(_DividerVector(width, 6.2 * cm))
+    out.append(Spacer(1, 0.55 * cm))
+    out.append(_DividerIllustration(width, 10.6 * cm))
     out.append(PageBreak())
     return out
 
