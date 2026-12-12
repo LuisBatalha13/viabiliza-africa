@@ -27,7 +27,7 @@ from app.domain.repositories.report_repository import (
 from app.infrastructure.bank.bank_api_client import BankApiClient
 
 logger = logging.getLogger(__name__)
-CURRENT_PDF_LAYOUT_VERSION = "2026.12.v4"
+CURRENT_PDF_LAYOUT_VERSION = "2026.12.v5"
 
 
 def _resolve_frontend_base(config: Config | None) -> str:

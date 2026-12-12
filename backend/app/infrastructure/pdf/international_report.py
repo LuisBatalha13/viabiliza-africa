@@ -83,6 +83,7 @@ from app.infrastructure.pdf.editorial_layouts import (
     build_editorial_caixa,
     build_figure_caption_header,
     build_inline_sparkline,
+    build_pareto_cover_flowables,
     build_pareto_kpi_hero_strip,
     build_section_divider_flowables,
     build_source_note,
@@ -1255,7 +1256,6 @@ class InternationalReportPdf(PdfReportBuilder):
         t = self.theme
 
         horizon = self._horizon
-        yr_unit = self._t("Anos", "Years")
         inst_d = self._inst_dossier
         inst_spec = inst_d.get("spec") if inst_d else None
         deliv_badge = self._deliverable_meta.get("badge_en") if self.lang == "en" else self._deliverable_meta["badge_pt"]
@@ -1273,93 +1273,28 @@ class InternationalReportPdf(PdfReportBuilder):
             f"Estudo de Viabilidade de Investimento — {p.name}",
             f"Investment Feasibility Study — {p.name}",
         )
-        promoter_line = self._t(
-            f"<b>Empresa Promotora:</b> {promoter_lbl}",
-            f"<b>Promoter Company:</b> {promoter_lbl}",
-        )
-
-        # Topo reservado abaixo da barra de logotipo da capa (~2.48 cm do topo) com respiro limpo
-        self.elements.append(Spacer(1, 1.45 * cm))
-        eye_row = Table(
-            [[
-                build_triangle_marker(PARETO_PINE, size=10.5),
-                Paragraph(
-                    f"<font color='{PARETO_PINE_HEX}'><b>{cover_top_eye}</b></font>",
-                    ParagraphStyle("ParCovEye", fontName="Helvetica-Bold", fontSize=7.6, leading=10.5),
-                ),
-            ]],
-            colWidths=[0.55 * cm, 17.45 * cm],
-        )
-        eye_row.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
-        self.elements.append(eye_row)
-        self.elements.append(Spacer(1, 0.34 * cm))
-
-        # Título simples e claro em Azul-Marinho Profundo
-        self.elements.append(
-            Paragraph(
-                f"<b>{cover_headline}</b>",
-                ParagraphStyle(
-                    "ParCovTitle",
-                    fontName="Helvetica-Bold",
-                    fontSize=23.5,
-                    leading=28.5,
-                    textColor=PARETO_NAVY if t.key != "classic" else t.primary,
-                ),
-            )
-        )
-        self.elements.append(Spacer(1, 0.38 * cm))
-
-        # Empresa Promotora + faixa minimalista de metadados de investimento (4 colunas limpas)
-        self.elements.append(
-            Paragraph(
-                f"<font color='{PARETO_NAVY_HEX}'>{promoter_line}</font>",
-                ParagraphStyle("ParCovPromoter", fontName="Helvetica", fontSize=12.0, leading=15.5),
-            )
-        )
-        self.elements.append(Spacer(1, 0.38 * cm))
-
         cp_cov = self._country_profile
         norm_short = (
             "BNA 10/2020 · IFC / PGC"
             if str(getattr(p, "country", "AO")).upper() == "AO"
             else f"IFRS · IFC · {cp_cov['central_bank'].split('(')[0].strip()[:14]}"
         )
-        meta_cells = [
-            Paragraph(
-                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('FINALIDADE / ESCOPO', 'DOCUMENT SCOPE')}</b></font><br/>"
-                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{deliv_label}</b></font>",
-                ParagraphStyle("CovM1", leading=11.0),
-            ),
-            Paragraph(
-                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('LOCALIZAÇÃO', 'LOCATION')}</b></font><br/>"
-                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{loc_lbl}</b></font>",
-                ParagraphStyle("CovM2", leading=11.0),
-            ),
-            Paragraph(
-                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('SECTOR & HORIZONTE', 'SECTOR & HORIZON')}</b></font><br/>"
-                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{self._sector_pt} · {horizon} {yr_unit}</b></font>",
-                ParagraphStyle("CovM3", leading=11.0),
-            ),
-            Paragraph(
-                f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{self._t('MOEDA & NORMATIVO', 'CURRENCY & STANDARD')}</b></font><br/>"
-                f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{self.currency} · {norm_short[:26]}</b></font>",
-                ParagraphStyle("CovM4", leading=11.0),
-            ),
-        ]
-        meta_strip = Table([meta_cells], colWidths=[4.8 * cm, 4.4 * cm, 4.4 * cm, 4.4 * cm])
-        meta_strip.setStyle(TableStyle([
-            ("LINEABOVE", (0, 0), (-1, 0), 1.1, PARETO_NAVY),
-            ("LINEBELOW", (0, 0), (-1, 0), 0.55, PARETO_LINE),
-            ("LINEBEFORE", (1, 0), (-1, 0), 0.5, PARETO_LINE),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("TOPPADDING", (0, 0), (-1, -1), 6),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-            ("LEFTPADDING", (0, 0), (-1, -1), 6),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ("LEFTPADDING", (0, 0), (0, 0), 0),
-        ]))
-        self.elements.append(meta_strip)
-        self.elements.append(PageBreak())
+        self.elements.extend(
+            build_pareto_cover_flowables(
+                eyebrow=cover_top_eye,
+                headline=cover_headline,
+                promoter_name=promoter_lbl,
+                scope_label=deliv_label,
+                location_label=loc_lbl,
+                sector_label=self._sector_pt,
+                horizon_years=horizon,
+                currency=self.currency,
+                normative_short=norm_short,
+                language=self.lang,
+                primary_color=PARETO_NAVY if t.key != "classic" else t.primary,
+                width=18.0 * cm,
+            )
+        )
 
     # -------------------------------------------------------------------------
     # PÁGINA 1B: FOLHA DE GUARDA INSTITUCIONAL (AZUL PETRÓLEO + LINE-ART)

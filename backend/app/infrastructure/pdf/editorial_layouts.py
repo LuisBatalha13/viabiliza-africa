@@ -270,6 +270,7 @@ def draw_pareto_cover_background(
 ) -> None:
     """Desenha capa editorial limpa em branco com logótipo prioritário, imagem HD do sector/cidade e rodapé completo."""
     from app.infrastructure.pdf.sector_photos import (
+        draw_cover_country_flag,
         draw_faded_cover_photo,
         draw_header_logo,
         draw_segmented_hex_emblem,
@@ -291,56 +292,67 @@ def draw_pareto_cover_background(
         c.setFillColor(colors.HexColor(bg_hex))
         c.rect(0, 0, W, H, fill=1, stroke=0)
 
-        # Topo esquerdo: Prioridade de logótipo — Empresa Promotora > Consultoria > Emblema geométrico
+        # Topo esquerdo: Bandeira ondulante do país do projecto (AO, ZA, SADC/África)
+        draw_cover_country_flag(
+            c,
+            country=country,
+            x=0,
+            y=H - 5.15 * cm,
+            width=12.6 * cm,
+            height=5.15 * cm,
+            bg_hex=bg_hex,
+        )
+
+        # Topo direito (sobre área clara à direita da bandeira): Logótipo + Marca Institucional + NIF/Moeda
         logo_bytes = resolve_cover_logo_bytes(project_photos=project_photos, branding=branding)
+        right_edge = W - margin_x
         drawn_custom_logo = draw_header_logo(
             c,
             logo_bytes=logo_bytes,
-            x=margin_x,
-            y=H - 2.25 * cm,
-            max_w=2.15 * cm,
-            max_h=0.95 * cm,
+            x=right_edge - 1.90 * cm,
+            y=H - 1.98 * cm,
+            max_w=1.90 * cm,
+            max_h=0.82 * cm,
         )
         if drawn_custom_logo:
-            txt_x = margin_x + 2.35 * cm
+            brand_rx = right_edge - 2.08 * cm
         else:
             draw_segmented_hex_emblem(
                 c,
-                cx=margin_x + 0.42 * cm,
-                cy=H - 1.75 * cm,
-                radius=0.40 * cm,
+                cx=right_edge - 0.34 * cm,
+                cy=H - 1.56 * cm,
+                radius=0.34 * cm,
                 navy_color=navy,
                 gold_color=gold,
                 bg_color=colors.HexColor(bg_hex),
             )
-            txt_x = margin_x + 1.05 * cm
+            brand_rx = right_edge - 0.86 * cm
 
         c.setFillColor(navy)
-        c.setFont("Helvetica-Bold", 11.2)
-        c.drawString(txt_x, H - 1.68 * cm, brand_title)
+        c.setFont("Helvetica-Bold", 11.0)
+        c.drawRightString(brand_rx, H - 1.48 * cm, brand_title)
         c.setFillColor(PARETO_MUTED)
-        c.setFont("Helvetica", 6.8)
-        c.drawString(
-            txt_x,
-            H - 2.02 * cm,
+        c.setFont("Helvetica", 6.2)
+        c.drawRightString(
+            brand_rx,
+            H - 1.80 * cm,
             "FEASIBILITY STUDIES & VALUATION · SADC / AFRICA" if en else "ESTUDOS DE VIABILIDADE & VALUATION · SADC / ÁFRICA",
         )
 
-        # Topo direito: Unidade editorial + ano + moeda + NIF / normativo integral
+        # Filete curto à direita e metadados editoriais (Unidade + Ano + Moeda + NIF)
+        c.setStrokeColor(PARETO_LINE)
+        c.setLineWidth(0.55)
+        c.line(right_edge - 6.8 * cm, H - 2.15 * cm, right_edge, H - 2.15 * cm)
+
         c.setFillColor(navy)
-        c.setFont("Helvetica-Bold", 8.8)
-        c.drawRightString(W - margin_x, H - 1.68 * cm, unit_label)
+        c.setFont("Helvetica-Bold", 8.6)
+        c.drawRightString(right_edge, H - 2.55 * cm, unit_label)
         c.setFillColor(gold)
         c.setFont("Helvetica-Bold", 7.2)
         nif_lbl = f"NIF {company_tax_id}" if company_tax_id else normative_label
-        c.drawRightString(W - margin_x, H - 2.02 * cm, f"{year_label} · {currency} · {nif_lbl}")
+        c.drawRightString(right_edge, H - 2.88 * cm, f"{year_label} · {currency} · {nif_lbl}")
 
-        # Filete de separação superior muito subtil
-        c.setStrokeColor(PARETO_LINE)
-        c.setLineWidth(0.55)
-        c.line(margin_x, H - 2.48 * cm, W - margin_x, H - 2.48 * cm)
-
-        # Fotografia em alta resolução contextual (Sector / Cidade / País) em metade inferior nítida
+        # Fotografia em alta resolução contextual (Sector / Indústria / País) a toda a largura acima do rodapé
         cover_src = resolve_cover_photo_source(
             sector=sector,
             country=country,
@@ -355,14 +367,16 @@ def draw_pareto_cover_background(
             draw_faded_cover_photo(
                 c,
                 photo_path=cover_src,
-                x=margin_x,
-                y=2.12 * cm,
-                width=W - 2 * margin_x,
-                height=13.55 * cm,
+                x=0,
+                y=2.18 * cm,
+                width=W,
+                height=11.75 * cm,
                 top_bg_hex=bg_hex,
                 tint_hex=theme.primary_hex,
-                tint_strength=0.06,
+                tint_strength=0.05,
                 max_alpha=255,
+                fade_top_start=0.01,
+                fade_top_end=0.14,
             )
         elif cover_src is not None:
             from app.infrastructure.pdf.sector_photos import draw_hd_cover_photo
@@ -370,12 +384,12 @@ def draw_pareto_cover_background(
             draw_hd_cover_photo(
                 c,
                 source=cover_src,
-                x=margin_x,
-                y=2.12 * cm,
-                width=W - 2 * margin_x,
-                height=13.55 * cm,
+                x=0,
+                y=2.18 * cm,
+                width=W,
+                height=11.75 * cm,
                 border_color=None,
-                corner_radius=4.0,
+                corner_radius=0.0,
             )
         else:
             draw_architectural_skyline_vector(
@@ -390,10 +404,12 @@ def draw_pareto_cover_background(
                 sector=sector,
             )
 
-        # Rodapé institucional completo (Plataforma, Consultoria/Licença, Telefone & E-mail)
+        # Rodapé institucional completo em faixa branca limpa na base
+        c.setFillColor(colors.HexColor(bg_hex))
+        c.rect(0, 0, W, 2.18 * cm, fill=1, stroke=0)
         c.setStrokeColor(PARETO_LINE)
-        c.setLineWidth(0.6)
-        c.line(margin_x, 1.84 * cm, W - margin_x, 1.84 * cm)
+        c.setLineWidth(0.65)
+        c.line(0, 2.18 * cm, W, 2.18 * cm)
 
         cons_name = (consultancy_name or "").strip() or (
             "Independent Advisory / Promoter" if en else "Equipa Técnica / Promotor"
@@ -409,21 +425,27 @@ def draw_pareto_cover_background(
         mail_pfx = "E-mail:"
 
         c.setFillColor(navy)
-        c.setFont("Helvetica-Bold", 7.3)
-        c.drawString(margin_x, 1.38 * cm, f"{plat_pfx} ViabilizA+ África  ·  {cons_pfx} {cons_name[:44]}")
+        c.setFont("Helvetica-Bold", 7.4)
+        c.drawString(margin_x, 1.46 * cm, f"{plat_pfx} ViabilizA+ África  ·  {cons_pfx} {cons_name[:44]}")
         c.setFillColor(PARETO_PINE)
-        c.drawRightString(W - margin_x, 1.38 * cm, f"{lic_pfx} {cons_lic[:36]}")
+        c.drawRightString(W - margin_x, 1.46 * cm, f"{lic_pfx} {cons_lic[:36]}")
 
         c.setFillColor(PARETO_MUTED)
-        c.setFont("Helvetica", 7.1)
-        c.drawString(margin_x, 0.90 * cm, f"{tel_pfx} {tel_lbl[:28]}  ·  {mail_pfx} {mail_lbl[:42]}")
+        c.setFont("Helvetica", 7.2)
+        c.drawString(margin_x, 0.92 * cm, f"{tel_pfx} {tel_lbl[:28]}  ·  {mail_pfx} {mail_lbl[:42]}")
         c.setFillColor(navy)
-        c.setFont("Helvetica-Bold", 6.9)
+        c.setFont("Helvetica-Bold", 7.0)
         c.drawRightString(
             W - margin_x,
-            0.90 * cm,
+            0.92 * cm,
             f"© {year_label} {brand_title} · www.viabiliza-africa.com",
         )
+
+        # Detalhe arquitectónico subtil no canto inferior direito (linhas geométricas discretas)
+        c.setStrokeColor(PARETO_LINE)
+        c.setLineWidth(0.55)
+        c.line(W - 0.55 * cm, 0.28 * cm, W - 0.55 * cm, 0.72 * cm)
+        c.line(W - 1.25 * cm, 0.28 * cm, W - 0.55 * cm, 0.28 * cm)
         c.restoreState()
 
     c.restoreState()
@@ -494,9 +516,9 @@ def build_pareto_cover_flowables(
     language: str = "pt",
     primary_color: colors.Color | None = None,
     width: float = 18.0 * cm,
-    top_spacer: float = 1.45 * cm,
+    top_spacer: float = 3.65 * cm,
 ) -> list:
-    """Constrói os elementos editoriais da capa minimalista Pareto (Página 1 + PageBreak)."""
+    """Constrói os elementos editoriais centrados da capa com letra ampliada (Página 1 + PageBreak)."""
     en = (language or "pt").strip().lower().startswith("en")
     yr_unit = "Years" if en else "Anos"
     title_color = primary_color or PARETO_NAVY
@@ -506,70 +528,87 @@ def build_pareto_cover_flowables(
         if en
         else f"<b>Empresa Promotora:</b> {promoter_lbl}"
     )
+    now_year = datetime.now().year
+    end_year = now_year + max(int(horizon_years or 5), 1) - 1
 
     flows: list = [Spacer(1, top_spacer)]
-    eye_row = Table(
-        [[
-            build_triangle_marker(PARETO_PINE, size=10.5),
-            Paragraph(
-                f"<font color='{PARETO_PINE_HEX}'><b>{_xml_esc(eyebrow)}</b></font>",
-                ParagraphStyle("ParCovEye", fontName="Helvetica-Bold", fontSize=7.6, leading=10.5),
+    flows.append(
+        Paragraph(
+            f"<font color='{PARETO_PINE_HEX}'>▸ <b>{_xml_esc(eyebrow)}</b></font>",
+            ParagraphStyle(
+                "ParCovEye",
+                fontName="Helvetica-Bold",
+                fontSize=8.4,
+                leading=11.0,
+                alignment=TA_CENTER,
             ),
-        ]],
-        colWidths=[0.55 * cm, max(width - 0.55 * cm, 10.0 * cm)],
+        )
     )
-    eye_row.setStyle(
-        TableStyle([
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 0),
-            ("TOPPADDING", (0, 0), (-1, -1), 0),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        ])
-    )
-    flows.append(eye_row)
-    flows.append(Spacer(1, 0.34 * cm))
+    flows.append(Spacer(1, 0.26 * cm))
 
+    h_len = len(headline or "")
+    t_size = 24.0 if (h_len > 62 or width < 17.6 * cm) else 26.5
+    t_lead = t_size + 4.5
     flows.append(
         Paragraph(
             f"<b>{_xml_esc(headline)}</b>",
             ParagraphStyle(
                 "ParCovTitle",
                 fontName="Helvetica-Bold",
-                fontSize=22.5 if width < 17.6 * cm else 23.5,
-                leading=27.5 if width < 17.6 * cm else 28.5,
+                fontSize=t_size,
+                leading=t_lead,
+                alignment=TA_CENTER,
                 textColor=title_color,
             ),
         )
     )
-    flows.append(Spacer(1, 0.36 * cm))
+    flows.append(Spacer(1, 0.30 * cm))
     flows.append(
         Paragraph(
             f"<font color='{PARETO_NAVY_HEX}'>{promoter_line}</font>",
-            ParagraphStyle("ParCovPromoter", fontName="Helvetica", fontSize=12.0, leading=15.5),
+            ParagraphStyle(
+                "ParCovPromoter",
+                fontName="Helvetica",
+                fontSize=14.0,
+                leading=17.5,
+                alignment=TA_CENTER,
+            ),
         )
     )
-    flows.append(Spacer(1, 0.36 * cm))
+    flows.append(
+        Paragraph(
+            f"<font color='{PARETO_MUTED_HEX}'>{_xml_esc(location_label)} · {now_year}–{end_year}</font>",
+            ParagraphStyle(
+                "ParCovPeriod",
+                fontName="Helvetica",
+                fontSize=10.5,
+                leading=13.5,
+                alignment=TA_CENTER,
+            ),
+        )
+    )
+    flows.append(Spacer(1, 0.34 * cm))
 
     meta_cells = [
         Paragraph(
-            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'DOCUMENT SCOPE' if en else 'FINALIDADE / ESCOPO'}</b></font><br/>"
-            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(scope_label)}</b></font>",
-            ParagraphStyle("CovM1", leading=11.0),
+            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'DOCUMENT SCOPE' if en else 'FINALIDADE / ESCOPO'}</b></font><br/>"
+            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(scope_label)}</b></font>",
+            ParagraphStyle("CovM1", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'LOCATION' if en else 'LOCALIZAÇÃO'}</b></font><br/>"
-            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(location_label)}</b></font>",
-            ParagraphStyle("CovM2", leading=11.0),
+            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'LOCATION' if en else 'LOCALIZAÇÃO'}</b></font><br/>"
+            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(location_label)}</b></font>",
+            ParagraphStyle("CovM2", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'SECTOR &amp; HORIZON' if en else 'SECTOR &amp; HORIZONTE'}</b></font><br/>"
-            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(sector_label)} · {int(horizon_years)} {yr_unit}</b></font>",
-            ParagraphStyle("CovM3", leading=11.0),
+            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'SECTOR &amp; HORIZON' if en else 'SECTOR &amp; HORIZONTE'}</b></font><br/>"
+            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(sector_label)} · {int(horizon_years)} {yr_unit}</b></font>",
+            ParagraphStyle("CovM3", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'CURRENCY &amp; STANDARD' if en else 'MOEDA &amp; NORMATIVO'}</b></font><br/>"
-            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(currency)} · {_xml_esc(normative_short[:28])}</b></font>",
-            ParagraphStyle("CovM4", leading=11.0),
+            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'CURRENCY &amp; STANDARD' if en else 'MOEDA &amp; NORMATIVO'}</b></font><br/>"
+            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(currency)} · {_xml_esc(normative_short[:28])}</b></font>",
+            ParagraphStyle("CovM4", leading=11.5),
         ),
     ]
     w1 = round(width * 0.27, 2)
@@ -577,12 +616,12 @@ def build_pareto_cover_flowables(
     meta_strip = Table([meta_cells], colWidths=[w1, w_rest, w_rest, width - w1 - 2 * w_rest])
     meta_strip.setStyle(
         TableStyle([
-            ("LINEABOVE", (0, 0), (-1, 0), 1.1, PARETO_NAVY),
-            ("LINEBELOW", (0, 0), (-1, 0), 0.55, PARETO_LINE),
+            ("LINEABOVE", (0, 0), (-1, 0), 1.15, PARETO_NAVY),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.6, PARETO_LINE),
             ("LINEBEFORE", (1, 0), (-1, 0), 0.5, PARETO_LINE),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("TOPPADDING", (0, 0), (-1, -1), 6),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 6.5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6.5),
             ("LEFTPADDING", (0, 0), (-1, -1), 6),
             ("RIGHTPADDING", (0, 0), (-1, -1), 6),
             ("LEFTPADDING", (0, 0), (0, 0), 0),
@@ -603,7 +642,7 @@ def build_pareto_cover_for_bundle(
     primary_color: colors.Color | None = None,
     width: float = 18.0 * cm,
     horizon_years: int | None = None,
-    top_spacer: float = 1.45 * cm,
+    top_spacer: float = 3.65 * cm,
     include_page_break: bool = True,
 ) -> list:
     """Wrapper de conveniência que deriva localidade, promotor e sector directamente de ReportDataBundle."""

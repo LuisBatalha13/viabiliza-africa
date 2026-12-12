@@ -15,7 +15,11 @@ from app.infrastructure.pdf.bfa_report import BfaReportPdf
 from app.infrastructure.pdf.fada_report import FadaReportPdf
 from app.infrastructure.pdf.international_report import InternationalReportPdf
 from app.infrastructure.pdf.sector_photos import (
+    FLAGS_DIR,
+    PHOTOS_DIR,
     SECTOR_PHOTO_FILE,
+    _load_waving_flag_corner_bytes,
+    resolve_cover_photo_source,
     resolve_sector_photo_path,
 )
 from tests.test_phase2_excel_pdf_ssot import _build_bundle
@@ -102,7 +106,78 @@ class TestSectorContextualCovers(unittest.TestCase):
         self.assertIn("Empresa Promotora:", bfa_p1)
         self.assertIn("Plataforma: ViabilizA+ África", bfa_p1)
 
+        # África do Sul (ZA): bandeira nacional + foto sectorial/hidro + rodapé completo
+        za_bundle, _, _, _ = _build_bundle(currency="ZAR", verification_hash=vhash)
+        za_bundle.project.country = "ZA"
+        za_bundle.project.sector = "water_sanitation"
+        za_bundle.project.company_tax_id = "ZA2026/441820/07"
+        za_pdf = InternationalReportPdf(
+            za_bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern"
+        ).build()
+        za_reader = PdfReader(io.BytesIO(za_pdf))
+        self.assertGreaterEqual(len(za_reader.pages[0].images), 2)
+        za_p1 = " ".join((za_reader.pages[0].extract_text() or "").split())
+        self.assertIn("ZA2026/441820/07", za_p1)
+        self.assertIn("ZAR", za_p1)
+        self.assertIn("Plataforma: ViabilizA+ África", za_p1)
+
+        # Moçambique (MZ): bandeira procedimental + foto de energia + sem fuga textual Angola
+        mz_bundle, _, _, _ = _build_bundle(currency="MZN", verification_hash=vhash)
+        mz_bundle.project.country = "MZ"
+        mz_bundle.project.sector = "energy"
+        mz_bundle.project.location = "Maputo, Moçambique"
+        mz_pdf = InternationalReportPdf(
+            mz_bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern"
+        ).build()
+        mz_reader = PdfReader(io.BytesIO(mz_pdf))
+        self.assertGreaterEqual(len(mz_reader.pages[0].images), 2)
+        mz_p1 = " ".join((mz_reader.pages[0].extract_text() or "").split())
+        self.assertIn("MZN", mz_p1)
+        self.assertIn("Plataforma: ViabilizA+ África", mz_p1)
+
         self.assertEqual(len(ReportTemplate.values()), 5)
+
+    def test_flag_assets_and_extended_sector_library_resolution(self):
+        for code in ("ao", "za", "eg", "zw"):
+            fp = FLAGS_DIR / f"flag_{code}.jpg"
+            self.assertTrue(fp.is_file(), f"Missing flag asset: {fp}")
+            self.assertGreater(fp.stat().st_size, 5_000)
+            rendered = _load_waving_flag_corner_bytes(code.upper())
+            self.assertGreater(len(rendered), 5_000)
+
+        new_photos = [
+            "sector_real_estate_interiors.jpg",
+            "agro_pivot_sunset.jpg",
+            "agro_pivot_green.jpg",
+            "sector_agritech.jpg",
+            "agro_combine_wheat.jpg",
+            "sector_logistics_corridor.jpg",
+            "place_corredor_lobito.jpg",
+            "place_porto_lobito.jpg",
+        ]
+        for fname in new_photos:
+            pp = PHOTOS_DIR / fname
+            self.assertTrue(pp.is_file(), f"Missing library photo: {pp}")
+            self.assertGreater(pp.stat().st_size, 10_000)
+
+        self.assertEqual(resolve_cover_photo_source(sector="real_estate").name, "sector_real_estate_interiors.jpg")
+        self.assertEqual(resolve_cover_photo_source(sector="logistics").name, "sector_logistics_corridor.jpg")
+        self.assertEqual(
+            resolve_cover_photo_source(sector="ports_maritime", project_name="Terminal Porto do Lobito").name,
+            "place_porto_lobito.jpg",
+        )
+        self.assertEqual(
+            resolve_cover_photo_source(sector="logistics", project_name="Expansão Ferroviária Corredor do Lobito").name,
+            "place_corredor_lobito.jpg",
+        )
+        self.assertEqual(
+            resolve_cover_photo_source(sector="agriculture", project_name="Agritech Hidroponia Egipto").name,
+            "sector_agritech.jpg",
+        )
+        self.assertEqual(
+            resolve_cover_photo_source(sector="agriculture", project_name="Projecto de Irrigação por Pivô").name,
+            "agro_pivot_sunset.jpg",
+        )
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ from reportlab.lib.utils import ImageReader
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 PHOTOS_DIR = ASSETS_DIR / "photos"
 DIVIDERS_DIR = ASSETS_DIR / "dividers"
+FLAGS_DIR = ASSETS_DIR / "flags"
 
 DIVIDER_PHOTO_BY_SECTION: dict[str, str] = {
     "I": "divider_part1_thinker.jpg",
@@ -53,6 +54,14 @@ PLACE_PHOTO_BY_TOKEN: tuple[tuple[tuple[str, ...], str], ...] = (
     (("uige", "uíge", "negage", "zaire", "mbanza", "soyo", "cabinda"), "place_baobab_sunset.jpg"),
     (("cunene", "kunene", "ondjiva", "baobab", "embondeiro", "madagascar"), "place_baobab_savanna.jpg"),
     (("lunda", "saurimo", "dundo", "tchokwe", "tshokwe", "chokwe", "sona"), "place_tchokwe_sona.jpg"),
+    (("porto do lobito", "porto comercial do lobito"), "place_porto_lobito.jpg"),
+    (("corredor do lobito", "caminho de ferro", "ferrovia", "ferroviario", "ferroviário", "cfb", "luau"), "place_corredor_lobito.jpg"),
+    (("corredor logistico", "corredor logístico", "plataforma logistica", "plataforma logística", "transitario", "transitário"), "sector_logistics_corridor.jpg"),
+    (("agritech", "hidroponia", "hidropónica", "hidroponica", "estufa", "agricultura 4.0"), "sector_agritech.jpg"),
+    (("ceifeira", "colheita mecanizada", "graos", "grãos"), "agro_combine_wheat.jpg"),
+    (("irrigacao", "irrigação", "regadio", "pivo", "pivô", "pivot", "aspersao", "aspersão"), "agro_pivot_sunset.jpg"),
+    (("regadio verde", "irrigacao verde", "pivô verde"), "agro_pivot_green.jpg"),
+    (("imobiliario", "imobiliário", "design de interiores", "interiores", "condominio", "condomínio", "residencial"), "sector_real_estate_interiors.jpg"),
     (("miradouro", "cabo ledo", "belas", "talatona", "benfica", "mussulo", "baia azul", "baía azul", "benguela", "lobito"), "place_miradouro_lua.jpg"),
     (("maianga", "viana", "kilamba", "cazenga", "rangel", "sambizanga", "praca", "praça", "independencia", "independência"), "place_luanda_plaza.jpg"),
     (("luanda", "ingombota", "marginal", "baia de luanda", "baía de luanda", "maculusso", "kinaxixi"), "place_luanda_bay.jpg"),
@@ -63,21 +72,30 @@ SECTOR_PHOTO_FILE: dict[str, str] = {
     "agriculture": "sector_agriculture.jpg",
     "livestock": "sector_agriculture.jpg",
     "fisheries": "sector_agriculture.jpg",
+    "forestry": "sector_agriculture.jpg",
     "agroindustry": "sector_industry.jpg",
     "manufacturing": "sector_industry.jpg",
+    "oil_gas": "sector_industry.jpg",
     "energy": "sector_energy.jpg",
+    "renewable_energy": "sector_energy.jpg",
     "mining": "sector_mining.jpg",
     "ports_maritime": "sector_ports.jpg",
-    "water_sanitation": "sector_ports.jpg",
+    "logistics": "sector_logistics_corridor.jpg",
+    "water_sanitation": "place_hydro_dam.jpg",
     "airports": "sector_aviation.jpg",
     "transport": "sector_aviation.jpg",
     "construction": "sector_infrastructure.jpg",
     "roads_bridges": "sector_infrastructure.jpg",
-    "real_estate": "sector_infrastructure.jpg",
+    "real_estate": "sector_real_estate_interiors.jpg",
+    "agritech": "sector_agritech.jpg",
     "education": "sector_education.jpg",
     "health": "sector_health.jpg",
     "tourism": "sector_tourism.jpg",
     "technology": "sector_technology.jpg",
+    "fintech": "sector_technology.jpg",
+    "software": "sector_technology.jpg",
+    "telecom": "sector_technology.jpg",
+    "digital_payments": "sector_technology.jpg",
     "services": "sector_esg_corporate.jpg",
     "retail": "sector_esg_corporate.jpg",
     "other": "sector_esg_corporate.jpg",
@@ -264,6 +282,8 @@ def _load_faded_cover_image_bytes(
     tint_hex: str = "#0B2265",
     tint_strength: float = 0.24,
     max_alpha: int = 255,
+    fade_top_start: float = 0.14,
+    fade_top_end: float = 0.56,
 ) -> bytes:
     """Funde fotografia sectorial num degradê atmosférico vertical estilo editorial sobre fundo especificado."""
     from PIL import Image, ImageEnhance, ImageOps
@@ -287,14 +307,17 @@ def _load_faded_cover_image_bytes(
     bg_layer = Image.new("RGB", (w, h), (br, bg, bb))
 
     capped = max(0, min(255, int(max_alpha)))
+    f0 = max(0.0, min(0.9, float(fade_top_start)))
+    f1 = max(f0 + 0.04, min(1.0, float(fade_top_end)))
+    span = max(0.01, f1 - f0)
     alpha_band = Image.new("L", (1, h))
     band_px = []
     for y in range(h):
         frac = y / max(1, h - 1)
-        if frac < 0.14:
+        if frac < f0:
             a = 0
-        elif frac < 0.56:
-            t = (frac - 0.14) / 0.42
+        elif frac < f1:
+            t = (frac - f0) / span
             t_smooth = t * t * (3.0 - 2.0 * t)
             a = int(round(capped * t_smooth))
         else:
@@ -321,6 +344,8 @@ def draw_faded_cover_photo(
     tint_hex: str = "#0B2265",
     tint_strength: float = 0.24,
     max_alpha: int = 255,
+    fade_top_start: float = 0.14,
+    fade_top_end: float = 0.56,
 ) -> None:
     """Desenha fotografia sectorial de capa com fusão atmosférica superior limpa."""
     if photo_path is None or not photo_path.exists():
@@ -333,6 +358,8 @@ def draw_faded_cover_photo(
             tint_hex=tint_hex,
             tint_strength=tint_strength,
             max_alpha=max_alpha,
+            fade_top_start=fade_top_start,
+            fade_top_end=fade_top_end,
         )
         img_reader = ImageReader(io.BytesIO(raw_bytes))
         iw, ih = img_reader.getSize()
@@ -802,6 +829,208 @@ def draw_divider_editorial_illustration(
                 c.drawString(cx + 9.0, cy + 0.5, caption)
                 c.restoreState()
             return
+    except Exception:
+        pass
+    c.restoreState()
+
+
+# ---------------------------------------------------------------------------
+# BANDEIRA DE PAÍS ONDULANTE NO TOPO DA CAPA (ANGOLA, ÁFRICA DO SUL, SADC/ÁFRICA)
+# ---------------------------------------------------------------------------
+
+_COUNTRY_FLAG_PALETTES: dict[str, dict[str, Any]] = {
+    "MZ": {"kind": "horiz_tri", "bands": ["#007168", "#FFFFFF", "#111827", "#FFFFFF", "#FCE100"], "weights": [0.31, 0.035, 0.31, 0.035, 0.31], "tri": "#D21034"},
+    "BW": {"kind": "horiz", "bands": ["#6DA9D2", "#FFFFFF", "#111827", "#FFFFFF", "#6DA9D2"], "weights": [0.375, 0.04, 0.17, 0.04, 0.375]},
+    "NA": {"kind": "diag", "tl": "#003580", "br": "#009543", "slash": "#D21034", "edge": "#FFFFFF"},
+    "CD": {"kind": "diag", "tl": "#007FFF", "br": "#007FFF", "slash": "#CE1021", "edge": "#F7D618"},
+    "TZ": {"kind": "diag", "tl": "#1EB53A", "br": "#00A3DD", "slash": "#111827", "edge": "#FCD116"},
+    "ZM": {"kind": "horiz", "bands": ["#198A00", "#198A00", "#DE2010", "#111827", "#EF7D00"], "weights": [0.55, 0.01, 0.14, 0.15, 0.15]},
+    "ZW": {"kind": "horiz_tri", "bands": ["#319208", "#FFD200", "#DE2010", "#111827", "#DE2010", "#FFD200", "#319208"], "weights": [1, 1, 1, 1, 1, 1, 1], "tri": "#FFFFFF"},
+    "MW": {"kind": "horiz", "bands": ["#111827", "#CE1126", "#339E35"], "weights": [1, 1, 1]},
+    "KE": {"kind": "horiz", "bands": ["#111827", "#FFFFFF", "#BB0000", "#FFFFFF", "#006600"], "weights": [0.3, 0.05, 0.3, 0.05, 0.3]},
+    "NG": {"kind": "vert", "bands": ["#008751", "#FFFFFF", "#008751"]},
+    "GH": {"kind": "horiz", "bands": ["#CF0921", "#FCD20F", "#006B3F"], "weights": [1, 1, 1], "star": "#111827"},
+    "CV": {"kind": "horiz", "bands": ["#003893", "#FFFFFF", "#CF2027", "#FFFFFF", "#003893"], "weights": [0.5, 0.08, 0.09, 0.08, 0.25]},
+    "SN": {"kind": "vert", "bands": ["#00853F", "#FDEF42", "#E31B23"], "star": "#00853F"},
+    "CI": {"kind": "vert", "bands": ["#F77F00", "#FFFFFF", "#009E60"]},
+    "CM": {"kind": "vert", "bands": ["#007A5E", "#CE1126", "#FCD116"], "star": "#FCD116"},
+    "ET": {"kind": "horiz", "bands": ["#078930", "#FCDD09", "#DA121A"], "weights": [1, 1, 1]},
+    "EG": {"kind": "horiz", "bands": ["#CE1126", "#FFFFFF", "#111827"], "weights": [1, 1, 1]},
+    "MA": {"kind": "horiz", "bands": ["#C1272D"], "weights": [1], "star": "#006233"},
+    "RW": {"kind": "horiz", "bands": ["#20603D", "#FAD201", "#00A1DE"], "weights": [0.25, 0.25, 0.5]},
+    "UG": {"kind": "horiz", "bands": ["#111827", "#FCDC04", "#D90000", "#111827", "#FCDC04", "#D90000"], "weights": [1, 1, 1, 1, 1, 1]},
+    "GA": {"kind": "horiz", "bands": ["#009E60", "#FCD116", "#3A75C4"], "weights": [1, 1, 1]},
+    "MG": {"kind": "vert", "bands": ["#FFFFFF", "#FC3D32", "#007E3A"]},
+    "MU": {"kind": "horiz", "bands": ["#EA2839", "#1A206D", "#FFD500", "#00A551"], "weights": [1, 1, 1, 1]},
+    "SZ": {"kind": "horiz", "bands": ["#3E5EB9", "#FFD900", "#B10C0C", "#FFD900", "#3E5EB9"], "weights": [0.22, 0.07, 0.42, 0.07, 0.22]},
+    "LS": {"kind": "horiz", "bands": ["#00209F", "#FFFFFF", "#009543"], "weights": [0.3, 0.4, 0.3]},
+    "SC": {"kind": "diag", "tl": "#003F87", "br": "#007A3D", "slash": "#D62828", "edge": "#FCD856"},
+    "KM": {"kind": "horiz_tri", "bands": ["#FFC61E", "#FFFFFF", "#CE1126", "#3A75C4"], "weights": [1, 1, 1, 1], "tri": "#3D8E33"},
+}
+
+
+def _hex_to_rgb(hx: str) -> tuple[int, int, int]:
+    s = hx.lstrip("#")
+    return int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+
+
+def _render_procedural_waving_flag(code: str, w: int = 760, h: int = 298):
+    """Gera bandeira ondulante contra céu azul-claro para qualquer país africano/SADC sem asset fotográfico estático."""
+    import numpy as np
+    from PIL import Image, ImageDraw
+
+    spec = _COUNTRY_FLAG_PALETTES.get(
+        code,
+        {"kind": "horiz", "bands": ["#006B3F", "#FCD116", "#CE1126"], "weights": [1, 1, 1]},
+    )
+
+    # Desenha textura plana oficial (fw x fh)
+    fw, fh = 520, 320
+    flat = Image.new("RGB", (fw, fh), (255, 255, 255))
+    draw = ImageDraw.Draw(flat)
+    kind = spec.get("kind", "horiz")
+
+    if kind in ("horiz", "horiz_tri"):
+        bands = spec["bands"]
+        weights = spec.get("weights", [1] * len(bands))
+        tot = float(sum(weights))
+        y_acc = 0.0
+        for b_hex, wt in zip(bands, weights):
+            y0 = int(round(y_acc * fh / tot))
+            y_acc += wt
+            y1 = int(round(y_acc * fh / tot))
+            draw.rectangle([0, y0, fw, y1], fill=_hex_to_rgb(b_hex))
+        if kind == "horiz_tri" and spec.get("tri"):
+            draw.polygon([(0, 0), (int(fw * 0.44), fh // 2), (0, fh)], fill=_hex_to_rgb(spec["tri"]))
+    elif kind == "vert":
+        bands = spec["bands"]
+        n = len(bands)
+        for idx, b_hex in enumerate(bands):
+            x0 = int(round(idx * fw / n))
+            x1 = int(round((idx + 1) * fw / n))
+            draw.rectangle([x0, 0, x1, fh], fill=_hex_to_rgb(b_hex))
+    elif kind == "diag":
+        draw.polygon([(0, 0), (fw, 0), (0, fh)], fill=_hex_to_rgb(spec["tl"]))
+        draw.polygon([(fw, 0), (fw, fh), (0, fh)], fill=_hex_to_rgb(spec["br"]))
+        draw.line([(0, fh), (fw, 0)], fill=_hex_to_rgb(spec["edge"]), width=78)
+        draw.line([(0, fh), (fw, 0)], fill=_hex_to_rgb(spec["slash"]), width=54)
+
+    if spec.get("star"):
+        cx, cy, r_out, r_in = fw // 2, fh // 2, 34, 13
+        import math
+        pts = []
+        for k in range(10):
+            ang = -math.pi / 2 + k * math.pi / 5
+            r = r_out if k % 2 == 0 else r_in
+            pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+        draw.polygon(pts, fill=_hex_to_rgb(spec["star"]))
+
+    flat_arr = np.asarray(flat, dtype=np.float32)
+
+    # Céu azul pálido -> branco (igual às imagens de capa de Angola / África do Sul)
+    yy, xx = np.mgrid[0:h, 0:w]
+    sky_t = np.clip(yy / max(1, h - 1), 0.0, 1.0)
+    sky_r = (206 + (248 - 206) * sky_t)[..., None]
+    sky_g = (224 + (251 - 224) * sky_t)[..., None]
+    sky_b = (242 + (254 - 242) * sky_t)[..., None]
+    canvas_arr = np.concatenate([sky_r, sky_g, sky_b], axis=2)
+
+    # Mapeamento ondulante 3D para canto superior esquerdo (aprox. 64% da largura)
+    u = xx / float(fw * 0.92)
+    wave_y = 14.0 * np.sin(xx / 62.0) + 6.0 * np.cos(xx / 31.0)
+    tilt_y = -0.14 * xx
+    v = (yy - wave_y - tilt_y + 18.0) / float(fh * 0.84)
+
+    right_edge = 0.98 + 0.04 * np.sin(yy / 42.0)
+    inside = (u >= 0.0) & (u <= right_edge) & (v >= 0.0) & (v <= 0.96)
+
+    sx = np.clip((u * (fw - 1)).astype(np.int32), 0, fw - 1)
+    sy = np.clip((v * (fh - 1)).astype(np.int32), 0, fh - 1)
+    sampled = flat_arr[sy, sx]
+
+    # Sombreado das dobras do tecido
+    shade = (0.90 + 0.14 * np.cos(xx / 62.0 - 0.5) - 0.06 * np.sin(xx / 31.0))[..., None]
+    lit = np.clip(sampled * np.clip(shade, 0.72, 1.12), 0.0, 255.0)
+
+    canvas_arr[inside] = lit[inside]
+    return Image.fromarray(canvas_arr.astype(np.uint8), mode="RGB")
+
+
+@lru_cache(maxsize=32)
+def _load_waving_flag_corner_bytes(country_code: str, bg_hex: str = "#FFFFFF") -> bytes:
+    """Carrega ou renderiza bandeira ondulante com fusão suave à direita e na base para a cor de fundo da capa."""
+    import numpy as np
+    from PIL import Image
+
+    code = (country_code or "AO").strip().upper()
+    if len(code) > 2:
+        alias = {
+            "ANGOLA": "AO",
+            "SOUTH AFRICA": "ZA",
+            "AFRICA DO SUL": "ZA",
+            "ÁFRICA DO SUL": "ZA",
+            "MOZAMBIQUE": "MZ",
+            "MOÇAMBIQUE": "MZ",
+            "EGYPT": "EG",
+            "EGIPTO": "EG",
+            "ZIMBABWE": "ZW",
+            "ZIMBABUÉ": "ZW",
+        }
+        code = alias.get(code, code[:2])
+
+    photo_cand = FLAGS_DIR / f"flag_{code.lower()}.jpg"
+    if photo_cand.exists():
+        im = Image.open(photo_cand).convert("RGB")
+    else:
+        im = _render_procedural_waving_flag(code)
+
+    arr = np.asarray(im, dtype=np.float32)
+    h, w, _ = arr.shape
+    bh = bg_hex.lstrip("#")
+    bg_rgb = np.array([int(bh[0:2], 16), int(bh[2:4], 16), int(bh[4:6], 16)], dtype=np.float32)
+
+    # Máscara suave na base (bottom 26%) e na margem direita (right 34%) para deixar o bloco da marca nítido
+    y_frac = np.linspace(0.0, 1.0, h)[:, None]
+    x_frac = np.linspace(0.0, 1.0, w)[None, :]
+
+    t_y = np.clip((y_frac - 0.72) / 0.26, 0.0, 1.0)
+    a_y = 1.0 - (t_y * t_y * (3.0 - 2.0 * t_y))
+
+    t_x = np.clip((x_frac - 0.58) / 0.36, 0.0, 1.0)
+    a_x = 1.0 - (t_x * t_x * (3.0 - 2.0 * t_x))
+
+    alpha = (a_y * a_x)[..., None]
+    blended = arr * alpha + bg_rgb[None, None, :] * (1.0 - alpha)
+    out_im = Image.fromarray(np.clip(blended, 0, 255).astype(np.uint8), mode="RGB")
+    out = io.BytesIO()
+    out_im.save(out, format="JPEG", quality=90)
+    return out.getvalue()
+
+
+def draw_cover_country_flag(
+    c,
+    *,
+    country: str | None,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+    bg_hex: str = "#FFFFFF",
+) -> None:
+    """Desenha bandeira ondulante do país do projecto no canto superior esquerdo com fusão limpa."""
+    c.saveState()
+    try:
+        raw_bytes = _load_waving_flag_corner_bytes(str(country or "AO"), bg_hex=bg_hex)
+        img_reader = ImageReader(io.BytesIO(raw_bytes))
+        iw, ih = img_reader.getSize()
+        if iw > 0 and ih > 0:
+            p = c.beginPath()
+            p.rect(x, y, width, height)
+            c.clipPath(p, stroke=0, fill=0)
+            scale = max(width / float(iw), height / float(ih))
+            dw = iw * scale
+            dh = ih * scale
+            c.drawImage(img_reader, x, y + height - dh, width=dw, height=dh)
     except Exception:
         pass
     c.restoreState()
