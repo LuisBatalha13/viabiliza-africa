@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Calculator, Database, Download, FileSpreadsheet, FileText, Pencil, Plus, Search, Sparkles, Trash2, Upload } from "lucide-react";
+import { Bot, Calculator, Database, Download, FileSpreadsheet, FileText, Pencil, Plus, Search, Sparkles, Trash2, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -46,6 +46,7 @@ import {
   IngestionDocumentsSection,
   IngestionInsightsSection,
 } from "./ingestion-documents-and-insights";
+import { WbsAnalyticChatPanel } from "./wbs-analytic-chat-panel";
 import {
   COST_CENTER_OPTIONS,
   IngestionSecondaryModals,
@@ -758,6 +759,13 @@ export function IngestionTab({
   const ingestionSections: ProjectSection[] = [
     { id: "items", label: t("ingestion.costItems"), count: items.length || undefined },
     {
+      id: "wbs_chat",
+      label:
+        locale === "en"
+          ? "Analytical OPEX & CAPEX Inventory"
+          : "Inventariação dos OPEX e CAPEX analítica",
+    },
+    {
       id: "sources",
       label: locale === "en" ? "Sources" : "Fontes",
       count: scrapingJobs.length || undefined,
@@ -781,6 +789,17 @@ export function IngestionTab({
           }}
         >
           <Plus className="h-4 w-4" /> {locale === "en" ? "Add item" : "Adicionar item"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="border-teal-300 bg-teal-50/70 text-teal-900 hover:bg-teal-100/80"
+          onClick={() => setSection("wbs_chat")}
+        >
+          <Bot className="h-4 w-4 text-teal-700" />{" "}
+          {locale === "en"
+            ? "Analytical OPEX/CAPEX Chat"
+            : "Inventariação dos OPEX e CAPEX analítica"}
         </Button>
         <Button
           variant="outline"
@@ -1170,6 +1189,18 @@ export function IngestionTab({
           generatingInsights={generatingInsights}
           t={t}
           onGenerateInsights={() => void handleGenerateInsights()}
+        />
+      ) : null}
+
+      {section === "wbs_chat" ? (
+        <WbsAnalyticChatPanel
+          project={project}
+          canEdit={canEdit}
+          existingCostItemsCount={items.length}
+          onCommitted={async () => {
+            await reloadAfterMutation();
+            setSection("items");
+          }}
         />
       ) : null}
 

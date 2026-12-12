@@ -211,6 +211,12 @@ from app.application.use_cases.ingestion.scraping import (
     ListScrapingSourcesUseCase,
     SelectSupplierUseCase,
 )
+from app.application.services.wbs_inventory_chat_service import WbsInventoryChatService
+from app.application.use_cases.ingestion.wbs_inventory import (
+    CommitWbsInventoryUseCase,
+    ConverseWbsInventoryUseCase,
+    PriceWbsInventoryUseCase,
+)
 from app.domain.catalog.sector_item_catalog import SectorItemCatalog
 from app.application.use_cases.projects.create_project import CreateProjectUseCase
 from app.application.use_cases.projects.delete_project import DeleteProjectUseCase
@@ -604,6 +610,9 @@ class Container:
     verify_budget_use_case: VerifyBudgetUseCase
     preview_auto_ingestion_use_case: PreviewAutoIngestionUseCase
     run_auto_ingestion_use_case: RunAutoIngestionUseCase
+    converse_wbs_inventory_use_case: ConverseWbsInventoryUseCase
+    price_wbs_inventory_use_case: PriceWbsInventoryUseCase
+    commit_wbs_inventory_use_case: CommitWbsInventoryUseCase
 
     # Analysis (M4)
     calculate_indicators_use_case: CalculateIndicatorsUseCase
@@ -1489,6 +1498,28 @@ def build_container(config: Config | None = None) -> Container:
             config,
             subscription_service,
             connect_cost_repository,
+            project_repository=project_repository,
+        ),
+        converse_wbs_inventory_use_case=ConverseWbsInventoryUseCase(
+            context_resolver,
+            WbsInventoryChatService(),
+        ),
+        price_wbs_inventory_use_case=PriceWbsInventoryUseCase(
+            context_resolver,
+            scraping_orchestrator,
+            scraping_repository,
+            connect_cost_repository,
+        ),
+        commit_wbs_inventory_use_case=CommitWbsInventoryUseCase(
+            context_resolver,
+            cost_item_repository,
+            budget_repository,
+            audit_trail_repository,
+            hash_builder,
+            hash_service,
+            qr_service,
+            config,
+            assumptions_repository,
             project_repository=project_repository,
         ),
         calculate_indicators_use_case=CalculateIndicatorsUseCase(

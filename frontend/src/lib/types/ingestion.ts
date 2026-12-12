@@ -252,3 +252,88 @@ export interface ReportVerification {
   qr_code_data: string | null;
   created_at: string;
 }
+
+export type WbsItemKind = "capex" | "opex" | "product";
+
+export interface WbsInventoryItem {
+  code: string;
+  section_code: string;
+  section_title: string;
+  item_kind: WbsItemKind;
+  category: string;
+  description: string;
+  unit: string;
+  quantity: number;
+  search_query: string;
+  pricing_mode: string;
+  reference_price_aoa: number;
+  cost_center: string;
+  asset_class: string | null;
+  reference_note?: string | null;
+  selected: boolean;
+  unit_price: number | null;
+  total_price: number | null;
+  price_source: string | null;
+  price_source_label: string | null;
+  source_url: string | null;
+  confidence: string | null;
+  supplier_name: string | null;
+}
+
+export interface WbsGroupSummary {
+  item_kind: WbsItemKind;
+  section_code: string;
+  section_title: string;
+  count: number;
+  subtotal: number;
+}
+
+export interface WbsInventorySummary {
+  total_items: number;
+  selected_items: number;
+  capex_count: number;
+  opex_count: number;
+  product_count: number;
+  priced_count: number;
+  capex_total: number;
+  opex_total: number;
+  revenue_total: number;
+  groups: WbsGroupSummary[];
+}
+
+export interface WbsArchetypeInfo {
+  key: string;
+  title: string;
+  capex_count: number;
+  opex_count: number;
+  product_count: number;
+}
+
+export interface WbsConverseResponse {
+  blueprint_key: string;
+  blueprint_title: string;
+  reply: string;
+  actions_applied: string[];
+  items: WbsInventoryItem[];
+  summary: WbsInventorySummary;
+  archetypes: WbsArchetypeInfo[];
+}
+
+export interface WbsPriceResponse {
+  currency: string;
+  country: string;
+  items: WbsInventoryItem[];
+  summary: WbsInventorySummary;
+  sources_consulted: string[];
+  scraping_job_id: string | null;
+}
+
+export interface WbsCommitResponse {
+  committed_cost_items: number;
+  committed_products: number;
+  annual_revenue_year1: string;
+  capex_total: string;
+  opex_total: string;
+  items: CostItem[];
+  budget: Budget | null;
+}

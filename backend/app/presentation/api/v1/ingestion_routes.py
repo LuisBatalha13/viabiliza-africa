@@ -5,6 +5,7 @@ from flask import Blueprint, Response, g, jsonify, request
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.application.interfaces.excel_parser import IExcelParser
+from app.application.use_cases.ingestion.wbs_inventory import build_wbs_erp_export_xlsx
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
 from app.infrastructure.excel.openpyxl_parser import build_cost_items_template_xlsx
@@ -18,6 +19,10 @@ from app.presentation.schemas.ingestion_schemas import (
     RunAutoIngestionSchema,
     SelectSupplierSchema,
     UpdateCostItemSchema,
+    WbsCommitSchema,
+    WbsConverseSchema,
+    WbsExportSchema,
+    WbsPriceSchema,
 )
 from app.presentation.serializers import to_dict
 
@@ -415,3 +420,86 @@ def get_audit_trail(project_id: UUID):
         offset=offset,
     )
     return jsonify(to_dict(result)), 200
+
+
+@ingestion_bp.post("/<uuid:project_id>/ingestion/wbs-chat/converse")
+@require_auth
+def converse_wbs_inventory(project_id: UUID):
+    """Chat Inventariação dos OPEX e CAPEX analítica (EAC/WBS + Produtos)."""
+    try:
+        data = WbsConverseSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _validation_error(exc)
+
+    container: Container = ingestion_bp.container  # type: ignore[attr-defined]
+    result = container.converse_wbs_inventory_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        message=data.get("message", ""),
+        current_items=data.get("current_items"),
+        blueprint_key=data.get("blueprint_key"),
+        language=data.get("language", "pt"),
+    )
+    return jsonify(result), 200
+
+
+@ingestion_bp.post("/<uuid:project_id>/ingestion/wbs-chat/price")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def price_wbs_inventory(project_id: UUID):
+    """Precifica em lote a inventariação EAC/WBS via Scraping, Africa Cost DB & APIs."""
+    try:
+        data = WbsPriceSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _validation_error(exc)
+
+    container: Container = ingestion_bp.container  # type: ignore[attr-defined]
+    result = container.price_wbs_inventory_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        items=data["items"],
+        sources=data.get("sources"),
+        use_live_scraping=bool(data.get("use_live_scraping", True)),
+    )
+    return jsonify(result), 200
+
+
+@ingestion_bp.post("/<uuid:project_id>/ingestion/wbs-chat/commit")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
+def commit_wbs_inventory(project_id: UUID):
+    """Transfere EAC/WBS precificada para CAPEX/OPEX, Receitas (revenue_streams) e Orçamento."""
+    try:
+        data = WbsCommitSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _validation_error(exc)
+
+    container: Container = ingestion_bp.container  # type: ignore[attr-defined]
+    result = container.commit_wbs_inventory_use_case.execute(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        items=data["items"],
+        replace_existing=bool(data.get("replace_existing", True)),
+        generate_budget=bool(data.get("generate_budget", True)),
+        ip_address=_ip_address(),
+    )
+    return jsonify(to_dict(result)), 201
+
+
+@ingestion_bp.post("/<uuid:project_id>/ingestion/wbs-chat/export.xlsx")
+@require_auth
+def export_wbs_inventory_xlsx(project_id: UUID):
+    """Exporta a inventariação EAC/WBS codificada em Excel (.xlsx) compatível com SAP/Odoo/Dynamics."""
+    try:
+        data = WbsExportSchema().load(request.get_json() or {})
+    except MarshmallowValidationError as exc:
+        return _validation_error(exc)
+
+    container: Container = ingestion_bp.container  # type: ignore[attr-defined]
+    proj = container.get_project_use_case.execute(actor_id=g.current_user.id, project_id=project_id)
+    p_name = proj.name if hasattr(proj, "name") else str(proj.get("name") or "Projecto")
+    ccy = proj.currency.value if hasattr(getattr(proj, "currency", None), "value") else str(getattr(proj, "currency", None) or (proj.get("currency") if isinstance(proj, dict) else "AOA") or "AOA")
+    payload = build_wbs_erp_export_xlsx(project_name=p_name, currency=ccy, items=data["items"])
+    return Response(
+        payload,
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": 'attachment; filename="eac_wbs_viabiliza.xlsx"'},
+    )

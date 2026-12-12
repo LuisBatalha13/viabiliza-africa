@@ -1,4 +1,4 @@
-import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
+import { apiBlob, apiBlobPost, apiRequest, apiUpload } from "@/lib/api/http-client";
 import type {
   AuditTrailEntry,
   AutoIngestionPreview,
@@ -15,6 +15,10 @@ import type {
   ScrapingJobResponse,
   ScrapingResult,
   ScrapingSourcesResponse,
+  WbsCommitResponse,
+  WbsConverseResponse,
+  WbsInventoryItem,
+  WbsPriceResponse,
 } from "@/lib/types/ingestion";
 
 export const ingestionApi = {
@@ -202,6 +206,56 @@ export const ingestionApi = {
       `/projects/${projectId}/audit-trail`,
       "GET",
     );
+  },
+
+  converseWbsInventory(
+    projectId: string,
+    payload: {
+      message?: string;
+      blueprint_key?: string | null;
+      language?: "pt" | "en";
+      current_items?: WbsInventoryItem[];
+    },
+  ) {
+    return apiRequest<WbsConverseResponse>(
+      `/projects/${projectId}/ingestion/wbs-chat/converse`,
+      "POST",
+      payload,
+    );
+  },
+
+  priceWbsInventory(
+    projectId: string,
+    payload: {
+      items: WbsInventoryItem[];
+      sources?: string[];
+      use_live_scraping?: boolean;
+    },
+  ) {
+    return apiRequest<WbsPriceResponse>(
+      `/projects/${projectId}/ingestion/wbs-chat/price`,
+      "POST",
+      payload,
+    );
+  },
+
+  commitWbsInventory(
+    projectId: string,
+    payload: {
+      items: WbsInventoryItem[];
+      replace_existing?: boolean;
+      generate_budget?: boolean;
+    },
+  ) {
+    return apiRequest<WbsCommitResponse>(
+      `/projects/${projectId}/ingestion/wbs-chat/commit`,
+      "POST",
+      payload,
+    );
+  },
+
+  exportWbsInventoryXlsx(projectId: string, items: WbsInventoryItem[]) {
+    return apiBlobPost(`/projects/${projectId}/ingestion/wbs-chat/export.xlsx`, { items });
   },
 };
 
