@@ -7,7 +7,8 @@ export type ProjectTabId =
   | "analysis"
   | "collaboration"
   | "reports"
-  | "financing";
+  | "financing"
+  | "investcontrol";
 
 export function projectTabAllowed(project: Project, tab: ProjectTabId, role?: string): boolean {
   if (role === "admin" || project.is_owner) return true;
@@ -29,6 +30,8 @@ export function projectTabAllowed(project: Project, tab: ProjectTabId, role?: st
       return caps.manage_reports === true;
     case "financing":
       return caps.view_financing === true;
+    case "investcontrol":
+      return caps.view_project === true || caps.view_financing === true;
     default:
       return false;
   }

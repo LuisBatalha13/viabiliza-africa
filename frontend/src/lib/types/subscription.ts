@@ -66,6 +66,8 @@ export interface SubscriptionPlanFeatures {
   ipo_valuation_module?: boolean;
   vat_exempt?: boolean;
   premium_report_covers?: boolean;
+  investcontrol_360?: boolean;
+  investcontrol_max_projects?: number | null;
 }
 
 export interface SubscriptionPlan {
@@ -143,6 +145,8 @@ export interface PlanCapabilities {
   public_ppp_cba?: boolean;
   ipo_valuation_module?: boolean;
   premium_report_covers?: boolean;
+  investcontrol_360?: boolean;
+  investcontrol_max_projects?: number | null;
 }
 
 export interface MySubscriptionResponse {

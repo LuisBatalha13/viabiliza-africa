@@ -165,6 +165,7 @@ class DecideProjectFinancingUseCase:
         cost_items: ICostItemRepository,
         policy: FinancierAccessPolicy,
         activity: IFinancingActivityRepository,
+        activate_investcontrol=None,
     ) -> None:
         self._users = users
         self._projects = projects
@@ -172,6 +173,7 @@ class DecideProjectFinancingUseCase:
         self._cost_items = cost_items
         self._policy = policy
         self._activity = activity
+        self._activate_ic = activate_investcontrol
 
     def execute(
         self,
@@ -251,6 +253,17 @@ class DecideProjectFinancingUseCase:
             actor_name=actor.full_name,
             metadata={"decision": code, "project_name": project.name},
         )
+
+        if workflow_status == "active" and self._activate_ic is not None:
+            try:
+                self._activate_ic.execute(
+                    actor_id=actor_id,
+                    project_id=project.id,
+                    approval_source="financier_approval",
+                    notes=notes,
+                )
+            except Exception:
+                pass
 
         return _financing_output(
             updated,

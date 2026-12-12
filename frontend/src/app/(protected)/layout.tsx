@@ -3,6 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   CandlestickChart,
   CreditCard,
   Briefcase,
@@ -75,6 +76,7 @@ export default function ProtectedLayout({
     items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard, group: "primary" });
 
     items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart, group: "ecosystem" });
+    items.push({ href: "/investcontrol", label: "InvestControl 360", icon: Activity, group: "ecosystem" });
     items.push({ href: "/connect", label: t("nav.connect"), icon: Network, group: "ecosystem" });
     if (isOfficeUser || user?.role === "user") {
       items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendingUp, group: "ecosystem" });

@@ -71,6 +71,14 @@ const ProjectFinancingTab = dynamic(
   { loading: () => <PageLoader /> },
 );
 
+const InvestControlProjectTab = dynamic(
+  () =>
+    import("@/features/investcontrol/components/investcontrol-project-tab").then((m) => ({
+      default: m.InvestControlProjectTab,
+    })),
+  { loading: () => <PageLoader /> },
+);
+
 const ESSENTIAL_TABS = new Set(["overview", "ingestion", "analysis", "reports"]);
 const UI_MODE_STORAGE_KEY = "va-project-ui-mode";
 
@@ -118,6 +126,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
       },
       { id: "reports" as const, label: t("projectTabs.reports") },
       { id: "financing" as const, label: t("projectTabs.financing") },
+      { id: "investcontrol" as const, label: "InvestControl 360" },
     ],
     [t, chatUnread],
   );
@@ -129,7 +138,12 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
           projectTabAllowed(project, tab.id as ProjectTabId, user?.role),
         );
     if (uiMode === "essential") {
-      return allowed.filter((tab) => ESSENTIAL_TABS.has(tab.id) || tab.id === activeTab);
+      return allowed.filter(
+        (tab) =>
+          ESSENTIAL_TABS.has(tab.id) ||
+          tab.id === activeTab ||
+          (tab.id === "investcontrol" && project?.status === "approved"),
+      );
     }
     return allowed;
   }, [allTabDefs, project, user?.role, uiMode, activeTab]);
@@ -298,6 +312,12 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
           ) : null}
           {!loading && tabAllowed && activeTab === "financing" ? (
             <ProjectFinancingTab project={project} />
+          ) : null}
+          {!loading && tabAllowed && activeTab === "investcontrol" ? (
+            <InvestControlProjectTab
+              project={project}
+              onProjectUpdated={() => void loadProject({ silent: true })}
+            />
           ) : null}
         </div>
       </div>

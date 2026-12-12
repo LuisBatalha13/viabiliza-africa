@@ -63,6 +63,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "api_monthly_quota": 100,
             "max_api_keys": 1,
             "premium_report_covers": False,
+            "investcontrol_360": False,
+            "investcontrol_max_projects": 0,
         }
     if code == "starter":
         return {
@@ -89,6 +91,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "api_monthly_quota": 100,
             "max_api_keys": 1,
             "premium_report_covers": False,
+            "investcontrol_360": True,
+            "investcontrol_max_projects": 2,
         }
     if code == "business":
         return {
@@ -115,6 +119,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "api_monthly_quota": 5000,
             "max_api_keys": 5,
             "premium_report_covers": True,
+            "investcontrol_360": True,
+            "investcontrol_max_projects": 10,
         }
     if code == "enterprise":
         return {
@@ -144,6 +150,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "api_monthly_quota": 100000,
             "max_api_keys": 25,
             "premium_report_covers": True,
+            "investcontrol_360": True,
+            "investcontrol_max_projects": None,
         }
     if code == "ipo_advisory":
         return {
@@ -172,6 +180,9 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "connect_standardizer_full": True,
             "api_monthly_quota": 100000,
             "max_api_keys": 25,
+            "premium_report_covers": True,
+            "investcontrol_360": True,
+            "investcontrol_max_projects": None,
         }
     if code == "academia_institutional":
         return {
@@ -199,6 +210,8 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "api_monthly_quota": 5000,
             "max_api_keys": 5,
             "premium_report_covers": True,
+            "investcontrol_360": True,
+            "investcontrol_max_projects": None,
         }
     if code == "government":
         return {
@@ -227,5 +240,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "api_monthly_quota": 50000,
             "max_api_keys": 15,
             "premium_report_covers": True,
+            "investcontrol_360": True,
+            "investcontrol_max_projects": None,
         }
     raise KeyError(f"Plano desconhecido: {code}")

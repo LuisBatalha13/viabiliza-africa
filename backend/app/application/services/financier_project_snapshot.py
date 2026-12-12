@@ -14,6 +14,18 @@ from app.application.services.financing_monitoring import compute_monitoring_sta
 def physical_progress_pct(tasks: list[KanbanTask]) -> float:
     if not tasks:
         return 0.0
+    weighted_budgets = [float(getattr(t, "budget_allocation", 0) or 0) for t in tasks]
+    total_budget = sum(weighted_budgets)
+    if total_budget > 0:
+        done_budget = sum(
+            w for t, w in zip(tasks, weighted_budgets) if t.status.value == "done"
+        )
+        return round(done_budget / total_budget * 100, 1)
+    durations = [max(0.0, float(getattr(t, "duration_days", 0) or 0)) for t in tasks]
+    total_dur = sum(durations)
+    if total_dur > 0:
+        done_dur = sum(d for t, d in zip(tasks, durations) if t.status.value == "done")
+        return round(done_dur / total_dur * 100, 1)
     done = sum(1 for t in tasks if t.status.value == "done")
     return round(done / len(tasks) * 100, 1)
 

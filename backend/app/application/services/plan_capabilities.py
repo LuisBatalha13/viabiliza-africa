@@ -78,4 +78,9 @@ def build_plan_capabilities(plan: SubscriptionPlan) -> dict:
             features.get("premium_report_covers")
             or plan.code in ("business", "enterprise", "ipo_advisory", "academia_institutional", "government")
         ),
+        "investcontrol_360": bool(
+            features.get("investcontrol_360")
+            or plan.code in ("starter", "business", "enterprise", "ipo_advisory", "academia_institutional", "government")
+        ),
+        "investcontrol_max_projects": features.get("investcontrol_max_projects"),
     }

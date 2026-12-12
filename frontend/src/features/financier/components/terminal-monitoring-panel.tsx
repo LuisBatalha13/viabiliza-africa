@@ -33,15 +33,22 @@ function trendIcon(trend: string) {
   return null;
 }
 
-export function TerminalMonitoringPanelView({ terminal }: { terminal: TerminalMonitoringPanel }) {
+export function TerminalMonitoringPanelView({
+  terminal,
+  currency,
+}: {
+  terminal: TerminalMonitoringPanel;
+  currency?: string;
+}) {
   const { t, formatMoney } = useI18n();
   const billing = terminal.billing;
   const activeAlerts = terminal.alerts ?? [];
+  const moneyCurrency = terminal.currency ?? currency ?? "AOA";
 
   const formatVal = (unit: string, val: string | null | undefined) => {
     if (val == null) return "—";
     const n = parseFloat(val);
-    if (unit === "money") return formatMoney(n, "AOA");
+    if (unit === "money") return formatMoney(n, moneyCurrency);
     if (unit === "pct") return `${n}%`;
     return n.toLocaleString("pt-PT");
   };

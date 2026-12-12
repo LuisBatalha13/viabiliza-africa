@@ -32,6 +32,7 @@ export interface TerminalIndicatorRow {
 
 export interface TerminalMonitoringPanel {
   brand: string;
+  currency?: string;
   billing: {
     connected: boolean;
     status: BillingConnectionStatus | string;

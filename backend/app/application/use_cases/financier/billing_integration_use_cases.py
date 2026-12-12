@@ -219,6 +219,68 @@ class RegenerateProjectBillingApiKeyUseCase:
         }
 
 
+def _mirror_sync_to_investcontrol(investcontrol_repo, project_id: UUID, payload: dict) -> None:
+    """Se houver InvestControl 360 activo, reflecte lançamentos ERP granulares (CAPEX/OPEX/Receita)."""
+    if investcontrol_repo is None:
+        return
+    try:
+        baseline = investcontrol_repo.get_active_baseline(project_id)
+    except Exception:
+        return
+    if baseline is None:
+        return
+    period = str(payload.get("period_label") or datetime.now(timezone.utc).strftime("%Y-%m"))
+    try:
+        wbs_list = payload.get("wbs_measurements")
+        if isinstance(wbs_list, list):
+            for entry in wbs_list[:50]:
+                if not isinstance(entry, dict):
+                    continue
+                investcontrol_repo.create_progress_log(
+                    project_id=project_id,
+                    baseline_id=baseline.id,
+                    task_id=None,
+                    wbs_code=str(entry.get("wbs_code") or "WBS.1").upper(),
+                    cost_code=str(entry.get("cost_code")).upper() if entry.get("cost_code") else None,
+                    cost_group=str(entry.get("cost_group") or "CAPEX").upper(),
+                    period_label=str(entry.get("period_label") or period),
+                    physical_pct=Decimal(str(entry.get("physical_pct") or 0)),
+                    planned_value=Decimal(str(entry.get("planned_value") or 0)),
+                    earned_value=Decimal(str(entry.get("earned_value") or 0)),
+                    committed_amount=Decimal(str(entry.get("committed_amount") or 0)),
+                    actual_cost=Decimal(str(entry.get("actual_cost") or 0)),
+                    revenue_actual=Decimal(str(entry.get("revenue_actual") or 0)),
+                    evidence_ref=entry.get("evidence_ref"),
+                    notes=entry.get("notes") or "Sync ERP Terminal",
+                    logged_by=None,
+                )
+        for grp, map_key in (("CAPEX", "capex_actuals"), ("OPEX", "opex_actuals"), ("REVENUE", "revenue_actuals")):
+            m = payload.get(map_key)
+            if isinstance(m, dict):
+                for code, val in list(m.items())[:50]:
+                    amt = Decimal(str(val or 0))
+                    investcontrol_repo.create_progress_log(
+                        project_id=project_id,
+                        baseline_id=baseline.id,
+                        task_id=None,
+                        wbs_code="WBS.ERP",
+                        cost_code=str(code).upper(),
+                        cost_group=grp,
+                        period_label=period,
+                        physical_pct=Decimal("0"),
+                        planned_value=Decimal("0"),
+                        earned_value=Decimal("0"),
+                        committed_amount=Decimal("0"),
+                        actual_cost=Decimal("0") if grp == "REVENUE" else amt,
+                        revenue_actual=amt if grp == "REVENUE" else Decimal("0"),
+                        evidence_ref="erp_sync",
+                        notes="Sincronização automática ERP Terminal",
+                        logged_by=None,
+                    )
+    except Exception:
+        pass
+
+
 class SyncProjectBillingIntegrationUseCase:
     def __init__(
         self,
@@ -227,12 +289,14 @@ class SyncProjectBillingIntegrationUseCase:
         billing: IProjectBillingIntegrationRepository,
         project_access: ProjectAccessPolicy,
         analysis: IFinancialAnalysisRepository | None = None,
+        investcontrol_repo=None,
     ) -> None:
         self._users = users
         self._projects = projects
         self._billing = billing
         self._project_access = project_access
         self._analysis = analysis
+        self._ic = investcontrol_repo
 
     def execute(self, *, actor_id: UUID, project_id: UUID, payload: dict) -> dict:
         actor = self._users.find_by_id(actor_id)
@@ -252,6 +316,7 @@ class SyncProjectBillingIntegrationUseCase:
             payload_hash=digest,
             connection_status="active",
         )
+        _mirror_sync_to_investcontrol(self._ic, project_id, payload)
         return {"integration": _integration_output(row), "payload_hash": digest}
 
 
@@ -262,11 +327,13 @@ class SyncBillingViaApiKeyUseCase:
         billing: IProjectBillingIntegrationRepository,
         hash_service: IHashService,
         analysis: IFinancialAnalysisRepository | None = None,
+        investcontrol_repo=None,
     ) -> None:
         self._projects = projects
         self._billing = billing
         self._hash = hash_service
         self._analysis = analysis
+        self._ic = investcontrol_repo
 
     def execute(self, *, api_key: str, payload: dict) -> dict:
         key_hash = hash_billing_api_key(api_key, self._hash)
@@ -286,6 +353,7 @@ class SyncBillingViaApiKeyUseCase:
             payload_hash=digest,
             connection_status="active",
         )
+        _mirror_sync_to_investcontrol(self._ic, integration.project_id, payload)
         return {
             "project_id": str(integration.project_id),
             "payload_hash": digest,

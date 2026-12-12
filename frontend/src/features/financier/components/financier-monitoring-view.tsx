@@ -178,7 +178,7 @@ export function FinancierMonitoringView({ financingId }: { financingId: string }
 
       <div className="max-w-6xl">
         {tab === "overview" && data.terminal ? (
-          <TerminalMonitoringPanelView terminal={data.terminal} />
+          <TerminalMonitoringPanelView terminal={data.terminal} currency={data.financing.currency} />
         ) : null}
         {tab === "overview" && !data.terminal ? (
           <p className="text-sm text-[var(--muted)]">{t("terminal.awaitingBilling")}</p>

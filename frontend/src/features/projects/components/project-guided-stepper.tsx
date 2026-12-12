@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils/cn";
 export type ProjectUiMode = "essential" | "institutional";
 
 interface StepDef {
-  id: "overview" | "ingestion" | "analysis" | "reports";
+  id: "overview" | "ingestion" | "analysis" | "reports" | "investcontrol";
   num: number;
   labelPt: string;
   labelEn: string;
@@ -42,11 +42,14 @@ export function ProjectGuidedStepper({
     project.status === "completed";
   const step4Done = project.status === "submitted" || project.status === "approved" || project.status === "completed";
 
+  const step5Done = project.status === "approved";
+
   const steps: StepDef[] = [
     { id: "overview", num: 1, labelPt: "Perfil & Sector", labelEn: "Profile & Sector", done: step1Done },
     { id: "ingestion", num: 2, labelPt: "Custos & Orçamento", labelEn: "Costs & Budget", done: step2Done },
     { id: "analysis", num: 3, labelPt: "Análise & Retorno", labelEn: "Viability & ROI", done: step3Done },
     { id: "reports", num: 4, labelPt: "Dossier & PDF Banco", labelEn: "Bankable Dossier", done: step4Done },
+    { id: "investcontrol", num: 5, labelPt: "InvestControl 360", labelEn: "InvestControl 360", done: step5Done },
   ];
 
   const nextStep =

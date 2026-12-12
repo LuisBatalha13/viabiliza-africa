@@ -28,6 +28,7 @@ const LINKS = [
   { href: "/financiador/documentos", labelKey: "bankPortal.navDocuments", icon: FileText },
   { href: "/financiador/actividade", labelKey: "bankPortal.navActivity", icon: Activity },
   { href: "/financiador/relatorios", labelKey: "bankPortal.navReports", icon: Landmark },
+  { href: "/investcontrol", labelKey: "terminal.brand", icon: Activity },
   { href: "/mercados", labelKey: "nav.markets", icon: CandlestickChart },
   { href: "/connect", labelKey: "nav.connect", icon: Network },
   { href: "/academia", labelKey: "nav.academia", icon: GraduationCap },

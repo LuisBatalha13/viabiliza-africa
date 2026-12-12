@@ -52,19 +52,38 @@ def forecast_from_analysis(analysis: FinancialAnalysis | None, project: Project)
     ass = analysis.assumptions or {}
     revenue = cf.get("revenue") or []
     ebitda = cf.get("ebitda") or []
-    y1_rev = _dec(revenue[0] if revenue else ass.get("annual_revenue_year1"))
-    y1_ebitda = _dec(ebitda[0] if ebitda else y1_rev * Decimal("0.15"))
+    closing_cash = cf.get("closing_cash") or []
+    debt_balance = cf.get("debt_balance") or []
+    debt_service_arr = cf.get("debt_service") or []
+    op_idx = next((i for i, r in enumerate(revenue) if _dec(r) > 0), 0) if revenue else 0
+    y1_rev = _dec(revenue[op_idx] if revenue else ass.get("annual_revenue_year1"))
+    y1_ebitda = _dec(ebitda[op_idx] if op_idx < len(ebitda) else y1_rev * Decimal("0.15"))
     gm = _dec(ass.get("gross_margin_pct") or ass.get("gross_margin") or 35)
     inv = _dec(project.investment_amount)
+    cash_bal = (
+        _dec(closing_cash[op_idx])
+        if op_idx < len(closing_cash) and _dec(closing_cash[op_idx]) > 0
+        else y1_rev * Decimal("0.15")
+    )
+    tot_debt = (
+        _dec(debt_balance[op_idx])
+        if op_idx < len(debt_balance)
+        else (inv * Decimal("0.4") if inv > 0 else y1_rev * Decimal("0.2"))
+    )
+    svc_debt = (
+        _dec(debt_service_arr[op_idx])
+        if op_idx < len(debt_service_arr)
+        else y1_ebitda * Decimal("0.35")
+    )
     return {
         "revenue": y1_rev,
         "gross_margin_pct": gm,
         "ebitda": y1_ebitda,
-        "cash_balance": y1_rev * Decimal("0.15"),
+        "cash_balance": cash_bal,
         "receivables": y1_rev * Decimal("0.08"),
         "payables": y1_rev * Decimal("0.06"),
-        "total_debt": inv * Decimal("0.4") if inv > 0 else y1_rev * Decimal("0.2"),
-        "debt_service": y1_ebitda * Decimal("0.35"),
+        "total_debt": tot_debt,
+        "debt_service": svc_debt,
         "production_units": _dec(ass.get("annual_units_year1") or 10000),
         "capacity_used_pct": _dec(ass.get("capacity_used_pct") or 80),
         "productivity": _dec(ass.get("productivity_units_per_worker") or 120),
@@ -115,19 +134,22 @@ def real_from_billing(
 def build_indicator_rows(
     forecast: dict[str, Decimal],
     real: dict[str, Decimal | None],
+    *,
+    currency: str = "AOA",
 ) -> list[dict]:
+    cur = (currency or "AOA").upper()
     specs = [
         ("operational", "production_units", "Produção/Vendas (unidades)", "units", "pct"),
         ("operational", "capacity_used_pct", "Capacidade Utilizada (%)", "pct", "pp"),
         ("operational", "productivity", "Produtividade (unid/func.)", "units", "pct"),
-        ("financial", "revenue", "Receita (Kz)", "money", "pct"),
+        ("financial", "revenue", f"Receita ({cur})", "money", "pct"),
         ("financial", "gross_margin_pct", "Margem Bruta (%)", "pct", "pp"),
-        ("financial", "ebitda", "EBITDA (Kz)", "money", "pct"),
-        ("treasury", "cash_balance", "Saldo de Caixa (Kz)", "money", "pct"),
-        ("treasury", "receivables", "Contas a Receber (Kz)", "money", "pct"),
-        ("treasury", "payables", "Contas a Pagar (Kz)", "money", "pct"),
-        ("debt", "total_debt", "Dívida Total (Kz)", "money", "pct"),
-        ("debt", "debt_service", "Serviço da Dívida (Kz)", "money", "pct"),
+        ("financial", "ebitda", f"EBITDA ({cur})", "money", "pct"),
+        ("treasury", "cash_balance", f"Saldo de Caixa ({cur})", "money", "pct"),
+        ("treasury", "receivables", f"Contas a Receber ({cur})", "money", "pct"),
+        ("treasury", "payables", f"Contas a Pagar ({cur})", "money", "pct"),
+        ("debt", "total_debt", f"Dívida Total ({cur})", "money", "pct"),
+        ("debt", "debt_service", f"Serviço da Dívida ({cur})", "money", "pct"),
     ]
     rows: list[dict] = []
     for category, key, label, unit, dev_kind in specs:
@@ -339,6 +361,11 @@ def build_terminal_panel(
     integration: ProjectBillingIntegration | None,
     physical_pct: float,
 ) -> dict:
+    proj_currency = (
+        project.currency.value
+        if hasattr(project.currency, "value")
+        else str(project.currency or "AOA")
+    )
     forecast = forecast_from_analysis(analysis, project)
     billing_connected = integration is not None and integration.connection_status in (
         "active",
@@ -346,7 +373,7 @@ def build_terminal_panel(
         "authenticated",
     )
     real = real_from_billing(integration, forecast=forecast, physical_pct=physical_pct)
-    rows = build_indicator_rows(forecast, real)
+    rows = build_indicator_rows(forecast, real, currency=proj_currency)
 
     cash = _dec(real.get("cash_balance") or 0)
     payables = _dec(real.get("payables") or 1)
@@ -368,6 +395,7 @@ def build_terminal_panel(
 
     return {
         "brand": "Terminal Viabiliza+África",
+        "currency": proj_currency,
         "billing": {
             "connected": billing_connected and integration.connection_status == "active",
             "status": integration.connection_status if integration else "disconnected",

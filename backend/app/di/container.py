@@ -486,6 +486,18 @@ from app.application.use_cases.validation.validation_use_cases import (
     ReconcileExternalValidationCsvUseCase,
     RunValidationLabUseCase,
 )
+from app.domain.repositories.investcontrol_repository import IInvestControlRepository
+from app.infrastructure.supabase.investcontrol_repository import SupabaseInvestControlRepository
+from app.application.use_cases.investcontrol.investcontrol_use_cases import (
+    ApproveStudyAndActivateInvestControlUseCase,
+    CreateChangeRequestUseCase,
+    DecideChangeRequestUseCase,
+    ExportInvestControlPdfUseCase,
+    GetInvestControlDashboardUseCase,
+    ListInvestControlPortfolioUseCase,
+    LogExecutionMeasurementUseCase,
+    SimulateChangeRequestUseCase,
+)
 
 
 @dataclass
@@ -816,6 +828,17 @@ class Container:
     export_validation_excel_workbook_use_case: ExportValidationExcelWorkbookUseCase
     export_validation_report_pdf_use_case: ExportValidationReportPdfUseCase
 
+    # ViabilizA+ InvestControl 360 (PIPM / Pós-Aprovação)
+    investcontrol_repository: IInvestControlRepository
+    approve_study_and_activate_investcontrol_use_case: ApproveStudyAndActivateInvestControlUseCase
+    get_investcontrol_dashboard_use_case: GetInvestControlDashboardUseCase
+    list_investcontrol_portfolio_use_case: ListInvestControlPortfolioUseCase
+    log_execution_measurement_use_case: LogExecutionMeasurementUseCase
+    simulate_change_request_use_case: SimulateChangeRequestUseCase
+    create_change_request_use_case: CreateChangeRequestUseCase
+    decide_change_request_use_case: DecideChangeRequestUseCase
+    export_investcontrol_pdf_use_case: ExportInvestControlPdfUseCase
+
 
 def _create_trello_provider(config: Config):
     """Inicializa Trello apenas se credenciais e dependência requests existirem."""
@@ -1052,6 +1075,30 @@ def build_container(config: Config | None = None) -> Container:
         project_repository,
         project_access_policy,
         ingestion_access_policy,
+    )
+    investcontrol_repository = SupabaseInvestControlRepository(supabase)
+    approve_study_and_activate_investcontrol_use_case = ApproveStudyAndActivateInvestControlUseCase(
+        ctx_resolver=context_resolver,
+        access_policy=project_access_policy,
+        projects=project_repository,
+        cost_items=cost_item_repository,
+        analyses=analysis_repository,
+        tasks=kanban_task_repository,
+        deps=task_dependency_repository,
+        investcontrol=investcontrol_repository,
+        kanban_task_service=kanban_task_service,
+        dep_validator=task_dependency_validator,
+        subscriptions=subscription_service,
+    )
+    get_investcontrol_dashboard_use_case = GetInvestControlDashboardUseCase(
+        ctx_resolver=context_resolver,
+        access_policy=project_access_policy,
+        analyses=analysis_repository,
+        tasks=kanban_task_repository,
+        deps=task_dependency_repository,
+        investcontrol=investcontrol_repository,
+        billing=billing_integration_repository,
+        financing=project_financing_repository,
     )
 
     return Container(
@@ -1967,6 +2014,7 @@ def build_container(config: Config | None = None) -> Container:
             cost_item_repository,
             financier_access_policy,
             financing_activity_repository,
+            activate_investcontrol=approve_study_and_activate_investcontrol_use_case,
         ),
         list_financier_pending_approvals_use_case=ListFinancierPendingApprovalsUseCase(
             user_repository,
@@ -2062,6 +2110,7 @@ def build_container(config: Config | None = None) -> Container:
             billing_integration_repository,
             hash_service,
             analysis_repository,
+            investcontrol_repo=investcontrol_repository,
         ),
         export_financier_credit_report_use_case=ExportFinancierCreditReportUseCase(
             financier_portfolio_loader,
@@ -2074,6 +2123,7 @@ def build_container(config: Config | None = None) -> Container:
             billing_integration_repository,
             project_access_policy,
             analysis_repository,
+            investcontrol_repo=investcontrol_repository,
         ),
         list_financier_billing_integrations_use_case=ListFinancierBillingIntegrationsUseCase(
             financier_portfolio_loader,
@@ -2223,4 +2273,40 @@ def build_container(config: Config | None = None) -> Container:
         export_validation_script_bundle_use_case=ExportValidationScriptBundleUseCase(validation_lab_repository),
         export_validation_excel_workbook_use_case=ExportValidationExcelWorkbookUseCase(validation_lab_repository),
         export_validation_report_pdf_use_case=ExportValidationReportPdfUseCase(validation_lab_repository),
+        investcontrol_repository=investcontrol_repository,
+        approve_study_and_activate_investcontrol_use_case=approve_study_and_activate_investcontrol_use_case,
+        get_investcontrol_dashboard_use_case=get_investcontrol_dashboard_use_case,
+        list_investcontrol_portfolio_use_case=ListInvestControlPortfolioUseCase(
+            users=user_repository,
+            projects=project_repository,
+            shares=project_share_repository,
+            access_policy=project_access_policy,
+            investcontrol=investcontrol_repository,
+            tasks=kanban_task_repository,
+            billing=billing_integration_repository,
+        ),
+        log_execution_measurement_use_case=LogExecutionMeasurementUseCase(
+            ctx_resolver=context_resolver,
+            access_policy=project_access_policy,
+            investcontrol=investcontrol_repository,
+            tasks=kanban_task_repository,
+            projects=project_repository,
+        ),
+        simulate_change_request_use_case=SimulateChangeRequestUseCase(
+            ctx_resolver=context_resolver,
+            access_policy=project_access_policy,
+            investcontrol=investcontrol_repository,
+        ),
+        create_change_request_use_case=CreateChangeRequestUseCase(
+            ctx_resolver=context_resolver,
+            investcontrol=investcontrol_repository,
+        ),
+        decide_change_request_use_case=DecideChangeRequestUseCase(
+            ctx_resolver=context_resolver,
+            investcontrol=investcontrol_repository,
+        ),
+        export_investcontrol_pdf_use_case=ExportInvestControlPdfUseCase(
+            projects=project_repository,
+            dashboard_use_case=get_investcontrol_dashboard_use_case,
+        ),
     )
