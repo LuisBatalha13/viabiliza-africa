@@ -3427,13 +3427,18 @@ class InternationalReportPdf(PdfReportBuilder):
             def _ds_num(v: float, bold: bool = False, zero_dash: bool = False) -> Paragraph:
                 return self._stmt_num(v, bold=bold, compact=(d_len > 5), zero_dash=zero_dash)
 
+            _is_ao = str(getattr(self.data.project, "country", "AO") or "AO").upper() in ("AO", "ANGOLA")
+            _cov_lbl = self._t(
+                f"Meta Bancável / DFI ({'BNA' if _is_ao else 'Banco Central / IFC'} >= 1.20x)",
+                f"Banking / DFI Covenant ({'BNA' if _is_ao else 'Central Bank / IFC'} >= 1.20x)",
+            )
             dscr_rows = [
                 [self._t(f"CFADS (Tab. 6.1 · {self.currency})", f"CFADS (Table 6.1 · {self.currency})")] + [_ds_num(cfads_op[i]) for i in op_chunk],
                 [self._t(f"Amortização Capital ({self.currency})", f"Principal ({self.currency})")] + [_ds_num(principal_op[i], zero_dash=True) for i in op_chunk],
                 [self._t(f"Juros Financeiros ({self.currency})", f"Interest ({self.currency})")] + [_ds_num(interest_op[i], zero_dash=True) for i in op_chunk],
                 [Paragraph(f"<b>{self._t(f'Total Serviço Dívida ({self.currency})', f'Total Debt Service ({self.currency})')}</b>", self.styles["ExecCellBold"])] + [_ds_num(ds_op[i], bold=True) for i in op_chunk],
                 [Paragraph(f"<b>{self._t('RÁCIO DSCR ANUAL', 'ANNUAL DSCR RATIO')}</b>", self.styles["ExecCellBold"])] + [Paragraph(f"<b>{dscr_strs[i]}</b>", self.styles["ExecNumBold"]) for i in op_chunk],
-                [self._t("Meta Bancável / DFI (BNA >= 1.20x)", "Banking / DFI Covenant (BNA >= 1.20x)")] + [Paragraph(">= 1.25x", d_num_style) for _ in op_chunk],
+                [_cov_lbl] + [Paragraph(">= 1.25x", d_num_style) for _ in op_chunk],
             ]
             dscr_rtypes = ["item", "item", "item", "subtotal", "total", "pct"]
             lbl_d_w = 4.4 * cm if d_len <= 5 else 3.7 * cm

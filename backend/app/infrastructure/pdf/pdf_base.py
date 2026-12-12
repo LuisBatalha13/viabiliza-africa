@@ -47,6 +47,7 @@ class _ThemedNumberedCanvas(canvas.Canvas):
         self.normative_label: str = "PGC ANGOLA · IFC" if str(getattr(self, "country", "AO") or "AO").upper() in ("AO", "ANGOLA") else "IFRS · SADC"
         self.left_doc_label: str = "VIABILIZA+ ÁFRICA · RELATO OFICIAL"
         self.footnotes_by_page: dict[int, list[str]] = {}
+        self.pareto_cover_kwargs: dict | None = None
 
     def add_page_footnote(self, text: str) -> None:
         notes = self.footnotes_by_page.setdefault(self._pageNumber, [])
@@ -67,6 +68,11 @@ class _ThemedNumberedCanvas(canvas.Canvas):
 
     def _draw_chrome(self, page_count: int) -> None:
         if self._pageNumber == 1:
+            if isinstance(getattr(self, "pareto_cover_kwargs", None), dict):
+                from app.infrastructure.pdf.editorial_layouts import draw_pareto_cover_background
+
+                draw_pareto_cover_background(self, self.theme, **self.pareto_cover_kwargs)
+                return
             draw_themed_cover_background(
                 self,
                 self.theme,
@@ -376,6 +382,7 @@ class PdfReportBuilder:
             c.sector = p.sector
             c.promoter_type = getattr(p, "promoter_type", None)
             c.normative_label = self._cover_normative
+            c.pareto_cover_kwargs = getattr(self, "_pareto_cover_kwargs", None)
             return c
 
         doc.build(self.elements, canvasmaker=make_canvas)

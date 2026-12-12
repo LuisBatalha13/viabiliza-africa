@@ -11,6 +11,8 @@ from app.domain.enums.project_sector import ProjectSector
 from app.domain.enums.report_template import ReportTemplate
 from app.infrastructure.pdf.academic_report import AcademicReportPdf
 from app.infrastructure.pdf.bda_report import BdaReportPdf
+from app.infrastructure.pdf.bfa_report import BfaReportPdf
+from app.infrastructure.pdf.fada_report import FadaReportPdf
 from app.infrastructure.pdf.international_report import InternationalReportPdf
 from app.infrastructure.pdf.sector_photos import (
     SECTOR_PHOTO_FILE,
@@ -70,10 +72,35 @@ class TestSectorContextualCovers(unittest.TestCase):
         bda_bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
         bda_bundle.project.sector = "agroindustry"
         bda_pdf = BdaReportPdf(
-            bda_bundle, verification_url=verify_url, qr_image_b64=None, template_style="classic"
+            bda_bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern"
         ).build()
         bda_reader = PdfReader(io.BytesIO(bda_pdf))
         self.assertGreaterEqual(len(bda_reader.pages[0].images), 1)
+        bda_p1 = " ".join((bda_reader.pages[0].extract_text() or "").split())
+        self.assertIn("Empresa Promotora:", bda_p1)
+        self.assertIn("Plataforma: ViabilizA+ África", bda_p1)
+
+        fada_bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        fada_bundle.project.sector = "agriculture"
+        fada_pdf = FadaReportPdf(
+            fada_bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern"
+        ).build()
+        fada_reader = PdfReader(io.BytesIO(fada_pdf))
+        self.assertGreaterEqual(len(fada_reader.pages[0].images), 1)
+        fada_p1 = " ".join((fada_reader.pages[0].extract_text() or "").split())
+        self.assertIn("Empresa Promotora:", fada_p1)
+        self.assertIn("Plataforma: ViabilizA+ África", fada_p1)
+
+        bfa_bundle, _, _, _ = _build_bundle(currency="AOA", verification_hash=vhash)
+        bfa_bundle.project.sector = "agroindustry"
+        bfa_pdf = BfaReportPdf(
+            bfa_bundle, verification_url=verify_url, qr_image_b64=None, template_style="modern"
+        ).build()
+        bfa_reader = PdfReader(io.BytesIO(bfa_pdf))
+        self.assertGreaterEqual(len(bfa_reader.pages[0].images), 1)
+        bfa_p1 = " ".join((bfa_reader.pages[0].extract_text() or "").split())
+        self.assertIn("Empresa Promotora:", bfa_p1)
+        self.assertIn("Plataforma: ViabilizA+ África", bfa_p1)
 
         self.assertEqual(len(ReportTemplate.values()), 5)
 

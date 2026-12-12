@@ -14,6 +14,10 @@ from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metrics
 from app.domain.catalog.operational_taxonomy import build_operational_model_summary
 from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
+from app.infrastructure.pdf.editorial_layouts import (
+    build_pareto_cover_for_bundle,
+    extract_pareto_cover_context,
+)
 from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
     build_cumulative_cashflow_chart,
@@ -253,19 +257,39 @@ class BdaReportPdf(PdfReportBuilder):
             self.elements.append(KeepTogether(chunk))
             self.elements.append(spacer)
 
+    def _build_bda_pareto_cover(self) -> None:
+        p = self.data.project
+        normative = "BDA EVTEF · FSC · MODELO 501 · PGC"
+        self._cover_normative = normative
+        self._pareto_cover_kwargs = extract_pareto_cover_context(
+            self.data,
+            report_kind="bda",
+            unit_label=self._t("BDA · EVTEF & Modelo 501", "BDA · EVTEF & Model 501"),
+            normative_label=normative,
+            lang=self.lang,
+        )
+        self.elements.extend(
+            build_pareto_cover_for_bundle(
+                self.data,
+                eyebrow=self._t(
+                    "BANCO DE DESENVOLVIMENTO DE ANGOLA (BDA) · MODELO 501",
+                    "DEVELOPMENT BANK OF ANGOLA (BDA) · MODEL 501",
+                ),
+                headline=self._t(
+                    f"Estudo de Viabilidade BDA (EVTEF & FSC) — {p.name}",
+                    f"BDA Feasibility Study (EVTEF & FSC) — {p.name}",
+                ),
+                scope_label=self._t("Dossiê BDA — EVTEF & FSC", "BDA Dossier — EVTEF & FSC"),
+                normative_short="BDA EVTEF · FSC · PGC",
+                primary_color=self.theme.primary,
+                width=17.4 * cm,
+                horizon_years=self._years_count(),
+            )
+        )
+
     def build(self) -> bytes:
         p = self.data.project
-        self.add_cover(
-            title=self._t(
-                "Dossiê BDA — EVTEF & FSC",
-                "BDA Dossier — EVTEF & FSC",
-            ),
-            subtitle=self._t(
-                "Banco de Desenvolvimento de Angola (BDA) · Modelo 501",
-                "Development Bank of Angola (BDA) · Model 501",
-            ),
-            normative="BDA EVTEF · FSC · MODELO 501 · PGC",
-        )
+        self._build_bda_pareto_cover()
 
         fin = self._financing_metrics()
         diag = self.data.bankable_diagnostics or compute_bankable_diagnostic_metrics(

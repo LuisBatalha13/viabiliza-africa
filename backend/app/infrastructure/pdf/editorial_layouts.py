@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from xml.sax.saxutils import escape as _xml_esc
 from reportlab.graphics.shapes import Circle, Drawing, Line, PolyLine, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_JUSTIFY, TA_LEFT, TA_RIGHT
@@ -427,6 +428,214 @@ def draw_pareto_cover_background(
 
     c.restoreState()
     _prepend_canvas_ops(c, _paint_cover)
+
+
+def extract_pareto_cover_context(
+    data,
+    *,
+    report_kind: str = "international",
+    unit_label: str = "ViabilizA+ Market Intelligence",
+    normative_label: str = "IFC · IFRS · VUIFF v1.0",
+    lang: str | None = None,
+) -> dict:
+    """Extrai de forma uniforme o contexto de branding, localidade e fotos para capas Pareto."""
+    p = data.project
+    resolved_lang = (lang or getattr(data, "report_language", "pt") or "pt").strip().lower()
+    en = resolved_lang.startswith("en")
+    dossier = getattr(p, "bankable_dossier", None)
+    bd_brand = dossier.get("branding") if isinstance(dossier, dict) else None
+    data_brand = getattr(data, "branding", None)
+    branding = {
+        **(bd_brand if isinstance(bd_brand, dict) else {}),
+        **(data_brand if isinstance(data_brand, dict) else {}),
+    }
+    return {
+        "company_tax_id": getattr(p, "company_tax_id", None),
+        "year_label": str(datetime.now().year),
+        "currency": getattr(data, "report_currency", None) or getattr(p, "currency", None) or "AOA",
+        "normative_label": normative_label,
+        "brand_title": "VIABILIZA+ AFRICA" if en else "VIABILIZA+ ÁFRICA",
+        "unit_label": unit_label,
+        "sector": getattr(p, "sector", None),
+        "report_kind": report_kind,
+        "country": getattr(p, "country", None),
+        "province": getattr(p, "company_province", None),
+        "municipality": getattr(p, "company_municipality", None),
+        "project_name": getattr(p, "name", None),
+        "project_photos": list(getattr(data, "project_photos", None) or []),
+        "branding": branding,
+        "consultancy_name": branding.get("consultancy_name") or branding.get("office_name"),
+        "consultancy_license": branding.get("consultancy_license") or branding.get("license_number"),
+        "contact_phone": (
+            branding.get("consultancy_phone")
+            or getattr(p, "company_phone", None)
+            or getattr(p, "rep_phone", None)
+        ),
+        "contact_email": (
+            branding.get("consultancy_email")
+            or getattr(p, "company_email", None)
+            or getattr(p, "rep_email", None)
+        ),
+        "language": "en" if en else "pt",
+    }
+
+
+def build_pareto_cover_flowables(
+    *,
+    eyebrow: str,
+    headline: str,
+    promoter_name: str,
+    scope_label: str,
+    location_label: str,
+    sector_label: str,
+    horizon_years: int,
+    currency: str,
+    normative_short: str,
+    language: str = "pt",
+    primary_color: colors.Color | None = None,
+    width: float = 18.0 * cm,
+    top_spacer: float = 1.45 * cm,
+) -> list:
+    """Constrói os elementos editoriais da capa minimalista Pareto (Página 1 + PageBreak)."""
+    en = (language or "pt").strip().lower().startswith("en")
+    yr_unit = "Years" if en else "Anos"
+    title_color = primary_color or PARETO_NAVY
+    promoter_lbl = _xml_esc(promoter_name or "Promotor")
+    promoter_line = (
+        f"<b>Promoter Company:</b> {promoter_lbl}"
+        if en
+        else f"<b>Empresa Promotora:</b> {promoter_lbl}"
+    )
+
+    flows: list = [Spacer(1, top_spacer)]
+    eye_row = Table(
+        [[
+            build_triangle_marker(PARETO_PINE, size=10.5),
+            Paragraph(
+                f"<font color='{PARETO_PINE_HEX}'><b>{_xml_esc(eyebrow)}</b></font>",
+                ParagraphStyle("ParCovEye", fontName="Helvetica-Bold", fontSize=7.6, leading=10.5),
+            ),
+        ]],
+        colWidths=[0.55 * cm, max(width - 0.55 * cm, 10.0 * cm)],
+    )
+    eye_row.setStyle(
+        TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 0),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
+        ])
+    )
+    flows.append(eye_row)
+    flows.append(Spacer(1, 0.34 * cm))
+
+    flows.append(
+        Paragraph(
+            f"<b>{_xml_esc(headline)}</b>",
+            ParagraphStyle(
+                "ParCovTitle",
+                fontName="Helvetica-Bold",
+                fontSize=22.5 if width < 17.6 * cm else 23.5,
+                leading=27.5 if width < 17.6 * cm else 28.5,
+                textColor=title_color,
+            ),
+        )
+    )
+    flows.append(Spacer(1, 0.36 * cm))
+    flows.append(
+        Paragraph(
+            f"<font color='{PARETO_NAVY_HEX}'>{promoter_line}</font>",
+            ParagraphStyle("ParCovPromoter", fontName="Helvetica", fontSize=12.0, leading=15.5),
+        )
+    )
+    flows.append(Spacer(1, 0.36 * cm))
+
+    meta_cells = [
+        Paragraph(
+            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'DOCUMENT SCOPE' if en else 'FINALIDADE / ESCOPO'}</b></font><br/>"
+            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(scope_label)}</b></font>",
+            ParagraphStyle("CovM1", leading=11.0),
+        ),
+        Paragraph(
+            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'LOCATION' if en else 'LOCALIZAÇÃO'}</b></font><br/>"
+            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(location_label)}</b></font>",
+            ParagraphStyle("CovM2", leading=11.0),
+        ),
+        Paragraph(
+            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'SECTOR &amp; HORIZON' if en else 'SECTOR &amp; HORIZONTE'}</b></font><br/>"
+            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(sector_label)} · {int(horizon_years)} {yr_unit}</b></font>",
+            ParagraphStyle("CovM3", leading=11.0),
+        ),
+        Paragraph(
+            f"<font size='6.5' color='{PARETO_MUTED_HEX}'><b>{'CURRENCY &amp; STANDARD' if en else 'MOEDA &amp; NORMATIVO'}</b></font><br/>"
+            f"<font size='8.4' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(currency)} · {_xml_esc(normative_short[:28])}</b></font>",
+            ParagraphStyle("CovM4", leading=11.0),
+        ),
+    ]
+    w1 = round(width * 0.27, 2)
+    w_rest = round((width - w1) / 3.0, 2)
+    meta_strip = Table([meta_cells], colWidths=[w1, w_rest, w_rest, width - w1 - 2 * w_rest])
+    meta_strip.setStyle(
+        TableStyle([
+            ("LINEABOVE", (0, 0), (-1, 0), 1.1, PARETO_NAVY),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.55, PARETO_LINE),
+            ("LINEBEFORE", (1, 0), (-1, 0), 0.5, PARETO_LINE),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("TOPPADDING", (0, 0), (-1, -1), 6),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("LEFTPADDING", (0, 0), (0, 0), 0),
+        ])
+    )
+    flows.append(meta_strip)
+    flows.append(PageBreak())
+    return flows
+
+
+def build_pareto_cover_for_bundle(
+    data,
+    *,
+    eyebrow: str,
+    headline: str,
+    scope_label: str,
+    normative_short: str,
+    primary_color: colors.Color | None = None,
+    width: float = 18.0 * cm,
+    horizon_years: int | None = None,
+    top_spacer: float = 1.45 * cm,
+    include_page_break: bool = True,
+) -> list:
+    """Wrapper de conveniência que deriva localidade, promotor e sector directamente de ReportDataBundle."""
+    p = data.project
+    lang = getattr(data, "report_language", "pt") or "pt"
+    en = lang.strip().lower().startswith("en")
+    promoter_lbl = p.company_name or getattr(p, "owner_name", None) or p.name
+    prov = getattr(p, "company_province", None) or ("HQ" if en else "Sede")
+    muni = getattr(p, "company_municipality", None) or prov
+    country_lbl = getattr(p, "country", None) or "AO"
+    loc_lbl = f"{muni}, {prov} · {country_lbl}" if muni.lower() != prov.lower() else f"{prov} · {country_lbl}"
+    sector_lbl = str(getattr(p, "sector", None) or "Multisector").replace("_", " ").title()
+    horizon = horizon_years or max(int(getattr(p, "horizon_years", None) or 5), 1)
+    currency = getattr(data, "report_currency", None) or getattr(p, "currency", None) or "AOA"
+    flows = build_pareto_cover_flowables(
+        eyebrow=eyebrow,
+        headline=headline,
+        promoter_name=promoter_lbl,
+        scope_label=scope_label,
+        location_label=loc_lbl,
+        sector_label=sector_lbl,
+        horizon_years=horizon,
+        currency=currency,
+        normative_short=normative_short,
+        language=lang,
+        primary_color=primary_color,
+        width=width,
+        top_spacer=top_spacer,
+    )
+    if not include_page_break and flows and isinstance(flows[-1], PageBreak):
+        return flows[:-1]
+    return flows
 
 
 def draw_inner_guard_background(

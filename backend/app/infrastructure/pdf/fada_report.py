@@ -25,6 +25,11 @@ from reportlab.platypus import (
 from app.application.dto.report_data import ReportDataBundle
 from app.application.services.report_data_aggregator import ReportDataAggregator
 from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+from app.infrastructure.pdf.editorial_layouts import (
+    build_pareto_cover_for_bundle,
+    draw_pareto_cover_background,
+    extract_pareto_cover_context,
+)
 from app.infrastructure.pdf.pdf_base import PdfReportBuilder
 
 
@@ -78,11 +83,25 @@ class FadaReportPdf(PdfReportBuilder):
         from app.infrastructure.pdf.report_themes import paint_simple_page_background
 
         theme = self.theme
+        cover_ctx = extract_pareto_cover_context(
+            self.data,
+            report_kind="fada",
+            unit_label=(
+                self._t("FADA · Fomento Agrário & Produtivo", "FADA · Agricultural & Productive Finance")
+                if str(getattr(p, "sector", "") or "").lower() in ("agriculture", "agroindustry", "livestock", "fisheries", "forestry")
+                else self._t("FADA · Viabilidade Técnica & Financeira", "FADA · Technical & Financial Feasibility")
+            ),
+            normative_label="Guia EVTEF FADA · PGC",
+            lang=self.lang,
+        )
 
-        def paint_fada_chrome(c, _doc):
+        def paint_fada_first(c, _doc):
+            draw_pareto_cover_background(c, theme, **cover_ctx)
+
+        def paint_fada_later(c, _doc):
             paint_simple_page_background(c, theme)
 
-        doc.build(self.elements, onFirstPage=paint_fada_chrome, onLaterPages=paint_fada_chrome)
+        doc.build(self.elements, onFirstPage=paint_fada_first, onLaterPages=paint_fada_later)
         return buffer.getvalue()
 
     def _setup_fada_styles(self) -> None:
@@ -264,29 +283,25 @@ class FadaReportPdf(PdfReportBuilder):
         self._total_pages = 11
 
         # =========================================================================
-        # PÁGINA 1 — CAPA
+        # PÁGINA 1 — CAPA EDITORIAL PARETO (ESTILO MINIMALISTA INSTITUCIONAL)
         # =========================================================================
-        self._fada_header(1)
-        self.elements.append(Spacer(1, 4 * cm))
-        self.elements.append(
-            Paragraph(
-                "MODELO DE APRESENTAÇÃO DO ESTUDO<br/>DE VIABILIDADE TÉCNICA, ECONÓMICA E<br/>FINANCEIRA PARA SOLICITAÇÃO DE<br/>FINANCIAMENTO",
-                self.styles["FadaTitle"],
+        self.elements.extend(
+            build_pareto_cover_for_bundle(
+                self.data,
+                eyebrow=self._t(
+                    "FUNDO DE APOIO AO DESENVOLVIMENTO AGRÁRIO (FADA)",
+                    "AGRARIAN DEVELOPMENT SUPPORT FUND (FADA)",
+                ),
+                headline=self._t(
+                    f"Estudo de Viabilidade Técnica, Económica e Financeira — {p.name}",
+                    f"Technical, Economic and Financial Feasibility Study — {p.name}",
+                ),
+                scope_label=self._t("Solicitação de Financiamento FADA", "FADA Financing Application"),
+                normative_short="Guia EVTEF FADA · PGC",
+                primary_color=self.FADA_GREEN,
+                width=17.4 * cm,
             )
         )
-        self.elements.append(Spacer(1, 1 * cm))
-        self.elements.append(
-            Paragraph(
-                f"<b>Projecto:</b> {p.name}<br/>"
-                f"<b>Promotor:</b> {p.company_name}<br/>"
-                f"<b>NIF:</b> {p.company_tax_id or '—'}<br/>"
-                f"<b>Província:</b> {p.company_province or 'Angola'}<br/>"
-                f"<b>Data:</b> {datetime.now().strftime('%d/%m/%Y')}",
-                ParagraphStyle("CoverMeta", fontName="Helvetica", fontSize=10, leading=16, textColor=self.FADA_DARK, alignment=TA_CENTER),
-            )
-        )
-        self.elements.append(Spacer(1, 4 * cm))
-        self._fada_footer(1)
 
         # =========================================================================
         # PÁGINA 2 — SUMÁRIO

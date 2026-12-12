@@ -30,6 +30,11 @@ from reportlab.platypus import (
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.operational_taxonomy import build_operational_model_summary
 from app.infrastructure.pdf.bfa_template_asset import get_bfa_template_bytes
+from app.infrastructure.pdf.editorial_layouts import (
+    build_pareto_cover_for_bundle,
+    draw_pareto_cover_background,
+    extract_pareto_cover_context,
+)
 from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 
 
@@ -1163,6 +1168,50 @@ class BfaReportPdf(PdfReportBuilder):
 
         self._bfa_footer(8)
 
+    def _build_cover_pdf(self) -> bytes:
+        """Gera a folha de capa editorial minimalista Pareto para o dossiê oficial BFA."""
+        p = self.data.project
+        buffer = io.BytesIO()
+        doc = SimpleDocTemplate(
+            buffer,
+            pagesize=A4,
+            leftMargin=1.5 * cm,
+            rightMargin=1.5 * cm,
+            topMargin=1.6 * cm,
+            bottomMargin=1.6 * cm,
+            title=p.name,
+        )
+        theme = self.theme
+        cover_ctx = extract_pareto_cover_context(
+            self.data,
+            report_kind="bfa",
+            unit_label=self._t("BFA · Aviso BNA N.º 10/2020", "BFA · BNA Notice No. 10/2020"),
+            normative_label="Aviso BNA 10/2020 · PAC · PGC",
+            lang=self.lang,
+        )
+        flows = build_pareto_cover_for_bundle(
+            self.data,
+            eyebrow=self._t(
+                "BANCO DE FOMENTO ANGOLA (BFA) · AVISO BNA N.º 10/2020",
+                "BANCO DE FOMENTO ANGOLA (BFA) · BNA NOTICE 10/2020",
+            ),
+            headline=self._t(
+                f"Estudo de Viabilidade BFA — {p.name}",
+                f"BFA Feasibility Study — {p.name}",
+            ),
+            scope_label=self._t("Formulário BNA 10/2020 & Dossiê BFA", "BNA 10/2020 Form & BFA Dossier"),
+            normative_short="Aviso BNA 10/2020 · PGC",
+            primary_color=self.BFA_NAVY,
+            width=18.0 * cm,
+            include_page_break=False,
+        )
+
+        def paint_cover(c, _doc):
+            draw_pareto_cover_background(c, theme, **cover_ctx)
+
+        doc.build(flows, onFirstPage=paint_cover, onLaterPages=paint_cover)
+        return buffer.getvalue()
+
     def _build_annexes_pdf(self) -> bytes:
         """Gera o PDF do caderno técnico com margens optimizadas e identidade do template."""
         buffer = io.BytesIO()
@@ -1186,13 +1235,17 @@ class BfaReportPdf(PdfReportBuilder):
         return buffer.getvalue()
 
     def build(self) -> bytes:
-        """Gera o relatório oficial BFA combinando o modelo do utilizador e o estudo técnico."""
+        """Gera o relatório oficial BFA com capa editorial Pareto, formulário BNA 10/2020 e caderno técnico."""
         try:
             now = datetime.now()
 
-            # Constrói o caderno técnico (páginas 3 a 8)
+            # Gera a capa editorial Pareto (Página 1) e o caderno técnico (Anexos I–VI)
+            cover_pdf_bytes = self._build_cover_pdf()
+            cover_reader = pypdf.PdfReader(io.BytesIO(cover_pdf_bytes))
+
             self._build_annexes_flowables()
             annexes_pdf_bytes = self._build_annexes_pdf()
+            annexes_reader = pypdf.PdfReader(io.BytesIO(annexes_pdf_bytes))
 
             # Carrega os bytes do modelo oficial BFA (arquivo em disco ou fallback embutido)
             template_bytes = get_bfa_template_bytes()
@@ -1201,27 +1254,36 @@ class BfaReportPdf(PdfReportBuilder):
                     ov1_stream = self._generate_overlay_page1(now)
                     ov2_stream = self._generate_overlay_page2(now)
 
-                    writer = pypdf.PdfWriter(clone_from=io.BytesIO(template_bytes))
+                    tpl_writer = pypdf.PdfWriter(clone_from=io.BytesIO(template_bytes))
                     ov1_reader = pypdf.PdfReader(ov1_stream)
                     ov2_reader = pypdf.PdfReader(ov2_stream)
 
-                    writer.pages[0].merge_page(ov1_reader.pages[0])
-                    writer.pages[1].merge_page(ov2_reader.pages[0])
+                    tpl_writer.pages[0].merge_page(ov1_reader.pages[0])
+                    tpl_writer.pages[1].merge_page(ov2_reader.pages[0])
 
-                    # Anexa as páginas 3 a 8 do caderno técnico
-                    annexes_reader = pypdf.PdfReader(io.BytesIO(annexes_pdf_bytes))
-                    for page in annexes_reader.pages:
-                        writer.add_page(page)
+                    final_writer = pypdf.PdfWriter()
+                    for pg in cover_reader.pages:
+                        final_writer.add_page(pg)
+                    for pg in tpl_writer.pages:
+                        final_writer.add_page(pg)
+                    for pg in annexes_reader.pages:
+                        final_writer.add_page(pg)
 
                     out_stream = io.BytesIO()
-                    writer.write(out_stream)
+                    final_writer.write(out_stream)
                     return out_stream.getvalue()
                 except Exception as e:
                     print(f"[BFA_REPORT] Erro ao mesclar template BFA: {e}")
                     traceback.print_exc()
-                    return annexes_pdf_bytes
 
-            return annexes_pdf_bytes
+            fallback_writer = pypdf.PdfWriter()
+            for pg in cover_reader.pages:
+                fallback_writer.add_page(pg)
+            for pg in annexes_reader.pages:
+                fallback_writer.add_page(pg)
+            fb_stream = io.BytesIO()
+            fallback_writer.write(fb_stream)
+            return fb_stream.getvalue()
         except Exception as e:
             print(f"[BFA_REPORT] Erro crítico ao construir relatório BFA: {e}")
             traceback.print_exc()
