@@ -67,6 +67,7 @@ class ReportDataBundle:
     exchange_rate: float = 1.0
     verification_hash: str | None = None
     template_style: str = "classic"
+    cover_model: str | None = None
     deliverable_format: str = "feasibility_study"
     bankable_diagnostics: dict = field(default_factory=dict)
     sector_kpis: list[dict] = field(default_factory=list)

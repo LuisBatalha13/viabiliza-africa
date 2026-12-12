@@ -74,4 +74,8 @@ def build_plan_capabilities(plan: SubscriptionPlan) -> dict:
         ),
         "api_monthly_quota": int(features.get("api_monthly_quota") or 100),
         "max_api_keys": int(features.get("max_api_keys") or 1),
+        "premium_report_covers": bool(
+            features.get("premium_report_covers")
+            or plan.code in ("business", "enterprise", "ipo_advisory", "academia_institutional", "government")
+        ),
     }

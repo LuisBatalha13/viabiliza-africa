@@ -72,15 +72,28 @@ class GenerateReportUseCase:
         currency: str | None = None,
         print_optimized: bool = False,
         template_style: str = "classic",
+        cover_style: str | None = None,
+        divider_presets: dict | None = None,
         deliverable_format: str = "feasibility_study",
         include_teacher_guide: bool = True,
     ) -> dict:
+        from app.domain.catalog.country_packs import get_country_official_language
+        from app.domain.catalog.report_cover_catalog import (
+            get_cover_model,
+            get_divider_preset,
+            is_valid_cover_model,
+        )
+
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_generate(ctx.actor, ctx.project, is_shared=ctx.is_shared):
             raise AuthorizationError("Não tem permissão para gerar relatórios")
 
         project_currency = ctx.project.currency.value if ctx.project.currency else "AOA"
         resolved_currency = (currency or project_currency).strip().upper()
+        if str(language or "").strip().lower() == "auto":
+            country_code = ctx.project.country.value if hasattr(ctx.project.country, "value") else str(ctx.project.country or "AO")
+            language = get_country_official_language(country_code)
+
         if not ReportType.is_valid(report_type):
             raise ValidationError(f"Tipo inválido. Valores: {', '.join(ReportType.values())}")
         if not ReportLanguage.is_valid(language):
@@ -90,6 +103,32 @@ class GenerateReportUseCase:
         resolved_style = (template_style or "classic").strip().lower()
         if not ReportTemplate.is_valid(resolved_style):
             raise ValidationError(f"Modelo visual inválido. Valores: {', '.join(ReportTemplate.values())}")
+
+        dossier = ctx.project.bankable_dossier if isinstance(getattr(ctx.project, "bankable_dossier", None), dict) else {}
+        saved_branding = dossier.get("branding") if isinstance(dossier.get("branding"), dict) else {}
+        resolved_cover = (cover_style or saved_branding.get("cover_style") or "sector_flag_white").strip().lower()
+        if not is_valid_cover_model(resolved_cover):
+            raise ValidationError("Modelo de capa inválido.")
+
+        cover_meta = get_cover_model(resolved_cover)
+        if self._subscriptions and cover_meta.get("tier") == "premium":
+            self._subscriptions.ensure_premium_report_covers(
+                ctx.actor, item_label=f"modelo de capa «{cover_meta['label_pt']}»"
+            )
+
+        effective_dividers: dict[str, str] = {}
+        for part_k in ("i", "ii", "iii", "iv"):
+            req_val = (divider_presets or {}).get(part_k) or (divider_presets or {}).get(part_k.upper())
+            preset_val = req_val or saved_branding.get(f"divider_{part_k}_preset")
+            if preset_val:
+                p_meta = get_divider_preset(str(preset_val))
+                if not p_meta:
+                    raise ValidationError(f"Divisor inválido para Parte {part_k.upper()}.")
+                if self._subscriptions and p_meta.get("tier") == "premium":
+                    self._subscriptions.ensure_premium_report_covers(
+                        ctx.actor, item_label=f"divisor «{p_meta['label_pt']}»"
+                    )
+                effective_dividers[f"divider_{part_k}_preset"] = p_meta["id"]
 
         rtype = ReportType(report_type)
         tpl = ReportTemplate(resolved_style)
@@ -102,6 +141,14 @@ class GenerateReportUseCase:
             project_id, report_currency=resolved_currency, report_language=language
         )
         data.template_style = tpl.value
+        data.cover_model = cover_meta["id"]
+        if effective_dividers or cover_meta["id"]:
+            p_bd = dict(data.project.bankable_dossier) if isinstance(data.project.bankable_dossier, dict) else {}
+            b_copy = dict(p_bd.get("branding")) if isinstance(p_bd.get("branding"), dict) else {}
+            b_copy["cover_style"] = cover_meta["id"]
+            b_copy.update(effective_dividers)
+            p_bd["branding"] = b_copy
+            data.project.bankable_dossier = p_bd
         data.deliverable_format = ReportDeliverable.resolve(deliverable_format).value
         data.include_teacher_guide = bool(include_teacher_guide)
 
@@ -179,6 +226,8 @@ class GenerateReportUseCase:
                 "indicators_count": len(data.indicators),
                 "template_style": tpl.value,
                 "template_label": tpl.label(language),
+                "cover_style": cover_meta["id"],
+                "divider_presets": effective_dividers,
                 "deliverable_format": data.deliverable_format,
                 "include_teacher_guide": bool(include_teacher_guide),
             },

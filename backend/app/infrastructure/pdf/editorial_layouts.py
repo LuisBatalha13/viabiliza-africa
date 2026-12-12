@@ -267,11 +267,15 @@ def draw_pareto_cover_background(
     contact_phone: str | None = None,
     contact_email: str | None = None,
     language: str = "pt",
+    cover_model: str | None = None,
 ) -> None:
-    """Desenha capa editorial limpa em branco com logótipo prioritário, imagem HD do sector/cidade e rodapé completo."""
+    """Desenha capa editorial multi-estilo (Standard e Premium) com bandeira nacional, marca e rodapé completo."""
+    from app.domain.catalog.country_packs import get_country_pack
+    from app.domain.catalog.report_cover_catalog import get_cover_model
     from app.infrastructure.pdf.sector_photos import (
         draw_cover_country_flag,
         draw_faded_cover_photo,
+        draw_full_bleed_cover_backdrop,
         draw_header_logo,
         draw_segmented_hex_emblem,
         resolve_cover_logo_bytes,
@@ -279,10 +283,25 @@ def draw_pareto_cover_background(
     )
 
     W, H = A4
+    raw_model = (
+        cover_model
+        or (branding.get("cover_style") if isinstance(branding, dict) else None)
+        or "sector_flag_white"
+    )
+    model_id = get_cover_model(raw_model)["id"]
+    is_dark_cover = model_id in (
+        "navy_duotone_editorial",
+        "candlestick_flag_premium",
+        "sovereign_heritage_premium",
+    )
+    has_left_border = model_id == "sovereign_heritage_premium"
+    margin_left = 1.65 * cm if not has_left_border else 1.75 * cm
     margin_x = 1.65 * cm
     navy = PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary
     gold = PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary
     en = (language or "pt").lower().startswith("en")
+    cp_pack = get_country_pack(country)
+    country_display = str(cp_pack.get("name_en" if en else "name_pt") or (country or "AO")).upper()
 
     c.saveState()
     bg_hex = "#FFFFFF" if theme.key != "classic" else "#FCFBF8"
@@ -291,6 +310,145 @@ def draw_pareto_cover_background(
         c.saveState()
         c.setFillColor(colors.HexColor(bg_hex))
         c.rect(0, 0, W, H, fill=1, stroke=0)
+
+        cons_name = (consultancy_name or "").strip() or (
+            "Independent Advisory / Promoter" if en else "Equipa Técnica / Promotor"
+        )
+        cons_lic = (consultancy_license or "").strip() or "SSoT VUIFF v1.0"
+        tel_lbl = (contact_phone or "").strip() or "+244 923 605 853"
+        mail_lbl = (contact_email or "").strip() or "comercial@viabiliza.africa"
+
+        plat_pfx = "Platform:" if en else "Plataforma:"
+        cons_pfx = "Consultancy:" if en else "Consultoria:"
+        lic_pfx = "License:" if en else "Licença da Consultoria:"
+        tel_pfx = "Phone:" if en else "Telefone:"
+        mail_pfx = "E-mail:"
+        nif_lbl = f"NIF {company_tax_id}" if company_tax_id else normative_label
+        logo_bytes = resolve_cover_logo_bytes(project_photos=project_photos, branding=branding)
+        right_edge = W - margin_x
+
+        if is_dark_cover:
+            inset = 0.42 * cm if model_id == "navy_duotone_editorial" else 0.0
+            draw_full_bleed_cover_backdrop(
+                c,
+                country=country,
+                cover_model=model_id,
+                x=inset,
+                y=inset,
+                width=W - 2 * inset,
+                height=H - 2 * inset,
+            )
+
+            # Cabeçalho superior em branco + ouro (esquerda = marca + língua do país; direita = logótipo + NIF)
+            drawn_custom_logo = draw_header_logo(
+                c,
+                logo_bytes=logo_bytes,
+                x=right_edge - 2.0 * cm,
+                y=H - 2.15 * cm,
+                max_w=2.0 * cm,
+                max_h=0.90 * cm,
+            )
+            if not drawn_custom_logo:
+                draw_segmented_hex_emblem(
+                    c,
+                    cx=margin_left + 0.34 * cm,
+                    cy=H - 1.56 * cm,
+                    radius=0.34 * cm,
+                    navy_color=colors.white,
+                    gold_color=gold,
+                    bg_color=colors.HexColor("#0B2265"),
+                )
+            brand_lx = margin_left + (0.0 if drawn_custom_logo else 0.86 * cm)
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 11.5)
+            c.drawString(brand_lx, H - 1.48 * cm, brand_title)
+            c.setFillColor(colors.HexColor("#E2E8F0"))
+            c.setFont("Helvetica", 6.5)
+            c.drawString(
+                brand_lx,
+                H - 1.80 * cm,
+                f"{plat_pfx} ViabilizA+ África  ·  {'FEASIBILITY STUDY' if en else 'ESTUDO DE VIABILIDADE'}",
+            )
+
+            # Selo/etiqueta oficial do país na língua oficial do país
+            c.setFillColor(colors.HexColor("#FDE68A"))
+            c.setFont("Helvetica-Bold", 8.2)
+            report_tag = (
+                f"FEASIBILITY REPORT — {country_display}"
+                if en
+                else f"RELATÓRIO DE VIABILIDADE — {country_display}"
+            )
+            c.drawString(margin_left, H - 2.65 * cm, report_tag)
+
+            # Metadados topo direito em branco / ouro
+            meta_rx = right_edge - (2.15 * cm if drawn_custom_logo else 0.0)
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 8.5)
+            c.drawRightString(meta_rx, H - 1.50 * cm, unit_label)
+            c.setFillColor(colors.HexColor("#FDE68A"))
+            c.setFont("Helvetica-Bold", 7.3)
+            c.drawRightString(meta_rx, H - 1.85 * cm, f"{year_label} · {currency} · {nif_lbl}")
+
+            # Rodapé escuro semi-translúcido na base com todas as informações institucionais
+            c.saveState()
+            c.setFillColor(colors.Color(0.03, 0.06, 0.14, alpha=0.82))
+            fx0 = 1.05 * cm if has_left_border else inset
+            c.rect(fx0, inset, W - fx0 - inset, 2.15 * cm, fill=1, stroke=0)
+            c.setStrokeColor(colors.HexColor("#D97706"))
+            c.setLineWidth(0.75)
+            c.line(fx0, inset + 2.15 * cm, W - inset, inset + 2.15 * cm)
+            c.restoreState()
+
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 7.4)
+            c.drawString(margin_left, inset + 1.44 * cm, f"{plat_pfx} ViabilizA+ África  ·  {cons_pfx} {cons_name[:42]}")
+            c.setFillColor(colors.HexColor("#FDE68A"))
+            c.drawRightString(right_edge, inset + 1.44 * cm, f"{lic_pfx} {cons_lic[:36]}")
+
+            c.setFillColor(colors.HexColor("#CBD5E1"))
+            c.setFont("Helvetica", 7.2)
+            c.drawString(margin_left, inset + 0.90 * cm, f"{tel_pfx} {tel_lbl[:28]}  ·  {mail_pfx} {mail_lbl[:40]}")
+            c.setFillColor(colors.white)
+            c.setFont("Helvetica-Bold", 7.0)
+            c.drawRightString(
+                right_edge,
+                inset + 0.90 * cm,
+                f"© {year_label} {brand_title} · www.viabiliza-africa.com",
+            )
+            c.restoreState()
+            return
+
+        if model_id == "geometric_diagonal":
+            # Painéis geométricos diagonais modernos na metade inferior + acento lateral dourado
+            accent_hex = "#B91C1C" if str(country or "AO").upper() == "AO" else (theme.primary_hex or "#0B2265")
+            c.setFillColor(colors.HexColor("#F1F5F9"))
+            c.rect(0, 2.18 * cm, W, 9.6 * cm, fill=1, stroke=0)
+
+            c.setFillColor(PARETO_NAVY)
+            p_rib = c.beginPath()
+            p_rib.moveTo(0, 6.2 * cm)
+            p_rib.lineTo(W, 11.4 * cm)
+            p_rib.lineTo(W, 9.5 * cm)
+            p_rib.lineTo(0, 4.3 * cm)
+            p_rib.close()
+            c.drawPath(p_rib, stroke=0, fill=1)
+
+            c.setFillColor(gold)
+            p_gold = c.beginPath()
+            p_gold.moveTo(0, 4.3 * cm)
+            p_gold.lineTo(W, 9.5 * cm)
+            p_gold.lineTo(W, 9.15 * cm)
+            p_gold.lineTo(0, 3.95 * cm)
+            p_gold.close()
+            c.drawPath(p_gold, stroke=0, fill=1)
+
+            c.setFillColor(colors.HexColor(accent_hex))
+            p_bot = c.beginPath()
+            p_bot.moveTo(W, 2.18 * cm)
+            p_bot.lineTo(W, 9.15 * cm)
+            p_bot.lineTo(W * 0.14, 2.18 * cm)
+            p_bot.close()
+            c.drawPath(p_bot, stroke=0, fill=1)
 
         # Topo esquerdo: Bandeira ondulante do país do projecto (AO, ZA, SADC/África)
         draw_cover_country_flag(
@@ -304,8 +462,6 @@ def draw_pareto_cover_background(
         )
 
         # Topo direito (sobre área clara à direita da bandeira): Logótipo + Marca Institucional + NIF/Moeda
-        logo_bytes = resolve_cover_logo_bytes(project_photos=project_photos, branding=branding)
-        right_edge = W - margin_x
         drawn_custom_logo = draw_header_logo(
             c,
             logo_bytes=logo_bytes,
@@ -336,7 +492,7 @@ def draw_pareto_cover_background(
         c.drawRightString(
             brand_rx,
             H - 1.80 * cm,
-            "FEASIBILITY STUDIES & VALUATION · SADC / AFRICA" if en else "ESTUDOS DE VIABILIDADE & VALUATION · SADC / ÁFRICA",
+            f"FEASIBILITY STUDIES · {country_display}" if en else f"ESTUDOS DE VIABILIDADE · {country_display}",
         )
 
         # Filete curto à direita e metadados editoriais (Unidade + Ano + Moeda + NIF)
@@ -349,60 +505,60 @@ def draw_pareto_cover_background(
         c.drawRightString(right_edge, H - 2.55 * cm, unit_label)
         c.setFillColor(gold)
         c.setFont("Helvetica-Bold", 7.2)
-        nif_lbl = f"NIF {company_tax_id}" if company_tax_id else normative_label
         c.drawRightString(right_edge, H - 2.88 * cm, f"{year_label} · {currency} · {nif_lbl}")
 
-        # Fotografia em alta resolução contextual (Sector / Indústria / País) a toda a largura acima do rodapé
-        cover_src = resolve_cover_photo_source(
-            sector=sector,
-            country=country,
-            province=province,
-            municipality=municipality,
-            project_name=project_name,
-            report_kind=report_kind,
-            project_photos=project_photos,
-            branding=branding,
-        )
-        if cover_src is not None and hasattr(cover_src, "exists"):
-            draw_faded_cover_photo(
-                c,
-                photo_path=cover_src,
-                x=0,
-                y=2.18 * cm,
-                width=W,
-                height=11.75 * cm,
-                top_bg_hex=bg_hex,
-                tint_hex=theme.primary_hex,
-                tint_strength=0.05,
-                max_alpha=255,
-                fade_top_start=0.01,
-                fade_top_end=0.14,
-            )
-        elif cover_src is not None:
-            from app.infrastructure.pdf.sector_photos import draw_hd_cover_photo
-
-            draw_hd_cover_photo(
-                c,
-                source=cover_src,
-                x=0,
-                y=2.18 * cm,
-                width=W,
-                height=11.75 * cm,
-                border_color=None,
-                corner_radius=0.0,
-            )
-        else:
-            draw_architectural_skyline_vector(
-                c,
-                x=margin_x * 0.55,
-                y=2.25 * cm,
-                width=W - margin_x * 1.1,
-                height=10.0 * cm,
-                primary_color=navy,
-                gold_color=gold,
-                stroke_scale=1.0,
+        if model_id == "sector_flag_white":
+            # Fotografia em alta resolução contextual (Sector / Indústria / País) a toda a largura acima do rodapé
+            cover_src = resolve_cover_photo_source(
                 sector=sector,
+                country=country,
+                province=province,
+                municipality=municipality,
+                project_name=project_name,
+                report_kind=report_kind,
+                project_photos=project_photos,
+                branding=branding,
             )
+            if cover_src is not None and hasattr(cover_src, "exists"):
+                draw_faded_cover_photo(
+                    c,
+                    photo_path=cover_src,
+                    x=0,
+                    y=2.18 * cm,
+                    width=W,
+                    height=11.75 * cm,
+                    top_bg_hex=bg_hex,
+                    tint_hex=theme.primary_hex,
+                    tint_strength=0.05,
+                    max_alpha=255,
+                    fade_top_start=0.01,
+                    fade_top_end=0.14,
+                )
+            elif cover_src is not None:
+                from app.infrastructure.pdf.sector_photos import draw_hd_cover_photo
+
+                draw_hd_cover_photo(
+                    c,
+                    source=cover_src,
+                    x=0,
+                    y=2.18 * cm,
+                    width=W,
+                    height=11.75 * cm,
+                    border_color=None,
+                    corner_radius=0.0,
+                )
+            else:
+                draw_architectural_skyline_vector(
+                    c,
+                    x=margin_x * 0.55,
+                    y=2.25 * cm,
+                    width=W - margin_x * 1.1,
+                    height=10.0 * cm,
+                    primary_color=navy,
+                    gold_color=gold,
+                    stroke_scale=1.0,
+                    sector=sector,
+                )
 
         # Rodapé institucional completo em faixa branca limpa na base
         c.setFillColor(colors.HexColor(bg_hex))
@@ -410,19 +566,6 @@ def draw_pareto_cover_background(
         c.setStrokeColor(PARETO_LINE)
         c.setLineWidth(0.65)
         c.line(0, 2.18 * cm, W, 2.18 * cm)
-
-        cons_name = (consultancy_name or "").strip() or (
-            "Independent Advisory / Promoter" if en else "Equipa Técnica / Promotor"
-        )
-        cons_lic = (consultancy_license or "").strip() or "SSoT VUIFF v1.0"
-        tel_lbl = (contact_phone or "").strip() or "+244 923 605 853"
-        mail_lbl = (contact_email or "").strip() or "comercial@viabiliza.africa"
-
-        plat_pfx = "Platform:" if en else "Plataforma:"
-        cons_pfx = "Consultancy:" if en else "Consultoria:"
-        lic_pfx = "License:" if en else "Licença da Consultoria:"
-        tel_pfx = "Phone:" if en else "Telefone:"
-        mail_pfx = "E-mail:"
 
         c.setFillColor(navy)
         c.setFont("Helvetica-Bold", 7.4)
@@ -471,6 +614,7 @@ def extract_pareto_cover_context(
         **(bd_brand if isinstance(bd_brand, dict) else {}),
         **(data_brand if isinstance(data_brand, dict) else {}),
     }
+    cover_model = getattr(data, "cover_model", None) or branding.get("cover_style") or "sector_flag_white"
     return {
         "company_tax_id": getattr(p, "company_tax_id", None),
         "year_label": str(datetime.now().year),
@@ -499,6 +643,7 @@ def extract_pareto_cover_context(
             or getattr(p, "rep_email", None)
         ),
         "language": "en" if en else "pt",
+        "cover_model": cover_model,
     }
 
 
@@ -517,11 +662,27 @@ def build_pareto_cover_flowables(
     primary_color: colors.Color | None = None,
     width: float = 18.0 * cm,
     top_spacer: float = 3.65 * cm,
+    cover_model: str | None = None,
 ) -> list:
     """Constrói os elementos editoriais centrados da capa com letra ampliada (Página 1 + PageBreak)."""
     en = (language or "pt").strip().lower().startswith("en")
     yr_unit = "Years" if en else "Anos"
-    title_color = primary_color or PARETO_NAVY
+    model_id = (cover_model or "sector_flag_white").strip().lower()
+    is_dark = model_id in (
+        "navy_duotone_editorial",
+        "candlestick_flag_premium",
+        "sovereign_heritage_premium",
+    )
+
+    title_color = colors.white if is_dark else (primary_color or PARETO_NAVY)
+    eye_hex = "#FDE68A" if is_dark else PARETO_PINE_HEX
+    prom_hex = "#F8FAFC" if is_dark else PARETO_NAVY_HEX
+    period_hex = "#CBD5E1" if is_dark else PARETO_MUTED_HEX
+    meta_lbl_hex = "#FDE68A" if is_dark else PARETO_MUTED_HEX
+    meta_val_hex = "#FFFFFF" if is_dark else PARETO_NAVY_HEX
+    rule_col = colors.HexColor("#D97706") if is_dark else PARETO_NAVY
+    grid_col = colors.Color(1, 1, 1, alpha=0.28) if is_dark else PARETO_LINE
+
     promoter_lbl = _xml_esc(promoter_name or "Promotor")
     promoter_line = (
         f"<b>Promoter Company:</b> {promoter_lbl}"
@@ -531,10 +692,10 @@ def build_pareto_cover_flowables(
     now_year = datetime.now().year
     end_year = now_year + max(int(horizon_years or 5), 1) - 1
 
-    flows: list = [Spacer(1, top_spacer)]
+    flows: list = [Spacer(1, top_spacer if not is_dark else 4.25 * cm)]
     flows.append(
         Paragraph(
-            f"<font color='{PARETO_PINE_HEX}'>▸ <b>{_xml_esc(eyebrow)}</b></font>",
+            f"<font color='{eye_hex}'>▸ <b>{_xml_esc(eyebrow)}</b></font>",
             ParagraphStyle(
                 "ParCovEye",
                 fontName="Helvetica-Bold",
@@ -565,7 +726,7 @@ def build_pareto_cover_flowables(
     flows.append(Spacer(1, 0.30 * cm))
     flows.append(
         Paragraph(
-            f"<font color='{PARETO_NAVY_HEX}'>{promoter_line}</font>",
+            f"<font color='{prom_hex}'>{promoter_line}</font>",
             ParagraphStyle(
                 "ParCovPromoter",
                 fontName="Helvetica",
@@ -577,7 +738,7 @@ def build_pareto_cover_flowables(
     )
     flows.append(
         Paragraph(
-            f"<font color='{PARETO_MUTED_HEX}'>{_xml_esc(location_label)} · {now_year}–{end_year}</font>",
+            f"<font color='{period_hex}'>{_xml_esc(location_label)} · {now_year}–{end_year}</font>",
             ParagraphStyle(
                 "ParCovPeriod",
                 fontName="Helvetica",
@@ -591,42 +752,43 @@ def build_pareto_cover_flowables(
 
     meta_cells = [
         Paragraph(
-            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'DOCUMENT SCOPE' if en else 'FINALIDADE / ESCOPO'}</b></font><br/>"
-            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(scope_label)}</b></font>",
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'DOCUMENT SCOPE' if en else 'FINALIDADE / ESCOPO'}</b></font><br/>"
+            f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(scope_label)}</b></font>",
             ParagraphStyle("CovM1", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'LOCATION' if en else 'LOCALIZAÇÃO'}</b></font><br/>"
-            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(location_label)}</b></font>",
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'LOCATION' if en else 'LOCALIZAÇÃO'}</b></font><br/>"
+            f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(location_label)}</b></font>",
             ParagraphStyle("CovM2", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'SECTOR &amp; HORIZON' if en else 'SECTOR &amp; HORIZONTE'}</b></font><br/>"
-            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(sector_label)} · {int(horizon_years)} {yr_unit}</b></font>",
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'SECTOR &amp; HORIZON' if en else 'SECTOR &amp; HORIZONTE'}</b></font><br/>"
+            f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(sector_label)} · {int(horizon_years)} {yr_unit}</b></font>",
             ParagraphStyle("CovM3", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.8' color='{PARETO_MUTED_HEX}'><b>{'CURRENCY &amp; STANDARD' if en else 'MOEDA &amp; NORMATIVO'}</b></font><br/>"
-            f"<font size='8.8' color='{PARETO_NAVY_HEX}'><b>{_xml_esc(currency)} · {_xml_esc(normative_short[:28])}</b></font>",
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'CURRENCY &amp; STANDARD' if en else 'MOEDA &amp; NORMATIVO'}</b></font><br/>"
+            f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(currency)} · {_xml_esc(normative_short[:28])}</b></font>",
             ParagraphStyle("CovM4", leading=11.5),
         ),
     ]
     w1 = round(width * 0.27, 2)
     w_rest = round((width - w1) / 3.0, 2)
     meta_strip = Table([meta_cells], colWidths=[w1, w_rest, w_rest, width - w1 - 2 * w_rest])
-    meta_strip.setStyle(
-        TableStyle([
-            ("LINEABOVE", (0, 0), (-1, 0), 1.15, PARETO_NAVY),
-            ("LINEBELOW", (0, 0), (-1, 0), 0.6, PARETO_LINE),
-            ("LINEBEFORE", (1, 0), (-1, 0), 0.5, PARETO_LINE),
-            ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("TOPPADDING", (0, 0), (-1, -1), 6.5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 6.5),
-            ("LEFTPADDING", (0, 0), (-1, -1), 6),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-            ("LEFTPADDING", (0, 0), (0, 0), 0),
-        ])
-    )
+    tbl_styles = [
+        ("LINEABOVE", (0, 0), (-1, 0), 1.15, rule_col),
+        ("LINEBELOW", (0, 0), (-1, 0), 0.6, grid_col),
+        ("LINEBEFORE", (1, 0), (-1, 0), 0.5, grid_col),
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("TOPPADDING", (0, 0), (-1, -1), 6.5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6.5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 6),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (0, 0), 0 if not is_dark else 6),
+    ]
+    if is_dark:
+        tbl_styles.append(("BACKGROUND", (0, 0), (-1, -1), colors.Color(0.04, 0.08, 0.18, alpha=0.52)))
+    meta_strip.setStyle(TableStyle(tbl_styles))
     flows.append(meta_strip)
     flows.append(PageBreak())
     return flows
@@ -657,6 +819,10 @@ def build_pareto_cover_for_bundle(
     sector_lbl = str(getattr(p, "sector", None) or "Multisector").replace("_", " ").title()
     horizon = horizon_years or max(int(getattr(p, "horizon_years", None) or 5), 1)
     currency = getattr(data, "report_currency", None) or getattr(p, "currency", None) or "AOA"
+    dossier = getattr(p, "bankable_dossier", None)
+    bd_brand = dossier.get("branding") if isinstance(dossier, dict) else {}
+    cover_model = getattr(data, "cover_model", None) or (bd_brand.get("cover_style") if isinstance(bd_brand, dict) else None)
+    eff_width = min(width, 16.8 * cm) if cover_model == "sovereign_heritage_premium" else width
     flows = build_pareto_cover_flowables(
         eyebrow=eyebrow,
         headline=headline,
@@ -669,8 +835,9 @@ def build_pareto_cover_for_bundle(
         normative_short=normative_short,
         language=lang,
         primary_color=primary_color,
-        width=width,
+        width=eff_width,
         top_spacer=top_spacer,
+        cover_model=cover_model,
     )
     if not include_page_break and flows and isinstance(flows[-1], PageBreak):
         return flows[:-1]
@@ -1023,7 +1190,13 @@ def build_section_divider_flowables(
     en = (language or "pt").lower().startswith("en")
     code_up = (section_code or "").strip().upper()
     dark_bg_hex = None
-    if not (isinstance(branding, dict) and branding.get(f"divider_{code_up.lower()}_image")):
+    if isinstance(branding, dict) and branding.get(f"divider_{code_up.lower()}_preset"):
+        from app.domain.catalog.report_cover_catalog import get_divider_preset
+
+        p_meta = get_divider_preset(str(branding.get(f"divider_{code_up.lower()}_preset")))
+        if p_meta:
+            dark_bg_hex = p_meta.get("dark_bg")
+    elif not (isinstance(branding, dict) and branding.get(f"divider_{code_up.lower()}_image")):
         dark_bg_hex = DIVIDER_DARK_BG_BY_SECTION.get(code_up)
 
     msg_title = "KEY MESSAGES" if en else "MENSAGENS-CHAVE"

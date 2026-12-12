@@ -3,6 +3,9 @@ import { apiBlob, apiRequest } from "@/lib/api/http-client";
 import type { DeliverableFormatOption } from "@/lib/types/project";
 import type {
   Report,
+  ReportCoverModelId,
+  ReportCoverModelOption,
+  ReportDividerPresetOption,
   ReportLanguage,
   ReportTemplateOption,
   ReportTemplateStyle,
@@ -16,6 +19,11 @@ export interface ReportBrandingPayload {
   consultancy_license?: string | null;
   consultancy_phone?: string | null;
   consultancy_email?: string | null;
+  cover_style?: ReportCoverModelId | null;
+  divider_i_preset?: string | null;
+  divider_ii_preset?: string | null;
+  divider_iii_preset?: string | null;
+  divider_iv_preset?: string | null;
   promoter_logo?: string | null;
   consultancy_logo?: string | null;
   cover_image?: string | null;
@@ -57,6 +65,8 @@ export const reportsApi = {
     return apiRequest<{
       items: ReportTemplateOption[];
       deliverables?: DeliverableFormatOption[];
+      cover_models?: ReportCoverModelOption[];
+      divider_presets?: ReportDividerPresetOption[];
     }>("/reports/templates", "GET");
   },
 
@@ -68,6 +78,8 @@ export const reportsApi = {
       currency?: string;
       print_optimized?: boolean;
       template_style?: ReportTemplateStyle;
+      cover_style?: ReportCoverModelId;
+      divider_presets?: Partial<Record<"i" | "ii" | "iii" | "iv", string>>;
       deliverable_format?: DeliverableFormatOption["id"];
       include_teacher_guide?: boolean;
     },

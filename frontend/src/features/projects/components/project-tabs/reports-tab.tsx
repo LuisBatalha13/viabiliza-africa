@@ -35,6 +35,9 @@ import { formatDateTime } from "@/lib/utils/format";
 import type { AuditTrailEntry } from "@/lib/types/ingestion";
 import type {
   Report,
+  ReportCoverModelId,
+  ReportCoverModelOption,
+  ReportDividerPresetOption,
   ReportTemplateOption,
   ReportTemplateStyle,
   ReportType,
@@ -46,6 +49,13 @@ import { useMySubscription } from "@/hooks/use-my-subscription";
 import type { PlanCapabilities } from "@/lib/types/subscription";
 import { IpoValuationExportBar } from "./ipo-valuation-export-bar";
 import { ReportOutlinePreview } from "./report-outline-preview";
+import {
+  CoverModelSelector,
+  DEFAULT_COVER_MODELS,
+  DEFAULT_DIVIDER_PRESETS,
+  DividerPresetsSelector,
+  resolveOfficialCountryLanguage,
+} from "./report-cover-studio";
 import {
   DEFAULT_TEMPLATE_OPTIONS,
   ReportTemplateSelector,
@@ -312,7 +322,15 @@ export function ReportsTab({ project }: { project: Project }) {
   const [templateStyle, setTemplateStyle] = useState<ReportTemplateStyle>("modern");
   const [templateOptions, setTemplateOptions] =
     useState<ReportTemplateOption[]>(DEFAULT_TEMPLATE_OPTIONS);
-  const [language, setLanguage] = useState(locale);
+  const [coverModels, setCoverModels] =
+    useState<ReportCoverModelOption[]>(DEFAULT_COVER_MODELS);
+  const [dividerPresets, setDividerPresets] =
+    useState<ReportDividerPresetOption[]>(DEFAULT_DIVIDER_PRESETS);
+  const officialCountryLang = useMemo(
+    () => resolveOfficialCountryLanguage(project.country),
+    [project.country],
+  );
+  const [language, setLanguage] = useState<"pt" | "en">(officialCountryLang);
   const [reportCurrency, setReportCurrency] = useState<string>(project.currency || displayCurrency);
   const [includeTeacherGuide, setIncludeTeacherGuide] = useState(true);
   const [whatsappPhone, setWhatsappPhone] = useState("");
@@ -325,6 +343,11 @@ export function ReportsTab({ project }: { project: Project }) {
       consultancy_license: raw?.consultancy_license ?? "",
       consultancy_phone: raw?.consultancy_phone ?? project.company_phone ?? "",
       consultancy_email: raw?.consultancy_email ?? project.company_email ?? "",
+      cover_style: raw?.cover_style ?? "sector_flag_white",
+      divider_i_preset: raw?.divider_i_preset ?? "thinker_angola",
+      divider_ii_preset: raw?.divider_ii_preset ?? "africa_skyline",
+      divider_iii_preset: raw?.divider_iii_preset ?? "serra_da_leba",
+      divider_iv_preset: raw?.divider_iv_preset ?? "esg_nature",
       promoter_logo: raw?.promoter_logo ?? null,
       consultancy_logo: raw?.consultancy_logo ?? null,
       cover_image: raw?.cover_image ?? null,
@@ -336,11 +359,22 @@ export function ReportsTab({ project }: { project: Project }) {
   }, [project.bankable_dossier, project.company_email, project.company_phone]);
   const [brandingModal, setBrandingModal] = useState(false);
   const [branding, setBranding] = useState<ReportBrandingPayload>(initialBranding);
+  const [coverStyle, setCoverStyle] = useState<ReportCoverModelId>(
+    initialBranding.cover_style ?? "sector_flag_white",
+  );
   const [savingBranding, setSavingBranding] = useState(false);
+  const hasPremiumCoverAccess = isAdmin || Boolean(capabilities?.premium_report_covers);
 
   useEffect(() => {
     setBranding(initialBranding);
+    if (initialBranding.cover_style) {
+      setCoverStyle(initialBranding.cover_style);
+    }
   }, [initialBranding]);
+
+  useEffect(() => {
+    setLanguage(officialCountryLang);
+  }, [officialCountryLang]);
 
   async function compressImageFile(file: File, maxWidth: number, preservePng: boolean): Promise<string> {
     const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -479,6 +513,12 @@ export function ReportsTab({ project }: { project: Project }) {
         if (res.deliverables && res.deliverables.length > 0) {
           setDeliverableOptions(res.deliverables);
         }
+        if (res.cover_models && res.cover_models.length > 0) {
+          setCoverModels(res.cover_models);
+        }
+        if (res.divider_presets && res.divider_presets.length > 0) {
+          setDividerPresets(res.divider_presets);
+        }
       })
       .catch(() => {
         /* fallback para DEFAULT_TEMPLATE_OPTIONS */
@@ -489,11 +529,19 @@ export function ReportsTab({ project }: { project: Project }) {
     setGenerating(true);
     setGenerateError(null);
     try {
+      const divPayload: Partial<Record<"i" | "ii" | "iii" | "iv", string>> = {};
+      if (branding.divider_i_preset) divPayload.i = branding.divider_i_preset;
+      if (branding.divider_ii_preset) divPayload.ii = branding.divider_ii_preset;
+      if (branding.divider_iii_preset) divPayload.iii = branding.divider_iii_preset;
+      if (branding.divider_iv_preset) divPayload.iv = branding.divider_iv_preset;
+
       await reportsApi.generate(project.id, {
         report_type: reportType,
         language,
         currency: reportCurrency,
         template_style: templateStyle,
+        cover_style: coverStyle,
+        divider_presets: Object.keys(divPayload).length ? divPayload : undefined,
         deliverable_format: deliverableFormat,
         include_teacher_guide: includeTeacherGuide,
       });
@@ -702,10 +750,12 @@ export function ReportsTab({ project }: { project: Project }) {
               type="button"
               variant="outline"
               onClick={() => setBrandingModal(true)}
-              className="shrink-0 border-zinc-300 bg-white/90 text-zinc-800 hover:bg-zinc-50"
+              className="shrink-0 border-teal-300 bg-white/95 text-teal-900 hover:bg-teal-50"
             >
               <ImageIcon className="h-4 w-4 text-teal-700" />{" "}
-              {locale === "en" ? "Cover & Consultancy" : "Capa & Consultoria"}
+              {locale === "en"
+                ? "Choose Covers & Chapter Dividers"
+                : "Escolher Capas & Páginas Intercalares"}
             </Button>
             {activeSection === "viability" ? (
               <Button onClick={() => openViabilityModal()} className="shrink-0 shadow-sm">
@@ -1163,12 +1213,47 @@ export function ReportsTab({ project }: { project: Project }) {
             </div>
           )}
 
+          <CoverModelSelector
+            locale={locale}
+            coverModels={coverModels}
+            selectedCoverId={coverStyle}
+            hasPremiumAccess={hasPremiumCoverAccess}
+            onSelect={(id) => {
+              setCoverStyle(id);
+              setBranding((prev) => ({ ...prev, cover_style: id }));
+            }}
+          />
+
           <ReportTemplateSelector
             locale={locale}
             templateStyle={templateStyle}
             templateOptions={templateOptions}
             onSelect={setTemplateStyle}
           />
+
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs sm:col-span-2">
+            <span className="text-zinc-600">
+              {locale === "en"
+                ? "Part I–IV Section Dividers configured:"
+                : "Páginas Intercalares (Parte I–IV) configuradas:"}{" "}
+              <b className="text-zinc-900">
+                {branding.divider_i_preset || "thinker_angola"} /{" "}
+                {branding.divider_ii_preset || "africa_skyline"} /{" "}
+                {branding.divider_iii_preset || "serra_da_leba"} /{" "}
+                {branding.divider_iv_preset || "esg_nature"}
+              </b>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setGenerateModal(false);
+                setBrandingModal(true);
+              }}
+              className="font-semibold text-teal-700 underline hover:text-teal-900"
+            >
+              {locale === "en" ? "Customize Part Dividers" : "Alterar Páginas Intercalares"}
+            </button>
+          </div>
 
           <div className="sm:col-span-2">
             <ReportOutlinePreview
@@ -1295,7 +1380,11 @@ export function ReportsTab({ project }: { project: Project }) {
             ))}
           </Select>
           <Select
-            label={t("common.language")}
+            label={`${t("common.language")} (${
+              locale === "en"
+                ? `Official Country Language: ${officialCountryLang.toUpperCase()}`
+                : `Língua Oficial do País: ${officialCountryLang.toUpperCase()}`
+            })`}
             value={language}
             onChange={(e) => setLanguage(e.target.value as "pt" | "en")}
           >
@@ -1434,6 +1523,32 @@ export function ReportsTab({ project }: { project: Project }) {
         }
       >
         <div className="space-y-4">
+          <CoverModelSelector
+            locale={locale}
+            coverModels={coverModels}
+            selectedCoverId={branding.cover_style ?? coverStyle}
+            hasPremiumAccess={hasPremiumCoverAccess}
+            onSelect={(id) => {
+              setCoverStyle(id);
+              setBranding((prev) => ({ ...prev, cover_style: id }));
+            }}
+          />
+
+          <DividerPresetsSelector
+            locale={locale}
+            presets={dividerPresets}
+            hasPremiumAccess={hasPremiumCoverAccess}
+            values={{
+              divider_i_preset: branding.divider_i_preset,
+              divider_ii_preset: branding.divider_ii_preset,
+              divider_iii_preset: branding.divider_iii_preset,
+              divider_iv_preset: branding.divider_iv_preset,
+            }}
+            onChange={(field, presetId) =>
+              setBranding((prev) => ({ ...prev, [field]: presetId }))
+            }
+          />
+
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               label={locale === "en" ? "Consultancy Firm Name" : "Nome da Consultoria"}

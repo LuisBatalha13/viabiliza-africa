@@ -236,6 +236,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 contact_phone=getattr(self, "contact_phone", None),
                 contact_email=getattr(self, "contact_email", None),
                 language="en" if en else "pt",
+                cover_model=getattr(self, "cover_model", None),
             )
             return
 
@@ -1279,6 +1280,12 @@ class InternationalReportPdf(PdfReportBuilder):
             if str(getattr(p, "country", "AO")).upper() == "AO"
             else f"IFRS · IFC · {cp_cov['central_bank'].split('(')[0].strip()[:14]}"
         )
+        dossier = getattr(p, "bankable_dossier", None)
+        bd_brand = dossier.get("branding") if isinstance(dossier, dict) else {}
+        cover_model = getattr(self.data, "cover_model", None) or (
+            bd_brand.get("cover_style") if isinstance(bd_brand, dict) else None
+        )
+        eff_w = 16.8 * cm if cover_model == "sovereign_heritage_premium" else 18.0 * cm
         self.elements.extend(
             build_pareto_cover_flowables(
                 eyebrow=cover_top_eye,
@@ -1292,7 +1299,8 @@ class InternationalReportPdf(PdfReportBuilder):
                 normative_short=norm_short,
                 language=self.lang,
                 primary_color=PARETO_NAVY if t.key != "classic" else t.primary,
-                width=18.0 * cm,
+                width=eff_w,
+                cover_model=cover_model,
             )
         )
 
@@ -6252,6 +6260,9 @@ class InternationalReportPdf(PdfReportBuilder):
                 c.sector_label = self._sector_pt
                 c.project_photos = self._project_photos
                 c.branding = self._branding
+                c.cover_model = getattr(self.data, "cover_model", None) or (
+                    self._branding.get("cover_style") if isinstance(self._branding, dict) else None
+                )
                 c.consultancy_name = (
                     (self._branding or {}).get("consultancy_name")
                     or (self._branding or {}).get("office_name")

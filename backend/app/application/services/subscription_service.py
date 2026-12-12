@@ -205,3 +205,13 @@ class SubscriptionService:
 
     def ensure_erp_billing(self, user: User) -> None:
         self.ensure_feature(user, "erp_billing_integration")
+
+    def ensure_premium_report_covers(self, user: User, *, item_label: str = "modelo Premium") -> None:
+        if user.role == UserRole.ADMIN:
+            return
+        caps = self.get_capabilities(user.id)
+        if not caps.get("premium_report_covers"):
+            raise ValidationError(
+                f"O {item_label} é exclusivo dos pacotes Business, Enterprise ou Institucionais. "
+                "Actualize o seu plano em /planos ou seleccione um modelo Standard."
+            )

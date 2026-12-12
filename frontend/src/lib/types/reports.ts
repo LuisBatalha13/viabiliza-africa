@@ -18,6 +18,39 @@ export type ReportTemplateStyle =
   | "executive"
   | "corporate";
 
+export type ReportCoverModelId =
+  | "sector_flag_white"
+  | "navy_duotone_editorial"
+  | "geometric_diagonal"
+  | "candlestick_flag_premium"
+  | "sovereign_heritage_premium";
+
+export interface ReportCoverModelOption {
+  id: ReportCoverModelId;
+  tier: "standard" | "premium";
+  label_pt: string;
+  label_en: string;
+  description_pt: string;
+  description_en: string;
+  preview: {
+    bg: string;
+    primary: string;
+    accent: string;
+    layout: string;
+  };
+}
+
+export interface ReportDividerPresetOption {
+  id: string;
+  tier: "standard" | "premium";
+  filename: string;
+  source_dir: string;
+  recommended_parts: Array<"I" | "II" | "III" | "IV">;
+  label_pt: string;
+  label_en: string;
+  dark_bg: string | null;
+}
+
 export interface ReportTemplateOption {
   id: ReportTemplateStyle;
   label_pt: string;

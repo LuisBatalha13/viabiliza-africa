@@ -1720,7 +1720,7 @@ def build_container(config: Config | None = None) -> Container:
             context_resolver, report_access_policy, report_prerequisites_validator
         ),
         update_report_branding_use_case=UpdateReportBrandingUseCase(
-            context_resolver, report_access_policy, project_repository
+            context_resolver, report_access_policy, project_repository, subscription_service
         ),
         get_report_use_case=GetReportUseCase(
             context_resolver, report_access_policy, report_repository

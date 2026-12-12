@@ -17,6 +17,7 @@ ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 PHOTOS_DIR = ASSETS_DIR / "photos"
 DIVIDERS_DIR = ASSETS_DIR / "dividers"
 FLAGS_DIR = ASSETS_DIR / "flags"
+TEXTURES_DIR = ASSETS_DIR / "textures"
 
 DIVIDER_PHOTO_BY_SECTION: dict[str, str] = {
     "I": "divider_part1_thinker.jpg",
@@ -529,6 +530,22 @@ def resolve_part_divider_photo_source(
             if k in (f"divider_{code.lower()}", f"part_{code.lower()}") and p and Path(str(p)).exists():
                 return Path(str(p))
 
+    if isinstance(branding, dict):
+        preset_id = branding.get(f"divider_{code.lower()}_preset")
+        if preset_id:
+            from app.domain.catalog.report_cover_catalog import get_divider_preset
+
+            preset = get_divider_preset(str(preset_id))
+            if preset:
+                base_dir = (
+                    PHOTOS_DIR
+                    if preset["source_dir"] == "photos"
+                    else (TEXTURES_DIR if preset["source_dir"] == "textures" else DIVIDERS_DIR)
+                )
+                cand = base_dir / preset["filename"]
+                if cand.exists():
+                    return cand
+
     fname = DIVIDER_PHOTO_BY_SECTION.get(code)
     if fname:
         cand = DIVIDERS_DIR / fname
@@ -1031,6 +1048,293 @@ def draw_cover_country_flag(
             dw = iw * scale
             dh = ih * scale
             c.drawImage(img_reader, x, y + height - dh, width=dw, height=dh)
+    except Exception:
+        pass
+    c.restoreState()
+
+
+def _normalize_country_iso(country: str | None) -> str:
+    code = (country or "AO").strip().upper()
+    if len(code) > 2:
+        alias = {
+            "ANGOLA": "AO",
+            "SOUTH AFRICA": "ZA",
+            "AFRICA DO SUL": "ZA",
+            "ÁFRICA DO SUL": "ZA",
+            "MOZAMBIQUE": "MZ",
+            "MOÇAMBIQUE": "MZ",
+            "BOTSWANA": "BW",
+            "NAMIBIA": "NA",
+            "NAMÍBIA": "NA",
+            "ZAMBIA": "ZM",
+            "ZÂMBIA": "ZM",
+            "ZIMBABWE": "ZW",
+            "ZIMBABUÉ": "ZW",
+            "RWANDA": "RW",
+            "RUANDA": "RW",
+            "KENYA": "KE",
+            "QUENIA": "KE",
+            "QUÉNIA": "KE",
+            "NIGERIA": "NG",
+            "NIGÉRIA": "NG",
+            "EGYPT": "EG",
+            "EGIPTO": "EG",
+        }
+        code = alias.get(code, code[:2])
+    return code
+
+
+def _draw_flat_country_flag(code: str, fw: int = 800, fh: int = 560):
+    """Desenha bandeira plana de alta resolução com emblemas nacionais fidedignos."""
+    import math
+    from PIL import Image, ImageDraw
+
+    flat = Image.new("RGB", (fw, fh), (255, 255, 255))
+    draw = ImageDraw.Draw(flat)
+
+    if code == "AO":
+        draw.rectangle([0, 0, fw, fh // 2], fill=_hex_to_rgb("#CC092F"))
+        draw.rectangle([0, fh // 2, fw, fh], fill=_hex_to_rgb("#111111"))
+        cx, cy = int(fw * 0.50), int(fh * 0.50)
+        gold = _hex_to_rgb("#F7C927")
+        r_out, r_in = int(fh * 0.24), int(fh * 0.175)
+        draw.arc([cx - r_out, cy - r_out, cx + r_out, cy + r_out], start=-85, end=125, fill=gold, width=22)
+        for deg in range(-75, 120, 20):
+            rad = math.radians(deg)
+            x1, y1 = cx + (r_out - 2) * math.cos(rad), cy + (r_out - 2) * math.sin(rad)
+            x2, y2 = cx + (r_out + 18) * math.cos(rad), cy + (r_out + 18) * math.sin(rad)
+            draw.line([(x1, y1), (x2, y2)], fill=gold, width=18)
+        draw.polygon(
+            [(cx - 95, cy - 30), (cx + 125, cy + 125), (cx + 100, cy + 145), (cx - 110, cy - 10)],
+            fill=gold,
+        )
+        # Estrela de 5 pontas
+        sx, sy = cx - 42, cy - 58
+        pts = [
+            (sx + (34 if k % 2 == 0 else 13) * math.cos(-math.pi / 2 + k * math.pi / 5),
+             sy + (34 if k % 2 == 0 else 13) * math.sin(-math.pi / 2 + k * math.pi / 5))
+            for k in range(10)
+        ]
+        draw.polygon(pts, fill=gold)
+        return flat
+
+    if code == "ZA":
+        draw.rectangle([0, 0, fw, int(fh * 0.40)], fill=_hex_to_rgb("#DE3831"))
+        draw.rectangle([0, int(fh * 0.60), fw, fh], fill=_hex_to_rgb("#002395"))
+        # Fimbriação branca do Y
+        draw.polygon([(0, 0), (int(fw * 0.42), fh // 2), (0, fh)], fill=(255, 255, 255))
+        draw.rectangle([int(fw * 0.36), int(fh * 0.36), fw, int(fh * 0.64)], fill=(255, 255, 255))
+        # Y verde
+        draw.polygon([(0, int(fh * 0.08)), (int(fw * 0.38), fh // 2), (0, int(fh * 0.92))], fill=_hex_to_rgb("#007A4D"))
+        draw.rectangle([int(fw * 0.35), int(fh * 0.41), fw, int(fh * 0.59)], fill=_hex_to_rgb("#007A4D"))
+        # Ouro e triângulo preto
+        draw.polygon([(0, int(fh * 0.14)), (int(fw * 0.30), fh // 2), (0, int(fh * 0.86))], fill=_hex_to_rgb("#FFB612"))
+        draw.polygon([(0, int(fh * 0.21)), (int(fw * 0.24), fh // 2), (0, int(fh * 0.79))], fill=_hex_to_rgb("#111111"))
+        return flat
+
+    if code == "KE":
+        for y0, y1, hx in ((0, 0.30, "#111111"), (0.30, 0.35, "#FFFFFF"), (0.35, 0.65, "#BB0000"), (0.65, 0.70, "#FFFFFF"), (0.70, 1.0, "#006600")):
+            draw.rectangle([0, int(fh * y0), fw, int(fh * y1)], fill=_hex_to_rgb(hx))
+        cx, cy = fw // 2, fh // 2
+        draw.line([(cx - 95, cy + 125), (cx + 95, cy - 125)], fill=(255, 255, 255), width=12)
+        draw.line([(cx + 95, cy + 125), (cx - 95, cy - 125)], fill=(255, 255, 255), width=12)
+        draw.ellipse([cx - 64, cy - 115, cx + 64, cy + 115], fill=_hex_to_rgb("#BB0000"), outline=(255, 255, 255), width=5)
+        draw.ellipse([cx - 38, cy - 82, cx + 38, cy + 82], fill=_hex_to_rgb("#111111"))
+        draw.ellipse([cx - 12, cy - 22, cx + 12, cy + 22], fill=(255, 255, 255))
+        return flat
+
+    if code == "NA":
+        draw.polygon([(0, 0), (fw, 0), (0, fh)], fill=_hex_to_rgb("#003580"))
+        draw.polygon([(fw, 0), (fw, fh), (0, fh)], fill=_hex_to_rgb("#009543"))
+        draw.line([(0, fh), (fw, 0)], fill=(255, 255, 255), width=156)
+        draw.line([(0, fh), (fw, 0)], fill=_hex_to_rgb("#D21034"), width=116)
+        sx, sy = int(fw * 0.20), int(fh * 0.24)
+        sun_c = _hex_to_rgb("#FFCE00")
+        for k in range(12):
+            ang = k * (2 * math.pi / 12)
+            p1 = (sx + 66 * math.cos(ang), sy + 66 * math.sin(ang))
+            p2 = (sx + 38 * math.cos(ang - 0.16), sy + 38 * math.sin(ang - 0.16))
+            p3 = (sx + 38 * math.cos(ang + 0.16), sy + 38 * math.sin(ang + 0.16))
+            draw.polygon([p1, p2, p3], fill=sun_c)
+        draw.ellipse([sx - 34, sy - 34, sx + 34, sy + 34], fill=sun_c, outline=_hex_to_rgb("#003580"), width=5)
+        return flat
+
+    if code == "RW":
+        draw.rectangle([0, 0, fw, int(fh * 0.50)], fill=_hex_to_rgb("#00A1DE"))
+        draw.rectangle([0, int(fh * 0.50), fw, int(fh * 0.75)], fill=_hex_to_rgb("#FAD201"))
+        draw.rectangle([0, int(fh * 0.75), fw, fh], fill=_hex_to_rgb("#20603D"))
+        sx, sy = int(fw * 0.79), int(fh * 0.23)
+        sun_c = _hex_to_rgb("#E5BE01")
+        for k in range(24):
+            ang = k * (2 * math.pi / 24)
+            p1 = (sx + 74 * math.cos(ang), sy + 74 * math.sin(ang))
+            p2 = (sx + 30 * math.cos(ang - 0.08), sy + 30 * math.sin(ang - 0.08))
+            p3 = (sx + 30 * math.cos(ang + 0.08), sy + 30 * math.sin(ang + 0.08))
+            draw.polygon([p1, p2, p3], fill=sun_c)
+        draw.ellipse([sx - 28, sy - 28, sx + 28, sy + 28], fill=sun_c, outline=_hex_to_rgb("#00A1DE"), width=4)
+        return flat
+
+    if code == "ZM":
+        draw.rectangle([0, 0, fw, fh], fill=_hex_to_rgb("#198A00"))
+        bx0 = int(fw * 0.65)
+        bw = (fw - bx0) // 3
+        for idx, hx in enumerate(("#DE2010", "#111111", "#EF7D00")):
+            draw.rectangle([bx0 + idx * bw, int(fh * 0.38), bx0 + (idx + 1) * bw + 2, fh], fill=_hex_to_rgb(hx))
+        ex, ey = bx0 + int((fw - bx0) * 0.5), int(fh * 0.24)
+        eagle = _hex_to_rgb("#EF7D00")
+        draw.polygon([(ex - 78, ey - 18), (ex, ey + 14), (ex + 78, ey - 24), (ex + 22, ey + 28), (ex - 22, ey + 28)], fill=eagle)
+        draw.ellipse([ex - 16, ey - 6, ex + 16, ey + 34], fill=eagle)
+        return flat
+
+    spec = _COUNTRY_FLAG_PALETTES.get(
+        code,
+        {"kind": "horiz", "bands": ["#006B3F", "#FCD116", "#CE1126"], "weights": [1, 1, 1]},
+    )
+    kind = spec.get("kind", "horiz")
+    if kind in ("horiz", "horiz_tri"):
+        bands = spec["bands"]
+        weights = spec.get("weights", [1] * len(bands))
+        tot = float(sum(weights))
+        y_acc = 0.0
+        for b_hex, wt in zip(bands, weights):
+            y0 = int(round(y_acc * fh / tot))
+            y_acc += wt
+            y1 = int(round(y_acc * fh / tot))
+            draw.rectangle([0, y0, fw, y1], fill=_hex_to_rgb(b_hex))
+        if kind == "horiz_tri" and spec.get("tri"):
+            draw.polygon([(0, 0), (int(fw * 0.44), fh // 2), (0, fh)], fill=_hex_to_rgb(spec["tri"]))
+        if code == "MZ":
+            sx, sy = int(fw * 0.16), fh // 2
+            pts = [
+                (sx + (48 if k % 2 == 0 else 19) * math.cos(-math.pi / 2 + k * math.pi / 5),
+                 sy + (48 if k % 2 == 0 else 19) * math.sin(-math.pi / 2 + k * math.pi / 5))
+                for k in range(10)
+            ]
+            draw.polygon(pts, fill=_hex_to_rgb("#FCE100"))
+            draw.rectangle([sx - 22, sy - 10, sx + 22, sy + 18], fill=(255, 255, 255))
+        elif code == "ZW":
+            sx, sy = int(fw * 0.16), fh // 2
+            pts = [
+                (sx + (50 if k % 2 == 0 else 20) * math.cos(-math.pi / 2 + k * math.pi / 5),
+                 sy + (50 if k % 2 == 0 else 20) * math.sin(-math.pi / 2 + k * math.pi / 5))
+                for k in range(10)
+            ]
+            draw.polygon(pts, fill=_hex_to_rgb("#DE2010"))
+            draw.polygon([(sx - 20, sy + 28), (sx - 8, sy - 22), (sx + 18, sy - 4), (sx + 14, sy + 28)], fill=_hex_to_rgb("#FFD200"))
+    elif kind == "vert":
+        bands = spec["bands"]
+        n = len(bands)
+        for idx, b_hex in enumerate(bands):
+            draw.rectangle([int(round(idx * fw / n)), 0, int(round((idx + 1) * fw / n)), fh], fill=_hex_to_rgb(b_hex))
+    elif kind == "diag":
+        draw.polygon([(0, 0), (fw, 0), (0, fh)], fill=_hex_to_rgb(spec["tl"]))
+        draw.polygon([(fw, 0), (fw, fh), (0, fh)], fill=_hex_to_rgb(spec["br"]))
+        draw.line([(0, fh), (fw, 0)], fill=_hex_to_rgb(spec["edge"]), width=110)
+        draw.line([(0, fh), (fw, 0)], fill=_hex_to_rgb(spec["slash"]), width=76)
+
+    if spec.get("star"):
+        cx, cy = fw // 2, fh // 2
+        pts = [
+            (cx + (46 if k % 2 == 0 else 18) * math.cos(-math.pi / 2 + k * math.pi / 5),
+             cy + (46 if k % 2 == 0 else 18) * math.sin(-math.pi / 2 + k * math.pi / 5))
+            for k in range(10)
+        ]
+        draw.polygon(pts, fill=_hex_to_rgb(spec["star"]))
+    return flat
+
+
+@lru_cache(maxsize=48)
+def _load_full_bleed_cover_backdrop_bytes(country: str, cover_model: str) -> bytes:
+    """Compõe tela de capa em alta resolução por país e modelo (Standard ou Premium)."""
+    import numpy as np
+    from PIL import Image
+
+    code = _normalize_country_iso(country)
+    model = (cover_model or "sector_flag_white").strip().lower()
+    W, H = 800, 1080
+
+    flat = _draw_flat_country_flag(code, fw=W, fh=H)
+    flat_arr = np.asarray(flat, dtype=np.float32)
+
+    # Dobras realistas de tecido ondulante sobre a página
+    yy, xx = np.mgrid[0:H, 0:W]
+    disp_x = np.clip((xx + 12.0 * np.sin(yy / 95.0)).astype(np.int32), 0, W - 1)
+    disp_y = np.clip((yy + 18.0 * np.sin(xx / 110.0) + 7.0 * np.cos(yy / 85.0)).astype(np.int32), 0, H - 1)
+    waved = flat_arr[disp_y, disp_x]
+    fold_light = (0.86 + 0.16 * np.sin(xx / 105.0 - yy / 210.0) + 0.08 * np.cos(xx / 48.0))[..., None]
+    waved = np.clip(waved * np.clip(fold_light, 0.62, 1.12), 0.0, 255.0)
+
+    y_frac = yy / float(max(1, H - 1))
+
+    if model == "navy_duotone_editorial":
+        # Duotónico Azul-Marinho Real sobre bandeira do país + textura candlestick subtil
+        lum = (0.299 * waved[..., 0] + 0.587 * waved[..., 1] + 0.114 * waved[..., 2]) / 255.0
+        navy_dark = np.array([10.0, 28.0, 74.0], dtype=np.float32)
+        navy_mid = np.array([34.0, 82.0, 148.0], dtype=np.float32)
+        duo = navy_dark[None, None, :] * (1.0 - 0.55 * lum[..., None]) + navy_mid[None, None, :] * (0.55 * lum[..., None])
+        # Sobrepõe textura financeira subtil na metade inferior
+        ov_path = TEXTURES_DIR / "financial_candlestick_overlay.jpg"
+        if ov_path.exists():
+            ov = Image.open(ov_path).convert("RGB").resize((W, 560), Image.Resampling.LANCZOS)
+            ov_arr = np.asarray(ov, dtype=np.float32)
+            ov_lum = (0.3 * ov_arr[..., 0] + 0.55 * ov_arr[..., 1] + 0.15 * ov_arr[..., 2]) / 255.0
+            blend_y = np.clip((np.linspace(0, 1, 560)[:, None] - 0.05) / 0.35, 0.0, 1.0) * 0.45
+            duo[H - 560 :, :, :] = duo[H - 560 :, :, :] + (ov_lum * blend_y)[..., None] * 95.0
+        out_arr = np.clip(duo, 0, 255).astype(np.uint8)
+    elif model in ("candlestick_flag_premium", "sovereign_heritage_premium"):
+        # Scrim escuro gradual para leitura perfeita de títulos brancos + gráfico financeiro inferior
+        scrim = (0.34 + 0.44 * np.clip(y_frac, 0.0, 1.0))[..., None]
+        dark_base = waved * (1.0 - scrim) + np.array([14.0, 12.0, 10.0], dtype=np.float32) * scrim
+
+        ov_name = (
+            "sona_candlestick_overlay.jpg"
+            if model == "sovereign_heritage_premium"
+            else "financial_candlestick_overlay.jpg"
+        )
+        ov_path = TEXTURES_DIR / ov_name
+        if ov_path.exists():
+            ov_h = 520
+            ov = Image.open(ov_path).convert("RGB").resize((W, ov_h), Image.Resampling.LANCZOS)
+            ov_arr = np.asarray(ov, dtype=np.float32)
+            mask_y = np.clip(np.linspace(0.0, 1.0, ov_h)[:, None] / 0.32, 0.0, 1.0)[..., None] * 0.78
+            # Soma aditiva controlada das linhas douradas/vermelhas sobre o fundo escuro
+            bot_region = dark_base[H - ov_h :, :, :]
+            mixed = bot_region * (1.0 - mask_y * 0.55) + ov_arr * (mask_y * 0.85)
+            dark_base[H - ov_h :, :, :] = np.clip(mixed, 0, 255)
+
+        if model == "sovereign_heritage_premium":
+            border_path = TEXTURES_DIR / "african_woven_border.jpg"
+            if border_path.exists():
+                bw = 46
+                b_im = Image.open(border_path).convert("RGB").resize((bw, H), Image.Resampling.LANCZOS)
+                dark_base[:, :bw, :] = np.asarray(b_im, dtype=np.float32)
+
+        out_arr = np.clip(dark_base, 0, 255).astype(np.uint8)
+    else:
+        out_arr = np.clip(waved, 0, 255).astype(np.uint8)
+
+    out_im = Image.fromarray(out_arr, mode="RGB")
+    buf = io.BytesIO()
+    out_im.save(buf, format="JPEG", quality=88, optimize=True)
+    return buf.getvalue()
+
+
+def draw_full_bleed_cover_backdrop(
+    c,
+    *,
+    country: str | None,
+    cover_model: str,
+    x: float,
+    y: float,
+    width: float,
+    height: float,
+) -> None:
+    """Desenha capa completa (Navy Duotone / Candlestick Flag / Sovereign Heritage) sem texto fixo."""
+    c.saveState()
+    try:
+        raw_bytes = _load_full_bleed_cover_backdrop_bytes(_normalize_country_iso(country), cover_model)
+        img_reader = ImageReader(io.BytesIO(raw_bytes))
+        c.drawImage(img_reader, x, y, width=width, height=height)
     except Exception:
         pass
     c.restoreState()

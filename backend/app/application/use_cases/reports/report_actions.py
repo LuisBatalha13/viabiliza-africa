@@ -27,7 +27,7 @@ from app.domain.repositories.report_repository import (
 from app.infrastructure.bank.bank_api_client import BankApiClient
 
 logger = logging.getLogger(__name__)
-CURRENT_PDF_LAYOUT_VERSION = "2026.12.v5"
+CURRENT_PDF_LAYOUT_VERSION = "2026.12.v6"
 
 
 def _resolve_frontend_base(config: Config | None) -> str:
@@ -77,6 +77,16 @@ def _read_or_regenerate_pdf(
     )
     bundle.verification_hash = report.verification_hash
     bundle.template_style = meta.get("template_style", "modern")
+    if meta.get("cover_style"):
+        bundle.cover_model = meta.get("cover_style")
+    if isinstance(meta.get("divider_presets"), dict):
+        p_bd = dict(bundle.project.bankable_dossier) if isinstance(bundle.project.bankable_dossier, dict) else {}
+        b_copy = dict(p_bd.get("branding")) if isinstance(p_bd.get("branding"), dict) else {}
+        if meta.get("cover_style"):
+            b_copy["cover_style"] = meta.get("cover_style")
+        b_copy.update(meta.get("divider_presets") or {})
+        p_bd["branding"] = b_copy
+        bundle.project.bankable_dossier = p_bd
     bundle.deliverable_format = meta.get("deliverable_format", "feasibility_study")
     bundle.include_teacher_guide = bool(meta.get("include_teacher_guide", True))
     verify_url = f"{_resolve_frontend_base(config)}/verify/report/{report.verification_hash}"
@@ -215,9 +225,16 @@ class CheckReportPrerequisitesUseCase:
 
 
 class UpdateReportBrandingUseCase:
-    """Actualiza identidade visual, licença de consultoria, logótipo e imagens de capa/divisores no dossier do projecto."""
+    """Actualiza identidade visual, licença de consultoria, modelo de capa, divisores e logótipo."""
 
     _TEXT_KEYS = ("consultancy_name", "consultancy_license", "consultancy_phone", "consultancy_email")
+    _PRESET_KEYS = (
+        "cover_style",
+        "divider_i_preset",
+        "divider_ii_preset",
+        "divider_iii_preset",
+        "divider_iv_preset",
+    )
     _IMG_KEYS = (
         "promoter_logo",
         "consultancy_logo",
@@ -233,10 +250,12 @@ class UpdateReportBrandingUseCase:
         context_resolver: ProjectContextResolver,
         report_policy: ReportAccessPolicy,
         project_repository,
+        subscription_service: SubscriptionService | None = None,
     ) -> None:
         self._ctx = context_resolver
         self._policy = report_policy
         self._projects = project_repository
+        self._subscriptions = subscription_service
 
     def execute(
         self,
@@ -245,6 +264,11 @@ class UpdateReportBrandingUseCase:
         project_id: UUID,
         branding: dict,
     ) -> dict:
+        from app.domain.catalog.report_cover_catalog import (
+            get_cover_model,
+            get_divider_preset,
+        )
+
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_generate(ctx.actor, ctx.project, is_shared=ctx.is_shared):
             raise AuthorizationError("Não tem permissão para configurar identidade visual de relatórios")
@@ -266,6 +290,29 @@ class UpdateReportBrandingUseCase:
                     current_brand[key] = val
                 else:
                     current_brand.pop(key, None)
+
+        for key in self._PRESET_KEYS:
+            if key in branding:
+                val = (branding.get(key) or "").strip().lower()
+                if not val:
+                    current_brand.pop(key, None)
+                    continue
+                if key == "cover_style":
+                    c_meta = get_cover_model(val)
+                    if self._subscriptions and c_meta.get("tier") == "premium":
+                        self._subscriptions.ensure_premium_report_covers(
+                            ctx.actor, item_label=f"modelo de capa «{c_meta['label_pt']}»"
+                        )
+                    current_brand[key] = c_meta["id"]
+                else:
+                    d_meta = get_divider_preset(val)
+                    if not d_meta:
+                        raise ValidationError(f"Modelo de página intercalar inválido: {val}")
+                    if self._subscriptions and d_meta.get("tier") == "premium":
+                        self._subscriptions.ensure_premium_report_covers(
+                            ctx.actor, item_label=f"divisor «{d_meta['label_pt']}»"
+                        )
+                    current_brand[key] = d_meta["id"]
 
         for key in self._IMG_KEYS:
             if key in branding:

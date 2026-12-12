@@ -62,6 +62,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "connect_standardizer_full": False,
             "api_monthly_quota": 100,
             "max_api_keys": 1,
+            "premium_report_covers": False,
         }
     if code == "starter":
         return {
@@ -87,6 +88,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "connect_standardizer_full": False,
             "api_monthly_quota": 100,
             "max_api_keys": 1,
+            "premium_report_covers": False,
         }
     if code == "business":
         return {
@@ -112,6 +114,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "connect_standardizer_full": True,
             "api_monthly_quota": 5000,
             "max_api_keys": 5,
+            "premium_report_covers": True,
         }
     if code == "enterprise":
         return {
@@ -140,6 +143,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "connect_standardizer_full": True,
             "api_monthly_quota": 100000,
             "max_api_keys": 25,
+            "premium_report_covers": True,
         }
     if code == "ipo_advisory":
         return {
@@ -194,6 +198,7 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "connect_standardizer_full": True,
             "api_monthly_quota": 5000,
             "max_api_keys": 5,
+            "premium_report_covers": True,
         }
     if code == "government":
         return {
@@ -221,5 +226,6 @@ def commercial_feature_overrides(code: str) -> dict[str, Any]:
             "connect_standardizer_full": True,
             "api_monthly_quota": 50000,
             "max_api_keys": 15,
+            "premium_report_covers": True,
         }
     raise KeyError(f"Plano desconhecido: {code}")

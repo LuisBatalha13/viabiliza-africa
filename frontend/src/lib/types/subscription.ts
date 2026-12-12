@@ -65,6 +65,7 @@ export interface SubscriptionPlanFeatures {
   custom_pricing?: boolean;
   ipo_valuation_module?: boolean;
   vat_exempt?: boolean;
+  premium_report_covers?: boolean;
 }
 
 export interface SubscriptionPlan {
@@ -141,6 +142,7 @@ export interface PlanCapabilities {
   academic_cohort_sharing?: boolean;
   public_ppp_cba?: boolean;
   ipo_valuation_module?: boolean;
+  premium_report_covers?: boolean;
 }
 
 export interface MySubscriptionResponse {

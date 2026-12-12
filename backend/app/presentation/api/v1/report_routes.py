@@ -5,6 +5,7 @@ from flask import Blueprint, g, jsonify, request, send_file
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.di.container import Container
+from app.domain.catalog.report_cover_catalog import COVER_MODELS, DIVIDER_PRESETS
 from app.domain.enums.report_deliverable import ReportDeliverable
 from app.domain.enums.report_template import ReportTemplate
 from app.domain.enums.user_role import UserRole
@@ -93,6 +94,8 @@ def generate_report(project_id: UUID):
         currency=data.get("currency"),
         print_optimized=data.get("print_optimized", False),
         template_style=data.get("template_style", "classic"),
+        cover_style=data.get("cover_style"),
+        divider_presets=data.get("divider_presets"),
         deliverable_format=data.get("deliverable_format", "feasibility_study"),
         include_teacher_guide=data.get("include_teacher_guide", True),
     )
@@ -102,10 +105,12 @@ def generate_report(project_id: UUID):
 @reports_bp.get("/api/v1/reports/templates")
 @require_auth
 def list_report_templates():
-    """Lista os modelos visuais e finalidades institucionais disponíveis."""
+    """Lista os modelos visuais, capas (Standard/Premium), divisores e finalidades disponíveis."""
     return jsonify({
         "items": [t.preview_meta() for t in ReportTemplate],
         "deliverables": [d.meta() for d in ReportDeliverable],
+        "cover_models": COVER_MODELS,
+        "divider_presets": DIVIDER_PRESETS,
     }), 200
 
 

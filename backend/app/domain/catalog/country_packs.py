@@ -220,16 +220,30 @@ _ALIASES = {
 }
 
 
+_LUSOPHONE_CODES = {"AO", "MZ", "CV", "ST", "GW"}
+
+
+def get_country_official_language(country_code: str | None) -> str:
+    """Devolve a língua de relatório alinhada ao idioma oficial do país ('pt' ou 'en')."""
+    raw = (country_code or "AO").strip().upper()
+    code = _ALIASES.get(raw, raw)
+    return "pt" if code in _LUSOPHONE_CODES else "en"
+
+
 def get_country_pack(country_code: str | None) -> dict[str, Any]:
     """Devolve o Country Pack completo (fallback estruturado IFRS/DFI para demais países)."""
     raw = (country_code or "AO").strip().upper()
     code = _ALIASES.get(raw, raw)
+    official_lang = get_country_official_language(code)
     if code in COUNTRY_PACKS:
-        return dict(COUNTRY_PACKS[code])
+        pack = dict(COUNTRY_PACKS[code])
+        pack.setdefault("official_language", official_lang)
+        return pack
     return {
         "code": code,
         "name_pt": code,
         "name_en": code,
+        "official_language": official_lang,
         "currency": "USD",
         "tax_authority": f"Autoridade Tributária Nacional ({code})",
         "corporate_tax_name_pt": "Imposto Corporativo (CIT)",
