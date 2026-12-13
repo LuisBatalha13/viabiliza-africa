@@ -280,9 +280,11 @@ class UpdateProjectSchema(Schema):
 
 
 class GeocodeLocationSchema(Schema):
-    province = fields.String(required=True, validate=validate.Length(max=50))
-    municipality = fields.String(required=True, validate=validate.Length(max=100))
+    country = fields.String(load_default="AO", validate=validate.OneOf(Country.values()))
+    province = fields.String(allow_none=True, load_default="", validate=validate.Length(max=80))
+    municipality = fields.String(allow_none=True, load_default="", validate=validate.Length(max=100))
     address = fields.String(allow_none=True, validate=validate.Length(max=1000))
+    include_telemetry = fields.Boolean(load_default=True)
 
 
 class ShareProjectSchema(Schema):

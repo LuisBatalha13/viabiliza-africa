@@ -11,6 +11,7 @@ import {
   Globe2,
   Landmark,
   LayoutDashboard,
+  MapPin,
   Megaphone,
   Menu,
   Network,
@@ -76,6 +77,7 @@ export default function ProtectedLayout({
     items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard, group: "primary" });
 
     items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart, group: "ecosystem" });
+    items.push({ href: "/geo", label: "Geo-Intelligence", icon: MapPin, group: "ecosystem" });
     items.push({ href: "/investcontrol", label: "InvestControl 360", icon: Activity, group: "ecosystem" });
     items.push({ href: "/connect", label: t("nav.connect"), icon: Network, group: "ecosystem" });
     if (isOfficeUser || user?.role === "user") {

@@ -22,6 +22,7 @@ from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.repositories.user_repository import IUserRepository
 from app.domain.catalog.angola_admin_divisions import is_valid_municipality, is_valid_province
 from app.domain.catalog.import_taxonomy import classify_project_import_alignment
+from app.domain.services.africa_geo_engine import compute_site_telemetry
 from app.infrastructure.geocoding.location_geocoder import LocationGeocoder
 
 
@@ -85,17 +86,39 @@ class UpdateProjectUseCase:
         municipality = input_data.company_municipality
         address = input_data.company_address
 
-        if effective_country == "AO" and province and municipality:
-            if lat is None and lng is None and geocode_verified is None:
+        if (province or municipality or address) and lat is None and lng is None and geocode_verified is None:
+            try:
                 geo = self._geocoder.geocode(
-                    province_code=province,
-                    municipality_code=municipality,
+                    country_code=effective_country,
+                    province_code=province or "",
+                    municipality_code=municipality or "",
                     address=address,
+                    allow_live_osm=False,
                 )
                 lat = geo.latitude
                 lng = geo.longitude
                 geocode_verified = geo.verified
                 geocode_source = geo.source
+            except ValueError:
+                if effective_country == "AO":
+                    raise
+
+        final_dossier = input_data.bankable_dossier
+        if lat is not None and lng is not None:
+            base_dossier = dict(final_dossier) if isinstance(final_dossier, dict) else dict(project.bankable_dossier or {})
+            if "geo_telemetry" not in base_dossier or (input_data.company_latitude is not None and input_data.company_longitude is not None and "geo_telemetry" not in (input_data.bankable_dossier or {})):
+                tel = compute_site_telemetry(
+                    latitude=float(lat),
+                    longitude=float(lng),
+                    country_code=effective_country,
+                    query_live_osm=False,
+                )
+                base_dossier["geo_telemetry"] = tel
+                tech_sec = dict(base_dossier.get("technical") or {})
+                tech_sec["distance_to_market_km"] = tel["distance_to_market_km"]
+                tech_sec["avg_transport_time_hours"] = tel["avg_transport_time_hours"]
+                base_dossier["technical"] = tech_sec
+                final_dossier = base_dossier
 
         classification = classify_project_import_alignment(
             sector=(sector.value if sector else project.sector.value),
@@ -148,7 +171,7 @@ class UpdateProjectUseCase:
             financing_type=input_data.financing_type,
             loan_term_months=input_data.loan_term_months,
             bank_branch=input_data.bank_branch.strip() if input_data.bank_branch else None,
-            bankable_dossier=input_data.bankable_dossier,
+            bankable_dossier=final_dossier,
             matched_import_categories=classification["matched_import_categories"],
             commodity_tags=classification["commodity_tags"],
             hs_code=input_data.hs_code,

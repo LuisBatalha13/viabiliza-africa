@@ -26,6 +26,7 @@ from app.domain.repositories.access_log_repository import IAccessLogRepository
 from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.repositories.user_repository import IUserRepository
 from app.domain.validators.angola_national import validate_bi_format, validate_local_phone
+from app.domain.services.africa_geo_engine import compute_site_telemetry
 from app.infrastructure.external.angola_api_client import AngolaApiClient
 from app.infrastructure.geocoding.location_geocoder import LocationGeocoder
 
@@ -99,17 +100,41 @@ class CreateProjectUseCase:
         geocode_verified = input_data.geocode_verified
         geocode_source = input_data.geocode_source
 
-        if is_angola and input_data.company_province and input_data.company_municipality:
-            if not geocode_verified or lat is None or lng is None:
+        if (not geocode_verified or lat is None or lng is None) and (
+            input_data.company_province or input_data.company_municipality or input_data.company_address
+        ):
+            try:
                 geo = self._geocoder.geocode(
-                    province_code=input_data.company_province,
-                    municipality_code=input_data.company_municipality,
+                    country_code=input_data.country.upper(),
+                    province_code=input_data.company_province or "",
+                    municipality_code=input_data.company_municipality or "",
                     address=input_data.company_address,
+                    allow_live_osm=False,
                 )
                 lat = Decimal(str(geo.latitude))
                 lng = Decimal(str(geo.longitude))
                 geocode_verified = geo.verified
                 geocode_source = geo.source
+            except ValueError:
+                if is_angola:
+                    raise
+
+        enriched_dossier = dict(input_data.bankable_dossier) if isinstance(input_data.bankable_dossier, dict) else {}
+        if lat is not None and lng is not None and "geo_telemetry" not in enriched_dossier:
+            tel = compute_site_telemetry(
+                latitude=float(lat),
+                longitude=float(lng),
+                country_code=input_data.country.upper(),
+                query_live_osm=False,
+            )
+            enriched_dossier["geo_telemetry"] = tel
+            tech_sec = dict(enriched_dossier.get("technical") or {})
+            tech_sec.setdefault("distance_to_market_km", tel["distance_to_market_km"])
+            tech_sec.setdefault("avg_transport_time_hours", tel["avg_transport_time_hours"])
+            tech_sec.setdefault("has_power", tel["has_power_near"])
+            tech_sec.setdefault("has_water", tel["has_water_near"])
+            tech_sec.setdefault("has_road_access", tel["has_road_near"])
+            enriched_dossier["technical"] = tech_sec
 
         classification = classify_project_import_alignment(
             sector=input_data.sector,
@@ -166,7 +191,7 @@ class CreateProjectUseCase:
             financing_type=input_data.financing_type,
             loan_term_months=input_data.loan_term_months,
             bank_branch=input_data.bank_branch.strip() if input_data.bank_branch else None,
-            bankable_dossier=input_data.bankable_dossier,
+            bankable_dossier=enriched_dossier or input_data.bankable_dossier,
             matched_import_categories=classification["matched_import_categories"],
             commodity_tags=classification["commodity_tags"],
             hs_code=input_data.hs_code,

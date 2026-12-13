@@ -58,7 +58,13 @@ export const projectsApi = {
     );
   },
 
-  geocode(payload: { province: string; municipality: string; address?: string }) {
+  geocode(payload: {
+    country?: string;
+    province?: string;
+    municipality?: string;
+    address?: string;
+    include_telemetry?: boolean;
+  }) {
     return apiRequest<GeocodeResult>("/projects/geocode", "POST", payload);
   },
 

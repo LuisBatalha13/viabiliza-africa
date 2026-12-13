@@ -29,6 +29,7 @@ from app.presentation.api.v1.cron_routes import cron_bp
 from app.presentation.api.v1.telemetry_routes import telemetry_bp
 from app.presentation.api.v1.validation_routes import validation_bp
 from app.presentation.api.v1.investcontrol_routes import investcontrol_bp
+from app.presentation.api.v1.geo_routes import geo_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
 
@@ -80,6 +81,7 @@ def create_app(config: Config | None = None) -> Flask:
     telemetry_bp.container = container  # type: ignore[attr-defined]
     validation_bp.container = container  # type: ignore[attr-defined]
     investcontrol_bp.container = container  # type: ignore[attr-defined]
+    geo_bp.container = container  # type: ignore[attr-defined]
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
@@ -105,6 +107,7 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(telemetry_bp)
     app.register_blueprint(validation_bp)
     app.register_blueprint(investcontrol_bp)
+    app.register_blueprint(geo_bp)
 
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)

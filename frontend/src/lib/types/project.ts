@@ -1,3 +1,5 @@
+import type { GeoSiteTelemetry } from "@/lib/types/geo";
+
 export interface OwnerSummary {
 
   id: string;
@@ -556,6 +558,8 @@ export interface GeocodeResult {
   source: string;
 
   verified: boolean;
+
+  telemetry?: GeoSiteTelemetry | null;
 
 }
 

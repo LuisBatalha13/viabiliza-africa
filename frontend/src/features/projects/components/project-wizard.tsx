@@ -50,8 +50,11 @@ import {
   type WizardValues,
 } from "@/features/projects/components/wizard/wizard-schema";
 import { ApiError } from "@/lib/api/http-client";
+import { geoApi } from "@/lib/api/geo-api";
 import { officeApi } from "@/lib/api/office-api";
 import { projectsApi } from "@/lib/api/projects-api";
+import { AfricaInteractiveMap } from "@/components/geo/africa-interactive-map";
+import type { AfricaCorridor, AfricaCountryHub, AfricaPort, GeoSiteTelemetry } from "@/lib/types/geo";
 import type { OfficeClientCompany } from "@/lib/types/office";
 import type { ExtractedCompanyFields, MetadataOption, Project, ProjectMetadata } from "@/lib/types/project";
 import {
@@ -148,9 +151,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   );
   const [geoInfo, setGeoInfo] = useState<string | null>(
     project?.geocode_verified
-      ? `Localização validada (${project.geocode_source === "google_maps" ? "Google Maps" : "INE"})`
+      ? `Localização validada (${project.geocode_source === "google_maps" ? "Google Maps" : project.geocode_source === "osm_nominatim" ? "OpenStreetMap" : project.geocode_source === "interactive_map" ? "Mapa Interactivo" : "INE / África"})`
       : null,
   );
+  const [geoTelemetry, setGeoTelemetry] = useState<GeoSiteTelemetry | null>(
+    (project?.bankable_dossier?.geo_telemetry as GeoSiteTelemetry | undefined) ?? null,
+  );
+  const [measuringTelemetry, setMeasuringTelemetry] = useState(false);
+  const [geoCatalog, setGeoCatalog] = useState<{
+    countries: Record<string, AfricaCountryHub>;
+    ports: AfricaPort[];
+    corridors: AfricaCorridor[];
+  } | null>(null);
   const documentFileRef = useRef<HTMLInputElement>(null);
   const certidaoFileRef = useRef<HTMLInputElement>(null);
   const proformaFileRef = useRef<HTMLInputElement>(null);
@@ -222,6 +234,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
 
   useEffect(() => {
     void projectsApi.metadata().then(setMetadata);
+    void geoApi.getCatalog().then(setGeoCatalog).catch(() => undefined);
   }, []);
 
   const applyClientCompany = useCallback(
@@ -487,18 +500,26 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   );
 
   const handleGeocode = useCallback(async () => {
-    const prov = form.getValues("company_province");
-    const mun = form.getValues("company_municipality");
-    if (!prov || !mun) {
-      toast.error("Seleccione província e município");
+    const country = (form.getValues("country") || "AO").toUpperCase();
+    const prov = form.getValues("company_province") || "";
+    const mun = form.getValues("company_municipality") || "";
+    const address = form.getValues("company_address") || "";
+    if (country === "AO" && (!prov || !mun)) {
+      toast.error("Seleccione província e município em Angola");
+      return;
+    }
+    if (country !== "AO" && !prov.trim() && !mun.trim() && !address.trim()) {
+      toast.error("Indique província, cidade ou endereço para localizar no mapa");
       return;
     }
     setGeocoding(true);
     try {
       const result = await projectsApi.geocode({
-        province: prov,
-        municipality: mun,
-        address: form.getValues("company_address") || undefined,
+        country,
+        province: prov || undefined,
+        municipality: mun || undefined,
+        address: address || undefined,
+        include_telemetry: true,
       });
       form.setValue("company_latitude", result.latitude);
       form.setValue("company_longitude", result.longitude);
@@ -507,7 +528,17 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       if (result.formatted_address && !form.getValues("company_address")?.trim()) {
         form.setValue("company_address", result.formatted_address);
       }
-      const sourceLabel = result.source === "google_maps" ? "Google Maps" : "Catálogo INE";
+      if (result.telemetry) {
+        setGeoTelemetry(result.telemetry);
+      }
+      const sourceLabel =
+        result.source === "google_maps"
+          ? "Google Maps"
+          : result.source === "osm_nominatim"
+            ? "OpenStreetMap"
+            : result.source === "ine_angola"
+              ? "Catálogo INE"
+              : "Hub Regional África";
       setGeoInfo(`${result.formatted_address} · ${sourceLabel}`);
       toast.success(`Localização validada via ${sourceLabel}`);
     } catch (error) {
@@ -518,6 +549,38 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       setGeocoding(false);
     }
   }, [form]);
+
+  const handleMapPick = useCallback(
+    async (lat: number, lng: number) => {
+      const country = (form.getValues("country") || "AO").toUpperCase();
+      const sector = form.getValues("sector") || undefined;
+      form.setValue("company_latitude", lat.toFixed(6));
+      form.setValue("company_longitude", lng.toFixed(6));
+      form.setValue("geocode_verified", true);
+      form.setValue("geocode_source", "interactive_map");
+      setMeasuringTelemetry(true);
+      try {
+        const t = await geoApi.measureTelemetry({
+          latitude: lat,
+          longitude: lng,
+          country,
+          sector,
+          include_live_osm: true,
+        });
+        setGeoTelemetry(t);
+        setGeoInfo(
+          `Ponto GPS (${lat.toFixed(4)}, ${lng.toFixed(4)}) · Mercado ${t.nearest_market} (${t.distance_to_market_km} km) · ${t.nearest_corridor?.name_pt ?? "Corredor"}`,
+        );
+        toast.success(`Telemetria medida via ${t.osrm_live_verified ? "OSRM + OSM" : "Geodésica"}`);
+      } catch (error) {
+        setGeoInfo(`Ponto GPS seleccionado (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+        toast.error(error instanceof ApiError ? error.message : "Telemetria indisponível; coordenadas guardadas");
+      } finally {
+        setMeasuringTelemetry(false);
+      }
+    },
+    [form],
+  );
 
   const handleBankChange = useCallback(
     async (bankCode: string) => {
@@ -1327,12 +1390,16 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   <Button
                     type="button"
                     variant="outline"
-                    loading={geocoding}
+                    loading={geocoding || measuringTelemetry}
                     onClick={() => void handleGeocode()}
-                    disabled={!province || !w.company_municipality}
+                    disabled={
+                      (w.country || "AO").toUpperCase() === "AO"
+                        ? !province || !w.company_municipality
+                        : !w.company_province && !w.company_municipality && !w.company_address
+                    }
                   >
                     <MapPin className="h-4 w-4" />
-                    Validar localização
+                    Validar localização & Medir infraestruturas
                   </Button>
                   {w.geocode_verified ? (
                     <Badge className="gap-1 bg-emerald-100 text-emerald-800">
@@ -1340,10 +1407,106 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                       Geocodificação confirmada
                     </Badge>
                   ) : null}
+                  {w.company_latitude && w.company_longitude ? (
+                    <span className="font-mono text-xs text-zinc-500">
+                      GPS: {Number(w.company_latitude).toFixed(4)}, {Number(w.company_longitude).toFixed(4)}
+                    </span>
+                  ) : null}
                 </div>
                 {geoInfo ? (
                   <p className="md:col-span-2 text-xs text-emerald-700">{geoInfo}</p>
                 ) : null}
+                <div className="md:col-span-2 space-y-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-zinc-800">
+                        Mapa Interactivo Pan-Africano (Clique no mapa para marcar o local exacto do projecto)
+                      </p>
+                      <p className="text-[11px] text-zinc-500">
+                        Mede distâncias reais a mercados, portos, rede eléctrica, água, estradas e corredores logísticos em toda a África.
+                      </p>
+                    </div>
+                  </div>
+                  <AfricaInteractiveMap
+                    heightClassName="h-[260px]"
+                    interactiveSelect
+                    center={(() => {
+                      const lat = Number(w.company_latitude);
+                      const lng = Number(w.company_longitude);
+                      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+                        return [lat, lng];
+                      }
+                      const hub = geoCatalog?.countries[(w.country || "AO").toUpperCase()];
+                      return hub?.center ?? [-8.8383, 13.2344];
+                    })()}
+                    zoom={(() => {
+                      const lat = Number(w.company_latitude);
+                      const lng = Number(w.company_longitude);
+                      if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
+                        return 12;
+                      }
+                      const hub = geoCatalog?.countries[(w.country || "AO").toUpperCase()];
+                      return hub?.zoom ?? 6;
+                    })()}
+                    selectedPoint={(() => {
+                      const lat = Number(w.company_latitude);
+                      const lng = Number(w.company_longitude);
+                      if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+                        return null;
+                      }
+                      return { lat, lng, label: w.name || w.company_name || "Local do Projecto" };
+                    })()}
+                    corridors={geoCatalog?.corridors ?? []}
+                    ports={geoCatalog?.ports ?? []}
+                    onSelectPoint={(lat, lng) => void handleMapPick(lat, lng)}
+                  />
+                  {geoTelemetry ? (
+                    <div className="grid gap-2 pt-1 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
+                        <span className="text-zinc-500">Mercado principal:</span>
+                        <p className="font-semibold text-zinc-900">
+                          {geoTelemetry.nearest_market} · {geoTelemetry.distance_to_market_km} km ({geoTelemetry.avg_transport_time_hours} h)
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
+                        <span className="text-zinc-500">Corredor logístico:</span>
+                        <p className="font-semibold text-zinc-900">
+                          {geoTelemetry.nearest_corridor?.name_pt} · {geoTelemetry.nearest_corridor?.distance_km ?? "—"} km
+                        </p>
+                        <p className="text-[11px] text-teal-700">{geoTelemetry.nearest_corridor?.band_label_pt}</p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
+                        <span className="text-zinc-500">Porto marítimo:</span>
+                        <p className="font-semibold text-zinc-900">
+                          {geoTelemetry.nearest_port?.name} · {geoTelemetry.nearest_port?.road_distance_km} km
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
+                        <span className="text-zinc-500">Rede Eléctrica:</span>
+                        <p className="font-semibold text-zinc-900">
+                          {geoTelemetry.distance_to_power_grid_km != null
+                            ? `${geoTelemetry.distance_to_power_grid_km} km${geoTelemetry.power_facility_name ? ` (${geoTelemetry.power_facility_name})` : ""}`
+                            : "Sem registo OSM próximo (considerar geração solar/off-grid)"}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
+                        <span className="text-zinc-500">Recurso Hídrico (Água):</span>
+                        <p className="font-semibold text-zinc-900">
+                          {geoTelemetry.distance_to_water_km != null
+                            ? `${geoTelemetry.distance_to_water_km} km${geoTelemetry.water_source_name ? ` (${geoTelemetry.water_source_name})` : ""}`
+                            : "Sem fonte superficial OSM próxima"}
+                        </p>
+                      </div>
+                      <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
+                        <span className="text-zinc-500">Estrada / Ferrovia:</span>
+                        <p className="font-semibold text-zinc-900">
+                          Estrada: {geoTelemetry.distance_to_road_km != null ? `${geoTelemetry.distance_to_road_km} km` : "N/D"} · Ferrovia:{" "}
+                          {geoTelemetry.distance_to_railway_km != null ? `${geoTelemetry.distance_to_railway_km} km` : "N/D"}
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
                 {(w.country || "AO").toUpperCase() === "AO" ? (
                   <PhoneInput
                     label="Telefone da empresa"

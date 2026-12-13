@@ -25,6 +25,7 @@ from app.domain.enums.project_status import ProjectStatus
 from app.domain.enums.promoter_type import PromoterType
 from app.domain.enums.share_permission import SharePermission
 from app.domain.enums.user_role import UserRole
+from app.domain.services.africa_geo_engine import compute_site_telemetry
 from app.infrastructure.geocoding.location_geocoder import LocationGeocoder
 from app.presentation.decorators.rbac import require_auth, require_roles
 from app.presentation.schemas.project_schemas import (
@@ -148,22 +149,35 @@ def get_municipalities():
 @projects_bp.post("/geocode")
 @require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
 def geocode_location():
-    """Valida localização angolana via Google Maps (se configurado) ou catálogo INE."""
+    """Valida localização pan-africana (Google Maps -> OSM Nominatim -> INE/Hubs África) + Telemetria."""
     try:
         data = GeocodeLocationSchema().load(request.get_json() or {})
     except MarshmallowValidationError as exc:
         return _validation_error(exc)
 
+    country_code = str(data.get("country") or "AO").upper().strip()
     container: Container = projects_bp.container  # type: ignore[attr-defined]
     geocoder = LocationGeocoder(google_maps_api_key=container.config.GOOGLE_MAPS_API_KEY)
     try:
         result = geocoder.geocode(
-            province_code=data["province"],
-            municipality_code=data["municipality"],
+            country_code=country_code,
+            province_code=str(data.get("province") or ""),
+            municipality_code=str(data.get("municipality") or ""),
             address=data.get("address"),
         )
     except ValueError as exc:
         return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+
+    telemetry = (
+        compute_site_telemetry(
+            latitude=result.latitude,
+            longitude=result.longitude,
+            country_code=country_code,
+            query_live_osm=True,
+        )
+        if data.get("include_telemetry", True)
+        else None
+    )
 
     return jsonify(
         {
@@ -172,6 +186,7 @@ def geocode_location():
             "formatted_address": result.formatted_address,
             "source": result.source,
             "verified": result.verified,
+            "telemetry": telemetry,
         }
     ), 200
 
