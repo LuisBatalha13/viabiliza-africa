@@ -17,6 +17,11 @@ PUBLIC_PATHS = {
     "/api/v1/auth/refresh",
     "/api/v1/marketing/summit-interest",
     "/api/v1/marketing/summit-2028/public-info",
+    "/api/v1/summit/charter",
+    "/api/v1/summit/auth/login",
+    "/api/v1/summit/public/register",
+    "/api/v1/summit/public/submit-project",
+    "/api/v1/summit/public/apply-sponsor",
     "/health",
 }
 

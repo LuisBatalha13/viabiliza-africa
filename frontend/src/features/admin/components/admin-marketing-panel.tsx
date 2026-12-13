@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -411,13 +412,22 @@ export function AdminMarketingPanel() {
               );
             })}
           </div>
-          <p className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5 text-[11px] text-zinc-600">
-            {t3(
-              "Arquitectura modular: na Fase C, as equipas gestoras e comités do Summit receberão credenciais dedicadas ao Portal Independente do Summit com gestão de inscrições, stands, patrocinadores e Data Rooms.",
-              "Modular governance: Phase C unlocks a dedicated standalone Summit Portal with scoped credentials for Summit managers, booths, sponsors, and project Data Rooms.",
-              "Gouvernance modulaire : la Phase C ouvrira le portail autonome du Summit avec accès dédiés pour les gestionnaires et comités.",
-            )}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs text-teal-950">
+            <span className="font-medium">
+              {t3(
+                "Ambiente Independente Summit 2028 activo (/summit): gere senhas de gestores, scoring 7 critérios, delegados e stands.",
+                "Independent Summit 2028 Workspace live (/summit): issue team passwords, 7-criteria scoring, delegates & stands.",
+                "Espace Indépendant Summit 2028 actif (/summit) : mots de passe, scoring, délégués et stands.",
+              )}
+            </span>
+            <Link
+              href="/summit"
+              target="_blank"
+              className="rounded-lg bg-[#07162c] px-3 py-1.5 font-bold text-amber-300 transition hover:opacity-90"
+            >
+              {t3("Abrir Portal Summit 2028 →", "Open Summit 2028 Portal →", "Ouvrir le Portail Summit →")}
+            </Link>
+          </div>
         </Card>
 
         <Card className="space-y-4">

@@ -16,7 +16,6 @@ const geistMono = Geist_Mono({
 const authDisplay = Fraunces({
   variable: "--font-auth-display",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
 });
 
 import { BRAND_LOGO_PATH } from "@/lib/constants/brand-assets";

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
@@ -189,6 +190,19 @@ export function LandingSummit2028Section() {
                   "Gouvernements · Banques · IFI · Investisseurs · Universités · Entreprises",
                 )}
               </span>
+            </div>
+            <div className="pt-2">
+              <Link
+                href="/summit"
+                className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition hover:bg-amber-300"
+              >
+                {t3(
+                  "Abrir Portal Oficial Summit 2028 (Inscrições, Projectos & Equipa)",
+                  "Open Official Summit 2028 Portal (Delegates, Projects & Team)",
+                  "Ouvrir le Portail Officiel Summit 2028 (Délégués, Projets & Équipe)",
+                )}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </div>
 
