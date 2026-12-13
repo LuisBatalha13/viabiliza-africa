@@ -36,6 +36,9 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     INVOICES_TABLE = "erp_invoice_headers"
     INVOICE_LINES_TABLE = "erp_invoice_lines"
     BENCHMARKS_TABLE = "price_benchmarks"
+    SECTOR_INDICES_TABLE = "cost_sector_indices"
+    PRICE_FORECASTS_TABLE = "price_forecasts"
+    SALES_FORECASTS_TABLE = "sales_forecasts"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -336,7 +339,16 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         msg = str(exc).lower()
         return any(
             tok in msg
-            for tok in ("pgrst205", "42p01", "cost_product_aliases", "erp_invoice_headers", "price_benchmarks")
+            for tok in (
+                "pgrst205",
+                "42p01",
+                "cost_product_aliases",
+                "erp_invoice_headers",
+                "price_benchmarks",
+                "cost_sector_indices",
+                "price_forecasts",
+                "sales_forecasts",
+            )
         )
 
     def list_product_aliases(self) -> list[dict[str, Any]]:
@@ -507,4 +519,49 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         except Exception as exc:
             if self._is_missing_vmico_table(exc):
                 return []
+            raise
+
+    def upsert_sector_indices(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        try:
+            res = (
+                self._client.table(self.SECTOR_INDICES_TABLE)
+                .upsert(rows, on_conflict="index_type,country_code,month_ym")
+                .execute()
+            )
+            return get_rows(res) or rows
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return rows
+            raise
+
+    def upsert_price_forecasts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        try:
+            res = (
+                self._client.table(self.PRICE_FORECASTS_TABLE)
+                .upsert(rows, on_conflict="product_code,country_code,province,forecast_ym")
+                .execute()
+            )
+            return get_rows(res) or rows
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return rows
+            raise
+
+    def upsert_sales_forecasts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        try:
+            res = (
+                self._client.table(self.SALES_FORECASTS_TABLE)
+                .upsert(rows, on_conflict="product_code,country_code,province,forecast_ym")
+                .execute()
+            )
+            return get_rows(res) or rows
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return rows
             raise

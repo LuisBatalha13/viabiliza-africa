@@ -97,3 +97,17 @@ class IConnectCostRepository(ABC):
     ) -> list[dict[str, Any]]:
         """Lista snapshots de benchmark persistidos."""
 
+    # ── V-MICO Sprint 2: Composite Indices, PriceForecast & SalesForecast ─────
+
+    @abstractmethod
+    def upsert_sector_indices(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Grava/actualiza pontos dos índices compostos Construction/Industrial/Agriculture."""
+
+    @abstractmethod
+    def upsert_price_forecasts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Grava/actualiza projecções PriceForecast."""
+
+    @abstractmethod
+    def upsert_sales_forecasts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Grava/actualiza projecções SalesForecast."""
+

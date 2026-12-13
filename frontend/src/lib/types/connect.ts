@@ -259,3 +259,71 @@ export interface VmicoErpInvoiceRecord {
   published_observations_count: number;
   lines: VmicoErpImportLine[];
 }
+
+export interface VmicoSectorIndexMeta {
+  index_type: "construction" | "industrial" | "agriculture";
+  label_pt: string;
+  label_en: string;
+  country: string;
+  currency: string;
+  current_index: number;
+  cumulative_change_pct: number;
+  series: Array<{
+    month_ym: string;
+    index_value: number;
+    mom_change_pct: number;
+  }>;
+}
+
+export interface VmicoSectorIndicesResponse {
+  country: string;
+  currency: string;
+  base_month: string | null;
+  latest_month: string | null;
+  indices: Record<string, VmicoSectorIndexMeta>;
+}
+
+export interface VmicoPriceForecastPoint {
+  date: string;
+  predicted_price: number;
+  lower_bound: number;
+  upper_bound: number;
+  confidence: number;
+}
+
+export interface VmicoPriceForecastResponse {
+  product_code: string;
+  product_name: string;
+  unit: string;
+  country: string;
+  province: string;
+  currency: string;
+  model_name: string;
+  last_actual_price?: number;
+  expected_change_pct: number;
+  residual_volatility_pct: number;
+  history: Array<{ date: string; price: number }>;
+  forecast: VmicoPriceForecastPoint[];
+}
+
+export interface VmicoSalesForecastResponse {
+  product_code: string;
+  product_name: string;
+  country: string;
+  province: string;
+  currency: string;
+  model_name: string;
+  gdp_growth_driver_pct: number;
+  total_predicted_volume: number;
+  total_predicted_revenue: number;
+  forecast: Array<{
+    forecast_ym: string;
+    predicted_volume: number;
+    unit_price: number;
+    predicted_revenue: number;
+    lower_revenue: number;
+    upper_revenue: number;
+    seasonal_factor: number;
+    confidence: number;
+  }>;
+}

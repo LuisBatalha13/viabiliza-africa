@@ -8,6 +8,7 @@ import {
   Building2,
   Calculator,
   Copy,
+  Download,
   FileSpreadsheet,
   KeyRound,
   Landmark,
@@ -16,6 +17,7 @@ import {
   Send,
   ShieldAlert,
   Trash2,
+  TrendingUp,
   Upload,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -40,6 +42,9 @@ import type {
   VmicoErpImportResponse,
   VmicoErpInvoiceRecord,
   VmicoPriceBenchmark,
+  VmicoPriceForecastResponse,
+  VmicoSalesForecastResponse,
+  VmicoSectorIndicesResponse,
 } from "@/lib/types/connect";
 import type { IpoMandate } from "@/lib/types/ipo";
 
@@ -120,6 +125,12 @@ export default function ConnectPage() {
   const [bmDetail, setBmDetail] = useState<VmicoPriceBenchmark | null>(null);
   const [bmAnchorList, setBmAnchorList] = useState<VmicoPriceBenchmark[]>([]);
   const [erpInvoices, setErpInvoices] = useState<VmicoErpInvoiceRecord[]>([]);
+  const [sectorIndices, setSectorIndices] = useState<VmicoSectorIndicesResponse | null>(null);
+  const [priceForecast, setPriceForecast] = useState<VmicoPriceForecastResponse | null>(null);
+  const [salesForecast, setSalesForecast] = useState<VmicoSalesForecastResponse | null>(null);
+  const [salesVolume, setSalesVolume] = useState("15000");
+  const [loadingSales, setLoadingSales] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [importingInvoice, setImportingInvoice] = useState(false);
   const [lastInvoiceResult, setLastInvoiceResult] = useState<VmicoErpImportResponse | null>(null);
   const [invNumber, setInvNumber] = useState("FA-2026-101");
@@ -139,9 +150,10 @@ export default function ConnectPage() {
 
   const loadVmicoBenchmarks = useCallback(async () => {
     try {
-      const [detailRes, listRes, invRes] = await Promise.all([
+      const targetItem = bmQuery || selectedProduct;
+      const [detailRes, listRes, invRes, idxRes, fcRes] = await Promise.all([
         connectApi.getPriceBenchmark({
-          item: bmQuery || selectedProduct,
+          item: targetItem,
           country: costCountry,
           city: costProvince,
           currency: costCurrency,
@@ -152,6 +164,14 @@ export default function ConnectPage() {
           currency: costCurrency,
         }),
         connectApi.listErpInvoices(),
+        connectApi.getSectorIndices({ country: costCountry, currency: costCurrency }),
+        connectApi.getPriceForecast({
+          item: targetItem,
+          country: costCountry,
+          city: costProvince,
+          months: 6,
+          currency: costCurrency,
+        }),
       ]);
       if (!("items" in detailRes)) {
         setBmDetail(detailRes);
@@ -160,6 +180,8 @@ export default function ConnectPage() {
         setBmAnchorList((listRes as VmicoBenchmarkListResponse).items ?? []);
       }
       setErpInvoices(invRes.items ?? []);
+      setSectorIndices(idxRes);
+      setPriceForecast(fcRes);
     } catch {
       // Silencioso no boot caso termo natural ainda esteja a ser digitado
     }
@@ -359,6 +381,51 @@ export default function ConnectPage() {
       toast.success("Chave revogada");
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Erro ao revogar chave");
+    }
+  }
+
+  async function handleSimulateSalesForecast() {
+    setLoadingSales(true);
+    try {
+      const res = await connectApi.getSalesForecast({
+        product: bmDetail?.product_code || bmQuery || "cimento_50kg",
+        country: costCountry,
+        province: costProvince === "ALL" ? undefined : costProvince,
+        base_monthly_volume: parseFloat(salesVolume) || 10000,
+        months: 12,
+        currency: costCurrency,
+      });
+      setSalesForecast(res);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro na previsão de vendas V-MICO");
+    } finally {
+      setLoadingSales(false);
+    }
+  }
+
+  async function handleExportVmicoPdf() {
+    setExportingPdf(true);
+    try {
+      const { blob, filename } = await connectApi.exportVmicoPdf({
+        item: bmDetail?.product_code || bmQuery || "cimento_50kg",
+        country: costCountry,
+        city: costProvince,
+        currency: costCurrency,
+        months: 6,
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success("Relatório PDF V-MICO exportado com sucesso");
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar relatório PDF V-MICO");
+    } finally {
+      setExportingPdf(false);
     }
   }
 
@@ -1014,10 +1081,40 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                 <Button size="sm" onClick={() => void loadVmicoBenchmarks()}>
                   <Activity className="h-3.5 w-3.5" /> Consultar Benchmark
                 </Button>
+                <Button size="sm" variant="outline" loading={exportingPdf} onClick={() => void handleExportVmicoPdf()}>
+                  <Download className="h-3.5 w-3.5" /> PDF Mercado V-MICO
+                </Button>
               </div>
-              <Badge variant="info">Z-Score · IQR · ICP · Numbeo</Badge>
+              <Badge variant="info">Z-Score · IQR · ICP · Holt-Winters</Badge>
             </div>
           </Card>
+
+          {/* Índices Sectoriais Compostos (Base 100) */}
+          {sectorIndices?.indices ? (
+            <div className="grid gap-3 md:grid-cols-3">
+              {(["construction", "industrial", "agriculture"] as const).map((idxKey) => {
+                const idx = sectorIndices.indices[idxKey];
+                if (!idx) return null;
+                return (
+                  <Card key={idxKey} variant="panel" className="p-3.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-semibold uppercase text-slate-500">{idx.label_pt}</p>
+                      <Badge variant={idx.cumulative_change_pct >= 0 ? "warning" : "success"}>
+                        {idx.cumulative_change_pct >= 0 ? "+" : ""}
+                        {idx.cumulative_change_pct}%
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xl font-extrabold text-[#0B2265] tabular-nums">
+                      {idx.current_index.toFixed(2)} <span className="text-xs font-normal text-slate-500">pts (Base 100)</span>
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Janela: {sectorIndices.base_month ?? "—"} → {sectorIndices.latest_month ?? "—"} · {sectorIndices.country} ({sectorIndices.currency})
+                    </p>
+                  </Card>
+                );
+              })}
+            </div>
+          ) : null}
 
           {/* Cards Comparativos do Benchmark Seleccionado */}
           {bmDetail ? (
@@ -1188,6 +1285,95 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                   </p>
                 </div>
               ) : null}
+            </Card>
+          </div>
+
+          {/* Forecast Engine (Holt-Winters NumPy PriceForecast & SalesForecast) */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card variant="panel" className="space-y-3 lg:col-span-6">
+              <CardHeader
+                eyebrow="GET /api/v1/forecast/price · Holt-Winters Damped"
+                title={`Previsão de Preço 6M — ${priceForecast?.product_name ?? bmQuery}`}
+                description={
+                  priceForecast
+                    ? `Variação projectada: ${priceForecast.expected_change_pct >= 0 ? "+" : ""}${priceForecast.expected_change_pct}% · Volatilidade residual: ${priceForecast.residual_volatility_pct}%`
+                    : "Banda de confiança 85% calculada em NumPy + âncora inflacionária AEO"
+                }
+              />
+              <div className="space-y-1.5 text-xs">
+                {(priceForecast?.forecast ?? []).map((pt) => (
+                  <div
+                    key={pt.date}
+                    className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
+                  >
+                    <div>
+                      <span className="font-mono font-bold text-[#0B2265]">{pt.date}</span>
+                      <span className="ml-2 text-[10px] text-slate-500">
+                        Banda: {pt.lower_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} – {pt.upper_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold tabular-nums text-slate-900">
+                        {pt.predicted_price.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {priceForecast?.currency}
+                      </span>
+                      <Badge variant="info">{Math.round(pt.confidence * 100)}%</Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card variant="panel" className="space-y-3 lg:col-span-6">
+              <CardHeader
+                eyebrow="POST /api/v1/forecast/sales · SADC Seasonality + AEO GDP"
+                title="Simulador de Previsão de Vendas (12 Meses)"
+                description="Cruza previsão de preço, rampa comercial, sazonalidade regional e crescimento do PIB AEO."
+              />
+              <div className="flex flex-wrap items-end gap-2 text-xs">
+                <Input
+                  label={`Volume Base Mensal (${bmDetail?.unit ?? "un"})`}
+                  type="number"
+                  value={salesVolume}
+                  onChange={(e) => setSalesVolume(e.target.value)}
+                />
+                <Button size="sm" loading={loadingSales} onClick={() => void handleSimulateSalesForecast()}>
+                  <TrendingUp className="h-3.5 w-3.5" /> Projectar Receita 12M
+                </Button>
+              </div>
+              {salesForecast ? (
+                <div className="space-y-2.5 text-xs">
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg bg-slate-100 p-2.5">
+                      <p className="text-[10px] font-semibold uppercase text-slate-500">Volume Anual Previsto</p>
+                      <p className="text-base font-extrabold text-[#0B2265] tabular-nums">
+                        {salesForecast.total_predicted_volume.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
+                      </p>
+                    </div>
+                    <div className="rounded-lg bg-emerald-50 p-2.5">
+                      <p className="text-[10px] font-semibold uppercase text-emerald-700">Receita Anual Prevista</p>
+                      <p className="text-base font-extrabold text-emerald-900 tabular-nums">
+                        {salesForecast.total_predicted_revenue.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {salesForecast.currency}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="max-h-44 space-y-1 overflow-y-auto">
+                    {salesForecast.forecast.slice(0, 6).map((sf) => (
+                      <div key={sf.forecast_ym} className="flex items-center justify-between rounded border border-slate-100 px-2.5 py-1.5">
+                        <span className="font-mono font-semibold text-slate-700">
+                          {sf.forecast_ym} <span className="text-[10px] text-slate-400">({sf.predicted_volume.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} un)</span>
+                        </span>
+                        <span className="font-bold tabular-nums text-[#0B2265]">
+                          {sf.predicted_revenue.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {salesForecast.currency}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <p className="py-6 text-center text-xs text-slate-500">
+                  Indique o volume mensal estimado e clique em &ldquo;Projectar Receita 12M&rdquo; para gerar o SalesForecast.
+                </p>
+              )}
             </Card>
           </div>
         </div>

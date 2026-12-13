@@ -13,6 +13,9 @@ from app.application.services.subscription_service import SubscriptionService
 from app.application.use_cases.connect.connect_cost_use_cases import (
     ApplyConnectFeedToIpoUseCase,
     EstimateProjectCostingUseCase,
+    ExportVmicoMarketPdfUseCase,
+    ForecastProductPriceUseCase,
+    ForecastProductSalesUseCase,
     GetCanonicalCompanyFinancialsUseCase,
     ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
@@ -22,6 +25,7 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     QueryPriceBenchmarkUseCase,
     QueryPriceHistoryUseCase,
     QueryPricesUseCase,
+    QuerySectorIndicesUseCase,
     StandardizeBankFeedUseCase,
     StandardizeErpFeedUseCase,
 )
@@ -158,6 +162,15 @@ class _MemConnectCostRepo:
         if product_code:
             out = [b for b in out if b["product_code"] == product_code.lower()]
         return out
+
+    def upsert_sector_indices(self, rows):
+        return list(rows)
+
+    def upsert_price_forecasts(self, rows):
+        return list(rows)
+
+    def upsert_sales_forecasts(self, rows):
+        return list(rows)
 
 
 class ConnectAndCostDbTests(unittest.TestCase):
@@ -422,6 +435,55 @@ class ConnectAndCostDbTests(unittest.TestCase):
         # 4) Listagem sem item específico devolve tabela comparativa de âncoras
         bm_list = QueryPriceBenchmarkUseCase(self.repo).execute(country_code="AO")
         self.assertGreaterEqual(bm_list["total"], 5)
+
+    def test_vmico_sector_indices_forecasts_and_market_pdf(self) -> None:
+        # 1) Índices Compostos Base 100 (Construção, Industrial, Agricultura)
+        idx_res = QuerySectorIndicesUseCase(self.repo).execute(country_code="AO", display_currency="AOA")
+        self.assertIn("construction", idx_res["indices"])
+        self.assertIn("industrial", idx_res["indices"])
+        self.assertIn("agriculture", idx_res["indices"])
+        self.assertGreater(idx_res["indices"]["construction"]["current_index"], 95.0)
+        self.assertGreaterEqual(len(idx_res["indices"]["construction"]["series"]), 6)
+
+        # 2) Previsão NumPy Holt-Winters de Preço (6 meses à frente com banda inf/sup)
+        px_fc = ForecastProductPriceUseCase(self.repo).execute(
+            item_query="cement",
+            country_code="AO",
+            province="Luanda",
+            horizon_months=6,
+            display_currency="AOA",
+        )
+        self.assertEqual(px_fc["product_code"], "cimento_50kg")
+        self.assertEqual(px_fc["model_name"], "holt_damped_numpy")
+        self.assertEqual(len(px_fc["forecast"]), 6)
+        first_pt = px_fc["forecast"][0]
+        self.assertLessEqual(first_pt["lower_bound"], first_pt["predicted_price"])
+        self.assertGreaterEqual(first_pt["upper_bound"], first_pt["predicted_price"])
+
+        # 3) Previsão de Vendas (SalesForecast: sazonalidade SADC + PIB AEO)
+        sales_fc = ForecastProductSalesUseCase(self.repo).execute(
+            product_code="cimento_50kg",
+            country_code="AO",
+            province="Luanda",
+            base_monthly_volume=12000,
+            horizon_months=12,
+            display_currency="AOA",
+        )
+        self.assertEqual(len(sales_fc["forecast"]), 12)
+        self.assertGreater(sales_fc["total_predicted_volume"], 100000)
+        self.assertGreater(sales_fc["total_predicted_revenue"], 500000000)
+
+        # 4) Relatório Executivo PDF de Mercado V-MICO
+        pdf_out = ExportVmicoMarketPdfUseCase(self.repo).execute(
+            item_query="cimento_50kg",
+            country_code="AO",
+            city="Luanda",
+            display_currency="AOA",
+            horizon_months=6,
+        )
+        self.assertTrue(pdf_out["filename"].endswith(".pdf"))
+        self.assertTrue(pdf_out["pdf_bytes"].startswith(b"%PDF-"))
+        self.assertGreater(len(pdf_out["pdf_bytes"]), 4000)
 
 
 if __name__ == "__main__":

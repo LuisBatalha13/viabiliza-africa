@@ -21,6 +21,7 @@ from app.domain.catalog.cost_intelligence_seed import (
 from app.domain.entities.user import User
 from app.domain.enums.user_role import UserRole
 from app.domain.exceptions.domain_exceptions import EntityNotFoundError, ValidationError
+from app.domain.repositories.aeo_repository import IAeoRepository
 from app.domain.repositories.connect_cost_repository import IConnectCostRepository
 from app.domain.repositories.fx_rate_repository import IFxRateRepository
 from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
@@ -31,12 +32,19 @@ from app.domain.services.connect_data_standardizer import (
     standardize_erp_payload,
 )
 from app.domain.services.vmico_benchmark_engine import compute_price_benchmark
+from app.domain.services.vmico_forecast_engine import (
+    SECTOR_INDEX_BASKETS,
+    compute_composite_sector_indices,
+    forecast_product_prices,
+    forecast_product_sales,
+)
 from app.domain.services.vmico_mapping_engine import (
     map_item_to_master_product,
     normalize_product_text,
 )
 from app.domain.services.vmico_quality_engine import classify_price_observation
 from app.infrastructure.financial.ipo_valuation_engine import compute_ipo_valuation
+from app.infrastructure.pdf.vmico_market_report import generate_vmico_market_pdf
 
 
 class QueryPricesUseCase:
@@ -972,3 +980,311 @@ class LearnProductAliasUseCase:
                 "confidence": 1.0,
             }
         )
+
+
+# ── V-MICO Sprint 2: Composite Indices, Forecasting & Market Intelligence PDF
+
+
+def _macro_drivers_for_country(aeo_repo: IAeoRepository | None, country_code: str) -> tuple[float, float]:
+    """Lê inflação anual (%) e crescimento PIB (%) do AEO com fallback regional seguro."""
+    default_infl, default_gdp = 14.0, 3.6
+    if aeo_repo is None:
+        return default_infl, default_gdp
+    try:
+        row = aeo_repo.get_country((country_code or "AO").upper().strip())
+        if not row:
+            return default_infl, default_gdp
+        infl = float(row.get("inflation_pct") or row.get("inflation_rate") or default_infl)
+        gdp = float(row.get("gdp_growth_pct") or row.get("real_gdp_growth_pct") or default_gdp)
+        return max(1.0, infl), gdp
+    except Exception:
+        return default_infl, default_gdp
+
+
+class QuerySectorIndicesUseCase:
+    """GET /api/v1/indices — Índices Sectoriais Compostos (Construção, Industrial, Agro Base 100)."""
+
+    def __init__(
+        self,
+        repo: IConnectCostRepository,
+        fx_repo: IFxRateRepository | None = None,
+        aeo_repo: IAeoRepository | None = None,
+    ) -> None:
+        self._repo = repo
+        self._fx_repo = fx_repo
+        self._aeo_repo = aeo_repo
+
+    def execute(self, *, country_code: str = "AO", display_currency: str | None = None) -> dict[str, Any]:
+        if self._fx_repo is not None:
+            fx_service.ensure_db_fx_loaded(self._fx_repo)
+        from app.domain.catalog.country_packs import get_country_pack
+
+        cc = (country_code or "AO").upper().strip()
+        ccy = (
+            fx_service.normalize_currency(display_currency, default="AOA")
+            if display_currency
+            else str(get_country_pack(cc)["currency"])
+        )
+        infl, _ = _macro_drivers_for_country(self._aeo_repo, cc)
+
+        basket_codes = sorted({code for meta in SECTOR_INDEX_BASKETS.values() for code in meta["weights"]})
+        hist_by_prod: dict[str, list[dict[str, Any]]] = {}
+        for code in basket_codes:
+            rows = self._repo.list_price_history(product_code=code, country_code=cc)
+            if not rows:
+                rows = self._repo.list_price_history(product_code=code, country_code="AO")
+            hist_by_prod[code] = rows
+
+        result = compute_composite_sector_indices(
+            history_by_product=hist_by_prod,
+            country_code=cc,
+            display_currency=ccy,
+            annual_inflation_pct=infl,
+        )
+        to_persist = [
+            pt
+            for idx_meta in (result.get("indices") or {}).values()
+            for pt in (idx_meta.get("series") or [])
+        ]
+        self._repo.upsert_sector_indices(to_persist)
+        return result
+
+
+class ForecastProductPriceUseCase:
+    """GET /api/v1/forecast/price — Previsão Holt-Winters Damped Trend (NumPy) + Banda 85%."""
+
+    def __init__(
+        self,
+        repo: IConnectCostRepository,
+        fx_repo: IFxRateRepository | None = None,
+        aeo_repo: IAeoRepository | None = None,
+    ) -> None:
+        self._repo = repo
+        self._fx_repo = fx_repo
+        self._aeo_repo = aeo_repo
+
+    def execute(
+        self,
+        *,
+        item_query: str = "cimento_50kg",
+        country_code: str = "AO",
+        province: str | None = None,
+        horizon_months: int = 6,
+        display_currency: str | None = None,
+    ) -> dict[str, Any]:
+        if self._fx_repo is not None:
+            fx_service.ensure_db_fx_loaded(self._fx_repo)
+        from app.domain.catalog.country_packs import get_country_pack
+
+        cc = (country_code or "AO").upper().strip()
+        ccy = (
+            fx_service.normalize_currency(display_currency, default="AOA")
+            if display_currency
+            else str(get_country_pack(cc)["currency"])
+        )
+        products = self._repo.list_products()
+        by_code = {str(p["product_code"]).lower(): p for p in products}
+        aliases = self._repo.list_product_aliases()
+
+        q_clean = (item_query or "cimento_50kg").strip()
+        if q_clean.lower() in by_code:
+            prod = by_code[q_clean.lower()]
+        else:
+            match = map_item_to_master_product(description=q_clean, products=products, custom_aliases=aliases)
+            if not match.product_code:
+                raise EntityNotFoundError("Produto para Previsão", q_clean)
+            prod = by_code[match.product_code.lower()]
+
+        p_code = str(prod["product_code"])
+        hist_uc = QueryPriceHistoryUseCase(self._repo, self._fx_repo or SimpleStubFxRepo())
+        hist_res = hist_uc.execute(
+            product_code=p_code,
+            country_code=cc,
+            province=province if province and province.lower() not in ("all", "todas") else None,
+            display_currency=ccy,
+        )
+        hist_pts = hist_res.get("history") or []
+        fallback_px = fx_service.convert_amount(float(prod.get("base_price_aoa") or 0.0), "AOA", ccy)
+        infl, _ = _macro_drivers_for_country(self._aeo_repo, cc)
+
+        fc = forecast_product_prices(
+            history_points=hist_pts,
+            horizon_months=horizon_months,
+            fallback_price=fallback_px,
+            annual_inflation_pct=infl,
+        )
+        prov_label = (province or "Todas").strip() or "Todas"
+        persist_rows = [
+            {
+                "product_code": p_code,
+                "country_code": cc,
+                "province": prov_label,
+                "currency": ccy,
+                "forecast_ym": pt["date"],
+                "predicted_price": pt["predicted_price"],
+                "lower_bound": pt["lower_bound"],
+                "upper_bound": pt["upper_bound"],
+                "confidence": pt["confidence"],
+                "model_name": fc["model_name"],
+            }
+            for pt in fc["forecast"]
+        ]
+        self._repo.upsert_price_forecasts(persist_rows)
+
+        return {
+            "product_code": p_code,
+            "product_name": prod.get("name_pt") or prod.get("name_en") or p_code,
+            "unit": prod.get("unit") or "un",
+            "country": cc,
+            "province": prov_label,
+            "currency": ccy,
+            "macro_inflation_anchor_pct": infl,
+            "history": hist_pts,
+            **fc,
+        }
+
+
+class SimpleStubFxRepo:
+    """Fallback minimal quando ForecastProductPriceUseCase é instanciado em testes sem FX repo."""
+
+    def list_rates(self) -> list[dict[str, Any]]:
+        return []
+
+
+class ForecastProductSalesUseCase:
+    """POST|GET /api/v1/forecast/sales — Previsão de volume e receita (Sazonalidade SADC + AEO PIB)."""
+
+    def __init__(
+        self,
+        repo: IConnectCostRepository,
+        fx_repo: IFxRateRepository | None = None,
+        aeo_repo: IAeoRepository | None = None,
+    ) -> None:
+        self._repo = repo
+        self._fx_repo = fx_repo
+        self._aeo_repo = aeo_repo
+
+    def execute(
+        self,
+        *,
+        product_code: str = "cimento_50kg",
+        country_code: str = "AO",
+        province: str | None = None,
+        base_monthly_volume: float = 1000.0,
+        horizon_months: int = 12,
+        display_currency: str | None = None,
+        override_unit_price: float | None = None,
+    ) -> dict[str, Any]:
+        price_uc = ForecastProductPriceUseCase(self._repo, self._fx_repo, self._aeo_repo)
+        px_fc = price_uc.execute(
+            item_query=product_code,
+            country_code=country_code,
+            province=province,
+            horizon_months=horizon_months,
+            display_currency=display_currency,
+        )
+        fc_pts = px_fc["forecast"]
+        if override_unit_price and float(override_unit_price) > 0 and fc_pts:
+            ratio = float(override_unit_price) / max(1e-6, float(fc_pts[0]["predicted_price"]))
+            fc_pts = [
+                {
+                    **pt,
+                    "predicted_price": round(float(pt["predicted_price"]) * ratio, 2),
+                    "lower_bound": round(float(pt["lower_bound"]) * ratio, 2),
+                    "upper_bound": round(float(pt["upper_bound"]) * ratio, 2),
+                }
+                for pt in fc_pts
+            ]
+
+        _, gdp_growth = _macro_drivers_for_country(self._aeo_repo, px_fc["country"])
+        res = forecast_product_sales(
+            product_code=px_fc["product_code"],
+            product_name=px_fc["product_name"],
+            country_code=px_fc["country"],
+            province=px_fc["province"],
+            currency=px_fc["currency"],
+            base_monthly_volume=base_monthly_volume,
+            price_forecast=fc_pts,
+            gdp_growth_pct=gdp_growth,
+        )
+        persist_rows = [
+            {
+                "product_code": res["product_code"],
+                "country_code": res["country"],
+                "province": res["province"],
+                "currency": res["currency"],
+                "forecast_ym": pt["forecast_ym"],
+                "predicted_volume": pt["predicted_volume"],
+                "predicted_revenue": pt["predicted_revenue"],
+                "lower_revenue": pt["lower_revenue"],
+                "upper_revenue": pt["upper_revenue"],
+                "confidence": pt["confidence"],
+                "model_name": res["model_name"],
+            }
+            for pt in res["forecast"]
+        ]
+        self._repo.upsert_sales_forecasts(persist_rows)
+        return res
+
+
+class ExportVmicoMarketPdfUseCase:
+    """GET /api/v1/prices/report.pdf — Relatório PDF de Inteligência de Mercado & Observatório V-MICO."""
+
+    def __init__(
+        self,
+        repo: IConnectCostRepository,
+        fx_repo: IFxRateRepository | None = None,
+        aeo_repo: IAeoRepository | None = None,
+    ) -> None:
+        self._repo = repo
+        self._fx_repo = fx_repo
+        self._aeo_repo = aeo_repo
+
+    def execute(
+        self,
+        *,
+        item_query: str = "cimento_50kg",
+        country_code: str = "AO",
+        city: str | None = None,
+        display_currency: str | None = None,
+        horizon_months: int = 6,
+    ) -> dict[str, Any]:
+        cc = (country_code or "AO").upper().strip()
+        indices = QuerySectorIndicesUseCase(self._repo, self._fx_repo, self._aeo_repo).execute(
+            country_code=cc,
+            display_currency=display_currency,
+        )
+        ccy = indices["currency"]
+        bm_panel = QueryPriceBenchmarkUseCase(self._repo, self._fx_repo).execute(
+            item_query=None,
+            country_code=cc,
+            city=city,
+            display_currency=ccy,
+        )
+        focus_bm = QueryPriceBenchmarkUseCase(self._repo, self._fx_repo).execute(
+            item_query=item_query,
+            country_code=cc,
+            city=city,
+            display_currency=ccy,
+        )
+        px_fc = ForecastProductPriceUseCase(self._repo, self._fx_repo, self._aeo_repo).execute(
+            item_query=focus_bm["product_code"],
+            country_code=cc,
+            province=city,
+            horizon_months=horizon_months,
+            display_currency=ccy,
+        )
+
+        pdf_bytes = generate_vmico_market_pdf(
+            country_code=cc,
+            city=city or "Todas",
+            currency=ccy,
+            indices_payload=indices,
+            benchmarks_list=bm_panel.get("items") or [],
+            focus_benchmark=focus_bm,
+            price_forecast_payload=px_fc,
+        )
+        return {
+            "filename": f"Viabiliza_VMICO_Market_{cc}_{focus_bm['product_code']}.pdf",
+            "pdf_bytes": pdf_bytes,
+        }

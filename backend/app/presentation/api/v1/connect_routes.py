@@ -6,7 +6,7 @@ from functools import wraps
 import json
 from uuid import UUID
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request
 
 from app.di.container import Container
 from app.domain.exceptions.domain_exceptions import AuthenticationError, ValidationError
@@ -267,3 +267,66 @@ def learn_price_product_alias():
         source_system=str(body.get("source_system") or "manual"),
     )
     return jsonify(res), 201
+
+
+# ── V-MICO Sprint 2: Composite Indices, Forecasting & Market PDF ──────────────
+
+
+@connect_bp.get("/indices")
+@require_auth_or_api_key
+def get_vmico_sector_indices():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.query_sector_indices_use_case.execute(
+        country_code=request.args.get("country") or "AO",
+        display_currency=request.args.get("currency"),
+    )
+    return jsonify(res), 200
+
+
+@connect_bp.get("/forecast/price")
+@require_auth_or_api_key
+def get_vmico_price_forecast():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.forecast_product_price_use_case.execute(
+        item_query=request.args.get("item") or request.args.get("product") or "cimento_50kg",
+        country_code=request.args.get("country") or "AO",
+        province=request.args.get("city") or request.args.get("province"),
+        horizon_months=int(request.args.get("months") or 6),
+        display_currency=request.args.get("currency"),
+    )
+    return jsonify(res), 200
+
+
+@connect_bp.route("/forecast/sales", methods=["GET", "POST"])
+@require_auth_or_api_key
+def forecast_vmico_sales():
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.forecast_product_sales_use_case.execute(
+        product_code=str(body.get("product") or body.get("product_code") or request.args.get("product") or "cimento_50kg"),
+        country_code=str(body.get("country") or request.args.get("country") or "AO"),
+        province=body.get("province") or body.get("city") or request.args.get("province"),
+        base_monthly_volume=float(body.get("base_monthly_volume") or request.args.get("volume") or 1000.0),
+        horizon_months=int(body.get("months") or request.args.get("months") or 12),
+        display_currency=body.get("currency") or request.args.get("currency"),
+        override_unit_price=float(body["unit_price"]) if body.get("unit_price") else None,
+    )
+    return jsonify(res), 200
+
+
+@connect_bp.get("/prices/report.pdf")
+@require_auth
+def export_vmico_market_pdf():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.export_vmico_market_pdf_use_case.execute(
+        item_query=request.args.get("item") or request.args.get("product") or "cimento_50kg",
+        country_code=request.args.get("country") or "AO",
+        city=request.args.get("city") or request.args.get("province"),
+        display_currency=request.args.get("currency"),
+        horizon_months=int(request.args.get("months") or 6),
+    )
+    return Response(
+        res["pdf_bytes"],
+        mimetype="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{res["filename"]}"'},
+    )

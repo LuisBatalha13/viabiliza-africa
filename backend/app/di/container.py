@@ -468,6 +468,9 @@ from app.infrastructure.supabase.connect_cost_repository import SupabaseConnectC
 from app.application.use_cases.connect.connect_cost_use_cases import (
     ApplyConnectFeedToIpoUseCase,
     EstimateProjectCostingUseCase,
+    ExportVmicoMarketPdfUseCase,
+    ForecastProductPriceUseCase,
+    ForecastProductSalesUseCase,
     GetCanonicalCompanyFinancialsUseCase,
     ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
@@ -477,6 +480,7 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     QueryPriceBenchmarkUseCase,
     QueryPriceHistoryUseCase,
     QueryPricesUseCase,
+    QuerySectorIndicesUseCase,
     StandardizeBankFeedUseCase,
     StandardizeErpFeedUseCase,
 )
@@ -824,6 +828,10 @@ class Container:
     list_erp_invoices_use_case: ListErpInvoicesUseCase
     query_price_benchmark_use_case: QueryPriceBenchmarkUseCase
     learn_product_alias_use_case: LearnProductAliasUseCase
+    query_sector_indices_use_case: QuerySectorIndicesUseCase
+    forecast_product_price_use_case: ForecastProductPriceUseCase
+    forecast_product_sales_use_case: ForecastProductSalesUseCase
+    export_vmico_market_pdf_use_case: ExportVmicoMarketPdfUseCase
     error_telemetry_repository: SupabaseErrorTelemetryRepository
 
     # ViabilizA+ Model Validation Lab
@@ -2272,6 +2280,18 @@ def build_container(config: Config | None = None) -> Container:
         list_erp_invoices_use_case=ListErpInvoicesUseCase(connect_cost_repository),
         query_price_benchmark_use_case=QueryPriceBenchmarkUseCase(connect_cost_repository, fx_rate_repository),
         learn_product_alias_use_case=LearnProductAliasUseCase(connect_cost_repository),
+        query_sector_indices_use_case=QuerySectorIndicesUseCase(
+            connect_cost_repository, fx_rate_repository, aeo_repository
+        ),
+        forecast_product_price_use_case=ForecastProductPriceUseCase(
+            connect_cost_repository, fx_rate_repository, aeo_repository
+        ),
+        forecast_product_sales_use_case=ForecastProductSalesUseCase(
+            connect_cost_repository, fx_rate_repository, aeo_repository
+        ),
+        export_vmico_market_pdf_use_case=ExportVmicoMarketPdfUseCase(
+            connect_cost_repository, fx_rate_repository, aeo_repository
+        ),
         validation_lab_repository=validation_lab_repository,
         run_validation_lab_use_case=RunValidationLabUseCase(
             validation_lab_repository,

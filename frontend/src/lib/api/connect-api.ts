@@ -1,4 +1,4 @@
-import { apiRequest, apiUpload } from "@/lib/api/http-client";
+import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
 import type { IpoMandate } from "@/lib/types/ipo";
 import type {
   CanonicalBankingPayload,
@@ -13,6 +13,9 @@ import type {
   VmicoErpImportResponse,
   VmicoErpInvoiceRecord,
   VmicoPriceBenchmark,
+  VmicoPriceForecastResponse,
+  VmicoSalesForecastResponse,
+  VmicoSectorIndicesResponse,
 } from "@/lib/types/connect";
 
 export const connectApi = {
@@ -188,5 +191,54 @@ export const connectApi = {
 
   learnProductAlias(payload: { raw_description: string; product_code: string; source_system?: string }) {
     return apiRequest<Record<string, unknown>>("/prices/aliases", "POST", payload);
+  },
+
+  getSectorIndices(params: { country?: string; currency?: string }) {
+    const qs = new URLSearchParams();
+    if (params.country) qs.set("country", params.country);
+    if (params.currency) qs.set("currency", params.currency);
+    return apiRequest<VmicoSectorIndicesResponse>(`/indices?${qs.toString()}`, "GET");
+  },
+
+  getPriceForecast(params: {
+    item: string;
+    country?: string;
+    city?: string;
+    months?: number;
+    currency?: string;
+  }) {
+    const qs = new URLSearchParams({ item: params.item });
+    if (params.country) qs.set("country", params.country);
+    if (params.city && params.city !== "ALL") qs.set("city", params.city);
+    if (params.months) qs.set("months", String(params.months));
+    if (params.currency) qs.set("currency", params.currency);
+    return apiRequest<VmicoPriceForecastResponse>(`/forecast/price?${qs.toString()}`, "GET");
+  },
+
+  getSalesForecast(payload: {
+    product: string;
+    country?: string;
+    province?: string;
+    base_monthly_volume: number;
+    months?: number;
+    currency?: string;
+  }) {
+    return apiRequest<VmicoSalesForecastResponse>("/forecast/sales", "POST", payload);
+  },
+
+  exportVmicoPdf(params: {
+    item?: string;
+    country?: string;
+    city?: string;
+    currency?: string;
+    months?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params.item) qs.set("item", params.item);
+    if (params.country) qs.set("country", params.country);
+    if (params.city && params.city !== "ALL") qs.set("city", params.city);
+    if (params.currency) qs.set("currency", params.currency);
+    if (params.months) qs.set("months", String(params.months));
+    return apiBlob(`/prices/report.pdf?${qs.toString()}`);
   },
 };
