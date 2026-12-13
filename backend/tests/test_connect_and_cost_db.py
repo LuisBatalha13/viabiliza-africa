@@ -14,8 +14,12 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     ApplyConnectFeedToIpoUseCase,
     EstimateProjectCostingUseCase,
     GetCanonicalCompanyFinancialsUseCase,
+    ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
+    LearnProductAliasUseCase,
+    ListErpInvoicesUseCase,
     ManageConnectApiKeysUseCase,
+    QueryPriceBenchmarkUseCase,
     QueryPriceHistoryUseCase,
     QueryPricesUseCase,
     StandardizeBankFeedUseCase,
@@ -37,6 +41,9 @@ class _MemConnectCostRepo:
         self.prices, self.history = get_seed_market_prices()
         self.feeds: list[dict] = []
         self.keys: dict[str, dict] = {}
+        self.aliases: list[dict] = []
+        self.invoices: list[dict] = []
+        self.benchmarks: list[dict] = []
 
     def list_products(self, *, category=None):
         if category and category != "all":
@@ -117,6 +124,40 @@ class _MemConnectCostRepo:
                 it["requests_count"] += 1
                 return it
         return None
+
+    def list_product_aliases(self):
+        return list(self.aliases)
+
+    def save_product_alias(self, row):
+        self.aliases = [a for a in self.aliases if a["alias_normalized"] != row["alias_normalized"]]
+        item = {**row, "id": str(uuid4())}
+        self.aliases.insert(0, item)
+        return item
+
+    def save_erp_invoice(self, *, header, lines):
+        item = {**header, "id": str(uuid4()), "lines": list(lines), "created_at": datetime.now(timezone.utc).isoformat()}
+        self.invoices.insert(0, item)
+        return item
+
+    def list_erp_invoices(self, *, owner_id, limit=30):
+        return [i for i in self.invoices if str(i["owner_id"]) == str(owner_id)][:limit]
+
+    def upsert_price_benchmark(self, row):
+        self.benchmarks = [
+            b
+            for b in self.benchmarks
+            if not (b["product_code"] == row["product_code"] and b["country_code"] == row["country_code"] and b.get("city") == row.get("city"))
+        ]
+        self.benchmarks.insert(0, dict(row))
+        return row
+
+    def list_price_benchmarks(self, *, country_code=None, product_code=None):
+        out = list(self.benchmarks)
+        if country_code and country_code != "ALL":
+            out = [b for b in out if b["country_code"] == country_code.upper()]
+        if product_code:
+            out = [b for b in out if b["product_code"] == product_code.lower()]
+        return out
 
 
 class ConnectAndCostDbTests(unittest.TestCase):
@@ -321,6 +362,66 @@ class ConnectAndCostDbTests(unittest.TestCase):
         self.assertEqual(res_opex["source"], "africa_cost_db")
         self.assertGreater(res_capex["unit_price"], Decimal("0"))
         self.assertGreater(res_opex["unit_price"], Decimal("0"))
+
+    def test_vmico_erp_invoice_mapping_outliers_and_benchmarks(self) -> None:
+        # 1) Ensinar alias customizado no Mapping Engine
+        alias_saved = LearnProductAliasUseCase(self.repo).execute(
+            raw_description="Saco Cimangola Especial 50Kg Obra",
+            product_code="cimento_50kg",
+            source_system="primavera",
+        )
+        self.assertEqual(alias_saved["product_code"], "cimento_50kg")
+
+        # 2) Importar fatura ERP com variações nominais e 1 outlier extremo (95.000 AOA por saco)
+        imp = ImportErpInvoicesUseCase(self.repo).execute(
+            owner_id=self.user.id,
+            payload={
+                "company_id": 12,
+                "company_name": "Construtora Planalto Lda",
+                "source_system": "primavera",
+                "invoice_number": "FA-2026-101",
+                "supplier": "Armazém Construção Huambo",
+                "country": "AO",
+                "province": "Luanda",
+                "currency": "AOA",
+                "items": [
+                    {"description": "Cimento Portland 50kg", "quantity": 120, "unit_price": 6200},
+                    {"description": "Saco Cimangola Especial 50Kg Obra", "quantity": 80, "unit_price": 6350},
+                    {"description": "Cimento CEM II", "quantity": 5, "unit_price": 95000},
+                    {"description": "Gasoleo Rodoviario Frota", "quantity": 500, "unit_price": 305},
+                ],
+            },
+        )
+        self.assertEqual(imp["total_lines"], 4)
+        self.assertEqual(imp["mapped_lines"], 4)
+        self.assertEqual(imp["observations_published"], 4)
+        self.assertEqual(imp["outliers_flagged"], 1)
+
+        inv_list = ListErpInvoicesUseCase(self.repo).execute(owner_id=self.user.id)
+        self.assertEqual(inv_list["total"], 1)
+        self.assertEqual(inv_list["items"][0]["invoice_number"], "FA-2026-101")
+
+        # 3) Consultar Benchmark cruzado (ERP vs Numbeo vs ICP) via nome natural ("cement")
+        bm = QueryPriceBenchmarkUseCase(self.repo).execute(
+            item_query="cement",
+            country_code="AO",
+            city="Luanda",
+            display_currency="AOA",
+        )
+        self.assertEqual(bm["product_code"], "cimento_50kg")
+        self.assertIsNotNone(bm["erp_average"])
+        # Outlier de 95.000 não pode contaminar a média ERP (~6275 AOA)
+        self.assertLess(bm["erp_average"], 10000)
+        self.assertGreater(bm["outlier_count"], 0)
+        self.assertGreater(bm["numbeo"], 0)
+        self.assertGreater(bm["icp"], 0)
+        self.assertIsNotNone(bm["deviation_numbeo"])
+        self.assertIsNotNone(bm["deviation_icp"])
+        self.assertGreater(bm["confidence_score"], 0.4)
+
+        # 4) Listagem sem item específico devolve tabela comparativa de âncoras
+        bm_list = QueryPriceBenchmarkUseCase(self.repo).execute(country_code="AO")
+        self.assertGreaterEqual(bm_list["total"], 5)
 
 
 if __name__ == "__main__":

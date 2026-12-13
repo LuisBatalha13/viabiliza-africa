@@ -155,3 +155,107 @@ export interface ConnectApiKeyItem {
   is_active: boolean;
   created_at: string;
 }
+
+export interface VmicoPriceBenchmark {
+  product_code: string;
+  product_name: string;
+  category: string;
+  unit: string;
+  country: string;
+  city: string;
+  currency: string;
+  erp_average: number | null;
+  erp_min: number | null;
+  erp_max: number | null;
+  numbeo: number;
+  icp: number;
+  market_average: number;
+  market_median: number;
+  market_std_dev: number;
+  deviation_numbeo: number | null;
+  deviation_icp: number | null;
+  valid_count: number;
+  suspect_count: number;
+  outlier_count: number;
+  confidence_score: number;
+  mapping?: {
+    product_code: string;
+    confidence: number;
+    method: string;
+  } | null;
+  observations?: Array<{
+    supplier: string;
+    price: number;
+    currency: string;
+    province: string;
+    source_type: string;
+    quality_status: "VALID" | "SUSPECT" | "OUTLIER";
+    z_score: number;
+    collected_at: string;
+  }>;
+  anomalies?: Array<{
+    supplier: string;
+    price: number;
+    currency: string;
+    province: string;
+    quality_status: "VALID" | "SUSPECT" | "OUTLIER";
+    z_score: number;
+    collected_at: string;
+  }>;
+}
+
+export interface VmicoBenchmarkListResponse {
+  country: string;
+  city: string;
+  currency: string;
+  items: VmicoPriceBenchmark[];
+  total: number;
+}
+
+export interface VmicoErpImportLine {
+  product_code: string | null;
+  product_name?: string | null;
+  raw_sku?: string | null;
+  description: string;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  net_amount: number;
+  mapping_confidence: number;
+  mapping_method?: string;
+  quality_status: "VALID" | "SUSPECT" | "OUTLIER";
+  quality_reason?: string;
+  z_score: number;
+}
+
+export interface VmicoErpImportResponse {
+  invoice_id?: string;
+  invoice_number: string;
+  country: string;
+  province: string;
+  currency: string;
+  total_amount: number;
+  total_lines: number;
+  mapped_lines: number;
+  observations_published: number;
+  outliers_flagged: number;
+  suspects_flagged: number;
+  lines: VmicoErpImportLine[];
+  benchmarks_updated: VmicoPriceBenchmark[];
+}
+
+export interface VmicoErpInvoiceRecord {
+  id: string;
+  company_name: string;
+  source_system: string;
+  invoice_number: string;
+  supplier: string;
+  country_code: string;
+  province: string;
+  invoice_date: string;
+  currency: string;
+  total_amount: number;
+  mapped_lines_count: number;
+  published_observations_count: number;
+  lines: VmicoErpImportLine[];
+}

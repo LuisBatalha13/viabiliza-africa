@@ -469,8 +469,12 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     ApplyConnectFeedToIpoUseCase,
     EstimateProjectCostingUseCase,
     GetCanonicalCompanyFinancialsUseCase,
+    ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
+    LearnProductAliasUseCase,
+    ListErpInvoicesUseCase,
     ManageConnectApiKeysUseCase,
+    QueryPriceBenchmarkUseCase,
     QueryPriceHistoryUseCase,
     QueryPricesUseCase,
     StandardizeBankFeedUseCase,
@@ -816,6 +820,10 @@ class Container:
     get_canonical_company_financials_use_case: GetCanonicalCompanyFinancialsUseCase
     apply_connect_feed_to_ipo_use_case: ApplyConnectFeedToIpoUseCase
     manage_connect_api_keys_use_case: ManageConnectApiKeysUseCase
+    import_erp_invoices_use_case: ImportErpInvoicesUseCase
+    list_erp_invoices_use_case: ListErpInvoicesUseCase
+    query_price_benchmark_use_case: QueryPriceBenchmarkUseCase
+    learn_product_alias_use_case: LearnProductAliasUseCase
     error_telemetry_repository: SupabaseErrorTelemetryRepository
 
     # ViabilizA+ Model Validation Lab
@@ -2247,7 +2255,7 @@ def build_container(config: Config | None = None) -> Container:
         connect_cost_repository=connect_cost_repository,
         query_prices_use_case=QueryPricesUseCase(connect_cost_repository, fx_rate_repository),
         query_price_history_use_case=QueryPriceHistoryUseCase(connect_cost_repository, fx_rate_repository),
-        ingest_market_price_use_case=IngestMarketPriceUseCase(connect_cost_repository),
+        ingest_market_price_use_case=IngestMarketPriceUseCase(connect_cost_repository, fx_rate_repository),
         estimate_project_costing_use_case=EstimateProjectCostingUseCase(connect_cost_repository, fx_rate_repository),
         standardize_erp_feed_use_case=StandardizeErpFeedUseCase(connect_cost_repository),
         standardize_bank_feed_use_case=StandardizeBankFeedUseCase(connect_cost_repository),
@@ -2260,6 +2268,10 @@ def build_container(config: Config | None = None) -> Container:
         manage_connect_api_keys_use_case=ManageConnectApiKeysUseCase(
             connect_cost_repository, subscription_service
         ),
+        import_erp_invoices_use_case=ImportErpInvoicesUseCase(connect_cost_repository, fx_rate_repository),
+        list_erp_invoices_use_case=ListErpInvoicesUseCase(connect_cost_repository),
+        query_price_benchmark_use_case=QueryPriceBenchmarkUseCase(connect_cost_repository, fx_rate_repository),
+        learn_product_alias_use_case=LearnProductAliasUseCase(connect_cost_repository),
         validation_lab_repository=validation_lab_repository,
         run_validation_lab_use_case=RunValidationLabUseCase(
             validation_lab_repository,

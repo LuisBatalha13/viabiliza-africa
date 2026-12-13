@@ -3,15 +3,18 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Activity,
   ArrowRight,
   Building2,
   Calculator,
   Copy,
+  FileSpreadsheet,
   KeyRound,
   Landmark,
   Network,
   Plus,
   Send,
+  ShieldAlert,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -33,10 +36,14 @@ import type {
   PriceHistoryResponse,
   PricesQueryResponse,
   ProjectCostingResponse,
+  VmicoBenchmarkListResponse,
+  VmicoErpImportResponse,
+  VmicoErpInvoiceRecord,
+  VmicoPriceBenchmark,
 } from "@/lib/types/connect";
 import type { IpoMandate } from "@/lib/types/ipo";
 
-type ConnectTab = "standardizer" | "cost_db" | "costing" | "gateway";
+type ConnectTab = "standardizer" | "cost_db" | "costing" | "gateway" | "vmico";
 
 const COUNTRIES = [
   { code: "AO", label: "Angola (AOA)" },
@@ -108,6 +115,56 @@ export default function ConnectPage() {
   const [plainKeyOnce, setPlainKeyOnce] = useState<string | null>(null);
   const [creatingKey, setCreatingKey] = useState(false);
 
+  // V-MICO Benchmark & ERP Invoices State
+  const [bmQuery, setBmQuery] = useState("cimento_50kg");
+  const [bmDetail, setBmDetail] = useState<VmicoPriceBenchmark | null>(null);
+  const [bmAnchorList, setBmAnchorList] = useState<VmicoPriceBenchmark[]>([]);
+  const [erpInvoices, setErpInvoices] = useState<VmicoErpInvoiceRecord[]>([]);
+  const [importingInvoice, setImportingInvoice] = useState(false);
+  const [lastInvoiceResult, setLastInvoiceResult] = useState<VmicoErpImportResponse | null>(null);
+  const [invNumber, setInvNumber] = useState("FA-2026-101");
+  const [invSupplier, setInvSupplier] = useState("Armazém Construção Luanda");
+  const [invLinesJson, setInvLinesJson] = useState(
+    JSON.stringify(
+      [
+        { description: "Cimento Portland 50kg", quantity: 120, unit_price: 6200 },
+        { description: "Cimento CEM II", quantity: 80, unit_price: 6350 },
+        { description: "Varão de aço nervurado", quantity: 4, unit_price: 890000 },
+        { description: "Gasoleo Rodoviario", quantity: 500, unit_price: 305 },
+      ],
+      null,
+      2,
+    ),
+  );
+
+  const loadVmicoBenchmarks = useCallback(async () => {
+    try {
+      const [detailRes, listRes, invRes] = await Promise.all([
+        connectApi.getPriceBenchmark({
+          item: bmQuery || selectedProduct,
+          country: costCountry,
+          city: costProvince,
+          currency: costCurrency,
+        }),
+        connectApi.getPriceBenchmark({
+          country: costCountry,
+          city: costProvince,
+          currency: costCurrency,
+        }),
+        connectApi.listErpInvoices(),
+      ]);
+      if (!("items" in detailRes)) {
+        setBmDetail(detailRes);
+      }
+      if ("items" in listRes) {
+        setBmAnchorList((listRes as VmicoBenchmarkListResponse).items ?? []);
+      }
+      setErpInvoices(invRes.items ?? []);
+    } catch {
+      // Silencioso no boot caso termo natural ainda esteja a ser digitado
+    }
+  }, [bmQuery, selectedProduct, costCountry, costProvince, costCurrency]);
+
   const loadInitial = useCallback(async () => {
     setLoading(true);
     try {
@@ -121,12 +178,13 @@ export default function ConnectPage() {
       setPricesData(pr);
       setPriceHistory(hist);
       setApiKeys(keys.items ?? []);
+      await loadVmicoBenchmarks();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ViabilizA+ Connect");
     } finally {
       setLoading(false);
     }
-  }, [costCountry, costProvince, costCategory, costCurrency, selectedProduct]);
+  }, [costCountry, costProvince, costCategory, costCurrency, selectedProduct, loadVmicoBenchmarks]);
 
   useEffect(() => {
     void loadInitial();
@@ -304,6 +362,38 @@ export default function ConnectPage() {
     }
   }
 
+  async function handleImportErpInvoice() {
+    setImportingInvoice(true);
+    try {
+      const parsedItems = JSON.parse(invLinesJson) as Array<{
+        description: string;
+        sku?: string;
+        quantity: number;
+        unit?: string;
+        unit_price: number;
+      }>;
+      const res = await connectApi.importErpInvoice({
+        company_name: erpCompany,
+        source_system: erpSystem,
+        invoice_number: invNumber.trim() || `FA-${Date.now()}`,
+        supplier: invSupplier.trim() || "Fornecedor ERP",
+        country: costCountry,
+        province: costProvince === "ALL" ? "Luanda" : costProvince,
+        currency: costCurrency,
+        items: parsedItems,
+      });
+      setLastInvoiceResult(res);
+      toast.success(
+        `Fatura ${res.invoice_number} processada: ${res.mapped_lines}/${res.total_lines} linhas mapeadas (${res.outliers_flagged} outliers filtrados).`,
+      );
+      await loadVmicoBenchmarks();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Verifique o JSON das linhas ou a migração 058.");
+    } finally {
+      setImportingInvoice(false);
+    }
+  }
+
   const availableProvinces = useMemo(() => {
     const list = (pricesData?.provinces ?? []).filter((p) => p.country === costCountry).map((p) => p.province);
     return Array.from(new Set(list));
@@ -349,6 +439,7 @@ export default function ConnectPage() {
             ["cost_db", "2. Africa Cost Intelligence DB (Preços & Histórico)"],
             ["costing", "3. Orçamentador Paramétrico (/project/costing)"],
             ["gateway", "4. API Gateway & Chaves B2B"],
+            ["vmico", "5. Observatório V-MICO (Benchmarks & Faturas ERP)"],
           ] as const
         ).map(([k, lbl]) => (
           <button
@@ -861,9 +952,244 @@ curl -X POST -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
 
 # 4. Financials Canónicos Normalizados (ERP Connect)
 curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
-  "https://api.viabiliza-africa.com/api/v1/connect/company/financials"`}
+  "https://api.viabiliza-africa.com/api/v1/connect/company/financials"
+
+# 5. V-MICO: Ingestão de Linhas de Fatura ERP (Mapeamento + Z-Score/IQR)
+curl -X POST -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{"invoice_number":"FA-101","country":"AO","province":"Luanda","currency":"AOA","items":[{"description":"Cimento CEM II","quantity":100,"unit_price":6200}]}' \\
+  "https://api.viabiliza-africa.com/api/v1/erp/import"
+
+# 6. V-MICO: Benchmark Cruzado (ERP vs Numbeo vs World Bank ICP)
+curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+  "https://api.viabiliza-africa.com/api/v1/prices/benchmark?item=cement&country=AO&city=Luanda"`}
             </pre>
           </Card>
+        </div>
+      ) : null}
+
+      {/* TAB 5: OBSERVATÓRIO V-MICO (BENCHMARKS ERP vs NUMBEO vs ICP & FATURAS ERP) */}
+      {tab === "vmico" ? (
+        <div className="space-y-4">
+          {/* Filtro & Consulta de Benchmark */}
+          <Card variant="panel" className="p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex flex-wrap items-end gap-2.5 text-xs">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Item / Termo Livre (Mapping Engine)</label>
+                  <input
+                    type="text"
+                    value={bmQuery}
+                    onChange={(e) => setBmQuery(e.target.value)}
+                    placeholder="Ex.: cimento_50kg, cement, diesel, solar..."
+                    className="h-9 w-64 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">País</label>
+                  <select
+                    value={costCountry}
+                    onChange={(e) => {
+                      setCostCountry(e.target.value);
+                      setCostProvince("ALL");
+                    }}
+                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
+                  >
+                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Cidade / Província</label>
+                  <select value={costProvince} onChange={(e) => setCostProvince(e.target.value)} className="h-9 rounded-lg border border-slate-300 bg-white px-2.5">
+                    <option value="ALL">Todas</option>
+                    {availableProvinces.map((p) => <option key={p} value={p}>{p}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
+                  <select value={costCurrency} onChange={(e) => setCostCurrency(e.target.value)} className="h-9 rounded-lg border border-slate-300 bg-white px-2.5">
+                    {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+                <Button size="sm" onClick={() => void loadVmicoBenchmarks()}>
+                  <Activity className="h-3.5 w-3.5" /> Consultar Benchmark
+                </Button>
+              </div>
+              <Badge variant="info">Z-Score · IQR · ICP · Numbeo</Badge>
+            </div>
+          </Card>
+
+          {/* Cards Comparativos do Benchmark Seleccionado */}
+          {bmDetail ? (
+            <div className="grid gap-3 md:grid-cols-5">
+              <Card variant="panel" className="p-3.5">
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Média ERP Real</p>
+                <p className="mt-1 text-lg font-extrabold text-[#0B2265] tabular-nums">
+                  {bmDetail.erp_average != null
+                    ? `${bmDetail.erp_average.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} ${bmDetail.currency}`
+                    : "Sem faturas ERP"}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {bmDetail.erp_min != null ? `Min ${bmDetail.erp_min} · Max ${bmDetail.erp_max}` : bmDetail.product_name}
+                </p>
+              </Card>
+              <Card variant="panel" className="p-3.5">
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Mercado Validado</p>
+                <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
+                  {bmDetail.market_average.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
+                </p>
+                <p className="text-[11px] text-slate-500">Mediana: {bmDetail.market_median.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</p>
+              </Card>
+              <Card variant="panel" className="p-3.5">
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Referência Numbeo</p>
+                <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
+                  {bmDetail.numbeo.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
+                </p>
+                <p className="text-[11px] text-slate-500">Desvio: {bmDetail.deviation_numbeo != null ? `${bmDetail.deviation_numbeo > 0 ? "+" : ""}${bmDetail.deviation_numbeo}%` : "—"}</p>
+              </Card>
+              <Card variant="panel" className="p-3.5">
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Equivalente World Bank ICP</p>
+                <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
+                  {bmDetail.icp.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
+                </p>
+                <p className="text-[11px] text-slate-500">Desvio ICP: {bmDetail.deviation_icp != null ? `${bmDetail.deviation_icp > 0 ? "+" : ""}${bmDetail.deviation_icp}%` : "—"}</p>
+              </Card>
+              <Card variant="panel" className="p-3.5">
+                <p className="text-[11px] font-semibold uppercase text-slate-500">Score de Confiança & Qualidade</p>
+                <p className="mt-1 text-lg font-extrabold text-emerald-700 tabular-nums">
+                  {Math.round(bmDetail.confidence_score * 100)}%
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {bmDetail.valid_count} válidas · {bmDetail.suspect_count} suspeitas · {bmDetail.outlier_count} outliers
+                </p>
+              </Card>
+            </div>
+          ) : null}
+
+          {/* Grid Importação ERP + Tabela Benchmark Âncora */}
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card variant="panel" className="space-y-3 lg:col-span-6">
+              <CardHeader
+                eyebrow="POST /api/v1/erp/import"
+                title="Ingestão de Linhas de Faturas ERP"
+                description="Mapeamento semântico de descrições, anonimização de fornecedor e filtro automático Z-Score + IQR."
+              />
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Input label="Nº Fatura" value={invNumber} onChange={(e) => setInvNumber(e.target.value)} />
+                <Input label="Fornecedor (privado do tenant)" value={invSupplier} onChange={(e) => setInvSupplier(e.target.value)} />
+              </div>
+              <div className="text-xs">
+                <label className="mb-1 block font-semibold text-slate-700">Linhas da Fatura (`items[]` JSON)</label>
+                <textarea
+                  rows={7}
+                  value={invLinesJson}
+                  onChange={(e) => setInvLinesJson(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-slate-950 p-3 font-mono text-[11px] text-emerald-300"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Button size="sm" loading={importingInvoice} onClick={() => void handleImportErpInvoice()}>
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> Processar Fatura & Alimentar V-MICO
+                </Button>
+                <span className="text-[11px] text-slate-500">Histórico privado: {erpInvoices.length} faturas</span>
+              </div>
+
+              {lastInvoiceResult ? (
+                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                  <div className="flex items-center justify-between font-semibold text-[#0B2265]">
+                    <span>Resultado {lastInvoiceResult.invoice_number}</span>
+                    <span>
+                      {lastInvoiceResult.mapped_lines}/{lastInvoiceResult.total_lines} mapeadas · {lastInvoiceResult.outliers_flagged} outliers
+                    </span>
+                  </div>
+                  <div className="max-h-48 space-y-1.5 overflow-y-auto">
+                    {lastInvoiceResult.lines.map((ln, idx) => (
+                      <div key={`${ln.description}-${idx}`} className="flex items-center justify-between rounded bg-white px-2.5 py-1.5">
+                        <div>
+                          <p className="font-semibold text-slate-900">{ln.description}</p>
+                          <p className="text-[10px] text-slate-500">
+                            → {ln.product_code ?? "Não mapeado"} ({Math.round(ln.mapping_confidence * 100)}%) · Z={ln.z_score}
+                          </p>
+                        </div>
+                        <Badge
+                          variant={
+                            ln.quality_status === "VALID"
+                              ? "success"
+                              : ln.quality_status === "SUSPECT"
+                                ? "warning"
+                                : "danger"
+                          }
+                        >
+                          {ln.quality_status}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </Card>
+
+            <Card variant="panel" className="lg:col-span-6">
+              <CardHeader
+                eyebrow="GET /api/v1/prices/benchmark"
+                title={`Matriz Benchmark ${costCountry} (${costCurrency})`}
+                description="Clique num item para inspeccionar desvios ERP vs ICP/Numbeo e anomalias detectadas."
+              />
+              <div className="max-h-[420px] overflow-auto">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                      <th className="p-2 text-left">Item Mestre</th>
+                      <th className="p-2 text-right">Mercado</th>
+                      <th className="p-2 text-right">Numbeo</th>
+                      <th className="p-2 text-right">ICP</th>
+                      <th className="p-2 text-center">Confiança</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {bmAnchorList.map((row) => (
+                      <tr
+                        key={`${row.product_code}-${row.country}`}
+                        onClick={() => setBmQuery(row.product_code)}
+                        className={`cursor-pointer border-b border-slate-100 hover:bg-slate-50 ${
+                          bmDetail?.product_code === row.product_code ? "bg-amber-50/60" : ""
+                        }`}
+                      >
+                        <td className="p-2">
+                          <p className="font-semibold text-[#0B2265]">{row.product_name}</p>
+                          <p className="text-[10px] text-slate-500">{row.product_code} · {row.unit}</p>
+                        </td>
+                        <td className="p-2 text-right font-bold tabular-nums">
+                          {row.market_average.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
+                        </td>
+                        <td className="p-2 text-right tabular-nums text-slate-600">
+                          {row.numbeo.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
+                        </td>
+                        <td className="p-2 text-right tabular-nums text-slate-600">
+                          {row.icp.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
+                        </td>
+                        <td className="p-2 text-center">
+                          <Badge variant={row.outlier_count > 0 ? "warning" : "success"}>
+                            {Math.round(row.confidence_score * 100)}%
+                          </Badge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {bmDetail?.anomalies && bmDetail.anomalies.length > 0 ? (
+                <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-900">
+                  <div className="flex items-center gap-1.5 font-bold">
+                    <ShieldAlert className="h-3.5 w-3.5" /> Anomalias Filtradas ({bmDetail.anomalies.length})
+                  </div>
+                  <p className="mt-1">
+                    {bmDetail.anomalies.map((a) => `${a.quality_status}: ${a.price} ${a.currency} (Z=${a.z_score})`).join(" · ")}
+                  </p>
+                </div>
+              ) : null}
+            </Card>
+          </div>
         </div>
       ) : null}
 

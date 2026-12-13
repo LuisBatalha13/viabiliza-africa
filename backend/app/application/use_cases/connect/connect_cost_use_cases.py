@@ -30,6 +30,12 @@ from app.domain.services.connect_data_standardizer import (
     standardize_banking_payload,
     standardize_erp_payload,
 )
+from app.domain.services.vmico_benchmark_engine import compute_price_benchmark
+from app.domain.services.vmico_mapping_engine import (
+    map_item_to_master_product,
+    normalize_product_text,
+)
+from app.domain.services.vmico_quality_engine import classify_price_observation
 from app.infrastructure.financial.ipo_valuation_engine import compute_ipo_valuation
 
 
@@ -69,21 +75,26 @@ class QueryPricesUseCase:
         for (p_code, cc, prov), items in grouped.items():
             base_ccy = str(items[0].get("currency") or "AOA")
             out_ccy = tgt_ccy or base_ccy
-            converted_vals = [fx_service.convert_amount(float(it["price"]), str(it.get("currency") or base_ccy), out_ccy) for it in items]
+            clean_items = [it for it in items if str(it.get("quality_status") or "VALID").upper() != "OUTLIER"]
+            used_items = clean_items or items
+            converted_vals = [
+                fx_service.convert_amount(float(it["price"]), str(it.get("currency") or base_ccy), out_ccy)
+                for it in used_items
+            ]
             aggregated.append(
                 {
                     "product_code": p_code,
-                    "product": items[0]["product_name"],
+                    "product": used_items[0]["product_name"],
                     "country": cc,
                     "province": prov,
-                    "unit": items[0]["unit"],
+                    "unit": used_items[0]["unit"],
                     "currency": out_ccy,
                     "averagePrice": round(sum(converted_vals) / len(converted_vals), 2),
                     "minimumPrice": round(min(converted_vals), 2),
                     "maximumPrice": round(max(converted_vals), 2),
-                    "sources": len(items),
-                    "suppliers": sorted({str(it["supplier_name"]) for it in items}),
-                    "lastUpdate": max(str(it.get("collected_at") or "") for it in items),
+                    "sources": len(used_items),
+                    "suppliers": sorted({str(it["supplier_name"]) for it in used_items}),
+                    "lastUpdate": max(str(it.get("collected_at") or "") for it in used_items),
                 }
             )
 
@@ -206,30 +217,67 @@ class QueryPriceHistoryUseCase:
 
 
 class IngestMarketPriceUseCase:
-    def __init__(self, repo: IConnectCostRepository) -> None:
+    def __init__(self, repo: IConnectCostRepository, fx_repo: IFxRateRepository | None = None) -> None:
         self._repo = repo
+        self._fx_repo = fx_repo
 
     def execute(self, *, user: User, payload: dict[str, Any]) -> dict[str, Any]:
         if user.role not in (UserRole.ADMIN, UserRole.FINANCIAL, UserRole.BANK, UserRole.USER):
             raise ValidationError("Sem permissão para registar preços na Cost DB.")
+        if self._fx_repo is not None:
+            fx_service.ensure_db_fx_loaded(self._fx_repo)
         p_code = str(payload.get("product_code") or "").strip().lower()
         px = payload.get("price")
         if not p_code or px is None or float(px) <= 0:
             raise ValidationError("Código do produto e preço positivo são obrigatórios.")
+        ccy = fx_service.normalize_currency(str(payload.get("currency") or "AOA"), default="AOA")
+        country_code = str(payload.get("country_code") or "AO").upper().strip()
+        province = str(payload.get("province") or "Luanda").strip()
         prods = self._repo.list_products()
         prod = next((p for p in prods if p["product_code"] == p_code), None)
+
+        px_float = float(px)
+        px_usd = round(fx_service.convert_amount(px_float, ccy, "USD"), 4)
+        fx_rate = round(fx_service.convert_amount(1.0, "USD", ccy), 6)
+
+        peers = self._repo.list_prices(country_code=country_code, product_code=p_code, province=province)
+        if not peers:
+            peers = self._repo.list_prices(country_code=country_code, product_code=p_code)
+        peer_usd = [
+            float(p.get("price_usd") or fx_service.convert_amount(float(p["price"]), str(p.get("currency") or "AOA"), "USD"))
+            for p in peers
+            if float(p.get("price") or 0) > 0 and str(p.get("quality_status") or "VALID").upper() != "OUTLIER"
+        ]
+        ref_usd = (
+            fx_service.convert_amount(float(prod["base_price_aoa"]), "AOA", "USD")
+            if prod and float(prod.get("base_price_aoa") or 0) > 0
+            else None
+        )
+        qa = classify_price_observation(
+            candidate_price_usd=px_usd,
+            peer_prices_usd=peer_usd,
+            reference_price_usd=ref_usd,
+        )
+
         return self._repo.add_market_price(
             {
                 "product_code": p_code,
                 "product_name": payload.get("product_name") or (prod["name_pt"] if prod else p_code),
-                "country_code": payload.get("country_code") or "AO",
-                "province": payload.get("province") or "Luanda",
+                "country_code": country_code,
+                "province": province,
+                "city": payload.get("city") or province,
                 "supplier_name": payload.get("supplier_name") or f"Recolha ({user.email})",
-                "price": float(px),
-                "currency": payload.get("currency") or "AOA",
+                "price": px_float,
+                "currency": ccy,
+                "exchange_rate": fx_rate,
+                "price_usd": px_usd,
+                "quantity": float(payload.get("quantity") or 1.0),
                 "unit": payload.get("unit") or (prod["unit"] if prod else "Unidade"),
-                "source_type": "user_proforma",
-                "verified": user.role in (UserRole.ADMIN, UserRole.FINANCIAL),
+                "source_type": str(payload.get("source_type") or "user_proforma"),
+                "verified": user.role in (UserRole.ADMIN, UserRole.FINANCIAL) and qa.quality_status == "VALID",
+                "confidence_level": 0.90 if qa.quality_status == "VALID" else 0.45,
+                "quality_status": qa.quality_status,
+                "z_score": qa.z_score,
             }
         )
 
@@ -531,3 +579,396 @@ class ManageConnectApiKeysUseCase:
                 "Actualize o seu plano em /planos."
             )
         return rec
+
+
+# ── V-MICO Sprint 1: ERP Invoice Import, Product Mapping, Outliers & Benchmarks
+
+
+class ImportErpInvoicesUseCase:
+    """POST /api/v1/erp/import — Recolha de faturas ERP por linha, normalização e deteção Z-Score/IQR."""
+
+    def __init__(self, repo: IConnectCostRepository, fx_repo: IFxRateRepository | None = None) -> None:
+        self._repo = repo
+        self._fx_repo = fx_repo
+
+    def execute(self, *, owner_id: UUID, payload: dict[str, Any]) -> dict[str, Any]:
+        if self._fx_repo is not None:
+            fx_service.ensure_db_fx_loaded(self._fx_repo)
+
+        items = payload.get("items") or payload.get("lines") or []
+        if not isinstance(items, list) or not items:
+            raise ValidationError("A fatura ERP deve conter pelo menos um item em `items[]`.")
+
+        inv_number = str(payload.get("invoice_number") or payload.get("invoiceNumber") or "").strip()
+        if not inv_number:
+            raise ValidationError("O campo `invoice_number` é obrigatório.")
+
+        country_code = str(payload.get("country") or payload.get("country_code") or "AO").upper().strip()
+        province = str(payload.get("province") or payload.get("city") or "Luanda").strip()
+        city = str(payload.get("city") or province).strip()
+        ccy = fx_service.normalize_currency(str(payload.get("currency") or "AOA"), default="AOA")
+        supplier = str(payload.get("supplier") or "Fornecedor ERP").strip()
+        source_sys = str(payload.get("source_system") or "erp").strip().lower()
+        company_name = str(payload.get("company_name") or f"Empresa #{payload.get('company_id') or 'ERP'}").strip()
+        inv_date = str(payload.get("invoice_date") or datetime.now(timezone.utc).date().isoformat())
+
+        products = self._repo.list_products()
+        by_code = {str(p["product_code"]).lower(): p for p in products}
+        aliases = self._repo.list_product_aliases()
+        existing_country_prices = self._repo.list_prices(country_code=country_code)
+
+        fx_rate_usd = round(fx_service.convert_amount(1.0, "USD", ccy), 6)
+        processed_lines: list[dict[str, Any]] = []
+        diagnostic_lines: list[dict[str, Any]] = []
+        mapped_count = 0
+        published_count = 0
+        outliers_count = 0
+        suspects_count = 0
+        total_amount = 0.0
+        affected_codes: set[str] = set()
+
+        for raw_item in items:
+            if not isinstance(raw_item, dict):
+                continue
+            desc = str(raw_item.get("description") or raw_item.get("name") or raw_item.get("product") or "").strip()
+            raw_sku = str(raw_item.get("sku") or raw_item.get("product_code") or raw_item.get("code") or "").strip() or None
+            if not desc and raw_sku:
+                desc = raw_sku
+            qty = float(raw_item.get("quantity") or 1.0)
+            if qty <= 0:
+                qty = 1.0
+            unit_px = float(raw_item.get("unit_price") or raw_item.get("unitPrice") or raw_item.get("price") or 0.0)
+            net_amt = float(raw_item.get("net_amount") or raw_item.get("netAmount") or (qty * unit_px))
+            if unit_px <= 0 and net_amt > 0:
+                unit_px = round(net_amt / qty, 4)
+            if not desc or unit_px <= 0:
+                continue
+
+            total_amount += net_amt
+            match = map_item_to_master_product(
+                description=desc,
+                products=products,
+                custom_aliases=aliases,
+                raw_sku=raw_sku,
+            )
+
+            quality_status = "VALID"
+            z_score = 0.0
+            qa_reason = "Observação não mapeada ao catálogo mestre."
+            px_usd = round(fx_service.convert_amount(unit_px, ccy, "USD"), 4)
+
+            if match.product_code and match.product_code.lower() in by_code:
+                mapped_count += 1
+                prod = by_code[match.product_code.lower()]
+                peers_usd = [
+                    float(
+                        p.get("price_usd")
+                        or fx_service.convert_amount(float(p["price"]), str(p.get("currency") or "AOA"), "USD")
+                    )
+                    for p in existing_country_prices
+                    if p.get("product_code") == match.product_code
+                    and float(p.get("price") or 0) > 0
+                    and str(p.get("quality_status") or "VALID").upper() != "OUTLIER"
+                ]
+                ref_usd = (
+                    fx_service.convert_amount(float(prod.get("base_price_aoa") or 0.0), "AOA", "USD")
+                    if float(prod.get("base_price_aoa") or 0.0) > 0
+                    else None
+                )
+                qa = classify_price_observation(
+                    candidate_price_usd=px_usd,
+                    peer_prices_usd=peers_usd,
+                    reference_price_usd=ref_usd,
+                )
+                quality_status = qa.quality_status
+                z_score = qa.z_score
+                qa_reason = qa.reason
+                if quality_status == "OUTLIER":
+                    outliers_count += 1
+                elif quality_status == "SUSPECT":
+                    suspects_count += 1
+
+                # Publicar cotação anonimizada em cost_market_prices (outliers marcados como OUTLIER não distorcem médias)
+                self._repo.add_market_price(
+                    {
+                        "product_code": match.product_code,
+                        "product_name": prod.get("name_pt") or desc,
+                        "country_code": country_code,
+                        "province": province,
+                        "city": city,
+                        "supplier_name": f"ERP Anonimizado ({source_sys.upper()} · {province})",
+                        "price": round(unit_px, 2),
+                        "currency": ccy,
+                        "exchange_rate": fx_rate_usd,
+                        "price_usd": px_usd,
+                        "quantity": qty,
+                        "unit": raw_item.get("unit") or match.canonical_unit or prod.get("unit") or "un",
+                        "source_type": "erp_invoice",
+                        "invoice_reference": inv_number,
+                        "verified": quality_status == "VALID",
+                        "confidence_level": round(float(match.confidence), 2),
+                        "quality_status": quality_status,
+                        "z_score": z_score,
+                        "collected_at": inv_date,
+                    }
+                )
+                published_count += 1
+                affected_codes.add(match.product_code)
+
+            line_rec = {
+                "product_code": match.product_code,
+                "raw_sku": raw_sku,
+                "description": desc,
+                "quantity": qty,
+                "unit": str(raw_item.get("unit") or match.canonical_unit or "un"),
+                "unit_price": round(unit_px, 4),
+                "net_amount": round(net_amt, 2),
+                "mapping_confidence": match.confidence,
+                "quality_status": quality_status,
+                "z_score": z_score,
+            }
+            processed_lines.append(line_rec)
+            diagnostic_lines.append(
+                {
+                    **line_rec,
+                    "product_name": match.product_name,
+                    "mapping_method": match.method,
+                    "price_usd": px_usd,
+                    "quality_reason": qa_reason,
+                }
+            )
+
+        if not processed_lines:
+            raise ValidationError("Nenhuma linha válida com descrição e unit_price positivo foi encontrada na fatura.")
+
+        saved_inv = self._repo.save_erp_invoice(
+            header={
+                "owner_id": owner_id,
+                "company_id": payload.get("company_id"),
+                "company_name": company_name,
+                "source_system": source_sys,
+                "invoice_number": inv_number,
+                "supplier": supplier,
+                "country_code": country_code,
+                "province": province,
+                "city": city,
+                "invoice_date": inv_date,
+                "currency": ccy,
+                "total_amount": round(total_amount, 2),
+                "mapped_lines_count": mapped_count,
+                "published_observations_count": published_count,
+            },
+            lines=processed_lines,
+        )
+
+        # Recalcular e gravar snapshot de benchmarks para todos os códigos afectados
+        updated_benchmarks: list[dict[str, Any]] = []
+        for code in sorted(affected_codes):
+            prod = by_code[code.lower()]
+            obs = self._repo.list_prices(country_code=country_code, product_code=code)
+            bm = compute_price_benchmark(
+                product=prod,
+                observations=obs,
+                country_code=country_code,
+                city=city,
+                display_currency=ccy,
+            )
+            self._repo.upsert_price_benchmark(bm)
+            updated_benchmarks.append(bm)
+
+        return {
+            "invoice_id": saved_inv.get("id"),
+            "invoice_number": inv_number,
+            "country": country_code,
+            "province": province,
+            "currency": ccy,
+            "total_amount": round(total_amount, 2),
+            "total_lines": len(processed_lines),
+            "mapped_lines": mapped_count,
+            "observations_published": published_count,
+            "outliers_flagged": outliers_count,
+            "suspects_flagged": suspects_count,
+            "lines": diagnostic_lines,
+            "benchmarks_updated": updated_benchmarks,
+        }
+
+
+class ListErpInvoicesUseCase:
+    def __init__(self, repo: IConnectCostRepository) -> None:
+        self._repo = repo
+
+    def execute(self, *, owner_id: UUID) -> dict[str, Any]:
+        items = self._repo.list_erp_invoices(owner_id=owner_id)
+        return {"items": items, "total": len(items)}
+
+
+class QueryPriceBenchmarkUseCase:
+    """GET /api/v1/prices/benchmark — Comparativo ERP vs Numbeo vs World Bank ICP + Outliers."""
+
+    def __init__(self, repo: IConnectCostRepository, fx_repo: IFxRateRepository | None = None) -> None:
+        self._repo = repo
+        self._fx_repo = fx_repo
+
+    def execute(
+        self,
+        *,
+        item_query: str | None = None,
+        country_code: str = "AO",
+        city: str | None = None,
+        display_currency: str | None = None,
+    ) -> dict[str, Any]:
+        if self._fx_repo is not None:
+            fx_service.ensure_db_fx_loaded(self._fx_repo)
+
+        from app.domain.catalog.country_packs import get_country_pack
+
+        cc = (country_code or "AO").upper().strip()
+        tgt_ccy = (
+            fx_service.normalize_currency(display_currency, default="AOA")
+            if display_currency
+            else str(get_country_pack(cc)["currency"])
+        )
+
+        products = self._repo.list_products()
+        by_code = {str(p["product_code"]).lower(): p for p in products}
+        aliases = self._repo.list_product_aliases()
+
+        # Resolver produto alvo (via código exacto ou Mapping Engine lexical/aliases)
+        target_code: str | None = None
+        mapping_info: dict[str, Any] | None = None
+        if item_query and item_query.strip():
+            q_clean = item_query.strip().lower()
+            if q_clean in by_code:
+                target_code = by_code[q_clean]["product_code"]
+                mapping_info = {"product_code": target_code, "confidence": 1.0, "method": "code_exact"}
+            else:
+                match = map_item_to_master_product(
+                    description=item_query,
+                    products=products,
+                    custom_aliases=aliases,
+                )
+                if match.product_code:
+                    target_code = match.product_code
+                    mapping_info = match.to_dict()
+                else:
+                    raise EntityNotFoundError("Produto de Benchmark", item_query)
+
+        if target_code:
+            prod = by_code[target_code.lower()]
+            obs = self._repo.list_prices(
+                country_code=cc,
+                product_code=target_code,
+                province=city if city and city.lower() not in ("all", "todas") else None,
+            )
+            # Fallback para todas as províncias do país se a cidade específica não tiver amostras directas
+            if not obs and city:
+                obs = self._repo.list_prices(country_code=cc, product_code=target_code)
+
+            bm = compute_price_benchmark(
+                product=prod,
+                observations=obs,
+                country_code=cc,
+                city=city,
+                display_currency=tgt_ccy,
+            )
+            outliers_sample = [
+                {
+                    "supplier": o.get("supplier_name"),
+                    "price": float(o.get("price") or 0),
+                    "currency": o.get("currency"),
+                    "province": o.get("province"),
+                    "quality_status": o.get("quality_status"),
+                    "z_score": float(o.get("z_score") or 0),
+                    "collected_at": str(o.get("collected_at") or ""),
+                }
+                for o in obs
+                if str(o.get("quality_status") or "VALID").upper() in ("OUTLIER", "SUSPECT")
+            ][:10]
+            observations_sample = [
+                {
+                    "supplier": o.get("supplier_name"),
+                    "price": round(
+                        fx_service.convert_amount(float(o.get("price") or 0), str(o.get("currency") or "AOA"), tgt_ccy),
+                        2,
+                    ),
+                    "currency": tgt_ccy,
+                    "province": o.get("province"),
+                    "source_type": o.get("source_type"),
+                    "quality_status": str(o.get("quality_status") or "VALID").upper(),
+                    "z_score": float(o.get("z_score") or 0),
+                    "collected_at": str(o.get("collected_at") or ""),
+                }
+                for o in obs[:15]
+            ]
+            return {
+                **bm,
+                "mapping": mapping_info,
+                "observations": observations_sample,
+                "anomalies": outliers_sample,
+            }
+
+        # Sem item específico: devolver painel comparativo dos principais itens âncora no país
+        anchor_codes = [
+            "cimento_50kg",
+            "aco_varao_ton",
+            "bloco_betao",
+            "painel_solar_550w",
+            "gerador_60kva",
+            "gasoleo_litro",
+            "fertilizante_npk_50kg",
+            "salario_operario_mes",
+            "salario_engenheiro_mes",
+            "frete_ton_km",
+            "pos_agt_terminal",
+        ]
+        all_country_obs = self._repo.list_prices(country_code=cc)
+        obs_by_code: dict[str, list[dict[str, Any]]] = {}
+        for o in all_country_obs:
+            obs_by_code.setdefault(str(o.get("product_code") or "").lower(), []).append(o)
+
+        items_out: list[dict[str, Any]] = []
+        for code in anchor_codes:
+            prod = by_code.get(code)
+            if not prod:
+                continue
+            bm = compute_price_benchmark(
+                product=prod,
+                observations=obs_by_code.get(code, []),
+                country_code=cc,
+                city=city,
+                display_currency=tgt_ccy,
+            )
+            items_out.append(bm)
+
+        return {
+            "country": cc,
+            "city": city or "Todas",
+            "currency": tgt_ccy,
+            "items": items_out,
+            "total": len(items_out),
+        }
+
+
+class LearnProductAliasUseCase:
+    """POST /api/v1/prices/aliases — Ensina ao Mapping Engine um novo sinónimo ERP -> product_code."""
+
+    def __init__(self, repo: IConnectCostRepository) -> None:
+        self._repo = repo
+
+    def execute(self, *, raw_description: str, product_code: str, source_system: str = "manual") -> dict[str, Any]:
+        norm = normalize_product_text(raw_description)
+        pcode = str(product_code or "").strip().lower()
+        if not norm or not pcode:
+            raise ValidationError("`raw_description` e `product_code` são obrigatórios.")
+        prods = self._repo.list_products()
+        if not any(p["product_code"] == pcode for p in prods):
+            raise EntityNotFoundError("Produto Cost DB", pcode)
+        return self._repo.save_product_alias(
+            {
+                "alias_normalized": norm,
+                "raw_example": raw_description.strip(),
+                "product_code": pcode,
+                "source_system": source_system,
+                "confidence": 1.0,
+            }
+        )

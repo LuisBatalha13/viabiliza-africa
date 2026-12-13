@@ -218,3 +218,52 @@ def revoke_connect_api_key(key_id: UUID):
     container: Container = connect_bp.container  # type: ignore[attr-defined]
     res = container.manage_connect_api_keys_use_case.revoke_key(user=g.current_user, key_id=key_id)
     return jsonify(res), 200
+
+
+# ── V-MICO Sprint 1: ERP Invoices, Aliases & Benchmark Engine ─────────────────
+
+
+@connect_bp.post("/erp/import")
+@require_auth_or_api_key
+def import_erp_invoice():
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.import_erp_invoices_use_case.execute(
+        owner_id=_effective_owner_id(),
+        payload=body,
+    )
+    return jsonify(res), 201
+
+
+@connect_bp.get("/erp/invoices")
+@require_auth
+def list_erp_invoices():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.list_erp_invoices_use_case.execute(owner_id=g.current_user.id)
+    return jsonify(res), 200
+
+
+@connect_bp.get("/prices/benchmark")
+@require_auth_or_api_key
+def get_price_benchmark():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.query_price_benchmark_use_case.execute(
+        item_query=request.args.get("item") or request.args.get("product"),
+        country_code=request.args.get("country") or "AO",
+        city=request.args.get("city") or request.args.get("province"),
+        display_currency=request.args.get("currency"),
+    )
+    return jsonify(res), 200
+
+
+@connect_bp.post("/prices/aliases")
+@require_auth
+def learn_price_product_alias():
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.learn_product_alias_use_case.execute(
+        raw_description=str(body.get("raw_description") or body.get("description") or ""),
+        product_code=str(body.get("product_code") or ""),
+        source_system=str(body.get("source_system") or "manual"),
+    )
+    return jsonify(res), 201

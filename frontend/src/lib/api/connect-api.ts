@@ -9,6 +9,10 @@ import type {
   PriceHistoryResponse,
   PricesQueryResponse,
   ProjectCostingResponse,
+  VmicoBenchmarkListResponse,
+  VmicoErpImportResponse,
+  VmicoErpInvoiceRecord,
+  VmicoPriceBenchmark,
 } from "@/lib/types/connect";
 
 export const connectApi = {
@@ -140,5 +144,49 @@ export const connectApi = {
 
   revokeApiKey(keyId: string) {
     return apiRequest<{ revoked: boolean }>(`/connect/api-keys/${keyId}`, "DELETE");
+  },
+
+  getPriceBenchmark(params: {
+    item?: string;
+    country?: string;
+    city?: string;
+    currency?: string;
+  }) {
+    const qs = new URLSearchParams();
+    if (params.item) qs.set("item", params.item);
+    if (params.country) qs.set("country", params.country);
+    if (params.city && params.city !== "ALL") qs.set("city", params.city);
+    if (params.currency) qs.set("currency", params.currency);
+    return apiRequest<VmicoPriceBenchmark | VmicoBenchmarkListResponse>(
+      `/prices/benchmark?${qs.toString()}`,
+      "GET",
+    );
+  },
+
+  importErpInvoice(payload: {
+    company_name?: string;
+    source_system: string;
+    invoice_number: string;
+    supplier?: string;
+    country: string;
+    province: string;
+    currency: string;
+    items: Array<{
+      description: string;
+      sku?: string;
+      quantity: number;
+      unit?: string;
+      unit_price: number;
+    }>;
+  }) {
+    return apiRequest<VmicoErpImportResponse>("/erp/import", "POST", payload);
+  },
+
+  listErpInvoices() {
+    return apiRequest<{ items: VmicoErpInvoiceRecord[]; total: number }>("/erp/invoices", "GET");
+  },
+
+  learnProductAlias(payload: { raw_description: string; product_code: string; source_system?: string }) {
+    return apiRequest<Record<string, unknown>>("/prices/aliases", "POST", payload);
   },
 };

@@ -60,3 +60,40 @@ class IConnectCostRepository(ABC):
     @abstractmethod
     def record_api_key_usage(self, *, key_hash: str) -> dict[str, Any] | None:
         """Valida chave activa pelo hash SHA-256 e incrementa requests_count."""
+
+    # ── V-MICO (Sprint 1: Aliases, ERP Invoices & Price Benchmarks) ───────────
+
+    @abstractmethod
+    def list_product_aliases(self) -> list[dict[str, Any]]:
+        """Lista aliases normalizados -> product_code mestre."""
+
+    @abstractmethod
+    def save_product_alias(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Regista ou actualiza alias de normalização de produto."""
+
+    @abstractmethod
+    def save_erp_invoice(
+        self,
+        *,
+        header: dict[str, Any],
+        lines: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        """Persiste cabeçalho e linhas de uma fatura ERP do utilizador."""
+
+    @abstractmethod
+    def list_erp_invoices(self, *, owner_id: UUID, limit: int = 30) -> list[dict[str, Any]]:
+        """Lista faturas ERP importadas pelo utilizador com as respectivas linhas."""
+
+    @abstractmethod
+    def upsert_price_benchmark(self, row: dict[str, Any]) -> dict[str, Any]:
+        """Actualiza cache/snapshot do Price Benchmark (ERP vs Numbeo vs ICP)."""
+
+    @abstractmethod
+    def list_price_benchmarks(
+        self,
+        *,
+        country_code: str | None = None,
+        product_code: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Lista snapshots de benchmark persistidos."""
+

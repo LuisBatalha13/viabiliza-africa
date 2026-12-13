@@ -12,6 +12,7 @@ from app.domain.catalog.cost_intelligence_seed import (
     get_seed_cost_products,
     get_seed_market_prices,
 )
+from app.domain.exceptions.domain_exceptions import ValidationError
 from app.domain.repositories.connect_cost_repository import IConnectCostRepository
 from app.infrastructure.supabase.response_helpers import get_rows
 
@@ -31,6 +32,10 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     HISTORY_TABLE = "cost_price_history"
     FEEDS_TABLE = "connect_normalized_feeds"
     KEYS_TABLE = "connect_api_keys"
+    ALIASES_TABLE = "cost_product_aliases"
+    INVOICES_TABLE = "erp_invoice_headers"
+    INVOICE_LINES_TABLE = "erp_invoice_lines"
+    BENCHMARKS_TABLE = "price_benchmarks"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -124,7 +129,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     def add_market_price(self, row: dict[str, Any]) -> dict[str, Any]:
         self._ensure_seeded()
         now_dt = datetime.now(timezone.utc)
-        payload = {
+        base_payload: dict[str, Any] = {
             "product_code": str(row["product_code"]).strip().lower(),
             "product_name": str(row["product_name"]).strip(),
             "country_code": str(row.get("country_code") or "AO").upper().strip(),
@@ -137,27 +142,48 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
             "verified": bool(row.get("verified", True)),
             "collected_at": str(row.get("collected_at") or now_dt.date().isoformat()),
         }
-        res = self._client.table(self.PRICES_TABLE).insert(payload).execute()
-        inserted = get_rows(res)[0] if get_rows(res) else payload
+        ext_payload = {
+            **base_payload,
+            "city": row.get("city") or base_payload["province"],
+            "item_type": str(row.get("item_type") or "product"),
+            "quantity": float(row.get("quantity") or 1.0),
+            "exchange_rate": float(row["exchange_rate"]) if row.get("exchange_rate") is not None else None,
+            "price_usd": float(row["price_usd"]) if row.get("price_usd") is not None else None,
+            "buyer": row.get("buyer"),
+            "invoice_reference": row.get("invoice_reference"),
+            "confidence_level": float(row.get("confidence_level") or 0.85),
+            "quality_status": str(row.get("quality_status") or "VALID").upper(),
+            "z_score": float(row.get("z_score") or 0.0),
+        }
+        try:
+            res = self._client.table(self.PRICES_TABLE).insert(ext_payload).execute()
+        except Exception:
+            # Retrocompatibilidade caso a migração 058 ainda não tenha sido aplicada no Supabase
+            res = self._client.table(self.PRICES_TABLE).insert(base_payload).execute()
+        inserted = get_rows(res)[0] if get_rows(res) else ext_payload
 
-        # Actualizar/reagregar ponto do mês corrente no histórico
+        # Actualizar/reagregar ponto do mês corrente no histórico excluindo OUTLIERs
         ym = now_dt.strftime("%Y-%m")
         all_same = self.list_prices(
-            country_code=payload["country_code"],
-            product_code=payload["product_code"],
-            province=payload["province"],
+            country_code=base_payload["country_code"],
+            product_code=base_payload["product_code"],
+            province=base_payload["province"],
         )
-        vals = [float(x["price"]) for x in all_same if float(x.get("price") or 0) > 0]
+        vals = [
+            float(x["price"])
+            for x in all_same
+            if float(x.get("price") or 0) > 0 and str(x.get("quality_status") or "VALID").upper() != "OUTLIER"
+        ]
         if vals:
             hist_row = {
-                "product_code": payload["product_code"],
-                "country_code": payload["country_code"],
-                "province": payload["province"],
+                "product_code": base_payload["product_code"],
+                "country_code": base_payload["country_code"],
+                "province": base_payload["province"],
                 "period_ym": ym,
                 "average_price": round(sum(vals) / len(vals), 2),
                 "minimum_price": round(min(vals), 2),
                 "maximum_price": round(max(vals), 2),
-                "currency": payload["currency"],
+                "currency": base_payload["currency"],
                 "sample_count": len(vals),
             }
             self._client.table(self.HISTORY_TABLE).upsert(
@@ -302,3 +328,183 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         row["quota_period_ym"] = current_ym
         row["quota_exceeded"] = False
         return row
+
+    # ── V-MICO Sprint 1: Aliases, ERP Invoices & Price Benchmarks ─────────────
+
+    @staticmethod
+    def _is_missing_vmico_table(exc: Exception) -> bool:
+        msg = str(exc).lower()
+        return any(
+            tok in msg
+            for tok in ("pgrst205", "42p01", "cost_product_aliases", "erp_invoice_headers", "price_benchmarks")
+        )
+
+    def list_product_aliases(self) -> list[dict[str, Any]]:
+        try:
+            res = self._client.table(self.ALIASES_TABLE).select("*").order("created_at", desc=True).limit(1000).execute()
+            return get_rows(res)
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return []
+            raise
+
+    def save_product_alias(self, row: dict[str, Any]) -> dict[str, Any]:
+        payload = {
+            "alias_normalized": str(row["alias_normalized"]).strip().lower(),
+            "raw_example": str(row["raw_example"]).strip(),
+            "product_code": str(row["product_code"]).strip().lower(),
+            "source_system": str(row.get("source_system") or "manual").strip(),
+            "confidence": float(row.get("confidence") or 1.0),
+        }
+        try:
+            res = (
+                self._client.table(self.ALIASES_TABLE)
+                .upsert(payload, on_conflict="alias_normalized")
+                .execute()
+            )
+            rows = get_rows(res)
+            return rows[0] if rows else payload
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                raise ValidationError(
+                    "Tabelas V-MICO ainda não criadas no Supabase. Execute 058_vmico_erp_invoices_benchmarks.sql no SQL Editor."
+                ) from exc
+            raise
+
+    def save_erp_invoice(
+        self,
+        *,
+        header: dict[str, Any],
+        lines: list[dict[str, Any]],
+    ) -> dict[str, Any]:
+        header_payload = {
+            "owner_id": str(header["owner_id"]),
+            "company_id": str(header.get("company_id") or "") or None,
+            "company_name": str(header.get("company_name") or "Empresa Cliente"),
+            "source_system": str(header.get("source_system") or "erp"),
+            "invoice_number": str(header["invoice_number"]),
+            "supplier": header.get("supplier"),
+            "country_code": str(header.get("country_code") or "AO").upper(),
+            "province": str(header.get("province") or "Luanda"),
+            "city": header.get("city") or str(header.get("province") or "Luanda"),
+            "invoice_date": str(header.get("invoice_date") or datetime.now(timezone.utc).date().isoformat()),
+            "currency": str(header.get("currency") or "AOA").upper(),
+            "total_amount": float(header.get("total_amount") or 0.0),
+            "mapped_lines_count": int(header.get("mapped_lines_count") or 0),
+            "published_observations_count": int(header.get("published_observations_count") or 0),
+        }
+        try:
+            h_res = self._client.table(self.INVOICES_TABLE).insert(header_payload).execute()
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                raise ValidationError(
+                    "Execute a migração 058_vmico_erp_invoices_benchmarks.sql no SQL Editor do Supabase antes de importar faturas."
+                ) from exc
+            raise
+
+        saved_header = get_rows(h_res)[0] if get_rows(h_res) else header_payload
+        invoice_id = saved_header.get("id")
+        saved_lines: list[dict[str, Any]] = []
+        if invoice_id and lines:
+            line_rows = [
+                {
+                    "invoice_id": str(invoice_id),
+                    "product_code": ln.get("product_code"),
+                    "raw_sku": ln.get("raw_sku"),
+                    "description": str(ln.get("description") or "")[:300],
+                    "quantity": float(ln.get("quantity") or 1.0),
+                    "unit": str(ln.get("unit") or "un")[:40],
+                    "unit_price": float(ln.get("unit_price") or 0.0),
+                    "net_amount": float(ln.get("net_amount") or 0.0),
+                    "mapping_confidence": float(ln.get("mapping_confidence") or 0.0),
+                    "quality_status": str(ln.get("quality_status") or "VALID"),
+                    "z_score": float(ln.get("z_score") or 0.0),
+                }
+                for ln in lines
+            ]
+            l_res = self._client.table(self.INVOICE_LINES_TABLE).insert(line_rows).execute()
+            saved_lines = get_rows(l_res) or line_rows
+
+        return {**saved_header, "lines": saved_lines}
+
+    def list_erp_invoices(self, *, owner_id: UUID, limit: int = 30) -> list[dict[str, Any]]:
+        try:
+            h_res = (
+                self._client.table(self.INVOICES_TABLE)
+                .select("*")
+                .eq("owner_id", str(owner_id))
+                .order("created_at", desc=True)
+                .limit(limit)
+                .execute()
+            )
+            headers = get_rows(h_res)
+            if not headers:
+                return []
+            ids = [str(h["id"]) for h in headers if h.get("id")]
+            lines_by_inv: dict[str, list[dict[str, Any]]] = {}
+            if ids:
+                l_res = (
+                    self._client.table(self.INVOICE_LINES_TABLE)
+                    .select("*")
+                    .in_("invoice_id", ids)
+                    .execute()
+                )
+                for ln in get_rows(l_res):
+                    lines_by_inv.setdefault(str(ln["invoice_id"]), []).append(ln)
+            return [{**h, "lines": lines_by_inv.get(str(h["id"]), [])} for h in headers]
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return []
+            raise
+
+    def upsert_price_benchmark(self, row: dict[str, Any]) -> dict[str, Any]:
+        payload = {
+            "product_code": str(row["product_code"]).strip().lower(),
+            "country_code": str(row["country_code"]).upper().strip(),
+            "city": str(row.get("city") or "Todas").strip(),
+            "currency": str(row.get("currency") or "AOA").upper().strip(),
+            "erp_avg": row.get("erp_average"),
+            "erp_min": row.get("erp_min"),
+            "erp_max": row.get("erp_max"),
+            "numbeo_avg": row.get("numbeo"),
+            "icp_equivalent": row.get("icp"),
+            "market_avg": float(row.get("market_average") or 0.0),
+            "market_median": float(row.get("market_median") or 0.0),
+            "market_std_dev": float(row.get("market_std_dev") or 0.0),
+            "deviation_numbeo": row.get("deviation_numbeo"),
+            "deviation_icp": row.get("deviation_icp"),
+            "valid_count": int(row.get("valid_count") or 0),
+            "outlier_count": int(row.get("outlier_count") or 0),
+            "confidence_score": float(row.get("confidence_score") or 0.70),
+            "last_update": datetime.now(timezone.utc).isoformat(),
+        }
+        try:
+            res = (
+                self._client.table(self.BENCHMARKS_TABLE)
+                .upsert(payload, on_conflict="product_code,country_code,city")
+                .execute()
+            )
+            rows = get_rows(res)
+            return rows[0] if rows else payload
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return payload
+            raise
+
+    def list_price_benchmarks(
+        self,
+        *,
+        country_code: str | None = None,
+        product_code: str | None = None,
+    ) -> list[dict[str, Any]]:
+        try:
+            q = self._client.table(self.BENCHMARKS_TABLE).select("*").order("last_update", desc=True)
+            if country_code and country_code.upper() != "ALL":
+                q = q.eq("country_code", country_code.upper().strip())
+            if product_code:
+                q = q.eq("product_code", product_code.strip().lower())
+            return get_rows(q.execute())
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return []
+            raise
