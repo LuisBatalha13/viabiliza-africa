@@ -206,6 +206,11 @@ class Config:
         default_factory=lambda: os.getenv("APPYPAY_WEBHOOK_SECRET", "").strip()
     )
 
+    # V-MICO External Intelligence (Numbeo Comercial API opcional)
+    NUMBEO_API_KEY: str = field(
+        default_factory=lambda: os.getenv("NUMBEO_API_KEY", "").strip()
+    )
+
     def __post_init__(self) -> None:
         origins = os.getenv("CORS_ORIGINS", "http://localhost:3000")
         parsed = [o.strip() for o in origins.split(",") if o.strip()]

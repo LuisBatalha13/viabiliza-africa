@@ -14,6 +14,7 @@ import {
   Landmark,
   Network,
   Plus,
+  RefreshCw,
   Send,
   ShieldAlert,
   Trash2,
@@ -142,6 +143,7 @@ export default function ConnectPage() {
   const [salesVolume, setSalesVolume] = useState("15000");
   const [loadingSales, setLoadingSales] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [syncingExternal, setSyncingExternal] = useState(false);
   const [importingInvoice, setImportingInvoice] = useState(false);
   const [lastInvoiceResult, setLastInvoiceResult] = useState<VmicoErpImportResponse | null>(null);
   const [invNumber, setInvNumber] = useState("FA-2026-101");
@@ -482,6 +484,24 @@ export default function ConnectPage() {
       toast.error(err instanceof ApiError ? err.message : "Erro ao gerar relatório PDF V-MICO");
     } finally {
       setExportingPdf(false);
+    }
+  }
+
+  async function handleSyncExternalBenchmarks() {
+    setSyncingExternal(true);
+    try {
+      const res = await connectApi.syncExternalBenchmarks({
+        country: costCountry,
+        city: costProvince === "ALL" ? "Luanda" : costProvince,
+      });
+      toast.success(
+        `World Bank ICP sincronizado (${res.icp.synced_countries} países)${res.numbeo.configured ? ` · Numbeo (${res.numbeo.synced_items} itens)` : " · Numbeo em modo cidade"}.`,
+      );
+      await loadVmicoBenchmarks();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao sincronizar ICP Banco Mundial");
+    } finally {
+      setSyncingExternal(false);
     }
   }
 
@@ -1248,6 +1268,9 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                 <Button size="sm" variant="outline" loading={exportingPdf} onClick={() => void handleExportVmicoPdf()}>
                   <Download className="h-3.5 w-3.5" /> PDF Mercado V-MICO
                 </Button>
+                <Button size="sm" variant="outline" loading={syncingExternal} onClick={() => void handleSyncExternalBenchmarks()}>
+                  <RefreshCw className="h-3.5 w-3.5" /> Sincronizar WB ICP
+                </Button>
               </div>
               <Badge variant="info">Z-Score · IQR · ICP · Holt-Winters</Badge>
             </div>
@@ -1302,14 +1325,24 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                 <p className="text-[11px] text-slate-500">Mediana: {bmDetail.market_median.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</p>
               </Card>
               <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Referência Numbeo</p>
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">Referência Numbeo</p>
+                  <Badge variant={bmDetail.numbeo_source === "numbeo_live_api" ? "success" : "default"}>
+                    {bmDetail.numbeo_source === "numbeo_live_api" ? "API Live" : "Modelo Cidade"}
+                  </Badge>
+                </div>
                 <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
                   {bmDetail.numbeo.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
                 </p>
                 <p className="text-[11px] text-slate-500">Desvio: {bmDetail.deviation_numbeo != null ? `${bmDetail.deviation_numbeo > 0 ? "+" : ""}${bmDetail.deviation_numbeo}%` : "—"}</p>
               </Card>
               <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Equivalente World Bank ICP</p>
+                <div className="flex items-center justify-between gap-1">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">Equivalente World Bank ICP</p>
+                  <Badge variant={bmDetail.icp_source === "wb_icp_live" ? "success" : "default"}>
+                    {bmDetail.icp_source === "wb_icp_live" ? `WB Live ${bmDetail.icp_year ?? ""}` : "Paramétrico"}
+                  </Badge>
+                </div>
                 <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
                   {bmDetail.icp.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
                 </p>

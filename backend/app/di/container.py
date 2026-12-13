@@ -473,6 +473,7 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     ForecastProductSalesUseCase,
     GenerateDynamicBudgetUseCase,
     GetCanonicalCompanyFinancialsUseCase,
+    GetExternalBenchmarksStatusUseCase,
     ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
     LearnProductAliasUseCase,
@@ -485,6 +486,7 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     QuerySectorIndicesUseCase,
     StandardizeBankFeedUseCase,
     StandardizeErpFeedUseCase,
+    SyncExternalBenchmarksUseCase,
 )
 from app.infrastructure.supabase.validation_lab_repository import SupabaseValidationLabRepository
 from app.application.use_cases.validation.validation_use_cases import (
@@ -836,6 +838,8 @@ class Container:
     export_vmico_market_pdf_use_case: ExportVmicoMarketPdfUseCase
     list_vmico_budget_templates_use_case: ListVmicoBudgetTemplatesUseCase
     generate_dynamic_budget_use_case: GenerateDynamicBudgetUseCase
+    sync_external_benchmarks_use_case: SyncExternalBenchmarksUseCase
+    get_external_benchmarks_status_use_case: GetExternalBenchmarksStatusUseCase
     error_telemetry_repository: SupabaseErrorTelemetryRepository
 
     # ViabilizA+ Model Validation Lab
@@ -2301,6 +2305,12 @@ def build_container(config: Config | None = None) -> Container:
         list_vmico_budget_templates_use_case=ListVmicoBudgetTemplatesUseCase(connect_cost_repository),
         generate_dynamic_budget_use_case=GenerateDynamicBudgetUseCase(
             connect_cost_repository, fx_rate_repository, bulk_create_cost_items_use_case
+        ),
+        sync_external_benchmarks_use_case=SyncExternalBenchmarksUseCase(
+            connect_cost_repository, config.NUMBEO_API_KEY
+        ),
+        get_external_benchmarks_status_use_case=GetExternalBenchmarksStatusUseCase(
+            connect_cost_repository, config.NUMBEO_API_KEY
         ),
         validation_lab_repository=validation_lab_repository,
         run_validation_lab_use_case=RunValidationLabUseCase(

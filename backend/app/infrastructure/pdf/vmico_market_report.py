@@ -269,7 +269,17 @@ def generate_vmico_market_pdf(
             ("PADDING", (0, 0), (-1, -1), 4),
         ])
     )
-    flows.extend([t_bm, Spacer(1, 0.45 * cm)])
+    icp_src = str((focus_benchmark or {}).get("icp_source") or (benchmarks_list[0].get("icp_source") if benchmarks_list else "parametric_icp_model"))
+    icp_yr = (focus_benchmark or {}).get("icp_year") or (benchmarks_list[0].get("icp_year") if benchmarks_list else None)
+    num_src = str((focus_benchmark or {}).get("numbeo_source") or (benchmarks_list[0].get("numbeo_source") if benchmarks_list else "parametric_city_model"))
+    icp_lbl = f"World Bank Open Data ICP Ao Vivo ({icp_yr})" if icp_src == "wb_icp_live" else "Modelo Paramétrico ICP V-MICO"
+    num_lbl = "Numbeo Official API Cache" if num_src == "numbeo_live_api" else "Modelo Paramétrico de Cidade V-MICO"
+    flows.extend([
+        t_bm,
+        Spacer(1, 0.15 * cm),
+        Paragraph(f"<i><b>Proveniência Externa:</b> ICP = {icp_lbl} · Numbeo = {num_lbl}.</i>", p_style),
+        Spacer(1, 0.4 * cm),
+    ])
 
     # Secção 3: Previsão NumPy Holt-Winters para o item em foco
     if price_forecast_payload:

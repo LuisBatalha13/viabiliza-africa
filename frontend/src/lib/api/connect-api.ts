@@ -260,4 +260,11 @@ export const connectApi = {
   }) {
     return apiRequest<VmicoDynamicBudgetResponse>("/budget/generate", "POST", payload);
   },
+
+  syncExternalBenchmarks(payload?: { country?: string; city?: string }) {
+    return apiRequest<{
+      icp: { provider: string; synced_countries: number; errors?: string[]; synced_at?: string };
+      numbeo: { configured: boolean; synced_items: number; reason?: string };
+    }>("/prices/external/sync", "POST", payload ?? { country: "AO", city: "Luanda" });
+  },
 };

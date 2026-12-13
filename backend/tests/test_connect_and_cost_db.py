@@ -18,6 +18,7 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     ForecastProductSalesUseCase,
     GenerateDynamicBudgetUseCase,
     GetCanonicalCompanyFinancialsUseCase,
+    GetExternalBenchmarksStatusUseCase,
     ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
     LearnProductAliasUseCase,
@@ -55,6 +56,8 @@ class _MemConnectCostRepo:
         self.aliases: list[dict] = []
         self.invoices: list[dict] = []
         self.benchmarks: list[dict] = []
+        self.icp_cache: list[dict] = []
+        self.numbeo_cache: list[dict] = []
 
     def list_products(self, *, category=None):
         if category and category != "all":
@@ -181,6 +184,28 @@ class _MemConnectCostRepo:
 
     def list_budget_templates(self):
         return get_seed_budget_templates()
+
+    def upsert_external_icp_cache(self, rows):
+        by_cc = {r["country_code"]: dict(r) for r in self.icp_cache}
+        for r in rows:
+            by_cc[r["country_code"]] = dict(r)
+        self.icp_cache = list(by_cc.values())
+        return self.icp_cache
+
+    def list_external_icp_cache(self):
+        return list(self.icp_cache)
+
+    def upsert_external_numbeo_cache(self, rows):
+        self.numbeo_cache.extend(rows)
+        return list(rows)
+
+    def list_external_numbeo_cache(self, *, country_code=None, city=None):
+        out = list(self.numbeo_cache)
+        if country_code and country_code != "ALL":
+            out = [r for r in out if r["country_code"].upper() == country_code.upper()]
+        if city and city.lower() not in ("all", "todas"):
+            out = [r for r in out if r["city"].lower() == city.lower()]
+        return out
 
 
 class ConnectAndCostDbTests(unittest.TestCase):
@@ -563,6 +588,36 @@ class ConnectAndCostDbTests(unittest.TestCase):
         self.assertGreater(risk["alerts_count"], 0)
         self.assertGreater(risk["estimated_eac_exposure_delta"], 0)
         self.assertGreater(risk["projected_eac_with_market_drift"], 122_000_000.0)
+
+    def test_vmico_live_icp_and_numbeo_provenance(self) -> None:
+        # 1) Estado inicial transparente (sem cache ainda -> fallback explícito)
+        st0 = GetExternalBenchmarksStatusUseCase(self.repo, numbeo_api_key="").execute(country_code="ZA")
+        self.assertFalse(st0["icp_live_cached"])
+        self.assertFalse(st0["numbeo_api_configured"])
+
+        bm0 = QueryPriceBenchmarkUseCase(self.repo).execute(item_query="salario_operario_mes", country_code="ZA", display_currency="ZAR")
+        self.assertEqual(bm0["icp_source"], "parametric_icp_model")
+        self.assertEqual(bm0["numbeo_source"], "parametric_city_model")
+
+        # 2) Cache ICP real World Bank (PA.NUS.PPP / PA.NUS.FCRF) + cache Numbeo oficial
+        self.repo.upsert_external_icp_cache([
+            {"country_code": "AO", "iso3_code": "AGO", "price_level_ratio": 0.3541, "private_price_level_ratio": 0.3992, "data_year": "2025"},
+            {"country_code": "ZA", "iso3_code": "ZAF", "price_level_ratio": 0.4148, "private_price_level_ratio": 0.4327, "data_year": "2025"},
+        ])
+        self.repo.upsert_external_numbeo_cache([
+            {"country_code": "ZA", "city": "Johannesburg", "product_code": "salario_operario_mes", "price_local": 8950.0, "currency": "ZAR"}
+        ])
+
+        bm1 = QueryPriceBenchmarkUseCase(self.repo).execute(
+            item_query="salario_operario_mes",
+            country_code="ZA",
+            city="Johannesburg",
+            display_currency="ZAR",
+        )
+        self.assertEqual(bm1["icp_source"], "wb_icp_live")
+        self.assertEqual(bm1["icp_year"], "2025")
+        self.assertEqual(bm1["numbeo_source"], "numbeo_live_api")
+        self.assertAlmostEqual(bm1["numbeo"], 8950.0, places=1)
 
 
 if __name__ == "__main__":

@@ -362,3 +362,26 @@ def generate_vmico_dynamic_budget():
         actor_id=_effective_owner_id(),
     )
     return jsonify(res), 200
+
+
+@connect_bp.post("/prices/external/sync")
+@require_auth
+def sync_external_benchmarks():
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.sync_external_benchmarks_use_case.execute(
+        country_code=str(body.get("country") or "AO"),
+        city=str(body.get("city") or "Luanda"),
+    )
+    return jsonify(res), 200
+
+
+@connect_bp.get("/prices/external/status")
+@require_auth_or_api_key
+def get_external_benchmarks_status():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.get_external_benchmarks_status_use_case.execute(
+        country_code=request.args.get("country") or "AO",
+        city=request.args.get("city"),
+    )
+    return jsonify(res), 200

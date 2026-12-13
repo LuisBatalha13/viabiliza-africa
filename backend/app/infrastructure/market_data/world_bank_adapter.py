@@ -104,3 +104,117 @@ def sync_world_bank_indicators(
         "errors": errors[:5],
         "synced_at": now_iso,
     }
+
+
+# ── V-MICO Live World Bank ICP (Paridade de Poder de Compra & Price Level Ratio)
+
+
+WB_ICP_MRNEV_URL = (
+    "https://api.worldbank.org/v2/country/{iso3_list}/indicator/{indicator}?format=json&per_page=120&mrnev=1"
+)
+
+WB_ICP_COUNTRY_MAP: dict[str, str] = {
+    "AO": "AGO",
+    "ZA": "ZAF",
+    "MZ": "MOZ",
+    "NA": "NAM",
+    "BW": "BWA",
+    "ZM": "ZMB",
+    "NG": "NGA",
+    "CV": "CPV",
+}
+
+_WB_ICP_INDICATORS: dict[str, str] = {
+    "PA.NUS.PPP": "ppp_gdp",
+    "PA.NUS.PRVT.PP": "ppp_private",
+    "PA.NUS.FCRF": "wb_exchange_rate",
+}
+
+
+def _fetch_wb_icp_series(
+    ind_id: str,
+    col_name: str,
+    iso3_str: str,
+    timeout: float,
+) -> tuple[str, list[dict[str, Any]], str | None]:
+    url = WB_ICP_MRNEV_URL.format(iso3_list=iso3_str, indicator=ind_id)
+    try:
+        resp = requests.get(url, timeout=timeout)
+        if resp.status_code != 200:
+            return col_name, [], f"{ind_id}: HTTP {resp.status_code}"
+        payload = resp.json()
+        if not isinstance(payload, list) or len(payload) < 2 or not isinstance(payload[1], list):
+            return col_name, [], None
+        return col_name, payload[1], None
+    except Exception as exc:
+        return col_name, [], f"{ind_id}: {type(exc).__name__}"
+
+
+def sync_world_bank_icp(
+    country_codes: list[str] | None = None,
+    *,
+    timeout: float = 8.0,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Busca PPP (PA.NUS.PPP, PA.NUS.PRVT.PP) e câmbio (PA.NUS.FCRF) ao vivo na API World Bank v2."""
+    targets = [c.upper().strip() for c in (country_codes or list(WB_ICP_COUNTRY_MAP.keys())) if c.upper().strip() in WB_ICP_COUNTRY_MAP]
+    if not targets:
+        targets = list(WB_ICP_COUNTRY_MAP.keys())
+
+    iso3_to_cc = {WB_ICP_COUNTRY_MAP[cc]: cc for cc in targets}
+    iso3_str = ";".join(sorted(iso3_to_cc.keys()))
+    records: dict[str, dict[str, Any]] = {
+        cc: {
+            "country_code": cc,
+            "iso3_code": WB_ICP_COUNTRY_MAP[cc],
+            "ppp_gdp": None,
+            "ppp_private": None,
+            "wb_exchange_rate": None,
+            "price_level_ratio": None,
+            "private_price_level_ratio": None,
+            "data_year": None,
+            "source_provider": "World Bank Open Data API (v2) — ICP PPP (PA.NUS.PPP / PA.NUS.PRVT.PP / PA.NUS.FCRF)",
+        }
+        for cc in targets
+    }
+    errors: list[str] = []
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(
+            pool.map(lambda kv: _fetch_wb_icp_series(kv[0], kv[1], iso3_str, timeout), _WB_ICP_INDICATORS.items())
+        )
+
+    for col_name, obs_list, err in results:
+        if err:
+            errors.append(err)
+            continue
+        for obs in obs_list:
+            iso3 = str(obs.get("countryiso3code") or "").upper()
+            cc = iso3_to_cc.get(iso3)
+            val = obs.get("value")
+            yr = str(obs.get("date") or "")
+            if not cc or val is None:
+                continue
+            records[cc][col_name] = round(float(val), 6)
+            if yr and (not records[cc]["data_year"] or yr > str(records[cc]["data_year"])):
+                records[cc]["data_year"] = yr
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    valid_rows: list[dict[str, Any]] = []
+    for cc, rec in records.items():
+        fx = float(rec.get("wb_exchange_rate") or 0.0)
+        ppp_g = float(rec.get("ppp_gdp") or 0.0)
+        ppp_p = float(rec.get("ppp_private") or 0.0)
+        if fx > 0 and ppp_g > 0:
+            rec["price_level_ratio"] = round(ppp_g / fx, 4)
+        if fx > 0 and ppp_p > 0:
+            rec["private_price_level_ratio"] = round(ppp_p / fx, 4)
+        if rec.get("price_level_ratio") is not None or rec.get("ppp_gdp") is not None:
+            rec["synced_at"] = now_iso
+            valid_rows.append(rec)
+
+    return valid_rows, {
+        "provider": "World Bank Open Data API v2 (ICP PPP)",
+        "synced_countries": len(valid_rows),
+        "errors": errors,
+        "synced_at": now_iso,
+    }

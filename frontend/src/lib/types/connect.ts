@@ -168,7 +168,11 @@ export interface VmicoPriceBenchmark {
   erp_min: number | null;
   erp_max: number | null;
   numbeo: number;
+  numbeo_source?: string;
   icp: number;
+  icp_source?: string;
+  icp_year?: string | null;
+  icp_price_level_ratio?: number | null;
   market_average: number;
   market_median: number;
   market_std_dev: number;

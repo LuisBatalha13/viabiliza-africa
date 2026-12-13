@@ -42,6 +42,8 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     SALES_FORECASTS_TABLE = "sales_forecasts"
     BUDGET_TEMPLATES_TABLE = "budget_templates"
     BUDGET_LINES_TABLE = "budget_lines"
+    EXTERNAL_ICP_TABLE = "external_icp_country_cache"
+    EXTERNAL_NUMBEO_TABLE = "external_numbeo_cache"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -353,6 +355,8 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
                 "sales_forecasts",
                 "budget_templates",
                 "budget_lines",
+                "external_icp_country_cache",
+                "external_numbeo_cache",
             )
         )
 
@@ -493,6 +497,9 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
             "valid_count": int(row.get("valid_count") or 0),
             "outlier_count": int(row.get("outlier_count") or 0),
             "confidence_score": float(row.get("confidence_score") or 0.70),
+            "icp_source": str(row.get("icp_source") or "parametric_icp_model"),
+            "icp_year": row.get("icp_year"),
+            "numbeo_source": str(row.get("numbeo_source") or "parametric_city_model"),
             "last_update": datetime.now(timezone.utc).isoformat(),
         }
         try:
@@ -602,4 +609,58 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         except Exception as exc:
             if self._is_missing_vmico_table(exc):
                 return seed
+            raise
+
+    def upsert_external_icp_cache(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        try:
+            res = (
+                self._client.table(self.EXTERNAL_ICP_TABLE)
+                .upsert(rows, on_conflict="country_code")
+                .execute()
+            )
+            return get_rows(res) or rows
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return rows
+            raise
+
+    def list_external_icp_cache(self) -> list[dict[str, Any]]:
+        try:
+            res = self._client.table(self.EXTERNAL_ICP_TABLE).select("*").order("country_code").execute()
+            return get_rows(res)
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return []
+            raise
+
+    def upsert_external_numbeo_cache(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not rows:
+            return []
+        try:
+            res = (
+                self._client.table(self.EXTERNAL_NUMBEO_TABLE)
+                .upsert(rows, on_conflict="country_code,city,product_code")
+                .execute()
+            )
+            return get_rows(res) or rows
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return rows
+            raise
+
+    def list_external_numbeo_cache(
+        self, *, country_code: str | None = None, city: str | None = None
+    ) -> list[dict[str, Any]]:
+        try:
+            q = self._client.table(self.EXTERNAL_NUMBEO_TABLE).select("*")
+            if country_code and country_code.upper() != "ALL":
+                q = q.eq("country_code", country_code.upper().strip())
+            if city and city.lower() not in ("all", "todas"):
+                q = q.eq("city", city.strip())
+            return get_rows(q.execute())
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return []
             raise

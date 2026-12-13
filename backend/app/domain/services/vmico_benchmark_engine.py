@@ -42,6 +42,19 @@ _NUMBEO_CITY_ADJUSTMENT: dict[str, float] = {
 
 _ERP_SOURCE_TYPES = frozenset({"erp", "erp_invoice", "contabiliza", "public_procurement"})
 
+# Elasticidade sectorial à paridade de poder de compra local (ICP):
+# Bens transaccionáveis internacionais (equipamentos, IT) têm menor aderência ao PLR local;
+# Mão-de-obra e construção têm forte aderência ao nível de preços interno (ICP).
+_ICP_TRADABILITY_ELASTICITY: dict[str, float] = {
+    "labor": 1.00,
+    "construction": 0.55,
+    "agriculture": 0.60,
+    "logistics": 0.45,
+    "energy": 0.30,
+    "equipment": 0.22,
+    "technology": 0.20,
+}
+
 
 def compute_external_references(
     *,
@@ -49,25 +62,60 @@ def compute_external_references(
     country_code: str,
     city: str | None,
     display_currency: str,
-) -> dict[str, float]:
-    """Calcula referências ICP (World Bank PPP) e Numbeo convertidas para a moeda de saída."""
+    icp_cache_by_country: dict[str, dict[str, Any]] | None = None,
+    numbeo_cache_by_code: dict[str, dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Calcula referências ICP (World Bank PPP ao vivo ou fallback) e Numbeo (API/Cache ou fallback)."""
     cc = (country_code or "AO").upper().strip()
+    p_code = str(product.get("product_code") or "").lower().strip()
     cat = str(product.get("category") or "construction").lower().strip()
     base_aoa = float(product.get("base_price_aoa") or 0.0)
     base_ccy = fx_service.convert_amount(base_aoa, "AOA", display_currency)
 
+    # 1) ICP: usar dados vivos da API World Bank (PA.NUS.PPP / PA.NUS.PRVT.PP / PA.NUS.FCRF) quando disponíveis
+    icp_source = "parametric_icp_model"
+    icp_year: str | None = None
+    icp_plr: float | None = None
     icp_factor = _ICP_COUNTRY_FACTORS.get(cc, _ICP_COUNTRY_FACTORS["AO"]).get(cat, 1.00)
-    # ICP reflecte referência internacional estrutural ajustada à paridade do país
     icp_ref = round(base_ccy * icp_factor * 0.96, 2)
 
+    if icp_cache_by_country and cc in icp_cache_by_country:
+        row_cc = icp_cache_by_country[cc]
+        row_ao = icp_cache_by_country.get("AO")
+        plr_col = "private_price_level_ratio" if cat in ("labor", "agriculture", "logistics") else "price_level_ratio"
+        plr_cc = float(row_cc.get(plr_col) or row_cc.get("price_level_ratio") or 0.0)
+        plr_ao = float((row_ao or {}).get(plr_col) or (row_ao or {}).get("price_level_ratio") or 0.36)
+        if plr_cc > 0 and plr_ao > 0:
+            elast = _ICP_TRADABILITY_ELASTICITY.get(cat, 0.50)
+            ratio = (plr_cc / plr_ao)
+            icp_multiplier = (1.0 - elast) + elast * ratio
+            icp_ref = round(base_ccy * icp_multiplier, 2)
+            icp_source = "wb_icp_live"
+            icp_year = str(row_cc.get("data_year") or "") or None
+            icp_plr = round(plr_cc, 4)
+
+    # 2) Numbeo: usar cache sincronizado de API oficial se existir para este item + praça
+    numbeo_source = "parametric_city_model"
     city_clean = (city or "").strip()
     city_key = f"{cc}:{city_clean}" if city_clean else ""
     numbeo_factor = _NUMBEO_CITY_ADJUSTMENT.get(city_key, icp_factor * 1.03)
     numbeo_ref = round(base_ccy * numbeo_factor, 2)
 
+    if numbeo_cache_by_code and p_code in numbeo_cache_by_code:
+        nc_row = numbeo_cache_by_code[p_code]
+        raw_px = float(nc_row.get("price_local") or 0.0)
+        if raw_px > 0:
+            src_ccy = str(nc_row.get("currency") or display_currency).upper()
+            numbeo_ref = round(fx_service.convert_amount(raw_px, src_ccy, display_currency), 2)
+            numbeo_source = "numbeo_live_api"
+
     return {
         "icp_equivalent": icp_ref,
+        "icp_source": icp_source,
+        "icp_year": icp_year,
+        "icp_price_level_ratio": icp_plr,
         "numbeo_avg": numbeo_ref,
+        "numbeo_source": numbeo_source,
     }
 
 
@@ -84,6 +132,8 @@ def compute_price_benchmark(
     country_code: str,
     city: str | None,
     display_currency: str,
+    icp_cache_by_country: dict[str, dict[str, Any]] | None = None,
+    numbeo_cache_by_code: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Gera o objecto PriceBenchmark completo com métricas ERP, Mercado, Numbeo e ICP."""
     cc = (country_code or "AO").upper().strip()
@@ -95,6 +145,8 @@ def compute_price_benchmark(
         country_code=cc,
         city=city if city_label != "Todas" else None,
         display_currency=tgt_ccy,
+        icp_cache_by_country=icp_cache_by_country,
+        numbeo_cache_by_code=numbeo_cache_by_code,
     )
     numbeo_avg = ext_refs["numbeo_avg"]
     icp_eq = ext_refs["icp_equivalent"]
@@ -162,7 +214,11 @@ def compute_price_benchmark(
         "erp_min": erp_min,
         "erp_max": erp_max,
         "numbeo": numbeo_avg,
+        "numbeo_source": ext_refs["numbeo_source"],
         "icp": icp_eq,
+        "icp_source": ext_refs["icp_source"],
+        "icp_year": ext_refs["icp_year"],
+        "icp_price_level_ratio": ext_refs["icp_price_level_ratio"],
         "market_average": market_avg,
         "market_median": market_median,
         "market_std_dev": market_std,

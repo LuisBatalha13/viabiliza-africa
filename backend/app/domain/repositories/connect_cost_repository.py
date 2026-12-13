@@ -117,3 +117,23 @@ class IConnectCostRepository(ABC):
     def list_budget_templates(self) -> list[dict[str, Any]]:
         """Lista templates dinâmicos de orçamento com as respectivas linhas/fórmulas."""
 
+    # ── Live External Benchmarks Cache (World Bank ICP & Optional Numbeo) ──────
+
+    @abstractmethod
+    def upsert_external_icp_cache(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Persiste cache vivo dos indicadores PPP/ICP do Banco Mundial."""
+
+    @abstractmethod
+    def list_external_icp_cache(self) -> list[dict[str, Any]]:
+        """Lista cache vivo ICP por país."""
+
+    @abstractmethod
+    def upsert_external_numbeo_cache(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Persiste cotações Numbeo sincronizadas via API oficial."""
+
+    @abstractmethod
+    def list_external_numbeo_cache(
+        self, *, country_code: str | None = None, city: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Lista cache Numbeo filtrado por país/cidade."""
+

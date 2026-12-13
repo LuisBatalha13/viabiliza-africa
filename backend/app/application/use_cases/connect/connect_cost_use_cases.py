@@ -45,7 +45,26 @@ from app.domain.services.vmico_mapping_engine import (
 )
 from app.domain.services.vmico_quality_engine import classify_price_observation
 from app.infrastructure.financial.ipo_valuation_engine import compute_ipo_valuation
+from app.infrastructure.market_data.numbeo_adapter import sync_numbeo_city_prices
+from app.infrastructure.market_data.world_bank_adapter import sync_world_bank_icp
 from app.infrastructure.pdf.vmico_market_report import generate_vmico_market_pdf
+
+
+def _load_external_benchmark_caches(
+    repo: IConnectCostRepository,
+    *,
+    country_code: str,
+    city: str | None,
+) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]]]:
+    icp_rows = repo.list_external_icp_cache() if hasattr(repo, "list_external_icp_cache") else []
+    icp_map = {str(r["country_code"]).upper(): r for r in icp_rows if r.get("country_code")}
+    numbeo_rows = (
+        repo.list_external_numbeo_cache(country_code=country_code, city=city)
+        if hasattr(repo, "list_external_numbeo_cache")
+        else []
+    )
+    numbeo_map = {str(r["product_code"]).lower(): r for r in numbeo_rows if r.get("product_code")}
+    return icp_map, numbeo_map
 
 
 class QueryPricesUseCase:
@@ -771,6 +790,7 @@ class ImportErpInvoicesUseCase:
         )
 
         # Recalcular e gravar snapshot de benchmarks para todos os códigos afectados
+        icp_map, numbeo_map = _load_external_benchmark_caches(self._repo, country_code=country_code, city=city)
         updated_benchmarks: list[dict[str, Any]] = []
         for code in sorted(affected_codes):
             prod = by_code[code.lower()]
@@ -781,6 +801,8 @@ class ImportErpInvoicesUseCase:
                 country_code=country_code,
                 city=city,
                 display_currency=ccy,
+                icp_cache_by_country=icp_map,
+                numbeo_cache_by_code=numbeo_map,
             )
             self._repo.upsert_price_benchmark(bm)
             updated_benchmarks.append(bm)
@@ -864,6 +886,7 @@ class QueryPriceBenchmarkUseCase:
 
         if target_code:
             prod = by_code[target_code.lower()]
+            icp_map, numbeo_map = _load_external_benchmark_caches(self._repo, country_code=cc, city=city)
             obs = self._repo.list_prices(
                 country_code=cc,
                 product_code=target_code,
@@ -879,6 +902,8 @@ class QueryPriceBenchmarkUseCase:
                 country_code=cc,
                 city=city,
                 display_currency=tgt_ccy,
+                icp_cache_by_country=icp_map,
+                numbeo_cache_by_code=numbeo_map,
             )
             outliers_sample = [
                 {
@@ -935,6 +960,7 @@ class QueryPriceBenchmarkUseCase:
         for o in all_country_obs:
             obs_by_code.setdefault(str(o.get("product_code") or "").lower(), []).append(o)
 
+        icp_map, numbeo_map = _load_external_benchmark_caches(self._repo, country_code=cc, city=city)
         items_out: list[dict[str, Any]] = []
         for code in anchor_codes:
             prod = by_code.get(code)
@@ -946,6 +972,8 @@ class QueryPriceBenchmarkUseCase:
                 country_code=cc,
                 city=city,
                 display_currency=tgt_ccy,
+                icp_cache_by_country=icp_map,
+                numbeo_cache_by_code=numbeo_map,
             )
             items_out.append(bm)
 
@@ -1445,4 +1473,61 @@ class GenerateDynamicBudgetUseCase:
         return {
             **budget,
             "injected_to_project": injected_result,
+        }
+
+
+# ── Live External Benchmarks Sync & Provenance Status (WB ICP & Numbeo)
+
+
+class SyncExternalBenchmarksUseCase:
+    """POST /api/v1/prices/external/sync — Sincroniza World Bank ICP ao vivo (+ Numbeo API se configurada)."""
+
+    def __init__(self, repo: IConnectCostRepository, numbeo_api_key: str = "") -> None:
+        self._repo = repo
+        self._numbeo_key = numbeo_api_key
+
+    def execute(
+        self,
+        *,
+        country_code: str = "AO",
+        city: str = "Luanda",
+    ) -> dict[str, Any]:
+        icp_rows, icp_meta = sync_world_bank_icp()
+        if icp_rows:
+            self._repo.upsert_external_icp_cache(icp_rows)
+
+        numbeo_rows, numbeo_meta = sync_numbeo_city_prices(
+            country_code=country_code,
+            city=city,
+            api_key=self._numbeo_key,
+        )
+        if numbeo_rows:
+            self._repo.upsert_external_numbeo_cache(numbeo_rows)
+
+        return {
+            "icp": icp_meta,
+            "numbeo": numbeo_meta,
+            "countries_cached": self._repo.list_external_icp_cache(),
+        }
+
+
+class GetExternalBenchmarksStatusUseCase:
+    """GET /api/v1/prices/external/status — Estado real das fontes externas ICP e Numbeo."""
+
+    def __init__(self, repo: IConnectCostRepository, numbeo_api_key: str = "") -> None:
+        self._repo = repo
+        self._numbeo_key = numbeo_api_key
+
+    def execute(self, *, country_code: str = "AO", city: str | None = None) -> dict[str, Any]:
+        icp_rows = self._repo.list_external_icp_cache()
+        cc = (country_code or "AO").upper().strip()
+        icp_country = next((r for r in icp_rows if str(r.get("country_code")).upper() == cc), None)
+        numbeo_rows = self._repo.list_external_numbeo_cache(country_code=cc, city=city)
+        return {
+            "country": cc,
+            "icp_live_cached": icp_country is not None,
+            "icp_countries_count": len(icp_rows),
+            "icp_country": icp_country,
+            "numbeo_api_configured": bool(self._numbeo_key.strip()),
+            "numbeo_cached_items": len(numbeo_rows),
         }

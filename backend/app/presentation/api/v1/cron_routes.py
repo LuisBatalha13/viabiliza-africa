@@ -11,7 +11,10 @@ from flask import Blueprint, g, jsonify, request
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
 from app.infrastructure.market_data.market_feed_adapter import sync_yahoo_delayed_quotes
-from app.infrastructure.market_data.world_bank_adapter import sync_world_bank_indicators
+from app.infrastructure.market_data.world_bank_adapter import (
+    sync_world_bank_icp,
+    sync_world_bank_indicators,
+)
 
 cron_bp = Blueprint("cron", __name__, url_prefix="/api/v1/cron")
 
@@ -55,6 +58,14 @@ def cron_sync_all():
         results["aeo_sync"] = meta_a
     except Exception as exc:
         results["aeo_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
+
+    try:
+        icp_rows, meta_icp = sync_world_bank_icp()
+        if icp_rows:
+            container.connect_cost_repository.upsert_external_icp_cache(icp_rows)
+        results["vmico_icp_sync"] = meta_icp
+    except Exception as exc:
+        results["vmico_icp_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
 
     try:
         results["payments_reconcile"] = container.reconcile_pending_appypay_payments_use_case.execute(limit=40)
