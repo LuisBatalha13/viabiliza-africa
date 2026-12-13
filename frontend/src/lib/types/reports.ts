@@ -10,7 +10,7 @@ export type ReportType =
   | "bfa"
   | "bda"
   | "fada";
-export type ReportLanguage = "pt" | "en";
+export type ReportLanguage = "pt" | "en" | "fr";
 export type ReportTemplateStyle =
   | "classic"
   | "modern"

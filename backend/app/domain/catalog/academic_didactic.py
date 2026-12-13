@@ -7,6 +7,7 @@ from typing import Any
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metrics
 from app.domain.catalog.economic_context import compute_economic_impact_metrics
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text
 
 # Parâmetros indicativos CAPM & Soberanos por mercado universitário africano (uso didáctico)
 _COUNTRY_CAPM_DEFAULTS: dict[str, dict[str, Any]] = {
@@ -154,8 +155,8 @@ def build_academic_pedagogical_pack(
     assump = data.assumptions or {}
     fx = float(data.exchange_rate or 1.0)
     ccy = data.report_currency or p.currency or "AOA"
-    lang = (getattr(data, "report_language", "pt") or "pt").lower().strip()
-    is_en = lang == "en"
+    lang = normalize_report_lang(getattr(data, "report_language", "pt"))
+    is_en = lang in ("en", "fr")
     country_code = (getattr(p, "country", "AO") or "AO").upper().strip()
     horizon = max(1, int(p.horizon_years or 5))
 
@@ -613,8 +614,22 @@ def build_academic_pedagogical_pack(
             ("7", reg_author, reg_title, reg_scope),
         ]
 
-    return {
-        "language": "en" if is_en else "pt",
+    def _fr_walk(obj: Any) -> Any:
+        if isinstance(obj, str):
+            return translate_en_to_fr_report_text(obj)
+        if isinstance(obj, list):
+            return [_fr_walk(x) for x in obj]
+        if isinstance(obj, tuple):
+            return tuple(_fr_walk(x) for x in obj)
+        if isinstance(obj, dict):
+            return {
+                k: (v if k in {"country_code", "currency", "language", "rf_basis", "num", "year"} else _fr_walk(v))
+                for k, v in obj.items()
+            }
+        return obj
+
+    pack: dict[str, Any] = {
+        "language": lang,
         "include_teacher_guide": include_teacher_guide,
         "currency": ccy,
         "horizon": horizon,
@@ -640,3 +655,11 @@ def build_academic_pedagogical_pack(
         "case_study_questions": case_study_questions,
         "bibliography": bibliography,
     }
+    if lang == "fr":
+        pack["capm_breakdown"]["country_label"] = c_pack.get("name_fr", c_pack["name_en"])
+        pack["didactic_callouts"] = _fr_walk(pack["didactic_callouts"])
+        pack["glossary"] = _fr_walk(pack["glossary"])
+        pack["case_study_questions"] = _fr_walk(pack["case_study_questions"])
+        pack["formulas_walkthrough"] = _fr_walk(pack["formulas_walkthrough"])
+        pack["bibliography"] = _fr_walk(pack["bibliography"])
+    return pack

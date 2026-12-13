@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Building2, FileCheck, Layers, Users } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { fadeUp, staggerContainer } from "@/features/marketing/lib/landing-motion";
 
-const STATS = [
-  { value: 40, suffix: "+", label: "Indicadores financeiros", icon: Layers },
-  { value: 6, suffix: "+", label: "Sectores modelados", icon: Building2 },
-  { value: 100, suffix: "%", label: "Rastreabilidade", icon: FileCheck },
-  { value: 24, suffix: "/7", label: "Plataforma cloud", icon: Users },
+const STAT_DEFS = [
+  { value: 60, suffix: "+", pt: "Indicadores financeiros", en: "Financial KPIs", fr: "Indicateurs financiers", icon: Layers },
+  { value: 29, suffix: "", pt: "Mercados africanos", en: "African markets", fr: "Marchés africains", icon: Building2 },
+  { value: 100, suffix: "%", pt: "Rastreabilidade", en: "Traceability", fr: "Traçabilité", icon: FileCheck },
+  { value: 24, suffix: "/7", pt: "Plataforma cloud", en: "Cloud platform", fr: "Plateforme cloud", icon: Users },
 ];
 
 function StatCounter({
@@ -86,7 +88,9 @@ function StatCounter({
 }
 
 export function LandingStatsSection() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
+  const stats = STAT_DEFS.map((s) => ({ ...s, label: tri(locale, s.pt, s.en, s.fr) }));
 
   return (
     <section className="relative overflow-hidden bg-[#0a1a2e] py-16 md:py-20">
@@ -109,8 +113,12 @@ export function LandingStatsSection() {
           viewport={{ once: true }}
           className="mb-12 text-center"
         >
-          <p className="landing-eyebrow-light mb-2 text-[#c6a43f]">Números que importam</p>
-          <h2 className="landing-heading-lg text-white">Credibilidade em cada indicador</h2>
+          <p className="landing-eyebrow-light mb-2 text-[#c6a43f]">
+            {tri(locale, "Números que importam", "Numbers that matter", "Des chiffres qui comptent")}
+          </p>
+          <h2 className="landing-heading-lg text-white">
+            {tri(locale, "Credibilidade em cada indicador", "Credibility in every metric", "Crédibilité dans chaque indicateur")}
+          </h2>
         </motion.div>
         <motion.div
           initial="hidden"
@@ -119,7 +127,7 @@ export function LandingStatsSection() {
           variants={staggerContainer(0.12)}
           className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4"
         >
-          {STATS.map((s, i) => (
+          {stats.map((s, i) => (
             <StatCounter key={s.label} {...s} index={i} />
           ))}
         </motion.div>

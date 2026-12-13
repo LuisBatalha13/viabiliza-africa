@@ -1,16 +1,18 @@
 import { en } from "./messages/en";
+import { fr } from "./messages/fr";
 import { pt, type Messages } from "./messages/pt";
 
-export type AppLocale = "pt" | "en";
+export type AppLocale = "pt" | "en" | "fr";
 
 export const STORAGE_KEY = "viabiliza-locale";
 
-export const messages: Record<AppLocale, Messages> = { pt, en };
+export const messages: Record<AppLocale, Messages> = { pt, en, fr };
 
 export function getStoredLocale(): AppLocale {
   if (typeof window === "undefined") return "pt";
   const stored = window.localStorage.getItem(STORAGE_KEY);
-  return stored === "en" ? "en" : "pt";
+  if (stored === "en" || stored === "fr") return stored;
+  return "pt";
 }
 
 export function storeLocale(locale: AppLocale) {
@@ -18,7 +20,9 @@ export function storeLocale(locale: AppLocale) {
 }
 
 export function getIntlLocale(locale: AppLocale): string {
-  return locale === "en" ? "en-US" : "pt-AO";
+  if (locale === "en") return "en-US";
+  if (locale === "fr") return "fr-FR";
+  return "pt-AO";
 }
 
 type MessageParams = Record<string, string | number>;

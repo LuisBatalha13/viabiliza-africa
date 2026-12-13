@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api/http-client";
-
+import type { DisplayCurrency } from "@/lib/currency";
 import type { AuthResponse, RegistrationConfig, User, UserRole } from "@/lib/types/auth";
 
 type GoogleConfig = { enabled: boolean; client_id: string | null };
@@ -67,7 +67,7 @@ export const authApi = {
     return apiRequest<User>("/auth/me", "GET");
   },
 
-  updatePreferences(payload: { preferred_currency: "AOA" | "USD" | "EUR" }) {
+  updatePreferences(payload: { preferred_currency: DisplayCurrency }) {
     return apiRequest<User>("/auth/me/preferences", "PATCH", payload);
   },
 

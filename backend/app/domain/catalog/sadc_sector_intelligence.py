@@ -21,6 +21,7 @@ def _entry(
     agency_url: str,
     promoted: dict[str, tuple[list[str], str]],
     structural: dict[str, tuple[list[str], str]],
+    is_sadc: bool = True,
 ) -> dict[str, Any]:
     sectors: dict[str, dict[str, Any]] = {}
     for sec in set(promoted) | set(structural):
@@ -48,7 +49,7 @@ def _entry(
         "default_currency": currency,
         "agency_name": agency_name,
         "agency_url": agency_url,
-        "is_sadc": True,
+        "is_sadc": is_sadc,
         "sectors": sectors,
     }
 
@@ -368,6 +369,85 @@ SADC_COUNTRY_SECTOR_CATALOG: dict[str, dict[str, Any]] = {
             "agroindustry": (["Transformação local para reduzir importações"], "Embalagem e processamento alimentar básico."),
         },
     ),
+    # ------------------------------------------------------------------
+    # Mercados Estratégicos Pan-Africanos (Nigéria, Ruanda, Egipto, Quénia, Senegal)
+    # ------------------------------------------------------------------
+    "NG": _entry(
+        "NG", "Nigéria", "NGN", "NIPC Nigeria", "https://www.nipc.gov.ng/", is_sadc=False,
+        promoted={
+            "technology": (["Fintech, pagamentos instantâneos, IA e centros BPO/SaaS em Lagos/Abuja"], "Pioneer Status Tax Holiday (3–5 anos NIPC) e hubs de inovação."),
+            "agroindustry": (["Processamento de mandioca, arroz, cacau, óleo de palma e fertilizantes"], "Special Agro-Industrial Processing Zones (SAPZ) com incentivos aduaneiros."),
+            "manufacturing": (["Cimento, têxteis, farmacêutica, montagem automóvel e embalagens"], "Isenção CIT Pioneer Status e financiamento BOI a taxa preferencial."),
+            "energy": (["Mini-redes solares, gás-to-power e energia distribuída industrial"], "Programa NEP/DFI e off-grid comercial."),
+            "ports_maritime": (["Zonas Francas portuárias (Lekki Free Zone / Onne) e terminais de exportação"], "Isenções NEPZA Free Trade Zone."),
+        },
+        structural={
+            "energy": (["Geração térmica/solar fiável e armazenamento BESS para indústria e PME"], "Défice crítico na rede nacional obriga a geração cativa."),
+            "roads_bridges": (["Corredores rodoviários inter-estaduais e pontes logísticas"], "Alto volume de tráfego e escoamento norte-sul."),
+            "water_sanitation": (["Estações de tratamento de água industrial e urbana"], "Procura crescente nas áreas metropolitanas."),
+            "health": (["Produção farmacêutica local e hospitais de especialidade"], "Substituição de importações médicas."),
+        },
+    ),
+    "RW": _entry(
+        "RW", "Ruanda", "RWF", "RDB Rwanda", "https://rdb.rw/", is_sadc=False,
+        promoted={
+            "technology": (["Kigali Innovation City, Fintech, GovTech, IA e serviços BPO regionais"], "Taxa CIT preferencial 15% (ou 3% para HQs/Holding via KIFC/RDB)."),
+            "tourism": (["Turismo MICE, eco-turismo de montanha e hotelaria executiva"], "Incentivos RDB para hotelaria e centros de conferência."),
+            "manufacturing": (["Kigali Special Economic Zone (indústria ligeira, têxtil, electrónica)"], "Isenção aduaneira na importação de maquinaria e CIT reduzido para exportadores."),
+            "agroindustry": (["Café especial, chá, horticultura de exportação e laticínios"], "Cadeias de valor premium voltadas para exportação EAC/Europa."),
+            "airports": (["Bugesera International Airport & hub logístico aéreo da África Oriental"], "Parcerias PPP e carga refrigerada."),
+        },
+        structural={
+            "energy": (["Renováveis (solar, metano do Lago Kivu, mini-hídricas)"], "Acompanhamento da expansão industrial e urbana."),
+            "agriculture": (["Irrigação em encostas, fertilizantes e armazenagem pós-colheita"], "Produtividade intensiva pela limitação territorial."),
+            "education": (["Engenharia, STEM, saúde e formação profissional"], "Sustentação do hub de serviços da África Oriental."),
+        },
+    ),
+    "EG": _entry(
+        "EG", "Egipto", "EGP", "GAFI Egypt", "https://www.investinegypt.gov.eg/", is_sadc=False,
+        promoted={
+            "energy": (["Hidrogénio verde, eólica/solar (Benban) e interconexões regionais"], "Zona Económica do Canal de Suez (SCZone) com incentivos Golden License."),
+            "manufacturing": (["Automóvel, química, fertilizantes, farmacêutica, aço e têxteis"], "Redução tributária GAFI de 30%–50% do CAPEX elegível pela Lei do Investimento."),
+            "ports_maritime": (["Hub logístico e bunkering do Canal de Suez (Ain Sokhna / East Port Said)"], "Zonas francas e concessões portuárias estratégicas."),
+            "tourism": (["Resorts Mar Vermelho, turismo cultural (Cairo/Luxor) e MICE"], "Incentivos fiscais e concessão de solos turísticos."),
+            "technology": (["Engenharia de software, datacenters, cabos submarinos e BPO multilingue"], "Subsídios à exportação de serviços digitais (ITIDA)."),
+        },
+        structural={
+            "water_sanitation": (["Dessalinização de grande escala e reutilização de águas agrícolas"], "Prioridade nacional estratégica face à escassez hídrica."),
+            "agriculture": (["Recuperação de terras desérticas, regadio de precisão e grãos"], "Segurança alimentar para >110M habitantes."),
+            "transport": (["Ferrovia de alta velocidade, metro e logística portuária intermodal"], "Substituição e descongestionamento urbano/industrial."),
+        },
+    ),
+    "KE": _entry(
+        "KE", "Quénia", "KES", "KenInvest", "https://www.invest.go.ke/", is_sadc=False,
+        promoted={
+            "technology": (["Silicon Savannah: Fintech, Mobile Money, SaaS, AgriTech e datacenters verdes"], "Konza Technopolis e incentivos para datacenters e BPO."),
+            "energy": (["Geotérmica (Rift Valley), eólica (Turkana) e solar industrial"], "Contratos PPA de longo prazo e transição >85% renovável."),
+            "agroindustry": (["Chá, café, abacate/flores de exportação e processamento alimentar"], "Exportação EAC e acordos comerciais UE/EUA."),
+            "tourism": (["Safari, turismo costeiro (Mombasa/Diani) e conferências em Nairobi"], "Isenções para equipamentos turísticos e ecolodges."),
+            "ports_maritime": (["Corredor Norte (Porto de Mombasa / Lamu LAPSSET & SGR Ferroviário)"], "Integração logística para Uganda, Ruanda e RDC."),
+        },
+        structural={
+            "water_sanitation": (["Abastecimento urbano (Nairobi/Mombasa) e barragens PPP"], "Crescimento metropolitano rápido."),
+            "manufacturing": (["Têxteis EPZ, materiais de construção e farmacêutica regional"], "Substituição de importações industriais na EAC."),
+            "agriculture": (["Irrigação resistente à seca e cadeias de frio pós-colheita"], "Resiliência climática rural."),
+        },
+    ),
+    "SN": _entry(
+        "SN", "Senegal", "XOF", "APIX Sénégal", "https://investinsenegal.sn/", is_sadc=False,
+        promoted={
+            "ports_maritime": (["Porto de Dakar, Porto em águas profundas de Ndayane & Corredor Dakar–Bamako"], "Zonas Económicas Especiais (ZES Diass/Diamniadio) com taxa CIT 15% e isenções aduaneiras."),
+            "agroindustry": (["Amendoim, horticultura de exportação (Vale do Rio Senegal), pesca e laticínios"], "Agropoles du Sénégal e redução de importação alimentar."),
+            "energy": (["Gás-to-power, solar PV e acesso eléctrico rural"], "Plano Senegal Emergente / Visão 2050."),
+            "technology": (["Parque Tecnológico de Diamniadio, Fintech UEMOA e serviços francófonos"], "Incentivos fiscais ZES digitais."),
+            "mining": (["Fosfatos, zircão, ouro e calcário/cimento"], "Código Mineiro e transformação local de fertilizantes."),
+        },
+        structural={
+            "water_sanitation": (["Redes hídricas, dessalinização em Dakar e saneamento"], "Crescimento rápido de Dakar–Diamniadio–Thiès."),
+            "roads_bridges": (["Auto-estradas, BRT e ligação ferroviária regional"], "Escoamento para o Mali e África Ocidental."),
+            "health": (["Produção regional de vacinas/fármacos (Polo Pasteur Dakar) e clínicas"], "Polo médico de referência na UEMOA."),
+        },
+    ),
 }
 
 # Agências pan-africanas fora da SADC para coerência continental completa
@@ -436,7 +516,7 @@ def classify_country_sector(country: str | None, sector: str | None) -> dict[str
             "country": cc,
             "country_name_pt": c_entry["country_name_pt"],
             "sector": sec,
-            "is_sadc": True,
+            "is_sadc": c_entry.get("is_sadc", True),
             "agency_name": c_entry["agency_name"],
             "agency_url": c_entry["agency_url"],
             "default_currency": c_entry["default_currency"],
@@ -450,6 +530,10 @@ def classify_country_sector(country: str | None, sector: str | None) -> dict[str
             "structural_guidance_pt": s_note,
             "advisory_summary_pt": " ".join(parts),
             "advisory_summary_en": " ".join(parts_en),
+            "advisory_summary_fr": (
+                f"Priorité nationale via {c_entry['agency_name']} ({c_entry['country_name_pt']}) : "
+                f"éligible aux incitations ZES/investissements et forte demande structurelle."
+            ),
         }
 
     agency_name, agency_url, def_ccy = PAN_AFRICAN_AGENCIES.get(
@@ -503,7 +587,7 @@ def build_sadc_metadata_payload() -> dict[str, Any]:
             "agency_name": data["agency_name"],
             "agency_url": data["agency_url"],
             "default_currency": data["default_currency"],
-            "is_sadc": True,
+            "is_sadc": data.get("is_sadc", True),
         }
         matrix[cc] = {
             sec: {
@@ -517,6 +601,8 @@ def build_sadc_metadata_payload() -> dict[str, Any]:
         }
 
     for cc, (agency_name, agency_url, def_ccy) in PAN_AFRICAN_AGENCIES.items():
+        if cc in agencies:
+            continue
         agencies[cc] = {
             "country": cc,
             "agency_name": agency_name,
@@ -533,12 +619,14 @@ def build_sadc_metadata_payload() -> dict[str, Any]:
                 "code": TAG_PROMOTED,
                 "label_pt": "Promovido c/ Incentivos Estatais",
                 "label_en": "State-Promoted w/ Incentives",
+                "label_fr": "Prioritaire avec incitations d'État",
                 "description_pt": "Prioridade oficial da agência de investimento (ZEEs, isenções fiscais, exportação/IDE).",
             },
             {
                 "code": TAG_STRUCTURAL_NEED,
                 "label_pt": "Necessidade Estrutural / Défice",
                 "label_en": "Structural Deficit / Priority Need",
+                "label_fr": "Besoin structurel / Déficit d'offre",
                 "description_pt": "Défice de oferta, gargalo de infraestruturas, substituição de importações ou PPP/DFI.",
             },
         ],

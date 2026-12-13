@@ -50,7 +50,7 @@ export function CurrencySelector({ className }: CurrencySelectorProps) {
       </button>
 
       {open ? (
-        <div className="va-dropdown-in absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1.5 shadow-xl shadow-zinc-200/60">
+        <div className="va-dropdown-in absolute right-0 z-50 mt-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1.5 shadow-xl shadow-zinc-200/60">
           <ul role="listbox" aria-label="Moedas disponíveis">
             {CURRENCY_OPTIONS.map((item) => {
               const selected = item.value === currency;

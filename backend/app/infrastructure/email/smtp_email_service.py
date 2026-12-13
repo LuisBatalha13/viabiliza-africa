@@ -193,12 +193,20 @@ class SmtpEmailService(IEmailService):
         )
         return True
 
-    def send_password_reset(self, to_email: str, reset_url: str, full_name: str) -> None:
-        subject = "ViabilizA+ África — Recuperação de palavra-passe"
+    def send_password_reset(
+        self, to_email: str, reset_url: str, full_name: str, *, lang: str = "pt"
+    ) -> None:
+        norm = (lang or "pt").strip().lower()[:2]
+        subject = {
+            "pt": "ViabilizA+ África — Recuperação de palavra-passe",
+            "en": "ViabilizA+ Africa — Password recovery",
+            "fr": "ViabilizA+ Afrique — Récupération du mot de passe",
+        }.get(norm, "ViabilizA+ África — Recuperação de palavra-passe")
         text_body, html_body = render_password_reset_email(
             full_name=full_name,
             reset_url=reset_url,
             expires_hours=self._config.PASSWORD_RESET_TOKEN_EXPIRES_HOURS,
+            lang=norm,
         )
 
         message = MIMEMultipart("alternative")
@@ -207,13 +215,25 @@ class SmtpEmailService(IEmailService):
         self._send(to_email=to_email, subject=subject, message=message)
 
     def send_signup_otp(
-        self, to_email: str, full_name: str, otp_code: str, expires_minutes: int
+        self,
+        to_email: str,
+        full_name: str,
+        otp_code: str,
+        expires_minutes: int,
+        *,
+        lang: str = "pt",
     ) -> bool:
-        subject = "ViabilizA+ África — Código de verificação"
+        norm = (lang or "pt").strip().lower()[:2]
+        subject = {
+            "pt": "ViabilizA+ África — Código de verificação",
+            "en": "ViabilizA+ Africa — Verification code",
+            "fr": "ViabilizA+ Afrique — Code de vérification",
+        }.get(norm, "ViabilizA+ África — Código de verificação")
         text_body, html_body = render_signup_otp_email(
             full_name=full_name,
             otp_code=otp_code,
             expires_minutes=expires_minutes,
+            lang=norm,
         )
 
         message = MIMEMultipart("alternative")

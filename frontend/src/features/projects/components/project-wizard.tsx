@@ -23,6 +23,7 @@ import {
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FormStepper, type FormStep } from "@/components/ui/form-stepper";
@@ -233,9 +234,9 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const branchesRequestRef = useRef(0);
 
   useEffect(() => {
-    void projectsApi.metadata().then(setMetadata);
+    void projectsApi.metadata(locale).then(setMetadata);
     void geoApi.getCatalog().then(setGeoCatalog).catch(() => undefined);
-  }, []);
+  }, [locale]);
 
   const applyClientCompany = useCallback(
     (client: OfficeClientCompany) => {
@@ -505,11 +506,25 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
     const mun = form.getValues("company_municipality") || "";
     const address = form.getValues("company_address") || "";
     if (country === "AO" && (!prov || !mun)) {
-      toast.error("Seleccione província e município em Angola");
+      toast.error(
+        tri(
+          locale,
+          "Seleccione província e município em Angola",
+          "Select province and municipality in Angola",
+          "Sélectionnez la province et la municipalité en Angola",
+        ),
+      );
       return;
     }
     if (country !== "AO" && !prov.trim() && !mun.trim() && !address.trim()) {
-      toast.error("Indique província, cidade ou endereço para localizar no mapa");
+      toast.error(
+        tri(
+          locale,
+          "Indique província, cidade ou endereço para localizar no mapa",
+          "Enter province, city or address to locate on map",
+          "Indiquez la province, ville ou adresse pour localiser sur la carte",
+        ),
+      );
       return;
     }
     setGeocoding(true);
@@ -537,18 +552,29 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           : result.source === "osm_nominatim"
             ? "OpenStreetMap"
             : result.source === "ine_angola"
-              ? "Catálogo INE"
-              : "Hub Regional África";
+              ? tri(locale, "Catálogo INE", "INE Catalog", "Catalogue INE")
+              : tri(locale, "Hub Regional África", "Africa Regional Hub", "Hub Régional Afrique");
       setGeoInfo(`${result.formatted_address} · ${sourceLabel}`);
-      toast.success(`Localização validada via ${sourceLabel}`);
+      toast.success(
+        tri(
+          locale,
+          `Localização validada via ${sourceLabel}`,
+          `Location validated via ${sourceLabel}`,
+          `Localisation validée via ${sourceLabel}`,
+        ),
+      );
     } catch (error) {
       setGeoInfo(null);
       form.setValue("geocode_verified", false);
-      toast.error(error instanceof ApiError ? error.message : "Falha na geocodificação");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(locale, "Falha na geocodificação", "Geocoding failed", "Échec du géocodage"),
+      );
     } finally {
       setGeocoding(false);
     }
-  }, [form]);
+  }, [form, locale]);
 
   const handleMapPick = useCallback(
     async (lat: number, lng: number) => {
@@ -569,17 +595,33 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         });
         setGeoTelemetry(t);
         setGeoInfo(
-          `Ponto GPS (${lat.toFixed(4)}, ${lng.toFixed(4)}) · Mercado ${t.nearest_market} (${t.distance_to_market_km} km) · ${t.nearest_corridor?.name_pt ?? "Corredor"}`,
+          `${tri(locale, "Ponto GPS", "GPS Point", "Point GPS")} (${lat.toFixed(4)}, ${lng.toFixed(4)}) · ${tri(locale, "Mercado", "Market", "Marché")} ${t.nearest_market} (${t.distance_to_market_km} km) · ${t.nearest_corridor?.name_pt ?? tri(locale, "Corredor", "Corridor", "Corridor")}`,
         );
-        toast.success(`Telemetria medida via ${t.osrm_live_verified ? "OSRM + OSM" : "Geodésica"}`);
+        toast.success(
+          tri(
+            locale,
+            `Telemetria medida via ${t.osrm_live_verified ? "OSRM + OSM" : "Geodésica"}`,
+            `Telemetry measured via ${t.osrm_live_verified ? "OSRM + OSM" : "Geodesic"}`,
+            `Télémétrie mesurée via ${t.osrm_live_verified ? "OSRM + OSM" : "Géodésique"}`,
+          ),
+        );
       } catch (error) {
-        setGeoInfo(`Ponto GPS seleccionado (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
-        toast.error(error instanceof ApiError ? error.message : "Telemetria indisponível; coordenadas guardadas");
+        setGeoInfo(`${tri(locale, "Ponto GPS seleccionado", "Selected GPS point", "Point GPS sélectionné")} (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : tri(
+                locale,
+                "Telemetria indisponível; coordenadas guardadas",
+                "Telemetry unavailable; coordinates saved",
+                "Télémétrie indisponible ; coordonnées enregistrées",
+              ),
+        );
       } finally {
         setMeasuringTelemetry(false);
       }
     },
-    [form],
+    [form, locale],
   );
 
   const handleBankChange = useCallback(
@@ -867,14 +909,14 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
     setShowReviewModal(true);
   }
 
-  if (!metadata) return <PageLoader message={isEn ? "Preparing project wizard..." : "A preparar formulário..."} />;
+  if (!metadata) return <PageLoader message={tri(locale, "A preparar formulário...", "Preparing project wizard...", "Préparation du formulaire...")} />;
 
   const localizedSteps: FormStep[] = [
-    { ...WIZARD_STEPS[0], title: isEn ? "Representative" : "Representante", description: isEn ? "Sponsor rep & country" : "Dados do responsável" },
-    { ...WIZARD_STEPS[1], title: "Dossier", description: isEn ? "Incorporation & Pro-forma" : "Certidão e Pró-formas" },
-    { ...WIZARD_STEPS[2], title: isEn ? "Company" : "Empresa", description: isEn ? "Tax ID & headquarters" : ((w.country || "AO").toUpperCase() === "AO" ? "AGT, sede e contactos" : "Registo fiscal e sede") },
-    { ...WIZARD_STEPS[3], title: isEn ? "Project" : "Projecto", description: isEn ? "Investment & sector" : "Investimento e sector" },
-    { ...WIZARD_STEPS[4], title: isEn ? "Banking" : "Banco", description: isEn ? "Financing & rates" : "Financiamento e taxas" },
+    { ...WIZARD_STEPS[0], title: tri(locale, "Representante", "Representative", "Représentant"), description: tri(locale, "Dados do responsável", "Sponsor rep & country", "Responsable & pays") },
+    { ...WIZARD_STEPS[1], title: tri(locale, "Dossier", "Dossier", "Dossier"), description: tri(locale, "Certidão e Pró-formas", "Incorporation & Pro-forma", "Statuts & Pro-forma") },
+    { ...WIZARD_STEPS[2], title: tri(locale, "Empresa", "Company", "Entreprise"), description: tri(locale, (w.country || "AO").toUpperCase() === "AO" ? "AGT, sede e contactos" : "Registo fiscal e sede", "Tax ID & headquarters", "Fiscalité & siège") },
+    { ...WIZARD_STEPS[3], title: tri(locale, "Projecto", "Project", "Projet"), description: tri(locale, "Investimento e sector", "Investment & sector", "Investissement & secteur") },
+    { ...WIZARD_STEPS[4], title: tri(locale, "Banco", "Banking", "Banque"), description: tri(locale, "Financiamento e taxas", "Financing & rates", "Financement & taux") },
   ];
 
   const isLastStep = step === localizedSteps.length - 1;
@@ -894,7 +936,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
               }`}
             >
               <Zap className="h-3.5 w-3.5" />
-              {isEn ? "Quick Study (30s)" : "Criação Rápida (30s)"}
+              {tri(locale, "Criação Rápida (30s)", "Quick Study (30s)", "Création Rapide (30s)")}
             </button>
             <button
               type="button"
@@ -906,17 +948,23 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {isEn ? "Full Bankable Dossier (5 Steps)" : "Dossiê Bancário Completo (5 Passos)"}
+              {tri(locale, "Dossiê Bancário Completo (5 Passos)", "Full Bankable Dossier (5 Steps)", "Dossier Bancable Complet (5 Étapes)")}
             </button>
           </div>
           <span className="text-[11px] text-zinc-500">
             {creationMode === "quick"
-              ? (isEn
-                  ? "Start modeling immediately; complete BI/NIF before bank filing."
-                  : "Comece já a simular; complete BI/NIF antes de submeter a bancos.")
-              : (isEn
-                  ? "Includes legal rep BI, AGT NIF lookup & pro-forma OCR."
-                  : "Inclui validação BI, consulta NIF AGT e OCR de pró-formas.")}
+              ? tri(
+                  locale,
+                  "Comece já a simular; complete BI/NIF antes de submeter a bancos.",
+                  "Start modeling immediately; complete Tax/ID before bank filing.",
+                  "Commencez à modéliser dès maintenant ; complétez NIF/ID avant dépôt bancaire.",
+                )
+              : tri(
+                  locale,
+                  "Inclui validação de representante, registo fiscal e OCR de pró-formas.",
+                  "Includes legal rep verification, tax ID lookup & pro-forma OCR.",
+                  "Inclut vérification du représentant, identifiant fiscal et OCR pro-forma.",
+                )}
           </span>
         </div>
       ) : null}
@@ -925,6 +973,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         <QuickProjectForm
           metadata={metadata}
           isEn={isEn}
+          locale={locale}
           initialCountry={prefill?.country || w.country || "AO"}
           initialCurrency={prefill?.currency || w.currency}
           initialSector={prefill?.sector || w.sector || ""}
@@ -1336,15 +1385,15 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                       error={form.formState.errors.company_province?.message}
                     />
                     <SearchableSelect
-                      label="Município *"
+                      label={tri(locale, "Município *", "Municipality *", "Municipalité *")}
                       placeholder={
                         loadingMunicipalities
-                          ? "A carregar municípios..."
+                          ? tri(locale, "A carregar municípios...", "Loading municipalities...", "Chargement des municipalités...")
                           : province
-                            ? "Seleccionar município..."
-                            : "Seleccione primeiro a província"
+                            ? tri(locale, "Seleccionar município...", "Select municipality...", "Sélectionner une municipalité...")
+                            : tri(locale, "Seleccione primeiro a província", "Select province first", "Sélectionnez d'abord la province")
                       }
-                      searchPlaceholder="Pesquisar município..."
+                      searchPlaceholder={tri(locale, "Pesquisar município...", "Search municipality...", "Rechercher une municipalité...")}
                       value={w.company_municipality || ""}
                       onChange={(value) => {
                         form.setValue("company_municipality", value, { shouldValidate: true });
@@ -1359,7 +1408,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 ) : (
                   <>
                     <Input
-                      label="Província / Estado *"
+                      label={tri(locale, "Província / Estado *", "Province / State *", "Province / État *")}
                       placeholder="Ex: Gauteng, Lagos, Nairobi, Maputo..."
                       value={w.company_province || ""}
                       onChange={(e) =>
@@ -1368,7 +1417,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                       error={form.formState.errors.company_province?.message}
                     />
                     <Input
-                      label="Cidade / Município *"
+                      label={tri(locale, "Cidade / Município *", "City / Municipality *", "Ville / Commune *")}
                       placeholder="Ex: Johannesburg, Victoria Island, Nairobi..."
                       value={w.company_municipality || ""}
                       onChange={(e) =>
@@ -1380,9 +1429,9 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 )}
                 <div className="md:col-span-2">
                   <Textarea
-                    label="Morada / endereço"
+                    label={tri(locale, "Morada / endereço", "Address", "Adresse")}
                     rows={2}
-                    placeholder="Rua, bairro, número..."
+                    placeholder={tri(locale, "Rua, bairro, número...", "Street, district, number...", "Rue, quartier, numéro...")}
                     {...form.register("company_address")}
                   />
                 </div>
@@ -1399,12 +1448,17 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     }
                   >
                     <MapPin className="h-4 w-4" />
-                    Validar localização & Medir infraestruturas
+                    {tri(
+                      locale,
+                      "Validar localização & Medir infraestruturas",
+                      "Validate location & Measure utilities",
+                      "Valider la localisation & Mesurer les infrastructures",
+                    )}
                   </Button>
                   {w.geocode_verified ? (
                     <Badge className="gap-1 bg-emerald-100 text-emerald-800">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Geocodificação confirmada
+                      {tri(locale, "Geocodificação confirmada", "Geocoding confirmed", "Géocodage confirmé")}
                     </Badge>
                   ) : null}
                   {w.company_latitude && w.company_longitude ? (
@@ -1420,10 +1474,20 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-xs font-semibold text-zinc-800">
-                        Mapa Interactivo Pan-Africano (Clique no mapa para marcar o local exacto do projecto)
+                        {tri(
+                          locale,
+                          "Mapa Interactivo Pan-Africano (Clique no mapa para marcar o local exacto do projecto)",
+                          "Interactive Pan-African Map (Click on the map to pin the exact project site)",
+                          "Carte Interactive Panafricaine (Cliquez pour localiser précisément le site)",
+                        )}
                       </p>
                       <p className="text-[11px] text-zinc-500">
-                        Mede distâncias reais a mercados, portos, rede eléctrica, água, estradas e corredores logísticos em toda a África.
+                        {tri(
+                          locale,
+                          "Mede distâncias reais a mercados, portos, rede eléctrica, água, estradas e corredores logísticos em toda a África.",
+                          "Measures real distances to markets, ports, power grid, water, roads and logistics corridors across Africa.",
+                          "Mesure les distances réelles aux marchés, ports, réseau électrique, eau, routes et corridors en Afrique.",
+                        )}
                       </p>
                     </div>
                   </div>
@@ -1454,7 +1518,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                       if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
                         return null;
                       }
-                      return { lat, lng, label: w.name || w.company_name || "Local do Projecto" };
+                      return { lat, lng, label: w.name || w.company_name || tri(locale, "Local do Projecto", "Project Site", "Site du Projet") };
                     })()}
                     corridors={geoCatalog?.corridors ?? []}
                     ports={geoCatalog?.ports ?? []}
@@ -1463,44 +1527,49 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   {geoTelemetry ? (
                     <div className="grid gap-2 pt-1 sm:grid-cols-2 lg:grid-cols-3">
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
-                        <span className="text-zinc-500">Mercado principal:</span>
+                        <span className="text-zinc-500">{tri(locale, "Mercado principal:", "Main market:", "Marché principal :")}</span>
                         <p className="font-semibold text-zinc-900">
                           {geoTelemetry.nearest_market} · {geoTelemetry.distance_to_market_km} km ({geoTelemetry.avg_transport_time_hours} h)
                         </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
-                        <span className="text-zinc-500">Corredor logístico:</span>
+                        <span className="text-zinc-500">{tri(locale, "Corredor logístico:", "Logistics corridor:", "Corridor logistique :")}</span>
                         <p className="font-semibold text-zinc-900">
                           {geoTelemetry.nearest_corridor?.name_pt} · {geoTelemetry.nearest_corridor?.distance_km ?? "—"} km
                         </p>
                         <p className="text-[11px] text-teal-700">{geoTelemetry.nearest_corridor?.band_label_pt}</p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
-                        <span className="text-zinc-500">Porto marítimo:</span>
+                        <span className="text-zinc-500">{tri(locale, "Porto marítimo:", "Seaport:", "Port maritime :")}</span>
                         <p className="font-semibold text-zinc-900">
                           {geoTelemetry.nearest_port?.name} · {geoTelemetry.nearest_port?.road_distance_km} km
                         </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
-                        <span className="text-zinc-500">Rede Eléctrica:</span>
+                        <span className="text-zinc-500">{tri(locale, "Rede Eléctrica:", "Power Grid:", "Réseau Électrique :")}</span>
                         <p className="font-semibold text-zinc-900">
                           {geoTelemetry.distance_to_power_grid_km != null
                             ? `${geoTelemetry.distance_to_power_grid_km} km${geoTelemetry.power_facility_name ? ` (${geoTelemetry.power_facility_name})` : ""}`
-                            : "Sem registo OSM próximo (considerar geração solar/off-grid)"}
+                            : tri(
+                                locale,
+                                "Sem registo OSM próximo (considerar geração solar/off-grid)",
+                                "No nearby OSM grid node (consider solar/off-grid)",
+                                "Aucun nœud électrique OSM proche (envisager solaire/hors-réseau)",
+                              )}
                         </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
-                        <span className="text-zinc-500">Recurso Hídrico (Água):</span>
+                        <span className="text-zinc-500">{tri(locale, "Recurso Hídrico (Água):", "Water Resource:", "Ressource Hydrique (Eau) :")}</span>
                         <p className="font-semibold text-zinc-900">
                           {geoTelemetry.distance_to_water_km != null
                             ? `${geoTelemetry.distance_to_water_km} km${geoTelemetry.water_source_name ? ` (${geoTelemetry.water_source_name})` : ""}`
-                            : "Sem fonte superficial OSM próxima"}
+                            : tri(locale, "Sem fonte superficial OSM próxima", "No nearby OSM surface water", "Aucune source d'eau OSM proche")}
                         </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
-                        <span className="text-zinc-500">Estrada / Ferrovia:</span>
+                        <span className="text-zinc-500">{tri(locale, "Estrada / Ferrovia:", "Road / Rail:", "Route / Rail :")}</span>
                         <p className="font-semibold text-zinc-900">
-                          Estrada: {geoTelemetry.distance_to_road_km != null ? `${geoTelemetry.distance_to_road_km} km` : "N/D"} · Ferrovia:{" "}
+                          {tri(locale, "Estrada", "Road", "Route")}: {geoTelemetry.distance_to_road_km != null ? `${geoTelemetry.distance_to_road_km} km` : "N/D"} · {tri(locale, "Ferrovia", "Rail", "Rail")}:{" "}
                           {geoTelemetry.distance_to_railway_km != null ? `${geoTelemetry.distance_to_railway_km} km` : "N/D"}
                         </p>
                       </div>
@@ -1509,17 +1578,17 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 </div>
                 {(w.country || "AO").toUpperCase() === "AO" ? (
                   <PhoneInput
-                    label="Telefone da empresa"
+                    label={tri(locale, "Telefone da empresa", "Company phone", "Téléphone de l'entreprise")}
                     value={w.company_phone || ""}
                     onValueChange={(raw) =>
                       form.setValue("company_phone", raw, { shouldValidate: true })
                     }
                     error={form.formState.errors.company_phone?.message}
-                    hint="Opcional · 9 dígitos começando por 9"
+                    hint={tri(locale, "Opcional · 9 dígitos começando por 9", "Optional · 9 digits starting with 9", "Optionnel · 9 chiffres commençant par 9")}
                   />
                 ) : (
                   <Input
-                    label="Telefone da entidade (Opcional)"
+                    label={tri(locale, "Telefone da entidade (Opcional)", "Entity phone (Optional)", "Téléphone de l'entité (Optionnel)")}
                     placeholder="Ex: +27 11 000 0000 / +234 1 000 0000"
                     value={w.company_phone || ""}
                     onChange={(e) =>

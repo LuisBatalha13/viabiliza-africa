@@ -19,10 +19,12 @@ import {
 } from "lucide-react";
 
 import { AfricaInteractiveMap } from "@/components/geo/africa-interactive-map";
+import { useI18n } from "@/components/providers/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
+import { tri } from "@/i18n/tri";
 import { geoApi } from "@/lib/api/geo-api";
 import { ApiError } from "@/lib/api/http-client";
 import type {
@@ -32,16 +34,16 @@ import type {
 } from "@/lib/types/geo";
 
 const SECTOR_OPTIONS = [
-  { value: "energy", label: "Central Eléctrica / Energia Solar" },
-  { value: "manufacturing", label: "Indústria Transformadora" },
-  { value: "agriculture", label: "Agricultura / Agro-Indústria" },
-  { value: "agroindustry", label: "Agroindústria & Transformação" },
-  { value: "transport", label: "Logística, Transportes & Porto Seco" },
-  { value: "mining", label: "Mineração & Minerais Críticos" },
-  { value: "water_sanitation", label: "Água & Saneamento" },
-  { value: "technology", label: "Fintech / Infraestrutura Digital" },
-  { value: "tourism", label: "Turismo & Hotelaria" },
-  { value: "services", label: "Serviços Empresariais" },
+  { value: "energy", pt: "Central Eléctrica / Energia Solar", en: "Power Plant / Solar Energy", fr: "Centrale Électrique / Solaire" },
+  { value: "manufacturing", pt: "Indústria Transformadora", en: "Manufacturing Industry", fr: "Industrie Manufacturière" },
+  { value: "agriculture", pt: "Agricultura / Agro-Indústria", en: "Agriculture & Agribusiness", fr: "Agriculture & Agro-industrie" },
+  { value: "agroindustry", pt: "Agroindústria & Transformação", en: "Agro-Processing", fr: "Agro-transformation" },
+  { value: "transport", pt: "Logística, Transportes & Porto Seco", en: "Logistics, Transport & Dry Port", fr: "Logistique, Transports & Port Sec" },
+  { value: "mining", pt: "Mineração & Minerais Críticos", en: "Mining & Critical Minerals", fr: "Mines & Minéraux Critiques" },
+  { value: "water_sanitation", pt: "Água & Saneamento", en: "Water & Sanitation", fr: "Eau & Assainissement" },
+  { value: "technology", pt: "Fintech / Infraestrutura Digital", en: "Fintech & Digital Infrastructure", fr: "Fintech & Infrastructure Numérique" },
+  { value: "tourism", pt: "Turismo & Hotelaria", en: "Tourism & Hospitality", fr: "Tourisme & Hôtellerie" },
+  { value: "services", pt: "Serviços Empresariais", en: "Business Services", fr: "Services aux Entreprises" },
 ];
 
 const RADIUS_OPTIONS = [25, 50, 100, 150];
@@ -55,6 +57,7 @@ function formatUsd(amount: number): string {
 }
 
 export default function GeoIntelligencePage() {
+  const { locale } = useI18n();
   const [portfolio, setPortfolio] = useState<GeoPortfolioResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedCountry, setSelectedCountry] = useState<string>("ALL");
@@ -156,7 +159,16 @@ export default function GeoIntelligencePage() {
   }
 
   if (loading && !portfolio) {
-    return <PageLoader message="A carregar mapa continental e corredores logísticos africanos..." />;
+    return (
+      <PageLoader
+        message={tri(
+          locale,
+          "A carregar mapa continental e corredores logísticos africanos...",
+          "Loading continental Africa map & logistics corridors...",
+          "Chargement de la carte africaine et des corridors logistiques...",
+        )}
+      />
+    );
   }
 
   return (
@@ -168,20 +180,32 @@ export default function GeoIntelligencePage() {
             ViabilizA+ Geo-Intelligence · Pan-African Spatial Hub
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-            Georreferenciamento, Corredores & Clusters em África
+            {tri(
+              locale,
+              "Georreferenciamento, Corredores & Clusters em África",
+              "Georeferencing, Corridors & Industrial Clusters in Africa",
+              "Géoréférencement, Corridors & Pôles Industriels en Afrique",
+            )}
           </h1>
           <p className="max-w-3xl text-sm text-zinc-600">
-            Mapeamento em tempo real de projectos nos 29 países cobertos pela plataforma, telemetria real de infraestruturas (OSRM + OpenStreetMap) e análise de sinergias complementares (Central Eléctrica, Indústria, Agronegócio e Logística) ao longo dos 12 corredores estratégicos africanos.
+            {tri(
+              locale,
+              "Mapeamento em tempo real de projectos nos 29 países cobertos pela plataforma, telemetria real de infraestruturas (OSRM + OpenStreetMap) e análise de sinergias complementares (Central Eléctrica, Indústria, Agronegócio e Logística) ao longo dos 12 corredores estratégicos africanos.",
+              "Real-time mapping across 29 African countries, live infrastructure telemetry (OSRM + OpenStreetMap), and complementary cluster detection (Power Plant, Industry, Agribusiness & Logistics) along 12 strategic African corridors.",
+              "Cartographie en temps réel dans 29 pays africains, télémétrie d'infrastructures (OSRM + OpenStreetMap) et synergies complémentaires le long de 12 corridors stratégiques.",
+            )}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label="Seleccionar país africano"
+            aria-label={tri(locale, "Seleccionar país africano", "Select African country", "Sélectionner un pays africain")}
             value={selectedCountry}
             onChange={(e) => handleCountryChange(e.target.value)}
             className="h-10 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-800 focus:border-teal-600 focus:outline-none"
           >
-            <option value="ALL">Toda a África (29 Países)</option>
+            <option value="ALL">
+              {tri(locale, "Toda a África (29 Países)", "All Africa (29 Countries)", "Toute l'Afrique (29 Pays)")}
+            </option>
             {sortedCountries.map(([code, hub]) => (
               <option key={code} value={code}>
                 {hub.name_pt} ({code}) · {hub.region}
@@ -190,7 +214,7 @@ export default function GeoIntelligencePage() {
           </select>
           <Button variant="outline" onClick={() => void loadPortfolio()} loading={loading}>
             <RefreshCw className="h-4 w-4" />
-            Actualizar
+            {tri(locale, "Actualizar", "Refresh", "Actualiser")}
           </Button>
         </div>
       </header>
@@ -198,33 +222,37 @@ export default function GeoIntelligencePage() {
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
-            <span>Projectos Mapeados</span>
+            <span>{tri(locale, "Projectos Mapeados", "Mapped Projects", "Projets Géolocalisés")}</span>
             <MapPin className="h-4 w-4 text-teal-600" />
           </div>
           <p className="mt-2 text-2xl font-bold text-zinc-900">
             {filteredProjects.length}{" "}
             <span className="text-xs font-normal text-zinc-500">
-              / {portfolio?.summary.total_projects ?? 0} totais
+              / {portfolio?.summary.total_projects ?? 0} {tri(locale, "totais", "total", "total")}
             </span>
           </p>
-          <p className="mt-1 text-xs text-zinc-500">Com coordenadas latitude/longitude validadas</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {tri(locale, "Com coordenadas latitude/longitude validadas", "With verified GPS coordinates", "Avec coordonnées GPS vérifiées")}
+          </p>
         </Card>
 
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
-            <span>Países Activos</span>
+            <span>{tri(locale, "Países Activos", "Active Countries", "Pays Actifs")}</span>
             <Globe2 className="h-4 w-4 text-indigo-600" />
           </div>
           <p className="mt-2 text-2xl font-bold text-zinc-900">
             {portfolio?.summary.countries_active ?? 0}{" "}
-            <span className="text-xs font-normal text-zinc-500">/ 29 mercados</span>
+            <span className="text-xs font-normal text-zinc-500">
+              / 29 {tri(locale, "mercados", "markets", "marchés")}
+            </span>
           </p>
-          <p className="mt-1 text-xs text-zinc-500">Angola, SADC, África Ocidental, Oriental e Norte</p>
+          <p className="mt-1 text-xs text-zinc-500">Angola, SADC, ECOWAS, EAC & North Africa</p>
         </Card>
 
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
-            <span>Capital Georreferenciado</span>
+            <span>{tri(locale, "Capital Georreferenciado", "Mapped Capital", "Capital Géolocalisé")}</span>
             <Activity className="h-4 w-4 text-emerald-600" />
           </div>
           <p className="mt-2 text-2xl font-bold text-zinc-900">
@@ -232,16 +260,20 @@ export default function GeoIntelligencePage() {
               filteredProjects.reduce((acc, item) => acc + (item.investment_usd || 0), 0),
             )}
           </p>
-          <p className="mt-1 text-xs text-zinc-500">CAPEX acumulado equivalente em USD</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {tri(locale, "CAPEX acumulado equivalente em USD", "Cumulative CAPEX equivalent in USD", "CAPEX cumulé équivalent USD")}
+          </p>
         </Card>
 
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
-            <span>Em Corredores (≤ 100 km)</span>
+            <span>{tri(locale, "Em Corredores (≤ 100 km)", "Along Corridors (≤ 100 km)", "Sur Corridors (≤ 100 km)")}</span>
             <Route className="h-4 w-4 text-amber-600" />
           </div>
           <p className="mt-2 text-2xl font-bold text-zinc-900">{optimalCorridorCount}</p>
-          <p className="mt-1 text-xs text-zinc-500">Faixa óptima de escoamento logístico & portuário</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {tri(locale, "Faixa óptima de escoamento logístico & portuário", "Optimal corridor logistics & port belt", "Zone optimale logistique & portuaire")}
+          </p>
         </Card>
       </section>
 
@@ -250,21 +282,31 @@ export default function GeoIntelligencePage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-semibold text-zinc-900">
-                Mapa Continental · Corredores, Portos & Projectos
+                {tri(
+                  locale,
+                  "Mapa Continental · Corredores, Portos & Projectos",
+                  "Continental Map · Corridors, Ports & Projects",
+                  "Carte Continentale · Corridors, Ports & Projets",
+                )}
               </h2>
               <p className="text-xs text-zinc-500">
-                Clique em qualquer ponto de África para medir telemetria real (estradas, energia, água, porto, corredor) e detectar projectos complementares no raio escolhido.
+                {tri(
+                  locale,
+                  "Clique em qualquer ponto de África para medir telemetria real (estradas, energia, água, porto, corredor) e detectar projectos complementares.",
+                  "Click anywhere in Africa to measure live site telemetry (roads, power grid, water, maritime port, corridor) and complementary projects.",
+                  "Cliquez n'importe où en Afrique pour mesurer la télémétrie réelle et détecter des projets complémentaires.",
+                )}
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-[11px] text-zinc-600">
               <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
-                <span className="h-2 w-2 rounded-full bg-teal-600" /> Projectos
+                <span className="h-2 w-2 rounded-full bg-teal-600" /> {tri(locale, "Projectos", "Projects", "Projets")}
               </span>
               <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
-                <span className="h-2 w-2 rounded-full bg-amber-500" /> Portos
+                <span className="h-2 w-2 rounded-full bg-amber-500" /> {tri(locale, "Portos", "Ports", "Ports")}
               </span>
               <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
-                <span className="h-2 w-2 rounded-full bg-red-600" /> Simulação
+                <span className="h-2 w-2 rounded-full bg-red-600" /> {tri(locale, "Simulação", "Simulation", "Simulation")}
               </span>
             </div>
           </div>
@@ -279,7 +321,7 @@ export default function GeoIntelligencePage() {
                 ? {
                     lat: candidatePoint.lat,
                     lng: candidatePoint.lng,
-                    label: "Ponto Candidato de Implantação",
+                    label: tri(locale, "Ponto Candidato de Implantação", "Candidate Site Location", "Site Candidat d'Implantation"),
                   }
                 : null
             }
@@ -310,7 +352,7 @@ export default function GeoIntelligencePage() {
                 href={`/projects/${focusedProject.id}`}
                 className="rounded-lg bg-teal-700 px-3 py-1.5 font-semibold text-white hover:bg-teal-800"
               >
-                Abrir Estudo
+                {tri(locale, "Abrir Estudo", "Open Study", "Ouvrir l'Étude")}
               </Link>
             </div>
           ) : null}
@@ -320,17 +362,22 @@ export default function GeoIntelligencePage() {
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
               <Sparkles className="h-4 w-4 text-teal-600" />
-              Simulador de Implantação & Complementaridade
+              {tri(locale, "Simulador de Implantação & Complementaridade", "Site Suitability & Synergy Simulator", "Simulateur d'Implantation & Synergies")}
             </div>
             <p className="text-xs text-zinc-500">
-              Avalie onde implantar um novo projecto complementar (ex: central eléctrica próxima de indústrias ou fábrica a 50–100 km do Corredor do Lobito / Maputo / Abidjan-Lagos).
+              {tri(
+                locale,
+                "Avalie onde implantar um novo projecto complementar (central eléctrica, indústria ou fazenda) ao longo dos corredores africanos.",
+                "Simulate siting a complementary venture (power plant, factory, agro farm) along African corridors.",
+                "Évaluez l'implantation d'un projet complémentaire (centrale, usine, ferme) le long des corridors africains.",
+              )}
             </p>
           </div>
 
           <div className="space-y-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700">
-                Sector do Novo Investimento
+                {tri(locale, "Sector do Novo Investimento", "New Investment Sector", "Secteur du Nouvel Investissement")}
               </label>
               <select
                 value={targetSector}
@@ -339,7 +386,7 @@ export default function GeoIntelligencePage() {
               >
                 {SECTOR_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
-                    {opt.label}
+                    {tri(locale, opt.pt, opt.en, opt.fr)}
                   </option>
                 ))}
               </select>
@@ -348,7 +395,7 @@ export default function GeoIntelligencePage() {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  Raio de Sinergias
+                  {tri(locale, "Raio de Sinergias", "Synergy Radius", "Rayon de Synergie")}
                 </label>
                 <select
                   value={radiusKm}
@@ -364,12 +411,12 @@ export default function GeoIntelligencePage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  Coordenadas GPS
+                  {tri(locale, "Coordenadas GPS", "GPS Coordinates", "Coordonnées GPS")}
                 </label>
                 <div className="flex h-9 items-center rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 font-mono text-[11px] text-zinc-700">
                   {candidatePoint
                     ? `${candidatePoint.lat.toFixed(3)}, ${candidatePoint.lng.toFixed(3)}`
-                    : "Clique no mapa"}
+                    : tri(locale, "Clique no mapa", "Click map", "Cliquez sur la carte")}
                 </div>
               </div>
             </div>
@@ -394,14 +441,16 @@ export default function GeoIntelligencePage() {
               }}
             >
               <Compass className="h-4 w-4" />
-              Analisar Viabilidade Espacial
+              {tri(locale, "Analisar Viabilidade Espacial", "Analyze Spatial Suitability", "Analyser la Viabilité Spatiale")}
             </Button>
           </div>
 
           {simulation ? (
             <div className="space-y-3 border-t border-zinc-100 pt-3 text-xs">
               <div className="flex items-center justify-between rounded-xl bg-zinc-900 px-3.5 py-2.5 text-white">
-                <span className="font-medium">Índice de Adequação Espacial</span>
+                <span className="font-medium">
+                  {tri(locale, "Índice de Adequação Espacial", "Spatial Suitability Score", "Indice d'Adéquation Spatiale")}
+                </span>
                 <span className="text-lg font-bold text-emerald-400">
                   {simulation.suitability_score}/100
                 </span>
@@ -409,19 +458,19 @@ export default function GeoIntelligencePage() {
 
               <div className="grid grid-cols-2 gap-2">
                 <div className="rounded-lg border border-zinc-200 p-2">
-                  <span className="text-[11px] text-zinc-500">Mercado / Tempo</span>
+                  <span className="text-[11px] text-zinc-500">{tri(locale, "Mercado / Tempo", "Market / Transit", "Marché / Trajet")}</span>
                   <p className="font-semibold text-zinc-900">
                     {simulation.telemetry.nearest_market} ({simulation.telemetry.distance_to_market_km} km)
                   </p>
                 </div>
                 <div className="rounded-lg border border-zinc-200 p-2">
-                  <span className="text-[11px] text-zinc-500">Porto Marítimo</span>
+                  <span className="text-[11px] text-zinc-500">{tri(locale, "Porto Marítimo", "Maritime Port", "Port Maritime")}</span>
                   <p className="font-semibold text-zinc-900">
                     {simulation.telemetry.nearest_port?.name} ({simulation.telemetry.nearest_port?.road_distance_km} km)
                   </p>
                 </div>
                 <div className="rounded-lg border border-zinc-200 p-2">
-                  <span className="text-[11px] text-zinc-500">Rede Eléctrica</span>
+                  <span className="text-[11px] text-zinc-500">{tri(locale, "Rede Eléctrica", "Power Grid", "Réseau Électrique")}</span>
                   <p className="font-semibold text-zinc-900">
                     {simulation.telemetry.distance_to_power_grid_km != null
                       ? `${simulation.telemetry.distance_to_power_grid_km} km`
@@ -429,7 +478,7 @@ export default function GeoIntelligencePage() {
                   </p>
                 </div>
                 <div className="rounded-lg border border-zinc-200 p-2">
-                  <span className="text-[11px] text-zinc-500">Água / Estrada</span>
+                  <span className="text-[11px] text-zinc-500">{tri(locale, "Água / Estrada", "Water / Road", "Eau / Route")}</span>
                   <p className="font-semibold text-zinc-900">
                     {simulation.telemetry.distance_to_water_km != null
                       ? `${simulation.telemetry.distance_to_water_km} km`
@@ -454,7 +503,9 @@ export default function GeoIntelligencePage() {
 
               {simulation.telemetry.recommendations.length > 0 ? (
                 <div className="space-y-1">
-                  <p className="font-semibold text-zinc-800">Recomendações Técnicas:</p>
+                  <p className="font-semibold text-zinc-800">
+                    {tri(locale, "Recomendações Técnicas:", "Technical Recommendations:", "Recommandations Techniques :")}
+                  </p>
                   <ul className="list-disc space-y-1 pl-4 text-[11px] text-zinc-600">
                     {simulation.telemetry.recommendations.map((rec, idx) => (
                       <li key={idx}>{rec}</li>
@@ -465,11 +516,21 @@ export default function GeoIntelligencePage() {
 
               <div className="space-y-1.5">
                 <p className="font-semibold text-zinc-800">
-                  Sinergias & Clusters num raio de {simulation.radius_km} km ({simulation.synergies.length})
+                  {tri(
+                    locale,
+                    `Sinergias & Clusters num raio de ${simulation.radius_km} km (${simulation.synergies.length})`,
+                    `Synergies & Clusters within ${simulation.radius_km} km (${simulation.synergies.length})`,
+                    `Synergies & Clusters dans un rayon de ${simulation.radius_km} km (${simulation.synergies.length})`,
+                  )}
                 </p>
                 {simulation.synergies.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-zinc-200 p-2.5 text-[11px] text-zinc-500">
-                    Nenhum projecto mapeado neste raio ainda. À medida que mais projectos são registados, o sistema identifica automaticamente offtakers e fornecedores complementares.
+                    {tri(
+                      locale,
+                      "Nenhum projecto mapeado neste raio ainda. À medida que mais projectos são registados, o sistema identifica offtakers e fornecedores complementares.",
+                      "No mapped projects in this radius yet. Complementary offtakers and suppliers appear automatically as projects are mapped.",
+                      "Aucun projet cartographié dans ce rayon pour l'instant. Les synergies apparaissent au fur et à mesure des enregistrements.",
+                    )}
                   </p>
                 ) : (
                   <div className="max-h-48 space-y-1.5 overflow-y-auto pr-1">
@@ -494,7 +555,12 @@ export default function GeoIntelligencePage() {
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50 p-4 text-center text-xs text-zinc-500">
-              Clique no mapa ou carregue em <strong>Analisar Viabilidade Espacial</strong> para calcular distâncias a infraestruturas reais e projectos complementares.
+              {tri(
+                locale,
+                "Clique no mapa ou carregue em Analisar Viabilidade Espacial para calcular distâncias a infraestruturas e sinergias.",
+                "Click on the map or press Analyze Spatial Suitability to measure real infrastructure distances and cluster synergies.",
+                "Cliquez sur la carte ou sur Analyser la Viabilité Spatiale pour mesurer les infrastructures et synergies.",
+              )}
             </div>
           )}
         </Card>
@@ -505,16 +571,23 @@ export default function GeoIntelligencePage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
               <Route className="h-4 w-4 text-teal-600" />
-              Estatísticas por Corredor Logístico Africano (≤ 150 km)
+              {tri(
+                locale,
+                "Estatísticas por Corredor Logístico Africano (≤ 150 km)",
+                "Statistics by African Logistics Corridor (≤ 150 km)",
+                "Statistiques par Corridor Logistique Africain (≤ 150 km)",
+              )}
             </h2>
-            <Badge variant="default">{portfolio?.by_corridor.length ?? 0} corredores</Badge>
+            <Badge variant="default">
+              {portfolio?.by_corridor.length ?? 0} {tri(locale, "corredores", "corridors", "corridors")}
+            </Badge>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-zinc-200 text-zinc-500">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">Corredor</th>
-                  <th className="py-2 px-2 text-right font-medium">Projectos</th>
+                  <th className="py-2 pr-3 font-medium">{tri(locale, "Corredor", "Corridor", "Corridor")}</th>
+                  <th className="py-2 px-2 text-right font-medium">{tri(locale, "Projectos", "Projects", "Projets")}</th>
                   <th className="py-2 pl-2 text-right font-medium">CAPEX (USD)</th>
                 </tr>
               </thead>
@@ -539,17 +612,24 @@ export default function GeoIntelligencePage() {
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
               <Layers className="h-4 w-4 text-indigo-600" />
-              Distribuição Geográfica por País Africano
+              {tri(
+                locale,
+                "Distribuição Geográfica por País Africano",
+                "Geographic Distribution by African Country",
+                "Répartition Géographique par Pays Africain",
+              )}
             </h2>
-            <Badge variant="default">{portfolio?.by_country.length ?? 0} países</Badge>
+            <Badge variant="default">
+              {portfolio?.by_country.length ?? 0} {tri(locale, "países", "countries", "pays")}
+            </Badge>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-zinc-200 text-zinc-500">
                 <tr>
-                  <th className="py-2 pr-3 font-medium">País</th>
-                  <th className="py-2 px-2 text-right font-medium">Mapeados</th>
-                  <th className="py-2 px-2 text-right font-medium">Totais</th>
+                  <th className="py-2 pr-3 font-medium">{tri(locale, "País", "Country", "Pays")}</th>
+                  <th className="py-2 px-2 text-right font-medium">{tri(locale, "Mapeados", "Mapped", "Géolocalisés")}</th>
+                  <th className="py-2 px-2 text-right font-medium">{tri(locale, "Totais", "Total", "Total")}</th>
                   <th className="py-2 pl-2 text-right font-medium">CAPEX (USD)</th>
                 </tr>
               </thead>
@@ -578,22 +658,27 @@ export default function GeoIntelligencePage() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
             <Factory className="h-4 w-4 text-teal-600" />
-            Carteira Georreferenciada ({filteredProjects.length})
+            {tri(locale, "Carteira Georreferenciada", "Georeferenced Portfolio", "Portefeuille Géoréférencé")} ({filteredProjects.length})
           </h2>
           <div className="flex items-center gap-3 text-xs text-zinc-500">
             <span className="inline-flex items-center gap-1">
               <Anchor className="h-3.5 w-3.5 text-amber-500" />
-              {portfolio?.ports.length ?? 0} portos marítimos monitorizados
+              {portfolio?.ports.length ?? 0} {tri(locale, "portos marítimos monitorizados", "monitored maritime ports", "ports maritimes suivis")}
             </span>
             <span className="inline-flex items-center gap-1">
               <Zap className="h-3.5 w-3.5 text-emerald-600" />
-              Rede eléctrica & água via Overpass OSM
+              {tri(locale, "Rede eléctrica & água via Overpass OSM", "Power & water grid via OSM Overpass", "Réseau électrique & eau via OSM Overpass")}
             </span>
           </div>
         </div>
         {filteredProjects.length === 0 ? (
           <p className="rounded-xl border border-dashed border-zinc-200 p-6 text-center text-xs text-zinc-500">
-            Nenhum projecto com coordenadas GPS neste filtro. Abra um projecto ou crie um novo no Passo 2 (Empresa) para capturar coordenadas e telemetria real.
+            {tri(
+              locale,
+              "Nenhum projecto com coordenadas GPS neste filtro. Abra um projecto ou crie um novo no Passo 2 para capturar coordenadas e telemetria real.",
+              "No projects with GPS coordinates in this filter. Open or create a project (Step 2) to capture live GPS telemetry.",
+              "Aucun projet géolocalisé dans ce filtre. Créez ou éditez un projet (Étape 2) pour capturer la télémétrie GPS.",
+            )}
           </p>
         ) : (
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -633,10 +718,10 @@ export default function GeoIntelligencePage() {
                     className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline"
                   >
                     <Navigation className="h-3 w-3" />
-                    Centrar no Mapa
+                    {tri(locale, "Centrar no Mapa", "Center on Map", "Centrer sur la Carte")}
                   </button>
                   <Link href={`/projects/${proj.id}`} className="font-medium text-zinc-600 hover:underline">
-                    Detalhes →
+                    {tri(locale, "Detalhes →", "Details →", "Détails →")}
                   </Link>
                 </div>
               </div>

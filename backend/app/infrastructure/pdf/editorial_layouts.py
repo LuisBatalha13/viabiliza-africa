@@ -299,9 +299,14 @@ def draw_pareto_cover_background(
     margin_x = 1.65 * cm
     navy = PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary
     gold = PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary
-    en = (language or "pt").lower().startswith("en")
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+
+    lang_norm = normalize_report_lang(language)
+    en = lang_norm == "en"
+    fr = lang_norm == "fr"
     cp_pack = get_country_pack(country)
-    country_display = str(cp_pack.get("name_en" if en else "name_pt") or (country or "AO")).upper()
+    name_key = "name_fr" if fr else ("name_en" if en else "name_pt")
+    country_display = str(cp_pack.get(name_key) or (country or "AO")).upper()
 
     c.saveState()
     bg_hex = "#FFFFFF" if theme.key != "classic" else "#FCFBF8"
@@ -311,17 +316,20 @@ def draw_pareto_cover_background(
         c.setFillColor(colors.HexColor(bg_hex))
         c.rect(0, 0, W, H, fill=1, stroke=0)
 
-        cons_name = (consultancy_name or "").strip() or (
-            "Independent Advisory / Promoter" if en else "Equipa Técnica / Promotor"
+        cons_name = (consultancy_name or "").strip() or trilingue(
+            lang_norm,
+            "Equipa Técnica / Promotor",
+            "Independent Advisory / Promoter",
+            "Équipe Technique / Promoteur",
         )
         cons_lic = (consultancy_license or "").strip() or "SSoT VUIFF v1.0"
         tel_lbl = (contact_phone or "").strip() or "+244 923 605 853"
         mail_lbl = (contact_email or "").strip() or "comercial@viabiliza.africa"
 
-        plat_pfx = "Platform:" if en else "Plataforma:"
-        cons_pfx = "Consultancy:" if en else "Consultoria:"
-        lic_pfx = "License:" if en else "Licença da Consultoria:"
-        tel_pfx = "Phone:" if en else "Telefone:"
+        plat_pfx = trilingue(lang_norm, "Plataforma:", "Platform:", "Plateforme :")
+        cons_pfx = trilingue(lang_norm, "Consultoria:", "Consultancy:", "Cabinet / Conseil :")
+        lic_pfx = trilingue(lang_norm, "Licença da Consultoria:", "License:", "Licence :")
+        tel_pfx = trilingue(lang_norm, "Telefone:", "Phone:", "Téléphone :")
         mail_pfx = "E-mail:"
         nif_lbl = f"NIF {company_tax_id}" if company_tax_id else normative_label
         logo_bytes = resolve_cover_logo_bytes(project_photos=project_photos, branding=branding)
@@ -367,16 +375,14 @@ def draw_pareto_cover_background(
             c.drawString(
                 brand_lx,
                 H - 1.80 * cm,
-                f"{plat_pfx} ViabilizA+ África  ·  {'FEASIBILITY STUDY' if en else 'ESTUDO DE VIABILIDADE'}",
+                f"{plat_pfx} ViabilizA+ África  ·  {trilingue(lang_norm, 'ESTUDO DE VIABILIDADE', 'FEASIBILITY STUDY', 'ÉTUDE DE FAISABILITÉ')}",
             )
 
             # Selo/etiqueta oficial do país na língua oficial do país
             c.setFillColor(colors.HexColor("#FDE68A"))
             c.setFont("Helvetica-Bold", 8.2)
             report_tag = (
-                f"FEASIBILITY REPORT — {country_display}"
-                if en
-                else f"RELATÓRIO DE VIABILIDADE — {country_display}"
+                f"{trilingue(lang_norm, 'RELATÓRIO DE VIABILIDADE', 'FEASIBILITY REPORT', 'RAPPORT DE FAISABILITÉ')} — {country_display}"
             )
             c.drawString(margin_left, H - 2.65 * cm, report_tag)
 
@@ -492,7 +498,7 @@ def draw_pareto_cover_background(
         c.drawRightString(
             brand_rx,
             H - 1.80 * cm,
-            f"FEASIBILITY STUDIES · {country_display}" if en else f"ESTUDOS DE VIABILIDADE · {country_display}",
+            f"{trilingue(lang_norm, 'ESTUDOS DE VIABILIDADE', 'FEASIBILITY STUDIES', 'ÉTUDES DE FAISABILITÉ')} · {country_display}",
         )
 
         # Filete curto à direita e metadados editoriais (Unidade + Ano + Moeda + NIF)
@@ -605,8 +611,10 @@ def extract_pareto_cover_context(
 ) -> dict:
     """Extrai de forma uniforme o contexto de branding, localidade e fotos para capas Pareto."""
     p = data.project
-    resolved_lang = (lang or getattr(data, "report_language", "pt") or "pt").strip().lower()
-    en = resolved_lang.startswith("en")
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang
+
+    lang_norm = normalize_report_lang(lang or getattr(data, "report_language", "pt"))
+    en = lang_norm == "en"
     dossier = getattr(p, "bankable_dossier", None)
     bd_brand = dossier.get("branding") if isinstance(dossier, dict) else None
     data_brand = getattr(data, "branding", None)
@@ -642,7 +650,7 @@ def extract_pareto_cover_context(
             or getattr(p, "company_email", None)
             or getattr(p, "rep_email", None)
         ),
-        "language": "en" if en else "pt",
+        "language": lang_norm,
         "cover_model": cover_model,
     }
 
@@ -665,8 +673,10 @@ def build_pareto_cover_flowables(
     cover_model: str | None = None,
 ) -> list:
     """Constrói os elementos editoriais centrados da capa com letra ampliada (Página 1 + PageBreak)."""
-    en = (language or "pt").strip().lower().startswith("en")
-    yr_unit = "Years" if en else "Anos"
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+
+    lang_norm = normalize_report_lang(language)
+    yr_unit = trilingue(lang_norm, "Anos", "Years", "Ans")
     model_id = (cover_model or "sector_flag_white").strip().lower()
     is_dark = model_id in (
         "navy_duotone_editorial",
@@ -683,12 +693,9 @@ def build_pareto_cover_flowables(
     rule_col = colors.HexColor("#D97706") if is_dark else PARETO_NAVY
     grid_col = colors.Color(1, 1, 1, alpha=0.28) if is_dark else PARETO_LINE
 
-    promoter_lbl = _xml_esc(promoter_name or "Promotor")
-    promoter_line = (
-        f"<b>Promoter Company:</b> {promoter_lbl}"
-        if en
-        else f"<b>Empresa Promotora:</b> {promoter_lbl}"
-    )
+    promoter_lbl = _xml_esc(promoter_name or trilingue(lang_norm, "Promotor", "Promoter", "Promoteur"))
+    promoter_prefix = trilingue(lang_norm, "Empresa Promotora:", "Promoter Company:", "Entreprise Promotrice :")
+    promoter_line = f"<b>{promoter_prefix}</b> {promoter_lbl}"
     now_year = datetime.now().year
     end_year = now_year + max(int(horizon_years or 5), 1) - 1
 
@@ -752,22 +759,22 @@ def build_pareto_cover_flowables(
 
     meta_cells = [
         Paragraph(
-            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'DOCUMENT SCOPE' if en else 'FINALIDADE / ESCOPO'}</b></font><br/>"
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{trilingue(lang_norm, 'FINALIDADE / ESCOPO', 'DOCUMENT SCOPE', 'OBJET DE L\'ÉTUDE')}</b></font><br/>"
             f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(scope_label)}</b></font>",
             ParagraphStyle("CovM1", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'LOCATION' if en else 'LOCALIZAÇÃO'}</b></font><br/>"
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{trilingue(lang_norm, 'LOCALIZAÇÃO', 'LOCATION', 'LOCALISATION')}</b></font><br/>"
             f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(location_label)}</b></font>",
             ParagraphStyle("CovM2", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'SECTOR &amp; HORIZON' if en else 'SECTOR &amp; HORIZONTE'}</b></font><br/>"
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{trilingue(lang_norm, 'SECTOR &amp; HORIZONTE', 'SECTOR &amp; HORIZON', 'SECTEUR &amp; HORIZON')}</b></font><br/>"
             f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(sector_label)} · {int(horizon_years)} {yr_unit}</b></font>",
             ParagraphStyle("CovM3", leading=11.5),
         ),
         Paragraph(
-            f"<font size='6.8' color='{meta_lbl_hex}'><b>{'CURRENCY &amp; STANDARD' if en else 'MOEDA &amp; NORMATIVO'}</b></font><br/>"
+            f"<font size='6.8' color='{meta_lbl_hex}'><b>{trilingue(lang_norm, 'MOEDA &amp; NORMATIVO', 'CURRENCY &amp; STANDARD', 'DEVISE &amp; RÉFÉRENTIEL')}</b></font><br/>"
             f"<font size='8.8' color='{meta_val_hex}'><b>{_xml_esc(currency)} · {_xml_esc(normative_short[:28])}</b></font>",
             ParagraphStyle("CovM4", leading=11.5),
         ),
@@ -903,10 +910,12 @@ def draw_pareto_back_cover_background(
 ) -> None:
     """Contracapa institucional em Navy profundo (#0F2B46) com emblema em pílula branca e contactos."""
     from app.infrastructure.pdf.sector_photos import draw_segmented_hex_emblem
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 
     W, H = A4
     margin_x = 1.65 * cm
-    en = (language or "pt").lower().startswith("en")
+    lang_norm = normalize_report_lang(language)
+    en = lang_norm == "en"
 
     def _paint_back() -> None:
         c.saveState()
@@ -954,7 +963,7 @@ def draw_pareto_back_cover_background(
         c.drawString(
             margin_x,
             foot_y + 1.35 * cm,
-            f"© {year_label} ViabilizA+ África. {'All rights reserved.' if en else 'Todos os direitos reservados.'}",
+            f"© {year_label} ViabilizA+ África. {trilingue(lang_norm, 'Todos os direitos reservados.', 'All rights reserved.', 'Tous droits réservés.')}",
         )
         c.setStrokeColor(colors.Color(0.40, 0.53, 0.66, alpha=0.55))
         c.setLineWidth(0.55)
@@ -962,15 +971,28 @@ def draw_pareto_back_cover_background(
 
         c.setFillColor(colors.white)
         c.setFont("Helvetica-Bold", 7.5)
-        c.drawString(margin_x, foot_y + 0.62 * cm, "JURISDIÇÃO & SEDE" if not en else "JURISDICTION & HQ")
-        c.drawString(margin_x + 7.2 * cm, foot_y + 0.62 * cm, "CONTACTOS" if not en else "CONTACTS")
+        c.drawString(margin_x, foot_y + 0.62 * cm, trilingue(lang_norm, "JURISDIÇÃO & SEDE", "JURISDICTION & HQ", "JURIDICTION & SIÈGE"))
+        c.drawString(margin_x + 7.2 * cm, foot_y + 0.62 * cm, trilingue(lang_norm, "CONTACTOS", "CONTACTS", "CONTACTS"))
 
         c.setFillColor(colors.Color(0.84, 0.89, 0.94, alpha=0.92))
         c.setFont("Helvetica", 7.5)
         country_lbl = str(getattr(c, "country_label", "") or "").strip()
         is_ao = (not country_lbl) or ("angola" in country_lbl.lower())
-        hq_line = "Talatona, Luanda · Angola" if (is_ao and not en) else (f"{country_lbl} · SADC Regional Hub" if country_lbl else "SADC · Pan-African Coverage")
-        sub_line = "Comunidade SADC & Mercados Africanos" if not en else "SADC & Pan-African Advisory Network"
+        hq_line = (
+            "Talatona, Luanda · Angola"
+            if (is_ao and lang_norm == "pt")
+            else (
+                f"{country_lbl} · {trilingue(lang_norm, 'Hub Regional África', 'SADC Regional Hub', 'Pôle Régional Africain')}"
+                if country_lbl
+                else trilingue(lang_norm, "SADC · Cobertura Pan-Africana", "SADC · Pan-African Coverage", "SADC · Couverture Panafricaine")
+            )
+        )
+        sub_line = trilingue(
+            lang_norm,
+            "Comunidade SADC & Mercados Africanos",
+            "SADC & Pan-African Advisory Network",
+            "Réseau Panafricain de Conseil & SADC / OHADA",
+        )
         c.drawString(margin_x, foot_y + 0.24 * cm, hq_line)
         c.drawString(margin_x, foot_y - 0.12 * cm, sub_line)
 
@@ -1187,7 +1209,9 @@ def build_section_divider_flowables(
         resolve_part_divider_photo_source,
     )
 
-    en = (language or "pt").lower().startswith("en")
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+
+    lang_norm = normalize_report_lang(language)
     code_up = (section_code or "").strip().upper()
     dark_bg_hex = None
     if isinstance(branding, dict) and branding.get(f"divider_{code_up.lower()}_preset"):
@@ -1199,8 +1223,8 @@ def build_section_divider_flowables(
     elif not (isinstance(branding, dict) and branding.get(f"divider_{code_up.lower()}_image")):
         dark_bg_hex = DIVIDER_DARK_BG_BY_SECTION.get(code_up)
 
-    msg_title = "KEY MESSAGES" if en else "MENSAGENS-CHAVE"
-    part_prefix = f"PART {roman}" if en else f"PARTE {roman}"
+    msg_title = trilingue(lang_norm, "MENSAGENS-CHAVE", "KEY MESSAGES", "MESSAGES CLÉS")
+    part_prefix = trilingue(lang_norm, f"PARTE {roman}", f"PART {roman}", f"PARTIE {roman}")
     bullets_html = "".join(
         f"<font color='{'#C6973F' if dark_bg_hex else PARETO_PINE_HEX}'><b>•</b></font> {m}<br/>"
         for m in key_messages[:3]
@@ -1211,8 +1235,12 @@ def build_section_divider_flowables(
         project_photos=project_photos,
         branding=branding,
     )
-    cap_pair = DIVIDER_CAPTION_BY_SECTION.get(code_up)
-    div_caption = (cap_pair[1] if en else cap_pair[0]) if cap_pair else None
+    cap_tuple = DIVIDER_CAPTION_BY_SECTION.get(code_up)
+    if cap_tuple:
+        idx = 2 if (lang_norm == "fr" and len(cap_tuple) >= 3) else (1 if lang_norm == "en" else 0)
+        div_caption = cap_tuple[idx]
+    else:
+        div_caption = None
 
     class _DividerIllustration(Flowable):
         def __init__(self, w: float, h: float) -> None:

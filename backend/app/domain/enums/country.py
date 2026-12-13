@@ -76,3 +76,81 @@ class Country(str, Enum):
             Country.CABO_VERDE: "Cabo Verde",
         }
         return labels.get(self, self.value)
+
+    @property
+    def label_en(self) -> str:
+        labels = {
+            Country.ANGOLA: "Angola",
+            Country.SOUTH_AFRICA: "South Africa",
+            Country.NIGERIA: "Nigeria",
+            Country.KENYA: "Kenya",
+            Country.GHANA: "Ghana",
+            Country.MOZAMBIQUE: "Mozambique",
+            Country.TANZANIA: "Tanzania",
+            Country.SENEGAL: "Senegal",
+            Country.CAMEROON: "Cameroon",
+            Country.COTE_DIVOIRE: "Cote d'Ivoire",
+            Country.ETHIOPIA: "Ethiopia",
+            Country.EGYPT: "Egypt",
+            Country.MOROCCO: "Morocco",
+            Country.RWANDA: "Rwanda",
+            Country.UGANDA: "Uganda",
+            Country.ZAMBIA: "Zambia",
+            Country.BOTSWANA: "Botswana",
+            Country.NAMIBIA: "Namibia",
+            Country.CONGO_DRC: "DR Congo",
+            Country.GABON: "Gabon",
+            Country.ZIMBABWE: "Zimbabwe",
+            Country.MADAGASCAR: "Madagascar",
+            Country.MALAWI: "Malawi",
+            Country.MAURITIUS: "Mauritius",
+            Country.ESWATINI: "Eswatini",
+            Country.LESOTHO: "Lesotho",
+            Country.SEYCHELLES: "Seychelles",
+            Country.COMOROS: "Comoros",
+            Country.CABO_VERDE: "Cabo Verde",
+        }
+        return labels.get(self, self.value)
+
+    @property
+    def label_fr(self) -> str:
+        labels = {
+            Country.ANGOLA: "Angola",
+            Country.SOUTH_AFRICA: "Afrique du Sud",
+            Country.NIGERIA: "Nigéria",
+            Country.KENYA: "Kenya",
+            Country.GHANA: "Ghana",
+            Country.MOZAMBIQUE: "Mozambique",
+            Country.TANZANIA: "Tanzanie",
+            Country.SENEGAL: "Sénégal",
+            Country.CAMEROON: "Cameroun",
+            Country.COTE_DIVOIRE: "Côte d'Ivoire",
+            Country.ETHIOPIA: "Éthiopie",
+            Country.EGYPT: "Égypte",
+            Country.MOROCCO: "Maroc",
+            Country.RWANDA: "Rwanda",
+            Country.UGANDA: "Ouganda",
+            Country.ZAMBIA: "Zambie",
+            Country.BOTSWANA: "Botswana",
+            Country.NAMIBIA: "Namibie",
+            Country.CONGO_DRC: "Rép. Dém. du Congo",
+            Country.GABON: "Gabon",
+            Country.ZIMBABWE: "Zimbabwe",
+            Country.MADAGASCAR: "Madagascar",
+            Country.MALAWI: "Malawi",
+            Country.MAURITIUS: "Maurice",
+            Country.ESWATINI: "Eswatini",
+            Country.LESOTHO: "Lesotho",
+            Country.SEYCHELLES: "Seychelles",
+            Country.COMOROS: "Comores",
+            Country.CABO_VERDE: "Cap-Vert",
+        }
+        return labels.get(self, self.value)
+
+    def label(self, lang: str = "pt") -> str:
+        code = (lang or "pt").strip().lower()
+        if code.startswith("en"):
+            return self.label_en
+        if code.startswith("fr"):
+            return self.label_fr
+        return self.label_pt

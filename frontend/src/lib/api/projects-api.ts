@@ -20,12 +20,12 @@ interface ProjectDetailResponse {
   shares: ProjectShare[];
 }
 
-let metadataRequest: Promise<ProjectMetadata> | null = null;
+const metadataRequests = new Map<string, Promise<ProjectMetadata>>();
 const inflightListRequests = new Map<string, Promise<PaginatedProjects>>();
 
 export function resetProjectsApiCaches() {
   inflightListRequests.clear();
-  metadataRequest = null;
+  metadataRequests.clear();
 }
 
 export interface BulkShareResult {
@@ -41,14 +41,19 @@ export interface BulkShareResult {
 }
 
 export const projectsApi = {
-  metadata() {
-    if (!metadataRequest) {
-      metadataRequest = apiRequest<ProjectMetadata>("/projects/metadata", "GET").catch((err) => {
-        metadataRequest = null;
-        throw err;
-      });
-    }
-    return metadataRequest;
+  metadata(lang?: string) {
+    const code = (lang || "pt").trim().toLowerCase();
+    const existing = metadataRequests.get(code);
+    if (existing) return existing;
+    const req = apiRequest<ProjectMetadata>(
+      `/projects/metadata${buildQuery({ lang: code })}`,
+      "GET",
+    ).catch((err) => {
+      metadataRequests.delete(code);
+      throw err;
+    });
+    metadataRequests.set(code, req);
+    return req;
   },
 
   municipalities(province: string) {

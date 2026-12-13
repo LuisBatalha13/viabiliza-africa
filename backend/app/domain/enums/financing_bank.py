@@ -53,6 +53,23 @@ class FinancingBank(str, Enum):
     INVESTSA = "investsa"
     ZDA = "zda"
     APIEX = "apiex"
+    # Regional Pan-African Commercial & Development Banks (ZA, NG, KE, RW, EG, SN, CD, TZ)
+    FNB_ZA = "fnb_za"
+    ABSA = "absa"
+    NEDBANK = "nedbank"
+    BOI_NG = "boi_ng"
+    ACCESS_NG = "access_ng"
+    ZENITH_NG = "zenith_ng"
+    KCB = "kcb"
+    EQUITY_KE = "equity_ke"
+    BRD_RW = "brd_rw"
+    BK_RW = "bk_rw"
+    NBE_EG = "nbe_eg"
+    CIB_EG = "cib_eg"
+    BOAD = "boad"
+    CBAO_SN = "cbao_sn"
+    RAWBANK_CD = "rawbank_cd"
+    CRDB_TZ = "crdb_tz"
 
 
 
@@ -118,6 +135,22 @@ class FinancingBank(str, Enum):
             FinancingBank.INVESTSA: "InvestSA (Investment Promotion · África do Sul)",
             FinancingBank.ZDA: "ZDA (Zambia Development Agency · Zâmbia)",
             FinancingBank.APIEX: "APIEX (Promoção de Investimentos · Moçambique)",
+            FinancingBank.FNB_ZA: "First National Bank (FNB · África do Sul)",
+            FinancingBank.ABSA: "Absa Group (África do Sul / Pan-África)",
+            FinancingBank.NEDBANK: "Nedbank Corporate & Investment (África do Sul)",
+            FinancingBank.BOI_NG: "Bank of Industry (BOI · Nigéria)",
+            FinancingBank.ACCESS_NG: "Access Bank PLC (Nigéria)",
+            FinancingBank.ZENITH_NG: "Zenith Bank PLC (Nigéria)",
+            FinancingBank.KCB: "KCB Bank Group (Quénia / EAC)",
+            FinancingBank.EQUITY_KE: "Equity Bank Group (Quénia / Ruanda / RDC)",
+            FinancingBank.BRD_RW: "Development Bank of Rwanda (BRD · Ruanda)",
+            FinancingBank.BK_RW: "Bank of Kigali PLC (Ruanda)",
+            FinancingBank.NBE_EG: "National Bank of Egypt (NBE · Egipto)",
+            FinancingBank.CIB_EG: "Commercial International Bank (CIB · Egipto)",
+            FinancingBank.BOAD: "BOAD (Banque Ouest-Africaine de Développement · UEMOA)",
+            FinancingBank.CBAO_SN: "CBAO Groupe Attijariwafa (Senegal)",
+            FinancingBank.RAWBANK_CD: "Rawbank SA (Rep. Dem. do Congo)",
+            FinancingBank.CRDB_TZ: "CRDB Bank PLC (Tanzânia / DRC)",
 
         }[self]
 
@@ -169,6 +202,22 @@ class FinancingBank(str, Enum):
             FinancingBank.INVESTSA: "https://www.investsa.gov.za",
             FinancingBank.ZDA: "https://www.zda.org.zm",
             FinancingBank.APIEX: "https://www.apiex.gov.mz",
+            FinancingBank.FNB_ZA: "https://www.fnb.co.za",
+            FinancingBank.ABSA: "https://www.absa.africa",
+            FinancingBank.NEDBANK: "https://www.nedbank.co.za",
+            FinancingBank.BOI_NG: "https://www.boi.ng",
+            FinancingBank.ACCESS_NG: "https://www.accessbankplc.com",
+            FinancingBank.ZENITH_NG: "https://www.zenithbank.com",
+            FinancingBank.KCB: "https://kcbgroup.com",
+            FinancingBank.EQUITY_KE: "https://equitygroupholdings.com",
+            FinancingBank.BRD_RW: "https://www.brd.rw",
+            FinancingBank.BK_RW: "https://www.bk.rw",
+            FinancingBank.NBE_EG: "https://www.nbe.com.eg",
+            FinancingBank.CIB_EG: "https://www.cibeg.com",
+            FinancingBank.BOAD: "https://www.boad.org",
+            FinancingBank.CBAO_SN: "https://www.cbao.sn",
+            FinancingBank.RAWBANK_CD: "https://www.rawbank.com",
+            FinancingBank.CRDB_TZ: "https://crdbbank.co.tz",
 
         }[self]
 
@@ -222,6 +271,22 @@ class FinancingBank(str, Enum):
             FinancingBank.INVESTSA: "/banks/investsa.svg",
             FinancingBank.ZDA: "/banks/zda.svg",
             FinancingBank.APIEX: "/banks/apiex.svg",
+            FinancingBank.FNB_ZA: "/banks/afdb.svg",
+            FinancingBank.ABSA: "/banks/afdb.svg",
+            FinancingBank.NEDBANK: "/banks/afdb.svg",
+            FinancingBank.BOI_NG: "/banks/afdb.svg",
+            FinancingBank.ACCESS_NG: "/banks/afdb.svg",
+            FinancingBank.ZENITH_NG: "/banks/afdb.svg",
+            FinancingBank.KCB: "/banks/afdb.svg",
+            FinancingBank.EQUITY_KE: "/banks/afdb.svg",
+            FinancingBank.BRD_RW: "/banks/afdb.svg",
+            FinancingBank.BK_RW: "/banks/afdb.svg",
+            FinancingBank.NBE_EG: "/banks/afdb.svg",
+            FinancingBank.CIB_EG: "/banks/afdb.svg",
+            FinancingBank.BOAD: "/banks/afdb.svg",
+            FinancingBank.CBAO_SN: "/banks/afdb.svg",
+            FinancingBank.RAWBANK_CD: "/banks/afdb.svg",
+            FinancingBank.CRDB_TZ: "/banks/afdb.svg",
 
         }[self]
 

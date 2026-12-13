@@ -4,6 +4,8 @@ import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
 import { Building2, Leaf, ShieldCheck, TrendingUp } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { slideFromLeft, slideFromRight, staggerContainer } from "@/features/marketing/lib/landing-motion";
 import {
   MARKETING_HERO_AFRICA,
@@ -12,35 +14,57 @@ import {
   MARKETING_HERO_VIABILITY,
 } from "@/lib/constants/brand-assets";
 
-const FEATURES = [
+const FEATURE_DEFS = [
   {
     icon: TrendingUp,
-    title: "Modelação financeira",
-    description: "VPL, TIR, payback, cenários e Monte Carlo — indicadores prontos para comités de investimento.",
+    pt: "Modelação financeira",
+    en: "Financial modelling",
+    fr: "Modélisation financière",
+    descPt: "VPL, TIR, payback, cenários e Monte Carlo — indicadores prontos para comités de investimento.",
+    descEn: "NPV, IRR, payback, scenarios & Monte Carlo — investment committee ready KPIs.",
+    descFr: "VAN, TRI, payback, scénarios et Monte-Carlo — indicateurs prêts pour les comités.",
     image: MARKETING_HERO_VIABILITY,
   },
   {
     icon: ShieldCheck,
-    title: "Rastreabilidade SHA-256",
-    description: "Orçamentos e relatórios com hash verificável, QR Code e trilha de auditoria completa.",
+    pt: "Rastreabilidade SHA-256",
+    en: "SHA-256 Traceability",
+    fr: "Traçabilité SHA-256",
+    descPt: "Orçamentos e relatórios com hash verificável, QR Code e trilha de auditoria completa.",
+    descEn: "Budgets and reports with verifiable hashes, QR Code & full audit trail.",
+    descFr: "Budgets et rapports avec empreinte vérifiable, QR Code et piste d'audit complète.",
     image: MARKETING_HERO_TRACEABILITY,
   },
   {
     icon: Leaf,
-    title: "Multi-setorial & ESG",
-    description: "Agricultura (DSSAT), indústria, infraestruturas, Digital Twin e relatórios ESG integrados.",
+    pt: "Multi-setorial & ESG",
+    en: "Multi-sector & ESG",
+    fr: "Multi-sectoriel & ESG",
+    descPt: "Agricultura (DSSAT), indústria, infraestruturas, Digital Twin e relatórios ESG integrados.",
+    descEn: "Agribusiness, industry, infrastructure, Digital Twin & integrated IFC ESG reporting.",
+    descFr: "Agro-industrie, industrie, infrastructures, Jumeau Numérique et rapports IFC ESG.",
     image: MARKETING_HERO_MULTISECTOR,
   },
   {
     icon: Building2,
-    title: "Angola · África",
-    description: "Relatórios BFA/BDA, faturação em AOA, AppyPay e portal para instituições financiadoras.",
+    pt: "Angola · SADC · África",
+    en: "Angola · SADC · Africa",
+    fr: "Angola · SADC · Afrique",
+    descPt: "29 países, 29 moedas, relatórios PT/EN/FR e portal dedicado para bancos e DFIs.",
+    descEn: "29 countries, 29 currencies, PT/EN/FR bankable reports & dedicated lender portal.",
+    descFr: "29 pays, 29 devises, rapports PT/EN/FR et portail dédié aux banques et IFI.",
     image: MARKETING_HERO_AFRICA,
   },
 ];
 
 export function LandingServicesSection() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
+  const features = FEATURE_DEFS.map((f) => ({
+    ...f,
+    title: tri(locale, f.pt, f.en, f.fr),
+    description: tri(locale, f.descPt, f.descEn, f.descFr),
+  }));
 
   return (
     <section id="funcionalidades" className="landing-section-padding bg-white">
@@ -51,10 +75,17 @@ export function LandingServicesSection() {
           viewport={{ once: true }}
           className="max-w-xl"
         >
-          <p className="landing-eyebrow mb-3">Serviços</p>
-          <h2 className="landing-heading-xl text-[#0a1a2e]">Funcionalidades em imagem real</h2>
+          <p className="landing-eyebrow mb-3">{tri(locale, "Serviços", "Capabilities", "Capacités")}</p>
+          <h2 className="landing-heading-xl text-[#0a1a2e]">
+            {tri(locale, "Funcionalidades em imagem real", "Built for investment rigor", "Conçu pour la rigueur bancaire")}
+          </h2>
           <p className="mt-3 text-zinc-600">
-            Campanhas e visuais oficiais ViabilizA+ — a mesma identidade que vê na plataforma e nos planos.
+            {tri(
+              locale,
+              "Campanhas e visuais oficiais ViabilizA+ — a mesma identidade que vê na plataforma e nos planos.",
+              "Official ViabilizA+ platform workflows for sponsors, consultancies, DFIs, and commercial lenders.",
+              "Flux officiels ViabilizA+ pour promoteurs, cabinets conseil, banques et institutions financières.",
+            )}
           </p>
         </motion.div>
 
@@ -65,7 +96,7 @@ export function LandingServicesSection() {
           viewport={{ once: true, amount: 0.12 }}
           className="mt-14 space-y-20"
         >
-          {FEATURES.map((f, i) => {
+          {features.map((f, i) => {
             const textVariant = i % 2 === 0 ? slideFromLeft : slideFromRight;
             const imageVariant = i % 2 === 0 ? slideFromRight : slideFromLeft;
             return (

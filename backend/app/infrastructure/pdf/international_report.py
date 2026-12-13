@@ -32,6 +32,7 @@ from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
 from app.domain.catalog.sadc_sector_intelligence import classify_country_sector
 from app.domain.enums.project_sector import ProjectSector
+from app.domain.enums.report_deliverable import ReportDeliverable
 from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
 from app.infrastructure.pdf.report_charts import (
     _fmt_compact,
@@ -211,7 +212,10 @@ class InternationalNumberedCanvas(canvas.Canvas):
         super().save()
 
     def draw_page_decorations(self, page_count: int):
-        en = (getattr(self, "lang", "pt") or "pt").lower().startswith("en")
+        from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+
+        lang_norm = normalize_report_lang(getattr(self, "lang", "pt"))
+        en = lang_norm == "en"
         kind = self.page_kinds.get(self._pageNumber)
         if self._pageNumber == 1 and not getattr(self, "teaser_mode", False):
             draw_pareto_cover_background(
@@ -221,7 +225,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 year_label=str(datetime.now().year),
                 currency=self.currency,
                 normative_label=getattr(self, "normative_label", "IFC · IFRS · VUIFF v1.0"),
-                brand_title="VIABILIZA+ AFRICA" if en else "VIABILIZA+ ÁFRICA",
+                brand_title="VIABILIZA+ ÁFRICA" if lang_norm == "pt" else "VIABILIZA+ AFRICA",
                 unit_label=getattr(self, "unit_label", "ViabilizA+ Market Intelligence"),
                 sector=getattr(self, "sector", None),
                 report_kind=getattr(self, "report_kind", None),
@@ -235,7 +239,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 consultancy_license=getattr(self, "consultancy_license", None),
                 contact_phone=getattr(self, "contact_phone", None),
                 contact_email=getattr(self, "contact_email", None),
-                language="en" if en else "pt",
+                language=lang_norm,
                 cover_model=getattr(self, "cover_model", None),
             )
             return
@@ -255,28 +259,31 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 self,
                 year_label=str(datetime.now().year),
                 theme=self.theme,
-                language="en" if en else "pt",
+                language=lang_norm,
             )
             return
 
         if getattr(self, "teaser_mode", False):
-            doc_lbl = (
-                "EXECUTIVE SUMMARY (2 PAGES) · VUIFF / IFC"
-                if en
-                else "RESUMO EXECUTIVO (2 PÁGINAS) · VUIFF / IFC"
+            doc_lbl = trilingue(
+                lang_norm,
+                "RESUMO EXECUTIVO (2 PÁGINAS) · VUIFF / IFC",
+                "EXECUTIVE SUMMARY (2 PAGES) · VUIFF / IFC",
+                "RÉSUMÉ EXÉCUTIF (2 PAGES) · VUIFF / IFC",
             )
         else:
-            doc_lbl = (
-                "FEASIBILITY STUDY · VIABILIZA+AFRICA VUIFF v1.0"
-                if en
-                else "ESTUDO DE VIABILIDADE · VIABILIZA+AFRICA VUIFF v1.0"
+            doc_lbl = trilingue(
+                lang_norm,
+                "ESTUDO DE VIABILIDADE · VIABILIZA+AFRICA VUIFF v1.0",
+                "FEASIBILITY STUDY · VIABILIZA+AFRICA VUIFF v1.0",
+                "ÉTUDE DE FAISABILITÉ · VIABILIZA+AFRICA VUIFF v1.0",
             )
         draw_page_chrome(
             self,
             self.theme,
             page_number=self._pageNumber,
             page_count=page_count,
-            header_title=self.project_name or ("Feasibility Study" if en else "Estudo de Viabilidade"),
+            header_title=self.project_name
+            or trilingue(lang_norm, "Estudo de Viabilidade", "Feasibility Study", "Étude de Faisabilité"),
             company_name=self.company_name or "",
             footer_brand=f"VIABILIZA+ {'AFRICA' if en else 'ÁFRICA'} · {self.theme.key.upper()}",
             left_doc_label=doc_lbl,
@@ -488,8 +495,10 @@ class InternationalReportPdf(PdfReportBuilder):
 
     @property
     def _country_name(self) -> str:
-        cp = self._country_profile
-        return cp["name_en"] if self.lang == "en" else cp["name"]
+        from app.domain.catalog.country_packs import get_country_pack, localize_country_pack_field
+
+        cp_pack = get_country_pack(getattr(self.data.project, "country", None))
+        return localize_country_pack_field(cp_pack, "name", self.lang) or self._country_profile["name"]
 
     @property
     def _rep_name(self) -> str:
@@ -497,20 +506,24 @@ class InternationalReportPdf(PdfReportBuilder):
         return (
             getattr(p, "rep_full_name", None)
             or getattr(p, "owner_name", None)
-            or self._t("Representante Legal", "Legal Representative")
+            or self._t("Representante Legal", "Legal Representative", "Représentant Légal")
         )
 
     @property
     def _rep_role(self) -> str:
         p = self.data.project
-        return getattr(p, "rep_role", None) or self._t("Sócio-Gerente / Director Geral", "Managing Director / General Manager")
+        return getattr(p, "rep_role", None) or self._t(
+            "Sócio-Gerente / Director Geral",
+            "Managing Director / General Manager",
+            "Gérant / Directeur Général",
+        )
 
     @property
     def _sector_pt(self) -> str:
         raw = (self.data.project.sector or "other").lower()
         try:
             sec = ProjectSector(raw)
-            return sec.label_en if self.lang == "en" else sec.label_pt
+            return sec.label(self.lang)
         except ValueError:
             return raw.replace("_", " ").capitalize()
 
@@ -693,14 +706,15 @@ class InternationalReportPdf(PdfReportBuilder):
         horizon = self._horizon
         dscr_ok = (dscr_min is None) or (float(dscr_min) >= 1.20)
         cp = self._country_profile
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        acc_std = self._t(cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr") or cp["accounting_en"])
 
         if vpl > 0 and dscr_ok:
             return (
-                self._t("PROJECTO VIÁVEL", "VIABLE PROJECT"),
+                self._t("PROJECTO VIÁVEL", "VIABLE PROJECT", "PROJET VIABLE"),
                 self._t(
                     "PARECER TÉCNICO CONCLUSIVO: PROJECTO ECONOMICAMENTE VIÁVEL — RECOMENDA-SE APROVAÇÃO",
                     "CONCLUSIVE TECHNICAL OPINION: ECONOMICALLY VIABLE PROJECT — APPROVAL RECOMMENDED",
+                    "AVIS TECHNIQUE CONCLUSIF : PROJET ÉCONOMIQUEMENT VIABLE — APPROBATION RECOMMANDÉE",
                 ),
                 self._t(
                     (
@@ -719,16 +733,25 @@ class InternationalReportPdf(PdfReportBuilder):
                     ) if tir is not None else (
                         f"With positive NPV ({self._safe_money(vpl)}) over {horizon} years, the project creates net economic value. <b>Approval is recommended.</b>"
                     ),
+                    (
+                        f"Sur la base de la modélisation économico-financière établie selon les directives SFI/IFC, {acc_std} et les normes de {cp['central_bank']}, "
+                        f"le projet dégage une VAN positive ({self._safe_money(vpl)}), un TRI de {float(tir):.2f}% supérieur au CMPC (WACC)"
+                        + (f" et un DSCR minimum de {float(dscr_min):.2f}x (>= 1,20x requis)." if dscr_min is not None else ".")
+                        + " Il démontre une solide capacité à assurer le service de la dette et à rémunérer les fonds propres. <b>L'approbation du financement est recommandée.</b>"
+                    ) if tir is not None else (
+                        f"Avec une VAN positive ({self._safe_money(vpl)}) sur un horizon de {horizon} ans, le projet crée une valeur nette. <b>L'approbation est recommandée.</b>"
+                    ),
                 ),
                 self.EMERALD_BG,
                 self.EMERALD,
             )
         if total_ebitda <= 0:
             return (
-                self._t("INVIÁVEL OPERACIONAL", "OPERATIONALLY UNVIABLE"),
+                self._t("INVIÁVEL OPERACIONAL", "OPERATIONALLY UNVIABLE", "NON VIABLE OPÉRATIONNELLEMENT"),
                 self._t(
                     "PARECER TÉCNICO CONCLUSIVO: PROJECTO INVIÁVEL OPERACIONALMENTE — RECEITAS INSUFICIENTES PARA COBRIR OPEX",
                     "CONCLUSIVE TECHNICAL OPINION: OPERATIONALLY UNVIABLE — REVENUE INSUFFICIENT TO COVER OPEX",
+                    "AVIS TECHNIQUE CONCLUSIF : PROJET NON VIABLE — REVENUS INSUFFISANTS POUR COUVRIR L'OPEX",
                 ),
                 self._t(
                     f"A modelação demonstra que o EBITDA acumulado ao longo do horizonte de {horizon} anos é negativo ou nulo "
@@ -737,6 +760,9 @@ class InternationalReportPdf(PdfReportBuilder):
                     f"Financial modelling shows cumulative EBITDA over the {horizon}-year horizon is negative or zero "
                     f"(NPV {self._safe_money(vpl)}), indicating projected revenue does not cover operating costs (OPEX). "
                     f"<b>Credit approval is not recommended under the current setup.</b> Scale, pricing, or cost structure must be revised.",
+                    f"La modélisation montre que l'EBITDA cumulé sur l'horizon de {horizon} ans est négatif ou nul "
+                    f"(VAN de {self._safe_money(vpl)}), ce qui indique que les revenus projetés ne couvrent pas les charges d'exploitation (OPEX). "
+                    f"<b>L'octroi de crédit n'est pas recommandé en l'état.</b> La taille, les tarifs ou la structure des coûts doivent être revus.",
                 ),
                 self.ROSE_BG,
                 self.ROSE,
@@ -744,12 +770,14 @@ class InternationalReportPdf(PdfReportBuilder):
         reason_dscr = self._t(
             f" e DSCR mínimo de {float(dscr_min):.2f}x abaixo do limiar bancário de 1,20x",
             f" and minimum DSCR of {float(dscr_min):.2f}x below the 1.20x banking covenant",
+            f" et un DSCR minimum de {float(dscr_min):.2f}x inférieur au seuil bancaire de 1,20x",
         ) if (dscr_min is not None and float(dscr_min) < 1.20) else ""
         return (
-            self._t("REQUER REESTRUTURAÇÃO", "REQUIRES RESTRUCTURING"),
+            self._t("REQUER REESTRUTURAÇÃO", "REQUIRES RESTRUCTURING", "RESTRUCTURATION REQUISE"),
             self._t(
                 "PARECER TÉCNICO CONCLUSIVO: PROJECTO INVIÁVEL NAS CONDIÇÕES ACTUAIS — REQUER REESTRUTURAÇÃO",
                 "CONCLUSIVE TECHNICAL OPINION: NOT BANKABLE AS STRUCTURED — RESTRUCTURING REQUIRED",
+                "AVIS TECHNIQUE CONCLUSIF : NON FINANÇABLE EN L'ÉTAT — RESTRUCTURATION REQUISE",
             ),
             self._t(
                 f"Embora o projecto gere margem operacional bruta positiva (EBITDA acumulado positivo), os excedentes não amortizam integralmente o investimento "
@@ -758,6 +786,9 @@ class InternationalReportPdf(PdfReportBuilder):
                 f"Although the project generates positive gross operating margin (cumulative EBITDA > 0), cash surpluses do not fully amortize the "
                 f"{self._safe_money(self._i0_val)} initial investment over {horizon} years, resulting in negative NPV of {self._safe_money(vpl)}{reason_dscr}. "
                 f"<b>Tenor extension, grace period adjustment, CAPEX optimization, or additional equity is recommended prior to submission.</b>",
+                f"Bien que le projet génère une marge brute d'exploitation positive (EBITDA cumulé > 0), les flux nets n'amortissent pas intégralement "
+                f"l'investissement initial de {self._safe_money(self._i0_val)} sur {horizon} ans, aboutissant à une VAN négative de {self._safe_money(vpl)}{reason_dscr}. "
+                f"<b>Un allongement de maturité, une période de grâce, une optimisation du CAPEX ou un renforcement en fonds propres est recommandé avant soumission bancaire.</b>",
             ),
             self.GOLD_BG,
             self.GOLD,
@@ -1259,20 +1290,22 @@ class InternationalReportPdf(PdfReportBuilder):
         horizon = self._horizon
         inst_d = self._inst_dossier
         inst_spec = inst_d.get("spec") if inst_d else None
-        deliv_badge = self._deliverable_meta.get("badge_en") if self.lang == "en" else self._deliverable_meta["badge_pt"]
-        deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
+        d_meta = ReportDeliverable.resolve(getattr(self.data, "deliverable_format", None)).meta(self.lang)
+        deliv_badge = d_meta.get(f"badge_{self.lang}") or d_meta.get("badge_en") or d_meta["badge_pt"]
+        deliv_label = d_meta.get(f"label_{self.lang}") or d_meta.get("label_en") or d_meta["label_pt"]
         cover_top_eye = (
-            (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang == "en" else inst_spec["cover_badge_pt"]
-        ) if inst_spec else (deliv_badge or self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA", "ECONOMIC & FINANCIAL FEASIBILITY STUDY"))
+            (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang in ("en", "fr") else inst_spec["cover_badge_pt"]
+        ) if inst_spec else (deliv_badge or self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA", "ECONOMIC & FINANCIAL FEASIBILITY STUDY", "ÉTUDE DE FAISABILITÉ ÉCONOMIQUE ET FINANCIÈRE"))
         promoter_lbl = p.company_name or p.owner_name or p.name
         c_name = self._country_name
-        prov = p.company_province or self._t("Sede", "HQ")
+        prov = p.company_province or self._t("Sede", "HQ", "Siège")
         muni = p.company_municipality or prov
         loc_lbl = f"{muni}, {prov} · {c_name}" if muni.lower() != prov.lower() else f"{prov} · {c_name}"
 
         cover_headline = self._t(
             f"Estudo de Viabilidade de Investimento — {p.name}",
             f"Investment Feasibility Study — {p.name}",
+            f"Étude de Faisabilité d'Investissement — {p.name}",
         )
         cp_cov = self._country_profile
         norm_short = (
@@ -1322,13 +1355,21 @@ class InternationalReportPdf(PdfReportBuilder):
         c_name = self._country_name
         v_idx = self._vuiff.get("vuiff_index") or {}
         v_hash = self.data.verification_hash or (self.data.indicators_summary or {}).get("verification_hash") or "N/D"
-        deliv_label = self._deliverable_meta.get("label_en") if self.lang == "en" else self._deliverable_meta["label_pt"]
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        from app.domain.enums.report_deliverable import ReportDeliverable
 
-        self.elements.append(SectionEntryAnchor("00", self._t("Ficha Técnica e Advertência", "Technical Sheet & Legal Notice"), group="front"))
+        d_meta = ReportDeliverable.resolve(getattr(self.data, "deliverable_format", None)).meta(self.lang)
+        deliv_label = d_meta.get(f"label_{self.lang}") or d_meta.get("label_en") or d_meta["label_pt"]
+        from app.domain.catalog.country_packs import get_country_pack, localize_country_pack_field
+
+        acc_std = (
+            localize_country_pack_field(get_country_pack(getattr(p, "country", None)), "accounting_standard", self.lang)
+            or (cp["accounting_en"] if self.lang in ("en", "fr") else cp["accounting_pt"])
+        )
+
+        self.elements.append(SectionEntryAnchor("00", self._t("Ficha Técnica e Advertência", "Technical Sheet & Legal Notice", "Fiche Technique & Avertissement"), group="front"))
         self.elements.append(
             Paragraph(
-                f"<font color='{PARETO_NAVY_HEX}'><b>{self._t('FICHA TÉCNICA', 'TECHNICAL SHEET')}</b></font>",
+                f"<font color='{PARETO_NAVY_HEX}'><b>{self._t('FICHA TÉCNICA', 'TECHNICAL SHEET', 'FICHE TECHNIQUE')}</b></font>",
                 ParagraphStyle("FTTitle", fontName="Helvetica-Bold", fontSize=13.5, leading=16.5, spaceAfter=6),
             )
         )
@@ -1362,7 +1403,7 @@ class InternationalReportPdf(PdfReportBuilder):
 
         self.elements.append(
             Paragraph(
-                f"<font color='{PARETO_NAVY_HEX}' size='8.5'><b>{self._t('A D V E R T Ê N C I A', 'D I S C L A I M E R')}</b></font>",
+                f"<font color='{PARETO_NAVY_HEX}' size='8.5'><b>{self._t('A D V E R T Ê N C I A', 'D I S C L A I M E R', 'A V E R T I S S E M E N T')}</b></font>",
                 ParagraphStyle("AdvH", fontName="Helvetica-Bold", fontSize=8.5, leading=11.0, spaceAfter=4),
             )
         )
@@ -1374,12 +1415,15 @@ class InternationalReportPdf(PdfReportBuilder):
             "The financial schedules, sensitivity matrices, and stochastic simulations in this report are compiled from operational, "
             "tax, and macroeconomic inputs validated under Single Source of Truth (SSoT) controls on ViabilizA+ Africa. Final lending "
             "or investment decisions remain subject to due diligence by the receiving financial institutions or investment committees.",
+            "Les tableaux prévisionnels, analyses de sensibilité et simulations stochastiques présentés dans ce document reposent "
+            "sur les hypothèses opérationnelles, fiscales et macroéconomiques validées en régime Single Source of Truth (SSoT) sur la plateforme "
+            "ViabilizA+ Africa. La décision finale de financement relève des comités de crédit et investisseurs après due diligence.",
         )
         self.elements.append(Paragraph(adv_txt, ParagraphStyle("AdvB", fontName="Helvetica", fontSize=8.0, leading=11.2, alignment=TA_JUSTIFY, textColor=self.TEXT_DARK, spaceAfter=14)))
 
         self.elements.append(
             Paragraph(
-                f"<font color='{PARETO_NAVY_HEX}' size='8.5'><b>{self._t('C I T A Ç Ã O   S U G E R I D A', 'S U G G E S T E D   C I T A T I O N')}</b></font>",
+                f"<font color='{PARETO_NAVY_HEX}' size='8.5'><b>{self._t('C I T A Ç Ã O   S U G E R I D A', 'S U G G E S T E D   C I T A T I O N', 'C I T A T I O N   R E C O M M A N D É E')}</b></font>",
                 ParagraphStyle("CitH", fontName="Helvetica-Bold", fontSize=8.5, leading=11.0, spaceAfter=4),
             )
         )
@@ -1396,11 +1440,11 @@ class InternationalReportPdf(PdfReportBuilder):
         reg_sections = (toc_registry or {}).get("sections") or []
         page_by_code = {(code, grp): str(pg) for code, _, pg, grp in reg_sections}
         main_entries = [
-            ("01", self._t("Sumário Executivo, KPIs e Veredicto", "Executive Summary, KPIs & Verdict")),
-            ("I", self._t("Parte I — Enquadramento, Mercado & Ambiente Económico", "Part I — Profile, Market & Economic Outlook")),
-            ("II", self._t("Parte II — Estratégia, Governação, CAPEX/OPEX & Financiamento", "Part II — Strategy, Governance, CAPEX/OPEX & Financing")),
-            ("III", self._t("Parte III — Demonstrações Financeiras (DRE, Fluxos, Balanço & Rácios)", "Part III — Financial Statements (P&L, Cash Flow, Balance Sheet & Ratios)")),
-            ("IV", self._t("Parte IV — Risco, Monte Carlo, ESG (IFC) & Orçamentos", "Part IV — Risk, Monte Carlo, ESG (IFC) & Audited Budgets")),
+            ("01", self._t("Sumário Executivo, KPIs e Veredicto", "Executive Summary, KPIs & Verdict", "Résumé Exécutif, KPI & Avis Technique")),
+            ("I", self._t("Parte I — Enquadramento, Mercado & Ambiente Económico", "Part I — Profile, Market & Economic Outlook", "Partie I — Profil, Marché & Environnement Économique")),
+            ("II", self._t("Parte II — Estratégia, Governação, CAPEX/OPEX & Financiamento", "Part II — Strategy, Governance, CAPEX/OPEX & Financing", "Partie II — Stratégie, Gouvernance, CAPEX/OPEX & Financement")),
+            ("III", self._t("Parte III — Demonstrações Financeiras (DRE, Fluxos, Balanço & Rácios)", "Part III — Financial Statements (P&L, Cash Flow, Balance Sheet & Ratios)", "Partie III — États Financiers (Résultat, Flux, Bilan & Ratios)")),
+            ("IV", self._t("Parte IV — Risco, Monte Carlo, ESG (IFC) & Orçamentos", "Part IV — Risk, Monte Carlo, ESG (IFC) & Audited Budgets", "Partie IV — Risques, Monte-Carlo, ESG (IFC) & Budgets Audités")),
             ("15", self._t("Termo de Responsabilidade & Certificação SHA-256", "Declaration of Responsibility & SHA-256 Seal")),
         ]
         ref_entries = [

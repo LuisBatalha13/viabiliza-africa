@@ -6,6 +6,8 @@ import { motion, useReducedMotion } from "framer-motion";
 
 import { MessageCircle, Users } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { BRAND_LOGO_PATH } from "@/lib/constants/brand-assets";
 import {
   WHATSAPP_COMMERCIAL_PHONE,
@@ -14,6 +16,7 @@ import {
 } from "@/lib/constants/community-links";
 
 export function LandingCtaSection() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
 
   return (
@@ -55,7 +58,12 @@ export function LandingCtaSection() {
             transition={{ delay: 0.15 }}
             className="landing-heading-xl text-white"
           >
-            Pronto para o seu próximo projecto?
+            {tri(
+              locale,
+              "Pronto para o seu próximo projecto?",
+              "Ready for your next investment study?",
+              "Prêt pour votre prochain projet d'investissement ?",
+            )}
           </motion.h2>
           <motion.p
             initial={{ opacity: 0 }}
@@ -64,7 +72,12 @@ export function LandingCtaSection() {
             transition={{ delay: 0.25 }}
             className="mt-4 text-base text-emerald-50/90"
           >
-            Crie a conta, escolha o plano e comece a modelar investimentos com credibilidade.
+            {tri(
+              locale,
+              "Crie a conta, escolha o plano e comece a modelar investimentos com credibilidade.",
+              "Create your account, choose a plan, and build bankable investment models across Africa.",
+              "Créez votre compte, choisissez une offre et modélisez vos projets avec rigueur bancaire.",
+            )}
           </motion.p>
           <motion.div
             initial={{ opacity: 0, y: 16 }}
@@ -78,7 +91,7 @@ export function LandingCtaSection() {
                 href="/signup"
                 className="landing-cta-shine inline-block rounded-full bg-white px-8 py-3.5 text-sm font-bold text-[#064e3b] shadow-lg transition hover:bg-emerald-50"
               >
-                Registar gratuitamente
+                {tri(locale, "Registar gratuitamente", "Register for free", "S'inscrire gratuitement")}
               </Link>
             </motion.div>
             <motion.div whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.98 }}>
@@ -86,7 +99,7 @@ export function LandingCtaSection() {
                 href="/planos"
                 className="inline-block rounded-full border border-white/40 px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"
               >
-                Comparar planos
+                {tri(locale, "Comparar planos", "Compare plans", "Comparer les offres")}
               </Link>
             </motion.div>
           </motion.div>
@@ -98,7 +111,7 @@ export function LandingCtaSection() {
               className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:text-white hover:underline"
             >
               <Users className="h-3.5 w-3.5 text-[#25D366]" />
-              <span>Entrar no Grupo Oficial WhatsApp</span>
+              <span>{tri(locale, "Entrar no Grupo Oficial WhatsApp", "Join Official WhatsApp Group", "Rejoindre le Groupe WhatsApp")}</span>
             </a>
             <span className="opacity-40">·</span>
             <a
@@ -108,7 +121,7 @@ export function LandingCtaSection() {
               className="inline-flex items-center gap-1.5 font-medium underline-offset-4 hover:text-white hover:underline"
             >
               <MessageCircle className="h-3.5 w-3.5 text-[#25D366]" />
-              <span>Comercial: {WHATSAPP_COMMERCIAL_PHONE}</span>
+              <span>{tri(locale, "Comercial:", "Sales:", "Commercial :")} {WHATSAPP_COMMERCIAL_PHONE}</span>
             </a>
           </div>
         </div>

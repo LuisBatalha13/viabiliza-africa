@@ -30,8 +30,22 @@ class ReportType(str, Enum):
         return self.value in self.institutional_values()
 
     def label(self, language: str = "pt") -> str:
-        is_en = (language or "pt").strip().lower() == "en"
-        if is_en:
+        lcode = (language or "pt").strip().lower()
+        if lcode == "fr":
+            return {
+                ReportType.INTERNATIONAL: "Rapport Viabiliza+Africa (VUIFF v1.0)",
+                ReportType.ACADEMIC: "Rapport Académique & Universitaire (Didactique)",
+                ReportType.WORLD_BANK: "Module Banque Mondiale (PPP & Infrastructures)",
+                ReportType.IFC: "Module SFI / IFC (Financement de Projet & PS1–PS8)",
+                ReportType.AFDB: "Module BAD / AfDB (Développement Africain — High 5s)",
+                ReportType.ADB: "Module BAD Asie / CBA & Prix Fictifs",
+                ReportType.UNIDO: "Module ONUDI / UNIDO (COMFAR III & Industrie PME)",
+                ReportType.MIT: "Module MIT (Modélisation Académique & Options Réelles)",
+                ReportType.BFA: "Rapport BFA (Avis BNA 10/2020)",
+                ReportType.BDA: "Formulaire Officiel BDA (EVTEF)",
+                ReportType.FADA: "Rapport Agricole Officiel FADA",
+            }[self]
+        if lcode == "en":
             return {
                 ReportType.INTERNATIONAL: "Viabiliza+Africa Report (VUIFF v1.0)",
                 ReportType.ACADEMIC: "Academic & University Report (Didactic)",

@@ -10,10 +10,13 @@ import type {
 } from "@/lib/types/reports";
 
 const LUSOPHONE_CODES = new Set(["AO", "MZ", "CV", "ST", "GW"]);
+const FRANCOPHONE_CODES = new Set(["SN", "CD", "CM", "CI", "GA", "MG", "KM", "MA"]);
 
 export function resolveOfficialCountryLanguage(countryCode?: string | null): ReportLanguage {
   const code = String(countryCode || "AO").trim().toUpperCase();
-  return LUSOPHONE_CODES.has(code) ? "pt" : "en";
+  if (LUSOPHONE_CODES.has(code)) return "pt";
+  if (FRANCOPHONE_CODES.has(code)) return "fr";
+  return "en";
 }
 
 export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [

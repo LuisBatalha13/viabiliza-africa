@@ -30,11 +30,11 @@ DIVIDER_DARK_BG_BY_SECTION: dict[str, str] = {
     "II": "#003E5F",
 }
 
-DIVIDER_CAPTION_BY_SECTION: dict[str, tuple[str, str]] = {
-    "I": ("O Pensador de Angola · Mercados & Visão", "The Thinker of Angola · Markets & Vision"),
-    "II": ("Rainha Njinga Mbandi · Liderança & Estratégia", "Queen Njinga Mbandi · Leadership & Strategy"),
-    "III": ("Serra da Leba · Corredores & Fluxos Financeiros", "Serra da Leba · Capital Corridors & Flows"),
-    "IV": ("Capital Natural, Resiliência & IFC ESG", "Natural Capital, Resilience & IFC ESG"),
+DIVIDER_CAPTION_BY_SECTION: dict[str, tuple[str, str, str]] = {
+    "I": ("O Pensador de Angola · Mercados & Visão", "The Thinker of Angola · Markets & Vision", "Le Penseur · Marchés & Vision Stratégique"),
+    "II": ("Rainha Njinga Mbandi · Liderança & Estratégia", "Queen Njinga Mbandi · Leadership & Strategy", "Reine Njinga Mbandi · Gouvernance & Stratégie"),
+    "III": ("Serra da Leba · Corredores & Fluxos Financeiros", "Serra da Leba · Capital Corridors & Flows", "Serra da Leba · Corridors & Flux Financiers"),
+    "IV": ("Capital Natural, Resiliência & IFC ESG", "Natural Capital, Resilience & IFC ESG", "Capital Naturel, Résilience & Normes IFC ESG"),
 }
 
 PLACE_PHOTO_BY_TOKEN: tuple[tuple[tuple[str, ...], str], ...] = (

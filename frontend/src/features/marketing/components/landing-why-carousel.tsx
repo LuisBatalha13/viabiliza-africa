@@ -4,31 +4,50 @@ import { useCallback, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Quote } from "lucide-react";
 
-const REASONS = [
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
+
+const REASON_DEFS = [
   {
     step: "01",
-    title: "Dados angolanos reais",
-    description:
-      "Scraping, taxas bancárias e benchmarks locais — menos suposições genéricas, mais contexto para o comité em AOA.",
+    pt: "Dados africanos reais",
+    en: "Real African market data",
+    fr: "Données africaines réelles",
+    descPt: "Benchmarks locais, câmbios de 29 países, ICP/Numbeo e telemetria geoespacial — menos suposições genéricas para o comité.",
+    descEn: "Local benchmarks, 29-country FX rates, World Bank ICP/Numbeo & geospatial telemetry — zero generic guesswork.",
+    descFr: "Benchmarks locaux, taux de change de 29 pays, ICP Banque Mondiale/Numbeo et télémétrie géospatiale.",
   },
   {
     step: "02",
-    title: "Rigor verificável",
-    description:
-      "Hashes SHA-256, portal de verificação e trilha de auditoria: cada número no relatório tem origem demonstrável.",
+    pt: "Rigor verificável",
+    en: "Verifiable rigor",
+    fr: "Rigueur vérifiable",
+    descPt: "Hashes SHA-256, portal de verificação e trilha de auditoria: cada número no relatório tem origem demonstrável.",
+    descEn: "SHA-256 hashes, public verification portal & full audit trail: every report figure is auditable.",
+    descFr: "Empreintes SHA-256, portail de vérification publique et piste d'audit complète pour chaque chiffre.",
   },
   {
     step: "03",
-    title: "Ecossistema financiador",
-    description:
-      "Portal BFA/BDA, monitorização pós-desembolso e integração Terminal — viabilidade ligada à execução real.",
+    pt: "Ecossistema financiador",
+    en: "Lender ecosystem",
+    fr: "Écosystème financeur",
+    descPt: "Portal para bancos e DFIs, monitorização pós-desembolso e InvestControl 360 — viabilidade ligada à execução real.",
+    descEn: "Commercial bank & DFI portal, post-disbursement monitoring & InvestControl 360 — linking appraisal to execution.",
+    descFr: "Portail banques et IFI, suivi post-décaissement et InvestControl 360 — de l'étude à l'exécution.",
   },
 ];
 
 export function LandingWhyCarousel() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [dir, setDir] = useState(0);
+
+  const reasons = REASON_DEFS.map((r) => ({
+    step: r.step,
+    title: tri(locale, r.pt, r.en, r.fr),
+    description: tri(locale, r.descPt, r.descEn, r.descFr),
+  }));
 
   const go = useCallback(
     (next: number) => {
@@ -38,10 +57,10 @@ export function LandingWhyCarousel() {
     [index],
   );
 
-  const next = () => go((index + 1) % REASONS.length);
-  const prev = () => go((index - 1 + REASONS.length) % REASONS.length);
+  const next = () => go((index + 1) % REASON_DEFS.length);
+  const prev = () => go((index - 1 + REASON_DEFS.length) % REASON_DEFS.length);
 
-  const item = REASONS[index];
+  const item = reasons[index];
 
   const variants = {
     enter: (d: number) => ({ x: d > 0 ? 80 : -80, opacity: 0, scale: 0.96 }),
@@ -58,9 +77,18 @@ export function LandingWhyCarousel() {
           viewport={{ once: true }}
           className="mx-auto mb-12 max-w-3xl text-center"
         >
-          <p className="landing-eyebrow mb-3">Porquê ViabilizA+</p>
-          <h2 className="landing-heading-xl text-[#0a1a2e]">Feito para decisões de investimento</h2>
-          <p className="mt-3 text-zinc-600">Três pilares que distinguem a plataforma de folhas isoladas.</p>
+          <p className="landing-eyebrow mb-3">{tri(locale, "Porquê ViabilizA+", "Why ViabilizA+", "Pourquoi ViabilizA+")}</p>
+          <h2 className="landing-heading-xl text-[#0a1a2e]">
+            {tri(locale, "Feito para decisões de investimento", "Built for capital allocation decisions", "Conçu pour les décisions d'investissement")}
+          </h2>
+          <p className="mt-3 text-zinc-600">
+            {tri(
+              locale,
+              "Três pilares que distinguem a plataforma de folhas isoladas.",
+              "Three institutional pillars setting the platform apart from isolated spreadsheets.",
+              "Trois piliers institutionnels qui distinguent la plateforme des tableurs isolés.",
+            )}
+          </p>
         </motion.div>
 
         <div className="relative mx-auto max-w-4xl">
@@ -118,7 +146,7 @@ export function LandingWhyCarousel() {
             </AnimatePresence>
           </motion.div>
           <div className="mt-6 flex justify-center gap-2">
-            {REASONS.map((_, i) => (
+            {reasons.map((_, i) => (
               <button
                 key={i}
                 type="button"
@@ -126,7 +154,7 @@ export function LandingWhyCarousel() {
                 className={`h-2 rounded-full transition-all duration-300 ${
                   i === index ? "w-8 bg-[#047857]" : "w-2 bg-zinc-300 hover:bg-[#047857]/40"
                 }`}
-                aria-label={`Razão ${i + 1}`}
+                aria-label={`${tri(locale, "Razão", "Reason", "Raison")} ${i + 1}`}
               />
             ))}
           </div>

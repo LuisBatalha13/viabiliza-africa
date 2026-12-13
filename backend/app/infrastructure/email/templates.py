@@ -94,29 +94,69 @@ def render_signup_otp_email(
     full_name: str,
     otp_code: str,
     expires_minutes: int,
+    lang: str = "pt",
 ) -> tuple[str, str]:
-    """Retorna (text/plain, text/html) para email OTP de registo."""
-    safe_name = _esc(full_name.strip() or "Utilizador")
+    """Retorna (text/plain, text/html) para email OTP de registo em PT, EN ou FR."""
+    lcode = (lang or "pt").strip().lower()
+    is_en = lcode.startswith("en")
+    is_fr = lcode.startswith("fr")
+    default_user = "User" if is_en else ("Utilisateur" if is_fr else "Utilizador")
+    safe_name = _esc(full_name.strip() or default_user)
     safe_otp = _esc(otp_code)
     digits = " ".join(safe_otp)
 
+    if is_en:
+        greeting = "Hello"
+        thank_you = f"Thank you for choosing {BRAND_NAME}."
+        intro = "Use this OTP code to complete registration and verify your account:"
+        valid_txt = f"Valid for {expires_minutes} minutes."
+        warn_txt = f"Never share this code with anyone, even if someone claims to represent {BRAND_NAME}."
+        regards = "Best regards,"
+        team_lbl = f"{BRAND_NAME} Team"
+        code_title = f"Verification code — {BRAND_NAME}"
+        code_badge = "Verification code"
+        expires_lbl = f"Expires in <strong style='color:#059669;'>{expires_minutes} minutes</strong>"
+    elif is_fr:
+        greeting = "Bonjour"
+        thank_you = f"Merci d'avoir choisi {BRAND_NAME}."
+        intro = "Utilisez ce code OTP pour finaliser votre inscription et vérifier votre compte :"
+        valid_txt = f"Valable pendant {expires_minutes} minutes."
+        warn_txt = f"Ne partagez jamais ce code avec qui que ce soit, même si une personne prétend représenter {BRAND_NAME}."
+        regards = "Cordialement,"
+        team_lbl = f"L'équipe {BRAND_NAME}"
+        code_title = f"Code de vérification — {BRAND_NAME}"
+        code_badge = "Code de vérification"
+        expires_lbl = f"Expire dans <strong style='color:#059669;'>{expires_minutes} minutes</strong>"
+    else:
+        greeting = "Olá"
+        thank_you = f"Obrigado por escolher {BRAND_NAME}."
+        intro = "Utilize este código OTP para concluir o registo e verificar a sua conta:"
+        valid_txt = f"Válido por {expires_minutes} minutos."
+        warn_txt = f"Nunca partilhe este código com ninguém, mesmo que alguém se identifique como {BRAND_NAME}."
+        regards = "Cumprimentos,"
+        team_lbl = f"Equipa {BRAND_NAME}"
+        code_title = f"Código de verificação — {BRAND_NAME}"
+        code_badge = "Código de verificação"
+        expires_lbl = f"Expira em <strong style='color:#059669;'>{expires_minutes} minutos</strong>"
+
+    html_lang = "fr" if is_fr else ("en" if is_en else "pt")
     text_body = (
-        f"Olá {full_name.strip() or 'Utilizador'},\n\n"
-        f"Obrigado por escolher {BRAND_NAME}.\n"
-        f"Utilize este código OTP para concluir o registo e verificar a sua conta:\n\n"
+        f"{greeting} {full_name.strip() or default_user},\n\n"
+        f"{thank_you}\n"
+        f"{intro}\n\n"
         f"  {otp_code}\n\n"
-        f"Válido por {expires_minutes} minutos.\n\n"
-        f"Nunca partilhe este código com ninguém, mesmo que alguém se identifique como {BRAND_NAME}.\n\n"
-        f"Cumprimentos,\n"
-        f"Equipa {BRAND_NAME}\n"
+        f"{valid_txt}\n\n"
+        f"{warn_txt}\n\n"
+        f"{regards}\n"
+        f"{team_lbl}\n"
     )
 
     html_body = f"""<!DOCTYPE html>
-<html lang="pt">
+<html lang="{html_lang}">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>Código de verificação — {BRAND_NAME}</title>
+  <title>{code_title}</title>
 </head>
 <body style="margin:0;padding:0;background:linear-gradient(165deg,#eef8f4 0%,#f8fafc 45%,#f3faf7 100%);background-color:#f4f6f8;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:linear-gradient(165deg,#eef8f4 0%,#f8fafc 45%,#f3faf7 100%);background-color:#f4f6f8;padding:32px 16px;">
@@ -144,11 +184,10 @@ def render_signup_otp_email(
           <tr>
             <td style="padding:24px 32px 8px 32px;color:#374151;font-size:15px;line-height:1.65;">
               <p style="margin:0 0 16px 0;font-size:16px;color:#111827;">
-                Olá <strong>{safe_name}</strong>,
+                {greeting} <strong>{safe_name}</strong>,
               </p>
               <p style="margin:0 0 14px 0;">
-                Obrigado por escolher <strong>{BRAND_NAME}</strong>.
-                Utilize este código OTP para concluir o registo e verificar a sua conta.
+                {_esc(thank_you)} {_esc(intro)}
               </p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px 0;background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);background-color:#fffbeb;border-radius:12px;border:1px solid #fde68a;">
                 <tr>
@@ -159,8 +198,7 @@ def render_signup_otp_email(
                           <img src="{ICON_LOCK}" width="18" height="18" alt="" style="display:block;border:0;"/>
                         </td>
                         <td style="font-size:13px;color:#92400e;line-height:1.5;">
-                          Nunca partilhe este código com ninguém, mesmo que alguém se identifique como
-                          <strong>{BRAND_NAME}</strong>.
+                          {_esc(warn_txt)}
                         </td>
                       </tr>
                     </table>
@@ -177,7 +215,7 @@ def render_signup_otp_email(
                   <td align="center" style="padding-bottom:10px;">
                     <img src="{ICON_MAIL}" width="22" height="22" alt="" style="display:inline-block;border:0;vertical-align:middle;opacity:0.9;"/>
                     <span style="display:inline-block;margin-left:8px;font-size:12px;font-weight:600;letter-spacing:0.12em;text-transform:uppercase;color:#6b7280;vertical-align:middle;">
-                      Código de verificação
+                      {_esc(code_badge)}
                     </span>
                   </td>
                 </tr>
@@ -190,7 +228,7 @@ def render_signup_otp_email(
                 </tr>
                 <tr>
                   <td align="center" style="padding-top:14px;font-size:13px;color:#6b7280;">
-                    Expira em <strong style="color:#059669;">{expires_minutes} minutos</strong>
+                    {expires_lbl}
                   </td>
                 </tr>
               </table>
@@ -205,8 +243,8 @@ def render_signup_otp_email(
                     <img src="{ICON_SHIELD}" width="20" height="20" alt="" style="display:block;border:0;"/>
                   </td>
                   <td style="font-size:14px;color:#4b5563;line-height:1.55;">
-                    Cumprimentos,<br/>
-                    <strong style="color:#111827;">Equipa {BRAND_NAME}</strong>
+                    {_esc(regards)}<br/>
+                    <strong style="color:#111827;">{_esc(team_lbl)}</strong>
                   </td>
                 </tr>
               </table>
@@ -233,30 +271,106 @@ def render_password_reset_email(
     full_name: str,
     reset_url: str,
     expires_hours: int,
+    lang: str = "pt",
 ) -> tuple[str, str]:
-    """Retorna (text/plain, text/html) para email de recuperação de palavra-passe."""
-    safe_name = _esc(full_name.strip() or "Utilizador")
+    """Retorna (text/plain, text/html) para email de recuperação de palavra-passe (PT/EN/FR)."""
+    norm_lang = (lang or "pt").strip().lower()[:2]
+    if norm_lang not in {"pt", "en", "fr"}:
+        norm_lang = "pt"
+
+    default_name = {"pt": "Utilizador", "en": "User", "fr": "Utilisateur"}[norm_lang]
+    raw_name = full_name.strip() or default_name
+    safe_name = _esc(raw_name)
     safe_url = _esc(reset_url)
     logo_html = _brand_logo_html(max_width=200)
 
-    text_body = (
-        f"Olá {full_name.strip() or 'Utilizador'},\n\n"
-        f"Recebemos um pedido para redefinir a palavra-passe da sua conta {BRAND_NAME}.\n\n"
-        f"Aceda ao link seguro abaixo para escolher uma nova palavra-passe:\n\n"
-        f"  {reset_url}\n\n"
-        f"Este link expira em {expires_hours} horas.\n\n"
-        f"Se não solicitou esta alteração, ignore este email — a sua palavra-passe permanece inalterada.\n\n"
-        f"Cumprimentos,\n"
-        f"Equipa {BRAND_NAME}\n"
-    )
+    copy_map = {
+        "pt": {
+            "html_lang": "pt",
+            "title": f"Recuperação de palavra-passe — {BRAND_NAME}",
+            "heading": "Recuperação de palavra-passe",
+            "subheading": "Pedido seguro para redefinir o acesso à sua conta",
+            "greeting": "Olá",
+            "body": f"Recebemos um pedido para redefinir a palavra-passe da sua conta <strong style=\"color:{COLOR_TEAL};\">{BRAND_NAME}</strong>. Clique no botão abaixo para escolher uma nova palavra-passe.",
+            "notice": "Se não solicitou esta alteração, ignore este email. A sua palavra-passe <strong>permanece inalterada</strong>.",
+            "cta": "Redefinir palavra-passe",
+            "expires": f"Este link expira em <strong style=\"color:{COLOR_TEAL};\">{expires_hours} horas</strong>",
+            "fallback": "Se o botão não funcionar, copie e cole este endereço no browser:",
+            "regards": "Cumprimentos,",
+            "team": f"Equipa {BRAND_NAME}",
+            "footer": "Email automático de segurança. Por favor não responda a esta mensagem.",
+            "text": (
+                f"Olá {raw_name},\n\n"
+                f"Recebemos um pedido para redefinir a palavra-passe da sua conta {BRAND_NAME}.\n\n"
+                f"Aceda ao link seguro abaixo para escolher uma nova palavra-passe:\n\n"
+                f"  {reset_url}\n\n"
+                f"Este link expira em {expires_hours} horas.\n\n"
+                f"Se não solicitou esta alteração, ignore este email — a sua palavra-passe permanece inalterada.\n\n"
+                f"Cumprimentos,\n"
+                f"Equipa {BRAND_NAME}\n"
+            ),
+        },
+        "en": {
+            "html_lang": "en",
+            "title": f"Password recovery — {BRAND_NAME}",
+            "heading": "Password recovery",
+            "subheading": "Secure request to reset access to your account",
+            "greeting": "Hello",
+            "body": f"We received a request to reset the password for your <strong style=\"color:{COLOR_TEAL};\">{BRAND_NAME}</strong> account. Click the button below to choose a new password.",
+            "notice": "If you did not request this change, ignore this email. Your password <strong>remains unchanged</strong>.",
+            "cta": "Reset password",
+            "expires": f"This link expires in <strong style=\"color:{COLOR_TEAL};\">{expires_hours} hours</strong>",
+            "fallback": "If the button does not work, copy and paste this URL into your browser:",
+            "regards": "Best regards,",
+            "team": f"{BRAND_NAME} Team",
+            "footer": "Automated security email. Please do not reply to this message.",
+            "text": (
+                f"Hello {raw_name},\n\n"
+                f"We received a request to reset the password for your {BRAND_NAME} account.\n\n"
+                f"Use the secure link below to choose a new password:\n\n"
+                f"  {reset_url}\n\n"
+                f"This link expires in {expires_hours} hours.\n\n"
+                f"If you did not request this change, ignore this email — your password remains unchanged.\n\n"
+                f"Best regards,\n"
+                f"{BRAND_NAME} Team\n"
+            ),
+        },
+        "fr": {
+            "html_lang": "fr",
+            "title": f"Récupération du mot de passe — {BRAND_NAME}",
+            "heading": "Récupération du mot de passe",
+            "subheading": "Demande sécurisée pour réinitialiser l'accès à votre compte",
+            "greeting": "Bonjour",
+            "body": f"Nous avons reçu une demande de réinitialisation du mot de passe de votre compte <strong style=\"color:{COLOR_TEAL};\">{BRAND_NAME}</strong>. Cliquez sur le bouton ci-dessous pour choisir un nouveau mot de passe.",
+            "notice": "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail. Votre mot de passe <strong>reste inchangé</strong>.",
+            "cta": "Réinitialiser le mot de passe",
+            "expires": f"Ce lien expire dans <strong style=\"color:{COLOR_TEAL};\">{expires_hours} heures</strong>",
+            "fallback": "Si le bouton ne fonctionne pas, copiez et collez cette adresse dans votre navigateur :",
+            "regards": "Cordialement,",
+            "team": f"L'équipe {BRAND_NAME}",
+            "footer": "E-mail automatique de sécurité. Merci de ne pas répondre à ce message.",
+            "text": (
+                f"Bonjour {raw_name},\n\n"
+                f"Nous avons reçu une demande de réinitialisation du mot de passe de votre compte {BRAND_NAME}.\n\n"
+                f"Utilisez le lien sécurisé ci-dessous pour choisir un nouveau mot de passe :\n\n"
+                f"  {reset_url}\n\n"
+                f"Ce lien expire dans {expires_hours} heures.\n\n"
+                f"Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail — votre mot de passe reste inchangé.\n\n"
+                f"Cordialement,\n"
+                f"L'équipe {BRAND_NAME}\n"
+            ),
+        },
+    }[norm_lang]
+
+    text_body = copy_map["text"]
 
     html_body = f"""<!DOCTYPE html>
-<html lang="pt">
+<html lang="{copy_map['html_lang']}">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
-  <title>Recuperação de palavra-passe — {BRAND_NAME}</title>
+  <title>{copy_map['title']}</title>
 </head>
 <body style="margin:0;padding:0;background-color:#eef4f6;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:linear-gradient(165deg,#e8f4f5 0%,#f4f7fa 48%,#eef6f8 100%);background-color:#eef4f6;padding:36px 16px;">
@@ -293,10 +407,10 @@ def render_password_reset_email(
                 </tr>
               </table>
               <p style="margin:18px 0 0 0;font-size:22px;font-weight:800;color:{COLOR_TEXT};letter-spacing:-0.02em;text-align:center;">
-                Recuperação de palavra-passe
+                {copy_map['heading']}
               </p>
               <p style="margin:8px 0 0 0;font-size:14px;color:{COLOR_MUTED};text-align:center;line-height:1.55;">
-                Pedido seguro para redefinir o acesso à sua conta
+                {copy_map['subheading']}
               </p>
             </td>
           </tr>
@@ -304,12 +418,10 @@ def render_password_reset_email(
           <tr>
             <td style="padding:20px 36px 8px 36px;color:#374151;font-size:15px;line-height:1.7;">
               <p style="margin:0 0 14px 0;font-size:16px;color:{COLOR_TEXT};">
-                Olá <strong>{safe_name}</strong>,
+                {copy_map['greeting']} <strong>{safe_name}</strong>,
               </p>
               <p style="margin:0 0 18px 0;">
-                Recebemos um pedido para redefinir a palavra-passe da sua conta
-                <strong style="color:{COLOR_TEAL};">{BRAND_NAME}</strong>.
-                Clique no botão abaixo para escolher uma nova palavra-passe.
+                {copy_map['body']}
               </p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px 0;background:linear-gradient(135deg,#fff8eb 0%,#fff4d6 100%);background-color:#fff8eb;border-radius:12px;border:1px solid #fde68a;">
                 <tr>
@@ -320,8 +432,7 @@ def render_password_reset_email(
                           <img src="{ICON_LOCK}" width="18" height="18" alt="" style="display:block;border:0;"/>
                         </td>
                         <td style="font-size:13px;color:#92400e;line-height:1.55;">
-                          Se não solicitou esta alteração, ignore este email.
-                          A sua palavra-passe <strong>permanece inalterada</strong>.
+                          {copy_map['notice']}
                         </td>
                       </tr>
                     </table>
@@ -337,14 +448,13 @@ def render_password_reset_email(
                 <tr>
                   <td align="center" bgcolor="{COLOR_TEAL}" style="border-radius:12px;background:{GRADIENT_CTA};background-color:{COLOR_TEAL};box-shadow:0 14px 32px -14px rgba(1,22,54,0.55);">
                     <a href="{safe_url}" target="_blank" style="display:inline-block;padding:16px 36px;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;letter-spacing:0.01em;">
-                      Redefinir palavra-passe
+                      {copy_map['cta']}
                     </a>
                   </td>
                 </tr>
               </table>
               <p style="margin:18px 0 0 0;font-size:13px;color:{COLOR_MUTED};text-align:center;line-height:1.55;">
-                Este link expira em
-                <strong style="color:{COLOR_TEAL};">{expires_hours} horas</strong>
+                {copy_map['expires']}
               </p>
             </td>
           </tr>
@@ -354,7 +464,7 @@ def render_password_reset_email(
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background:#f9fafb;border-radius:10px;border:1px solid {COLOR_BORDER};">
                 <tr>
                   <td style="padding:14px 16px;font-size:12px;color:{COLOR_MUTED};line-height:1.6;text-align:center;">
-                    Se o botão não funcionar, copie e cole este endereço no browser:<br/>
+                    {copy_map['fallback']}<br/>
                     <a href="{safe_url}" style="color:{COLOR_TEAL};word-break:break-all;text-decoration:underline;">{safe_url}</a>
                   </td>
                 </tr>
@@ -370,8 +480,8 @@ def render_password_reset_email(
                     <img src="{ICON_SHIELD}" width="20" height="20" alt="" style="display:block;border:0;"/>
                   </td>
                   <td style="font-size:14px;color:#4b5563;line-height:1.55;">
-                    Cumprimentos,<br/>
-                    <strong style="color:{COLOR_TEXT};">Equipa {BRAND_NAME}</strong>
+                    {copy_map['regards']}<br/>
+                    <strong style="color:{COLOR_TEXT};">{copy_map['team']}</strong>
                   </td>
                 </tr>
               </table>
@@ -382,7 +492,7 @@ def render_password_reset_email(
           </tr>
         </table>
         <p style="margin:20px 0 0 0;font-size:11px;color:#9ca3af;text-align:center;max-width:560px;line-height:1.5;">
-          Email automático de segurança. Por favor não responda a esta mensagem.
+          {copy_map['footer']}
         </p>
       </td>
     </tr>

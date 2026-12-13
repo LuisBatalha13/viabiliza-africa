@@ -8,12 +8,13 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { BankLogoBadge } from "@/features/financier/components/bank-logo-badge";
 import { FinancierStatusPill } from "@/features/financier/components/financier-status-pill";
 import { PageLoader } from "@/components/ui/spinner";
+import { tri } from "@/i18n/tri";
 import { financierApi } from "@/lib/api/financier-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { FinancierPortfolioResponse, FinancingListItem } from "@/lib/types/financier";
 
 function PortfolioCard({ item, statusLabel }: { item: FinancingListItem; statusLabel: string }) {
-  const { formatMoney } = useI18n();
+  const { locale, formatMoney } = useI18n();
   return (
     <Link
       href={`/financiador/${item.id}`}
@@ -37,13 +38,17 @@ function PortfolioCard({ item, statusLabel }: { item: FinancingListItem; statusL
 
       <div className="relative mt-5 grid grid-cols-2 gap-3">
         <div className="rounded-xl bg-zinc-50 px-3 py-2">
-          <p className="text-[10px] font-semibold uppercase text-zinc-500">Aprovado</p>
+          <p className="text-[10px] font-semibold uppercase text-zinc-500">
+            {tri(locale, "Aprovado", "Approved", "Approuvé")}
+          </p>
           <p className="text-sm font-bold tabular-nums text-[var(--brand-navy)]">
             {formatMoney(parseFloat(item.approved_amount), item.currency)}
           </p>
         </div>
         <div className="rounded-xl bg-teal-50/80 px-3 py-2">
-          <p className="text-[10px] font-semibold uppercase text-teal-800/70">Utilização</p>
+          <p className="text-[10px] font-semibold uppercase text-teal-800/70">
+            {tri(locale, "Utilização", "Utilization", "Utilisation")}
+          </p>
           <p className="text-sm font-bold tabular-nums text-teal-900">
             {item.utilization_pct != null ? `${item.utilization_pct}%` : "—"}
           </p>
@@ -51,7 +56,7 @@ function PortfolioCard({ item, statusLabel }: { item: FinancingListItem; statusL
       </div>
 
       <p className="relative mt-4 flex items-center gap-1 text-sm font-semibold text-[#00777f] opacity-0 transition group-hover:opacity-100">
-        Ver execução em gráficos
+        {tri(locale, "Ver execução em gráficos", "View execution charts", "Voir l'exécution en graphiques")}
         <ArrowRight className="h-4 w-4" />
       </p>
     </Link>

@@ -5,12 +5,13 @@ export type LocaleOption = {
   label: string;
   name: string;
   /** ISO 3166-1 alpha-2 para renderização da bandeira */
-  flag: "pt" | "gb";
+  flag: "pt" | "gb" | "fr";
 };
 
 export const LOCALE_OPTIONS: LocaleOption[] = [
   { value: "pt", label: "PT", name: "Português", flag: "pt" },
   { value: "en", label: "EN", name: "English", flag: "gb" },
+  { value: "fr", label: "FR", name: "Français", flag: "fr" },
 ];
 
 export function getLocaleOption(locale: AppLocale): LocaleOption {

@@ -117,12 +117,17 @@ class _InstitutionalDocxBuilder:
         self.verification_url = verification_url
         self.qr_image_b64 = qr_image_b64
         self.currency = data.report_currency or data.project.currency or "AOA"
-        self.lang = "en" if (data.report_language or "pt").lower().startswith("en") else "pt"
+        from app.domain.catalog.report_i18n_fr import normalize_report_lang
+        from app.domain.catalog.country_packs import get_country_pack, localize_country_pack_field
+
+        self.lang = normalize_report_lang(data.report_language)
         from app.domain.catalog.vuiff_framework import get_country_institutional_profile
 
         self._country_profile = get_country_institutional_profile(getattr(data.project, "country", None))
+        cp_pack = get_country_pack(getattr(data.project, "country", None))
         self._country_name = (
-            self._country_profile["name_en"] if self.lang == "en" else self._country_profile["name"]
+            localize_country_pack_field(cp_pack, "name", self.lang)
+            or self._country_profile["name"]
         )
         self.fx = float(data.exchange_rate or 1.0)
         self.theme = get_report_theme(template_style or getattr(data, "template_style", "classic"))
@@ -156,13 +161,20 @@ class _InstitutionalDocxBuilder:
         except (TypeError, ValueError):
             return default
 
-    def _t(self, pt: str, en: str) -> str:
-        return en if self.lang == "en" else pt
+    def _t(self, pt: str, en: str, fr: str | None = None) -> str:
+        from app.domain.catalog.report_i18n_fr import trilingue
+
+        return trilingue(self.lang, pt, en, fr)
 
     def _sector_label(self) -> str:
+        from app.domain.enums.project_sector import ProjectSector
+
         code = (self.data.project.sector or "").lower()
-        mapping = ReportDocxGenerator.SECTOR_EN if self.lang == "en" else ReportDocxGenerator.SECTOR_PT
-        return mapping.get(code, code.title())
+        try:
+            return ProjectSector(code).label(self.lang)
+        except ValueError:
+            mapping = ReportDocxGenerator.SECTOR_EN if self.lang == "en" else ReportDocxGenerator.SECTOR_PT
+            return mapping.get(code, code.title())
 
     def _configure_page(self) -> None:
         sec = self.doc.sections[0]

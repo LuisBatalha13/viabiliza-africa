@@ -7,13 +7,16 @@ import { motion, useReducedMotion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { LocaleSelector } from "@/components/layout/locale-selector";
 import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
-const NAV = [
-  { href: "/#funcionalidades", label: "Funcionalidades" },
-  { href: "/#sectores", label: "Parceiros" },
-  { href: "/planos", label: "Planos", routeMatch: "/planos" },
+const NAV_DEFS = [
+  { href: "/#funcionalidades", pt: "Funcionalidades", en: "Features", fr: "Fonctionnalités" },
+  { href: "/#sectores", pt: "Parceiros", en: "Partners", fr: "Partenaires" },
+  { href: "/planos", pt: "Planos", en: "Pricing", fr: "Tarifs", routeMatch: "/planos" },
 ] as const;
 
 function NavLink({
@@ -55,9 +58,14 @@ function NavLink({
 export function MarketingHeader() {
   const pathname = usePathname();
   const { isAuthenticated, isLoading } = useAuth();
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const navItems = NAV_DEFS.map((item) => ({
+    ...item,
+    label: tri(locale, item.pt, item.en, item.fr),
+  }));
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -98,7 +106,7 @@ export function MarketingHeader() {
           <BrandLogo variant="full" size="md" theme="light" href="/" priority />
 
           <nav className="hidden items-center md:flex lg:gap-1" aria-label="Navegação principal">
-            {NAV.map((item) => (
+            {navItems.map((item) => (
               <div key={item.href} className="px-3 lg:px-4">
                 <NavLink
                   href={item.href}
@@ -110,16 +118,17 @@ export function MarketingHeader() {
           </nav>
 
           <div className="hidden items-center gap-2.5 md:flex">
+            <LocaleSelector />
             {!isLoading && isAuthenticated ? (
               <>
                 <Link
                   href="/conta/assinatura"
                   className="rounded-full px-4 py-2 text-sm font-medium text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-900"
                 >
-                  Assinatura
+                  {tri(locale, "Assinatura", "Subscription", "Abonnement")}
                 </Link>
                 <Link href="/dashboard" className="landing-header-cta-primary">
-                  Dashboard
+                  {tri(locale, "Dashboard", "Dashboard", "Tableau de bord")}
                 </Link>
               </>
             ) : (
@@ -128,10 +137,10 @@ export function MarketingHeader() {
                   href="/login"
                   className="rounded-full border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-700 transition hover:border-zinc-300 hover:bg-zinc-50"
                 >
-                  Entrar
+                  {tri(locale, "Entrar", "Sign in", "Connexion")}
                 </Link>
                 <Link href="/signup" className="landing-header-cta-primary">
-                  Começar grátis
+                  {tri(locale, "Começar grátis", "Start free", "Commencer")}
                 </Link>
               </>
             )}
@@ -174,7 +183,7 @@ export function MarketingHeader() {
           )}
         >
           <nav className="flex flex-col gap-0.5" aria-label="Navegação móvel">
-            {NAV.map((item) => (
+            {navItems.map((item) => (
               <NavLink
                 key={item.href}
                 href={item.href}
@@ -186,6 +195,9 @@ export function MarketingHeader() {
             ))}
           </nav>
           <div className="mt-4 flex flex-col gap-2 border-t border-zinc-100 pt-4">
+            <div className="pb-2">
+              <LocaleSelector />
+            </div>
             {!isLoading && isAuthenticated ? (
               <>
                 <Link
@@ -193,27 +205,27 @@ export function MarketingHeader() {
                   className="landing-header-cta-primary text-center"
                   onClick={closeMobile}
                 >
-                  Dashboard
+                  {tri(locale, "Dashboard", "Dashboard", "Tableau de bord")}
                 </Link>
                 <Link
                   href="/conta/assinatura"
                   className="rounded-full border border-zinc-200 py-3 text-center text-sm font-semibold text-zinc-700"
                   onClick={closeMobile}
                 >
-                  Minha assinatura
+                  {tri(locale, "Minha assinatura", "My subscription", "Mon abonnement")}
                 </Link>
               </>
             ) : (
               <>
                 <Link href="/signup" className="landing-header-cta-primary text-center" onClick={closeMobile}>
-                  Começar grátis
+                  {tri(locale, "Começar grátis", "Start free", "Commencer")}
                 </Link>
                 <Link
                   href="/login"
                   className="rounded-full border border-zinc-200 py-3 text-center text-sm font-semibold text-zinc-700"
                   onClick={closeMobile}
                 >
-                  Entrar
+                  {tri(locale, "Entrar", "Sign in", "Connexion")}
                 </Link>
               </>
             )}

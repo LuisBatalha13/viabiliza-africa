@@ -1,5 +1,6 @@
 from marshmallow import Schema, fields, validate
 
+from app.domain.enums.currency import Currency
 from app.domain.enums.user_role import UserRole
 
 
@@ -67,7 +68,7 @@ class GoogleAuthSchema(Schema):
 class UpdateUserPreferencesSchema(Schema):
     preferred_currency = fields.String(
         required=True,
-        validate=validate.OneOf(["AOA", "USD", "EUR"]),
+        validate=validate.OneOf(Currency.values()),
     )
 
 

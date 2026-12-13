@@ -79,21 +79,58 @@ def _validation_error(exc: MarshmallowValidationError):
 @projects_bp.get("/metadata")
 @require_auth
 def get_metadata():
-    """Opções para formulários do frontend (setores, países, moedas, bancos, status)."""
+    """Opções para formulários do frontend (setores, países, moedas, bancos, status) em PT/EN/FR."""
+    lang = (request.args.get("lang") or "pt").strip().lower()
+    if lang not in ("pt", "en", "fr"):
+        lang = "pt"
     return jsonify(
         {
+            "language": lang,
+            "languages": [
+                {"value": "pt", "label": "Português"},
+                {"value": "en", "label": "English"},
+                {"value": "fr", "label": "Français"},
+            ],
             "sectors": [
-                {"value": s.value, "label": s.label_pt} for s in ProjectSector
+                {
+                    "value": s.value,
+                    "label": s.label(lang),
+                    "label_pt": s.label_pt,
+                    "label_en": s.label_en,
+                    "label_fr": s.label_fr,
+                }
+                for s in ProjectSector
             ],
             "countries": [
-                {"value": c.value, "label": c.label_pt} for c in Country
+                {
+                    "value": c.value,
+                    "label": c.label(lang),
+                    "label_pt": c.label_pt,
+                    "label_en": c.label_en,
+                    "label_fr": c.label_fr,
+                }
+                for c in Country
             ],
             "currencies": [{"value": c.value, "label": c.value} for c in Currency],
             "statuses": [
-                {"value": s.value, "label": s.label_pt} for s in ProjectStatus
+                {
+                    "value": s.value,
+                    "label": s.label(lang),
+                    "label_pt": s.label_pt,
+                    "label_en": s.label_en,
+                    "label_fr": s.label_fr,
+                }
+                for s in ProjectStatus
             ],
             "promoter_types": [
-                {"value": p.value, "label": p.label_pt, "label_en": p.label_en} for p in PromoterType
+                {
+                    "value": p.value,
+                    "label": p.label(lang),
+                    "label_pt": p.label_pt,
+                    "label_en": p.label_en,
+                    "label_fr": p.label_fr,
+                }
+                for p in PromoterType
             ],
             "share_permissions": [
                 {"value": p.value, "label": p.value} for p in SharePermission
@@ -109,7 +146,14 @@ def get_metadata():
             ],
             "provinces": list_provinces(),
             "financing_types": [
-                {"value": f.value, "label": f.label_pt} for f in FinancingType
+                {
+                    "value": f.value,
+                    "label": f.label(lang),
+                    "label_pt": f.label_pt,
+                    "label_en": f.label_en,
+                    "label_fr": f.label_fr,
+                }
+                for f in FinancingType
             ],
             "deliverable_formats": [
                 d.meta() for d in __import__("app.domain.enums.report_deliverable", fromlist=["ReportDeliverable"]).ReportDeliverable

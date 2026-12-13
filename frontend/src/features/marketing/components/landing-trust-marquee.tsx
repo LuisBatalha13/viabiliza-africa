@@ -1,29 +1,35 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 const ITEMS = [
-  "BFA",
-  "BDA",
+  "AfDB · IFC",
+  "SADC · OHADA",
   "Monte Carlo",
-  "Sensibilidade",
+  "V-MICO",
   "ESG",
-  "AppyPay",
+  "Geo-Intelligence",
   "SHA-256",
-  "Portal financiador",
-  "Angola",
-  "África",
+  "InvestControl 360",
+  "Angola · SADC",
+  "Africa",
 ];
 
 export function LandingTrustMarquee() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
-  const loop = [...ITEMS, ...ITEMS];
+  const items = ITEMS.map((it) =>
+    it === "Africa" ? tri(locale, "África", "Africa", "Afrique") : it,
+  );
+  const loop = [...items, ...items];
 
   if (reduce) {
     return (
       <div className="border-y border-white/10 bg-[#0a1a2e] py-3.5">
         <p className="text-center text-xs font-semibold tracking-[0.2em] text-white/60 uppercase">
-          {ITEMS.join(" · ")}
+          {items.join(" · ")}
         </p>
       </div>
     );

@@ -174,8 +174,10 @@ class PdfReportBuilder:
             )
         )
 
-    def _t(self, pt: str, en: str) -> str:
-        return pt if self.lang == "pt" else en
+    def _t(self, pt: str, en: str, fr: str | None = None) -> str:
+        from app.domain.catalog.report_i18n_fr import trilingue
+
+        return trilingue(self.lang, pt, en, fr)
 
     def _money(self, amount) -> str:
         from app.application.services.report_data_aggregator import ReportDataAggregator

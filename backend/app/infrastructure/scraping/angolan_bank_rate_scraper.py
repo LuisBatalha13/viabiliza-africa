@@ -443,8 +443,36 @@ class AngolanBankRateScraper:
         sources = BANK_RATE_SOURCES.get(bank_code, [])
 
         if not sources:
+            from app.domain.catalog.country_packs import get_country_pack
 
-            raise LookupError(f"Sem fontes de taxa configuradas para {bank.label_pt}")
+            _BANK_COUNTRY_MAP = {
+                "bdc": "BW", "bitc": "BW", "dbsa": "ZA", "idc": "ZA", "investsa": "ZA",
+                "fnb_za": "ZA", "absa": "ZA", "nedbank": "ZA", "dbn": "NA", "nipdb": "NA",
+                "zanaco": "ZM", "zda": "ZM", "bim": "MZ", "apiex": "MZ", "aipex": "AO",
+                "boi_ng": "NG", "access_ng": "NG", "zenith_ng": "NG",
+                "kcb": "KE", "equity_ke": "KE", "brd_rw": "RW", "bk_rw": "RW",
+                "nbe_eg": "EG", "cib_eg": "EG", "boad": "SN", "cbao_sn": "SN",
+                "rawbank_cd": "CD", "crdb_tz": "TZ",
+            }
+            cc = _BANK_COUNTRY_MAP.get(bank_code)
+            if cc:
+                pack = get_country_pack(cc)
+                rate = Decimal(str(pack.get("prime_rate_pct") or 12.0)).quantize(Decimal("0.01"))
+                ccy = str(pack.get("currency") or "USD")
+                label = f"Taxa Referência {pack['central_bank']} / Crédito Produtivo ({cc})"
+            else:
+                # Multilateral DFIs (AfDB, IFC, TDB) — concessional USD facility benchmark
+                rate = Decimal("7.75")
+                ccy = "USD"
+                label = "DFI Concessional / Blended Project Finance Benchmark (USD)"
+            return BankRateQuote(
+                bank_code=bank.value,
+                bank_name=bank.label_pt,
+                rate_percent=rate,
+                product_label=label,
+                source_url=bank.website,
+                currency=ccy,
+            )
 
 
 

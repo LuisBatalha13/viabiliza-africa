@@ -271,4 +271,7 @@ class ReportDataAggregator:
         val = float(amount)
         if language == ReportLanguage.EN.value:
             return f"{currency} {val:,.2f}"
+        if language == ReportLanguage.FR.value:
+            formatted = f"{val:,.2f}".replace(",", " ").replace(".", ",")
+            return f"{formatted} {currency}"
         return f"{val:,.2f} {currency}"

@@ -17,6 +17,7 @@ import { AdminScrapingPanel } from "@/features/admin/components/admin-scraping-p
 import { AdminSubscriptionsPanel } from "@/features/admin/components/admin-subscriptions-panel";
 import { AdminTemplatesPanel } from "@/features/admin/components/admin-templates-panel";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { AdminBillingOverview, AdminPlan } from "@/lib/types/admin";
@@ -24,16 +25,16 @@ import { usersApi } from "@/lib/api/users-api";
 import type { User } from "@/lib/types/auth";
 
 const TABS = [
-  { id: "overview", labelPt: "Visão geral", labelEn: "Overview" },
-  { id: "clients", labelPt: "Clientes", labelEn: "Clients" },
-  { id: "subscriptions", labelPt: "Subscrições", labelEn: "Subscriptions" },
-  { id: "payments", labelPt: "Pagamentos", labelEn: "Payments" },
-  { id: "plans", labelPt: "Planos", labelEn: "Plans" },
-  { id: "promotions", labelPt: "Promoções", labelEn: "Promotions" },
-  { id: "integrations", labelPt: "Integrações", labelEn: "Integrations" },
-  { id: "scraping", labelPt: "Scraping", labelEn: "Scraping" },
-  { id: "templates", labelPt: "Templates", labelEn: "Templates" },
-  { id: "audit", labelPt: "Auditoria", labelEn: "Audit" },
+  { id: "overview", labelPt: "Visão geral", labelEn: "Overview", labelFr: "Vue d'ensemble" },
+  { id: "clients", labelPt: "Clientes", labelEn: "Clients", labelFr: "Clients" },
+  { id: "subscriptions", labelPt: "Subscrições", labelEn: "Subscriptions", labelFr: "Abonnements" },
+  { id: "payments", labelPt: "Pagamentos", labelEn: "Payments", labelFr: "Paiements" },
+  { id: "plans", labelPt: "Planos", labelEn: "Plans", labelFr: "Plans" },
+  { id: "promotions", labelPt: "Promoções", labelEn: "Promotions", labelFr: "Promotions" },
+  { id: "integrations", labelPt: "Integrações", labelEn: "Integrations", labelFr: "Intégrations" },
+  { id: "scraping", labelPt: "Scraping", labelEn: "Scraping", labelFr: "Scraping" },
+  { id: "templates", labelPt: "Templates", labelEn: "Templates", labelFr: "Modèles" },
+  { id: "audit", labelPt: "Auditoria", labelEn: "Audit", labelFr: "Audit" },
 ] as const;
 
 export type AdminTabId =
@@ -103,24 +104,31 @@ export function AdminSettingsHub() {
   }
 
   if (loading || !overview) {
-    return <PageLoader message={en ? "Loading admin console..." : "A carregar consola admin..."} />;
+    return (
+      <PageLoader
+        message={tri(locale, "A carregar consola admin...", "Loading admin console...", "Chargement de la console admin...")}
+      />
+    );
   }
 
-  const tabs = TABS.map((t) => ({ id: t.id, label: en ? t.labelEn : t.labelPt }));
+  const tabs = TABS.map((t) => ({ id: t.id, label: tri(locale, t.labelPt, t.labelEn, t.labelFr) }));
 
   return (
     <div className="space-y-6">
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.18em] text-teal-700">
-          {en ? "System management" : "Gestão do sistema"}
+          {tri(locale, "Gestão do sistema", "System management", "Administration du système")}
         </p>
         <h1 className="mt-1 text-2xl font-bold text-zinc-900">
-          {en ? "Administration console" : "Consola de administração"}
+          {tri(locale, "Consola de administração", "Administration console", "Console d'administration")}
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-zinc-500">
-          {en
-            ? "Full control: subscriptions, payments, plans, promotions, integrations, scraping, templates and audit."
-            : "Controlo total: subscrições, pagamentos, planos, promoções, integrações, scraping, templates e auditoria."}
+          {tri(
+            locale,
+            "Controlo total: subscrições, pagamentos, planos, promoções, integrações, scraping, templates e auditoria.",
+            "Full control: subscriptions, payments, plans, promotions, integrations, scraping, templates and audit.",
+            "Contrôle complet : abonnements, paiements, plans, promotions, intégrations, scraping, modèles et audit.",
+          )}
         </p>
       </div>
 

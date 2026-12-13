@@ -57,7 +57,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
-    document.documentElement.lang = locale === "en" ? "en" : "pt";
+    document.documentElement.lang = locale;
   }, [locale, ready]);
 
   useEffect(() => {

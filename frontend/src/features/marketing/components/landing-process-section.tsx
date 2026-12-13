@@ -5,26 +5,45 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { Play } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { fadeUp, staggerContainer } from "@/features/marketing/lib/landing-motion";
 import { MARKETING_HERO_VIABILITY } from "@/lib/constants/brand-assets";
 
-const STEPS = [
+const STEP_DEFS = [
   {
-    title: "Cadastrar projecto",
-    description: "Empresa promotora, sector, localização e equipa — base auditável desde o primeiro passo.",
+    pt: "Cadastrar projecto",
+    en: "Register project",
+    fr: "Enregistrer le projet",
+    descPt: "Empresa promotora, sector, localização GPS e equipa — base auditável desde o primeiro passo.",
+    descEn: "Sponsor entity, sector, GPS site telemetry & team — auditable baseline from day one.",
+    descFr: "Entreprise promotrice, secteur, localisation GPS et équipe — base auditable dès le départ.",
   },
   {
-    title: "Ingerir & analisar",
-    description: "Custos, scraping Angola, indicadores, cenários e simulações num fluxo integrado.",
+    pt: "Ingerir & analisar",
+    en: "Ingest & model",
+    fr: "Collecter & modéliser",
+    descPt: "Custos V-MICO, preços ICP/Numbeo, indicadores, cenários e Monte Carlo num fluxo integrado.",
+    descEn: "V-MICO costs, ICP/Numbeo benchmarks, financial KPIs, scenarios & Monte Carlo in one flow.",
+    descFr: "Coûts V-MICO, benchmarks ICP/Numbeo, indicateurs financiers, scénarios et Monte-Carlo.",
   },
   {
-    title: "Relatório & financiamento",
-    description: "PDF BFA/BDA, verificação pública e submissão ao portal do financiador quando aplicável.",
+    pt: "Relatório & financiamento",
+    en: "Report & financing",
+    fr: "Rapport & financement",
+    descPt: "PDF/Word PT/EN/FR, verificação QR pública e submissão ao portal do financiador.",
+    descEn: "PT/EN/FR PDF/Word reports, public QR verification & direct submission to lender portal.",
+    descFr: "Rapports PDF/Word PT/EN/FR, vérification QR publique et soumission au portail bancaire.",
   },
 ];
 
 export function LandingProcessSection() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
+  const steps = STEP_DEFS.map((s) => ({
+    title: tri(locale, s.pt, s.en, s.fr),
+    description: tri(locale, s.descPt, s.descEn, s.descFr),
+  }));
 
   return (
     <section className="landing-section-padding overflow-hidden bg-white">
@@ -35,8 +54,10 @@ export function LandingProcessSection() {
           viewport={{ once: true }}
           className="mx-auto mb-14 max-w-3xl text-center"
         >
-          <p className="landing-eyebrow mb-3">Como funciona</p>
-          <h2 className="landing-heading-xl text-[#0a1a2e]">Do dossier ao comité em três fases</h2>
+          <p className="landing-eyebrow mb-3">{tri(locale, "Como funciona", "How it works", "Comment ça marche")}</p>
+          <h2 className="landing-heading-xl text-[#0a1a2e]">
+            {tri(locale, "Do dossier ao comité em três fases", "From dossier to credit committee in 3 steps", "Du dossier au comité en trois étapes")}
+          </h2>
         </motion.div>
 
         <motion.div
@@ -58,7 +79,7 @@ export function LandingProcessSection() {
               transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
             />
           </div>
-          {STEPS.map((step, i) => (
+          {steps.map((step, i) => (
             <motion.div
               key={step.title}
               variants={fadeUp}
@@ -111,16 +132,22 @@ export function LandingProcessSection() {
               </motion.div>
             </div>
             <div className="p-8 lg:p-12">
-              <h3 className="landing-heading-lg mb-4 text-white">Plataforma pensada para analistas</h3>
+              <h3 className="landing-heading-lg mb-4 text-white">
+                {tri(locale, "Plataforma pensada para analistas", "Built for investment analysts", "Conçu pour les analystes")}
+              </h3>
               <p className="leading-relaxed text-white/75">
-                Escritório de viabilidade, equipa, permissões por projecto e relatórios com assinatura
-                institucional — o mesmo rigor que o comité espera, sem folhas Excel dispersas.
+                {tri(
+                  locale,
+                  "Escritório de viabilidade, equipa, permissões por projecto e relatórios com assinatura institucional — o mesmo rigor que o comité espera, sem folhas Excel dispersas.",
+                  "Advisory workspace, team permissions, and institution-grade reports — delivering committee-level rigor without fragmented spreadsheets.",
+                  "Cabinet de faisabilité, équipe, droits par projet et rapports institutionnels — toute la rigueur exigée par les comités sans tableurs dispersés.",
+                )}
               </p>
               <Link
                 href="/signup"
                 className="mt-6 inline-flex rounded-md bg-white px-5 py-2.5 text-sm font-semibold text-[#0a1a2e] transition hover:bg-emerald-50"
               >
-                Experimentar agora
+                {tri(locale, "Experimentar agora", "Try it now", "Essayer maintenant")}
               </Link>
             </div>
           </div>

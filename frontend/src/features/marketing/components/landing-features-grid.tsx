@@ -3,33 +3,57 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { BarChart3, Leaf, ShieldCheck, TrendingUp } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { fadeUp, staggerContainer } from "@/features/marketing/lib/landing-motion";
 
-const ITEMS = [
+const ITEM_DEFS = [
   {
     icon: TrendingUp,
-    title: "Modelação financeira",
-    description: "VPL, TIR, payback, Monte Carlo e sensibilidade para comités de investimento.",
+    pt: "Modelação financeira",
+    en: "Financial modelling",
+    fr: "Modélisation financière",
+    descPt: "VPL, TIR, payback, Monte Carlo e sensibilidade para comités de investimento.",
+    descEn: "NPV, IRR, payback, Monte Carlo & sensitivity for investment committees.",
+    descFr: "VAN, TRI, payback, Monte-Carlo et sensibilité pour comités d'investissement.",
   },
   {
     icon: ShieldCheck,
-    title: "Integridade SHA-256",
-    description: "Orçamentos e relatórios com hash verificável, QR Code e auditoria completa.",
+    pt: "Integridade SHA-256",
+    en: "SHA-256 Integrity",
+    fr: "Intégrité SHA-256",
+    descPt: "Orçamentos e relatórios com hash verificável, QR Code e auditoria completa.",
+    descEn: "Verifiable budget & study hashes, QR Code verification & full audit trail.",
+    descFr: "Budgets et rapports avec empreinte vérifiable, QR Code et piste d'audit.",
   },
   {
     icon: Leaf,
-    title: "Multi-setorial & ESG",
-    description: "Agricultura, indústria, infraestruturas, Digital Twin e relatórios ESG.",
+    pt: "Multi-setorial & ESG",
+    en: "Multi-sector & ESG",
+    fr: "Multi-sectoriel & ESG",
+    descPt: "Agricultura, indústria, infraestruturas, Digital Twin e relatórios ESG.",
+    descEn: "Agribusiness, industry, infrastructure, Digital Twin & IFC ESG compliance.",
+    descFr: "Agro-industrie, industrie, infrastructures, Jumeau Numérique et rapports ESG.",
   },
   {
     icon: BarChart3,
-    title: "Angola · África",
-    description: "Relatórios BFA/BDA, AOA, AppyPay e portal para financiadores.",
+    pt: "Angola · SADC · África",
+    en: "Angola · SADC · Africa",
+    fr: "Angola · SADC · Afrique",
+    descPt: "29 países, Geo-Intelligence, V-MICO e portal dedicado para financiadores.",
+    descEn: "29 countries, Geo-Intelligence, V-MICO benchmarks & lender portal.",
+    descFr: "29 pays, Géo-Intelligence, V-MICO et portail dédié aux banques & IFI.",
   },
 ];
 
 export function LandingFeaturesGrid() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
+  const items = ITEM_DEFS.map((it) => ({
+    icon: it.icon,
+    title: tri(locale, it.pt, it.en, it.fr),
+    description: tri(locale, it.descPt, it.descEn, it.descFr),
+  }));
 
   return (
     <section className="relative z-10 -mt-8 pb-4 sm:-mt-12">
@@ -41,7 +65,7 @@ export function LandingFeaturesGrid() {
           variants={staggerContainer(0.08)}
           className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
         >
-          {ITEMS.map((item, i) => (
+          {items.map((item, i) => (
             <motion.div
               key={item.title}
               variants={fadeUp}

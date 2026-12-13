@@ -19,8 +19,18 @@ export function LocaleFlag({ flag, className, title }: LocaleFlagProps) {
       aria-hidden={title ? undefined : true}
       title={title}
     >
-      {flag === "pt" ? <PortugalFlag /> : <UkFlag />}
+      {flag === "pt" ? <PortugalFlag /> : flag === "fr" ? <FranceFlag /> : <UkFlag />}
     </span>
+  );
+}
+
+function FranceFlag() {
+  return (
+    <svg viewBox="0 0 32 32" className="h-full w-full" role="img" aria-label="Français">
+      <rect x="0" width="10.7" height="32" fill="#002395" />
+      <rect x="10.7" width="10.7" height="32" fill="#FFFFFF" />
+      <rect x="21.4" width="10.6" height="32" fill="#ED2939" />
+    </svg>
   );
 }
 

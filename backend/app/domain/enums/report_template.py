@@ -33,6 +33,15 @@ class ReportTemplate(str, Enum):
             "executive": "Executive Banking & BDC Editorial",
             "corporate": "Corporate Agro, Energy & ESG",
         }
+        labels_fr = {
+            "classic": "Classique Éditorial (Photo Chevron)",
+            "modern": "Moderne Exécutif (Diagonale)",
+            "minimal": "Minimaliste Suisse & Campus",
+            "executive": "Exécutif Bancaire & Éditorial BDC",
+            "corporate": "Corporate Agro, Énergie & ESG",
+        }
+        if lang == "fr":
+            return labels_fr[self.value]
         return (labels_en if lang == "en" else labels_pt)[self.value]
 
     def description(self, lang: str = "pt") -> str:
@@ -50,6 +59,15 @@ class ReportTemplate(str, Enum):
             "executive": "BDC institutional editorial style: Royal Navy, warm gold, Roman pill index & crisp IFRS/PGC financial tables.",
             "corporate": "Deep forest green & amber chevron cut featuring agribusiness, energy or ESG photography.",
         }
+        desc_fr = {
+            "classic": "Découpe latérale en chevron avec photo sectorielle, emblème hexagonal et tableaux comptables.",
+            "modern": "Angle géométrique supérieur, triangles d'accent et photographie sectorielle en diagonale.",
+            "minimal": "Mise en page suisse épurée avec photographie architecturale en haut à droite.",
+            "executive": "Style institutionnel BDC : bleu marine royal, or ambré, index romain et états financiers IFRS/OHADA.",
+            "corporate": "Chevron vert forêt et ambre avec photographie agro-industrie, énergie ou ESG.",
+        }
+        if lang == "fr":
+            return desc_fr[self.value]
         return (desc_en if lang == "en" else desc_pt)[self.value]
 
     def preview_meta(self) -> dict:

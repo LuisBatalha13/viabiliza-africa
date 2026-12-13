@@ -4,6 +4,7 @@ from enum import Enum
 class ReportLanguage(str, Enum):
     PT = "pt"
     EN = "en"
+    FR = "fr"
 
     @classmethod
     def values(cls) -> list[str]:

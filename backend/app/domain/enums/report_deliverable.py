@@ -32,8 +32,16 @@ class ReportDeliverable(str, Enum):
                 return item
         return cls.FEASIBILITY_STUDY
 
-    def meta(self) -> dict[str, str]:
-        return _META[self]
+    def meta(self, lang: str = "pt") -> dict[str, str]:
+        m = dict(_META[self])
+        lcode = (lang or "pt").strip().lower()
+        if lcode.startswith("fr") and "label_fr" not in m:
+            from app.domain.catalog.report_i18n_fr import translate_en_to_fr_report_text
+
+            m["label_fr"] = translate_en_to_fr_report_text(m["label_en"])
+            m["badge_fr"] = translate_en_to_fr_report_text(m["badge_en"])
+            m["audience_fr"] = translate_en_to_fr_report_text(m["audience_en"])
+        return m
 
 
 _META: dict[ReportDeliverable, dict[str, str]] = {

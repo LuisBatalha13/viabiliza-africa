@@ -53,6 +53,7 @@ export const en: Messages = {
     bankInstitutions: "Financing institutions",
     imports: "Import radar",
     markets: "ViabilizA+ Markets",
+    geo: "Geo-Intelligence",
     connect: "Connect & Cost DB",
     academia: "Academia Manual",
     expand: "Expand menu",
@@ -731,6 +732,7 @@ export const en: Messages = {
     languages: {
       pt: "Português",
       en: "English",
+      fr: "Français",
     },
   },
   analysis: {

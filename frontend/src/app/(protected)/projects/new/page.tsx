@@ -5,10 +5,13 @@ import { useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import { ArrowLeft, Globe2 } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
 import { PageLoader } from "@/components/ui/spinner";
 import { ProjectWizard } from "@/features/projects/components/project-wizard";
+import { tri } from "@/i18n/tri";
 
 function NewProjectContent() {
+  const { locale } = useI18n();
   const sp = useSearchParams();
   const sector = sp.get("sector") || undefined;
   const province = sp.get("province") || undefined;
@@ -30,9 +33,16 @@ function NewProjectContent() {
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">Novo projecto</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">
+            {tri(locale, "Novo projecto", "New project", "Nouveau projet")}
+          </h1>
           <p className="text-sm text-zinc-500">
-            Registo profissional em 5 passos — representante, dossier, empresa promotora, projecto e banco
+            {tri(
+              locale,
+              "Registo profissional em 5 passos — representante, dossier, empresa promotora, projecto e banco",
+              "5-step professional onboarding — representative, dossier, promoter company, project & banking",
+              "Inscription professionnelle en 5 étapes — représentant, dossier, société promotrice, projet et banque",
+            )}
           </p>
         </div>
       </div>
@@ -40,10 +50,15 @@ function NewProjectContent() {
       {clientId ? (
         <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs text-[#0B1F3A]">
           <span>
-            Estudo associado a uma <strong>Empresa Cliente do Escritório</strong>.
+            {tri(
+              locale,
+              "Estudo associado a uma Empresa Cliente do Escritório.",
+              "Study linked to an Office Client Company.",
+              "Étude associée à une entreprise cliente du cabinet.",
+            )}
           </span>
           <Link href="/escritorio?tab=clients" className="font-semibold text-teal-800 hover:underline">
-            Voltar ao Escritório
+            {tri(locale, "Voltar ao Escritório", "Back to Office", "Retour au cabinet")}
           </Link>
         </div>
       ) : null}
@@ -52,10 +67,15 @@ function NewProjectContent() {
         <div className="flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/80 px-4 py-2.5 text-xs text-teal-900">
           <Globe2 className="h-4 w-4 text-teal-700 shrink-0" />
           <span>
-            Pré-preenchido a partir do <strong>Radar de Importações</strong>
-            {commodity ? ` · Cadeia: ${commodity}` : ""}
-            {province ? ` · Província: ${province}` : ""}
-            {importCategory ? ` · Categoria INE: ${importCategory}` : ""}
+            {tri(
+              locale,
+              "Pré-preenchido a partir do Radar de Importações",
+              "Pre-filled from Import Radar",
+              "Pré-rempli depuis le Radar des Importations",
+            )}
+            {commodity ? ` · ${tri(locale, "Cadeia", "Chain", "Filière")}: ${commodity}` : ""}
+            {province ? ` · ${tri(locale, "Província", "Province", "Province")}: ${province}` : ""}
+            {importCategory ? ` · ${tri(locale, "Categoria", "Category", "Catégorie")}: ${importCategory}` : ""}
           </span>
         </div>
       ) : null}

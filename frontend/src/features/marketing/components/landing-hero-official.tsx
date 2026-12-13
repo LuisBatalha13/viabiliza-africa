@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowRight, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import {
   BRAND_BANNER_APP,
   BRAND_BANNER_CONFIANCA,
@@ -13,16 +15,23 @@ import {
 } from "@/lib/constants/brand-assets";
 import { heroTextItem, heroTextStagger, floatLoop, pulseGlow } from "@/features/marketing/lib/landing-motion";
 
-const SLIDES = [
+const SLIDE_DEFS = [
   {
     id: "investimento",
     image: BRAND_BANNER_INVESTIMENTO,
     focal: "32% 38%",
-    tagline: "Viabilidade de investimento",
-    title: "Decisões de crédito com rigor bancário",
-    description:
-      "Modelação VPL, TIR e cenários alinhados a comités BFA, BDA e instituições financiadoras em Angola.",
-    cta: "Ver planos",
+    taglinePt: "Viabilidade de investimento",
+    taglineEn: "Investment feasibility",
+    taglineFr: "Faisabilité d'investissement",
+    titlePt: "Decisões de crédito com rigor bancário",
+    titleEn: "Bank-grade credit & investment decisions",
+    titleFr: "Décisions de crédit aux standards bancaires",
+    descPt: "Modelação VPL, TIR, DSCR e cenários alinhados a bancos comerciais, BDA e DFIs em Angola, SADC e África.",
+    descEn: "NPV, IRR, DSCR & scenario modelling aligned with commercial banks and DFIs across Angola, SADC & Africa.",
+    descFr: "Modélisation VAN, TRI, DSCR et scénarios conformes aux banques et IFI en Angola, SADC, OHADA et Afrique.",
+    ctaPt: "Ver planos",
+    ctaEn: "View pricing",
+    ctaFr: "Voir les tarifs",
     href: "/planos",
     secondaryHref: "/#funcionalidades",
   },
@@ -30,11 +39,18 @@ const SLIDES = [
     id: "app",
     image: BRAND_BANNER_APP,
     focal: "26% 34%",
-    tagline: "Plataforma SaaS",
-    title: "Do Excel ao relatório auditável",
-    description:
-      "Ingestão de custos, análise avançada, colaboração e relatórios num único fluxo digital.",
-    cta: "Começar grátis",
+    taglinePt: "Plataforma SaaS",
+    taglineEn: "SaaS Platform",
+    taglineFr: "Plateforme SaaS",
+    titlePt: "Do Excel ao relatório auditável",
+    titleEn: "From spreadsheets to auditable dossiers",
+    titleFr: "D'Excel au rapport bancable auditable",
+    descPt: "Ingestão de custos, Geo-Intelligence, V-MICO e relatórios bancários PT/EN/FR num único fluxo digital.",
+    descEn: "Cost ingestion, Geo-Intelligence, V-MICO benchmarks & bankable reports in PT/EN/FR in one workflow.",
+    descFr: "Collecte de coûts, Géo-Intelligence, V-MICO et rapports bancables PT/EN/FR dans un flux unifié.",
+    ctaPt: "Começar grátis",
+    ctaEn: "Start free",
+    ctaFr: "Commencer gratuitement",
     href: "/signup",
     secondaryHref: "/login",
   },
@@ -42,11 +58,18 @@ const SLIDES = [
     id: "confianca",
     image: BRAND_BANNER_CONFIANCA,
     focal: "34% 44%",
-    tagline: "Confiança & integridade",
-    title: "SHA-256, QR Code e trilha completa",
-    description:
-      "Cada orçamento e relatório verificável — transparência para promotores, bancos e auditores.",
-    cta: "Criar conta",
+    taglinePt: "Confiança & integridade",
+    taglineEn: "Trust & integrity",
+    taglineFr: "Confiance & intégrité",
+    titlePt: "SHA-256, QR Code e trilha completa",
+    titleEn: "SHA-256 verification & full audit trail",
+    titleFr: "SHA-256, QR Code et piste d'audit complète",
+    descPt: "Cada orçamento e relatório verificável — transparência para promotores, bancos e auditores.",
+    descEn: "Every budget and study cryptographically verifiable — built for sponsors, lenders, and auditors.",
+    descFr: "Chaque budget et étude vérifiable par QR Code — transparence pour promoteurs, banques et auditeurs.",
+    ctaPt: "Criar conta",
+    ctaEn: "Create account",
+    ctaFr: "Créer un compte",
     href: "/signup",
     secondaryHref: "/planos",
   },
@@ -62,12 +85,21 @@ const PARTICLES = Array.from({ length: 14 }, (_, i) => ({
 }));
 
 export function LandingHeroOfficial() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
 
-  const next = useCallback(() => setIndex((i) => (i + 1) % SLIDES.length), []);
-  const prev = useCallback(() => setIndex((i) => (i - 1 + SLIDES.length) % SLIDES.length), []);
+  const slides = SLIDE_DEFS.map((s) => ({
+    ...s,
+    tagline: tri(locale, s.taglinePt, s.taglineEn, s.taglineFr),
+    title: tri(locale, s.titlePt, s.titleEn, s.titleFr),
+    description: tri(locale, s.descPt, s.descEn, s.descFr),
+    cta: tri(locale, s.ctaPt, s.ctaEn, s.ctaFr),
+  }));
+
+  const next = useCallback(() => setIndex((i) => (i + 1) % SLIDE_DEFS.length), []);
+  const prev = useCallback(() => setIndex((i) => (i - 1 + SLIDE_DEFS.length) % SLIDE_DEFS.length), []);
   const go = useCallback((i: number) => setIndex(i), []);
 
   useEffect(() => {
@@ -86,7 +118,7 @@ export function LandingHeroOfficial() {
     return () => clearInterval(timer);
   }, [next, reduce, index]);
 
-  const slide = SLIDES[index];
+  const slide = slides[index];
 
   return (
     <section
@@ -94,7 +126,7 @@ export function LandingHeroOfficial() {
       className="landing-hero-official relative left-1/2 w-screen max-w-[100vw] -translate-x-1/2 overflow-hidden"
     >
       <div className="relative h-[min(56vh,32rem)] min-h-[320px] max-h-[560px] sm:min-h-[380px]">
-        {SLIDES.map((s, i) => (
+        {slides.map((s, i) => (
           <motion.div
             key={s.id}
             className="absolute inset-0"
@@ -185,7 +217,7 @@ export function LandingHeroOfficial() {
                       href={slide.secondaryHref}
                       className="inline-flex items-center gap-2 rounded-md border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm"
                     >
-                      Explorar
+                      {tri(locale, "Explorar", "Explore", "Explorer")}
                     </Link>
                   </motion.div>
                 </motion.div>
@@ -195,7 +227,7 @@ export function LandingHeroOfficial() {
         </div>
 
         <div className="absolute bottom-[4.5rem] left-1/2 z-20 flex -translate-x-1/2 gap-2 sm:bottom-20">
-          {SLIDES.map((_, i) => (
+          {slides.map((_, i) => (
             <button
               key={i}
               type="button"
@@ -219,7 +251,9 @@ export function LandingHeroOfficial() {
           transition={{ duration: 2, repeat: Infinity }}
           aria-label="Scroll"
         >
-          <span className="text-[10px] font-medium uppercase tracking-widest">Descer</span>
+          <span className="text-[10px] font-medium uppercase tracking-widest">
+            {tri(locale, "Descer", "Scroll", "Défiler")}
+          </span>
           <ChevronDown className="h-4 w-4" />
         </motion.a>
 
@@ -244,9 +278,11 @@ export function LandingHeroOfficial() {
           <div className="landing-hero-controls-bar border-t border-white/10">
             <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-2.5 text-[11px] text-white/70 sm:px-6">
               <span>
-                Campanha {String(index + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")} — {slide.tagline}
+                {tri(locale, "Campanha", "Campaign", "Campagne")} {String(index + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")} — {slide.tagline}
               </span>
-              <span className="hidden sm:inline">ViabilizA+ África · Estudos de viabilidade</span>
+              <span className="hidden sm:inline">
+                {tri(locale, "ViabilizA+ África · Estudos de viabilidade", "ViabilizA+ Africa · Feasibility Studies", "ViabilizA+ Africa · Études de faisabilité")}
+              </span>
             </div>
           </div>
         </div>

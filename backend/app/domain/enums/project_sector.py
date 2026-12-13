@@ -87,3 +87,38 @@ class ProjectSector(str, Enum):
             ProjectSector.OTHER: "Other",
         }
         return labels.get(self, self.value)
+
+    @property
+    def label_fr(self) -> str:
+        labels = {
+            ProjectSector.AGRICULTURE: "Agriculture",
+            ProjectSector.LIVESTOCK: "Élevage",
+            ProjectSector.FISHERIES: "Pêche & Aquaculture",
+            ProjectSector.MINING: "Mines & Extraction",
+            ProjectSector.AGROINDUSTRY: "Agro-industrie",
+            ProjectSector.MANUFACTURING: "Industrie manufacturière",
+            ProjectSector.SERVICES: "Services",
+            ProjectSector.ENERGY: "Énergie & Renouvelables",
+            ProjectSector.CONSTRUCTION: "BTP & Construction",
+            ProjectSector.ROADS_BRIDGES: "Routes, Ponts & Voiries",
+            ProjectSector.PORTS_MARITIME: "Ports & Terminaux maritimes",
+            ProjectSector.AIRPORTS: "Aéroports & Infrastructures aériennes",
+            ProjectSector.WATER_SANITATION: "Eau, Assainissement & Services publics",
+            ProjectSector.TOURISM: "Tourisme & Hôtellerie",
+            ProjectSector.TECHNOLOGY: "Technologie / Fintech",
+            ProjectSector.HEALTH: "Santé & Cliniques",
+            ProjectSector.EDUCATION: "Éducation & Universités",
+            ProjectSector.RETAIL: "Commerce & Distribution",
+            ProjectSector.TRANSPORT: "Aviation, Transports & Logistique",
+            ProjectSector.REAL_ESTATE: "Immobilier",
+            ProjectSector.OTHER: "Autre",
+        }
+        return labels.get(self, self.value)
+
+    def label(self, lang: str = "pt") -> str:
+        code = (lang or "pt").strip().lower()
+        if code.startswith("en"):
+            return self.label_en
+        if code.startswith("fr"):
+            return self.label_fr
+        return self.label_pt

@@ -49,7 +49,8 @@ class AcademicReportPdf(InternationalReportPdf):
             data,
             include_teacher_guide=self.include_teacher_guide,
         )
-        self._is_en = self._pack.get("language") == "en"
+        self._is_en = self._pack.get("language") in ("en", "fr")
+        self._is_fr = self._pack.get("language") == "fr"
 
     def _build_academic_toc_and_objectives(self, toc_registry: dict | None = None) -> None:
         p = self.data.project
@@ -445,10 +446,10 @@ class AcademicReportPdf(InternationalReportPdf):
 
     def build(self) -> bytes:
         """Gera o Relatório Académico & Universitário completo (2 passagens para índice dinâmico exacto)."""
-        doc_title = (
-            f"University Case Study & Workbook — {self.data.project.name}"
-            if self._is_en
-            else f"Estudo Académico & Didáctico — {self.data.project.name}"
+        doc_title = self._t(
+            f"Estudo Académico & Didáctico — {self.data.project.name}",
+            f"University Case Study & Workbook — {self.data.project.name}",
+            f"Étude Académique & Cahier d'Exercices — {self.data.project.name}",
         )
 
         def _make_doc(out_buf: io.BytesIO) -> SimpleDocTemplate:
@@ -463,7 +464,7 @@ class AcademicReportPdf(InternationalReportPdf):
                 author="ViabilizA+ Academia",
             )
 
-        prefix = "Academic Case:" if self._is_en else "Caso Académico:"
+        prefix = self._t("Caso Académico:", "Academic Case:", "Cas Académique :")
 
         def _make_canvas_factory(toc_reg: dict | None):
             def make_canvas(*args, **kwargs):

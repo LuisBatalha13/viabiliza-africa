@@ -2,6 +2,8 @@
 
 import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 const BANK_LOGOS = [
   { src: "/banks/bfa.svg", alt: "BFA" },
@@ -15,6 +17,7 @@ const BANK_LOGOS = [
 ];
 
 export function LandingBanksMarquee() {
+  const { locale } = useI18n();
   const reduce = useReducedMotion();
   const loop = [...BANK_LOGOS, ...BANK_LOGOS];
 
@@ -27,8 +30,12 @@ export function LandingBanksMarquee() {
           viewport={{ once: true }}
           className="text-center"
         >
-          <p className="landing-eyebrow-light mb-2 text-emerald-300/90">Parceiros financeiros</p>
-          <h2 className="landing-heading-lg text-white">Ecossistema bancário angolano</h2>
+          <p className="landing-eyebrow-light mb-2 text-emerald-300/90">
+            {tri(locale, "Parceiros financeiros", "Financial Partners", "Partenaires financiers")}
+          </p>
+          <h2 className="landing-heading-lg text-white">
+            {tri(locale, "Ecossistema bancário africano", "African Banking & DFI Ecosystem", "Écosystème bancaire africain")}
+          </h2>
         </motion.div>
       </div>
       <div className="landing-marquee-mask relative mt-10 overflow-hidden">

@@ -41,6 +41,7 @@ export const QUICK_DEFAULT_CURRENCY_BY_COUNTRY: Record<string, string> = {
   LS: "LSL",
   SC: "SCR",
   KM: "KMF",
+  CV: "CVE",
 };
 
 function sanitizeMoneyString(raw: string): string {

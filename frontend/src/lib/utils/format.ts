@@ -1,11 +1,13 @@
 const numberFormatters: Record<string, Intl.NumberFormat> = {
   "pt-AO": new Intl.NumberFormat("pt-AO", { maximumFractionDigits: 2 }),
   "en-US": new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }),
+  "fr-FR": new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }),
 };
 
 const currencyFormatters: Record<string, Intl.NumberFormat> = {
   "pt-AO": new Intl.NumberFormat("pt-AO", { style: "decimal", maximumFractionDigits: 0 }),
   "en-US": new Intl.NumberFormat("en-US", { style: "decimal", maximumFractionDigits: 0 }),
+  "fr-FR": new Intl.NumberFormat("fr-FR", { style: "decimal", maximumFractionDigits: 0 }),
 };
 
 function getFormatters(intlLocale = "pt-AO") {
@@ -25,10 +27,10 @@ export function formatNumber(
   if (Number.isNaN(num)) return String(value);
 
   const { number: numberFormatter } = getFormatters(intlLocale);
-  const yearsLabel = intlLocale.startsWith("en") ? "years" : "anos";
+  const yearsLabel = intlLocale.startsWith("en") ? "years" : intlLocale.startsWith("fr") ? "ans" : "anos";
 
   if (unit === "%") return `${numberFormatter.format(num)}%`;
-  if (unit === "AOA" || unit === "USD" || unit === "EUR") {
+  if (unit && /^[A-Z]{3}$/.test(unit)) {
     const { currency: currencyFormatter } = getFormatters(intlLocale);
     return `${currencyFormatter.format(num)} ${unit}`;
   }

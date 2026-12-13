@@ -51,6 +51,7 @@ export const pt = {
     bankInstitutions: "Instituições financiadoras",
     imports: "Radar de importações",
     markets: "ViabilizA+ Markets",
+    geo: "Geo-Intelligence",
     connect: "Connect & Cost DB",
     academia: "Manual Academia",
     expand: "Expandir menu",
@@ -731,6 +732,7 @@ export const pt = {
     languages: {
       pt: "Português",
       en: "English",
+      fr: "Français",
     },
   },
   analysis: {

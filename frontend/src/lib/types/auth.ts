@@ -1,3 +1,5 @@
+import type { DisplayCurrency } from "@/lib/currency";
+
 export type UserRole = "admin" | "financial" | "user" | "bank";
 
 export interface User {
@@ -6,7 +8,7 @@ export interface User {
   full_name: string;
   role: UserRole;
   is_active: boolean;
-  preferred_currency?: "AOA" | "USD" | "EUR";
+  preferred_currency?: DisplayCurrency;
   bank_code?: string | null;
   created_at: string;
   updated_at: string;

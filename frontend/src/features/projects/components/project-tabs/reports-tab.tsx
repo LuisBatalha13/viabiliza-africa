@@ -330,7 +330,7 @@ export function ReportsTab({ project }: { project: Project }) {
     () => resolveOfficialCountryLanguage(project.country),
     [project.country],
   );
-  const [language, setLanguage] = useState<"pt" | "en">(officialCountryLang);
+  const [language, setLanguage] = useState<"pt" | "en" | "fr">(officialCountryLang);
   const [reportCurrency, setReportCurrency] = useState<string>(project.currency || displayCurrency);
   const [includeTeacherGuide, setIncludeTeacherGuide] = useState(true);
   const [whatsappPhone, setWhatsappPhone] = useState("");
@@ -1383,13 +1383,16 @@ export function ReportsTab({ project }: { project: Project }) {
             label={`${t("common.language")} (${
               locale === "en"
                 ? `Official Country Language: ${officialCountryLang.toUpperCase()}`
-                : `Língua Oficial do País: ${officialCountryLang.toUpperCase()}`
+                : locale === "fr"
+                  ? `Langue Officielle du Pays : ${officialCountryLang.toUpperCase()}`
+                  : `Língua Oficial do País: ${officialCountryLang.toUpperCase()}`
             })`}
             value={language}
-            onChange={(e) => setLanguage(e.target.value as "pt" | "en")}
+            onChange={(e) => setLanguage(e.target.value as "pt" | "en" | "fr")}
           >
             <option value="pt">{t("reports.languages.pt")}</option>
             <option value="en">{t("reports.languages.en")}</option>
+            <option value="fr">{t("reports.languages.fr")}</option>
           </Select>
           <Select
             label={t("common.currency")}
@@ -1402,14 +1405,23 @@ export function ReportsTab({ project }: { project: Project }) {
             <option value="ZAR">ZAR (South Africa)</option>
             <option value="NGN">NGN (Nigeria)</option>
             <option value="KES">KES (Kenya)</option>
-            <option value="GHS">GHS (Ghana)</option>
+            <option value="RWF">RWF (Rwanda)</option>
+            <option value="EGP">EGP (Egypt)</option>
+            <option value="XOF">XOF (UEMOA / Sénégal)</option>
+            <option value="XAF">XAF (CEMAC)</option>
             <option value="MZN">MZN (Mozambique)</option>
-            <option value="XOF">XOF (BCEAO)</option>
-            <option value="XAF">XAF (BEAC)</option>
+            <option value="BWP">BWP (Botswana)</option>
+            <option value="NAD">NAD (Namibia)</option>
+            <option value="ZMW">ZMW (Zambia)</option>
+            <option value="TZS">TZS (Tanzania)</option>
+            <option value="CDF">CDF (RD Congo)</option>
+            <option value="GHS">GHS (Ghana)</option>
+            <option value="MAD">MAD (Maroc)</option>
             {project.currency &&
-            !["USD", "EUR", "AOA", "ZAR", "NGN", "KES", "GHS", "MZN", "XOF", "XAF"].includes(
-              project.currency,
-            ) ? (
+            ![
+              "USD", "EUR", "AOA", "ZAR", "NGN", "KES", "RWF", "EGP",
+              "XOF", "XAF", "MZN", "BWP", "NAD", "ZMW", "TZS", "CDF", "GHS", "MAD",
+            ].includes(project.currency) ? (
               <option value={project.currency}>{project.currency}</option>
             ) : null}
           </Select>
