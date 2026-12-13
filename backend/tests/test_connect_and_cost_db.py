@@ -16,11 +16,13 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     ExportVmicoMarketPdfUseCase,
     ForecastProductPriceUseCase,
     ForecastProductSalesUseCase,
+    GenerateDynamicBudgetUseCase,
     GetCanonicalCompanyFinancialsUseCase,
     ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
     LearnProductAliasUseCase,
     ListErpInvoicesUseCase,
+    ListVmicoBudgetTemplatesUseCase,
     ManageConnectApiKeysUseCase,
     QueryPriceBenchmarkUseCase,
     QueryPriceHistoryUseCase,
@@ -28,6 +30,11 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     QuerySectorIndicesUseCase,
     StandardizeBankFeedUseCase,
     StandardizeErpFeedUseCase,
+)
+from app.domain.services.vmico_budget_engine import (
+    compute_vmico_investcontrol_risk_alerts,
+    get_seed_budget_templates,
+    safe_eval_formula,
 )
 from app.domain.catalog.cost_intelligence_seed import (
     get_seed_cost_products,
@@ -171,6 +178,9 @@ class _MemConnectCostRepo:
 
     def upsert_sales_forecasts(self, rows):
         return list(rows)
+
+    def list_budget_templates(self):
+        return get_seed_budget_templates()
 
 
 class ConnectAndCostDbTests(unittest.TestCase):
@@ -484,6 +494,75 @@ class ConnectAndCostDbTests(unittest.TestCase):
         self.assertTrue(pdf_out["filename"].endswith(".pdf"))
         self.assertTrue(pdf_out["pdf_bytes"].startswith(b"%PDF-"))
         self.assertGreater(len(pdf_out["pdf_bytes"]), 4000)
+
+    def test_vmico_dynamic_budget_generator_and_investcontrol_risk_bridge(self) -> None:
+        # 1) AST formula security guard
+        self.assertAlmostEqual(safe_eval_formula("max(100, capacity * 0.14)", {"capacity": 10000}), 1400.0, places=6)
+        with self.assertRaises(ValueError):
+            safe_eval_formula("__import__('os').system('echo x')", {"capacity": 100})
+
+        # 2) Listar templates dinâmicos & gerar orçamento water_factory (capacity=10000)
+        tpls = ListVmicoBudgetTemplatesUseCase(self.repo).execute()
+        codes = {t["template_code"] for t in tpls["items"]}
+        self.assertIn("water_factory", codes)
+
+        captured_bulk: dict = {}
+
+        class _FakeBulkCreator:
+            def execute(self, *, actor_id, project_id, items_data):
+                captured_bulk["actor_id"] = actor_id
+                captured_bulk["project_id"] = project_id
+                captured_bulk["items_data"] = items_data
+                return {"created": len(items_data), "skipped_duplicates": 0}
+
+        proj_id = uuid4()
+        budget = GenerateDynamicBudgetUseCase(
+            self.repo,
+            bulk_creator=_FakeBulkCreator(),
+        ).execute(
+            project_type="water_factory",
+            country_code="AO",
+            province="Luanda",
+            capacity=10000,
+            display_currency="AOA",
+            target_project_id=proj_id,
+            actor_id=self.user.id,
+        )
+        self.assertEqual(budget["template_code"], "water_factory")
+        self.assertGreater(budget["capex_total"], 0)
+        self.assertGreater(budget["opex_annual_total"], 0)
+        self.assertEqual(captured_bulk["project_id"], proj_id)
+        self.assertGreaterEqual(len(captured_bulk["items_data"]), 5)
+        self.assertEqual(budget["injected_to_project"]["created"], len(captured_bulk["items_data"]))
+
+        # 3) Bridge V-MICO -> InvestControl 360: simular alta de +22% no cimento -> alerta HIGH & impacto EAC
+        self.repo.add_market_price(
+            {
+                "product_code": "cimento_50kg",
+                "product_name": "Cimento 50kg",
+                "country_code": "AO",
+                "province": "Luanda",
+                "supplier_name": "ERP Inflacionado",
+                "price": 9800.0,
+                "currency": "AOA",
+                "unit": "Saco 50kg",
+                "source_type": "erp_invoice",
+                "quality_status": "VALID",
+            }
+        )
+        risk = compute_vmico_investcontrol_risk_alerts(
+            sector="construction",
+            country_code="AO",
+            currency="AOA",
+            baseline_capex_total=120_000_000.0,
+            baseline_opex_annual=25_000_000.0,
+            current_evm={"bac": 120_000_000.0, "eac": 122_000_000.0, "cpi": 0.98, "weighted_physical_pct": 25.0},
+            products=self.repo.list_products(),
+            live_prices=self.repo.list_prices(country_code="AO"),
+        )
+        self.assertGreater(risk["alerts_count"], 0)
+        self.assertGreater(risk["estimated_eac_exposure_delta"], 0)
+        self.assertGreater(risk["projected_eac_with_market_drift"], 122_000_000.0)
 
 
 if __name__ == "__main__":

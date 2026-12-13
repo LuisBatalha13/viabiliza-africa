@@ -111,3 +111,9 @@ class IConnectCostRepository(ABC):
     def upsert_sales_forecasts(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Grava/actualiza projecções SalesForecast."""
 
+    # ── V-MICO Sprint 3: Dynamic Budget Templates ─────────────────────────────
+
+    @abstractmethod
+    def list_budget_templates(self) -> list[dict[str, Any]]:
+        """Lista templates dinâmicos de orçamento com as respectivas linhas/fórmulas."""
+

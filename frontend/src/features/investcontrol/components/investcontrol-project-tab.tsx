@@ -439,6 +439,38 @@ export function InvestControlProjectTab({
         </div>
       </div>
 
+      {/* V-MICO Live Market Drift Risk Banner (CPI / EAC Warning) */}
+      {data.vmico_market_alerts && data.vmico_market_alerts.alerts_count > 0 ? (
+        <div className="rounded-xl border border-amber-300 bg-amber-50/70 p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-bold text-amber-950">
+              <AlertTriangle className="h-4 w-4 text-amber-700" />
+              Observatório V-MICO: {data.vmico_market_alerts.alerts_count} variação(ões) de preço com impacto potencial no EAC/CPI
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-amber-900">
+              <span>Exposição EAC: +{fmt(data.vmico_market_alerts.estimated_eac_exposure_delta)}</span>
+              <span>CPI Projectado: {data.vmico_market_alerts.projected_cpi_with_market_drift.toFixed(2)}x</span>
+              <Link href="/connect" className="underline hover:text-[#0B2265]">
+                Abrir V-MICO →
+              </Link>
+            </div>
+          </div>
+          <div className="mt-2 grid gap-2 md:grid-cols-2">
+            {data.vmico_market_alerts.alerts.slice(0, 4).map((al) => (
+              <div key={al.product_code} className="flex items-center justify-between rounded-lg bg-white/90 px-3 py-2 border border-amber-200">
+                <div>
+                  <p className="font-semibold text-slate-900">{al.product_name}</p>
+                  <p className="text-[10px] text-slate-600">{al.recommendation}</p>
+                </div>
+                <Badge variant={al.severity === "HIGH" ? "danger" : al.severity === "MEDIUM" ? "warning" : "success"}>
+                  {al.drift_pct >= 0 ? "+" : ""}{al.drift_pct}%
+                </Badge>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {/* Sub-navegação */}
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {(

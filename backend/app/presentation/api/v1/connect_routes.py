@@ -330,3 +330,35 @@ def export_vmico_market_pdf():
         mimetype="application/pdf",
         headers={"Content-Disposition": f'attachment; filename="{res["filename"]}"'},
     )
+
+
+# ── V-MICO Sprint 3: Dynamic Formula Budget Generator & Project Injection ───
+
+
+@connect_bp.get("/budget/templates")
+@require_auth_or_api_key
+def list_vmico_budget_templates():
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.list_vmico_budget_templates_use_case.execute()
+    return jsonify(res), 200
+
+
+@connect_bp.post("/budget/generate")
+@require_auth_or_api_key
+def generate_vmico_dynamic_budget():
+    body = request.get_json(silent=True) or {}
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    raw_pid = body.get("project_id") or body.get("target_project_id")
+    target_pid = UUID(str(raw_pid)) if raw_pid else None
+    res = container.generate_dynamic_budget_use_case.execute(
+        project_type=str(body.get("project_type") or body.get("projectType") or "water_factory"),
+        country_code=str(body.get("country") or body.get("country_code") or "AO"),
+        province=body.get("province") or body.get("location") or body.get("city"),
+        capacity=float(body["capacity"]) if body.get("capacity") else None,
+        area_m2=float(body["area"]) if body.get("area") else (float(body["area_m2"]) if body.get("area_m2") else None),
+        employees=int(body["employees"]) if body.get("employees") else None,
+        display_currency=body.get("currency"),
+        target_project_id=target_pid,
+        actor_id=_effective_owner_id(),
+    )
+    return jsonify(res), 200

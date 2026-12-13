@@ -32,6 +32,8 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { connectApi } from "@/lib/api/connect-api";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
+import { projectsApi } from "@/lib/api/projects-api";
+import type { Project } from "@/lib/types/project";
 import type {
   ConnectApiKeyItem,
   ConnectCompanyFinancialsResponse,
@@ -39,6 +41,8 @@ import type {
   PricesQueryResponse,
   ProjectCostingResponse,
   VmicoBenchmarkListResponse,
+  VmicoBudgetTemplateItem,
+  VmicoDynamicBudgetResponse,
   VmicoErpImportResponse,
   VmicoErpInvoiceRecord,
   VmicoPriceBenchmark,
@@ -104,15 +108,22 @@ export default function ConnectPage() {
   const [newPxProv, setNewPxProv] = useState("Luanda");
   const [savingPrice, setSavingPrice] = useState(false);
 
-  // Costing Simulator State
-  const [cType, setCType] = useState("factory");
+  // Costing & Dynamic Budget Generator State
+  const [cType, setCType] = useState("water_factory");
+  const [cCapacity, setCCapacity] = useState("10000");
   const [cCountry, setCCountry] = useState("AO");
   const [cProvince, setCProvince] = useState("Huambo");
-  const [cArea, setCArea] = useState("5000");
-  const [cEmployees, setCEmployees] = useState("120");
+  const [cArea, setCArea] = useState("2500");
+  const [cEmployees, setCEmployees] = useState("45");
   const [cCurrency, setCCurrency] = useState("AOA");
   const [costingResult, setCostingResult] = useState<ProjectCostingResponse | null>(null);
   const [estimatingCost, setEstimatingCost] = useState(false);
+  const [budgetTemplates, setBudgetTemplates] = useState<VmicoBudgetTemplateItem[]>([]);
+  const [dynamicBudget, setDynamicBudget] = useState<VmicoDynamicBudgetResponse | null>(null);
+  const [generatingDynamic, setGeneratingDynamic] = useState(false);
+  const [userProjects, setUserProjects] = useState<Project[]>([]);
+  const [injectProjectId, setInjectProjectId] = useState("");
+  const [injectingBudget, setInjectingBudget] = useState(false);
 
   // API Gateway Keys State
   const [apiKeys, setApiKeys] = useState<ConnectApiKeyItem[]>([]);
@@ -190,16 +201,24 @@ export default function ConnectPage() {
   const loadInitial = useCallback(async () => {
     setLoading(true);
     try {
-      const [cf, pr, hist, keys] = await Promise.all([
+      const [cf, pr, hist, keys, tplRes, projRes] = await Promise.all([
         connectApi.getCompanyFinancials(),
         connectApi.getPrices({ country: costCountry, province: costProvince, category: costCategory, currency: costCurrency }),
         connectApi.getPriceHistory({ product: selectedProduct, country: costCountry, province: costProvince, currency: costCurrency }),
         connectApi.listApiKeys(),
+        connectApi.listBudgetTemplates().catch(() => ({ items: [], total: 0 })),
+        projectsApi.list({ limit: 50 }).catch(() => ({ items: [] as Project[] })),
       ]);
       setConnectData(cf);
       setPricesData(pr);
       setPriceHistory(hist);
       setApiKeys(keys.items ?? []);
+      setBudgetTemplates(tplRes.items ?? []);
+      const projItems = projRes.items ?? [];
+      setUserProjects(projItems);
+      if (projItems.length > 0 && !injectProjectId) {
+        setInjectProjectId(projItems[0].id);
+      }
       await loadVmicoBenchmarks();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ViabilizA+ Connect");
@@ -322,7 +341,7 @@ export default function ConnectPage() {
     setEstimatingCost(true);
     try {
       const res = await connectApi.estimateCosting({
-        projectType: cType,
+        projectType: cType === "water_factory" ? "factory" : cType,
         country: cCountry,
         province: cProvince,
         area: parseFloat(cArea) || 2000,
@@ -334,6 +353,43 @@ export default function ConnectPage() {
       toast.error(err instanceof ApiError ? err.message : "Erro ao calcular orçamento paramétrico");
     } finally {
       setEstimatingCost(false);
+    }
+  }
+
+  async function handleGenerateDynamicBudget(injectToProject = false) {
+    if (injectToProject && !injectProjectId) {
+      toast.error("Seleccione um projecto de destino primeiro.");
+      return;
+    }
+    if (injectToProject) {
+      setInjectingBudget(true);
+    } else {
+      setGeneratingDynamic(true);
+    }
+    try {
+      const res = await connectApi.generateDynamicBudget({
+        project_type: cType,
+        country: cCountry,
+        province: cProvince,
+        capacity: parseFloat(cCapacity) || 10000,
+        area: parseFloat(cArea) || 2000,
+        employees: parseInt(cEmployees, 10) || 40,
+        currency: cCurrency,
+        project_id: injectToProject ? injectProjectId : undefined,
+      });
+      setDynamicBudget(res);
+      if (injectToProject && res.injected_to_project) {
+        toast.success(
+          `Orçamento V-MICO injectado: ${res.injected_to_project.created} itens adicionados ao projecto (${res.injected_to_project.skipped_duplicates} duplicados ignorados).`,
+        );
+      } else {
+        toast.success(`Orçamento V-MICO gerado por fórmulas (${res.capex_items.length} CAPEX · ${res.opex_items.length} OPEX).`);
+      }
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro no gerador dinâmico V-MICO");
+    } finally {
+      setGeneratingDynamic(false);
+      setInjectingBudget(false);
     }
   }
 
@@ -826,117 +882,225 @@ export default function ConnectPage() {
         </div>
       ) : null}
 
-      {/* TAB 3: PARAMETRIC PROJECT COSTING */}
+      {/* TAB 3: DYNAMIC FORMULA BUDGET GENERATOR V-MICO + PARAMETRIC COSTING */}
       {tab === "costing" ? (
-        <div className="grid gap-4 lg:grid-cols-12">
-          <Card variant="panel" className="space-y-3 lg:col-span-5">
-            <CardHeader
-              eyebrow="POST /api/v1/project/costing"
-              title="Orçamentador Paramétrico Regional"
-              description="Calcula Construção, Equipamentos, Folha Salarial e Energia usando os preços reais de cada província."
-            />
-            <div className="space-y-3 text-xs">
-              <div>
-                <label className="mb-1 block font-semibold text-slate-700">Tipologia de Projecto</label>
-                <select value={cType} onChange={(e) => setCType(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
-                  <option value="factory">Unidade Industrial / Fábrica</option>
-                  <option value="warehouse">Armazém Logístico & Cadeia de Frio</option>
-                  <option value="agro_farm">Agro-Indústria & Processamento</option>
-                  <option value="clinic">Clínica Médica / Centro Diagnóstico</option>
-                  <option value="hotel">Hotel & Complexo Turístico</option>
-                  <option value="solar_plant">Central Solar / Mini-Rede</option>
-                  <option value="retail_store">Supermercado / Centro Comercial</option>
-                </select>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-12">
+            <Card variant="panel" className="space-y-3 lg:col-span-5">
+              <CardHeader
+                eyebrow="POST /api/v1/budget/generate & /project/costing"
+                title="Gerador Dinâmico de Orçamento V-MICO"
+                description="Calcula linhas WBS CAPEX/OPEX por fórmulas de capacidade usando os preços vivos validados do V-MICO e injecta directamente num projecto."
+              />
+              <div className="space-y-3 text-xs">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">País</label>
-                  <select value={cCountry} onChange={(e) => setCCountry(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
-                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                  <label className="mb-1 block font-semibold text-slate-700">Template / Tipologia de Projecto</label>
+                  <select value={cType} onChange={(e) => setCType(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
+                    {budgetTemplates.map((t) => (
+                      <option key={t.template_code} value={t.template_code}>
+                        {t.name_pt} ({t.template_code})
+                      </option>
+                    ))}
+                    {!budgetTemplates.some((t) => t.template_code === "water_factory") ? (
+                      <option value="water_factory">Fábrica de Água & Dessalinização (water_factory)</option>
+                    ) : null}
+                    <option value="warehouse">Armazém Logístico & Cadeia de Frio</option>
+                    <option value="clinic">Clínica Médica / Centro Diagnóstico</option>
+                    <option value="hotel">Hotel & Complexo Turístico</option>
+                    <option value="retail_store">Supermercado / Centro Comercial</option>
                   </select>
                 </div>
-                <Input label="Província / Cidade" value={cProvince} onChange={(e) => setCProvince(e.target.value)} />
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                <Input label="Área (m²)" type="number" value={cArea} onChange={(e) => setCArea(e.target.value)} />
-                <Input label="Equipa (nº)" type="number" value={cEmployees} onChange={(e) => setCEmployees(e.target.value)} />
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
-                  <select value={cCurrency} onChange={(e) => setCCurrency(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2">
-                    {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">País</label>
+                    <select value={cCountry} onChange={(e) => setCCountry(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
+                      {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                    </select>
+                  </div>
+                  <Input label="Província / Cidade" value={cProvince} onChange={(e) => setCProvince(e.target.value)} />
                 </div>
-              </div>
-              <Button className="w-full" loading={estimatingCost} onClick={() => void handleEstimateCosting()}>
-                <Calculator className="h-4 w-4" /> Calcular Orçamento Paramétrico
-              </Button>
-            </div>
-          </Card>
-
-          <Card variant="panel" className="lg:col-span-7">
-            <CardHeader
-              title={costingResult ? `${costingResult.projectTypeLabel} · ${costingResult.province} (${costingResult.country})` : "Resultado da Estimativa de Investimento"}
-              description={costingResult ? `Factor Logístico Regional: ${costingResult.regionalLogisticsFactor}x · Potência Solar Ref.: ${costingResult.estimatedPowerKw} kW` : "Preencha os parâmetros e clique em Calcular"}
-            />
-            {!costingResult ? (
-              <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
-                <Building2 className="mb-2 h-8 w-8 text-[#0B2265]/40" />
-                Gere aqui um orçamento paramétrico auditável e lance um projecto em 1 clique.
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <div className="grid gap-2.5 sm:grid-cols-4">
-                  <div className="rounded-xl bg-[#0B2265] p-3 text-white">
-                    <p className="text-[10px] font-semibold uppercase text-amber-300">CAPEX Total Estimado</p>
-                    <p className="mt-1 text-lg font-bold tabular-nums">
-                      {(costingResult.capexTotal ?? costingResult.totalCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                    </p>
-                    <p className="text-[10px] text-slate-200">{costingResult.costPerM2.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} / m²</p>
-                  </div>
-                  <div className="rounded-xl bg-emerald-800 p-3 text-white">
-                    <p className="text-[10px] font-semibold uppercase text-emerald-200">OPEX Anual (Ano 1)</p>
-                    <p className="mt-1 text-lg font-bold tabular-nums">
-                      {(costingResult.opexTotalAnnual ?? costingResult.laborCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                    </p>
-                    <p className="text-[10px] text-emerald-100">Pessoal · Energia · Insumos</p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <p className="text-slate-500">Construção Civil</p>
-                    <p className="mt-1 font-bold text-slate-900 tabular-nums">
-                      {costingResult.constructionCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                    </p>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <p className="text-slate-500">Equipamentos & Linhas</p>
-                    <p className="mt-1 font-bold text-slate-900 tabular-nums">
-                      {costingResult.equipmentCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                    </p>
+                <div className="grid grid-cols-4 gap-2">
+                  <Input label="Capacidade" type="number" value={cCapacity} onChange={(e) => setCCapacity(e.target.value)} />
+                  <Input label="Área (m²)" type="number" value={cArea} onChange={(e) => setCArea(e.target.value)} />
+                  <Input label="Equipa (nº)" type="number" value={cEmployees} onChange={(e) => setCEmployees(e.target.value)} />
+                  <div>
+                    <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
+                    <select value={cCurrency} onChange={(e) => setCCurrency(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2">
+                      {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
                   </div>
                 </div>
-
-                <div className="space-y-1.5 text-xs">
-                  {costingResult.suggestedProjectItems.map((it) => (
-                    <div key={it.category} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
-                      <span><strong>{it.category}</strong> <span className="text-slate-400">({it.unit})</span></span>
-                      <span className="font-bold tabular-nums text-[#0B2265]">
-                        {it.amount.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                      </span>
-                    </div>
-                  ))}
+                <div className="grid grid-cols-2 gap-2">
+                  <Button className="w-full" loading={generatingDynamic} onClick={() => void handleGenerateDynamicBudget(false)}>
+                    <Calculator className="h-4 w-4" /> Gerar WBS V-MICO
+                  </Button>
+                  <Button variant="outline" className="w-full" loading={estimatingCost} onClick={() => void handleEstimateCosting()}>
+                    Estimar /costing
+                  </Button>
                 </div>
 
-                <div className="flex justify-end">
-                  <Link
-                    href={`/projects/new?sector=${encodeURIComponent(costingResult.sectorCode)}&country=${encodeURIComponent(costingResult.country)}&province=${encodeURIComponent(costingResult.province)}&currency=${encodeURIComponent(costingResult.currency)}&investment_amount=${encodeURIComponent(String(Math.round(costingResult.totalCost)))}&name=${encodeURIComponent(`${costingResult.projectTypeLabel} (${costingResult.province})`)}`}
-                  >
-                    <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
-                      Criar Projecto com Este Orçamento <ArrowRight className="h-3.5 w-3.5" />
+                {userProjects.length > 0 ? (
+                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <label className="block font-semibold text-slate-700">
+                      Injectar Itens Directamente num Projecto do Estúdio
+                    </label>
+                    <select
+                      value={injectProjectId}
+                      onChange={(e) => setInjectProjectId(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
+                    >
+                      {userProjects.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.currency} · {p.country})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      size="sm"
+                      className="w-full bg-emerald-700 text-white hover:bg-emerald-600"
+                      loading={injectingBudget}
+                      onClick={() => void handleGenerateDynamicBudget(true)}
+                    >
+                      <Send className="h-3.5 w-3.5" /> Gerar & Injectar no Projecto Seleccionado
                     </Button>
-                  </Link>
-                </div>
+                  </div>
+                ) : null}
               </div>
-            )}
-          </Card>
+            </Card>
+
+            <Card variant="panel" className="lg:col-span-7">
+              <CardHeader
+                title={
+                  dynamicBudget
+                    ? `${dynamicBudget.template_name} · Cap. ${dynamicBudget.capacity.toLocaleString(intlLocale)} ${dynamicBudget.capacity_unit}`
+                    : costingResult
+                      ? `${costingResult.projectTypeLabel} · ${costingResult.province} (${costingResult.country})`
+                      : "Resultado do Gerador Dinâmico V-MICO"
+                }
+                description={
+                  dynamicBudget
+                    ? `Praça: ${dynamicBudget.province} (${dynamicBudget.country}) · Factor Regional: ${dynamicBudget.regional_logistics_factor}x · Preços vivos V-MICO`
+                    : costingResult
+                      ? `Factor Logístico Regional: ${costingResult.regionalLogisticsFactor}x · Potência Solar Ref.: ${costingResult.estimatedPowerKw} kW`
+                      : "Seleccione um template (ex.: water_factory) e clique em Gerar WBS V-MICO"
+                }
+              />
+
+              {dynamicBudget ? (
+                <div className="space-y-3">
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    <div className="rounded-xl bg-[#0B2265] p-3 text-white">
+                      <p className="text-[10px] font-semibold uppercase text-amber-300">CAPEX Dinâmico V-MICO</p>
+                      <p className="mt-1 text-lg font-bold tabular-nums">
+                        {dynamicBudget.capex_total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
+                      </p>
+                      <p className="text-[10px] text-slate-200">{dynamicBudget.capex_items.length} linhas WBS CAP-*</p>
+                    </div>
+                    <div className="rounded-xl bg-emerald-800 p-3 text-white">
+                      <p className="text-[10px] font-semibold uppercase text-emerald-200">OPEX Anual (Ano 1)</p>
+                      <p className="mt-1 text-lg font-bold tabular-nums">
+                        {dynamicBudget.opex_annual_total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
+                      </p>
+                      <p className="text-[10px] text-emerald-100">{dynamicBudget.opex_items.length} linhas WBS OPE-*</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <p className="font-semibold uppercase text-slate-500">Orçamento Ano 1 Total</p>
+                      <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
+                        {dynamicBudget.total_first_year_budget.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="max-h-72 space-y-1.5 overflow-y-auto text-xs">
+                    {[...dynamicBudget.capex_items, ...dynamicBudget.opex_items].map((it, idx) => (
+                      <div key={`${it.wbs_code}-${idx}`} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <Badge variant={it.item_type === "capex" ? "info" : "warning"}>{it.item_type.toUpperCase()}</Badge>
+                            <span className="font-mono text-[10px] font-bold text-slate-500">{it.wbs_code}</span>
+                            <strong className="text-slate-900">{it.category}</strong>
+                          </div>
+                          <p className="mt-0.5 text-[11px] text-slate-600">
+                            {it.description} · {it.quantity.toLocaleString(intlLocale)} {it.unit} × {it.unit_price.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} ({it.price_source})
+                          </p>
+                        </div>
+                        <span className="font-bold tabular-nums text-[#0B2265]">
+                          {it.amount.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Link
+                      href={`/projects/new?sector=${encodeURIComponent(dynamicBudget.sector)}&country=${encodeURIComponent(dynamicBudget.country)}&province=${encodeURIComponent(dynamicBudget.province)}&currency=${encodeURIComponent(dynamicBudget.currency)}&investment_amount=${encodeURIComponent(String(Math.round(dynamicBudget.capex_total)))}&name=${encodeURIComponent(`${dynamicBudget.template_name} (${dynamicBudget.province})`)}`}
+                    >
+                      <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
+                        Criar Novo Projecto com Este Orçamento <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              ) : !costingResult ? (
+                <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
+                  <Building2 className="mb-2 h-8 w-8 text-[#0B2265]/40" />
+                  Gere aqui um orçamento paramétrico auditável por fórmulas (`/budget/generate`) e lance ou injecte num projecto.
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="grid gap-2.5 sm:grid-cols-4">
+                    <div className="rounded-xl bg-[#0B2265] p-3 text-white">
+                      <p className="text-[10px] font-semibold uppercase text-amber-300">CAPEX Total Estimado</p>
+                      <p className="mt-1 text-lg font-bold tabular-nums">
+                        {(costingResult.capexTotal ?? costingResult.totalCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                      </p>
+                      <p className="text-[10px] text-slate-200">{costingResult.costPerM2.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} / m²</p>
+                    </div>
+                    <div className="rounded-xl bg-emerald-800 p-3 text-white">
+                      <p className="text-[10px] font-semibold uppercase text-emerald-200">OPEX Anual (Ano 1)</p>
+                      <p className="mt-1 text-lg font-bold tabular-nums">
+                        {(costingResult.opexTotalAnnual ?? costingResult.laborCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                      </p>
+                      <p className="text-[10px] text-emerald-100">Pessoal · Energia · Insumos</p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <p className="text-slate-500">Construção Civil</p>
+                      <p className="mt-1 font-bold text-slate-900 tabular-nums">
+                        {costingResult.constructionCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                      <p className="text-slate-500">Equipamentos & Linhas</p>
+                      <p className="mt-1 font-bold text-slate-900 tabular-nums">
+                        {costingResult.equipmentCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5 text-xs">
+                    {costingResult.suggestedProjectItems.map((it) => (
+                      <div key={it.category} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
+                        <span><strong>{it.category}</strong> <span className="text-slate-400">({it.unit})</span></span>
+                        <span className="font-bold tabular-nums text-[#0B2265]">
+                          {it.amount.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Link
+                      href={`/projects/new?sector=${encodeURIComponent(costingResult.sectorCode)}&country=${encodeURIComponent(costingResult.country)}&province=${encodeURIComponent(costingResult.province)}&currency=${encodeURIComponent(costingResult.currency)}&investment_amount=${encodeURIComponent(String(Math.round(costingResult.totalCost)))}&name=${encodeURIComponent(`${costingResult.projectTypeLabel} (${costingResult.province})`)}`}
+                    >
+                      <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
+                        Criar Projecto com Este Orçamento <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </Card>
+          </div>
         </div>
       ) : null}
 

@@ -146,6 +146,27 @@ export interface InvestControlDashboardResponse {
     logged_at: string;
   }>;
   has_bank_financing?: boolean;
+  vmico_market_alerts?: {
+    country: string;
+    sector: string;
+    currency: string;
+    alerts_count: number;
+    max_positive_drift_pct: number;
+    estimated_eac_exposure_delta: number;
+    projected_eac_with_market_drift: number;
+    projected_cpi_with_market_drift: number;
+    alerts: Array<{
+      product_code: string;
+      product_name: string;
+      currency: string;
+      baseline_unit_price: number;
+      live_market_price: number;
+      drift_pct: number;
+      severity: "HIGH" | "MEDIUM" | "OPPORTUNITY";
+      estimated_eac_impact: number;
+      recommendation: string;
+    }>;
+  } | null;
 }
 
 export interface InvestControlPortfolioItem {

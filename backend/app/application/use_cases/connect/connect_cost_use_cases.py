@@ -32,6 +32,7 @@ from app.domain.services.connect_data_standardizer import (
     standardize_erp_payload,
 )
 from app.domain.services.vmico_benchmark_engine import compute_price_benchmark
+from app.domain.services.vmico_budget_engine import generate_dynamic_budget
 from app.domain.services.vmico_forecast_engine import (
     SECTOR_INDEX_BASKETS,
     compute_composite_sector_indices,
@@ -1287,4 +1288,161 @@ class ExportVmicoMarketPdfUseCase:
         return {
             "filename": f"Viabiliza_VMICO_Market_{cc}_{focus_bm['product_code']}.pdf",
             "pdf_bytes": pdf_bytes,
+        }
+
+
+# ── V-MICO Sprint 3: Dynamic Formula Budget Generator & Project Cost Bridge
+
+
+class ListVmicoBudgetTemplatesUseCase:
+    """GET /api/v1/budget/templates — Lista templates dinâmicos configuráveis para /budget/generate."""
+
+    def __init__(self, repo: IConnectCostRepository) -> None:
+        self._repo = repo
+
+    def execute(self) -> dict[str, Any]:
+        templates = self._repo.list_budget_templates()
+        return {
+            "items": [
+                {
+                    "template_code": t["template_code"],
+                    "name_pt": t["name_pt"],
+                    "name_en": t["name_en"],
+                    "sector": t["sector"],
+                    "project_type": t["project_type"],
+                    "project_size": t.get("project_size", "medium"),
+                    "default_capacity": float(t.get("default_capacity") or 10000.0),
+                    "capacity_unit": t.get("capacity_unit") or "un/ano",
+                    "default_area_m2": float(t.get("default_area_m2") or 2500.0),
+                    "default_employees": int(t.get("default_employees") or 40),
+                    "lines_count": len(t.get("lines") or []),
+                }
+                for t in templates
+            ],
+            "total": len(templates),
+        }
+
+
+class GenerateDynamicBudgetUseCase:
+    """POST /api/v1/budget/generate — Orçamentação por fórmulas V-MICO + injecção em Projecto."""
+
+    def __init__(
+        self,
+        repo: IConnectCostRepository,
+        fx_repo: IFxRateRepository | None = None,
+        bulk_creator: Any = None,
+    ) -> None:
+        self._repo = repo
+        self._fx_repo = fx_repo
+        self._bulk_creator = bulk_creator
+
+    def execute(
+        self,
+        *,
+        project_type: str = "water_factory",
+        country_code: str = "AO",
+        province: str | None = None,
+        capacity: float | None = None,
+        area_m2: float | None = None,
+        employees: int | None = None,
+        display_currency: str | None = None,
+        target_project_id: UUID | None = None,
+        actor_id: UUID | None = None,
+    ) -> dict[str, Any]:
+        if self._fx_repo is not None:
+            fx_service.ensure_db_fx_loaded(self._fx_repo)
+        from app.domain.catalog.country_packs import get_country_pack
+
+        cc = (country_code or "AO").upper().strip()
+        ccy = (
+            fx_service.normalize_currency(display_currency, default="AOA")
+            if display_currency
+            else str(get_country_pack(cc)["currency"])
+        )
+        prov = (province or "").strip() or (
+            next((v["province"] for v in PROVINCE_LOGISTICS_FACTORS.values() if v["country"] == cc), "Luanda")
+        )
+
+        p_type = (project_type or "water_factory").strip().lower()
+        templates = self._repo.list_budget_templates()
+        tpl = next((t for t in templates if str(t["template_code"]).lower() == p_type), None)
+
+        live_prices = self._repo.list_prices(country_code=cc)
+        products = self._repo.list_products()
+
+        if tpl is not None:
+            budget = generate_dynamic_budget(
+                template=tpl,
+                products=products,
+                live_prices=live_prices,
+                country_code=cc,
+                province=prov,
+                display_currency=ccy,
+                capacity=capacity,
+                area_m2=area_m2,
+                employees=employees,
+            )
+        else:
+            # Fallback para tipologias clássicas de /project/costing (warehouse, clinic, hotel, retail_store)
+            para = compute_parametric_project_costing(
+                project_type=p_type,
+                country_code=cc,
+                province=prov,
+                area_m2=float(area_m2 or 2500.0),
+                employees=int(employees or 60),
+                target_currency=ccy,
+                live_prices=live_prices,
+            )
+            budget = {
+                "template_code": p_type,
+                "template_name": para["projectTypeLabel"],
+                "sector": para["sectorCode"],
+                "country": cc,
+                "province": prov,
+                "currency": ccy,
+                "capacity": float(capacity or area_m2 or 2500.0),
+                "capacity_unit": "m²",
+                "area_m2": float(para["area_m2"]),
+                "employees": int(para["employees"]),
+                "regional_logistics_factor": para["regionalLogisticsFactor"],
+                "capex_total": float(para.get("capexTotal") or para["totalCost"]),
+                "opex_annual_total": float(para.get("opexTotalAnnual") or 0.0),
+                "total_first_year_budget": round(
+                    float(para.get("capexTotal") or para["totalCost"]) + float(para.get("opexTotalAnnual") or 0.0),
+                    2,
+                ),
+                "capex_items": para.get("capexItems") or [],
+                "opex_items": para.get("opexItems") or [],
+            }
+
+        injected_result: dict[str, Any] | None = None
+        if target_project_id is not None:
+            if actor_id is None or self._bulk_creator is None:
+                raise ValidationError("Autenticação e conector de projecto necessários para injectar itens.")
+            all_lines = [*budget["capex_items"], *budget["opex_items"]]
+            bulk_payload = [
+                {
+                    "item_type": ln["item_type"],
+                    "category": ln["category"],
+                    "description": f"{ln['wbs_code'] + ' · ' if ln.get('wbs_code') else ''}{ln['description']}",
+                    "quantity": ln["quantity"],
+                    "unit": ln["unit"],
+                    "unit_price": ln["unit_price"],
+                    "currency": ccy,
+                    "supplier_name": f"V-MICO Budget ({prov})",
+                    "cost_center": ln.get("cost_center"),
+                    "asset_class": ln.get("asset_class"),
+                    "cost_group": "CAPEX" if ln["item_type"] == "capex" else "OPEX",
+                }
+                for ln in all_lines
+            ]
+            injected_result = self._bulk_creator.execute(
+                actor_id=actor_id,
+                project_id=target_project_id,
+                items_data=bulk_payload,
+            )
+
+        return {
+            **budget,
+            "injected_to_project": injected_result,
         }

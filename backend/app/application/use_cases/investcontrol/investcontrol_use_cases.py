@@ -30,6 +30,7 @@ from app.domain.exceptions.domain_exceptions import (
 )
 from app.domain.repositories.analysis_repository import IFinancialAnalysisRepository
 from app.domain.repositories.billing_integration_repository import IProjectBillingIntegrationRepository
+from app.domain.repositories.connect_cost_repository import IConnectCostRepository
 from app.domain.repositories.collaboration_repository import (
     IKanbanTaskRepository,
     ITaskDependencyRepository,
@@ -40,6 +41,7 @@ from app.domain.repositories.project_financing_repository import IProjectFinanci
 from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.repositories.project_share_repository import IProjectShareRepository
 from app.domain.repositories.user_repository import IUserRepository
+from app.domain.services.vmico_budget_engine import compute_vmico_investcontrol_risk_alerts
 from app.infrastructure.pdf.investcontrol_report import build_investcontrol_executive_pdf
 
 
@@ -263,6 +265,7 @@ class GetInvestControlDashboardUseCase:
         investcontrol: IInvestControlRepository,
         billing: IProjectBillingIntegrationRepository | None = None,
         financing: IProjectFinancingRepository | None = None,
+        connect_cost: IConnectCostRepository | None = None,
     ) -> None:
         self._ctx = ctx_resolver
         self._policy = access_policy
@@ -272,6 +275,7 @@ class GetInvestControlDashboardUseCase:
         self._ic = investcontrol
         self._billing = billing
         self._financing = financing
+        self._connect_cost = connect_cost
 
     def execute(self, *, actor_id: UUID, project_id: UUID, language: str = "pt") -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
@@ -362,13 +366,31 @@ class GetInvestControlDashboardUseCase:
                     pass
 
         financings = self._financing.find_by_project(project_id, active_only=True) if self._financing else []
+        cc_code = ctx.project.country.value if hasattr(ctx.project.country, "value") else str(ctx.project.country)
+        sec_code = ctx.project.sector.value if hasattr(ctx.project.sector, "value") else str(ctx.project.sector)
+        vmico_alerts = None
+        if self._connect_cost is not None:
+            try:
+                vmico_alerts = compute_vmico_investcontrol_risk_alerts(
+                    sector=sec_code,
+                    country_code=cc_code,
+                    currency=cur,
+                    baseline_capex_total=float(baseline.baseline_capex_total),
+                    baseline_opex_annual=float(baseline.baseline_opex_annual),
+                    current_evm=evm_data["evm"],
+                    products=self._connect_cost.list_products(),
+                    live_prices=self._connect_cost.list_prices(country_code=cc_code),
+                )
+            except Exception:
+                vmico_alerts = None
+
         return {
             "activated": True,
             "project_id": str(project_id),
             "project_name": ctx.project.name,
             "company_name": ctx.project.company_name,
-            "country": ctx.project.country.value if hasattr(ctx.project.country, "value") else str(ctx.project.country),
-            "sector": ctx.project.sector.value if hasattr(ctx.project.sector, "value") else str(ctx.project.sector),
+            "country": cc_code,
+            "sector": sec_code,
             "project_status": ctx.project.status.value,
             "vim_stage": getattr(ctx.project, "vim_stage", "implementar"),
             "currency": cur,
@@ -386,6 +408,7 @@ class GetInvestControlDashboardUseCase:
             "pip_schedule": pip_schedule,
             "terminal": terminal,
             "has_bank_financing": bool(financings),
+            "vmico_market_alerts": vmico_alerts,
         }
 
 

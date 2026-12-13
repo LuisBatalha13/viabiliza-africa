@@ -12,6 +12,7 @@ from app.domain.catalog.cost_intelligence_seed import (
     get_seed_cost_products,
     get_seed_market_prices,
 )
+from app.domain.services.vmico_budget_engine import get_seed_budget_templates
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.domain.repositories.connect_cost_repository import IConnectCostRepository
 from app.infrastructure.supabase.response_helpers import get_rows
@@ -39,6 +40,8 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     SECTOR_INDICES_TABLE = "cost_sector_indices"
     PRICE_FORECASTS_TABLE = "price_forecasts"
     SALES_FORECASTS_TABLE = "sales_forecasts"
+    BUDGET_TEMPLATES_TABLE = "budget_templates"
+    BUDGET_LINES_TABLE = "budget_lines"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -348,6 +351,8 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
                 "cost_sector_indices",
                 "price_forecasts",
                 "sales_forecasts",
+                "budget_templates",
+                "budget_lines",
             )
         )
 
@@ -564,4 +569,37 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         except Exception as exc:
             if self._is_missing_vmico_table(exc):
                 return rows
+            raise
+
+    def list_budget_templates(self) -> list[dict[str, Any]]:
+        seed = get_seed_budget_templates()
+        try:
+            res_t = self._client.table(self.BUDGET_TEMPLATES_TABLE).select("*").order("template_code").execute()
+            tpls = get_rows(res_t)
+            if not tpls:
+                for tpl in seed:
+                    header_row = {k: v for k, v in tpl.items() if k != "lines"}
+                    ins = (
+                        self._client.table(self.BUDGET_TEMPLATES_TABLE)
+                        .upsert(header_row, on_conflict="template_code")
+                        .execute()
+                    )
+                    saved_t = get_rows(ins)[0] if get_rows(ins) else None
+                    if saved_t and saved_t.get("id") and tpl.get("lines"):
+                        line_rows = [
+                            {**ln, "template_id": str(saved_t["id"])}
+                            for ln in tpl["lines"]
+                        ]
+                        self._client.table(self.BUDGET_LINES_TABLE).insert(line_rows).execute()
+                tpls = get_rows(
+                    self._client.table(self.BUDGET_TEMPLATES_TABLE).select("*").order("template_code").execute()
+                )
+            res_l = self._client.table(self.BUDGET_LINES_TABLE).select("*").order("sort_order").execute()
+            lines_by_tid: dict[str, list[dict[str, Any]]] = {}
+            for ln in get_rows(res_l):
+                lines_by_tid.setdefault(str(ln["template_id"]), []).append(ln)
+            return [{**t, "lines": lines_by_tid.get(str(t["id"]), [])} for t in tpls]
+        except Exception as exc:
+            if self._is_missing_vmico_table(exc):
+                return seed
             raise

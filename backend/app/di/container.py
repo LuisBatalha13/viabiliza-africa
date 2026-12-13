@@ -471,11 +471,13 @@ from app.application.use_cases.connect.connect_cost_use_cases import (
     ExportVmicoMarketPdfUseCase,
     ForecastProductPriceUseCase,
     ForecastProductSalesUseCase,
+    GenerateDynamicBudgetUseCase,
     GetCanonicalCompanyFinancialsUseCase,
     ImportErpInvoicesUseCase,
     IngestMarketPriceUseCase,
     LearnProductAliasUseCase,
     ListErpInvoicesUseCase,
+    ListVmicoBudgetTemplatesUseCase,
     ManageConnectApiKeysUseCase,
     QueryPriceBenchmarkUseCase,
     QueryPriceHistoryUseCase,
@@ -832,6 +834,8 @@ class Container:
     forecast_product_price_use_case: ForecastProductPriceUseCase
     forecast_product_sales_use_case: ForecastProductSalesUseCase
     export_vmico_market_pdf_use_case: ExportVmicoMarketPdfUseCase
+    list_vmico_budget_templates_use_case: ListVmicoBudgetTemplatesUseCase
+    generate_dynamic_budget_use_case: GenerateDynamicBudgetUseCase
     error_telemetry_repository: SupabaseErrorTelemetryRepository
 
     # ViabilizA+ Model Validation Lab
@@ -1115,6 +1119,17 @@ def build_container(config: Config | None = None) -> Container:
         investcontrol=investcontrol_repository,
         billing=billing_integration_repository,
         financing=project_financing_repository,
+        connect_cost=connect_cost_repository,
+    )
+    bulk_create_cost_items_use_case = BulkCreateCostItemsUseCase(
+        context_resolver,
+        cost_item_repository,
+        audit_trail_repository,
+        hash_builder,
+        hash_service,
+        nif_lookup_service,
+        budget_repository=budget_repository,
+        project_repository=project_repository,
     )
 
     return Container(
@@ -1460,16 +1475,7 @@ def build_container(config: Config | None = None) -> Container:
             budget_repository=budget_repository,
             project_repository=project_repository,
         ),
-        bulk_create_cost_items_use_case=BulkCreateCostItemsUseCase(
-            context_resolver,
-            cost_item_repository,
-            audit_trail_repository,
-            hash_builder,
-            hash_service,
-            nif_lookup_service,
-            budget_repository=budget_repository,
-            project_repository=project_repository,
-        ),
+        bulk_create_cost_items_use_case=bulk_create_cost_items_use_case,
         import_cost_items_excel_use_case=ImportCostItemsExcelUseCase(
             context_resolver,
             cost_item_repository,
@@ -2291,6 +2297,10 @@ def build_container(config: Config | None = None) -> Container:
         ),
         export_vmico_market_pdf_use_case=ExportVmicoMarketPdfUseCase(
             connect_cost_repository, fx_rate_repository, aeo_repository
+        ),
+        list_vmico_budget_templates_use_case=ListVmicoBudgetTemplatesUseCase(connect_cost_repository),
+        generate_dynamic_budget_use_case=GenerateDynamicBudgetUseCase(
+            connect_cost_repository, fx_rate_repository, bulk_create_cost_items_use_case
         ),
         validation_lab_repository=validation_lab_repository,
         run_validation_lab_use_case=RunValidationLabUseCase(

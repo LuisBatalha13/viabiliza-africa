@@ -10,6 +10,8 @@ import type {
   PricesQueryResponse,
   ProjectCostingResponse,
   VmicoBenchmarkListResponse,
+  VmicoBudgetTemplateItem,
+  VmicoDynamicBudgetResponse,
   VmicoErpImportResponse,
   VmicoErpInvoiceRecord,
   VmicoPriceBenchmark,
@@ -240,5 +242,22 @@ export const connectApi = {
     if (params.currency) qs.set("currency", params.currency);
     if (params.months) qs.set("months", String(params.months));
     return apiBlob(`/prices/report.pdf?${qs.toString()}`);
+  },
+
+  listBudgetTemplates() {
+    return apiRequest<{ items: VmicoBudgetTemplateItem[]; total: number }>("/budget/templates", "GET");
+  },
+
+  generateDynamicBudget(payload: {
+    project_type: string;
+    country: string;
+    province?: string;
+    capacity?: number;
+    area?: number;
+    employees?: number;
+    currency?: string;
+    project_id?: string;
+  }) {
+    return apiRequest<VmicoDynamicBudgetResponse>("/budget/generate", "POST", payload);
   },
 };

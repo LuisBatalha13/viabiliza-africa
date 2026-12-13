@@ -327,3 +327,55 @@ export interface VmicoSalesForecastResponse {
     confidence: number;
   }>;
 }
+
+export interface VmicoBudgetTemplateItem {
+  template_code: string;
+  name_pt: string;
+  name_en: string;
+  sector: string;
+  project_type: string;
+  project_size: string;
+  default_capacity: number;
+  capacity_unit: string;
+  default_area_m2: number;
+  default_employees: number;
+  lines_count: number;
+}
+
+export interface VmicoDynamicBudgetLine {
+  item_type: "capex" | "opex";
+  wbs_code: string;
+  category: string;
+  description: string;
+  product_code?: string | null;
+  quantity: number;
+  unit: string;
+  unit_price: number;
+  amount: number;
+  cost_center: string;
+  asset_class: string;
+  price_source: string;
+}
+
+export interface VmicoDynamicBudgetResponse {
+  template_code: string;
+  template_name: string;
+  sector: string;
+  country: string;
+  province: string;
+  currency: string;
+  capacity: number;
+  capacity_unit: string;
+  area_m2: number;
+  employees: number;
+  regional_logistics_factor: number;
+  capex_total: number;
+  opex_annual_total: number;
+  total_first_year_budget: number;
+  capex_items: VmicoDynamicBudgetLine[];
+  opex_items: VmicoDynamicBudgetLine[];
+  injected_to_project?: {
+    created: number;
+    skipped_duplicates: number;
+  } | null;
+}
