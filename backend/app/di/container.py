@@ -415,6 +415,7 @@ from app.infrastructure.supabase.report_repository import (
 )
 from app.infrastructure.supabase.scraping_repository import SupabaseScrapingRepository
 from app.infrastructure.supabase.error_telemetry_repository import SupabaseErrorTelemetryRepository
+from app.infrastructure.supabase.marketing_repository import SupabaseMarketingRepository
 from app.infrastructure.supabase.registration_invite_repository import (
     SupabaseRegistrationInviteRepository,
 )
@@ -841,6 +842,7 @@ class Container:
     sync_external_benchmarks_use_case: SyncExternalBenchmarksUseCase
     get_external_benchmarks_status_use_case: GetExternalBenchmarksStatusUseCase
     error_telemetry_repository: SupabaseErrorTelemetryRepository
+    marketing_repository: SupabaseMarketingRepository
 
     # ViabilizA+ Model Validation Lab
     validation_lab_repository: SupabaseValidationLabRepository
@@ -900,6 +902,7 @@ def build_container(config: Config | None = None) -> Container:
     budget_repository = SupabaseBudgetRepository(supabase)
     audit_trail_repository = SupabaseAuditTrailRepository(supabase)
     error_telemetry_repository = SupabaseErrorTelemetryRepository(supabase)
+    marketing_repository = SupabaseMarketingRepository(supabase)
     validation_lab_repository = SupabaseValidationLabRepository(supabase)
     assumptions_repository = SupabaseFinancialAssumptionsRepository(supabase)
     analysis_repository = SupabaseFinancialAnalysisRepository(supabase)
@@ -1900,6 +1903,7 @@ def build_container(config: Config | None = None) -> Container:
             admin_access_policy, audit_trail_repository
         ),
         error_telemetry_repository=error_telemetry_repository,
+        marketing_repository=marketing_repository,
         list_subscription_plans_use_case=ListSubscriptionPlansUseCase(
             admin_access_policy, subscription_repository
         ),

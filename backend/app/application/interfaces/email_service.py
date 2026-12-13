@@ -27,3 +27,17 @@ class IEmailService(ABC):
         filename: str,
     ) -> None:
         ...
+
+    def send_marketing_email(
+        self,
+        to_email: str,
+        *,
+        full_name: str,
+        subject: str,
+        body_text: str,
+        cta_label: str | None = None,
+        cta_url: str | None = None,
+        lang: str = "pt",
+    ) -> str:
+        """Envia email de campanha/relações. Retorna 'sent' ou 'simulated'."""
+        return "simulated"

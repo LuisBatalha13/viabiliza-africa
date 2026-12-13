@@ -9,6 +9,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { AdminCustomersPanel } from "@/features/admin/components/admin-customers-panel";
 import { AdminAuditPanel } from "@/features/admin/components/admin-audit-panel";
 import { AdminIntegrationsPanel } from "@/features/admin/components/admin-integrations-panel";
+import { AdminMarketingPanel } from "@/features/admin/components/admin-marketing-panel";
 import { AdminOverviewPanel } from "@/features/admin/components/admin-overview-panel";
 import { AdminPaymentsPanel } from "@/features/admin/components/admin-payments-panel";
 import { AdminPlansPanel } from "@/features/admin/components/admin-plans-panel";
@@ -26,6 +27,7 @@ import type { User } from "@/lib/types/auth";
 
 const TABS = [
   { id: "overview", labelPt: "Visão geral", labelEn: "Overview", labelFr: "Vue d'ensemble" },
+  { id: "marketing", labelPt: "Marketing e Relações", labelEn: "Marketing & Relations", labelFr: "Marketing & Relations" },
   { id: "clients", labelPt: "Clientes", labelEn: "Clients", labelFr: "Clients" },
   { id: "subscriptions", labelPt: "Subscrições", labelEn: "Subscriptions", labelFr: "Abonnements" },
   { id: "payments", labelPt: "Pagamentos", labelEn: "Payments", labelFr: "Paiements" },
@@ -39,6 +41,7 @@ const TABS = [
 
 export type AdminTabId =
   | "overview"
+  | "marketing"
   | "clients"
   | "subscriptions"
   | "payments"
@@ -139,6 +142,7 @@ export function AdminSettingsHub() {
       {tab === "overview" ? (
         <AdminOverviewPanel overview={overview} onNavigate={selectTab} />
       ) : null}
+      {tab === "marketing" ? <AdminMarketingPanel /> : null}
       {tab === "clients" ? (
         <AdminCustomersPanel plans={plans} onChanged={reload} />
       ) : null}

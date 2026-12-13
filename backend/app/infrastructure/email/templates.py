@@ -501,3 +501,142 @@ def render_password_reset_email(
 </html>"""
 
     return text_body, html_body
+
+
+def render_marketing_campaign_email(
+    *,
+    full_name: str,
+    subject: str,
+    body_text: str,
+    cta_label: str | None = None,
+    cta_url: str | None = None,
+    lang: str = "pt",
+) -> tuple[str, str]:
+    """Retorna (text/plain, text/html) para campanhas de Marketing & Relações Institucionais / Summit 2028."""
+    norm_lang = (lang or "pt").strip().lower()[:2]
+    if norm_lang not in {"pt", "en", "fr"}:
+        norm_lang = "pt"
+
+    default_name = {"pt": "Parceiro(a)", "en": "Partner", "fr": "Partenaire"}[norm_lang]
+    raw_name = (full_name or "").strip() or default_name
+    safe_name = _esc(raw_name)
+    safe_subject = _esc(subject.strip() or BRAND_NAME)
+    logo_html = _brand_logo_html(max_width=190)
+
+    copy_map = {
+        "pt": {
+            "html_lang": "pt",
+            "badge": "COMUNICAÇÃO INSTITUCIONAL · VIABILIZA+ ÁFRICA",
+            "greeting": "Exmo(a).",
+            "regards": "Com os melhores cumprimentos,",
+            "team": "Direcção de Marketing & Relações Institucionais · ViabilizA+ África",
+            "footer": "ViabilizA+ África · Estudos de Viabilidade, Market Intelligence & Summit 2028 · www.viabiliza-africa.com",
+        },
+        "en": {
+            "html_lang": "en",
+            "badge": "INSTITUTIONAL RELATIONS · VIABILIZA+ AFRICA",
+            "greeting": "Dear",
+            "regards": "Best regards,",
+            "team": "Marketing & Institutional Relations · ViabilizA+ Africa",
+            "footer": "ViabilizA+ Africa · Feasibility Studio, Market Intelligence & Summit 2028 · www.viabiliza-africa.com",
+        },
+        "fr": {
+            "html_lang": "fr",
+            "badge": "RELATIONS INSTITUTIONNELLES · VIABILIZA+ AFRIQUE",
+            "greeting": "Cher(ère)",
+            "regards": "Cordialement,",
+            "team": "Direction Marketing & Relations Institutionnelles · ViabilizA+ Afrique",
+            "footer": "ViabilizA+ Afrique · Études de Faisabilité, Market Intelligence & Summit 2028 · www.viabiliza-africa.com",
+        },
+    }[norm_lang]
+
+    clean_paragraphs = [p.strip() for p in (body_text or "").split("\n\n") if p.strip()]
+    if not clean_paragraphs and body_text:
+        clean_paragraphs = [body_text.strip()]
+    html_paragraphs = "".join(
+        f'<p style="margin:0 0 14px 0;color:#374151;font-size:15px;line-height:1.68;">{_esc(p).replace(chr(10), "<br/>")}</p>'
+        for p in clean_paragraphs
+    )
+
+    cta_block_html = ""
+    cta_block_text = ""
+    if cta_label and cta_url and cta_url.strip().startswith(("http://", "https://")):
+        safe_cta_lbl = _esc(cta_label.strip())
+        safe_cta_url = _esc(cta_url.strip())
+        cta_block_html = f"""
+          <tr>
+            <td align="center" style="padding:8px 36px 24px 36px;">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto;">
+                <tr>
+                  <td align="center" bgcolor="{COLOR_TEAL}" style="border-radius:12px;background:{GRADIENT_CTA};background-color:{COLOR_TEAL};">
+                    <a href="{safe_cta_url}" target="_blank" style="display:inline-block;padding:15px 34px;font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">
+                      {safe_cta_lbl}
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>"""
+        cta_block_text = f"\n\n{cta_label.strip()}: {cta_url.strip()}"
+
+    text_body = (
+        f"{copy_map['greeting']} {raw_name},\n\n"
+        f"{body_text.strip()}"
+        f"{cta_block_text}\n\n"
+        f"{copy_map['regards']}\n"
+        f"{copy_map['team']}\n"
+    )
+
+    html_body = f"""<!DOCTYPE html>
+<html lang="{copy_map['html_lang']}">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{safe_subject}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef4f6;font-family:'Segoe UI',Roboto,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef4f6;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:600px;background:{COLOR_SURFACE};border-radius:20px;overflow:hidden;border:1px solid {COLOR_BORDER};">
+          <tr><td style="height:6px;background:{GRADIENT_BAR};background-color:{COLOR_TEAL};font-size:0;line-height:0;">&nbsp;</td></tr>
+          <tr>
+            <td align="center" style="padding:26px 36px 20px 36px;background:{GRADIENT_HEADER};background-color:{COLOR_NAVY};">
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 auto;background:{COLOR_SURFACE};border-radius:12px;">
+                <tr><td align="center" style="padding:14px 24px;">{logo_html}</td></tr>
+              </table>
+              <p style="margin:14px 0 0 0;font-size:11px;font-weight:700;letter-spacing:0.14em;color:#fbbf24;text-align:center;">
+                {copy_map['badge']}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 36px 12px 36px;">
+              <h1 style="margin:0 0 18px 0;font-size:21px;font-weight:800;color:{COLOR_TEXT};line-height:1.3;">
+                {safe_subject}
+              </h1>
+              <p style="margin:0 0 14px 0;font-size:15.5px;color:{COLOR_TEXT};">
+                {copy_map['greeting']} <strong>{safe_name}</strong>,
+              </p>
+              {html_paragraphs}
+            </td>
+          </tr>
+          {cta_block_html}
+          <tr>
+            <td style="padding:20px 36px 26px 36px;border-top:1px solid {COLOR_BORDER};font-size:13.5px;color:#4b5563;line-height:1.55;">
+              {copy_map['regards']}<br/>
+              <strong style="color:{COLOR_TEXT};">{copy_map['team']}</strong>
+            </td>
+          </tr>
+          <tr><td style="height:5px;background:{GRADIENT_BAR};background-color:{COLOR_TEAL};font-size:0;line-height:0;">&nbsp;</td></tr>
+        </table>
+        <p style="margin:18px 0 0 0;font-size:11px;color:#6b7280;text-align:center;max-width:600px;">
+          {copy_map['footer']}
+        </p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+    return text_body, html_body

@@ -14,6 +14,7 @@ import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 const NAV_DEFS = [
+  { href: "/#summit-2028", pt: "Summit 2028", en: "Summit 2028", fr: "Summit 2028" },
   { href: "/#funcionalidades", pt: "Funcionalidades", en: "Features", fr: "Fonctionnalités" },
   { href: "/#sectores", pt: "Parceiros", en: "Partners", fr: "Partenaires" },
   { href: "/planos", pt: "Planos", en: "Pricing", fr: "Tarifs", routeMatch: "/planos" },
@@ -85,6 +86,21 @@ export function MarketingHeader() {
 
   return (
     <>
+      <div className="bg-gradient-to-r from-[#07162c] via-[#044d3c] to-[#07162c] px-4 py-1.5 text-center text-[11px] font-medium text-white">
+        <Link href="/#summit-2028" className="inline-flex flex-wrap items-center justify-center gap-2 hover:underline">
+          <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-950">
+            SUMMIT 2028
+          </span>
+          <span>
+            {tri(
+              locale,
+              "Viabiliza+Africa Summit 2028 — From Ideas to Bankable Projects · Pré-registo institucional aberto →",
+              "Viabiliza+Africa Summit 2028 — From Ideas to Bankable Projects · Institutional pre-registration open →",
+              "Viabiliza+Africa Summit 2028 — Des Idées aux Projets Bancables · Pré-inscription ouverte →",
+            )}
+          </span>
+        </Link>
+      </div>
       <motion.header
         initial={reduce ? false : { y: -20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}

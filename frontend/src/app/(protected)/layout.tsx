@@ -11,6 +11,7 @@ import {
   Globe2,
   Landmark,
   LayoutDashboard,
+  Mail,
   MapPin,
   Megaphone,
   Menu,
@@ -33,6 +34,7 @@ import { ClientErrorReporter } from "@/components/telemetry/client-error-reporte
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { useTheme } from "@/components/providers/theme-provider";
+import { tri } from "@/i18n/tri";
 import { BankPortalShell } from "@/features/financier/components/bank-portal-shell";
 import { PageLoader } from "@/components/ui/spinner";
 
@@ -40,7 +42,7 @@ export default function ProtectedLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { theme } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
@@ -90,13 +92,18 @@ export default function ProtectedLayout({
   const adminItems = useMemo(
     () => [
       { href: "/admin", label: t("nav.adminConsole"), icon: Settings },
+      {
+        href: "/admin/marketing",
+        label: tri(locale, "Marketing & Relações", "Marketing & Relations", "Marketing & Relations"),
+        icon: Mail,
+      },
       { href: "/admin/promocoes", label: t("nav.promotions"), icon: Megaphone },
       { href: "/admin/utilizadores", label: t("nav.users"), icon: Users },
       { href: "/admin/escritorios", label: t("nav.offices"), icon: Briefcase },
       { href: "/admin/access-logs", label: t("nav.accessLogs"), icon: ScrollText },
       { href: "/admin/instituicoes", label: t("nav.bankInstitutions"), icon: Landmark },
     ],
-    [t],
+    [t, locale],
   );
 
   useEffect(() => {

@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { AuthLocaleSelector } from "@/features/auth/components/auth-locale-selector";
 import { CurrencySelector } from "@/components/layout/currency-selector";
 import { AuthSlideshow, AuthSlideshowMobile } from "@/features/auth/components/auth-slideshow";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 export function AuthShell({
   title,
@@ -14,6 +17,7 @@ export function AuthShell({
   title: string;
   children: ReactNode;
 }) {
+  const { locale } = useI18n();
   return (
     <main className="min-h-dvh w-full bg-white lg:grid lg:h-dvh lg:max-h-dvh lg:grid-cols-2 lg:overflow-hidden">
       <div className="hidden lg:block lg:h-full lg:min-h-0 lg:overflow-hidden">
@@ -60,6 +64,23 @@ export function AuthShell({
           <h1 className="shrink-0 font-[family-name:var(--font-auth-display)] text-[1.75rem] font-bold leading-tight text-[#0f172a] sm:text-[2rem] lg:text-[2.125rem]">
             {title}
           </h1>
+
+          <Link
+            href="/#summit-2028"
+            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-amber-300/60 bg-gradient-to-r from-[#07162c] to-[#044d3c] px-3.5 py-2 text-xs text-white shadow-xs transition hover:opacity-95"
+          >
+            <span className="rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-950">
+              Summit 2028
+            </span>
+            <span className="truncate font-medium">
+              {tri(
+                locale,
+                "Viabiliza+Africa Summit 2028 · Pré-registo aberto →",
+                "Viabiliza+Africa Summit 2028 · Pre-registration open →",
+                "Viabiliza+Africa Summit 2028 · Pré-inscription ouverte →",
+              )}
+            </span>
+          </Link>
 
           <div className="auth-form-area mt-4 min-h-0 shrink-0 pb-12 sm:mt-5 sm:pb-8">{children}</div>
         </div>

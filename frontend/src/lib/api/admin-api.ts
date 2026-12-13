@@ -201,7 +201,169 @@ export const adminApi = {
   updateErrorTelemetry(errorId: string, payload: { status: "open" | "resolved" | "ignored"; resolution_note?: string }) {
     return apiRequest<{ item: SystemErrorEvent }>(`/admin/error-telemetry/${errorId}`, "PATCH", payload);
   },
+
+  marketingOverview() {
+    return apiRequest<MarketingOverview>("/admin/marketing/overview", "GET");
+  },
+
+  listMarketingContacts(params?: {
+    category?: string;
+    country?: string;
+    status?: string;
+    summit_only?: boolean;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }) {
+    return apiRequest<{ items: MarketingContact[]; total: number; migration_required?: boolean }>(
+      `/admin/marketing/contacts${buildQuery({
+        ...params,
+        summit_only: params?.summit_only ? "true" : undefined,
+      })}`,
+      "GET",
+    );
+  },
+
+  createMarketingContact(payload: Partial<MarketingContact> & { email: string; full_name: string }) {
+    return apiRequest<{ item: MarketingContact }>("/admin/marketing/contacts", "POST", payload);
+  },
+
+  updateMarketingContact(contactId: string, payload: Partial<MarketingContact>) {
+    return apiRequest<{ item: MarketingContact }>(`/admin/marketing/contacts/${contactId}`, "PATCH", payload);
+  },
+
+  deleteMarketingContact(contactId: string) {
+    return apiRequest<{ deleted: boolean }>(`/admin/marketing/contacts/${contactId}`, "DELETE");
+  },
+
+  syncPlatformUsersToMarketing() {
+    return apiRequest<{ synced: number; total_users_scanned: number }>(
+      "/admin/marketing/contacts/sync-users",
+      "POST",
+    );
+  },
+
+  listMarketingCampaigns(params?: { limit?: number; offset?: number }) {
+    return apiRequest<{ items: MarketingCampaign[]; total: number; migration_required?: boolean }>(
+      `/admin/marketing/campaigns${buildQuery(params ?? {})}`,
+      "GET",
+    );
+  },
+
+  sendMarketingCampaign(payload: {
+    title?: string;
+    subject: string;
+    body_markdown: string;
+    language: "pt" | "en" | "fr";
+    segment_category?: string;
+    segment_country?: string;
+    summit_only?: boolean;
+    custom_emails?: string[];
+    cta_label?: string;
+    cta_url?: string;
+  }) {
+    return apiRequest<{
+      campaign: MarketingCampaign;
+      summary: {
+        recipients_total: number;
+        sent_count: number;
+        simulated_count: number;
+        failed_count: number;
+        status: string;
+      };
+    }>("/admin/marketing/campaigns/send", "POST", payload);
+  },
 };
+
+export interface MarketingContact {
+  id: string;
+  email: string;
+  full_name: string;
+  organization?: string | null;
+  role_title?: string | null;
+  country: string;
+  phone?: string | null;
+  category:
+    | "government"
+    | "university"
+    | "investor"
+    | "bank"
+    | "dfi"
+    | "enterprise"
+    | "promoter"
+    | "media"
+    | "other";
+  summit_track?: string | null;
+  summit_interest: boolean;
+  preferred_language: "pt" | "en" | "fr";
+  source: string;
+  status: "active" | "unsubscribed" | "bounced";
+  tags: string[];
+  notes?: string | null;
+  last_contacted_at?: string | null;
+  created_at: string;
+}
+
+export interface MarketingCampaign {
+  id: string;
+  title: string;
+  subject: string;
+  language: "pt" | "en" | "fr";
+  segment_category: string;
+  segment_country: string;
+  summit_only: boolean;
+  body_markdown: string;
+  cta_label?: string | null;
+  cta_url?: string | null;
+  recipients_total: number;
+  sent_count: number;
+  failed_count: number;
+  status: string;
+  sent_at?: string | null;
+  created_at: string;
+}
+
+export interface MarketingOverview {
+  migration_required?: boolean;
+  platform_kpis: {
+    users_total: number;
+    active_users: number;
+    projects_total: number;
+    geo_mapped_projects: number;
+    reports_generated: number;
+    active_subscriptions: number;
+    countries_with_projects: number;
+    projects_by_country: Array<{ country: string; count: number }>;
+  };
+  crm_kpis: {
+    contacts_total: number;
+    active_contacts: number;
+    summit_leads_total: number;
+    summit_countries_represented: number;
+    campaigns_total: number;
+    emails_sent_total: number;
+    emails_failed_total: number;
+    contacts_by_category: Record<string, number>;
+  };
+  summit_2028_targets: {
+    participants_target: number;
+    participants_registered: number;
+    countries_target: number;
+    countries_reached: number;
+    universities_target: number;
+    universities_reached: number;
+    investors_target: number;
+    investors_reached: number;
+    banks_target: number;
+    banks_reached: number;
+    dfis_target: number;
+    dfis_reached: number;
+    enterprises_target: number;
+    enterprises_reached: number;
+    projects_target: number;
+    projects_prepared: number;
+  };
+}
 
 export interface SystemErrorEvent {
   id: string;

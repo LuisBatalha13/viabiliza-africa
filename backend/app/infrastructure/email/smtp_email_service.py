@@ -15,7 +15,11 @@ from app.application.interfaces.email_service import IEmailService
 from app.application.services.integration_config_service import IntegrationConfigService
 from app.config import Config
 from app.domain.exceptions.domain_exceptions import ValidationError
-from app.infrastructure.email.templates import render_password_reset_email, render_signup_otp_email
+from app.infrastructure.email.templates import (
+    render_marketing_campaign_email,
+    render_password_reset_email,
+    render_signup_otp_email,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -363,3 +367,37 @@ class SmtpEmailService(IEmailService):
             pdf_bytes=pdf_bytes,
             filename=filename,
         )
+
+    def send_marketing_email(
+        self,
+        to_email: str,
+        *,
+        full_name: str,
+        subject: str,
+        body_text: str,
+        cta_label: str | None = None,
+        cta_url: str | None = None,
+        lang: str = "pt",
+    ) -> str:
+        """Envia comunicação de Marketing/Summit 2028 via Resend ou SMTP, devolvendo 'sent' ou 'simulated'."""
+        text_body, html_body = render_marketing_campaign_email(
+            full_name=full_name,
+            subject=subject,
+            body_text=body_text,
+            cta_label=cta_label,
+            cta_url=cta_url,
+            lang=lang,
+        )
+        if self._send_via_resend(
+            to_email=to_email,
+            subject=subject,
+            body_html=html_body,
+            body_text=text_body,
+        ):
+            return "sent"
+
+        message = MIMEMultipart("alternative")
+        message.attach(MIMEText(text_body, "plain", "utf-8"))
+        message.attach(MIMEText(html_body, "html", "utf-8"))
+        sent = self._send(to_email=to_email, subject=subject, message=message)
+        return "sent" if sent else "simulated"

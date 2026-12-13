@@ -15,6 +15,8 @@ PUBLIC_PATHS = {
     "/api/v1/auth/recover-password",
     "/api/v1/auth/reset-password",
     "/api/v1/auth/refresh",
+    "/api/v1/marketing/summit-interest",
+    "/api/v1/marketing/summit-2028/public-info",
     "/health",
 }
 

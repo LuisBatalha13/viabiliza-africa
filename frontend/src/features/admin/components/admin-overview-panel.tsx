@@ -89,6 +89,12 @@ export function AdminOverviewPanel({ overview, onNavigate }: Props) {
   ];
 
   const systemCards = [
+    {
+      label: en ? "Marketing & Relations" : locale === "fr" ? "Marketing & Relations" : "Marketing e Relações",
+      value: "Summit 2028",
+      tab: "marketing" as AdminTabId,
+      highlight: true,
+    },
     { label: en ? "Plans" : "Planos", value: system.subscription_plans, tab: "plans" as AdminTabId },
     {
       label: en ? "Promotions" : "Promoções",
