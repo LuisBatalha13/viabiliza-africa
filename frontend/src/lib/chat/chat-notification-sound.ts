@@ -1,3 +1,5 @@
+import { isSoundEffectsEnabled } from "@/components/providers/preferences-provider";
+
 let audioContext: AudioContext | null = null;
 
 function getAudioContext(): AudioContext | null {
@@ -25,6 +27,7 @@ export function unlockChatNotificationSound() {
 
 /** Som curto e discreto para nova mensagem no chat. */
 export function playChatNotificationSound() {
+  if (!isSoundEffectsEnabled()) return;
   try {
     const ctx = getAudioContext();
     if (!ctx) return;

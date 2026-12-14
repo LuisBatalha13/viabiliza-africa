@@ -75,9 +75,12 @@ export function useProductTour() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (localStorage.getItem(STORAGE_KEY)) return;
-    const timer = window.setTimeout(() => setActive(true), 1200);
-    return () => window.clearTimeout(timer);
+    const onStart = () => {
+      setStepIndex(0);
+      setActive(true);
+    };
+    window.addEventListener("va:start-product-tour", onStart);
+    return () => window.removeEventListener("va:start-product-tour", onStart);
   }, []);
 
   const step = PRODUCT_TOUR_STEPS[stepIndex];

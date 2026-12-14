@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { ChevronDown, CreditCard, LogOut, MessageCircle, Shield, Users } from "lucide-react";
+import { ChevronDown, CreditCard, LogOut, MessageCircle, Shield, SlidersHorizontal, Users } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { AnchoredPanel } from "@/components/ui/anchored-panel";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import {
   WHATSAPP_COMMERCIAL_PHONE,
   WHATSAPP_COMMERCIAL_URL,
@@ -29,7 +30,7 @@ interface UserMenuProps {
 }
 
 export function UserMenu({ user, onLogout, className }: UserMenuProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const initials = useMemo(() => getInitials(user.full_name), [user.full_name]);
@@ -102,6 +103,15 @@ export function UserMenu({ user, onLogout, className }: UserMenuProps) {
             >
               <CreditCard className="h-4 w-4 text-zinc-400" />
               {t("userMenu.profile")}
+            </Link>
+            <Link
+              href="/preferencias"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm text-zinc-700 transition hover:bg-zinc-50"
+            >
+              <SlidersHorizontal className="h-4 w-4 text-teal-600" />
+              {tri(locale, "Preferências & Temas", "Preferences & Themes", "Préférences & Thèmes")}
             </Link>
             <a
               href={WHATSAPP_GROUP_INVITE_URL}

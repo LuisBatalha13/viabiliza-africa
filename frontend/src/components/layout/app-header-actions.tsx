@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { GraduationCap } from "lucide-react";
+import { GraduationCap, HelpCircle } from "lucide-react";
 
 import { UserMenu } from "@/components/layout/user-menu";
 import { CurrencySelector } from "@/components/layout/currency-selector";
@@ -9,6 +9,7 @@ import { LocaleSelector } from "@/components/layout/locale-selector";
 import { NotificationCenter } from "@/components/layout/notification-center";
 import { ThemeSelector } from "@/components/layout/theme-selector";
 import { useI18n } from "@/components/providers/locale-provider";
+import { dispatchOpenScreenGuide } from "@/features/onboarding/components/screen-guide-dialog";
 import { tri } from "@/i18n/tri";
 import type { User } from "@/lib/types/auth";
 
@@ -21,6 +22,20 @@ export function AppHeaderActions({ user, onLogout }: AppHeaderActionsProps) {
   const { locale } = useI18n();
   return (
     <div className="flex items-center gap-1.5 sm:gap-2">
+      <button
+        type="button"
+        onClick={dispatchOpenScreenGuide}
+        title={tri(
+          locale,
+          "Abrir Guia Prático Passo a Passo com Voz",
+          "Open Step-by-Step Voice Guide",
+          "Ouvrir le Guide Pratique Vocal",
+        )}
+        aria-label={tri(locale, "Guia Prático do Ecrã", "Screen Guide", "Guide de l'Écran")}
+        className="va-header-pill inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300/70 bg-white/90 text-slate-700 shadow-xs transition hover:bg-slate-100"
+      >
+        <HelpCircle className="h-4 w-4" />
+      </button>
       <Link
         href="/academia"
         title={tri(

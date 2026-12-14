@@ -49,7 +49,7 @@ export function MobileBottomNav({ user, onOpenMenu }: MobileBottomNavProps) {
       ];
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-zinc-200 bg-white/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md shadow-lg lg:hidden">
+    <nav className="va-bottom-nav fixed bottom-0 left-0 right-0 z-40 flex h-16 items-center justify-around border-t border-zinc-200 bg-white/95 px-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur-md shadow-lg lg:hidden">
       {items.map((item) => {
         const Icon = item.icon;
         const active =

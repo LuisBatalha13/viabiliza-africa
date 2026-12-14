@@ -3693,12 +3693,22 @@ html[data-theme-mode="dark"] :is(.va-themed-shell, .va-modal-surface, .va-drawer
   color: #f8fafc;
 }
 
-/* Modais no Tema Escuro */
+/* Modais e Navegação Mobile no Tema Escuro */
 html[data-theme-mode="dark"] .va-modal-surface,
-html[data-theme-mode="dark"] .va-drawer-panel {
+html[data-theme-mode="dark"] .va-drawer-panel,
+html[data-theme-mode="dark"] .va-bottom-nav {
   background-color: var(--card);
   border-color: var(--border);
   color: var(--foreground);
+}
+
+html[data-theme-mode="dark"] .va-bottom-nav a,
+html[data-theme-mode="dark"] .va-bottom-nav button {
+  color: var(--muted);
+}
+
+html[data-theme-mode="dark"] .va-bottom-nav [class*="text-teal-8"] {
+  color: var(--primary);
 }
 
 /* Aurora Glass Backdrop Blur nos Cartões */

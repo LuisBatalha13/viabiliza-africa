@@ -18,6 +18,7 @@ import {
   Network,
   ScrollText,
   Settings,
+  SlidersHorizontal,
   TrendingUp,
   Users,
 } from "lucide-react";
@@ -30,6 +31,7 @@ import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
 import { FloatingProjectChat } from "@/features/collaboration/components/floating-project-chat";
 import { AccountWelcomeCelebration } from "@/features/onboarding/components/account-welcome-celebration";
 import { ProductTour } from "@/features/onboarding/components/product-tour";
+import { ScreenGuideDialog } from "@/features/onboarding/components/screen-guide-dialog";
 import { ClientErrorReporter } from "@/components/telemetry/client-error-reporter";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -77,6 +79,12 @@ export default function ProtectedLayout({
       });
     }
     items.push({ href: "/conta/assinatura", label: t("nav.subscription"), icon: CreditCard, group: "primary" });
+    items.push({
+      href: "/preferencias",
+      label: tri(locale, "Preferências", "Preferences", "Préférences"),
+      icon: SlidersHorizontal,
+      group: "primary",
+    });
 
     items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart, group: "ecosystem" });
     items.push({ href: "/geo", label: "Geo-Intelligence", icon: MapPin, group: "ecosystem" });
@@ -87,7 +95,7 @@ export default function ProtectedLayout({
     }
     items.push({ href: "/importacoes", label: t("nav.imports"), icon: Globe2, group: "ecosystem" });
     return items;
-  }, [t, user?.role]);
+  }, [t, locale, user?.role]);
 
   const adminItems = useMemo(
     () => [
@@ -136,6 +144,7 @@ export default function ProtectedLayout({
       <BankPortalShell user={user} onLogout={() => void logout()}>
         {children}
         <AccountWelcomeCelebration />
+        <ScreenGuideDialog />
       </BankPortalShell>
     );
   }
@@ -177,6 +186,7 @@ export default function ProtectedLayout({
         <AccountWelcomeCelebration />
         <ClientErrorReporter />
         <ProductTour />
+        <ScreenGuideDialog />
         {pathname !== "/projects" ? <FloatingProjectChat /> : null}
 
         <MobileBottomNav user={user} onOpenMenu={() => setMobileDrawerOpen(true)} />
