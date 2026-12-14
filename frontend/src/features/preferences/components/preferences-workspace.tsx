@@ -276,10 +276,10 @@ export function PreferencesWorkspace() {
   }
 
   return (
-    <div className="space-y-6 pb-20">
+    <div className="min-w-0 max-w-full space-y-6 pb-20">
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
+        <div className="flex min-w-0 items-center gap-3.5">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-500">
             <Settings className="h-5 w-5" />
           </span>
@@ -327,7 +327,7 @@ export function PreferencesWorkspace() {
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {THEME_OPTIONS.map((opt) => {
             const active = theme === opt.id;
             return (
@@ -336,7 +336,7 @@ export function PreferencesWorkspace() {
                 type="button"
                 onClick={() => handleSelectTheme(opt.id)}
                 className={cn(
-                  "group relative flex flex-col gap-3 rounded-2xl border p-3.5 text-left transition",
+                  "group relative flex min-w-0 w-full flex-col gap-3 rounded-2xl border p-3.5 text-left transition",
                   active
                     ? "border-emerald-500 bg-emerald-50/40 ring-2 ring-emerald-500/30"
                     : "border-zinc-200 bg-zinc-50/50 hover:border-zinc-300 hover:bg-zinc-100/70",
@@ -495,8 +495,8 @@ export function PreferencesWorkspace() {
       </Card>
 
       {/* Secção 3: Idioma, Moeda & Cópia de Segurança */}
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="space-y-4">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-2">
+        <Card className="min-w-0 space-y-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-blue-500/25 bg-blue-500/10 text-blue-600">
               <Globe2 className="h-4 w-4" />

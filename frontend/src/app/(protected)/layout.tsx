@@ -150,7 +150,7 @@ export default function ProtectedLayout({
   }
 
   return (
-    <div className="va-themed-shell min-h-screen bg-[var(--background)] text-[var(--foreground)]">
+    <div className="va-themed-shell min-h-screen overflow-x-clip bg-[var(--background)] text-[var(--foreground)]">
       <AppSidebar user={user} navItems={navItems} adminItems={adminItems} isAdmin={isAdmin} />
 
       <MobileDrawer
@@ -163,7 +163,7 @@ export default function ProtectedLayout({
         onLogout={logout}
       />
 
-      <div className="relative flex min-h-screen flex-col transition-[padding] duration-300 ease-out lg:pl-[var(--sidebar-width,220px)]">
+      <div className="relative flex min-h-screen min-w-0 flex-col transition-[padding] duration-300 ease-out lg:pl-[var(--sidebar-width,220px)]">
         <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm">
           <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4 lg:px-5">
             <div className="flex items-center gap-2 lg:hidden">
@@ -182,7 +182,7 @@ export default function ProtectedLayout({
           </div>
         </header>
 
-        <main className="relative flex-1 px-3 py-3 sm:px-4 sm:py-4 lg:px-5 lg:py-5 pb-24 lg:pb-6">{children}</main>
+        <main className="relative min-w-0 flex-1 px-3 py-3 sm:px-4 sm:py-4 lg:px-5 lg:py-5 pb-24 lg:pb-6">{children}</main>
         <AccountWelcomeCelebration />
         <ClientErrorReporter />
         <ProductTour />
