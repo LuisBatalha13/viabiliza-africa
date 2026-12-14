@@ -237,7 +237,7 @@ export function ComfarDashboardWorkspace({
                   className="h-2.5 w-2.5 rounded-xs border border-black/20"
                   style={{ backgroundColor: opt.bgSwatch }}
                 />
-                {opt.shortLabel}
+                {tri(locale, opt.shortLabel, opt.shortLabelEn ?? opt.shortLabel, opt.shortLabelFr ?? opt.shortLabel)}
               </button>
             );
           })}

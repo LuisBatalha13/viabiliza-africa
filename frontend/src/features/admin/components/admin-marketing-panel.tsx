@@ -921,7 +921,7 @@ export function AdminMarketingPanel() {
                 <th className="px-3 py-2">{t3("Campanha / Assunto", "Campaign / Subject", "Campagne / Objet")}</th>
                 <th className="px-3 py-2">{t3("Segmento", "Segment", "Segment")}</th>
                 <th className="px-3 py-2">{t3("Entregas", "Delivery", "Envois")}</th>
-                <th className="px-3 py-2">Status</th>
+                <th className="px-3 py-2">{t3("Estado", "Status", "Statut")}</th>
                 <th className="px-3 py-2">{t3("Data", "Date", "Date")}</th>
               </tr>
             </thead>

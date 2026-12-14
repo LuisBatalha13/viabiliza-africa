@@ -26,7 +26,9 @@ import {
   FALLBACK_PLANS,
   getComparisonRows,
   getPlanDescription,
+  getPlanDisplayName,
   getPlanFeatureLines,
+  getPlanRecommendation,
   mergePlanWithFallback,
 } from "@/lib/data/pricing-plans";
 import {
@@ -71,7 +73,8 @@ function PlanCard({
   const emoji = plan.emoji ?? plan.features?.emoji ?? "";
   const lines = getPlanFeatureLines(plan.code, locale);
   const planDesc = getPlanDescription(plan, locale);
-  const rec = plan.recommendation;
+  const planDisplayName = getPlanDisplayName(plan, locale);
+  const recCopy = getPlanRecommendation(plan, locale);
 
   const { pay, reference, promoActive } = resolveDisplayAoa(plan, period, promotion);
   const suffix = currency === "AOA" ? periodSuffix(period, locale) : periodSuffix(period, locale === "pt" ? "en" : locale);
@@ -103,11 +106,11 @@ function PlanCard({
 
       <div className="mb-4 text-center">
         <h3 className="font-[family-name:var(--font-poppins)] text-xl font-bold text-[#011636]">
-          {emoji} {plan.name}
+          {emoji} {planDisplayName}
         </h3>
         <p className="mt-2 min-h-[40px] text-sm leading-relaxed text-zinc-500">{planDesc}</p>
-        {rec?.headline_pt ? (
-          <p className="mt-2 text-xs font-semibold text-[#00777f]">{rec.headline_pt}</p>
+        {recCopy.headline ? (
+          <p className="mt-2 text-xs font-semibold text-[#00777f]">{recCopy.headline}</p>
         ) : null}
       </div>
 
@@ -139,9 +142,9 @@ function PlanCard({
         </p>
       )}
 
-      {rec?.reason_pt ? (
+      {recCopy.reason ? (
         <p className="mb-4 rounded-xl border border-[#00777f]/20 bg-[#f0fafb] px-3 py-2 text-xs leading-relaxed text-[#011636]">
-          {rec.reason_pt}
+          {recCopy.reason}
         </p>
       ) : null}
 
@@ -161,8 +164,8 @@ function PlanCard({
         })}
       </ul>
 
-      {rec?.upgrade_pt ? (
-        <p className="mb-3 text-center text-[11px] text-zinc-500">{rec.upgrade_pt}</p>
+      {recCopy.upgrade ? (
+        <p className="mb-3 text-center text-[11px] text-zinc-500">{recCopy.upgrade}</p>
       ) : null}
 
       <button
@@ -258,6 +261,14 @@ export function PricingPage() {
 
   const currentPlanCode = mySub?.plan.code;
 
+  useEffect(() => {
+    document.title = t3(
+      "Planos e Preços | ViabilizA+ África",
+      "Plans & Pricing | ViabilizA+ Africa",
+      "Tarifs & Offres | ViabilizA+ Afrique",
+    );
+  }, [locale]);
+
   return (
     <div className="pricing-page min-h-screen bg-white font-[family-name:var(--font-inter)] text-zinc-900">
       <header className="sticky top-0 z-50 border-b border-zinc-100 bg-white/90 backdrop-blur-md">
@@ -270,7 +281,7 @@ export function PricingPage() {
                 href="/dashboard"
                 className="rounded-full bg-[#011636] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#023048]"
               >
-                Dashboard
+                {t3("Dashboard", "Dashboard", "Tableau de bord")}
               </Link>
             ) : (
               <Link
@@ -291,7 +302,8 @@ export function PricingPage() {
               <div className="inline-flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-900">
                 <Shield className="h-4 w-4" />
                 <span>
-                  {t3("Plano actual:", "Current plan:", "Offre actuelle :")} <strong>{mySub.plan.name}</strong>
+                  {t3("Plano actual:", "Current plan:", "Offre actuelle :")}{" "}
+                  <strong>{getPlanDisplayName(mySub.plan, locale)}</strong>
                 </span>
               </div>
             ) : undefined
@@ -410,7 +422,7 @@ export function PricingPage() {
                 <th className="px-4 py-3 text-center font-semibold">Starter</th>
                 <th className="px-4 py-3 text-center font-semibold">Business</th>
                 <th className="px-4 py-3 text-center font-semibold">Enterprise</th>
-                <th className="px-4 py-3 text-center font-semibold">Academia</th>
+                <th className="px-4 py-3 text-center font-semibold">{t3("Academia", "Academia", "Académie")}</th>
                 <th className="px-4 py-3 text-center font-semibold">{t3("Governo", "Government", "Gouvernement")}</th>
               </tr>
             </thead>

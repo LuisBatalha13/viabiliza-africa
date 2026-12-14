@@ -987,7 +987,12 @@ export default function MercadosPage() {
       {overview?.disclaimer ? (
         <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-[11px] text-slate-500">
           <CheckCircle2 className="mr-1.5 inline h-3.5 w-3.5 text-emerald-600" />
-          {overview.disclaimer}
+          {tri(
+            locale,
+            overview.disclaimer,
+            "JSE & Pan-African quotes via Yahoo Finance feed (15m Delayed/EOD) and BODIVA/SADC quotes via Official Bulletins & ViabilizA+ Markets curation for Corporate Valuation & Analysis.",
+            "Cotations JSE/Panafricaines via flux Yahoo Finance (différé 15m/EOD) et cotations BODIVA/SADC via Bulletins Officiels & curation ViabilizA+ Markets pour l'évaluation financière et l'analyse d'entreprise.",
+          )}
         </p>
       ) : null}
         </>

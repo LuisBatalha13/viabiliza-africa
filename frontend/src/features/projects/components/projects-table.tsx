@@ -28,6 +28,11 @@ import { Button } from "@/components/ui/button";
 import { AnchoredPanel } from "@/components/ui/anchored-panel";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import {
+  localizeCountry,
+  localizeProjectSector,
+  localizeProjectStatus,
+} from "@/lib/i18n/project-labels";
 import { tri } from "@/i18n/tri";
 import { compactProjectLabel } from "@/features/projects/lib/project-display";
 import { exportProjectsCsv } from "@/features/projects/lib/export-projects-csv";
@@ -375,11 +380,13 @@ export function ProjectsTable({
                   </td>
                   <td className="p-2.5">
                     <span className="inline-flex max-w-[8rem] truncate rounded-md bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700">
-                      {project.sector_label}
+                      {localizeProjectSector(project.sector, project.sector_label, locale)}
                     </span>
                   </td>
                   <td className="hidden p-2.5 md:table-cell">
-                    <span className="text-xs text-zinc-600">{project.country_label}</span>
+                    <span className="text-xs text-zinc-600">
+                      {localizeCountry(project.country, project.country_label, locale)}
+                    </span>
                   </td>
                   <td className="p-2.5 text-right">
                     <p className="font-bold tabular-nums text-teal-800">
@@ -392,7 +399,9 @@ export function ProjectsTable({
                     ) : null}
                   </td>
                   <td className="hidden p-2.5 lg:table-cell">
-                    <Badge variant={statusVariant(project.status)}>{project.status_label}</Badge>
+                    <Badge variant={statusVariant(project.status)}>
+                      {localizeProjectStatus(project.status, project.status_label, locale)}
+                    </Badge>
                   </td>
                   <td className="hidden p-2.5 xl:table-cell">
                     <div className="flex flex-col gap-0.5 text-[11px] text-zinc-600">
@@ -488,16 +497,16 @@ export function ProjectsTable({
 
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
                 <Badge variant={statusVariant(project.status)}>
-                  {project.status_label}
+                  {localizeProjectStatus(project.status, project.status_label, locale)}
                 </Badge>
-                {project.sector_label ? (
+                {project.sector_label || project.sector ? (
                   <span className="inline-flex max-w-[140px] truncate rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-zinc-700">
-                    {project.sector_label}
+                    {localizeProjectSector(project.sector, project.sector_label, locale)}
                   </span>
                 ) : null}
-                {project.country_label ? (
+                {project.country_label || project.country ? (
                   <span className="inline-flex rounded-md bg-zinc-100 px-2 py-0.5 text-[11px] text-zinc-600">
-                    {project.country_label}
+                    {localizeCountry(project.country, project.country_label, locale)}
                   </span>
                 ) : null}
                 {project.is_shared && !project.is_owner ? (

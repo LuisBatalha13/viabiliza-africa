@@ -1,5 +1,7 @@
+import type { AppLocale } from "@/i18n";
 import type { DisplayCurrency } from "@/lib/currency";
 import { parseInvestmentToDisplay } from "@/lib/currency/format-display";
+import { getPlanDisplayName } from "@/lib/data/pricing-plans";
 import type { Project } from "@/lib/types/project";
 import type { MySubscriptionResponse } from "@/lib/types/subscription";
 
@@ -139,12 +141,13 @@ export function buildDashboardAlerts(
   subscription: MySubscriptionResponse | null,
   canCreate: boolean,
   t: (key: string, params?: Record<string, string | number>) => string,
+  locale: AppLocale = "pt",
 ): DashboardAlert[] {
   const alerts: DashboardAlert[] = [];
   const usage = subscription?.usage;
   const limit = usage?.projects_limit ?? subscription?.capabilities.projects_limit;
   const used = usage?.projects_count ?? projects.length;
-  const planName = subscription?.plan.name ?? t("onboarding.freePlan");
+  const planName = getPlanDisplayName(subscription?.plan, locale, t("onboarding.freePlan"));
   const isFree = subscription?.plan.code === "free" || subscription?.is_implicit_free;
 
   if (canCreate && projects.length === 0) {

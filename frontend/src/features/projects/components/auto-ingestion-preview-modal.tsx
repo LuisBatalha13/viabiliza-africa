@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import type { AppLocale } from "@/i18n";
 import { tri } from "@/i18n/tri";
+import { localizeProjectSector } from "@/lib/i18n/project-labels";
 import type { AutoIngestionPreview } from "@/lib/types/ingestion";
 import { cn } from "@/lib/utils/cn";
 
@@ -97,7 +98,7 @@ export function AutoIngestionPreviewModal({
                 {tri(locale, "Sector", "Sector", "Secteur")}
               </p>
               <p className="mt-0.5 text-sm font-semibold text-zinc-900">
-                {formatSectorLabel(preview.sector)}
+                {localizeProjectSector(preview.sector, formatSectorLabel(preview.sector), locale)}
               </p>
             </div>
             <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5">

@@ -5,6 +5,11 @@ import Link from "next/link";
 
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/components/providers/locale-provider";
+import {
+  localizeCountry,
+  localizeProjectSector,
+  localizeProjectStatus,
+} from "@/lib/i18n/project-labels";
 import { cn } from "@/lib/utils/cn";
 import type { Project } from "@/lib/types/project";
 
@@ -30,7 +35,7 @@ export function ProjectCard({
   index?: number;
   highlight?: boolean;
 }) {
-  const { t, formatMoney } = useI18n();
+  const { t, locale, formatMoney } = useI18n();
   const accent = statusAccent[project.status] ?? statusAccent.draft;
 
   return (
@@ -56,17 +61,19 @@ export function ProjectCard({
             </h3>
             <p className="mt-0.5 truncate text-xs text-[var(--muted)]">{project.company_name}</p>
           </div>
-          <Badge variant={statusVariant(project.status)}>{project.status_label}</Badge>
+          <Badge variant={statusVariant(project.status)}>
+            {localizeProjectStatus(project.status, project.status_label, locale)}
+          </Badge>
         </div>
 
         <div className="relative mt-4 flex flex-wrap gap-2">
           <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-[11px] font-medium text-[var(--muted)]">
             <Building2 className="h-3 w-3 text-[var(--primary)]" />
-            {project.sector_label}
+            {localizeProjectSector(project.sector, project.sector_label, locale)}
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-slate-50 px-2 py-1 text-[11px] font-medium text-[var(--muted)]">
             <MapPin className="h-3 w-3 text-[var(--primary)]" />
-            {project.country_label}
+            {localizeCountry(project.country, project.country_label, locale)}
           </span>
         </div>
 

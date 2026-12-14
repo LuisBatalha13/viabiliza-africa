@@ -5,6 +5,7 @@ import { AlertTriangle, Info } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/providers/locale-provider";
+import { getPlanDisplayName } from "@/lib/data/pricing-plans";
 import type { MySubscriptionResponse } from "@/lib/types/subscription";
 
 type PlanLimitBannerProps = {
@@ -12,8 +13,9 @@ type PlanLimitBannerProps = {
 };
 
 export function PlanLimitBanner({ subscription }: PlanLimitBannerProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { usage, plan, capabilities } = subscription;
+  const planDisplayName = getPlanDisplayName(plan, locale, t("onboarding.freePlan"));
   const limit = usage.projects_limit ?? capabilities.projects_limit;
   const used = usage.projects_count;
 
@@ -40,7 +42,7 @@ export function PlanLimitBanner({ subscription }: PlanLimitBannerProps) {
         <div>
           <p className="text-xs font-semibold text-[var(--foreground)]">
             {isFull
-              ? t("onboarding.projectsLimitReached", { limit: String(limit), plan: plan.name })
+              ? t("onboarding.projectsLimitReached", { limit: String(limit), plan: planDisplayName })
               : t("onboarding.projectsLimitNear", { used: String(used), limit: String(limit) })}
           </p>
           <p className="mt-0.5 text-[11px] text-[var(--muted)]">

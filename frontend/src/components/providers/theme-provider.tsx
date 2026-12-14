@@ -24,6 +24,8 @@ export type ResolvedTheme = Exclude<AppTheme, "system">;
 export interface ThemeMeta {
   id: AppTheme;
   shortLabel: string;
+  shortLabelEn?: string;
+  shortLabelFr?: string;
   labelPt: string;
   labelEn: string;
   labelFr: string;
@@ -40,6 +42,8 @@ export const THEME_OPTIONS: ThemeMeta[] = [
   {
     id: "light",
     shortLabel: "Claro",
+    shortLabelEn: "Light",
+    shortLabelFr: "Clair",
     labelPt: "Modo Claro",
     labelEn: "Light Mode",
     labelFr: "Mode Clair",

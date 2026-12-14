@@ -18,15 +18,15 @@ const poppins = Poppins({
 });
 
 export const metadata: Metadata = {
-  title: "Planos e Preços | ViabilizA+ África",
+  title: "ViabilizA+ África | Plans & Pricing",
   description:
-    "Starter, Business, Enterprise, IPO & Valuation, Academia Institucional e Governo — facturação semestral ou anual em AOA.",
+    "Starter, Business, Enterprise, IPO & Valuation, Academia & Government — semiannual or annual billing across 29 African markets.",
 };
 
 export default function PlanosPage() {
   return (
     <div className={`${inter.variable} ${poppins.variable} pricing-font-scope min-h-screen`}>
-      <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-white">A carregar planos…</div>}>
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center bg-white">ViabilizA+ África…</div>}>
         <PricingPage />
       </Suspense>
     </div>

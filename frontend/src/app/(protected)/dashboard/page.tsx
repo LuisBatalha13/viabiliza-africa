@@ -18,6 +18,7 @@ import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { projectsApi } from "@/lib/api/projects-api";
 import { subscriptionApi } from "@/lib/api/subscription-api";
+import { getPlanDisplayName } from "@/lib/data/pricing-plans";
 import type { Project } from "@/lib/types/project";
 import type { MySubscriptionResponse } from "@/lib/types/subscription";
 
@@ -78,14 +79,14 @@ function DashboardContent() {
   );
 
   const alerts = useMemo(
-    () => buildDashboardAlerts(allProjects, subscription, canCreate, t),
-    [allProjects, subscription, canCreate, t],
+    () => buildDashboardAlerts(allProjects, subscription, canCreate, t, locale),
+    [allProjects, subscription, canCreate, t, locale],
   );
 
   const isAdmin = user?.role === "admin";
   const planName = isAdmin
     ? tri(locale, "Administrador", "Administrator", "Administrateur")
-    : subscription?.plan.name ?? t("onboarding.freePlan");
+    : getPlanDisplayName(subscription?.plan, locale, t("onboarding.freePlan"));
 
   if (loading) {
     return <PageLoader message={t("common.loadingDashboard")} layout="section" />;

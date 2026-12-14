@@ -27,6 +27,11 @@ import { VimMethodologyPanel } from "@/features/projects/components/vim-methodol
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import {
+  localizeCountry,
+  localizeProjectSector,
+  localizeProjectStatus,
+} from "@/lib/i18n/project-labels";
 import { analysisApi } from "@/lib/api/analysis-api";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { projectsApi } from "@/lib/api/projects-api";
@@ -124,17 +129,17 @@ export function OverviewTab({
   const infoTiles = [
     {
       label: t("common.status"),
-      value: <Badge variant="success">{project.status_label}</Badge>,
+      value: <Badge variant="success">{localizeProjectStatus(project.status, project.status_label, locale)}</Badge>,
       icon: <CheckCircle2 className="h-4 w-4" />,
     },
     {
       label: tri(locale, "Sector", "Sector", "Secteur"),
-      value: project.sector_label,
+      value: localizeProjectSector(project.sector, project.sector_label, locale),
       icon: <Briefcase className="h-4 w-4" />,
     },
     {
       label: tri(locale, "País", "Country", "Pays"),
-      value: project.country_label,
+      value: localizeCountry(project.country, project.country_label, locale),
       icon: <Globe2 className="h-4 w-4" />,
     },
     {

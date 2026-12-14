@@ -460,6 +460,176 @@ export function getPlanDescription(plan: SubscriptionPlan, locale: AppLocale): s
   }
 }
 
+const PLAN_NAME_LABELS: Record<string, { pt: string; en: string; fr: string }> = {
+  free: { pt: "Gratuito", en: "Free", fr: "Gratuit" },
+  starter: { pt: "Starter", en: "Starter", fr: "Starter" },
+  business: { pt: "Business", en: "Business", fr: "Business" },
+  enterprise: { pt: "Enterprise", en: "Enterprise", fr: "Enterprise" },
+  academia_institutional: {
+    pt: "Academia Institucional",
+    en: "Institutional Academia",
+    fr: "Académie Institutionnelle",
+  },
+  government: { pt: "Governo", en: "Government", fr: "Gouvernement" },
+  ipo_advisory: {
+    pt: "IPO & Corporate Valuation (Add-On)",
+    en: "IPO & Corporate Valuation (Add-On)",
+    fr: "IPO & Évaluation d'Entreprise (Add-On)",
+  },
+};
+
+export function getPlanDisplayName(
+  plan: { code?: string | null; name?: string | null } | null | undefined,
+  locale: AppLocale,
+  fallbackFree?: string,
+): string {
+  const code = (plan?.code ?? "").trim().toLowerCase();
+  if (code && PLAN_NAME_LABELS[code]) {
+    const entry = PLAN_NAME_LABELS[code];
+    return tri(locale, entry.pt, entry.en, entry.fr);
+  }
+  const raw = (plan?.name ?? "").trim();
+  if (raw.toLowerCase() === "gratuito") {
+    return tri(locale, "Gratuito", "Free", "Gratuit");
+  }
+  return raw || fallbackFree || tri(locale, "Gratuito", "Free", "Gratuit");
+}
+
+const PLAN_RECOMMENDATION_FALLBACKS: Record<
+  string,
+  {
+    headline: { pt: string; en: string; fr: string };
+    reason: { pt: string; en: string; fr: string };
+    upgrade: { pt: string; en: string; fr: string };
+  }
+> = {
+  starter: {
+    headline: {
+      pt: "Ideal para começar com rigor bancário",
+      en: "Ideal to start with bank-grade rigour",
+      fr: "Idéal pour démarrer avec une rigueur bancaire",
+    },
+    reason: {
+      pt: "Se gere até 20 estudos e precisa de scraping moderado, o Starter equilibra custo e credibilidade perante investidores.",
+      en: "If you run up to 20 studies and need moderate scraping, Starter balances cost and credibility with investors.",
+      fr: "Si vous gérez jusqu'à 20 études avec un scraping modéré, Starter équilibre coût et crédibilité auprès des investisseurs.",
+    },
+    upgrade: {
+      pt: "Precisa de equipa ou API bancária? Considere o Business.",
+      en: "Need a team or bank API? Consider Business.",
+      fr: "Besoin d'une équipe ou d'une API bancaire ? Optez pour Business.",
+    },
+  },
+  business: {
+    headline: {
+      pt: "O sweet spot para consultoras em crescimento",
+      en: "The sweet spot for growing consultancies",
+      fr: "Le choix optimal pour les cabinets en croissance",
+    },
+    reason: {
+      pt: "Projetos ilimitados, 500 itens de scraping/mês e integrações ERP reduzem o tempo até ao relatório aprovado pelo banco.",
+      en: "Unlimited projects, 500 scraping items/month and ERP integrations shorten time to bank-ready reports.",
+      fr: "Projets illimités, 500 articles de scraping/mois et intégrations ERP accélèrent la validation bancaire des rapports.",
+    },
+    upgrade: {
+      pt: "Operação multi-sede ou banca? O Enterprise desbloqueia onboarding dedicado.",
+      en: "Multi-site or banking ops? Enterprise unlocks dedicated onboarding.",
+      fr: "Opérations multi-sites ou bancaires ? Enterprise inclut un accompagnement dédié.",
+    },
+  },
+  enterprise: {
+    headline: {
+      pt: "Escala institucional com suporte dedicado",
+      en: "Institutional scale with dedicated support",
+      fr: "Échelle institutionnelle avec support dédié",
+    },
+    reason: {
+      pt: "Para bancos, holdings e grandes consultoras que exigem utilizadores ilimitados, consultoria incluída e SLA de 4 horas.",
+      en: "For banks, holdings and large firms needing unlimited users, included consulting and a 4-hour SLA.",
+      fr: "Pour banques, holdings et grands groupes exigeant utilisateurs illimités, conseil inclus et SLA de 4 heures.",
+    },
+    upgrade: {
+      pt: "Campanha activa: aproveite 20% sobre o preço de referência.",
+      en: "Active campaign: enjoy 20% off the reference price.",
+      fr: "Campagne en cours : profitez de 20 % de remise sur le tarif de référence.",
+    },
+  },
+  academia_institutional: {
+    headline: {
+      pt: "Formação e investigação com licença institucional",
+      en: "Teaching and research with an institutional licence",
+      fr: "Enseignement et recherche sous licence institutionnelle",
+    },
+    reason: {
+      pt: "Licenciamento para docentes e alunos, manual académico e certificação de competências em viabilidade.",
+      en: "Licence for faculty and students, academic manual and feasibility skills certification.",
+      fr: "Licence enseignants et étudiants, manuel académique et certification des compétences en faisabilité.",
+    },
+    upgrade: {
+      pt: "Combine com parceria MOU para condições de volume.",
+      en: "Combine with an MOU partnership for volume terms.",
+      fr: "Associez à un partenariat MOU pour des conditions de volume.",
+    },
+  },
+  government: {
+    headline: {
+      pt: "Conformidade e integração para o sector público",
+      en: "Compliance and integration for the public sector",
+      fr: "Conformité et intégration pour le secteur public",
+    },
+    reason: {
+      pt: "Relatórios personalizados, integração com sistemas governamentais e suporte 24/7 para programas de investimento público.",
+      en: "Custom reports, government system integration and 24/7 support for public investment programmes.",
+      fr: "Rapports sur mesure, intégration aux systèmes publics et support 24/7 pour les programmes d'investissement.",
+    },
+    upgrade: {
+      pt: "Contacte comercial para proposta formal e SLA contratual.",
+      en: "Contact sales for a formal proposal and contractual SLA.",
+      fr: "Contactez notre équipe commerciale pour une offre formelle et un SLA contractuel.",
+    },
+  },
+  ipo_advisory: {
+    headline: {
+      pt: "Preparação completa para IPO em bolsas africanas",
+      en: "End-to-end IPO readiness for African exchanges",
+      fr: "Préparation complète aux introductions en bourse africaines",
+    },
+    reason: {
+      pt: "Modelo 9 abas Excel, Prospecto IPO 14 capítulos, Valuation 4 métodos (DCF, Múltiplos, NAV, SOTP), Due Diligence 5 frentes e Checklist BODIVA/JSE/NGX/BVM/BVC/CSE/EGX.",
+      en: "9-tab Excel model, 14-chapter IPO Prospectus, 4-method Valuation (DCF, Multiples, NAV, SOTP), 5-stream Due Diligence and Pan-African exchange readiness checklists.",
+      fr: "Modèle Excel 9 onglets, Prospectus IPO 14 chapitres, Évaluation 4 méthodes (DCF, Multiples, ANR, SOTP), Due Diligence 5 volets et listes bourses panafricaines.",
+    },
+    upgrade: {
+      pt: "Inclui todos os entregáveis Big Four para apresentação a bancos de investimento e reguladores.",
+      en: "Includes full Big Four ECM deliverables for investment banks and capital markets regulators.",
+      fr: "Inclut tous les livrables ECM pour les banques d'investissement et les régulateurs boursiers.",
+    },
+  },
+};
+
+export function getPlanRecommendation(
+  plan: SubscriptionPlan,
+  locale: AppLocale,
+): { headline?: string; reason?: string; upgrade?: string } {
+  const rec = plan.recommendation;
+  const fb = PLAN_RECOMMENDATION_FALLBACKS[plan.code];
+  const pick = (
+    apiPt: string | undefined,
+    apiEn: string | undefined,
+    apiFr: string | undefined,
+    mapVal: { pt: string; en: string; fr: string } | undefined,
+  ): string | undefined => {
+    if (locale === "fr") return apiFr || mapVal?.fr || apiEn || apiPt;
+    if (locale === "en") return apiEn || mapVal?.en || apiPt;
+    return apiPt || mapVal?.pt;
+  };
+  return {
+    headline: pick(rec?.headline_pt, rec?.headline_en, rec?.headline_fr, fb?.headline),
+    reason: pick(rec?.reason_pt, rec?.reason_en, rec?.reason_fr, fb?.reason),
+    upgrade: pick(rec?.upgrade_pt, rec?.upgrade_en, rec?.upgrade_fr, fb?.upgrade),
+  };
+}
+
 export const COMPARISON_ROWS = [
   { label: "Projetos activos", starter: "20", business: "Ilimitado", enterprise: "Ilimitado", academia: "Ilimitado", governo: "Ilimitado" },
   { label: "Scraping automático", starter: "50/mês", business: "500/mês", enterprise: "Ilimitado", academia: "Ilimitado", governo: "Ilimitado" },

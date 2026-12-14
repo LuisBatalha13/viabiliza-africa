@@ -59,6 +59,7 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
     "starter": {
         "headline_pt": "Ideal para começar com rigor bancário",
         "headline_en": "Ideal to start with bank-grade rigour",
+        "headline_fr": "Idéal pour démarrer avec une rigueur bancaire",
         "reason_pt": (
             "Se gere até 20 estudos e precisa de scraping moderado, o Starter "
             "equilibra custo e credibilidade perante investidores."
@@ -67,12 +68,18 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
             "If you run up to 20 studies and need moderate scraping, Starter "
             "balances cost and credibility with investors."
         ),
+        "reason_fr": (
+            "Si vous gérez jusqu'à 20 études avec un scraping modéré, Starter "
+            "équilibre coût et crédibilité auprès des investisseurs."
+        ),
         "upgrade_pt": "Precisa de equipa ou API bancária? Considere o Business.",
         "upgrade_en": "Need a team or bank API? Consider Business.",
+        "upgrade_fr": "Besoin d'une équipe ou d'une API bancaire ? Optez pour Business.",
     },
     "business": {
         "headline_pt": "O sweet spot para consultoras em crescimento",
         "headline_en": "The sweet spot for growing consultancies",
+        "headline_fr": "Le choix optimal pour les cabinets en croissance",
         "reason_pt": (
             "Projetos ilimitados, 500 itens de scraping/mês e integrações ERP "
             "reduzem o tempo até ao relatório aprovado pelo banco."
@@ -81,12 +88,18 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
             "Unlimited projects, 500 scraping items/month and ERP integrations "
             "shorten time to bank-ready reports."
         ),
+        "reason_fr": (
+            "Projets illimités, 500 articles de scraping/mois et intégrations ERP "
+            "accélèrent la validation bancaire des rapports."
+        ),
         "upgrade_pt": "Operação multi-sede ou banca? O Enterprise desbloqueia onboarding dedicado.",
         "upgrade_en": "Multi-site or banking ops? Enterprise unlocks dedicated onboarding.",
+        "upgrade_fr": "Opérations multi-sites ou bancaires ? Enterprise inclut un accompagnement dédié.",
     },
     "enterprise": {
         "headline_pt": "Escala institucional com suporte dedicado",
         "headline_en": "Institutional scale with dedicated support",
+        "headline_fr": "Échelle institutionnelle avec support dédié",
         "reason_pt": (
             "Para bancos, holdings e grandes consultoras que exigem utilizadores "
             "ilimitados, consultoria incluída e SLA de 4 horas."
@@ -95,12 +108,18 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
             "For banks, holdings and large firms needing unlimited users, "
             "included consulting and a 4-hour SLA."
         ),
+        "reason_fr": (
+            "Pour banques, holdings et grands groupes exigeant utilisateurs illimités, "
+            "conseil inclus et SLA de 4 heures."
+        ),
         "upgrade_pt": "Campanha activa: aproveite 20% sobre o preço de referência.",
         "upgrade_en": "Active campaign: enjoy 20% off the reference price.",
+        "upgrade_fr": "Campagne en cours : profitez de 20 % de remise sur le tarif de référence.",
     },
     "academia_institutional": {
         "headline_pt": "Formação e investigação com licença institucional",
         "headline_en": "Teaching and research with an institutional licence",
+        "headline_fr": "Enseignement et recherche sous licence institutionnelle",
         "reason_pt": (
             "Licenciamento para docentes e alunos, manual académico e certificação "
             "de competências em viabilidade."
@@ -109,12 +128,18 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
             "Licence for faculty and students, academic manual and "
             "feasibility skills certification."
         ),
+        "reason_fr": (
+            "Licence enseignants et étudiants, manuel académique et "
+            "certification des compétences en faisabilité."
+        ),
         "upgrade_pt": "Combine com parceria MOU para condições de volume.",
         "upgrade_en": "Combine with an MOU partnership for volume terms.",
+        "upgrade_fr": "Associez à un partenariat MOU pour des conditions de volume.",
     },
     "government": {
         "headline_pt": "Conformidade e integração para o sector público",
         "headline_en": "Compliance and integration for the public sector",
+        "headline_fr": "Conformité et intégration pour le secteur public",
         "reason_pt": (
             "Relatórios personalizados, integração com sistemas governamentais "
             "e suporte 24/7 para programas de investimento público."
@@ -123,12 +148,18 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
             "Custom reports, government system integration and 24/7 support "
             "for public investment programmes."
         ),
+        "reason_fr": (
+            "Rapports sur mesure, intégration aux systèmes publics et support 24/7 "
+            "pour les programmes d'investissement."
+        ),
         "upgrade_pt": "Contacte comercial para proposta formal e SLA contratual.",
         "upgrade_en": "Contact sales for a formal proposal and contractual SLA.",
+        "upgrade_fr": "Contactez notre équipe commerciale pour une offre formelle et un SLA contractuel.",
     },
     "ipo_advisory": {
         "headline_pt": "Preparação completa para IPO em bolsas africanas",
         "headline_en": "End-to-end IPO readiness for African exchanges",
+        "headline_fr": "Préparation complète aux introductions en bourse africaines",
         "reason_pt": (
             "Modelo 9 abas Excel, Prospecto IPO 14 capítulos, Valuation 4 métodos (DCF, Múltiplos, NAV, SOTP), "
             "Due Diligence 5 frentes e Checklist BODIVA/JSE/NGX/BVM/BVC/CSE/EGX."
@@ -137,8 +168,13 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
             "9-tab Excel model, 14-chapter IPO Prospectus, 4-method Valuation (DCF, Multiples, NAV, SOTP), "
             "5-stream Due Diligence and Pan-African exchange readiness checklists."
         ),
+        "reason_fr": (
+            "Modèle Excel 9 onglets, Prospectus IPO 14 chapitres, Évaluation 4 méthodes (DCF, Multiples, ANR, SOTP), "
+            "Due Diligence 5 volets et listes bourses panafricaines."
+        ),
         "upgrade_pt": "Inclui todos os entregáveis Big Four para apresentação a bancos de investimento e reguladores.",
         "upgrade_en": "Includes full Big Four ECM deliverables for investment banks and capital markets regulators.",
+        "upgrade_fr": "Inclut tous les livrables ECM pour les banques d'investissement et les régulateurs boursiers.",
     },
 }
 

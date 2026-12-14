@@ -9,15 +9,19 @@ export interface PricingPromotion {
   ends_at?: string | null;
   label_pt?: string | null;
   label_en?: string | null;
+  label_fr?: string | null;
 }
 
 export interface PlanRecommendation {
   headline_pt?: string;
   headline_en?: string;
+  headline_fr?: string;
   reason_pt?: string;
   reason_en?: string;
+  reason_fr?: string;
   upgrade_pt?: string;
   upgrade_en?: string;
+  upgrade_fr?: string;
 }
 
 export interface PlanPricingPreview {

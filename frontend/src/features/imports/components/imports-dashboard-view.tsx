@@ -28,6 +28,7 @@ import {
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { localizeCountry, localizeIneCategory } from "@/lib/i18n/project-labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -175,8 +176,8 @@ export function ImportsDashboardView() {
     void loadAll();
   }, [loadAll]);
 
-  const catName = (c: { name_pt: string; name_en?: string }) =>
-    tri(locale, c.name_pt, c.name_en || c.name_pt, c.name_en || c.name_pt);
+  const catName = (c: { category_code?: string; code?: string; name_pt: string; name_en?: string }) =>
+    localizeIneCategory(c.category_code || c.code, c.name_pt, c.name_en, locale);
 
   const filteredCategories = useMemo(() => {
     const items = dashboard?.categories ?? [];
@@ -551,7 +552,10 @@ export function ImportsDashboardView() {
             {s ? `${s.avg_iti_pct >= 0 ? "+" : ""}${s.avg_iti_pct.toFixed(1)}%` : "—"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {tri(locale, "Pressão topo:", "Top pressure:", "Pression max :")} {s?.top_pressure_category?.slice(0, 26) ?? "—"}
+            {tri(locale, "Pressão topo:", "Top pressure:", "Pression max :")}{" "}
+            {s?.top_pressure_category
+              ? localizeIneCategory(undefined, s.top_pressure_category, s.top_pressure_category, locale).slice(0, 26)
+              : "—"}
           </p>
         </Card>
 
@@ -665,9 +669,9 @@ export function ImportsDashboardView() {
             <Input
               placeholder={tri(
                 locale,
-                "Pesquisar categoria INE, código ou país de origem...",
-                "Search INE category, code or origin country...",
-                "Rechercher catégorie INE, code ou pays d'origine...",
+                "Pesquisar categoria INE, código ou país...",
+                "Search INE category, code or origin...",
+                "Rechercher catégorie INE ou pays...",
               )}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -723,7 +727,8 @@ export function ImportsDashboardView() {
                         {row.concentration_risk ? (
                           <Badge variant="danger">
                             {tri(locale, "Concentração", "Concentration", "Concentration")}{" "}
-                            {row.origin_country_top5[0]?.country} ({row.origin_country_top5[0]?.share_pct.toFixed(0)}%)
+                            {localizeCountry(undefined, row.origin_country_top5[0]?.country, locale)} (
+                            {row.origin_country_top5[0]?.share_pct.toFixed(0)}%)
                           </Badge>
                         ) : null}
                       </div>
@@ -816,7 +821,7 @@ export function ImportsDashboardView() {
                         <td className="px-4 py-3">
                           {top1 ? (
                             <span className={row.concentration_risk ? "font-semibold text-rose-700" : "text-slate-700"}>
-                              {top1.country} ({top1.share_pct.toFixed(1)}%)
+                              {localizeCountry(undefined, top1.country, locale)} ({top1.share_pct.toFixed(1)}%)
                             </span>
                           ) : (
                             "—"

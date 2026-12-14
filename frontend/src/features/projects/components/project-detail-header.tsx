@@ -3,12 +3,18 @@
 import Link from "next/link";
 import { ArrowLeft, Building2, Trash2 } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   compactProjectLabel,
   projectNamesMatch,
 } from "@/features/projects/lib/project-display";
+import {
+  localizeCountry,
+  localizeProjectSector,
+  localizeProjectStatus,
+} from "@/lib/i18n/project-labels";
 import type { Project } from "@/lib/types/project";
 import { cn } from "@/lib/utils/cn";
 
@@ -38,14 +44,15 @@ export function ProjectDetailHeader({
   sharedLabel,
   compact = false,
 }: ProjectDetailHeaderProps) {
+  const { locale } = useI18n();
   const displayName = compactProjectLabel(project.name, compact ? 56 : 72);
   const showCompany =
     project.company_name?.trim() &&
     !projectNamesMatch(project.name, project.company_name);
 
   const metaParts = [
-    project.sector_label,
-    project.country_label,
+    localizeProjectSector(project.sector, project.sector_label, locale),
+    localizeCountry(project.country, project.country_label, locale),
     showCompany ? compactProjectLabel(project.company_name!, 36) : null,
   ].filter(Boolean);
 
@@ -94,7 +101,7 @@ export function ProjectDetailHeader({
             </h1>
             <div className="flex shrink-0 flex-wrap items-center gap-1">
               <Badge variant={statusVariant(project.status)} className="text-[10px] px-1.5 py-0">
-                {project.status_label}
+                {localizeProjectStatus(project.status, project.status_label, locale)}
               </Badge>
               {project.is_shared && !project.is_owner ? (
                 <Badge variant="info" className="text-[10px] px-1.5 py-0">

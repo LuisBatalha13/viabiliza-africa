@@ -6,6 +6,7 @@ import { ArrowRight, CheckCircle2, FolderPlus, Sparkles, TrendingUp } from "luci
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
+import { getPlanDisplayName } from "@/lib/data/pricing-plans";
 import type { MySubscriptionResponse } from "@/lib/types/subscription";
 
 type WelcomePanelProps = {
@@ -23,9 +24,9 @@ export function WelcomePanel({
   canCreateProjects,
   projectsTotal,
 }: WelcomePanelProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
 
-  const planName = subscription?.plan.name ?? t("onboarding.freePlan");
+  const planName = getPlanDisplayName(subscription?.plan, locale, t("onboarding.freePlan"));
   const projectsUsed = subscription?.usage.projects_count ?? projectsTotal;
   const projectsLimit = subscription?.usage.projects_limit ?? subscription?.capabilities.projects_limit;
   const limitLabel =
