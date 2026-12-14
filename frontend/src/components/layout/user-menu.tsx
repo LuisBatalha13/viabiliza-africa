@@ -59,7 +59,7 @@ export function UserMenu({ user, onLogout, className }: UserMenuProps) {
           open && "border-emerald-200 bg-emerald-50/30 ring-2 ring-emerald-100",
         )}
       >
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-100 to-zinc-200 text-xs font-semibold text-zinc-700 ring-1 ring-white">
+        <span className="va-preserve-ink flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-zinc-100 to-zinc-200 text-xs font-semibold text-zinc-700 ring-1 ring-white">
           {initials}
         </span>
         <span className="hidden sm:inline truncate max-w-[140px] text-sm font-medium text-zinc-800">{user.full_name}</span>

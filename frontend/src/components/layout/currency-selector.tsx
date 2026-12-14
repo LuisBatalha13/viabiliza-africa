@@ -42,7 +42,7 @@ export function CurrencySelector({ className }: CurrencySelectorProps) {
           open && "border-emerald-200 bg-emerald-50/40 ring-2 ring-emerald-100",
         )}
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700">
+        <span className="va-preserve-ink flex h-6 w-6 items-center justify-center rounded-full bg-emerald-50 text-xs font-bold text-emerald-700">
           {current.symbol}
         </span>
         <span>{current.label}</span>

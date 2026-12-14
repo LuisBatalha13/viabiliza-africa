@@ -3527,7 +3527,8 @@ html[data-theme-mode="dark"] .va-themed-shell .va-sidebar {
 html[data-theme-mode="dark"] .va-themed-shell .va-sidebar a,
 html[data-theme-mode="dark"] .va-themed-shell .va-sidebar button,
 html[data-theme-mode="dark"] .va-themed-shell .va-sidebar p,
-html[data-theme-mode="dark"] .va-themed-shell .va-sidebar span {
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar span,
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar svg {
   color: var(--foreground);
 }
 
@@ -3573,7 +3574,7 @@ html[data-theme-mode="dark"] .va-themed-shell header {
   backdrop-filter: blur(14px);
 }
 
-html[data-theme-mode="dark"] .va-themed-shell header :is(button, a):not(.va-light-surface):not(.va-light-surface *) {
+html[data-theme-mode="dark"] .va-themed-shell header :is(button, a, button *, a *):not(.va-light-surface):not(.va-light-surface *):not(.va-preserve-ink):not(.va-preserve-ink *) {
   color: var(--foreground);
 }
 

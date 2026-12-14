@@ -187,7 +187,7 @@ export default function ProtectedLayout({
         <ClientErrorReporter />
         <ProductTour />
         <ScreenGuideDialog />
-        {pathname !== "/projects" ? <FloatingProjectChat /> : null}
+        {pathname !== "/projects" && pathname !== "/preferencias" ? <FloatingProjectChat /> : null}
 
         <MobileBottomNav user={user} onOpenMenu={() => setMobileDrawerOpen(true)} />
       </div>

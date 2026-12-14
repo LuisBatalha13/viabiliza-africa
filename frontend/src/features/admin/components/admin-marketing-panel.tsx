@@ -471,8 +471,8 @@ export function AdminMarketingPanel() {
                 const count = ck?.contacts_by_category?.[cat.id] ?? 0;
                 return (
                   <div key={cat.id} className="rounded-xl border border-zinc-100 bg-zinc-50/70 px-3 py-2 text-xs">
-                    <p className="truncate font-medium text-zinc-600">{t3(cat.pt, cat.en, cat.fr)}</p>
-                    <p className="text-base font-bold text-zinc-900">{count}</p>
+                    <p className="font-medium leading-snug text-zinc-600">{t3(cat.pt, cat.en, cat.fr)}</p>
+                    <p className="mt-0.5 text-base font-bold text-zinc-900">{count}</p>
                   </div>
                 );
               })}
