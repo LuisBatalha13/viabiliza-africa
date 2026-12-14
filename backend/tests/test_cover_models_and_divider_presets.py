@@ -85,7 +85,7 @@ class _FakeSubRepo:
 
 class TestCoverModelsAndDividerPresets(unittest.TestCase):
     def test_catalog_contains_standard_and_premium_tiers(self):
-        self.assertEqual(len(COVER_MODELS), 5)
+        self.assertEqual(len(COVER_MODELS), 6)
         standard_covers = [c["id"] for c in COVER_MODELS if c["tier"] == "standard"]
         premium_covers = list_premium_cover_ids()
         self.assertEqual(
@@ -94,7 +94,7 @@ class TestCoverModelsAndDividerPresets(unittest.TestCase):
         )
         self.assertEqual(
             premium_covers,
-            {"candlestick_flag_premium", "sovereign_heritage_premium"},
+            {"candlestick_flag_premium", "sovereign_heritage_premium", "sovereign_map_executive_premium"},
         )
 
         self.assertEqual(len(DIVIDER_PRESETS), 8)
@@ -126,6 +126,8 @@ class TestCoverModelsAndDividerPresets(unittest.TestCase):
             ("AO", "pt", "AOA", "navy_duotone_editorial", "RELATÓRIO DE VIABILIDADE — ANGOLA"),
             ("AO", "pt", "AOA", "geometric_diagonal", "ESTUDO DE VIABILIDADE DE INVESTIMENTO"),
             ("AO", "pt", "AOA", "candlestick_flag_premium", "RELATÓRIO DE VIABILIDADE — ANGOLA"),
+            ("AO", "pt", "AOA", "sovereign_map_executive_premium", "RELATÓRIO DE VIABILIDADE — ANGOLA"),
+            ("SN", "fr", "XOF", "sovereign_map_executive_premium", "RAPPORT DE FAISABILITÉ — SÉNÉGAL"),
             ("BW", "en", "BWP", "sovereign_heritage_premium", "FEASIBILITY REPORT — BOTSWANA"),
             ("KE", "en", "KES", "sovereign_heritage_premium", "FEASIBILITY REPORT"),
             ("ZA", "en", "ZAR", "geometric_diagonal", "INVESTMENT FEASIBILITY STUDY"),

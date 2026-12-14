@@ -60,6 +60,17 @@ COVER_MODELS: list[dict[str, Any]] = [
         "description_fr": "Édition prestige : drapeau national, bordure traditionnelle africaine, chandeliers financiers et art Sona Tchokwe en or.",
         "preview": {"bg": "#111827", "primary": "#FFFFFF", "accent": "#D97706", "layout": "sovereign_heritage"},
     },
+    {
+        "id": "sovereign_map_executive_premium",
+        "tier": "premium",
+        "label_pt": "Mapa Soberano, Geometria & Candlestick (Premium)",
+        "label_en": "Sovereign Map, Geometry & Candlestick (Premium)",
+        "label_fr": "Carte Souveraine, Géométrie & Chandeliers (Premium)",
+        "description_pt": "Tela azul-marinho facetada com coluna tradicional, mapa em ouro, candlestick financeiro e bandeira nacional na base.",
+        "description_en": "Faceted royal-navy canvas featuring traditional woven column, golden map glow, candlestick telemetry & bottom flag.",
+        "description_fr": "Toile bleu marine à facettes avec colonne traditionnelle, carte dorée, chandeliers financiers et drapeau en pied.",
+        "preview": {"bg": "#0B2C52", "primary": "#FFFFFF", "accent": "#F59E0B", "layout": "sovereign_map_executive"},
+    },
 ]
 
 DIVIDER_PRESETS: list[dict[str, Any]] = [

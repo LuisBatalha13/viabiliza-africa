@@ -14,6 +14,7 @@ from reportlab.lib.units import cm
 from reportlab.lib.utils import ImageReader
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+COVERS_DIR = ASSETS_DIR / "covers"
 PHOTOS_DIR = ASSETS_DIR / "photos"
 DIVIDERS_DIR = ASSETS_DIR / "dividers"
 FLAGS_DIR = ASSETS_DIR / "flags"
@@ -1310,6 +1311,43 @@ def _load_full_bleed_cover_backdrop_bytes(country: str, cover_model: str) -> byt
                 dark_base[:, :bw, :] = np.asarray(b_im, dtype=np.float32)
 
         out_arr = np.clip(dark_base, 0, 255).astype(np.uint8)
+    elif model == "sovereign_map_executive_premium":
+        master_path = COVERS_DIR / "angola_sovereign_map_cover.jpg"
+        if code == "AO" and master_path.exists():
+            master = Image.open(master_path).convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
+            arr = np.asarray(master, dtype=np.float32)
+            # Véu escuro sutil apenas na zona de leitura do título dinâmico (mantém mapa ouro e gráficos intactos)
+            y_band = np.exp(-((y_frac - 0.56) ** 2) / (2.0 * (0.14 ** 2)))
+            x_band = np.clip(1.0 - (xx / float(W) - 0.62) / 0.28, 0.0, 1.0)
+            read_veil = (0.28 * y_band * x_band)[..., None]
+            arr = arr * (1.0 - read_veil) + np.array([8.0, 28.0, 58.0], dtype=np.float32) * read_veil
+            out_arr = np.clip(arr, 0, 255).astype(np.uint8)
+        else:
+            # Versão adaptada fiel ao layout azul-marinho para os demais 28 países africanos
+            base = np.zeros((H, W, 3), dtype=np.float32)
+            base[:, :] = np.array([11.0, 44.0, 82.0], dtype=np.float32)
+            grad = (1.0 - 0.25 * y_frac)[..., None]
+            base = base * grad
+            if master_path.exists():
+                m_im = Image.open(master_path).convert("RGB").resize((W, H), Image.Resampling.LANCZOS)
+                m_arr = np.asarray(m_im, dtype=np.float32)
+                # Preserva coluna geométrica esquerda do acervo
+                base[:, :170, :] = m_arr[:, :170, :]
+            ov_path = TEXTURES_DIR / "financial_candlestick_overlay.jpg"
+            if ov_path.exists():
+                ov_h = 500
+                ov = Image.open(ov_path).convert("RGB").resize((W, ov_h), Image.Resampling.LANCZOS)
+                ov_arr = np.asarray(ov, dtype=np.float32)
+                mask_y = np.clip(np.linspace(0.0, 1.0, ov_h)[:, None] / 0.35, 0.0, 1.0)[..., None] * 0.72
+                base[H - ov_h :, :, :] = np.clip(
+                    base[H - ov_h :, :, :] * (1.0 - mask_y * 0.45) + ov_arr * (mask_y * 0.8),
+                    0,
+                    255,
+                )
+            # Faixa diagonal na base com a bandeira do país do estudo
+            flag_mask = (yy > (H * 0.96 - (xx - W * 0.18) * 0.22)) & (xx > W * 0.16) & (xx < W * 0.62)
+            base[flag_mask] = waved[flag_mask]
+            out_arr = np.clip(base, 0, 255).astype(np.uint8)
     else:
         out_arr = np.clip(waved, 0, 255).astype(np.uint8)
 

@@ -2,6 +2,7 @@
 
 import { Crown, Lock, Sparkles } from "lucide-react";
 
+import { tri } from "@/i18n/tri";
 import type {
   ReportCoverModelId,
   ReportCoverModelOption,
@@ -61,9 +62,22 @@ export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [
     tier: "premium",
     label_pt: "Património Africano & Sona Ouro (Premium)",
     label_en: "African Heritage & Gold Sona (Premium)",
+    label_fr: "Patrimoine Africain & Sona Or (Premium)",
     description_pt: "Bandeira completa do país, cercadura tecida tradicional africana, candlestick e ornamento Sona ouro.",
     description_en: "Full national flag, traditional woven African border, candlestick & golden Tchokwe Sona art.",
+    description_fr: "Drapeau national complet, bordure traditionnelle africaine, chandeliers et art Sona or.",
     preview: { bg: "#111827", primary: "#FFFFFF", accent: "#D97706", layout: "sovereign_heritage" },
+  },
+  {
+    id: "sovereign_map_executive_premium",
+    tier: "premium",
+    label_pt: "Mapa Soberano, Geometria & Candlestick (Premium)",
+    label_en: "Sovereign Map, Geometry & Candlestick (Premium)",
+    label_fr: "Carte Souveraine, Géométrie & Chandeliers (Premium)",
+    description_pt: "Tela azul-marinho facetada com coluna tradicional, mapa em ouro, candlestick financeiro e bandeira na base.",
+    description_en: "Faceted royal-navy canvas with woven column, golden map glow, candlestick telemetry & bottom flag.",
+    description_fr: "Toile bleu marine à facettes avec colonne traditionnelle, carte dorée, chandeliers et drapeau en pied.",
+    preview: { bg: "#0B2C52", primary: "#FFFFFF", accent: "#F59E0B", layout: "sovereign_map_executive" },
   },
 ];
 
@@ -191,6 +205,18 @@ function CoverMiniThumbnail({ preview }: { preview: ReportCoverModelOption["prev
             style={{ clipPath: "polygon(0 80%, 35% 40%, 65% 65%, 100% 15%, 100% 100%, 0 100%)" }}
           />
         </div>
+      ) : preview.layout === "sovereign_map_executive" ? (
+        <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#0B2C52] via-[#0E3A5D] to-[#061A33] p-1 pl-2">
+          <div className="absolute inset-y-0 left-0.5 w-1 border-r border-sky-300/20 bg-sky-200/15" />
+          <div className="ml-auto mr-0.5 mt-0.5 h-3.5 w-3 rounded-sm border border-amber-400/75 bg-amber-400/20 shadow-[0_0_6px_rgba(245,158,11,0.5)]" />
+          <div className="mt-1.5 h-1.5 w-6 bg-white" />
+          <div className="mt-0.5 h-1 w-4 bg-sky-200/80" />
+          <div
+            className="absolute inset-x-2 bottom-1 h-4 bg-amber-400/45"
+            style={{ clipPath: "polygon(0 85%, 35% 50%, 65% 60%, 100% 10%, 100% 100%, 0 100%)" }}
+          />
+          <div className="absolute bottom-0 left-2 h-1.5 w-5 -rotate-12 bg-gradient-to-r from-red-600 via-zinc-900 to-amber-500" />
+        </div>
       ) : (
         <div className="relative h-full w-full bg-gradient-to-b from-emerald-800 via-zinc-900 to-amber-950 p-1 pl-2">
           <div className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-amber-500 via-red-700 to-amber-600" />
@@ -216,14 +242,16 @@ export function CoverModelSelector({
   hasPremiumAccess: boolean;
   onSelect: (id: ReportCoverModelId) => void;
 }) {
-  const isEn = locale === "en";
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   return (
     <div className="space-y-2 sm:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-700">
-          {isEn
-            ? "Cover Design Model (Country Flag & Tier)"
-            : "Modelo Visual da Capa (Standard & Premium)"}
+          {t3(
+            "Modelo Visual da Capa (Standard & Premium)",
+            "Cover Design Model (Country Flag & Tier)",
+            "Modèle Visuel de Couverture (Standard & Premium)",
+          )}
         </label>
         {!hasPremiumAccess ? (
           <a
@@ -231,12 +259,20 @@ export function CoverModelSelector({
             className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
           >
             <Crown className="h-3 w-3 text-amber-600" />
-            {isEn ? "Unlock Premium Covers in /planos" : "Desbloquear Capas Premium em /planos"}
+            {t3(
+              "Desbloquear Capas Premium em /planos",
+              "Unlock Premium Covers in /planos",
+              "Débloquer les Couvertures Premium dans /planos",
+            )}
           </a>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
             <Sparkles className="h-3 w-3" />
-            {isEn ? "All Standard & Premium covers unlocked" : "Capas Standard & Premium desbloqueadas"}
+            {t3(
+              "Capas Standard & Premium desbloqueadas",
+              "All Standard & Premium covers unlocked",
+              "Toutes les couvertures Standard & Premium débloquées",
+            )}
           </span>
         )}
       </div>
@@ -263,7 +299,7 @@ export function CoverModelSelector({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-1.5">
                   <p className="truncate text-xs font-semibold text-zinc-900">
-                    {isEn ? model.label_en : model.label_pt}
+                    {t3(model.label_pt, model.label_en, model.label_fr || model.label_en)}
                   </p>
                   {isPremium ? (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-900">
@@ -277,7 +313,7 @@ export function CoverModelSelector({
                   )}
                 </div>
                 <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-zinc-600">
-                  {isEn ? model.description_en : model.description_pt}
+                  {t3(model.description_pt, model.description_en, model.description_fr || model.description_en)}
                 </p>
               </div>
             </button>
@@ -294,6 +330,7 @@ const PART_INFO: Array<{
   defaultPreset: string;
   titlePt: string;
   titleEn: string;
+  titleFr: string;
 }> = [
   {
     part: "I",
@@ -301,6 +338,7 @@ const PART_INFO: Array<{
     defaultPreset: "thinker_angola",
     titlePt: "Parte I — Enquadramento, Mercado & Ambiente Económico",
     titleEn: "Part I — Framework, Market & Macro Context",
+    titleFr: "Partie I — Cadre, Marché & Environnement Macroéconomique",
   },
   {
     part: "II",
@@ -308,6 +346,7 @@ const PART_INFO: Array<{
     defaultPreset: "njinga_dark_navy",
     titlePt: "Parte II — Estratégia, Governação, CAPEX/OPEX & Financiamento",
     titleEn: "Part II — Strategy, Governance, CAPEX/OPEX & Financing",
+    titleFr: "Partie II — Stratégie, Gouvernance, CAPEX/OPEX & Financement",
   },
   {
     part: "III",
@@ -315,6 +354,7 @@ const PART_INFO: Array<{
     defaultPreset: "serra_da_leba",
     titlePt: "Parte III — Engenharia Financeira, Viabilidade & Valuation",
     titleEn: "Part III — Financial Engineering, Viability & Valuation",
+    titleFr: "Partie III — Ingénierie Financière, Faisabilité & Valorisation",
   },
   {
     part: "IV",
@@ -322,6 +362,7 @@ const PART_INFO: Array<{
     defaultPreset: "esg_nature",
     titlePt: "Parte IV — Análise Económica, Riscos, ESG & Conclusões",
     titleEn: "Part IV — Economic Analysis, Risks, ESG & Conclusions",
+    titleFr: "Partie IV — Analyse Économique, Risques, ESG & Conclusions",
   },
 ];
 
@@ -341,19 +382,23 @@ export function DividerPresetsSelector({
     presetId: string | null,
   ) => void;
 }) {
-  const isEn = locale === "en";
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   return (
     <div className="space-y-2.5">
       <div>
         <label className="block text-xs font-semibold uppercase tracking-wide text-zinc-700">
-          {isEn
-            ? "Chapter Section Divider Pages (Part I – Part IV)"
-            : "Páginas Intercalares / Divisores por Capítulo (Parte I – Parte IV)"}
+          {t3(
+            "Páginas Intercalares / Divisores por Capítulo (Parte I – Parte IV)",
+            "Chapter Section Divider Pages (Part I – Part IV)",
+            "Pages Intercalaires / Séparateurs par Chapitre (Partie I – IV)",
+          )}
         </label>
         <p className="mt-0.5 text-[11px] text-zinc-500">
-          {isEn
-            ? "Choose the curated artwork divider for each section of the report."
-            : "Escolha a imagem e estilo editorial da página intercalar para cada grande Parte do relatório."}
+          {t3(
+            "Escolha a imagem e estilo editorial da página intercalar para cada grande Parte do relatório.",
+            "Choose the curated artwork divider for each section of the report.",
+            "Choisissez l'illustration éditoriale de la page intercalaire pour chaque Partie.",
+          )}
         </p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -366,7 +411,7 @@ export function DividerPresetsSelector({
           return (
             <div key={pInfo.part} className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-2.5">
               <p className="mb-1.5 text-[11px] font-semibold text-zinc-800">
-                {isEn ? pInfo.titleEn : pInfo.titlePt}
+                {t3(pInfo.titlePt, pInfo.titleEn, pInfo.titleFr)}
               </p>
               <select
                 value={current}
@@ -375,10 +420,10 @@ export function DividerPresetsSelector({
               >
                 {presets.map((pr) => {
                   const locked = pr.tier === "premium" && !hasPremiumAccess;
-                  const lbl = isEn ? pr.label_en : pr.label_pt;
+                  const lbl = t3(pr.label_pt, pr.label_en, pr.label_fr || pr.label_en);
                   return (
                     <option key={pr.id} value={pr.id} disabled={locked}>
-                      {lbl} {locked ? (isEn ? "(Locked — Business+)" : "(Bloqueado — Business+)") : ""}
+                      {lbl} {locked ? t3("(Bloqueado — Business+)", "(Locked — Business+)", "(Verrouillé — Business+)") : ""}
                     </option>
                   );
                 })}

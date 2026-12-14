@@ -23,15 +23,18 @@ export type ReportCoverModelId =
   | "navy_duotone_editorial"
   | "geometric_diagonal"
   | "candlestick_flag_premium"
-  | "sovereign_heritage_premium";
+  | "sovereign_heritage_premium"
+  | "sovereign_map_executive_premium";
 
 export interface ReportCoverModelOption {
   id: ReportCoverModelId;
   tier: "standard" | "premium";
   label_pt: string;
   label_en: string;
+  label_fr?: string;
   description_pt: string;
   description_en: string;
+  description_fr?: string;
   preview: {
     bg: string;
     primary: string;
@@ -48,6 +51,7 @@ export interface ReportDividerPresetOption {
   recommended_parts: Array<"I" | "II" | "III" | "IV">;
   label_pt: string;
   label_en: string;
+  label_fr?: string;
   dark_bg: string | null;
 }
 

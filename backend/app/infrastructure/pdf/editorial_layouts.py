@@ -293,9 +293,10 @@ def draw_pareto_cover_background(
         "navy_duotone_editorial",
         "candlestick_flag_premium",
         "sovereign_heritage_premium",
+        "sovereign_map_executive_premium",
     )
     has_left_border = model_id == "sovereign_heritage_premium"
-    margin_left = 1.65 * cm if not has_left_border else 1.75 * cm
+    margin_left = 2.15 * cm if model_id == "sovereign_map_executive_premium" else (1.65 * cm if not has_left_border else 1.75 * cm)
     margin_x = 1.65 * cm
     navy = PARETO_NAVY if theme.key in ("modern", "executive", "minimal") else theme.primary
     gold = PARETO_GOLD if theme.key != "corporate" else theme.accent_secondary
@@ -682,6 +683,7 @@ def build_pareto_cover_flowables(
         "navy_duotone_editorial",
         "candlestick_flag_premium",
         "sovereign_heritage_premium",
+        "sovereign_map_executive_premium",
     )
 
     title_color = colors.white if is_dark else (primary_color or PARETO_NAVY)
@@ -699,7 +701,12 @@ def build_pareto_cover_flowables(
     now_year = datetime.now().year
     end_year = now_year + max(int(horizon_years or 5), 1) - 1
 
-    flows: list = [Spacer(1, top_spacer if not is_dark else 4.25 * cm)]
+    eff_top_spacer = (
+        9.4 * cm
+        if model_id == "sovereign_map_executive_premium"
+        else (4.25 * cm if is_dark else top_spacer)
+    )
+    flows: list = [Spacer(1, eff_top_spacer)]
     flows.append(
         Paragraph(
             f"<font color='{eye_hex}'>▸ <b>{_xml_esc(eyebrow)}</b></font>",
