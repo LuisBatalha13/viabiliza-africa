@@ -120,7 +120,6 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const router = useRouter();
   const { user } = useAuth();
   const { locale } = useI18n();
-  const isEn = locale === "en";
   const [step, setStep] = useState(0);
   const [creationMode, setCreationMode] = useState<"quick" | "full">(project ? "full" : "quick");
   const [metadata, setMetadata] = useState<ProjectMetadata | null>(null);
@@ -152,7 +151,15 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   );
   const [geoInfo, setGeoInfo] = useState<string | null>(
     project?.geocode_verified
-      ? `Localização validada (${project.geocode_source === "google_maps" ? "Google Maps" : project.geocode_source === "osm_nominatim" ? "OpenStreetMap" : project.geocode_source === "interactive_map" ? "Mapa Interactivo" : "INE / África"})`
+      ? `${tri(locale, "Localização validada", "Location validated", "Localisation validée")} (${
+          project.geocode_source === "google_maps"
+            ? "Google Maps"
+            : project.geocode_source === "osm_nominatim"
+              ? "OpenStreetMap"
+              : project.geocode_source === "interactive_map"
+                ? tri(locale, "Mapa Interactivo", "Interactive Map", "Carte Interactive")
+                : tri(locale, "INE / África", "INE / Africa", "INE / Afrique")
+        })`
       : null,
   );
   const [geoTelemetry, setGeoTelemetry] = useState<GeoSiteTelemetry | null>(
@@ -190,7 +197,14 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       company_address: project?.company_address ?? "",
       company_activity:
         project?.company_activity ??
-        (prefill?.commodity ? `Processamento / Substituição de importações (${prefill.commodity})` : ""),
+        (prefill?.commodity
+          ? tri(
+              locale,
+              `Processamento / Substituição de importações (${prefill.commodity})`,
+              `Processing / Import substitution (${prefill.commodity})`,
+              `Transformation / Substitution d'importations (${prefill.commodity})`,
+            )
+          : ""),
       company_phone: project?.company_phone ?? "",
       company_email: project?.company_email ?? "",
       company_website: project?.company_website ?? "",
@@ -202,7 +216,12 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         project?.name ??
         prefill?.name ??
         (prefill?.commodity
-          ? `Unidade de Industrialização (${prefill.commodity.replace(/_/g, " ")})`
+          ? tri(
+              locale,
+              `Unidade de Industrialização (${prefill.commodity.replace(/_/g, " ")})`,
+              `Industrialization Unit (${prefill.commodity.replace(/_/g, " ")})`,
+              `Unité d'Industrialisation (${prefill.commodity.replace(/_/g, " ")})`,
+            )
           : ""),
       description: project?.description ?? "",
       sector: project?.sector ?? prefill?.sector ?? "",
@@ -335,7 +354,9 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
     async (nifOverride?: string) => {
       const nif = (nifOverride ?? form.getValues("company_tax_id"))?.trim();
       if (!nif) {
-        toast.error("Indique o NIF da empresa");
+        toast.error(
+          tri(locale, "Indique o NIF da empresa", "Enter the company Tax ID", "Indiquez le NIF de l'entreprise"),
+        );
         return;
       }
       setLookingUpNif(true);
@@ -363,16 +384,41 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           form.setValue("company_email", result.email);
         }
         if (!form.getValues("name")?.trim() && result.company_name) {
-          form.setValue("name", `Viabilidade — ${result.company_name}`, { shouldValidate: true });
+          form.setValue(
+            "name",
+            tri(
+              locale,
+              `Viabilidade — ${result.company_name}`,
+              `Feasibility — ${result.company_name}`,
+              `Faisabilité — ${result.company_name}`,
+            ),
+            { shouldValidate: true },
+          );
         }
-        toast.success(`Empresa encontrada: ${result.company_name}`);
+        toast.success(
+          tri(
+            locale,
+            `Empresa encontrada: ${result.company_name}`,
+            `Company found: ${result.company_name}`,
+            `Entreprise trouvée : ${result.company_name}`,
+          ),
+        );
       } catch (error) {
-        toast.error(error instanceof ApiError ? error.message : "Não foi possível consultar o NIF");
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : tri(
+                locale,
+                "Não foi possível consultar o NIF",
+                "Could not look up Tax ID",
+                "Impossible de consulter le NIF",
+              ),
+        );
       } finally {
         setLookingUpNif(false);
       }
     },
-    [form],
+    [form, locale],
   );
 
   const handleExtractDossierDocument = useCallback(
@@ -424,22 +470,31 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         }
 
         const categoryLabels: Record<string, string> = {
-          certidao: "Certidão Comercial",
-          proforma: "Factura Pró-Forma",
-          balanco: "Demonstrações Financeiras",
-          outro: "Documento de suporte",
+          certidao: tri(locale, "Certidão Comercial", "Commercial Certificate", "Extrait Commercial"),
+          proforma: tri(locale, "Factura Pró-Forma", "Pro-Forma Invoice", "Facture Pro-Forma"),
+          balanco: tri(locale, "Demonstrações Financeiras", "Financial Statements", "États Financiers"),
+          outro: tri(locale, "Documento de suporte", "Supporting document", "Document justificatif"),
         };
 
         toast.success(
-          `${categoryLabels[category]} analisada com sucesso! ${extracted.fields_found ?? 0} campo(s) integrados.`,
+          tri(
+            locale,
+            `${categoryLabels[category]} analisada com sucesso! ${extracted.fields_found ?? 0} campo(s) integrados.`,
+            `${categoryLabels[category]} analyzed successfully! ${extracted.fields_found ?? 0} field(s) imported.`,
+            `${categoryLabels[category]} analysé avec succès ! ${extracted.fields_found ?? 0} champ(s) importé(s).`,
+          ),
         );
       } catch (error) {
-        toast.error(error instanceof ApiError ? error.message : "Erro ao ler documento");
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : tri(locale, "Erro ao ler documento", "Error reading document", "Erreur lors de la lecture du document"),
+        );
       } finally {
         setExtractingDoc(false);
       }
     },
-    [form, handleLookupNif],
+    [form, handleLookupNif, locale],
   );
 
   const handleApplyGeneratedProforma = useCallback(
@@ -487,13 +542,27 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success("Factura Pró-Forma descarregada com sucesso em PDF!");
+      toast.success(
+        tri(
+          locale,
+          "Factura Pró-Forma descarregada com sucesso em PDF!",
+          "Pro-Forma Invoice PDF downloaded successfully!",
+          "Facture Pro-Forma téléchargée en PDF avec succès !",
+        ),
+      );
     } catch {
-      toast.error("Erro ao descarregar PDF da Factura Pró-Forma");
+      toast.error(
+        tri(
+          locale,
+          "Erro ao descarregar PDF da Factura Pró-Forma",
+          "Error downloading Pro-Forma Invoice PDF",
+          "Erreur lors du téléchargement du PDF Pro-Forma",
+        ),
+      );
     } finally {
       setDownloadingProformaPdf(false);
     }
-  }, [proformaHtml, dossierFiles]);
+  }, [proformaHtml, dossierFiles, locale]);
 
   const handleExtractDocument = useCallback(
     (file: File) => handleExtractDossierDocument(file, "certidao"),
@@ -643,15 +712,31 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         form.setValue("bank_rate_label", quote.product_label);
         form.setValue("bank_rate_source_url", quote.source_url);
         setRateInfo(`${quote.product_label} · ${quote.source_url}`);
-        toast.success(`Taxa ${quote.discount_rate}% obtida de ${quote.bank_name}`);
+        toast.success(
+          tri(
+            locale,
+            `Taxa ${quote.discount_rate}% obtida de ${quote.bank_name}`,
+            `Rate ${quote.discount_rate}% fetched from ${quote.bank_name}`,
+            `Taux ${quote.discount_rate}% obtenu de ${quote.bank_name}`,
+          ),
+        );
       } catch (error) {
         setRateInfo(null);
-        toast.error(error instanceof ApiError ? error.message : "Não foi possível obter a taxa");
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : tri(
+                locale,
+                "Não foi possível obter a taxa",
+                "Could not fetch discount rate",
+                "Impossible d'obtenir le taux",
+              ),
+        );
       } finally {
         setLoadingRate(false);
       }
     },
-    [form],
+    [form, locale],
   );
 
   const handleValidateBi = useCallback(async () => {
@@ -659,7 +744,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
     form.setValue("rep_id_number", formatBiInput(bi), { shouldValidate: true });
     if (!isValidBiFormat(bi)) {
       setBiVerified(false);
-      toast.error("Formato de BI inválido");
+      toast.error(tri(locale, "Formato de BI inválido", "Invalid ID format", "Format de pièce d'identité invalide"));
       return false;
     }
     setValidatingBi(true);
@@ -673,12 +758,16 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       return true;
     } catch (error) {
       setBiVerified(false);
-      toast.error(error instanceof ApiError ? error.message : "BI inválido");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(locale, "BI inválido", "Invalid ID", "Pièce d'identité invalide"),
+      );
       return false;
     } finally {
       setValidatingBi(false);
     }
-  }, [form]);
+  }, [form, locale]);
 
   const handleValidatePhone = useCallback(
     async (field: "rep_phone" | "company_phone", optional = false) => {
@@ -687,11 +776,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       form.setValue(field, phone, { shouldValidate: true });
       if (!phone) {
         if (optional) return true;
-        toast.error("Contacto é obrigatório");
+        toast.error(tri(locale, "Contacto é obrigatório", "Phone number is required", "Le téléphone est obligatoire"));
         return false;
       }
       if (!isValidLocalPhone(phone)) {
-        toast.error("Contacto inválido: 9 dígitos numéricos começando por 9");
+        toast.error(
+          tri(
+            locale,
+            "Contacto inválido: 9 dígitos numéricos começando por 9",
+            "Invalid phone: 9 digits starting with 9",
+            "Téléphone invalide : 9 chiffres commençant par 9",
+          ),
+        );
         return false;
       }
       try {
@@ -701,11 +797,15 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         }
         return true;
       } catch (error) {
-        toast.error(error instanceof ApiError ? error.message : "Telefone inválido");
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : tri(locale, "Telefone inválido", "Invalid phone", "Téléphone invalide"),
+        );
         return false;
       }
     },
-    [form],
+    [form, locale],
   );
 
   async function goNext() {
@@ -717,7 +817,14 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       if (firstField && formErrors[firstField]?.message) {
         toast.error(formErrors[firstField]?.message);
       } else {
-        toast.error("Preencha todos os campos obrigatórios deste passo");
+        toast.error(
+          tri(
+            locale,
+            "Preencha todos os campos obrigatórios deste passo",
+            "Fill in all required fields in this step",
+            "Remplissez tous les champs obligatoires de cette étape",
+          ),
+        );
       }
       return;
     }
@@ -832,7 +939,11 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         }
       }
 
-      toast.success(project ? "Projeto actualizado" : "Projeto criado com sucesso");
+      toast.success(
+        project
+          ? tri(locale, "Projeto actualizado", "Project updated", "Projet mis à jour")
+          : tri(locale, "Projeto criado com sucesso", "Project created successfully", "Projet créé avec succès"),
+      );
       onSuccess?.(result);
       if (!project) router.push(`/projects/${result.id}`);
     } catch (error) {
@@ -842,9 +953,15 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
               .map(([field, messages]) => `${field}: ${messages.join(", ")}`)
               .join(" · ")
           : "";
-        toast.error(detailText || error.message || "Erro ao guardar projeto");
+        toast.error(
+          detailText ||
+            error.message ||
+            tri(locale, "Erro ao guardar projeto", "Error saving project", "Erreur lors de l'enregistrement du projet"),
+        );
       } else {
-        toast.error("Erro ao guardar projeto");
+        toast.error(
+          tri(locale, "Erro ao guardar projeto", "Error saving project", "Erreur lors de l'enregistrement du projet"),
+        );
       }
     } finally {
       setSubmitting(false);
@@ -857,14 +974,23 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
 
     const firstKey = errorKeys[0];
     const firstError = errors[firstKey];
-    const message = firstError?.message || `Erro no campo: ${firstKey}`;
+    const message =
+      firstError?.message ||
+      tri(locale, `Erro no campo: ${firstKey}`, `Error in field: ${firstKey}`, `Erreur dans le champ : ${firstKey}`);
     toast.error(message);
 
     // Identificar em qual passo o campo pertence e navegar até lá
     const targetStep = STEP_FIELDS.findIndex((fields) => fields.includes(firstKey));
     if (targetStep !== -1 && targetStep !== step) {
       setStep(targetStep);
-      toast.info(`A redirecionar para o Passo ${targetStep + 1} para correcção.`);
+      toast.info(
+        tri(
+          locale,
+          `A redirecionar para o Passo ${targetStep + 1} para correcção.`,
+          `Redirecting to Step ${targetStep + 1} to fix.`,
+          `Redirection vers l'étape ${targetStep + 1} pour correction.`,
+        ),
+      );
     }
   };
 
@@ -972,7 +1098,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       {!project && creationMode === "quick" ? (
         <QuickProjectForm
           metadata={metadata}
-          isEn={isEn}
+          isEn={locale.startsWith("en")}
           locale={locale}
           initialCountry={prefill?.country || w.country || "AO"}
           initialCurrency={prefill?.currency || w.currency}
@@ -1004,12 +1130,20 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
             <section className="space-y-6">
               <header className="space-y-1">
                 <h2 className="text-xl font-semibold text-zinc-900">
-                  {isEn ? "Representative & Jurisdiction" : "Dados do representante & Jurisdição"}
+                  {tri(
+                    locale,
+                    "Dados do representante & Jurisdição",
+                    "Representative & Jurisdiction",
+                    "Représentant & Juridiction",
+                  )}
                 </h2>
                 <p className="text-sm text-zinc-500">
-                  {isEn
-                    ? "Legal sponsor identification for investors, Governments, Universities and African DFIs/banks."
-                    : "Identificação do responsável legal perante investidores, Governos, Universidades e bancos africanos."}
+                  {tri(
+                    locale,
+                    "Identificação do responsável legal perante investidores, Governos, Universidades e bancos africanos.",
+                    "Legal sponsor identification for investors, Governments, Universities and African DFIs/banks.",
+                    "Identification du représentant légal auprès des investisseurs, gouvernements, universités et banques africaines.",
+                  )}
                 </p>
               </header>
               {officeClients.length > 0 ? (
@@ -1018,14 +1152,20 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold uppercase tracking-wide text-[#0B1F3A]">
-                          {isEn
-                            ? "Office Client / Promoter Company"
-                            : "Empresa Promotora do Escritório"}
+                          {tri(
+                            locale,
+                            "Empresa Promotora do Escritório",
+                            "Office Client / Promoter Company",
+                            "Entreprise Promotrice du Cabinet",
+                          )}
                         </p>
                         <p className="text-[11px] text-zinc-600">
-                          {isEn
-                            ? "Select a registered client company to auto-fill entity and representative details."
-                            : "Seleccione um cliente cadastrado no escritório para pré-preencher empresa, NIF, morada e representante."}
+                          {tri(
+                            locale,
+                            "Seleccione um cliente cadastrado no escritório para pré-preencher empresa, NIF, morada e representante.",
+                            "Select a registered client company to auto-fill entity and representative details.",
+                            "Sélectionnez un client enregistré pour pré-remplir l'entité et son représentant.",
+                          )}
                         </p>
                       </div>
                       {!prefill?.clientId ? (
@@ -1034,7 +1174,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                           onClick={() => setShowOfficeClientPicker(false)}
                           className="text-[11px] font-semibold text-zinc-500 hover:text-zinc-800"
                         >
-                          {isEn ? "Hide" : "Ocultar"}
+                          {tri(locale, "Ocultar", "Hide", "Masquer")}
                         </button>
                       ) : null}
                     </div>
@@ -1048,18 +1188,24 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                           if (match) {
                             applyClientCompany(match);
                             toast.success(
-                              isEn
-                                ? `Client "${match.company_name}" loaded`
-                                : `Empresa promotora "${match.company_name}" pré-preenchida`,
+                              tri(
+                                locale,
+                                `Empresa promotora "${match.company_name}" pré-preenchida`,
+                                `Client "${match.company_name}" loaded`,
+                                `Client « ${match.company_name} » chargé`,
+                              ),
                             );
                           }
                         }}
                         className="w-full rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-medium text-zinc-900 focus:border-[#0B1F3A] focus:outline-none"
                       >
                         <option value="">
-                          {isEn
-                            ? "— Fill manually or select a registered promoter company —"
-                            : "— Preencher manualmente ou escolher empresa promotora —"}
+                          {tri(
+                            locale,
+                            "— Preencher manualmente ou escolher empresa promotora —",
+                            "— Fill manually or select a registered promoter company —",
+                            "— Remplir manuellement ou choisir une entreprise promotrice —",
+                          )}
                         </option>
                         {officeClients.map((c) => (
                           <option key={c.id} value={c.id}>
@@ -1074,23 +1220,26 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 ) : (
                   <div className="flex items-center justify-between rounded-xl border border-dashed border-zinc-200 bg-zinc-50/60 px-3.5 py-2 text-xs">
                     <span className="text-zinc-600">
-                      {isEn
-                        ? "Preparing this study for an office client company?"
-                        : "Este estudo pertence a uma empresa cliente do seu Escritório?"}
+                      {tri(
+                        locale,
+                        "Este estudo pertence a uma empresa cliente do seu Escritório?",
+                        "Preparing this study for an office client company?",
+                        "Cette étude est-elle destinée à un client de votre cabinet ?",
+                      )}
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowOfficeClientPicker(true)}
                       className="font-semibold text-teal-700 hover:underline"
                     >
-                      {isEn ? "Link office client" : "Associar cliente"}
+                      {tri(locale, "Associar cliente", "Link office client", "Associer un client")}
                     </button>
                   </div>
                 )
               ) : null}
               <div className="grid gap-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 md:grid-cols-2">
                 <SearchableSelect
-                  label={isEn ? "Project Country *" : "País do Projecto *"}
+                  label={tri(locale, "País do Projecto *", "Project Country *", "Pays du Projet *")}
                   value={w.country || "AO"}
                   onChange={(value) => {
                     const upper = value.toUpperCase();
@@ -1109,29 +1258,82 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   error={form.formState.errors.country?.message}
                 />
                 <SearchableSelect
-                  label={isEn ? "Sponsor Institutional Profile" : "Perfil Institucional do Promotor"}
+                  label={tri(
+                    locale,
+                    "Perfil Institucional do Promotor",
+                    "Sponsor Institutional Profile",
+                    "Profil Institutionnel du Promoteur",
+                  )}
                   value={w.promoter_type || "private_corporate"}
                   onChange={(value) => form.setValue("promoter_type", value, { shouldValidate: true })}
                   options={(
                     metadata.promoter_types ?? [
-                      { value: "private_corporate", label: "Empresa Privada / Sociedade Comercial", label_en: "Private Corporate / SME" },
-                      { value: "government_public", label: "Governo / Ministério / Município", label_en: "Government / Ministry / Municipality" },
-                      { value: "ppp_concession", label: "Parceria Público-Privada (PPP) / SPV", label_en: "Public-Private Partnership (PPP) / SPV" },
-                      { value: "university_academic", label: "Universidade / Ensino Superior", label_en: "University / Academic Research" },
-                      { value: "ngo_dfi", label: "ONG / Cooperativa / Agência DFI", label_en: "NGO / Cooperative / DFI Agency" },
+                      {
+                        value: "private_corporate",
+                        label: tri(
+                          locale,
+                          "Empresa Privada / Sociedade Comercial",
+                          "Private Corporate / SME",
+                          "Entreprise Privée / PME",
+                        ),
+                        label_en: "Private Corporate / SME",
+                      },
+                      {
+                        value: "government_public",
+                        label: tri(
+                          locale,
+                          "Governo / Ministério / Município",
+                          "Government / Ministry / Municipality",
+                          "Gouvernement / Ministère / Commune",
+                        ),
+                        label_en: "Government / Ministry / Municipality",
+                      },
+                      {
+                        value: "ppp_concession",
+                        label: tri(
+                          locale,
+                          "Parceria Público-Privada (PPP) / SPV",
+                          "Public-Private Partnership (PPP) / SPV",
+                          "Partenariat Public-Privé (PPP) / SPV",
+                        ),
+                        label_en: "Public-Private Partnership (PPP) / SPV",
+                      },
+                      {
+                        value: "university_academic",
+                        label: tri(
+                          locale,
+                          "Universidade / Ensino Superior",
+                          "University / Academic Research",
+                          "Université / Recherche Académique",
+                        ),
+                        label_en: "University / Academic Research",
+                      },
+                      {
+                        value: "ngo_dfi",
+                        label: tri(
+                          locale,
+                          "ONG / Cooperativa / Agência DFI",
+                          "NGO / Cooperative / DFI Agency",
+                          "ONG / Coopérative / Agence IFD",
+                        ),
+                        label_en: "NGO / Cooperative / DFI Agency",
+                      },
                     ]
-                  ).map((p) => ({ value: p.value, label: (isEn ? p.label_en : undefined) || p.label }))}
+                  ).map((p) => ({
+                    value: p.value,
+                    label: tri(locale, p.label, p.label_en || p.label, p.label_en || p.label),
+                  }))}
                 />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <Input
-                  label="Nome completo *"
-                  placeholder="Ex: Maria João da Silva"
+                  label={tri(locale, "Nome completo *", "Full name *", "Nom complet *")}
+                  placeholder={tri(locale, "Ex: Maria João da Silva", "e.g. Maria João da Silva", "Ex : Jean Dupont")}
                   {...form.register("rep_full_name")}
                   error={form.formState.errors.rep_full_name?.message}
                 />
                 <Input
-                  label="Email *"
+                  label={tri(locale, "Email *", "Email *", "E-mail *")}
                   type="email"
                   placeholder="representante@entidade.africa"
                   {...form.register("rep_email")}
@@ -1140,7 +1342,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 {(w.country || "AO").toUpperCase() === "AO" ? (
                   <div>
                     <Input
-                      label="Número do BI *"
+                      label={tri(locale, "Número do BI *", "National ID (BI) *", "Numéro d'Identité (BI) *")}
                       placeholder="Ex: 006151112LA041"
                       maxLength={14}
                       value={w.rep_id_number || ""}
@@ -1160,23 +1362,38 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                         loading={validatingBi}
                         onClick={() => void handleValidateBi()}
                       >
-                        Validar BI (Angola API)
+                        {tri(locale, "Validar BI (Angola API)", "Validate ID (Angola API)", "Valider BI (API Angola)")}
                       </Button>
                       {biVerified ? (
                         <Badge className="gap-1 bg-emerald-100 text-emerald-800">
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          BI confirmado
+                          {tri(locale, "BI confirmado", "ID confirmed", "Identité confirmée")}
                         </Badge>
                       ) : null}
                     </div>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Formato: 9 dígitos + 2 letras + 3 dígitos
+                      {tri(
+                        locale,
+                        "Formato: 9 dígitos + 2 letras + 3 dígitos",
+                        "Format: 9 digits + 2 letters + 3 digits",
+                        "Format : 9 chiffres + 2 lettres + 3 chiffres",
+                      )}
                     </p>
                   </div>
                 ) : (
                   <Input
-                    label="Documento de Identificação / Passaporte *"
-                    placeholder="Ex: SA ID, Nigerian NIN ou Passaporte"
+                    label={tri(
+                      locale,
+                      "Documento de Identificação / Passaporte *",
+                      "ID Document / Passport *",
+                      "Pièce d'Identité / Passeport *",
+                    )}
+                    placeholder={tri(
+                      locale,
+                      "Ex: SA ID, Nigerian NIN ou Passaporte",
+                      "e.g. SA ID, Nigerian NIN or Passport",
+                      "Ex : CNI, Passeport",
+                    )}
                     maxLength={40}
                     value={w.rep_id_number || ""}
                     onChange={(e) =>
@@ -1187,7 +1404,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 )}
                 {(w.country || "AO").toUpperCase() === "AO" ? (
                   <PhoneInput
-                    label="Contacto telefónico *"
+                    label={tri(locale, "Contacto telefónico *", "Phone number *", "Numéro de téléphone *")}
                     value={w.rep_phone || ""}
                     onValueChange={(raw) => {
                       form.setValue("rep_phone", raw, { shouldValidate: true });
@@ -1196,13 +1413,28 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     error={form.formState.errors.rep_phone?.message}
                     hint={
                       phoneOperator
-                        ? `Operadora: ${phoneOperator} · 9 dígitos começando por 9`
-                        : "9 dígitos numéricos começando por 9"
+                        ? tri(
+                            locale,
+                            `Operadora: ${phoneOperator} · 9 dígitos começando por 9`,
+                            `Carrier: ${phoneOperator} · 9 digits starting with 9`,
+                            `Opérateur : ${phoneOperator} · 9 chiffres commençant par 9`,
+                          )
+                        : tri(
+                            locale,
+                            "9 dígitos numéricos começando por 9",
+                            "9 digits starting with 9",
+                            "9 chiffres commençant par 9",
+                          )
                     }
                   />
                 ) : (
                   <Input
-                    label="Contacto Telefónico Internacional *"
+                    label={tri(
+                      locale,
+                      "Contacto Telefónico Internacional *",
+                      "International Phone Number *",
+                      "Téléphone International *",
+                    )}
                     placeholder="Ex: +27 11 000 1234 / +234 800 000 0000"
                     value={w.rep_phone || ""}
                     onChange={(e) =>
@@ -1213,8 +1445,13 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 )}
                 <div className="md:col-span-2">
                   <Input
-                    label="Cargo / função"
-                    placeholder="Ex: Director Geral, Gerente, Sócio-gerente"
+                    label={tri(locale, "Cargo / função", "Role / Title", "Poste / Fonction")}
+                    placeholder={tri(
+                      locale,
+                      "Ex: Director Geral, Gerente, Sócio-gerente",
+                      "e.g. Managing Director, Partner",
+                      "Ex : Directeur Général, Gérant",
+                    )}
                     {...form.register("rep_role")}
                   />
                 </div>
@@ -1241,16 +1478,22 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
             <section className="space-y-6">
               <header className="space-y-1">
                 <h2 className="text-xl font-semibold text-zinc-900">
-                  {isEn ? "Company & Legal Profile" : "Dados da empresa"}
+                  {tri(locale, "Dados da empresa", "Company & Legal Profile", "Données de l'entreprise")}
                 </h2>
                 <p className="text-sm text-zinc-500">
                   {(w.country || "AO").toUpperCase() === "AO"
-                    ? (isEn
-                        ? "AGT tax lookup, administrative location (province/municipality), and official contacts."
-                        : "Consulta AGT, localização administrativa (província/município) e contactos oficiais.")
-                    : (isEn
-                        ? `Tax registration, headquarters location (${w.country || "SADC"}), and corporate contacts.`
-                        : `Registo fiscal, localização da sede (${w.country || "SADC"}) e contactos oficiais.`)}
+                    ? tri(
+                        locale,
+                        "Consulta AGT, localização administrativa (província/município) e contactos oficiais.",
+                        "AGT tax lookup, administrative location (province/municipality), and official contacts.",
+                        "Consultation AGT, localisation administrative (province/municipalité) et contacts officiels.",
+                      )
+                    : tri(
+                        locale,
+                        `Registo fiscal, localização da sede (${w.country || "SADC"}) e contactos oficiais.`,
+                        `Tax registration, headquarters location (${w.country || "SADC"}), and corporate contacts.`,
+                        `Immatriculation fiscale, siège social (${w.country || "SADC"}) et contacts officiels.`,
+                      )}
                 </p>
               </header>
 
@@ -1260,8 +1503,13 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     <Input
                       label={
                         (w.country || "AO").toUpperCase() === "AO"
-                          ? (isEn ? "Company NIF (Tax ID)" : "NIF da empresa")
-                          : (isEn ? `Company Tax ID / Reg. No. (${w.country || "SADC"})` : `Identificador Fiscal / NUIT (${w.country || "SADC"})`)
+                          ? tri(locale, "NIF da empresa", "Company NIF (Tax ID)", "NIF de l'entreprise")
+                          : tri(
+                              locale,
+                              `Identificador Fiscal / NUIT (${w.country || "SADC"})`,
+                              `Company Tax ID / Reg. No. (${w.country || "SADC"})`,
+                              `Identifiant Fiscal / RCCM (${w.country || "SADC"})`,
+                            )
                       }
                       placeholder={(w.country || "AO").toUpperCase() === "AO" ? "Ex: 5000450030" : "Ex: 400123456 / Reg. No."}
                       value={w.company_tax_id || ""}
@@ -1300,12 +1548,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     />
                     <p className="text-xs text-zinc-500">
                       {(w.country || "AO").toUpperCase() === "AO"
-                        ? (isEn
-                            ? "Auto-lookup triggers on 10-digit NIF entry or blur."
-                            : "A busca é automática ao digitar os 10 dígitos do NIF ou ao mudar de campo.")
-                        : (isEn
-                            ? "Enter company registration / Tax ID for reporting."
-                            : "Introduza o identificador fiscal ou matrícula comercial para os relatórios.")}
+                        ? tri(
+                            locale,
+                            "A busca é automática ao digitar os 10 dígitos do NIF ou ao mudar de campo.",
+                            "Auto-lookup triggers on 10-digit NIF entry or blur.",
+                            "La recherche automatique se déclenche à la saisie des 10 chiffres du NIF.",
+                          )
+                        : tri(
+                            locale,
+                            "Introduza o identificador fiscal ou matrícula comercial para os relatórios.",
+                            "Enter company registration / Tax ID for reporting.",
+                            "Entrez l'identifiant fiscal ou le numéro d'immatriculation pour les rapports.",
+                          )}
                     </p>
                   </div>
                   {(w.country || "AO").toUpperCase() === "AO" ? (
@@ -1321,7 +1575,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                         }}
                       >
                         <Search className="h-4 w-4" />
-                        {isEn ? "AGT Lookup" : "Buscar na AGT"}
+                        {tri(locale, "Buscar na AGT", "AGT Lookup", "Rechercher AGT")}
                       </Button>
                     </div>
                   ) : null}
@@ -1334,10 +1588,15 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     onClick={() => documentFileRef.current?.click()}
                   >
                     <FileUp className="h-4 w-4" />
-                    Importar documento (PDF)
+                    {tri(locale, "Importar documento (PDF)", "Import document (PDF)", "Importer un document (PDF)")}
                   </Button>
                   <p className="text-xs text-zinc-600">
-                    Carregue certidão ou alvará para preencher NIF, nome e contactos automaticamente.
+                    {tri(
+                      locale,
+                      "Carregue certidão ou alvará para preencher NIF, nome e contactos automaticamente.",
+                      "Upload incorporation certificate or license to auto-fill Tax ID, name and contacts.",
+                      "Téléversez les statuts ou la licence pour pré-remplir NIF, nom et contacts.",
+                    )}
                   </p>
                   <input
                     ref={documentFileRef}
@@ -1356,23 +1615,25 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="md:col-span-2">
                   <Input
-                    label="Nome da empresa *"
+                    label={tri(locale, "Nome da empresa *", "Company name *", "Nom de l'entreprise *")}
                     {...form.register("company_name")}
                     error={form.formState.errors.company_name?.message}
                   />
                 </div>
                 {w.company_activity ? (
                   <div className="md:col-span-2 rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
-                    <span className="font-medium text-zinc-700">Actividade (AGT): </span>
+                    <span className="font-medium text-zinc-700">
+                      {tri(locale, "Actividade (AGT): ", "Activity (AGT): ", "Activité (AGT) : ")}
+                    </span>
                     {w.company_activity}
                   </div>
                 ) : null}
                 {(w.country || "AO").toUpperCase() === "AO" ? (
                   <>
                     <SearchableSelect
-                      label="Província *"
-                      placeholder="Seleccionar província..."
-                      searchPlaceholder="Pesquisar província..."
+                      label={tri(locale, "Província *", "Province *", "Province *")}
+                      placeholder={tri(locale, "Seleccionar província...", "Select province...", "Sélectionner une province...")}
+                      searchPlaceholder={tri(locale, "Pesquisar província...", "Search province...", "Rechercher une province...")}
                       value={w.company_province || ""}
                       onChange={(value) => {
                         form.setValue("company_province", value, { shouldValidate: true });
@@ -1598,7 +1859,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   />
                 )}
                 <Input
-                  label="Email da empresa"
+                  label={tri(locale, "Email da empresa", "Company email", "E-mail de l'entreprise")}
                   type="email"
                   placeholder="contacto@empresa.co.ao"
                   {...form.register("company_email")}
@@ -1606,7 +1867,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 />
                 <div className="md:col-span-2">
                   <Input
-                    label="Website"
+                    label={tri(locale, "Website", "Website", "Site web")}
                     placeholder="https://www.empresa.co.ao"
                     {...form.register("company_website")}
                     error={form.formState.errors.company_website?.message}
@@ -1619,15 +1880,22 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
           {step === 3 ? (
             <section className="space-y-6">
               <header className="space-y-1">
-                <h2 className="text-xl font-semibold text-zinc-900">Dados do projecto</h2>
+                <h2 className="text-xl font-semibold text-zinc-900">
+                  {tri(locale, "Dados do projecto", "Project Details", "Données du projet")}
+                </h2>
                 <p className="text-sm text-zinc-500">
-                  Defina o investimento, sector de actividade e horizonte temporal do estudo.
+                  {tri(
+                    locale,
+                    "Defina o investimento, sector de actividade e horizonte temporal do estudo.",
+                    "Define total capital investment, business sector and study horizon.",
+                    "Définissez l'investissement, le secteur d'activité et l'horizon temporel de l'étude.",
+                  )}
                 </p>
               </header>
               <div className="grid gap-4 md:grid-cols-2">
                 <div className="md:col-span-2">
                   <Input
-                    label="Nome do projecto *"
+                    label={tri(locale, "Nome do projecto *", "Project name *", "Nom du projet *")}
                     {...form.register("name")}
                     error={form.formState.errors.name?.message}
                   />
@@ -1653,14 +1921,23 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                         {hasMatrix ? (
                           <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-teal-100 bg-teal-50/50 px-3 py-2">
                             <span className="mr-1 text-[11px] font-semibold text-teal-900">
-                              Filtro SADC ({agencyInfo?.agency_name ?? activeCountry}):
+                              {tri(locale, "Filtro SADC", "SADC Filter", "Filtre SADC")} ({agencyInfo?.agency_name ?? activeCountry}):
                             </span>
                             {(
                               [
-                                { id: "all", label: "Todos" },
-                                { id: "PROMOVIDO_COM_INCENTIVOS", label: "Promovido c/ Incentivos" },
-                                { id: "NECESSIDADE_ESTRUTURAL", label: "Défice Estrutural" },
-                                { id: "DUAL", label: "Dupla Prioridade" },
+                                { id: "all", label: tri(locale, "Todos", "All", "Tous") },
+                                {
+                                  id: "PROMOVIDO_COM_INCENTIVOS",
+                                  label: tri(locale, "Promovido c/ Incentivos", "Promoted w/ Incentives", "Encouragé avec Incitations"),
+                                },
+                                {
+                                  id: "NECESSIDADE_ESTRUTURAL",
+                                  label: tri(locale, "Défice Estrutural", "Structural Deficit", "Déficit Structurel"),
+                                },
+                                {
+                                  id: "DUAL",
+                                  label: tri(locale, "Dupla Prioridade", "Dual Priority", "Double Priorité"),
+                                },
                               ] as const
                             ).map((chip) => (
                               <button
@@ -1680,9 +1957,9 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                         ) : null}
 
                         <SearchableSelect
-                          label="Sector *"
-                          placeholder="Seleccionar sector..."
-                          searchPlaceholder="Pesquisar sector..."
+                          label={tri(locale, "Sector *", "Sector *", "Secteur *")}
+                          placeholder={tri(locale, "Seleccionar sector...", "Select sector...", "Sélectionner un secteur...")}
+                          searchPlaceholder={tri(locale, "Pesquisar sector...", "Search sector...", "Rechercher un secteur...")}
                           value={w.sector || ""}
                           onChange={(value) => {
                             form.setValue("sector", value, { shouldValidate: true });
@@ -1699,25 +1976,31 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                           <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-semibold text-zinc-900">
-                                {agencyInfo.country_name_pt} · Agência {agencyInfo.agency_name}
+                                {agencyInfo.country_name_pt} · {tri(locale, "Agência", "Agency", "Agence")} {agencyInfo.agency_name}
                               </span>
                               <div className="flex flex-wrap gap-1.5">
                                 {selectedSectorInfo.tags.includes("PROMOVIDO_COM_INCENTIVOS") ? (
-                                  <Badge variant="success">PROMOVIDO_COM_INCENTIVOS</Badge>
+                                  <Badge variant="success">
+                                    {tri(locale, "PROMOVIDO_COM_INCENTIVOS", "PROMOTED_WITH_INCENTIVES", "ENCOURAGÉ_AVEC_INCITATIONS")}
+                                  </Badge>
                                 ) : null}
                                 {selectedSectorInfo.tags.includes("NECESSIDADE_ESTRUTURAL") ? (
-                                  <Badge variant="warning">NECESSIDADE_ESTRUTURAL</Badge>
+                                  <Badge variant="warning">
+                                    {tri(locale, "NECESSIDADE_ESTRUTURAL", "STRUCTURAL_NEED", "BESOIN_STRUCTUREL")}
+                                  </Badge>
                                 ) : null}
                               </div>
                             </div>
                             {selectedSectorInfo.promoted_note_pt ? (
                               <p className="mt-1 text-zinc-700">
-                                <strong>Incentivos / Foco IDE:</strong> {selectedSectorInfo.promoted_note_pt}
+                                <strong>{tri(locale, "Incentivos / Foco IDE:", "Incentives / FDI Focus:", "Incitations / Focus IDE :")}</strong>{" "}
+                                {selectedSectorInfo.promoted_note_pt}
                               </p>
                             ) : null}
                             {selectedSectorInfo.deficit_note_pt ? (
                               <p className="mt-0.5 text-zinc-700">
-                                <strong>Procura / Défice Estrutural:</strong> {selectedSectorInfo.deficit_note_pt}
+                                <strong>{tri(locale, "Procura / Défice Estrutural:", "Demand / Structural Deficit:", "Demande / Déficit Structurel :")}</strong>{" "}
+                                {selectedSectorInfo.deficit_note_pt}
                               </p>
                             ) : null}
                           </div>
@@ -1727,7 +2010,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   })()}
                 </div>
                 <SearchableSelect
-                  label="País *"
+                  label={tri(locale, "País *", "Country *", "Pays *")}
                   value={w.country || ""}
                   onChange={(value) => {
                     const upper = value.toUpperCase();
@@ -1742,14 +2025,14 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   error={form.formState.errors.country?.message}
                 />
                 <SearchableSelect
-                  label="Moeda *"
+                  label={tri(locale, "Moeda *", "Currency *", "Devise *")}
                   value={w.currency || ""}
                   onChange={(value) => form.setValue("currency", value, { shouldValidate: true })}
                   options={toSelectOptions(metadata.currencies)}
                   error={form.formState.errors.currency?.message}
                 />
                 <MoneyInput
-                  label="Investimento total *"
+                  label={tri(locale, "Investimento total *", "Total investment *", "Investissement total *")}
                   placeholder="Ex: 1.500.000"
                   value={w.investment_amount || ""}
                   onValueChange={(raw) =>
@@ -1759,13 +2042,15 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 />
                 <div className="space-y-1.5">
                   <Input
-                    label="Horizonte (anos) *"
+                    label={tri(locale, "Horizonte (anos) *", "Horizon (years) *", "Horizon (années) *")}
                     type="number"
                     {...form.register("project_horizon_years", { valueAsNumber: true })}
                     error={form.formState.errors.project_horizon_years?.message}
                   />
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-zinc-500">Padrão Angola/SADC:</span>
+                    <span className="text-[11px] text-zinc-500">
+                      {tri(locale, "Padrão Angola/SADC:", "Angola/SADC standard:", "Standard Angola/SADC :")}
+                    </span>
                     {(metadata.standard_horizons ?? [5, 10, 15]).map((yr) => {
                       const active = Number(watchedHorizonYears) === yr;
                       return (
@@ -1784,7 +2069,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                               : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
                           }`}
                         >
-                          {yr} anos
+                          {yr} {tri(locale, "anos", "years", "ans")}
                         </button>
                       );
                     })}
@@ -1792,35 +2077,68 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 </div>
                 <div className="md:col-span-2 grid gap-4 md:grid-cols-2">
                   <SearchableSelect
-                    label={isEn ? "UNIDO / VIM® Study Precision Gate" : "Grau do Estudo VIM® (Precisão UNIDO)"}
+                    label={tri(
+                      locale,
+                      "Grau do Estudo VIM® (Precisão UNIDO)",
+                      "UNIDO / VIM® Study Precision Gate",
+                      "Niveau d'Étude VIM® (Précision ONUDI)",
+                    )}
                     value={w.study_tier || "full_feasibility"}
                     onChange={(value) => form.setValue("study_tier", value, { shouldValidate: true })}
                     options={(
                       metadata.vim?.study_tiers ?? [
-                        { value: "opportunity", label: "Estudo de Oportunidade (±30%)" },
-                        { value: "pre_feasibility", label: "Pré-Viabilidade (±20%)" },
-                        { value: "full_feasibility", label: "Viabilidade Completa (±10%)" },
-                        { value: "bankable_appraisal", label: "Appraisal Bancável / DFI (±5%)" },
+                        {
+                          value: "opportunity",
+                          label: tri(locale, "Estudo de Oportunidade (±30%)", "Opportunity Study (±30%)", "Étude d'Opportunité (±30%)"),
+                        },
+                        {
+                          value: "pre_feasibility",
+                          label: tri(locale, "Pré-Viabilidade (±20%)", "Pre-Feasibility (±20%)", "Pré-Faisabilité (±20%)"),
+                        },
+                        {
+                          value: "full_feasibility",
+                          label: tri(locale, "Viabilidade Completa (±10%)", "Full Feasibility (±10%)", "Faisabilité Complète (±10%)"),
+                        },
+                        {
+                          value: "bankable_appraisal",
+                          label: tri(locale, "Appraisal Bancável / DFI (±5%)", "Bankable / DFI Appraisal (±5%)", "Évaluation Bancable / IFD (±5%)"),
+                        },
                       ]
                     ).map((st) => ({ value: st.value, label: st.label }))}
                   />
                   <SearchableSelect
-                    label={isEn ? "Project Mode (IPPA Module 6)" : "Modo de Implantação (IPPA Mód. 6)"}
+                    label={tri(
+                      locale,
+                      "Modo de Implantação (IPPA Mód. 6)",
+                      "Project Mode (IPPA Module 6)",
+                      "Mode d'Implantation (IPPA Mod. 6)",
+                    )}
                     value={w.project_mode || "greenfield"}
                     onChange={(value) => form.setValue("project_mode", value, { shouldValidate: true })}
                     options={(
                       metadata.vim?.project_modes ?? [
-                        { value: "greenfield", label: "Novo Empreendimento (Greenfield)" },
-                        { value: "expansion_modernization", label: "Expansão / Modernização (Brownfield)" },
+                        {
+                          value: "greenfield",
+                          label: tri(locale, "Novo Empreendimento (Greenfield)", "New Venture (Greenfield)", "Nouveau Projet (Greenfield)"),
+                        },
+                        {
+                          value: "expansion_modernization",
+                          label: tri(locale, "Expansão / Modernização (Brownfield)", "Expansion / Modernization (Brownfield)", "Expansion / Modernisation (Brownfield)"),
+                        },
                       ]
                     ).map((m) => ({ value: m.value, label: m.label }))}
                   />
                 </div>
                 <div className="md:col-span-2">
                   <Textarea
-                    label="Descrição do projecto"
+                    label={tri(locale, "Descrição do projecto", "Project description", "Description du projet")}
                     rows={4}
-                    placeholder="Descreva brevemente o objecto do investimento, mercado-alvo e diferenciais..."
+                    placeholder={tri(
+                      locale,
+                      "Descreva brevemente o objecto do investimento, mercado-alvo e diferenciais...",
+                      "Briefly describe the investment scope, target market and competitive edge...",
+                      "Décrivez brièvement l'objet de l'investissement, le marché cible et les avantages...",
+                    )}
                     {...form.register("description")}
                   />
                 </div>
@@ -1855,18 +2173,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
             {step > 0 ? (
               <Button type="button" variant="outline" onClick={goBack} className="w-full sm:w-auto">
                 <ArrowLeft className="h-4 w-4" />
-                {isEn ? "Previous" : "Anterior"}
+                {tri(locale, "Anterior", "Previous", "Précédent")}
               </Button>
             ) : project ? (
               <Button type="button" variant="outline" onClick={() => router.back()} className="w-full sm:w-auto">
-                {isEn ? "Cancel" : "Cancelar"}
+                {tri(locale, "Cancelar", "Cancel", "Annuler")}
               </Button>
             ) : null}
           </div>
           <div className="flex w-full gap-3 sm:w-auto">
             {!isLastStep ? (
               <Button type="button" onClick={() => void goNext()} className="w-full sm:w-auto">
-                {isEn ? "Next" : "Seguinte"}
+                {tri(locale, "Seguinte", "Next", "Suivant")}
                 <ArrowRight className="h-4 w-4" />
               </Button>
             ) : (
@@ -1880,8 +2198,8 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                 }}
               >
                 {project
-                  ? (isEn ? "Save changes" : "Guardar alterações")
-                  : (isEn ? "Create project" : "Criar projecto")}
+                  ? tri(locale, "Guardar alterações", "Save changes", "Enregistrer les modifications")
+                  : tri(locale, "Criar projecto", "Create project", "Créer le projet")}
               </Button>
             )}
           </div>

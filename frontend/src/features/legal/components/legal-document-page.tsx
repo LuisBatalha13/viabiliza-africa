@@ -6,6 +6,7 @@ import { ArrowLeft, FileText, Shield } from "lucide-react";
 import { AuthLocaleSelector } from "@/features/auth/components/auth-locale-selector";
 import { AuthLogo } from "@/features/auth/components/auth-form-primitives";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { LegalDocument } from "@/features/legal/legal-content";
 
 export function LegalDocumentPage({
@@ -20,12 +21,8 @@ export function LegalDocumentPage({
   const siblingHref = kind === "terms" ? "/privacidade" : "/termos";
   const siblingLabel =
     kind === "terms"
-      ? locale === "en"
-        ? "Privacy Policy"
-        : "Política de Privacidade"
-      : locale === "en"
-        ? "Terms of Use"
-        : "Termos de Utilização";
+      ? tri(locale, "Política de Privacidade", "Privacy Policy", "Politique de confidentialité")
+      : tri(locale, "Termos de Utilização", "Terms of Use", "Conditions d'utilisation");
 
   return (
     <main className="min-h-dvh bg-gradient-to-b from-teal-50/40 via-white to-white">
@@ -38,7 +35,7 @@ export function LegalDocumentPage({
               className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline"
             >
               <ArrowLeft className="h-4 w-4" />
-              {locale === "en" ? "Back to sign in" : "Voltar ao login"}
+              {tri(locale, "Voltar ao login", "Back to sign in", "Retour à la connexion")}
             </Link>
           </div>
           <AuthLocaleSelector />

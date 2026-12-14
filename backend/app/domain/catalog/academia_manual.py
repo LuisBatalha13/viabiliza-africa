@@ -10,11 +10,17 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
+
 
 def get_academia_manual(language: str = "pt") -> dict[str, Any]:
-    """Devolve o manual completo no idioma pedido ('pt' ou 'en')."""
-    is_en = (language or "pt").strip().lower().startswith("en")
-    return _build_en_manual() if is_en else _build_pt_manual()
+    """Devolve o manual completo no idioma pedido ('pt', 'en' ou 'fr')."""
+    lang = normalize_report_lang(language)
+    if lang == "en":
+        return _build_en_manual()
+    if lang == "fr":
+        return _build_fr_manual()
+    return _build_pt_manual()
 
 
 def _build_pt_manual() -> dict[str, Any]:
@@ -875,5 +881,434 @@ def _build_en_manual() -> dict[str, Any]:
             "African Development Bank (AfDB) & IFC — Economic Analysis of Projects & Performance Standards (PS1–PS8).",
             "BODIVA / CMC / BNA — Angola Equity & Debt Market Regulations and PGC Decree 82/01.",
             "JSE & IoDSA — King IV Report on Corporate Governance for South Africa & Full IFRS Standards.",
+        ],
+    }
+
+
+def _build_fr_manual() -> dict[str, Any]:
+    return {
+        "edition": "Édition Universitaire & Enseignants 2026 · v2.0",
+        "language": "fr",
+        "title": "Manuel Didactique ViabilizA+ Academia",
+        "subtitle": "Guide de Référence Mathématique, Financier et Économétrique aligné sur le MIT et les Grandes Universités Africaines",
+        "audience": "Enseignants-Chercheurs, Chercheurs, Étudiants Licence/Master/MBA, Analystes Bancaires & Conseillers Financiers.",
+        "alignment_badges": [
+            "MIT Sloan 15.401 / 15.415",
+            "UCT · Wits · Lagos Business School",
+            "UAN / UCAN (Angola) · UEM (Mozambique)",
+            "BNA · BODIVA · JSE King IV · SFI · BAD",
+        ],
+        "chapters": [
+            {
+                "id": "cap1_viability",
+                "code": "Ch. 1",
+                "title": "Fondements de Faisabilité & Financement de Projet",
+                "subtitle": "Investissement Global (I₀), BFR, FCFF vs. FCFE, VAN, TRI, TRIM, Payback & DSCR",
+                "curriculum_alignment": "MIT 15.401 (Finance Theory I) · Brealey, Myers & Allen (Ch. 5–6) · UCT / Wits",
+                "summary": (
+                    "Établit les fondations algébriques rigoureuses du choix d'investissement et du financement de projet bancable en Afrique, "
+                    "en distinguant le résultat comptable d'engagement (IFRS/PGC/SYSCOHADA) de la trésorerie disponible pour investisseurs et prêteurs."
+                ),
+                "topics": [
+                    {
+                        "id": "i0_nfm",
+                        "title": "1.1 Investissement Initial Global (I₀) & Besoin en Fonds de Roulement Initial (BFR₀)",
+                        "formula": "I₀ = CAPEX + BFR₀   |   BFR₀ = (Créances Clients + Stocks − Dettes Fournisseurs)",
+                        "variables": [
+                            {"symbol": "I₀", "meaning": "Décaissement total au Jour 0 requis pour lancer l'exploitation commerciale."},
+                            {"symbol": "CAPEX", "meaning": "Dépenses d'investissement en immobilisations corporelles et incorporelles."},
+                            {"symbol": "BFR₀", "meaning": "Besoin en Fonds de Roulement initial nécessaire pour financer le cycle d'exploitation (DSO + DIO − DPO)."},
+                        ],
+                        "worked_example": {
+                            "title": "Cas Pratique (Unité Agro-Industrielle — SADC)",
+                            "inputs": "CAPEX usine = 4,2 M USD ; Stocks initiaux + Créances = 0,95 M USD ; Dettes fournisseurs = 0,35 M USD.",
+                            "steps": [
+                                "1) BFR₀ = 0,95 − 0,35 = 0,60 M USD",
+                                "2) I₀ = 4,20 + 0,60 = 4,80 M USD",
+                            ],
+                            "result": "I₀ = 4,80 M USD",
+                            "interpretation": "Ne lever que 4,20 M USD expose le projet à une rupture de liquidité dès les 90 premiers jours d'activité.",
+                        },
+                        "software_module": "Projets → Budget & Hypothèses Financières (BFR/CAPEX)",
+                        "exam_trap": "Piège classique d'examen : omettre BFR₀ à t=0 ou oublier la récupération du BFR en fin d'horizon.",
+                    },
+                    {
+                        "id": "fcff_vs_fcfe",
+                        "title": "1.2 Résultat Net Comptable vs. CFADS, FCFF & FCFE",
+                        "formula": "FCFF = EBIT·(1 − T) + D&A − CAPEX − ΔBFR   |   CFADS = EBITDA − Impôts_Cash − ΔBFR",
+                        "variables": [
+                            {"symbol": "FCFF", "meaning": "Flux de trésorerie disponible pour l'entreprise (désendetté) revenant à tous les apporteurs de capitaux."},
+                            {"symbol": "CFADS", "meaning": "Flux de trésorerie disponible pour le service de la dette avant remboursement du principal et des intérêts."},
+                            {"symbol": "D&A", "meaning": "Dotations aux amortissements et provisions réintégrées car sans sortie de trésorerie."},
+                            {"symbol": "FCFE", "meaning": "Flux de trésorerie disponible pour les actionnaires = FCFF − Intérêts·(1 − T) + Emprunt_Net."},
+                        ],
+                        "worked_example": {
+                            "title": "Cas Pratique (Terminal Logistique Portuaire — Walvis Bay / Lobito)",
+                            "inputs": "EBITDA = 20 M USD ; D&A = 4 M ; Taux IS = 25% ; CAPEX de maintien = 3 M ; ΔBFR = 1,5 M.",
+                            "steps": [
+                                "1) EBIT = 20 − 4 = 16 M USD",
+                                "2) NOPAT = 16 × (1 − 0,25) = 12 M USD",
+                                "3) FCFF = 12 + 4 − 3 − 1,5 = 11,5 M USD",
+                            ],
+                            "result": "FCFF = 11,5 M USD",
+                            "interpretation": "Les frais financiers sont exclus du FCFF car le coût de la dette après impôt est déjà intégré dans le CMPC (WACC).",
+                        },
+                        "software_module": "Projets → Analyse Financière (Tableau des Flux de Trésorerie)",
+                        "exam_trap": "Double comptage : déduire les intérêts dans les flux tout en actualisant au CMPC (WACC) sous-évalue le projet.",
+                    },
+                    {
+                        "id": "npv_irr_mirr",
+                        "title": "1.3 VAN (NPV), TRI (IRR), TRIM (MIRR) & Indice de Profitabilité (IP)",
+                        "formula": "VAN = −I₀ + Σ [ FCFF_t / (1 + CMPC)^t ]   |   IP = (VAN + I₀) / I₀",
+                        "variables": [
+                            {"symbol": "VAN", "meaning": "Valeur Actuelle Nette en unités monétaires au-delà du taux d'actualisation ajusté du risque."},
+                            {"symbol": "TRI", "meaning": "Taux de Rentabilité Interne tel que VAN(TRI) = 0 (résolu par dichotomie bornée)."},
+                            {"symbol": "TRIM", "meaning": "TRI Modifié supposant le réinvestissement des flux positifs au CMPC (résout les cas à TRI multiples)."},
+                            {"symbol": "IP", "meaning": "Valeur actuelle créée par unité monétaire investie (accepter si IP > 1,0x)."},
+                        ],
+                        "worked_example": {
+                            "title": "Rationnement du Capital (JSE / SADC)",
+                            "inputs": "I₀ = 100 M ZAR ; CMPC = 14% ; Valeur Actuelle des FCFF futurs = 132 M ZAR.",
+                            "steps": [
+                                "1) VAN = −100 + 132 = +32 M ZAR",
+                                "2) IP = 132 / 100 = 1,32x",
+                            ],
+                            "result": "VAN = +32 M ZAR · IP = 1,32x",
+                            "interpretation": "Sous contrainte budgétaire stricte, classer les projets compatibles selon l'IP maximise la VAN totale.",
+                        },
+                        "software_module": "financial_math.py (npv, irr, mirr, profitability_index)",
+                        "exam_trap": "Les flux non conventionnels avec plusieurs changements de signe (ex. : remise en état minière) génèrent plusieurs TRI ; privilégier VAN et TRIM.",
+                    },
+                    {
+                        "id": "dscr_debt_schedules",
+                        "title": "1.4 Couverture du Service de la Dette (DSCR, LLCR) & Tableaux d'Amortissement",
+                        "formula": "DSCR_t = CFADS_t / (Principal_t + Intérêts_t)   |   LLCR = VA(CFADS_t) / Dette_Initiale",
+                        "variables": [
+                            {"symbol": "DSCR", "meaning": "Ratio de couverture bancaire ; les IFD africaines et banques commerciales exigent un DSCR >= 1,20x–1,30x."},
+                            {"symbol": "SAC", "meaning": "Amortissement constant du capital avec charge d'intérêts décroissante."},
+                            {"symbol": "Annuité (Price)", "meaning": "Échéance totale constante combinant intérêts élevés au début et amortissement croissant."},
+                        ],
+                        "worked_example": {
+                            "title": "Test de Covenant Bancaire (BAD / Prêteur Commercial)",
+                            "inputs": "CFADS Année 1 = 9,6 M USD ; Principal = 5,0 M USD ; Intérêts = 3,0 M USD.",
+                            "steps": [
+                                "1) Service Total de la Dette = 5,0 + 3,0 = 8,0 M USD",
+                                "2) DSCR Année 1 = 9,6 / 8,0 = 1,20x",
+                            ],
+                            "result": "DSCR = 1,20x",
+                            "interpretation": "Un projet peut afficher une VAN positive sur 10 ans tout en faisant défaut à l'Année 1 si DSCR < 1,0x sans différé d'amortissement.",
+                        },
+                        "software_module": "Projets → Financement par Dette & Portail Prêteur",
+                        "exam_trap": "Utiliser l'EBITDA au lieu du CFADS surestime la capacité d'endettement en ignorant l'impôt sur les sociétés.",
+                    },
+                ],
+            },
+            {
+                "id": "cap2_capm",
+                "code": "Ch. 2",
+                "title": "Coût du Capital, MEDAF Souverain & Parité Macroéconomique Africaine",
+                "subtitle": "Prime de Risque Pays (Damodaran), Bêta de Hamada, Parité de Fisher & CMPC",
+                "curriculum_alignment": "Damodaran Investment Valuation · MIT 15.401 · SARB / BNA / SEC Nigeria",
+                "summary": (
+                    "Modélise le coût d'opportunité du capital sur les marchés émergents africains en intégrant la prime de risque pays (CRP), "
+                    "l'ajustement de levier (Hamada), la parité d'inflation de Fisher et les rendements obligataires souverains."
+                ),
+                "topics": [
+                    {
+                        "id": "capm_crp",
+                        "title": "2.1 MEDAF Ajusté au Risque Souverain (CRP) & Bêta Endetté de Hamada",
+                        "formula": "K_e(USD) = R_f + β_L · ERP + CRP   |   β_L = β_U · [ 1 + (1 − T)·(D / E) ]",
+                        "variables": [
+                            {"symbol": "R_f", "meaning": "Taux sans risque de référence (Bon du Trésor US 10 ans en USD ou obligations souveraines locales dans ViabilizA+ Markets)."},
+                            {"symbol": "β_U / β_L", "meaning": "Bêta des actifs (désendetté) et bêta des fonds propres (endetté) ajusté du bouclier fiscal D/E."},
+                            {"symbol": "ERP / CRP", "meaning": "Prime de risque actions d'un marché mature (~5,0%) plus prime de risque souverain pays."},
+                        ],
+                        "worked_example": {
+                            "title": "Coût des Fonds Propres en USD pour une Entreprise Angolaise / SADC",
+                            "inputs": "R_f(USD) = 4,25% ; β_U = 0,95 ; D/E = 0,50 ; IS = 25% ; ERP = 5,0% ; CRP = 6,80%.",
+                            "steps": [
+                                "1) β_L = 0,95 × [1 + 0,75 × 0,50] = 1,306",
+                                "2) K_e(USD) = 4,25% + 1,306 × 5,00% + 6,80% = 17,58%",
+                            ],
+                            "result": "K_e(USD) = 17,58%",
+                            "interpretation": "Rendement minimal en USD exigé par les actionnaires pour couvrir les risques opérationnel, financier et souverain.",
+                        },
+                        "software_module": "ViabilizA+ Markets (Rendements Souverains) & /ipo (Onglet MEDAF)",
+                        "exam_trap": "Appliquer directement le bêta observé d'un pair coté sur la JSE sans le désendetter puis ré-endetter à la structure cible.",
+                    },
+                    {
+                        "id": "fisher_wacc",
+                        "title": "2.2 Parité de Fisher (Devise Locale vs. USD) & CMPC (WACC)",
+                        "formula": "(1 + K_LCY) = (1 + K_USD) · (1 + π_LCY) / (1 + π_USD)   |   CMPC = K_e·(E/V) + K_d·(1 − T)·(D/V)",
+                        "variables": [
+                            {"symbol": "π_LCY / π_USD", "meaning": "Inflation attendue à long terme en devise locale (AOA/ZAR/MZN/XOF) vs. USD."},
+                            {"symbol": "K_d·(1 − T)", "meaning": "Coût de la dette après impôt intégrant l'économie fiscale liée aux intérêts."},
+                            {"symbol": "E/V, D/V", "meaning": "Pondérations cibles en valeur de marché totalisant 100%."},
+                        ],
+                        "worked_example": {
+                            "title": "Coût des Fonds Propres Nominal en Devise Locale & CMPC",
+                            "inputs": "K_e(USD) = 17,58% ; π_LCY = 14,0% ; π_USD = 2,5% ; K_d = 21% ; T = 25% ; E/V = 65% ; D/V = 35%.",
+                            "steps": [
+                                "1) K_e(LCY) = [(1,1758 × 1,14) / 1,025] − 1 = 30,77%",
+                                "2) K_d après impôt = 21% × 0,75 = 15,75%",
+                                "3) CMPC = (30,77% × 0,65) + (15,75% × 0,35) = 25,51%",
+                            ],
+                            "result": "CMPC Nominal Local = 25,51%",
+                            "interpretation": "Règle d'or : toujours apparier des flux nominaux en devise locale avec un taux d'actualisation nominal dans la même devise.",
+                        },
+                        "software_module": "ipo_valuation_engine.py (_compute_wacc_capm) & academic_didactic.py",
+                        "exam_trap": "Incohérence de devise : actualiser des flux en devise locale à forte inflation avec un taux USD bas gonfle artificiellement la VAN.",
+                    },
+                ],
+            },
+            {
+                "id": "cap3_risk_real_options",
+                "code": "Ch. 3",
+                "title": "Risque Quantitatif, Économétrie & Options Réelles",
+                "subtitle": "Sensibilité Tornado, Monte-Carlo (Cholesky), VaR/CVaR & Black-Scholes-Merton",
+                "curriculum_alignment": "MIT 15.415 (Finance Theory II) · Black-Scholes-Merton · Hull / Copeland-Antikarov",
+                "summary": (
+                    "Dépasse le scénario central déterministe : modélise le risque stochastique conjoint par simulation Monte-Carlo et valorise "
+                    "la flexibilité managériale (report, expansion, abandon) via les Options Réelles."
+                ),
+                "topics": [
+                    {
+                        "id": "sensitivity_monte_carlo",
+                        "title": "3.1 Sensibilité Déterministe vs. Monte-Carlo & VaR / CVaR",
+                        "formula": "P(VAN > 0) = (1/N) · Σ I(VAN_i > 0)   |   CVaR_α = E[ VAN | VAN ≤ VaR_α ]",
+                        "variables": [
+                            {"symbol": "N", "meaning": "Nombre de tirages stochastiques (10 000–50 000 itérations corrélées ou indépendantes)."},
+                            {"symbol": "VaR_5%", "meaning": "5e percentile de la VAN simulée (pire perte attendue à 95% de confiance)."},
+                            {"symbol": "CVaR_5%", "meaning": "Expected Shortfall : moyenne conditionnelle des 5% pires scénarios."},
+                        ],
+                        "worked_example": {
+                            "title": "Analyse Stochastique des Risques (Infrastructure / Mines SADC)",
+                            "inputs": "N = 10 000 tirages ; Revenus ~ Triangulaire(-20%, Base, +15%) ; OPEX ~ Normale(μ, σ=8%) ; ρ = -0,30.",
+                            "steps": [
+                                "1) VAN moyenne = +41,2 M USD ; Médiane = +39,8 M USD",
+                                "2) 8 420 tirages positifs → P(VAN > 0) = 84,2%",
+                                "3) VaR 5% = −12,4 M USD ; CVaR 5% = −19,8 M USD",
+                            ],
+                            "result": "P(VAN > 0) = 84,2% | CVaR = −19,8 M USD",
+                            "interpretation": "Indique aux comités de crédit non seulement le rendement espéré, mais aussi la sévérité des pertes extrêmes.",
+                        },
+                        "software_module": "monte_carlo_engine.py & sensitivity_engine.py",
+                        "exam_trap": "Supposer une corrélation nulle entre variables liées (prix des matières premières vs coût de l'énergie) sous-estime le risque de queue.",
+                    },
+                    {
+                        "id": "real_options_bsm",
+                        "title": "3.2 Options Réelles (Black-Scholes-Merton) dans les Projets Phasés",
+                        "formula": "C = S₀·N(d₁) − K·e^(−rT)·N(d₂)   |   d₁ = [ln(S₀/K) + (r + σ²/2)T] / (σ√T)   |   d₂ = d₁ − σ√T",
+                        "variables": [
+                            {"symbol": "S₀", "meaning": "Valeur actuelle des flux opérationnels attendus de la phase d'expansion sous-jacente."},
+                            {"symbol": "K", "meaning": "CAPEX d'exercice requis pour déclencher l'expansion Phase 2."},
+                            {"symbol": "σ", "meaning": "Volatilité annualisée des flux de l'actif sous-jacent (25%–55%)."},
+                            {"symbol": "T, r", "meaning": "Durée jusqu'à l'échéance (années) et taux sans risque continu."},
+                        ],
+                        "worked_example": {
+                            "title": "Option d'Expansion Solaire Modulaire (Namibie / Angola)",
+                            "inputs": "S₀ = 48 M USD ; K = 50 M USD ; T = 3 ans ; r = 4,5% ; σ = 35% par an.",
+                            "steps": [
+                                "1) VAN statique = 48 − 50 = −2,0 M USD (rejetée naïvement par un DCF statique)",
+                                "2) σ√T = 0,6062 ; d₁ = +0,460 ; d₂ = −0,146 → N(d₁)=0,677, N(d₂)=0,442",
+                                "3) Valeur du Call C = 48×0,677 − 50×e^(−0,135)×0,442 = +13,18 M USD",
+                            ],
+                            "result": "Valeur Stratégique de l'Option = +13,18 M USD",
+                            "interpretation": "Une incertitude plus élevée abaisse le DCF statique mais AUGMENTE la valeur d'option car la direction n'étend que dans les scénarios favorables.",
+                        },
+                        "software_module": "Projets → Risques & Options Réelles (MIT Black-Scholes)",
+                        "exam_trap": "Utiliser un DCF rigide « maintenant ou jamais » pour écarter des concessions phasées ou des usines modulaires.",
+                    },
+                ],
+            },
+            {
+                "id": "cap4_valuation_ipo",
+                "code": "Ch. 4",
+                "title": "Évaluation d'Entreprise, M&A & Marchés de Capitaux (IPO)",
+                "subtitle": "DCF à 2 Phases, Multiples Comparables, ANR (NAV), SOTP, Football Field & Unit Economics Fintech",
+                "curriculum_alignment": "MIT 15.401 / Banque d'Affaires / Standards Big Four · BODIVA · JSE · NGX · CSE",
+                "summary": (
+                    "Méthodologie institutionnelle complète de valorisation en fonds propres utilisée par les banques d'affaires pour les opérations de M&A et les introductions en bourse africaines."
+                ),
+                "topics": [
+                    {
+                        "id": "dcf_terminal_value",
+                        "title": "4.1 DCF Multi-Phases & Valeur Terminale (Gordon vs. Multiple de Sortie)",
+                        "formula": "VE = Σ [FCFF_t / (1+CMPC)^t] + VT / (1+CMPC)^n   |   VT_Gordon = FCFF_n·(1+g) / (CMPC − g)",
+                        "variables": [
+                            {"symbol": "VE", "meaning": "Valeur d'Entreprise avant déduction de la Dette Nette."},
+                            {"symbol": "Equity Value", "meaning": "VE − Dette Totale + Trésorerie & Équivalents."},
+                            {"symbol": "g", "meaning": "Taux de croissance perpétuelle (strictement borné par g < CMPC et croissance du PIB nominal à long terme)."},
+                        ],
+                        "worked_example": {
+                            "title": "Valorisation IPO sur une Bourse Africaine",
+                            "inputs": "Σ VA(FCFF₁..₅) = 180 M USD ; FCFF₅ = 55 M ; EBITDA₅ = 82 M ; CMPC = 19% ; g = 4% ; Multiple Sortie = 5,5x ; Dette Nette = −20 M.",
+                            "steps": [
+                                "1) VA(VT_Gordon) = [55×1,04 / 0,15] / 1,19⁵ = 159,8 M USD",
+                                "2) VA(VT_Sortie) = (82 × 5,5) / 1,19⁵ = 189,0 M USD → Moyenne VA(VT) = 174,4 M",
+                                "3) VE = 354,4 M USD → Equity Value = 354,4 − (−20) = 374,4 M USD",
+                            ],
+                            "result": "Valeur des Fonds Propres = 374,4 M USD",
+                            "interpretation": "Combiner croissance de Gordon et multiple de sortie ancre le Football Field face à la sensibilité terminale.",
+                        },
+                        "software_module": "/ipo → Onglet DCF, Multiples, ANR & SOTP",
+                        "exam_trap": "Fixer g >= CMPC produit des valeurs terminales infinies ou négatives.",
+                    },
+                    {
+                        "id": "multiples_sotp",
+                        "title": "4.2 Multiples Comparables, ANR (NAV) & Somme des Parties (SOTP)",
+                        "formula": "VE_Implicite = Médiane(VE/EBITDA)_Pairs × EBITDA   |   PER = Cours / Bénéfice_Net   |   PEG = PER / g%",
+                        "variables": [
+                            {"symbol": "VE/EBITDA", "meaning": "Multiple neutre à la structure du capital pour pairs industriels, télécoms et distribution."},
+                            {"symbol": "P/BV", "meaning": "Multiple Cours/Actif Net Comptable indispensable pour les banques et assureurs (BAI, BFA, ENSA, Standard Bank)."},
+                            {"symbol": "ANR / SOTP", "meaning": "Actif Net Réévalué pour holdings immobilières ; Somme des Parties pour conglomérats multi-sectoriels."},
+                        ],
+                        "worked_example": {
+                            "title": "Comparables Boursiers en Direct via ViabilizA+ Markets",
+                            "inputs": "Pairs bancaires cotés (BAIAAAAA, BFAAAAAA, SBK.JO) : médiane P/BV = 1,65x et PER = 6,31x ; Banque cible : Fonds Propres = 120 M USD, Résultat Net = 28 M USD.",
+                            "steps": [
+                                "1) Valeur implicite P/BV = 120 × 1,65 = 198,0 M USD",
+                                "2) Valeur implicite PER = 28 × 6,31 = 176,7 M USD",
+                            ],
+                            "result": "Fourchette de Valorisation Comparable : 176,7 M – 198,0 M USD",
+                            "interpretation": "Les institutions financières doivent être valorisées par PER, P/BV et modèles de dividendes plutôt que par VE/EBITDA.",
+                        },
+                        "software_module": "ViabilizA+ Markets (/mercados) → Envoyer Pairs vers /ipo",
+                        "exam_trap": "Appliquer VE/EBITDA à des banques commerciales dont les dépôts clients sont des passifs d'exploitation et non de la dette financière.",
+                    },
+                    {
+                        "id": "fintech_unit_economics",
+                        "title": "4.3 Économie Unitaire Fintech & Numérique (LTV, CAC, Attrition & Stickiness)",
+                        "formula": "LTV = (ARPU · Marge_Brute%) / Churn_Mensuel   |   Payback_CAC = CAC / (ARPU · Marge_Brute%)",
+                        "variables": [
+                            {"symbol": "DAU / MAU", "meaning": "Ratio d'engagement mesurant l'usage quotidien parmi les utilisateurs actifs mensuels."},
+                            {"symbol": "ARPU", "meaning": "Revenu moyen mensuel par utilisateur actif."},
+                            {"symbol": "LTV / CAC", "meaning": "Référentiel institutionnel cible >= 3,0x."},
+                        ],
+                        "worked_example": {
+                            "title": "Fintech de Paiement Mobile (Angola / Nigeria)",
+                            "inputs": "ARPU = 15 USD/mois ; Marge Brute = 70% ; Churn mensuel = 2,5% ; CAC = 48 USD.",
+                            "steps": [
+                                "1) Contribution brute/mois = 15 × 0,70 = 10,50 USD",
+                                "2) LTV = 10,50 / 0,025 = 420 USD",
+                                "3) LTV/CAC = 420 / 48 = 8,75x | Payback = 4,6 mois",
+                            ],
+                            "result": "LTV/CAC = 8,75x · Payback = 4,6 mois",
+                            "interpretation": "Démontre une économie d'acquisition client évolutive adaptée aux investisseurs institutionnels.",
+                        },
+                        "software_module": "/ipo → Onglet Historique 3–5 Ans & Économie Unitaire Fintech",
+                        "exam_trap": "Calculer la LTV à partir du chiffre d'affaires brut (ARPU) au lieu de la marge brute surestime la valeur vie client.",
+                    },
+                ],
+            },
+            {
+                "id": "cap5_development_esg",
+                "code": "Ch. 5",
+                "title": "Économie du Développement, CBA Sociale & ESG Africain",
+                "subtitle": "VAB (GVA), Substitution aux Importations (IMI/SCR), ENPV/EIRR, SROI & Normes SFI/King IV",
+                "curriculum_alignment": "Lignes Directrices BAD · Normes de Performance SFI PS1–PS8 · Code King IV",
+                "summary": (
+                    "Relie l'évaluation privée d'entreprise aux impacts macroéconomiques et de durabilité exigés par les IFD "
+                    "(BAD, SFI, DBSA, BDA), les ministères et les investisseurs institutionnels ESG."
+                ),
+                "topics": [
+                    {
+                        "id": "vab_imi_fx",
+                        "title": "5.1 Valeur Ajoutée Brute (VAB) & Économies Nettes de Devises",
+                        "formula": "VAB = Masse_Salariale_Brute + Impôts_Nets + EBITDA   |   Économies_Nettes_FX = Subst_Importations − Intrants_Importés",
+                        "variables": [
+                            {"symbol": "VAB", "meaning": "Contribution annuelle directe au PIB retenue dans l'économie hôte."},
+                            {"symbol": "IMI / SCR", "meaning": "Ratios de dépendance aux importations et d'autosuffisance suivis dans le Radar Importations."},
+                        ],
+                        "worked_example": {
+                            "title": "Unité Industrielle de Substitution aux Importations",
+                            "inputs": "Substitution brute d'importations = 18 M USD ; Intrants importés = 5 M USD ; Salaires = 3 M ; Impôts = 2 M ; EBITDA = 6 M.",
+                            "steps": [
+                                "1) VAB = 3 + 2 + 6 = 11 M USD/an",
+                                "2) Économies Nettes de Devises = 18 − 5 = 13 M USD/an",
+                            ],
+                            "result": "VAB = 11 M USD/an · Allègement Devises = 13 M USD/an",
+                            "interpretation": "Preuve déterminante pour l'allocation prioritaire de devises par la banque centrale et les lignes de crédit concessionnelles.",
+                        },
+                        "software_module": "/importacoes (Radar IMI) & Rapports → Impact Économique (VAB)",
+                        "exam_trap": "Compter le remplacement brut d'importations sans déduire les matières premières importées surestime le gain net en devises.",
+                    },
+                    {
+                        "id": "cba_sroi_esg",
+                        "title": "5.2 Analyse Coûts-Avantages Économique (ENPV/EIRR), SROI & ESG",
+                        "formula": "ENPV = Σ [ (Bénéfices_Sociaux_t − Coûts_Fictifs_t) / (1 + SDR)^t ]   |   SROI = VA(Impact_Social) / Investissement_Total",
+                        "variables": [
+                            {"symbol": "SDR", "meaning": "Taux d'actualisation social (généralement 8%–12% réel selon BAD/Banque Mondiale)."},
+                            {"symbol": "Prix Fictifs", "meaning": "Ajustements pour distorsions de marché, rareté des devises ou chômage structurel."},
+                        ],
+                        "worked_example": {
+                            "title": "Corridor PPP Régional / Électrification Rurale",
+                            "inputs": "Investissement = 50 M USD ; Bénéfices sociaux actualisés = 88 M USD à SDR = 10%.",
+                            "steps": [
+                                "1) ENPV = 88 − 50 = +38 M USD",
+                                "2) Ratio SROI = 88 / 50 = 1,76x",
+                            ],
+                            "result": "ENPV = +38 M USD · SROI = 1,76:1",
+                            "interpretation": "Justifie les subventions d'équilibre (VGF) des IFD lorsque le TRI financier privé seul reste limite.",
+                        },
+                        "software_module": "Projets → CBA Public / PPP, SROI & Matrice ESG",
+                        "exam_trap": "Actualiser des externalités économiques publiques à un CMPC nominal commercial privé plutôt qu'au SDR réel.",
+                    },
+                ],
+            },
+            {
+                "id": "cap6_instructor_syllabus",
+                "code": "Ch. 6",
+                "title": "Guide de l'Enseignant & Syllabus Universitaire sur 12 Semaines",
+                "subtitle": "Programme Prêt à Enseigner avec Travaux Pratiques sur ViabilizA+",
+                "curriculum_alignment": "MIT Sloan / Standard Universitaire Finance SADC & Afrique",
+                "summary": (
+                    "Programme semestriel complet permettant aux professeurs d'adopter ViabilizA+ África comme laboratoire d'enseignement "
+                    "en complément de la théorie académique."
+                ),
+                "topics": [
+                    {
+                        "id": "lab_protocol",
+                        "title": "6.1 Protocole de Laboratoire Académique en 4 Étapes",
+                        "formula": "Données de Marché (/mercados) → Modélisation (/projects ou /ipo) → Risque Stochastique → Rapport Académique (Étudiant vs. Enseignant)",
+                        "variables": [
+                            {"symbol": "Édition Étudiant", "meaning": "Exporte le cas complet et les formules tout en masquant le corrigé."},
+                            {"symbol": "Édition Enseignant", "meaning": "Inclut les solutions numériques complètes, la grille de notation et les pièges d'examen."},
+                        ],
+                        "worked_example": {
+                            "title": "Structure Recommandée pour le Projet de Fin de Semestre",
+                            "inputs": "Des équipes de 3 étudiants sélectionnent 1 groupe de pairs cotés dans /mercados et modélisent 1 mandat d'investissement ou d'IPO.",
+                            "steps": [
+                                "1) Extraire le taux souverain Rf et les multiples comparables depuis ViabilizA+ Markets",
+                                "2) Construire le DCF de base + 10 000 tirages Monte-Carlo + Options Réelles",
+                                "3) Remettre le PDF Académique Étudiant + classeur Excel auditable",
+                            ],
+                            "result": "Dossier de notation 100% reproductible vérifié par empreinte SHA-256.",
+                            "interpretation": "Déplace le temps de cours du débogage de formules vers le raisonnement financier stratégique.",
+                        },
+                        "software_module": "Bouton Manuel Academia + Rapports → Édition Académique",
+                        "exam_trap": "Accepter les hypothèses par défaut du modèle sans recalibrage selon le pays et le secteur.",
+                    },
+                ],
+            },
+        ],
+        "syllabus_weeks": [
+            {"week": "Sem. 1–2", "theme": "Valeur Temps de l'Argent, CAPEX, BFR Initial & Cycle de Trésorerie", "lab": "Créer un projet dans /projects et vérifier I₀ + BFR₀"},
+            {"week": "Sem. 3–4", "theme": "États Financiers IFRS/PGC, EBITDA, CFADS & FCFF vs. FCFE", "lab": "Importer les historiques et réconcilier le FCFF"},
+            {"week": "Sem. 5", "theme": "Critères de Décision : VAN, TRI, TRIM, Payback Actualisé & IP", "lab": "Classer des projets concurrents sous rationnement du capital"},
+            {"week": "Sem. 6", "theme": "Structuration de la Dette, Tableaux SAC vs. Annuités, DSCR & LLCR", "lab": "Tester les différés et les covenants DSCR >= 1,25x"},
+            {"week": "Sem. 7–8", "theme": "MEDAF Souverain, Bêta de Hamada, CRP de Damodaran, Fisher & CMPC", "lab": "Extraire les taux souverains dans /mercados & réconcilier USD vs. devise locale"},
+            {"week": "Sem. 9", "theme": "Sensibilité Tornado, Simulation Monte-Carlo, VaR & CVaR", "lab": "Lancer 10 000 tirages corrélés & mesurer P(VAN > 0)"},
+            {"week": "Sem. 10", "theme": "Options Réelles (Black-Scholes-Merton) pour Infrastructures Phasées", "lab": "Valoriser la flexibilité d'expansion Phase 2 au-delà du DCF statique"},
+            {"week": "Sem. 11", "theme": "Évaluation d'Entreprise & IPO : DCF, Multiples, SOTP & Métriques Fintech", "lab": "Injecter des pairs BODIVA/JSE dans /ipo & construire le Football Field"},
+            {"week": "Sem. 12", "theme": "Économie du Développement : VAB, CBA Sociale (ENPV), SROI & ESG", "lab": "Présenter le PDF Académique final & le Pitch Deck Investisseur"},
+        ],
+        "bibliography": [
+            "Brealey, R. A., Myers, S. C., & Allen, F. — Principles of Corporate Finance (McGraw-Hill / Référence MIT 15.401).",
+            "Damodaran, A. — Investment Valuation & Country Risk Premiums in Emerging Markets (Wiley / NYU Stern).",
+            "MIT OpenCourseWare — 15.401 Finance Theory I & 15.415 Finance Theory II (Finance d'Entreprise, MEDAF & Options Réelles).",
+            "Banque Africaine de Développement (BAD) & SFI (IFC) — Analyse Économique des Projets & Normes de Performance (PS1–PS8).",
+            "BODIVA / CMC / BNA — Réglementation des Marchés Actions et Dette Publique & PGC Angola (Décret 82/01).",
+            "JSE & IoDSA — Rapport King IV sur la Gouvernance d'Entreprise en Afrique du Sud & Normes IFRS Complètes.",
         ],
     }

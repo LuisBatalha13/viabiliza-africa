@@ -15,6 +15,7 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.domain.services.validation_lab_engine import (
     MODULE_SECTION_MAP,
     SOFTWARE_VALIDATION_MATRIX,
@@ -107,13 +108,13 @@ def _payload_sha256(run: dict[str, Any]) -> str:
 def _build_section_module_table(
     rows_items: list[tuple[str, dict[str, Any]]],
     width: float,
-    is_en: bool,
+    lang: str,
 ) -> Table:
     headers = [
-        "Module" if is_en else "Módulo",
-        "Accuracy (%)" if is_en else "Exatidão (%)",
-        "Tolerance" if is_en else "Tolerância",
-        "Status" if is_en else "Estado",
+        trilingue(lang, "Módulo", "Module", "Module"),
+        trilingue(lang, "Exatidão (%)", "Accuracy (%)", "Précision (%)"),
+        trilingue(lang, "Tolerância", "Tolerance", "Tolérance"),
+        trilingue(lang, "Estado", "Status", "Statut"),
     ]
     rows: list[list[Any]] = [headers]
     for mod, info in rows_items:
@@ -122,7 +123,7 @@ def _build_section_module_table(
                 _esc(mod.replace("_", " ")),
                 f"{float(info.get('accuracy_pct') or 0.0):.2f}%",
                 f"< {float(info.get('tolerance_pct') or 5.0):.1f}%",
-                "PASS" if info.get("passed") else "REVIEW",
+                trilingue(lang, "APROVADO", "PASS", "VALIDÉ") if info.get("passed") else trilingue(lang, "REVER", "REVIEW", "À REVOIR"),
             ]
         )
     tbl = Table(rows, colWidths=[width * 0.34, width * 0.24, width * 0.22, width * 0.20])
@@ -147,13 +148,13 @@ def _build_section_module_table(
 
 def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt") -> bytes:
     """Gera o Relatório Oficial Consolidado do ViabilizA+ Model Validation Lab (A4)."""
-    is_en = (language or "pt").lower().startswith("en")
-    company = str(run.get("company_name") or "Empresa")
+    lang = normalize_report_lang(language)
+    company = str(run.get("company_name") or trilingue(lang, "Empresa", "Company", "Entreprise"))
     snap = run.get("input_snapshot") or {}
     currency = str(snap.get("currency") or "AOA")
     cert_status = str(run.get("certification_status") or "PASSED").upper()
     overall_acc = float(run.get("overall_accuracy") or 0.0)
-    grade_label = str(run.get("grade_label") or "Excelente")
+    grade_label = str(run.get("grade_label") or trilingue(lang, "Excelente", "Excellent", "Excellent"))
     ref_engine = str(run.get("reference_engine") or "clean_room_python")
     vid = str(run.get("validation_id") or "N/A")
     vdate = str(run.get("validation_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"))[:19].replace("T", " ")
@@ -176,7 +177,7 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
         topMargin=1.4 * cm,
         bottomMargin=1.5 * cm,
         title=f"Viabiliza Financial Model Validation Report — {company}",
-        author="ViabilizA+ África · Validation Lab",
+        author=trilingue(lang, "ViabilizA+ África · Validation Lab", "ViabilizA+ Africa · Validation Lab", "ViabilizA+ Afrique · Validation Lab"),
     )
 
     styles = getSampleStyleSheet()
@@ -194,10 +195,10 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
         [
             [
                 [
-                    Paragraph("VIABILIZA+ ÁFRICA · DUAL MODEL VALIDATION LAB", s_tag),
-                    Paragraph("VIABILIZA FINANCIAL MODEL VALIDATION REPORT", s_title),
+                    Paragraph(trilingue(lang, "VIABILIZA+ ÁFRICA · DUAL MODEL VALIDATION LAB", "VIABILIZA+ AFRICA · DUAL MODEL VALIDATION LAB", "VIABILIZA+ AFRIQUE · DUAL MODEL VALIDATION LAB"), s_tag),
+                    Paragraph(trilingue(lang, "RELATÓRIO DE VALIDAÇÃO DO MODELO FINANCEIRO", "VIABILIZA FINANCIAL MODEL VALIDATION REPORT", "RAPPORT DE VALIDATION DU MODÈLE FINANCIER"), s_title),
                     Paragraph(
-                        f"{'Consolidated Valuation & Investment Feasibility Audit' if is_en else 'Auditoria Consolidada: Valuation (Lab I) & Viabilidade de Investimento (Lab II)'} · {_esc(company)}",
+                        f"{trilingue(lang, 'Auditoria Consolidada: Valuation (Lab I) & Viabilidade de Investimento (Lab II)', 'Consolidated Valuation & Investment Feasibility Audit', 'Audit Consolidé : Évaluation (Lab I) & Faisabilité d\'Investissement (Lab II)')} · {_esc(company)}",
                         s_sub,
                     ),
                 ]
@@ -221,11 +222,14 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
 
     # ── Executive Consolidated Scorecard (Section A + Section B + Overall) ─────
     if cert_status == "CERTIFIED":
-        badge_fg, badge_bg, badge_text = _EMERALD, _EMERALD_BG, "VIABILIZA CERTIFIED"
+        badge_fg, badge_bg = _EMERALD, _EMERALD_BG
+        badge_text = trilingue(lang, "CERTIFICADO VIABILIZA", "VIABILIZA CERTIFIED", "CERTIFIÉ VIABILIZA")
     elif cert_status == "PASSED":
-        badge_fg, badge_bg, badge_text = _AMBER, _AMBER_BG, "PASSED"
+        badge_fg, badge_bg = _AMBER, _AMBER_BG
+        badge_text = trilingue(lang, "APROVADO", "PASSED", "VALIDÉ")
     else:
-        badge_fg, badge_bg, badge_text = _RED, _RED_BG, "REVIEW MODEL"
+        badge_fg, badge_bg = _RED, _RED_BG
+        badge_text = trilingue(lang, "REVER MODELO", "REVIEW MODEL", "MODÈLE À REVOIR")
 
     sec_a_acc = section_scores.get("VALUATION", {}).get("accuracy_pct")
     sec_b_acc = section_scores.get("FEASIBILITY", {}).get("accuracy_pct")
@@ -241,17 +245,17 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
         [
             [
                 _kpi_cell(
-                    "SECTION A · VALUATION ACCURACY",
+                    trilingue(lang, "SECÇÃO A · EXATIDÃO VALUATION", "SECTION A · VALUATION ACCURACY", "SECTION A · PRÉCISION ÉVALUATION"),
                     f"{sec_a_acc:.2f}%" if sec_a_acc is not None else "N/A",
-                    "Validation Lab I (DCF, Multiples, NAV, VC)",
+                    trilingue(lang, "Validation Lab I (DCF, Múltiplos, NAV, VC)", "Validation Lab I (DCF, Multiples, NAV, VC)", "Validation Lab I (DCF, Multiples, ANR, VC)"),
                 ),
                 _kpi_cell(
-                    "SECTION B · FEASIBILITY ACCURACY",
+                    trilingue(lang, "SECÇÃO B · EXATIDÃO VIABILIDADE", "SECTION B · FEASIBILITY ACCURACY", "SECTION B · PRÉCISION FAISABILITÉ"),
                     f"{sec_b_acc:.2f}%" if sec_b_acc is not None else "N/A",
-                    "Validation Lab II (NPV, IRR, MIRR, PI, DSCR, PB, MC)",
+                    trilingue(lang, "Validation Lab II (VAL, TIR, MIRR, IL, DSCR, PB, MC)", "Validation Lab II (NPV, IRR, MIRR, PI, DSCR, PB, MC)", "Validation Lab II (VAN, TRI, MIRR, IP, DSCR, PB, MC)"),
                 ),
                 _kpi_cell(
-                    f"OVERALL · TIER {cert_tier}",
+                    f"{trilingue(lang, 'GLOBAL · NÍVEL', 'OVERALL · TIER', 'GLOBAL · NIVEAU')} {cert_tier}",
                     f"{overall_acc:.2f}%",
                     f"{badge_text} ({_esc(grade_label)})",
                     fg=badge_fg,
@@ -280,10 +284,10 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
     story.append(Spacer(1, 0.2 * cm))
     story.append(
         Paragraph(
-            f"<b>{'Entity' if is_en else 'Entidade'}:</b> {_esc(company)} · "
-            f"<b>{'Currency' if is_en else 'Moeda'}:</b> {_esc(currency)} · "
-            f"<b>{'Tier' if is_en else 'Nível'}:</b> {cert_tier} · "
-            f"<b>Date:</b> {_esc(vdate)} · <b>ID:</b> <font name='Courier'>{_esc(vid)}</font>",
+            f"<b>{trilingue(lang, 'Entidade', 'Entity', 'Entité')}:</b> {_esc(company)} · "
+            f"<b>{trilingue(lang, 'Moeda', 'Currency', 'Devise')}:</b> {_esc(currency)} · "
+            f"<b>{trilingue(lang, 'Nível', 'Tier', 'Niveau')}:</b> {cert_tier} · "
+            f"<b>{trilingue(lang, 'Data', 'Date', 'Date')}:</b> {_esc(vdate)} · <b>ID:</b> <font name='Courier'>{_esc(vid)}</font>",
             s_small,
         )
     )
@@ -293,13 +297,13 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
     val_cells: list[str] = []
     for item in validated_against:
         mark = "✓" if item.get("verified") else "○"
-        state = "VERIFIED" if item.get("verified") else "READY (.zip)"
+        state = trilingue(lang, "VERIFICADO", "VERIFIED", "VÉRIFIÉ") if item.get("verified") else trilingue(lang, "PRONTO (.zip)", "READY (.zip)", "PRÊT (.zip)")
         val_cells.append(f"{mark} {_esc(item.get('label'))} [{state}]")
     ver_tbl = Table(
         [
             [
                 Paragraph(
-                    f"<b>MODEL VERIFICATION · VALIDATED AGAINST ({cert_tier} LEVEL):</b>  "
+                    f"<b>{trilingue(lang, 'VERIFICAÇÃO DO MODELO · VALIDADO CONTRA', 'MODEL VERIFICATION · VALIDATED AGAINST', 'VÉRIFICATION DU MODÈLE · VALIDÉ PAR')} ({cert_tier}):</b>  "
                     + "   |   ".join(val_cells),
                     ParagraphStyle("VerLbl", parent=styles["Normal"], fontSize=7.6, leading=11, textColor=_NAVY),
                 )
@@ -324,26 +328,56 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
     # ── Section A: Lab I (Valuation) ───────────────────────────────────────────
     lab1_items = [(m, info) for m, info in mod_scores.items() if info.get("section", MODULE_SECTION_MAP.get(m)) == "VALUATION"]
     if lab1_items:
-        story.append(Paragraph("Section A · Validation Lab I — Valuation (DCF, Multiples, NAV, Venture Capital)", s_h2))
-        story.append(_build_section_module_table(lab1_items, doc.width, is_en))
+        story.append(
+            Paragraph(
+                trilingue(
+                    lang,
+                    "Secção A · Validation Lab I — Valuation (DCF, Múltiplos, NAV, Venture Capital)",
+                    "Section A · Validation Lab I — Valuation (DCF, Multiples, NAV, Venture Capital)",
+                    "Section A · Validation Lab I — Évaluation (DCF, Multiples, ANR, Capital-Risque)",
+                ),
+                s_h2,
+            )
+        )
+        story.append(_build_section_module_table(lab1_items, doc.width, lang))
 
     # ── Section B: Lab II (Investment Feasibility) ─────────────────────────────
     lab2_items = [(m, info) for m, info in mod_scores.items() if info.get("section", MODULE_SECTION_MAP.get(m)) == "FEASIBILITY"]
     if lab2_items:
-        story.append(Paragraph("Section B · Validation Lab II — Investment Feasibility (NPV, IRR, MIRR, PI, DSCR, Payback, Monte Carlo)", s_h2))
-        story.append(_build_section_module_table(lab2_items, doc.width, is_en))
+        story.append(
+            Paragraph(
+                trilingue(
+                    lang,
+                    "Secção B · Validation Lab II — Viabilidade de Investimento (VAL, TIR, MIRR, IL, DSCR, Payback, Monte Carlo)",
+                    "Section B · Validation Lab II — Investment Feasibility (NPV, IRR, MIRR, PI, DSCR, Payback, Monte Carlo)",
+                    "Section B · Validation Lab II — Faisabilité d'Investissement (VAN, TRI, MIRR, IP, DSCR, Payback, Monte-Carlo)",
+                ),
+                s_h2,
+            )
+        )
+        story.append(_build_section_module_table(lab2_items, doc.width, lang))
 
     # ── Detailed Metrics Table ─────────────────────────────────────────────────
-    story.append(Paragraph("Detailed Metric-by-Metric Econometric Reconciliation" if is_en else "Reconciliação Detalhada Métrica a Métrica", s_h2))
+    story.append(
+        Paragraph(
+            trilingue(
+                lang,
+                "Reconciliação Detalhada Métrica a Métrica",
+                "Detailed Metric-by-Metric Econometric Reconciliation",
+                "Réconciliation Économétrique Détaillée Indicateur par Indicateur",
+            ),
+            s_h2,
+        )
+    )
     det_headers = [
         "Lab",
-        "Module" if is_en else "Módulo",
-        "Metric" if is_en else "Métrica",
+        trilingue(lang, "Módulo", "Module", "Module"),
+        trilingue(lang, "Métrica", "Metric", "Indicateur"),
         "ViabilizA+",
-        "Reference" if is_en else "Referência",
+        trilingue(lang, "Referência", "Reference", "Référence"),
         "Ext. CSV",
         "Var (%)",
-        "Status",
+        trilingue(lang, "Estado", "Status", "Statut"),
     ]
     det_rows: list[list[Any]] = [det_headers]
     details = run.get("details") or []
@@ -361,7 +395,7 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
                 _fmt_num(d.get("reference_value"), mname),
                 _fmt_num(d.get("external_value"), mname),
                 f"{float(d.get('variance_pct') or 0.0):.2f}%",
-                "PASS" if passed else "REVIEW",
+                trilingue(lang, "APROVADO", "PASS", "VALIDÉ") if passed else trilingue(lang, "REVER", "REVIEW", "À REVOIR"),
             ]
         )
 
@@ -397,13 +431,23 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
     story.append(Spacer(1, 0.25 * cm))
 
     # ── Software Reference Authority Matrix ────────────────────────────────────
-    story.append(Paragraph("Software Reference Authority Matrix" if is_en else "Matriz de Referência Multi-Software", s_h2))
+    story.append(
+        Paragraph(
+            trilingue(
+                lang,
+                "Matriz de Referência Multi-Software",
+                "Software Reference Authority Matrix",
+                "Matrice de Référence Multi-Logiciels",
+            ),
+            s_h2,
+        )
+    )
     mat_rows: list[list[Any]] = [
         [
-            "Domain" if is_en else "Domínio",
-            "Indicators" if is_en else "Indicadores",
-            "Gold Standard",
-            "Validators" if is_en else "Validadores",
+            trilingue(lang, "Domínio", "Domain", "Domaine"),
+            trilingue(lang, "Indicadores", "Indicators", "Indicateurs"),
+            trilingue(lang, "Referência Ouro", "Gold Standard", "Référence"),
+            trilingue(lang, "Validadores", "Validators", "Validateurs"),
         ]
     ]
     for mrow in SOFTWARE_VALIDATION_MATRIX:
@@ -434,23 +478,29 @@ def generate_validation_report_pdf(run: dict[str, Any], *, language: str = "pt")
     story.append(Spacer(1, 0.25 * cm))
 
     # ── Audit Conclusion ───────────────────────────────────────────────────────
-    if is_en:
-        conc = (
-            f"The consolidated financial models produced by ViabilizA+ for <b>{_esc(company)}</b> "
-            f"achieved <b>{overall_acc:.2f}%</b> Overall Platform Accuracy against independent econometric models "
-            f"(Stata / R / EViews / Gretl / Clean-Room Python). Certification: <b>{badge_text}</b>."
-        )
-    else:
-        conc = (
+    conc = trilingue(
+        lang,
+        (
             f"Os modelos financeiros consolidados (Valuation & Viabilidade) produzidos pelo ViabilizA+ para "
             f"<b>{_esc(company)}</b> apresentam <b>{overall_acc:.2f}%</b> de convergência global com modelos "
             f"independentes desenvolvidos para Stata, R, EViews e Gretl. Estado: <b>{badge_text}</b> ({_esc(grade_label)})."
-        )
+        ),
+        (
+            f"The consolidated financial models produced by ViabilizA+ for <b>{_esc(company)}</b> "
+            f"achieved <b>{overall_acc:.2f}%</b> Overall Platform Accuracy against independent econometric models "
+            f"(Stata / R / EViews / Gretl / Clean-Room Python). Certification: <b>{badge_text}</b>."
+        ),
+        (
+            f"Les modèles financiers consolidés (Évaluation & Faisabilité) produits par ViabilizA+ pour "
+            f"<b>{_esc(company)}</b> atteignent <b>{overall_acc:.2f}%</b> de convergence globale par rapport aux modèles économétriques "
+            f"indépendants (Stata / R / EViews / Gretl / Clean-Room Python). Statut : <b>{badge_text}</b> ({_esc(grade_label)})."
+        ),
+    )
     story.append(Paragraph(conc, s_body))
     story.append(
         Paragraph(
-            f"<b>SHA-256 Audit Seal:</b> <font name='Courier'>{_payload_sha256(run)}</font> · "
-            f"ViabilizA+ África (www.viabiliza-africa.com)",
+            f"<b>{trilingue(lang, 'Selo de Auditoria SHA-256', 'SHA-256 Audit Seal', 'Sceau d\'Audit SHA-256')}:</b> <font name='Courier'>{_payload_sha256(run)}</font> · "
+            f"{trilingue(lang, 'ViabilizA+ África', 'ViabilizA+ Africa', 'ViabilizA+ Afrique')} (www.viabiliza-africa.com)",
             s_small,
         )
     )

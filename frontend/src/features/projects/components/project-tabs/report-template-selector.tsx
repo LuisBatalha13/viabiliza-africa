@@ -1,6 +1,30 @@
 "use client";
 
+import { tri } from "@/i18n/tri";
 import type { ReportTemplateOption, ReportTemplateStyle } from "@/lib/types/reports";
+
+export const TEMPLATE_FR_MAP: Record<string, { label: string; desc: string }> = {
+  classic: {
+    label: "Classique Éditorial (Chevron Photo)",
+    desc: "Découpe latérale chevron en angle avec photo sectorielle teintée et emblème hexagonal.",
+  },
+  modern: {
+    label: "Moderne Exécutif (Diagonal)",
+    desc: "Angle géométrique supérieur, triangles d'accent et photo sectorielle diagonale en pied.",
+  },
+  minimal: {
+    label: "Minimaliste Suisse & Campus",
+    desc: "Mise en page suisse épurée avec photo sectorielle encadrée en haut à droite (idéal Académie/Santé).",
+  },
+  executive: {
+    label: "Executive Banking & Éditorial BDC",
+    desc: "Style institutionnel BDC : bleu marine royal, or ambré, index en pastilles romaines et états IFRS/PGC soignés.",
+  },
+  corporate: {
+    label: "Corporate Agro, Énergie & ESG",
+    desc: "Chevron vert forêt et ambre avec photographie sectorielle d'agro-industrie, d'énergie ou d'ESG.",
+  },
+};
 
 export const DEFAULT_TEMPLATE_OPTIONS: ReportTemplateOption[] = [
   {
@@ -139,19 +163,28 @@ export function ReportTemplateSelector({
     <div className="space-y-2 sm:col-span-2">
       <div className="flex items-center justify-between">
         <label className="text-xs font-semibold text-zinc-700">
-          {locale === "en" ? "Visual Template Style" : "Modelo Visual do Relatório"}
+          {tri(
+            locale,
+            "Modelo Visual do Relatório",
+            "Visual Template Style",
+            "Modèle Visuel du Rapport",
+          )}
         </label>
         <span className="text-[11px] text-zinc-500">
-          {locale === "en"
-            ? "Applies to PDF cover, layout, charts & Word export"
-            : "Aplica-se à capa, arranjo, tabelas, gráficos e Word (.docx)"}
+          {tri(
+            locale,
+            "Aplica-se à capa, arranjo, tabelas, gráficos e Word (.docx)",
+            "Applies to PDF cover, layout, charts & Word export",
+            "S'applique à la couverture PDF, mise en page, graphiques et Word (.docx)",
+          )}
         </span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {templateOptions.map((tpl) => {
           const active = templateStyle === tpl.id;
-          const label = locale === "en" ? tpl.label_en : tpl.label_pt;
-          const desc = locale === "en" ? tpl.description_en : tpl.description_pt;
+          const frMeta = TEMPLATE_FR_MAP[tpl.id];
+          const label = tri(locale, tpl.label_pt, tpl.label_en, frMeta?.label ?? tpl.label_en);
+          const desc = tri(locale, tpl.description_pt, tpl.description_en, frMeta?.desc ?? tpl.description_en);
           return (
             <button
               key={tpl.id}

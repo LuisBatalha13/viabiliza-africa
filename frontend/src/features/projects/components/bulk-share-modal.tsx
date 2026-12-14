@@ -11,6 +11,7 @@ import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { projectsApi, type BulkShareResult } from "@/lib/api/projects-api";
 
@@ -36,7 +37,6 @@ export function BulkShareModal({
   onShared?: () => void | Promise<void>;
 }) {
   const { locale } = useI18n();
-  const en = locale === "en";
   const [rawEmails, setRawEmails] = useState("");
   const [permission, setPermission] = useState("view");
   const [jobTitle, setJobTitle] = useState("");
@@ -57,9 +57,12 @@ export function BulkShareModal({
     if (parsedEmails.length === 0) return;
     if (parsedEmails.length > 250) {
       toast.error(
-        en
-          ? "Maximum 250 recipients per batch."
-          : "Limite máximo de 250 destinatários por lote.",
+        tri(
+          locale,
+          "Limite máximo de 250 destinatários por lote.",
+          "Maximum 250 recipients per batch.",
+          "Maximum 250 destinataires par lot.",
+        ),
       );
       return;
     }
@@ -74,18 +77,24 @@ export function BulkShareModal({
       );
       setResult(res);
       toast.success(
-        en
-          ? `Processed ${res.total_requested}: ${res.shared_count} shared, ${res.pending_invites_count} invited`
-          : `Processados ${res.total_requested}: ${res.shared_count} partilhados, ${res.pending_invites_count} convites enviados`,
+        tri(
+          locale,
+          `Processados ${res.total_requested}: ${res.shared_count} partilhados, ${res.pending_invites_count} convites enviados`,
+          `Processed ${res.total_requested}: ${res.shared_count} shared, ${res.pending_invites_count} invited`,
+          `${res.total_requested} traités : ${res.shared_count} partagés, ${res.pending_invites_count} invitations envoyées`,
+        ),
       );
       if (onShared) await onShared();
     } catch (error) {
       toast.error(
         error instanceof ApiError
           ? error.message
-          : en
-            ? "Batch sharing failed"
-            : "Erro na partilha em lote",
+          : tri(
+              locale,
+              "Erro na partilha em lote",
+              "Batch sharing failed",
+              "Échec du partage par lot",
+            ),
       );
     } finally {
       setSubmitting(false);
@@ -96,28 +105,37 @@ export function BulkShareModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={
-        en
-          ? "Batch Share (University Class / PPP Committee)"
-          : "Partilha em Lote (Turma Académica / Comité PPP)"
-      }
+      title={tri(
+        locale,
+        "Partilha em Lote (Turma Académica / Comité PPP)",
+        "Batch Share (University Class / PPP Committee)",
+        "Partage par Lot (Promotion / Comité PPP)",
+      )}
     >
       <div className="space-y-4">
         <p className="text-xs leading-relaxed text-zinc-600">
-          {en
-            ? "Paste up to 250 emails separated by line breaks, commas, or semicolons, or import a CSV/TXT roster. Accounts that do not exist yet receive an automatic invitation."
-            : "Cole até 250 e-mails separados por quebra de linha, vírgula ou ponto-e-vírgula, ou importe um ficheiro CSV/TXT. Contas ainda não registadas recebem convite automático."}
+          {tri(
+            locale,
+            "Cole até 250 e-mails separados por quebra de linha, vírgula ou ponto-e-vírgula, ou importe um ficheiro CSV/TXT. Contas ainda não registadas recebem convite automático.",
+            "Paste up to 250 emails separated by line breaks, commas, or semicolons, or import a CSV/TXT roster. Accounts that do not exist yet receive an automatic invitation.",
+            "Collez jusqu'à 250 e-mails séparés par retour à la ligne, virgule ou point-virgule, ou importez un fichier CSV/TXT. Les comptes non encore inscrits reçoivent une invitation automatique.",
+          )}
         </p>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Badge variant={parsedEmails.length > 0 ? "success" : "default"}>
             <Users className="mr-1 h-3 w-3" />
             {parsedEmails.length}{" "}
-            {en ? "valid unique email(s)" : "e-mail(s) único(s) válido(s)"}
+            {tri(
+              locale,
+              "e-mail(s) único(s) válido(s)",
+              "valid unique email(s)",
+              "e-mail(s) unique(s) valide(s)",
+            )}
           </Badge>
           <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100">
             <Upload className="h-3.5 w-3.5" />
-            {en ? "Load CSV / TXT" : "Carregar CSV / TXT"}
+            {tri(locale, "Carregar CSV / TXT", "Load CSV / TXT", "Importer CSV / TXT")}
             <input
               type="file"
               accept=".csv,.txt,text/csv,text/plain"
@@ -128,7 +146,7 @@ export function BulkShareModal({
         </div>
 
         <Textarea
-          label={en ? "Recipient emails" : "Endereços de e-mail"}
+          label={tri(locale, "Endereços de e-mail", "Recipient emails", "Adresses e-mail")}
           rows={5}
           value={rawEmails}
           onChange={(e) => setRawEmails(e.target.value)}
@@ -137,23 +155,38 @@ export function BulkShareModal({
 
         <div className="grid gap-3 sm:grid-cols-2">
           <Select
-            label={en ? "Access permission" : "Permissão de acesso"}
+            label={tri(locale, "Permissão de acesso", "Access permission", "Autorisation d'accès")}
             value={permission}
             onChange={(e) => setPermission(e.target.value)}
           >
             <option value="view">
-              {en ? "View only (Recommended for classes)" : "Apenas visualização (Turmas / Consulta)"}
+              {tri(
+                locale,
+                "Apenas visualização (Turmas / Consulta)",
+                "View only (Recommended for classes)",
+                "Lecture seule (Recommandé pour les promotions)",
+              )}
             </option>
             <option value="collaborate">
-              {en ? "Collaborate (Can edit & analyze)" : "Colaborador (Pode editar e analisar)"}
+              {tri(
+                locale,
+                "Colaborador (Pode editar e analisar)",
+                "Collaborate (Can edit & analyze)",
+                "Collaborateur (Peut modifier et analyser)",
+              )}
             </option>
           </Select>
 
           <Input
-            label={en ? "Cohort / Committee role (optional)" : "Papel / Turma (opcional)"}
+            label={tri(
+              locale,
+              "Papel / Turma (opcional)",
+              "Cohort / Committee role (optional)",
+              "Rôle / Promotion (optionnel)",
+            )}
             value={jobTitle}
             onChange={(e) => setJobTitle(e.target.value)}
-            placeholder={en ? "e.g. MBA Cohort 2026" : "ex.: Turma Finanças 2026"}
+            placeholder={tri(locale, "ex.: Turma Finanças 2026", "e.g. MBA Cohort 2026", "ex. : Promotion Finance 2026")}
             maxLength={100}
           />
         </div>
@@ -161,23 +194,23 @@ export function BulkShareModal({
         {result ? (
           <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 text-xs text-zinc-700">
             <p className="font-semibold text-teal-900">
-              {en ? "Batch summary" : "Resumo do processamento"}
+              {tri(locale, "Resumo do processamento", "Batch summary", "Résumé du traitement")}
             </p>
             <div className="mt-1.5 flex flex-wrap gap-2">
               <Badge variant="success">
-                {en ? "Shared" : "Partilhados"}: {result.shared_count}
+                {tri(locale, "Partilhados", "Shared", "Partagés")}: {result.shared_count}
               </Badge>
               <Badge variant="default">
-                {en ? "Pending invites" : "Convites pendentes"}: {result.pending_invites_count}
+                {tri(locale, "Convites pendentes", "Pending invites", "Invitations en attente")}: {result.pending_invites_count}
               </Badge>
               {result.skipped_count > 0 ? (
                 <Badge variant="default">
-                  {en ? "Already shared" : "Já com acesso"}: {result.skipped_count}
+                  {tri(locale, "Já com acesso", "Already shared", "Déjà partagé")}: {result.skipped_count}
                 </Badge>
               ) : null}
               {result.error_count > 0 ? (
                 <Badge variant="warning">
-                  {en ? "Errors" : "Erros"}: {result.error_count}
+                  {tri(locale, "Erros", "Errors", "Erreurs")}: {result.error_count}
                 </Badge>
               ) : null}
             </div>
@@ -191,7 +224,7 @@ export function BulkShareModal({
 
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            {en ? "Close" : "Fechar"}
+            {tri(locale, "Fechar", "Close", "Fermer")}
           </Button>
           <Button
             size="sm"
@@ -200,9 +233,12 @@ export function BulkShareModal({
             disabled={parsedEmails.length === 0 || parsedEmails.length > 250}
           >
             <Users className="h-4 w-4" />
-            {en
-              ? `Send batch (${parsedEmails.length})`
-              : `Partilhar em lote (${parsedEmails.length})`}
+            {tri(
+              locale,
+              `Partilhar em lote (${parsedEmails.length})`,
+              `Send batch (${parsedEmails.length})`,
+              `Envoyer le lot (${parsedEmails.length})`,
+            )}
           </Button>
         </div>
       </div>

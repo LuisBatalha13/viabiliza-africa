@@ -18,6 +18,7 @@ from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.domain.catalog.country_packs import get_country_official_language
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.infrastructure.pdf.editorial_layouts import (
     PARETO_LINE,
     PARETO_NAVY,
@@ -28,18 +29,27 @@ from app.infrastructure.pdf.editorial_layouts import (
 from app.infrastructure.pdf.report_themes import get_report_theme
 
 
-def _build_scurve_drawing(s_curve: list[dict], *, currency: str, en: bool) -> Drawing:
+def _build_scurve_drawing(
+    s_curve: list[dict],
+    *,
+    currency: str,
+    en: bool = False,
+    language: str | None = None,
+) -> Drawing:
     """Desenha gráfico vectorial Curva S EVM (PV vs EV vs AC) directamente em ReportLab."""
+    lang = normalize_report_lang(language if language is not None else ("en" if en else "pt"))
     w, h = 17.8 * cm, 6.4 * cm
     d = Drawing(w, h)
-    pts = s_curve if s_curve else [{"period": "M1", "pv": 0, "ev": 0, "ac": 0}, {"period": "Atual", "pv": 0, "ev": 0, "ac": 0}]
+    cur_lbl = trilingue(lang, "Atual", "Actual", "Actuel")
+    pts = s_curve if s_curve else [{"period": "M1", "pv": 0, "ev": 0, "ac": 0}, {"period": cur_lbl, "pv": 0, "ev": 0, "ac": 0}]
     if len(pts) == 1:
         pts = [{"period": "T0", "pv": 0, "ev": 0, "ac": 0}, pts[0]]
 
-    title = (
-        f"S-Curve EVM — Cumulative Performance ({currency})"
-        if en
-        else f"Curva S (EVM) — Desempenho Acumulado ({currency})"
+    title = trilingue(
+        lang,
+        f"Curva S (EVM) — Desempenho Acumulado ({currency})",
+        f"S-Curve EVM — Cumulative Performance ({currency})",
+        f"Courbe en S (EVM) — Performance Cumulée ({currency})",
     )
     d.add(String(0, h - 12, title, fontName="Helvetica-Bold", fontSize=9.5, fillColor=PARETO_NAVY))
 
@@ -80,9 +90,9 @@ def _build_scurve_drawing(s_curve: list[dict], *, currency: str, en: bool) -> Dr
     leg.alignment = "right"
     leg.columnMaximum = 1
     leg.colorNamePairs = [
-        (colors.HexColor("#64748B"), "PV (Planned)" if en else "PV (Planeado)"),
-        (colors.HexColor("#0B2265"), "EV (Earned Value)" if en else "EV (Valor Agregado)"),
-        (colors.HexColor("#D97706"), "AC (Actual Cost)" if en else "AC (Custo Real)"),
+        (colors.HexColor("#64748B"), trilingue(lang, "PV (Planeado)", "PV (Planned)", "VP (Valeur Planifiée)")),
+        (colors.HexColor("#0B2265"), trilingue(lang, "EV (Valor Agregado)", "EV (Earned Value)", "VA (Valeur Acquise)")),
+        (colors.HexColor("#D97706"), trilingue(lang, "AC (Custo Real)", "AC (Actual Cost)", "CR (Coût Réel)")),
     ]
     d.add(leg)
     return d
@@ -98,8 +108,7 @@ def build_investcontrol_executive_pdf(
     country_code = (
         project.country.value if hasattr(project.country, "value") else str(getattr(project, "country", "AO") or "AO")
     )
-    eff_lang = (language or get_country_official_language(country_code) or "pt").lower()
-    en = eff_lang.startswith("en")
+    lang = normalize_report_lang(language or get_country_official_language(country_code) or "pt")
     theme = get_report_theme("executive")
     cur = str(dashboard.get("currency") or "AOA")
     baseline = dashboard.get("baseline") or {}
@@ -113,7 +122,7 @@ def build_investcontrol_executive_pdf(
     dossier = getattr(project, "bankable_dossier", None)
     bd_brand = dossier.get("branding") if isinstance(dossier, dict) else {}
     cover_model = (bd_brand.get("cover_style") if isinstance(bd_brand, dict) else None) or "navy_duotone_editorial"
-    prov = getattr(project, "company_province", None) or ("HQ" if en else "Sede")
+    prov = getattr(project, "company_province", None) or trilingue(lang, "Sede", "HQ", "Siège")
     promoter_lbl = getattr(project, "company_name", None) or project.name
 
     def _on_cover(c, doc):
@@ -132,7 +141,7 @@ def build_investcontrol_executive_pdf(
                 province=prov,
                 project_name=project.name,
                 branding=bd_brand if isinstance(bd_brand, dict) else None,
-                language="en" if en else "pt",
+                language=lang,
                 cover_model=cover_model,
             )
         else:
@@ -140,10 +149,10 @@ def build_investcontrol_executive_pdf(
             c.setFont("Helvetica", 7.2)
             c.setFillColor(colors.HexColor("#64748B"))
             c.drawString(1.5 * cm, A4[1] - 1.0 * cm, f"ViabilizA+ InvestControl 360  ·  {project.name[:45]}")
-            c.drawRightString(A4[0] - 1.5 * cm, A4[1] - 1.0 * cm, f"Baseline v{baseline.get('version', 1)} · {cur}")
+            c.drawRightString(A4[0] - 1.5 * cm, A4[1] - 1.0 * cm, f"{trilingue(lang, 'Linha de Base', 'Baseline', 'Référentiel')} v{baseline.get('version', 1)} · {cur}")
             c.line(1.5 * cm, A4[1] - 1.15 * cm, A4[0] - 1.5 * cm, A4[1] - 1.15 * cm)
-            c.drawString(1.5 * cm, 1.0 * cm, f"Hash Baseline: {str(baseline.get('baseline_hash') or '')[:18]}...")
-            c.drawRightString(A4[0] - 1.5 * cm, 1.0 * cm, f"{'Page' if en else 'Página'} {doc.page}")
+            c.drawString(1.5 * cm, 1.0 * cm, f"{trilingue(lang, 'Hash Linha de Base', 'Baseline Hash', 'Hash Référentiel')}: {str(baseline.get('baseline_hash') or '')[:18]}...")
+            c.drawRightString(A4[0] - 1.5 * cm, 1.0 * cm, f"{trilingue(lang, 'Página', 'Page', 'Page')} {doc.page}")
             c.restoreState()
 
     buf = io.BytesIO()
@@ -160,16 +169,26 @@ def build_investcontrol_executive_pdf(
     flows: list = []
     flows.extend(
         build_pareto_cover_flowables(
-            eyebrow="POST-APPROVAL EXECUTION & PERFORMANCE REPORT (PIPM / EVM)" if en else "RELATÓRIO DE EXECUÇÃO & PERFORMANCE PÓS-APROVAÇÃO (PIPM / EVM)",
+            eyebrow=trilingue(
+                lang,
+                "RELATÓRIO DE EXECUÇÃO & PERFORMANCE PÓS-APROVAÇÃO (PIPM / EVM)",
+                "POST-APPROVAL EXECUTION & PERFORMANCE REPORT (PIPM / EVM)",
+                "RAPPORT D'EXÉCUTION ET DE PERFORMANCE POST-APPROBATION (PIPM / EVM)",
+            ),
             headline=f"InvestControl 360 — {project.name}",
             promoter_name=promoter_lbl,
-            scope_label="Terminal ViabilizA+ Execute" if en else "Terminal ViabilizA+ InvestControl 360",
+            scope_label=trilingue(
+                lang,
+                "Terminal ViabilizA+ InvestControl 360",
+                "Terminal ViabilizA+ Execute",
+                "Terminal ViabilizA+ InvestControl 360",
+            ),
             location_label=f"{prov} · {country_code}",
             sector_label=str(project.sector.value if hasattr(project.sector, "value") else project.sector).replace("_", " ").title(),
             horizon_years=int(getattr(project, "project_horizon_years", 5) or 5),
             currency=cur,
             normative_short="EVM · PMI · UNIDO PIP",
-            language="en" if en else "pt",
+            language=lang,
             width=16.8 * cm if cover_model == "sovereign_heritage_premium" else 18.0 * cm,
             cover_model=cover_model,
         )
@@ -179,16 +198,26 @@ def build_investcontrol_executive_pdf(
     p_style = ParagraphStyle("IC_Body", fontName="Helvetica", fontSize=8.5, leading=12, textColor=colors.HexColor("#334155"))
 
     # Secção 1: Sumário EVM
-    flows.append(Paragraph("1. Earned Value Management (EVM) & Baseline Health" if en else "1. Painel EVM (Valor Agregado) & Estado da Linha de Base", h_style))
+    flows.append(
+        Paragraph(
+            trilingue(
+                lang,
+                "1. Painel EVM (Valor Agregado) & Estado da Linha de Base",
+                "1. Earned Value Management (EVM) & Baseline Health",
+                "1. Tableau de Bord EVM (Valeur Acquise) & État du Référentiel",
+            ),
+            h_style,
+        )
+    )
     kpi_rows = [
-        ["BAC (Orçamento Aprovado)" if not en else "BAC (Approved Budget)", f"{float(evm.get('bac', 0)):,.2f} {cur}",
-         "AC (Custo Real)" if not en else "AC (Actual Cost)", f"{float(evm.get('ac', 0)):,.2f} {cur}"],
-        ["EV (Valor Agregado)" if not en else "EV (Earned Value)", f"{float(evm.get('ev', 0)):,.2f} {cur}",
-         "EAC (Estimativa Término)" if not en else "EAC (Est. at Completion)", f"{float(evm.get('eac', 0)):,.2f} {cur}"],
-        ["CPI (Desempenho Custo)", f"{evm.get('cpi', 1.0):.2f}x",
-         "SPI (Desempenho Prazo)", f"{evm.get('spi', 1.0):.2f}x"],
-        ["Avanço Físico Ponderado" if not en else "Weighted Physical Progress", f"{evm.get('weighted_physical_pct', 0):.1f}%",
-         "TIR Simulada Pós-Desvios" if not en else "Live Post-Deviation IRR", f"{float(impact.get('simulated_irr_pct', baseline.get('target_irr_pct', 0))):.2f}%"],
+        [trilingue(lang, "BAC (Orçamento Aprovado)", "BAC (Approved Budget)", "BAC (Budget Approuvé)"), f"{float(evm.get('bac', 0)):,.2f} {cur}",
+         trilingue(lang, "AC (Custo Real)", "AC (Actual Cost)", "CR (Coût Réel)"), f"{float(evm.get('ac', 0)):,.2f} {cur}"],
+        [trilingue(lang, "EV (Valor Agregado)", "EV (Earned Value)", "VA (Valeur Acquise)"), f"{float(evm.get('ev', 0)):,.2f} {cur}",
+         trilingue(lang, "EAC (Estimativa Término)", "EAC (Est. at Completion)", "EAC (Coût Est. à l'Achèvement)"), f"{float(evm.get('eac', 0)):,.2f} {cur}"],
+        [trilingue(lang, "CPI (Desempenho Custo)", "CPI (Cost Performance)", "IPC (Performance Coût)"), f"{evm.get('cpi', 1.0):.2f}x",
+         trilingue(lang, "SPI (Desempenho Prazo)", "SPI (Schedule Performance)", "IPD (Performance Délai)"), f"{evm.get('spi', 1.0):.2f}x"],
+        [trilingue(lang, "Avanço Físico Ponderado", "Weighted Physical Progress", "Avancement Physique Pondéré"), f"{evm.get('weighted_physical_pct', 0):.1f}%",
+         trilingue(lang, "TIR Simulada Pós-Desvios", "Live Post-Deviation IRR", "TRI Simulé Post-Écarts"), f"{float(impact.get('simulated_irr_pct', baseline.get('target_irr_pct', 0))):.2f}%"],
     ]
     t_kpi = Table(kpi_rows, colWidths=[4.7 * cm, 4.3 * cm, 4.7 * cm, 4.3 * cm])
     t_kpi.setStyle(
@@ -207,16 +236,28 @@ def build_investcontrol_executive_pdf(
     flows.extend([t_kpi, Spacer(1, 0.45 * cm)])
 
     # Secção 2: Curva S vectorial ReportLab
-    flows.append(_build_scurve_drawing(s_curve, currency=cur, en=en))
+    flows.append(_build_scurve_drawing(s_curve, currency=cur, language=lang))
     flows.append(Spacer(1, 0.4 * cm))
 
     # Secção 3: Variância Analítica CAPEX/OPEX/PRD
-    flows.append(Paragraph("2. Analytical Cost & Revenue Control (CAPEX / OPEX / PRD)" if en else "2. Controlo Analítico Previsto vs Realizado (CAPEX / OPEX / PRD)", h_style))
+    flows.append(
+        Paragraph(
+            trilingue(
+                lang,
+                "2. Controlo Analítico Previsto vs Realizado (CAPEX / OPEX / PRD)",
+                "2. Analytical Cost & Revenue Control (CAPEX / OPEX / PRD)",
+                "2. Contrôle Analytique Prévu vs Réalisé (CAPEX / OPEX / PRD)",
+            ),
+            h_style,
+        )
+    )
     var_hdr = [
-        "Grupo", "Código", "Descrição",
-        "Baseline" if en else "Orçado",
-        "Actual" if en else "Realizado",
-        "Desvio %",
+        trilingue(lang, "Grupo", "Group", "Groupe"),
+        trilingue(lang, "Código", "Code", "Code"),
+        trilingue(lang, "Descrição", "Description", "Description"),
+        trilingue(lang, "Orçado", "Baseline", "Budget"),
+        trilingue(lang, "Realizado", "Actual", "Réalisé"),
+        trilingue(lang, "Desvio %", "Variance %", "Écart %"),
     ]
     var_data = [var_hdr]
     for r in variance_items[:28]:
@@ -248,8 +289,24 @@ def build_investcontrol_executive_pdf(
     flows.extend([t_var, Spacer(1, 0.45 * cm)])
 
     # Secção 4: Covenants & Change Orders
-    flows.append(Paragraph("3. Covenants Monitoring & Change Requests" if en else "3. Monitorização de Covenants & Pedidos de Alteração", h_style))
-    cov_data = [["Código", "Regra / Covenant", "Limite", "Valor Actual", "Estado"]]
+    flows.append(
+        Paragraph(
+            trilingue(
+                lang,
+                "3. Monitorização de Covenants & Pedidos de Alteração",
+                "3. Covenants Monitoring & Change Requests",
+                "3. Suivi des Covenants & Demandes de Modification",
+            ),
+            h_style,
+        )
+    )
+    cov_data = [[
+        trilingue(lang, "Código", "Code", "Code"),
+        trilingue(lang, "Regra / Covenant", "Rule / Covenant", "Règle / Covenant"),
+        trilingue(lang, "Limite", "Threshold", "Seuil"),
+        trilingue(lang, "Valor Actual", "Actual Value", "Valeur Actuelle"),
+        trilingue(lang, "Estado", "Status", "Statut"),
+    ]]
     for c_row in covenants:
         cov_data.append(
             [
@@ -276,8 +333,19 @@ def build_investcontrol_executive_pdf(
     flows.append(t_cov)
 
     if changes:
+        approved_cnt = sum(1 for x in changes if x.get("status") == "approved")
         flows.append(Spacer(1, 0.35 * cm))
-        flows.append(Paragraph(f"Change Orders registados: {len(changes)} (aprovados: {sum(1 for x in changes if x.get('status') == 'approved')})", p_style))
+        flows.append(
+            Paragraph(
+                trilingue(
+                    lang,
+                    f"Change Orders registados: {len(changes)} (aprovados: {approved_cnt})",
+                    f"Registered Change Orders: {len(changes)} (approved: {approved_cnt})",
+                    f"Ordres de modification enregistrés : {len(changes)} (approuvés : {approved_cnt})",
+                ),
+                p_style,
+            )
+        )
 
     seal_hash = hashlib.sha256(
         json.dumps({"project_id": str(project.id), "evm": evm, "baseline": baseline.get("baseline_hash")}, sort_keys=True, default=str).encode("utf-8")
@@ -285,7 +353,7 @@ def build_investcontrol_executive_pdf(
     flows.append(Spacer(1, 0.4 * cm))
     flows.append(
         Paragraph(
-            f"<b>{'Integrity Seal (SHA-256)' if en else 'Selo de Integridade (SHA-256)'}:</b> {seal_hash} · {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
+            f"<b>{trilingue(lang, 'Selo de Integridade (SHA-256)', 'Integrity Seal (SHA-256)', 'Sceau d\'Intégrité (SHA-256)')}:</b> {seal_hash} · {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}",
             ParagraphStyle("IC_Seal", fontName="Helvetica", fontSize=7.3, textColor=colors.HexColor("#475569")),
         )
     )

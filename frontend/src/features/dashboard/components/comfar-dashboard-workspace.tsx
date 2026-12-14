@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { THEME_OPTIONS, useTheme } from "@/components/providers/theme-provider";
 import {
   WHATSAPP_COMMERCIAL_PHONE,
@@ -44,8 +45,10 @@ interface EcosystemLinkDef {
   id: string;
   labelPt: string;
   labelEn: string;
+  labelFr: string;
   hintPt: string;
   hintEn: string;
+  hintFr: string;
   href: string;
   icon: LucideIcon;
 }
@@ -63,7 +66,7 @@ interface ComfarDashboardWorkspaceProps {
   onLogout?: () => void | Promise<void>;
 }
 
-function getStudyProgress(project: Project): { step: number; total: number; labelPt: string; labelEn: string } {
+function getStudyProgress(project: Project): { step: number; total: number; labelPt: string; labelEn: string; labelFr: string } {
   const opening = parseFloat(project.investment_amount || "0") || 0;
   const spent = parseFloat(project.spent_total || "0") || 0;
   const hasCosts = spent > 0 || Boolean(project.has_approved_budget);
@@ -76,18 +79,18 @@ function getStudyProgress(project: Project): { step: number; total: number; labe
     project.status === "submitted" || project.status === "approved" || project.status === "completed";
 
   if (isSubmitted) {
-    return { step: 4, total: 4, labelPt: "Pronto p/ Banco", labelEn: "Bank Ready" };
+    return { step: 4, total: 4, labelPt: "Pronto p/ Banco", labelEn: "Bank Ready", labelFr: "Prêt p/ Banque" };
   }
   if (isAnalyzed) {
-    return { step: 3, total: 4, labelPt: "Analisado", labelEn: "Analyzed" };
+    return { step: 3, total: 4, labelPt: "Analisado", labelEn: "Analyzed", labelFr: "Analysé" };
   }
   if (hasCosts) {
-    return { step: 2, total: 4, labelPt: "Com Orçamento", labelEn: "Budgeted" };
+    return { step: 2, total: 4, labelPt: "Com Orçamento", labelEn: "Budgeted", labelFr: "Budgété" };
   }
   if (project.name && project.sector && opening > 0) {
-    return { step: 1, total: 4, labelPt: "Perfil Criado", labelEn: "Profile Ready" };
+    return { step: 1, total: 4, labelPt: "Perfil Criado", labelEn: "Profile Ready", labelFr: "Profil Prêt" };
   }
-  return { step: 1, total: 4, labelPt: "Rascunho", labelEn: "Draft" };
+  return { step: 1, total: 4, labelPt: "Rascunho", labelEn: "Draft", labelFr: "Brouillon" };
 }
 
 export function ComfarDashboardWorkspace({
@@ -103,7 +106,6 @@ export function ComfarDashboardWorkspace({
 }: ComfarDashboardWorkspaceProps) {
   const { locale, intlLocale, currency, formatMoney } = useI18n();
   const { theme, setTheme } = useTheme();
-  const isEn = locale === "en";
   const isOffice = user?.role === "financial" || isAdmin;
 
   const [statsOpen, setStatsOpen] = useState(true);
@@ -114,8 +116,10 @@ export function ComfarDashboardWorkspace({
       id: "markets-aeo",
       labelPt: "Mercados & AEO",
       labelEn: "Markets & AEO",
+      labelFr: "Marchés & AEO",
       hintPt: "Indicadores macro SADC & câmbio",
       hintEn: "SADC macro & FX benchmarks",
+      hintFr: "Indicateurs macro SADC & change",
       href: "/mercados",
       icon: CandlestickChart,
     },
@@ -123,8 +127,10 @@ export function ComfarDashboardWorkspace({
       id: "connect",
       labelPt: "Connect & Preços",
       labelEn: "Connect & Prices",
+      labelFr: "Connect & Prix",
       hintPt: "Base de custos de referência",
       hintEn: "Reference unit cost DB",
+      hintFr: "Base de coûts unitaires de référence",
       href: "/connect",
       icon: Network,
     },
@@ -132,8 +138,10 @@ export function ComfarDashboardWorkspace({
       id: "ipo-valuation",
       labelPt: "IPO & Valuation",
       labelEn: "IPO & Valuation",
+      labelFr: "IPO & Valorisation",
       hintPt: "Múltiplos e avaliação empresarial",
       hintEn: "Corporate multiples & valuation",
+      hintFr: "Multiples et évaluation d'entreprise",
       href: "/ipo",
       icon: TrendingUp,
     },
@@ -141,8 +149,10 @@ export function ComfarDashboardWorkspace({
       id: "imports",
       labelPt: "Radar Importações",
       labelEn: "Import Radar",
+      labelFr: "Radar Importations",
       hintPt: "Substituição de importações INE",
       hintEn: "Import substitution opportunities",
+      hintFr: "Substitution des importations INE",
       href: "/importacoes",
       icon: Globe2,
     },
@@ -150,8 +160,10 @@ export function ComfarDashboardWorkspace({
       id: "validation-lab",
       labelPt: "Validation Lab",
       labelEn: "Validation Lab",
+      labelFr: "Validation Lab",
       hintPt: "Auditoria Excel, Stata, R & EViews",
       hintEn: "Audit vs Excel, Stata, R & EViews",
+      hintFr: "Audit Excel, Stata, R & EViews",
       href: "/academia?tab=validation-lab",
       icon: ShieldCheck,
     },
@@ -159,8 +171,10 @@ export function ComfarDashboardWorkspace({
       id: "academia",
       labelPt: "Manual Academia",
       labelEn: "Academia Guide",
+      labelFr: "Guide Academia",
       hintPt: "Metodologia MIT / BNA / UNIDO",
       hintEn: "MIT / UNIDO methodology guide",
+      hintFr: "Méthodologie MIT / BNA / ONUDI",
       href: "/academia",
       icon: BookOpenCheck,
     },
@@ -168,8 +182,10 @@ export function ComfarDashboardWorkspace({
       id: "subscriptions",
       labelPt: "Plano & Subscrição",
       labelEn: "Plans & Billing",
+      labelFr: "Plans & Abonnement",
       hintPt: "Limites de estudos e PDF",
       hintEn: "Study quotas and exports",
+      hintFr: "Quotas d'études et exports PDF",
       href: "/conta/assinatura",
       icon: CircleDollarSign,
     },
@@ -181,7 +197,9 @@ export function ComfarDashboardWorkspace({
       : "∞";
 
   const lastProject = recentProjects[0];
-  const firstName = (user?.full_name || "").trim().split(/\s+/)[0] || (isEn ? "there" : "Utilizador");
+  const firstName =
+    (user?.full_name || "").trim().split(/\s+/)[0] ||
+    tri(locale, "Utilizador", "there", "Utilisateur");
   const formattedInvestment = new Intl.NumberFormat(intlLocale, {
     notation: "compact",
     maximumFractionDigits: 1,
@@ -192,10 +210,10 @@ export function ComfarDashboardWorkspace({
       {/* Top Bar: Clear Workspace Identity + Theme Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)] px-4 py-2.5 shadow-xs">
         <div className="flex items-center gap-2 text-xs font-semibold">
-          <span className="opacity-70">{isEn ? "Home" : "Início"}</span>
+          <span className="opacity-70">{tri(locale, "Início", "Home", "Accueil")}</span>
           <span className="opacity-40">&rsaquo;</span>
           <span className="font-bold text-teal-600">
-            {isEn ? "Studies Workspace" : "Painel de Estudos"}
+            {tri(locale, "Painel de Estudos", "Studies Workspace", "Espace d'Études")}
           </span>
         </div>
 
@@ -236,12 +254,20 @@ export function ComfarDashboardWorkspace({
               <span>{planName}</span>
             </div>
             <h1 className="font-[family-name:var(--font-poppins)] text-xl font-bold tracking-tight sm:text-2xl">
-              {isEn ? `Welcome back, ${firstName}` : `Olá, ${firstName} — o que vamos viabilizar hoje?`}
+              {tri(
+                locale,
+                `Olá, ${firstName} — o que vamos viabilizar hoje?`,
+                `Welcome back, ${firstName}`,
+                `Bonjour ${firstName} — quel projet allons-nous évaluer aujourd'hui ?`,
+              )}
             </h1>
             <p className="max-w-2xl text-xs leading-relaxed text-slate-200/90 sm:text-sm">
-              {isEn
-                ? "Create a new feasibility study in 30 seconds, resume an existing model, or explore SADC market benchmarks."
-                : "Crie um estudo de viabilidade em 30 segundos, retome o seu último projecto ou consulte referências do mercado."}
+              {tri(
+                locale,
+                "Crie um estudo de viabilidade em 30 segundos, retome o seu último projecto ou consulte referências do mercado.",
+                "Create a new feasibility study in 30 seconds, resume an existing model, or explore SADC market benchmarks.",
+                "Créez une étude de faisabilité en 30 secondes, reprenez votre dernier projet ou consultez les références SADC.",
+              )}
             </p>
           </div>
 
@@ -252,7 +278,7 @@ export function ComfarDashboardWorkspace({
                 className="inline-flex items-center gap-2 rounded-xl bg-teal-400 px-4 py-2.5 text-xs font-bold text-[#011636] shadow-sm transition hover:bg-teal-300 sm:text-sm"
               >
                 <Plus className="h-4 w-4" />
-                <span>{isEn ? "New Feasibility Study" : "Novo Estudo de Viabilidade"}</span>
+                <span>{tri(locale, "Novo Estudo de Viabilidade", "New Feasibility Study", "Nouvelle Étude de Faisabilité")}</span>
               </Link>
             ) : null}
 
@@ -263,7 +289,7 @@ export function ComfarDashboardWorkspace({
               >
                 <Play className="h-3.5 w-3.5 text-amber-300" />
                 <span className="max-w-[180px] truncate">
-                  {isEn ? "Resume:" : "Continuar:"} {lastProject.name}
+                  {tri(locale, "Continuar:", "Resume:", "Reprendre :")} {lastProject.name}
                 </span>
               </Link>
             ) : null}
@@ -274,7 +300,7 @@ export function ComfarDashboardWorkspace({
                 className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/15 px-3.5 py-2.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/25"
               >
                 <Briefcase className="h-4 w-4 text-amber-300" />
-                <span>{isEn ? "My Office" : "Meu Escritório"}</span>
+                <span>{tri(locale, "Meu Escritório", "My Office", "Mon Cabinet")}</span>
               </Link>
             ) : null}
           </div>
@@ -290,16 +316,22 @@ export function ComfarDashboardWorkspace({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
               <div>
                 <h2 className="font-[family-name:var(--font-poppins)] text-sm font-bold text-[var(--foreground)] sm:text-base">
-                  {isEn ? "Your Recent Studies" : "Os Seus Estudos Recentes"}
+                  {tri(locale, "Os Seus Estudos Recentes", "Your Recent Studies", "Vos Études Récentes")}
                 </h2>
                 <p className="text-xs text-[var(--muted)]">
                   {projectsTotal > 0
-                    ? isEn
-                      ? `Showing the latest ${recentProjects.length} of ${projectsTotal} studies`
-                      : `A mostrar os ${recentProjects.length} mais recentes de ${projectsTotal} estudos`
-                    : isEn
-                      ? "No feasibility studies created yet"
-                      : "Ainda não tem estudos criados"}
+                    ? tri(
+                        locale,
+                        `A mostrar os ${recentProjects.length} mais recentes de ${projectsTotal} estudos`,
+                        `Showing the latest ${recentProjects.length} of ${projectsTotal} studies`,
+                        `Affichage des ${recentProjects.length} plus récentes sur ${projectsTotal} études`,
+                      )
+                    : tri(
+                        locale,
+                        "Ainda não tem estudos criados",
+                        "No feasibility studies created yet",
+                        "Aucune étude de faisabilité créée pour le moment",
+                      )}
                 </p>
               </div>
               <Link
@@ -307,7 +339,7 @@ export function ComfarDashboardWorkspace({
                 className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 <FolderOpen className="h-3.5 w-3.5 text-teal-700" />
-                <span>{isEn ? "All Studies" : "Ver Todos os Projectos"}</span>
+                <span>{tri(locale, "Ver Todos os Projectos", "All Studies", "Toutes les Études")}</span>
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -318,12 +350,20 @@ export function ComfarDashboardWorkspace({
                   <Building2 className="h-6 w-6" />
                 </div>
                 <p className="text-sm font-semibold text-[var(--foreground)]">
-                  {isEn ? "Start your first feasibility study" : "Comece o seu primeiro estudo em 30 segundos"}
+                  {tri(
+                    locale,
+                    "Comece o seu primeiro estudo em 30 segundos",
+                    "Start your first feasibility study",
+                    "Lancez votre première étude en 30 secondes",
+                  )}
                 </p>
                 <p className="mt-1 max-w-md text-xs text-[var(--muted)]">
-                  {isEn
-                    ? "Choose sector and capital — ViabilizA+ automatically builds cash flows, NPV, IRR, DSCR and bankable reports."
-                    : "Indique o sector e investimento — a plataforma calcula fluxos, VPL, TIR, DSCR e gera relatórios bancários."}
+                  {tri(
+                    locale,
+                    "Indique o sector e investimento — a plataforma calcula fluxos, VPL, TIR, DSCR e gera relatórios bancários.",
+                    "Choose sector and capital — ViabilizA+ automatically builds cash flows, NPV, IRR, DSCR and bankable reports.",
+                    "Indiquez le secteur et le capital — ViabilizA+ génère flux de trésorerie, VAN, TRI, DSCR et rapports bancaires.",
+                  )}
                 </p>
                 {canCreate ? (
                   <Link
@@ -331,7 +371,7 @@ export function ComfarDashboardWorkspace({
                     className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-teal-800"
                   >
                     <Plus className="h-4 w-4" />
-                    <span>{isEn ? "Create First Study" : "Criar Primeiro Estudo"}</span>
+                    <span>{tri(locale, "Criar Primeiro Estudo", "Create First Study", "Créer la Première Étude")}</span>
                   </Link>
                 ) : null}
               </div>
@@ -357,7 +397,7 @@ export function ComfarDashboardWorkspace({
                             </p>
                           </div>
                           <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800 ring-1 ring-teal-200">
-                            {isEn ? prog.labelEn : prog.labelPt}
+                            {tri(locale, prog.labelPt, prog.labelEn, prog.labelFr)}
                           </span>
                         </div>
 
@@ -380,10 +420,15 @@ export function ComfarDashboardWorkspace({
                         </div>
                         <div className="flex items-center justify-between text-[11px] font-semibold text-slate-600">
                           <span>
-                            {isEn ? `Step ${prog.step} of ${prog.total}` : `Passo ${prog.step} de ${prog.total}`}
+                            {tri(
+                              locale,
+                              `Passo ${prog.step} de ${prog.total}`,
+                              `Step ${prog.step} of ${prog.total}`,
+                              `Étape ${prog.step} sur ${prog.total}`,
+                            )}
                           </span>
                           <span className="inline-flex items-center gap-1 text-teal-700 group-hover:translate-x-0.5 transition">
-                            {isEn ? "Open" : "Abrir"}
+                            {tri(locale, "Abrir", "Open", "Ouvrir")}
                             <ArrowRight className="h-3 w-3" />
                           </span>
                         </div>
@@ -400,12 +445,20 @@ export function ComfarDashboardWorkspace({
             <div className="mb-3 flex items-center justify-between">
               <div>
                 <h2 className="font-[family-name:var(--font-poppins)] text-sm font-bold text-[var(--foreground)]">
-                  {isEn ? "Market Data & Specialized Tools" : "Ecossistema & Ferramentas de Apoio"}
+                  {tri(
+                    locale,
+                    "Ecossistema & Ferramentas de Apoio",
+                    "Market Data & Specialized Tools",
+                    "Écosystème & Outils Spécialisés",
+                  )}
                 </h2>
                 <p className="text-xs text-[var(--muted)]">
-                  {isEn
-                    ? "Market benchmarks, valuation multiples, unit prices and methodology guides"
-                    : "Indicadores macro, preços de referência, valuation e validação matemática"}
+                  {tri(
+                    locale,
+                    "Indicadores macro, preços de referência, valuation e validação matemática",
+                    "Market benchmarks, valuation multiples, unit prices and methodology guides",
+                    "Indicateurs macro, prix de référence, valorisation et validation mathématique",
+                  )}
                 </p>
               </div>
             </div>
@@ -423,10 +476,10 @@ export function ComfarDashboardWorkspace({
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-xs font-bold text-slate-900">
-                        {isEn ? item.labelEn : item.labelPt}
+                        {tri(locale, item.labelPt, item.labelEn, item.labelFr)}
                       </p>
                       <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
-                        {isEn ? item.hintEn : item.hintPt}
+                        {tri(locale, item.hintPt, item.hintEn, item.hintFr)}
                       </p>
                     </div>
                   </Link>
@@ -445,7 +498,7 @@ export function ComfarDashboardWorkspace({
               style={{ backgroundColor: "var(--tile-bg)" }}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-bold tracking-wide text-white"
             >
-              <span>{isEn ? "Portfolio Summary" : "Resumo do Portfólio"}</span>
+              <span>{tri(locale, "Resumo do Portfólio", "Portfolio Summary", "Résumé du Portefeuille")}</span>
               {statsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
 
@@ -454,19 +507,19 @@ export function ComfarDashboardWorkspace({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      {isEn ? "TOTAL STUDIES" : "TOTAL ESTUDOS"}
+                      {tri(locale, "TOTAL ESTUDOS", "TOTAL STUDIES", "TOTAL ÉTUDES")}
                     </div>
                     <div className="mt-1 text-lg font-bold text-[#0B4F6C]">{projectsTotal}</div>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      {isEn ? "REMAINING QUOTA" : "QUOTA DISPONÍVEL"}
+                      {tri(locale, "QUOTA DISPONÍVEL", "REMAINING QUOTA", "QUOTA RESTANT")}
                     </div>
                     <div className="mt-1 text-lg font-bold text-[#0B4F6C]">{remainingProjects}</div>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      {isEn ? "PLAN" : "SUBSCRIÇÃO"}
+                      {tri(locale, "SUBSCRIÇÃO", "PLAN", "ABONNEMENT")}
                     </div>
                     <div className="mt-1.5">
                       <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800">
@@ -476,7 +529,7 @@ export function ComfarDashboardWorkspace({
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                      {isEn ? "PORTFOLIO CAPEX" : "INVESTIMENTO GLOBAL"}
+                      {tri(locale, "INVESTIMENTO GLOBAL", "PORTFOLIO CAPEX", "CAPEX GLOBAL")}
                     </div>
                     <div className="mt-1 text-base font-bold text-[#0B4F6C]">
                       {formattedInvestment} {currency}
@@ -494,7 +547,7 @@ export function ComfarDashboardWorkspace({
               style={{ backgroundColor: "var(--tile-bg)" }}
               className="flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-bold tracking-wide text-white"
             >
-              <span>{isEn ? "Quality & Alerts" : "Qualidade & Alertas"}</span>
+              <span>{tri(locale, "Qualidade & Alertas", "Quality & Alerts", "Qualité & Alertes")}</span>
               {newsOpen ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
 
@@ -510,14 +563,20 @@ export function ComfarDashboardWorkspace({
                         Validation Lab
                       </span>
                       <p className="text-xs font-bold text-[#E46C32]">
-                        {isEn
-                          ? "Dual Validation Lab & Excel Audit"
-                          : "Auditoria Excel (.xlsx), Stata, R & EViews"}
+                        {tri(
+                          locale,
+                          "Auditoria Excel (.xlsx), Stata, R & EViews",
+                          "Dual Validation Lab & Excel Audit",
+                          "Audit Excel (.xlsx), Stata, R & EViews",
+                        )}
                       </p>
                       <p className="text-[11px] leading-relaxed text-slate-600">
-                        {isEn
-                          ? "Verify NPV, IRR, MIRR, DSCR & Monte Carlo formulas with automated Bronze–Platinum scoring."
-                          : "Valide cálculos de VPL, TIR, MTIR e DSCR contra Excel nativo e obtenha certificação de auditabilidade."}
+                        {tri(
+                          locale,
+                          "Valide cálculos de VPL, TIR, MTIR e DSCR contra Excel nativo e obtenha certificação de auditabilidade.",
+                          "Verify NPV, IRR, MIRR, DSCR & Monte Carlo formulas with automated Bronze–Platinum scoring.",
+                          "Validez vos calculs VAN, TRI, TRIM, DSCR et Monte Carlo face à Excel avec notation Bronze à Platine.",
+                        )}
                       </p>
                     </div>
                   </div>
@@ -534,7 +593,7 @@ export function ComfarDashboardWorkspace({
                   href="/academia?tab=validation-lab"
                   className="block w-full rounded-lg border border-slate-300 bg-white py-2 text-center text-xs font-bold text-slate-800 transition hover:bg-slate-50"
                 >
-                  {isEn ? "Open Validation Lab" : "Abrir Validation Lab"}
+                  {tri(locale, "Abrir Validation Lab", "Open Validation Lab", "Ouvrir Validation Lab")}
                 </Link>
               </div>
             ) : null}
@@ -548,12 +607,20 @@ export function ComfarDashboardWorkspace({
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-900">
-                  {isEn ? "ViabilizA+ Community & Support" : "Comunidade & Suporte WhatsApp"}
+                  {tri(
+                    locale,
+                    "Comunidade & Suporte WhatsApp",
+                    "ViabilizA+ Community & Support",
+                    "Communauté & Support WhatsApp",
+                  )}
                 </p>
                 <p className="text-[11px] text-slate-600">
-                  {isEn
-                    ? "Bankable tips, updates & commercial support"
-                    : "Novidades, dicas bancárias e atendimento comercial"}
+                  {tri(
+                    locale,
+                    "Novidades, dicas bancárias e atendimento comercial",
+                    "Bankable tips, updates & commercial support",
+                    "Nouveautés, conseils bancaires et support commercial",
+                  )}
                 </p>
               </div>
             </div>
@@ -565,7 +632,7 @@ export function ComfarDashboardWorkspace({
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#047857] px-2.5 py-2 text-[11px] font-bold text-white transition hover:bg-[#065f46]"
               >
                 <Users className="h-3.5 w-3.5" />
-                <span>{isEn ? "Official Group" : "Grupo Oficial"}</span>
+                <span>{tri(locale, "Grupo Oficial", "Official Group", "Groupe Officiel")}</span>
               </a>
               <a
                 href={WHATSAPP_COMMERCIAL_URL}
@@ -575,7 +642,7 @@ export function ComfarDashboardWorkspace({
                 className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-2.5 py-2 text-[11px] font-bold text-emerald-900 transition hover:bg-emerald-50"
               >
                 <MessageCircle className="h-3.5 w-3.5 text-[#047857]" />
-                <span>{isEn ? "Commercial" : "Comercial"}</span>
+                <span>{tri(locale, "Comercial", "Commercial", "Commercial")}</span>
               </a>
             </div>
           </div>

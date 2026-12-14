@@ -48,15 +48,15 @@ const CATEGORY_OPTIONS = [
 ] as const;
 
 const TRACK_OPTIONS = [
-  { id: "all", label: "Todos os Eixos / All Tracks" },
-  { id: "track_1", label: "Track 1 · Investment & Project Preparation" },
-  { id: "track_2", label: "Track 2 · Infrastructure & Regional Corridors" },
-  { id: "track_3", label: "Track 3 · Value Chains & Industrialisation" },
-  { id: "track_4", label: "Track 4 · African Innovation & Commercialisation" },
+  { id: "all", pt: "Todos os Eixos", en: "All Tracks", fr: "Tous les Axes" },
+  { id: "track_1", pt: "Eixo 1 · Investimento & Preparação de Projectos", en: "Track 1 · Investment & Project Preparation", fr: "Axe 1 · Investissement & Préparation de Projets" },
+  { id: "track_2", pt: "Eixo 2 · Infraestruturas & Corredores Regionais", en: "Track 2 · Infrastructure & Regional Corridors", fr: "Axe 2 · Infrastructures & Corridors Régionaux" },
+  { id: "track_3", pt: "Eixo 3 · Cadeias de Valor & Industrialização", en: "Track 3 · Value Chains & Industrialisation", fr: "Axe 3 · Chaînes de Valeur & Industrialisation" },
+  { id: "track_4", pt: "Eixo 4 · Inovação Africana & Comercialização", en: "Track 4 · African Innovation & Commercialisation", fr: "Axe 4 · Innovation Africaine & Commercialisation" },
 ] as const;
 
 export function AdminMarketingPanel() {
-  const { locale } = useI18n();
+  const { locale, intlLocale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const [loading, setLoading] = useState(true);
@@ -190,7 +190,13 @@ export function AdminMarketingPanel() {
 
   function applyPreset(preset: "summit" | "onboarding" | "sadc") {
     if (preset === "summit") {
-      setCampaignTitle("Viabiliza+Africa Summit 2028 — Convite Oficial");
+      setCampaignTitle(
+        emailLang === "fr"
+          ? "Viabiliza+Africa Summit 2028 — Invitation Officielle"
+          : emailLang === "en"
+            ? "Viabiliza+Africa Summit 2028 — Official Invitation"
+            : "Viabiliza+Africa Summit 2028 — Convite Oficial",
+      );
       setSubject(
         emailLang === "fr"
           ? "Viabiliza+Africa Summit 2028 : De l'Idée au Projet Bancable"
@@ -214,7 +220,13 @@ export function AdminMarketingPanel() {
       );
       setCtaUrl("https://www.viabiliza-africa.com/#summit-2028");
     } else if (preset === "onboarding") {
-      setCampaignTitle("Boas-vindas · Estudo de Viabilidade Bancável");
+      setCampaignTitle(
+        emailLang === "fr"
+          ? "Bienvenue · Étude de Faisabilité Bancable"
+          : emailLang === "en"
+            ? "Welcome · Bankable Feasibility Study"
+            : "Boas-vindas · Estudo de Viabilidade Bancável",
+      );
       setSubject(
         emailLang === "fr"
           ? "Préparez votre étude de faisabilité bancable sur ViabilizA+ Afrique"
@@ -223,17 +235,49 @@ export function AdminMarketingPanel() {
             : "Estruture o seu Estudo de Viabilidade Bancável na ViabilizA+ África",
       );
       setBodyMarkdown(
-        "Com a ViabilizA+ África converte ideias e projectos de expansão em estudos completos com WBS CAPEX/OPEX, preços reais africanos (V-MICO), telemetria geoespacial e relatórios PDF/Word prontos para bancos comerciais e DFIs.\n\nA nossa equipa técnica está disponível para apoiar a sua instituição.",
+        emailLang === "fr"
+          ? "Avec ViabilizA+ Afrique, transformez vos idées et projets d'expansion en études complètes avec WBS CAPEX/OPEX, prix réels africains (V-MICO), télémétrie géospatiale et rapports PDF/Word prêts pour les banques commerciales et les IFI.\n\nNotre équipe technique est à votre disposition pour accompagner votre institution."
+          : emailLang === "en"
+            ? "With ViabilizA+ Africa you turn ideas and expansion plans into complete feasibility studies with CAPEX/OPEX WBS, real African pricing (V-MICO), geospatial telemetry and PDF/Word reports ready for commercial banks and DFIs.\n\nOur technical team is ready to support your institution."
+            : "Com a ViabilizA+ África converte ideias e projectos de expansão em estudos completos com WBS CAPEX/OPEX, preços reais africanos (V-MICO), telemetria geoespacial e relatórios PDF/Word prontos para bancos comerciais e DFIs.\n\nA nossa equipa técnica está disponível para apoiar a sua instituição.",
       );
-      setCtaLabel("Criar Estudo Agora");
+      setCtaLabel(
+        emailLang === "fr"
+          ? "Créer une Étude Maintenant"
+          : emailLang === "en"
+            ? "Create Study Now"
+            : "Criar Estudo Agora",
+      );
       setCtaUrl("https://www.viabiliza-africa.com/projects/new");
     } else {
-      setCampaignTitle("Boletim Macro & Corredores Africanos");
-      setSubject("Observatório Económico Africano & Corredores Regionais — ViabilizA+");
-      setBodyMarkdown(
-        "Consulte os novos indicadores macroeconómicos dos 29 países africanos (16 SADC + Nigéria, Ruanda, Egipto, Quénia e Senegal), taxas directoras, clusters industriais e distâncias reais a infraestruturas no módulo Geo-Intelligence.",
+      setCampaignTitle(
+        emailLang === "fr"
+          ? "Bulletin Macro & Corridors Africains"
+          : emailLang === "en"
+            ? "Macro Bulletin & African Corridors"
+            : "Boletim Macro & Corredores Africanos",
       );
-      setCtaLabel("Abrir Geo-Intelligence");
+      setSubject(
+        emailLang === "fr"
+          ? "Observatoire Économique Africain & Corridors Régionaux — ViabilizA+"
+          : emailLang === "en"
+            ? "African Economic Observatory & Regional Corridors — ViabilizA+"
+            : "Observatório Económico Africano & Corredores Regionais — ViabilizA+",
+      );
+      setBodyMarkdown(
+        emailLang === "fr"
+          ? "Consultez les nouveaux indicateurs macroéconomiques des 29 pays africains (16 SADC + Nigeria, Rwanda, Égypte, Kenya et Sénégal), taux directeurs, clusters industriels et distances réelles aux infrastructures dans le module Geo-Intelligence."
+          : emailLang === "en"
+            ? "Explore the latest macroeconomic indicators across 29 African countries (16 SADC + Nigeria, Rwanda, Egypt, Kenya and Senegal), policy rates, industrial clusters and real distances to infrastructure in the Geo-Intelligence module."
+            : "Consulte os novos indicadores macroeconómicos dos 29 países africanos (16 SADC + Nigéria, Ruanda, Egipto, Quénia e Senegal), taxas directoras, clusters industriais e distâncias reais a infraestruturas no módulo Geo-Intelligence.",
+      );
+      setCtaLabel(
+        emailLang === "fr"
+          ? "Ouvrir Geo-Intelligence"
+          : emailLang === "en"
+            ? "Open Geo-Intelligence"
+            : "Abrir Geo-Intelligence",
+      );
       setCtaUrl("https://www.viabiliza-africa.com/geo");
     }
   }
@@ -505,7 +549,7 @@ export function AdminMarketingPanel() {
               Summit 2028
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={() => applyPreset("onboarding")}>
-              Viabilidade
+              {t3("Viabilidade", "Feasibility", "Faisabilité")}
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={() => applyPreset("sadc")}>
               SADC / Geo
@@ -612,7 +656,11 @@ export function AdminMarketingPanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               label={t3("Nome interno da campanha", "Campaign internal name", "Nom interne de la campagne")}
-              placeholder="Convite Parceiros SADC — Summit 2028"
+              placeholder={t3(
+                "Convite Parceiros SADC — Summit 2028",
+                "SADC Partners Invitation — Summit 2028",
+                "Invitation Partenaires SADC — Summit 2028",
+              )}
               value={campaignTitle}
               onChange={(e) => setCampaignTitle(e.target.value)}
             />
@@ -641,7 +689,11 @@ export function AdminMarketingPanel() {
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               label={t3("Texto do Botão CTA (opcional)", "CTA Button Label (optional)", "Texte du bouton CTA (optionnel)")}
-              placeholder="Registar Interesse no Summit 2028"
+              placeholder={t3(
+                "Registar Interesse no Summit 2028",
+                "Register Interest in Summit 2028",
+                "Manifester son intérêt au Summit 2028",
+              )}
               value={ctaLabel}
               onChange={(e) => setCtaLabel(e.target.value)}
             />
@@ -713,14 +765,16 @@ export function AdminMarketingPanel() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700">Track Summit 2028</label>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">
+                  {t3("Eixo Summit 2028", "Summit 2028 Track", "Axe Summit 2028")}
+                </label>
                 <select
                   value={newTrack}
                   onChange={(e) => setNewTrack(e.target.value)}
                   className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
                 >
                   {TRACK_OPTIONS.map((tr) => (
-                    <option key={tr.id} value={tr.id}>{tr.label}</option>
+                    <option key={tr.id} value={tr.id}>{t3(tr.pt, tr.en, tr.fr)}</option>
                   ))}
                 </select>
               </div>
@@ -897,7 +951,7 @@ export function AdminMarketingPanel() {
                       </Badge>
                     </td>
                     <td className="px-3 py-2 text-zinc-500">
-                      {cp.sent_at ? new Date(cp.sent_at).toLocaleString() : "—"}
+                      {cp.sent_at ? new Date(cp.sent_at).toLocaleString(intlLocale) : "—"}
                     </td>
                   </tr>
                 ))

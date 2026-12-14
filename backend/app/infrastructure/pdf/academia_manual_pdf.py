@@ -14,6 +14,11 @@ from reportlab.lib.units import cm
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.domain.catalog.academia_manual import get_academia_manual
+from app.domain.catalog.report_i18n_fr import (
+    normalize_report_lang,
+    translate_en_to_fr_report_text,
+    trilingue,
+)
 
 _NAVY = colors.HexColor("#0B2265")
 _GOLD = colors.HexColor("#F5A623")
@@ -34,8 +39,24 @@ def generate_academia_manual_pdf(
     chapter_id: str | None = None,
 ) -> bytes:
     """Gera o Manual Didático ViabilizA+ Academia em PDF (completo ou capítulo específico)."""
-    manual = get_academia_manual(language)
-    is_en = manual["language"] == "en"
+    lang = normalize_report_lang(language)
+    manual = get_academia_manual("en" if lang in ("en", "fr") else "pt")
+    if lang == "fr":
+        # Recursively translate dict values (list/str) except technical keys
+        def _fr_manual(obj: Any) -> Any:
+            if isinstance(obj, list):
+                return [_fr_manual(x) for x in obj]
+            if isinstance(obj, dict):
+                return {
+                    k: (v if k in ("id", "code", "language", "symbol", "week") else _fr_manual(v))
+                    for k, v in obj.items()
+                }
+            if isinstance(obj, str):
+                return translate_en_to_fr_report_text(obj)
+            return obj
+
+        manual = _fr_manual(manual)
+        manual["language"] = "fr"
 
     chapters = manual["chapters"]
     if chapter_id:
@@ -52,7 +73,7 @@ def generate_academia_manual_pdf(
         topMargin=1.8 * cm,
         bottomMargin=1.8 * cm,
         title=manual["title"],
-        author="ViabilizA+ Academia · África",
+        author=trilingue(lang, "ViabilizA+ Academia · África", "ViabilizA+ Academia · Africa", "ViabilizA+ Academia · Afrique"),
     )
 
     styles = getSampleStyleSheet()
@@ -94,20 +115,23 @@ def generate_academia_manual_pdf(
     story.append(Spacer(1, 0.5 * cm))
     story.append(
         Paragraph(
-            f"<b>{('Target Audience' if is_en else 'Público-Alvo')}:</b> {_esc(manual['audience'])}",
+            f"<b>{trilingue(lang, 'Público-Alvo', 'Target Audience', 'Public Cible')}:</b> {_esc(manual['audience'])}",
             s_body,
         )
     )
     story.append(
         Paragraph(
-            f"<b>{('Published' if is_en else 'Edição Gerada em')}:</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d')} · ViabilizA+ África Reference Press",
+            f"<b>{trilingue(lang, 'Edição Gerada em', 'Published', 'Édition générée le')}:</b> {datetime.now(timezone.utc).strftime('%Y-%m-%d')} · {trilingue(lang, 'ViabilizA+ África Reference Press', 'ViabilizA+ Africa Reference Press', 'ViabilizA+ Afrique Reference Press')}",
             s_muted,
         )
     )
     story.append(Spacer(1, 0.5 * cm))
 
     # Índice Sumário
-    toc_rows = [[("Chapter" if is_en else "Capítulo"), ("Scope & Curriculum Alignment" if is_en else "Âmbito & Alinhamento Curricular")]]
+    toc_rows = [[
+        trilingue(lang, "Capítulo", "Chapter", "Chapitre"),
+        trilingue(lang, "Âmbito & Alinhamento Curricular", "Scope & Curriculum Alignment", "Périmètre & Alignement Académique"),
+    ]]
     for ch in chapters:
         toc_rows.append([f"{ch['code']} — {ch['title']}", f"{ch['subtitle']}\n({ch['curriculum_alignment']})"])
     toc_tbl = Table(toc_rows, colWidths=[5.6 * cm, doc.width - 5.6 * cm])
@@ -155,7 +179,10 @@ def generate_academia_manual_pdf(
             story.append(f_box)
             story.append(Spacer(1, 0.15 * cm))
 
-            var_rows = [[("Variable" if is_en else "Variável"), ("Definition" if is_en else "Significado / Interpretação")]]
+            var_rows = [[
+                trilingue(lang, "Variável", "Variable", "Variable"),
+                trilingue(lang, "Significado / Interpretação", "Definition", "Définition / Interprétation"),
+            ]]
             for v in topic.get("variables", []):
                 var_rows.append([v["symbol"], Paragraph(_esc(v["meaning"]), s_body)])
             var_tbl = Table(var_rows, colWidths=[3.0 * cm, doc.width - 3.0 * cm])
@@ -179,9 +206,9 @@ def generate_academia_manual_pdf(
             ex = topic["worked_example"]
             ex_lines = (
                 f"<b>{_esc(ex['title'])}</b><br/>"
-                f"<i>{('Inputs' if is_en else 'Dados')}:</i> {_esc(ex['inputs'])}<br/>"
+                f"<i>{trilingue(lang, 'Dados', 'Inputs', 'Données')}:</i> {_esc(ex['inputs'])}<br/>"
                 + "<br/>".join(_esc(stp) for stp in ex.get("steps", []))
-                + f"<br/><b>{('Result' if is_en else 'Resultado')}:</b> {_esc(ex['result'])} — {_esc(ex['interpretation'])}"
+                + f"<br/><b>{trilingue(lang, 'Resultado', 'Result', 'Résultat')}:</b> {_esc(ex['result'])} — {_esc(ex['interpretation'])}"
             )
             story.append(Paragraph(ex_lines, s_body))
 
@@ -189,8 +216,8 @@ def generate_academia_manual_pdf(
                 [
                     [
                         Paragraph(
-                            f"<b>{('Software Engine' if is_en else 'Motor no Software')}:</b> {_esc(topic['software_module'])}<br/>"
-                            f"<b>{('Exam / Analyst Trap' if is_en else 'Armadilha de Exame / Análise')}:</b> {_esc(topic['exam_trap'])}",
+                            f"<b>{trilingue(lang, 'Motor no Software', 'Software Engine', 'Moteur Logiciel')}:</b> {_esc(topic['software_module'])}<br/>"
+                            f"<b>{trilingue(lang, 'Armadilha de Exame / Análise', 'Exam / Analyst Trap', 'Piège d\'Examen / d\'Analyse')}:</b> {_esc(topic['exam_trap'])}",
                             s_muted,
                         )
                     ]
@@ -219,11 +246,20 @@ def generate_academia_manual_pdf(
         story.append(PageBreak())
         story.append(
             Paragraph(
-                "12-Week University Course Syllabus & Practical Labs" if is_en else "Plano de Curso Universitário (12 Semanas) & Laboratórios",
+                trilingue(
+                    lang,
+                    "Plano de Curso Universitário (12 Semanas) & Laboratórios",
+                    "12-Week University Course Syllabus & Practical Labs",
+                    "Programme de Cours Universitaire (12 Semaines) & Travaux Pratiques",
+                ),
                 s_h1,
             )
         )
-        syl_rows = [[("Week" if is_en else "Semana"), ("Core Topic" if is_en else "Tema Lectivo"), ("ViabilizA+ Computer Lab" if is_en else "Laboratório no Software")]]
+        syl_rows = [[
+            trilingue(lang, "Semana", "Week", "Semaine"),
+            trilingue(lang, "Tema Lectivo", "Core Topic", "Thème du Cours"),
+            trilingue(lang, "Laboratório no Software", "ViabilizA+ Computer Lab", "Atelier Pratique ViabilizA+"),
+        ]]
         for w in manual.get("syllabus_weeks", []):
             syl_rows.append([w["week"], Paragraph(_esc(w["theme"]), s_body), Paragraph(_esc(w["lab"]), s_body)])
         syl_tbl = Table(syl_rows, colWidths=[2.3 * cm, 7.7 * cm, doc.width - 10.0 * cm])
@@ -244,7 +280,17 @@ def generate_academia_manual_pdf(
         )
         story.append(syl_tbl)
         story.append(Spacer(1, 0.4 * cm))
-        story.append(Paragraph("Academic & Institutional References" if is_en else "Referências Académicas & Institucionais", s_h2))
+        story.append(
+            Paragraph(
+                trilingue(
+                    lang,
+                    "Referências Académicas & Institucionais",
+                    "Academic & Institutional References",
+                    "Références Académiques & Institutionnelles",
+                ),
+                s_h2,
+            )
+        )
         for ref in manual.get("bibliography", []):
             story.append(Paragraph(f"• {_esc(ref)}", s_body))
 

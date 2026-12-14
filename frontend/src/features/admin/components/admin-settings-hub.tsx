@@ -56,7 +56,6 @@ const TAB_IDS = new Set(TABS.map((t) => t.id));
 
 export function AdminSettingsHub() {
   const { locale } = useI18n();
-  const en = locale === "en";
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab");
   const [tab, setTab] = useState<AdminTabId>(
@@ -80,11 +79,15 @@ export function AdminSettingsHub() {
       setPlans(plansRes.items ?? []);
       setUsers(usersRes.items ?? []);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Failed to load admin data" : "Erro ao carregar dados admin");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(locale, "Erro ao carregar dados admin", "Failed to load admin data", "Erreur lors du chargement des données admin"),
+      );
     } finally {
       setLoading(false);
     }
-  }, [en]);
+  }, [locale]);
 
   useEffect(() => {
     void reload();

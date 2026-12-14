@@ -10,11 +10,52 @@ from app.domain.catalog.bankable_manual import (
     STANDARD_13_CHAPTERS,
     STANDARD_HORIZONS,
 )
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
 from app.domain.catalog.sector_item_catalog import SectorItemCatalog
 from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
 from app.domain.catalog.sector_modules import SectorModule, SectorModuleRegistry, SectorUseCase
 from app.domain.catalog.sector_templates import SectorTemplateRegistry
 from app.domain.repositories.analysis_repository import ISectorBenchmarkRepository
+
+
+_MODULE_FR_MAP: dict[str, tuple[str, str]] = {
+    "agri_tech": (
+        "Agriculture Intelligente (AgriTech)",
+        "Projets agricoles intégrant IoT, analyse des sols, modèles culturaux, irrigation et viabilité par campagne.",
+    ),
+    "industry_40": (
+        "Industrie 4.0 (Manufacture)",
+        "Capacité de production, coût unitaire, arbitrage faire ou faire-faire, maintenance et ESG industriel.",
+    ),
+    "infrastructure": (
+        "Infrastructures (Énergie & Services Publics)",
+        "Solaire, hydroélectricité, eau/assainissement, routes et télécommunications.",
+    ),
+    "mobility": (
+        "Mobilité Urbaine & Logistique",
+        "Flottes, VTC, logistique, terminaux et protection sociale des conducteurs.",
+    ),
+    "tourism": (
+        "Tourisme & Hôtellerie",
+        "Hôtels, parcs thématiques, écotourisme, événementiel et tourisme communautaire.",
+    ),
+    "healthcare": (
+        "Santé, Cliniques & Diagnostic",
+        "Cliniques, cabinets spécialisés, diagnostic, gestion hospitalière et gouvernance clinique.",
+    ),
+    "education": (
+        "Éducation, Universités & Formation Professionnelle",
+        "Universités, écoles, laboratoires de recherche, modèles de frais de scolarité et KPI d'employabilité.",
+    ),
+    "esg": (
+        "ESG & Durabilité",
+        "Couche transversale : carbone, SROI, gouvernance et certifications pour tous les secteurs.",
+    ),
+    "cross_sector": (
+        "Transversal (Intégration Multisectorielle)",
+        "Intégration inter-modules pour les projets multidisciplinaires.",
+    ),
+}
 
 
 class SectorProfileService:
@@ -27,7 +68,7 @@ class SectorProfileService:
         self._benchmarks = benchmark_repository
 
     def build(self, *, sector: str, language: str = "pt", currency: str = "AOA", country: str = "AO") -> dict:
-        lang = "en" if language == "en" else "pt"
+        lang = normalize_report_lang(language)
         primary, esg, related = SectorModuleRegistry.resolve(sector)
 
         catalog_items = self._catalog.to_preview(sector, country=country)
@@ -95,13 +136,14 @@ class SectorProfileService:
         *,
         include_all_sectors: bool = False,
     ) -> dict:
+        fr_name, fr_desc = _MODULE_FR_MAP.get(module.code, (None, None))
         return {
             "code": module.code,
-            "name": module.name_en if lang == "en" else module.name_pt,
-            "description": module.description_en if lang == "en" else module.description_pt,
+            "name": trilingue(lang, module.name_pt, module.name_en, getattr(module, "name_fr", fr_name)),
+            "description": trilingue(lang, module.description_pt, module.description_en, getattr(module, "description_fr", fr_desc)),
             "priority": module.priority,
             "sectors": list(module.sectors) if include_all_sectors or module.sectors else [],
-            "kpis": list(module.kpis_en if lang == "en" else module.kpis_pt),
+            "kpis": list(trilingue(lang, module.kpis_pt, module.kpis_en, getattr(module, "kpis_fr", None))),
             "certifications": list(module.certifications),
             "use_cases": [self._uc_dict(uc, lang) for uc in module.use_cases],
         }
@@ -109,10 +151,10 @@ class SectorProfileService:
     def _uc_dict(self, uc: SectorUseCase, lang: str) -> dict:
         return {
             "code": uc.code,
-            "title": uc.title_en if lang == "en" else uc.title_pt,
+            "title": trilingue(lang, uc.title_pt, uc.title_en, getattr(uc, "title_fr", None)),
             "status": uc.status,
             "business_rules": list(uc.business_rules),
-            "outputs": list(uc.outputs_en if lang == "en" else uc.outputs_pt),
+            "outputs": list(trilingue(lang, uc.outputs_pt, uc.outputs_en, getattr(uc, "outputs_fr", None))),
         }
 
     def _collect_rules(

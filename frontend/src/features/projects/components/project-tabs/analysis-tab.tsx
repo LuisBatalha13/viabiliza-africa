@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
 import {
   ExecutiveKpiDashboard,
@@ -71,6 +72,16 @@ const INDICATOR_HELP_EN: Record<string, string> = {
   ebitda_margin: "Operating margin before interest, taxes, depreciation and amortization.",
   payback_years: "Time required (in years) to recover the initial capital invested.",
   is_viable: "Overall viability verdict combining positive NPV and IRR above hurdle rate.",
+};
+
+const INDICATOR_HELP_FR: Record<string, string> = {
+  vpl: "Valeur Actuelle Nette : richesse nette créée au-dessus du taux d'actualisation cible. Positive (> 0), le projet crée de la valeur.",
+  tir: "Taux de Rentabilité Interne : rendement annuel effectif. Doit dépasser le coût du capital.",
+  roi: "Retour sur Investissement cumulé sur l'horizon du projet.",
+  roe: "Rentabilité des Capitaux Propres des actionnaires.",
+  ebitda_margin: "Marge opérationnelle avant intérêts, impôts et amortissements.",
+  payback_years: "Temps nécessaire (en années) pour récupérer le capital initial investi.",
+  is_viable: "Verdict global de viabilité combinant une VAN positive et un TRI supérieur au taux cible.",
 };
 
 export function AnalysisTab({
@@ -395,19 +406,19 @@ export function AnalysisTab({
       { id: "summary", label: t("projectTabs.overview"), count: indicatorCount || undefined },
       {
         id: "risk",
-        label: locale === "en" ? "Risk & scenarios" : "Risco & cenários",
+        label: tri(locale, "Risco & cenários", "Risk & scenarios", "Risques & scénarios"),
         count:
           monteCarlo.length + sensitivity.length + (scenarios ? 1 : 0) || undefined,
       },
       {
         id: "detail",
-        label: locale === "en" ? "Tables" : "Tabelas",
+        label: tri(locale, "Tabelas", "Tables", "Tableaux"),
         count:
           (latest?.cash_flows?.years?.length ? 1 : 0) + (benchmarks.length ? 1 : 0) || undefined,
       },
       {
         id: "compare",
-        label: locale === "en" ? "Compare Runs" : "Comparar Versões",
+        label: tri(locale, "Comparar Versões", "Compare Runs", "Comparer Versions"),
         count: analyses.length >= 2 ? analyses.length : undefined,
       },
     ],
@@ -438,9 +449,12 @@ export function AnalysisTab({
             >
               {showAdvancedControls ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
               <span>
-                {locale === "en"
-                  ? "Advanced Tools (Monte Carlo, Sensitivity, Scenarios)"
-                  : "Ferramentas Avançadas (Monte Carlo, Sensibilidade, Cenários)"}
+                {tri(
+                  locale,
+                  "Ferramentas Avançadas (Monte Carlo, Sensibilidade, Cenários)",
+                  "Advanced Tools (Monte Carlo, Sensitivity, Scenarios)",
+                  "Outils Avancés (Monte Carlo, Sensibilité, Scénarios)",
+                )}
               </span>
             </button>
           </div>
@@ -465,7 +479,7 @@ export function AnalysisTab({
               <div className="flex flex-wrap items-end gap-2">
                 <div className="flex flex-col gap-1">
                   <label className="text-[11px] font-medium text-zinc-600">
-                    {locale === "en" ? "Terminal Value" : "Valor Terminal (DCF)"}
+                    {tri(locale, "Valor Terminal (DCF)", "Terminal Value", "Valeur Terminale (DCF)")}
                   </label>
                   <select
                     value={terminalMethod}
@@ -473,17 +487,17 @@ export function AnalysisTab({
                     className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-zinc-400 focus:outline-none"
                   >
                     <option value="salvage">
-                      {locale === "en" ? "Salvage Value (Legal/PGC)" : "Valor Residual (Contab.)"}
+                      {tri(locale, "Valor Residual (Contab.)", "Salvage Value (Legal/PGC)", "Valeur Résiduelle (Comptable)")}
                     </option>
                     <option value="gordon_growth">Gordon Growth (g%)</option>
                     <option value="exit_multiple">
-                      {locale === "en" ? "Exit Multiple (EV/EBITDA)" : "Múltiplo Saída (EV/EBITDA)"}
+                      {tri(locale, "Múltiplo Saída (EV/EBITDA)", "Exit Multiple (EV/EBITDA)", "Multiple de Sortie (EV/EBITDA)")}
                     </option>
                   </select>
                 </div>
                 {terminalMethod === "gordon_growth" ? (
                   <Input
-                    label={locale === "en" ? "Perpetuity g (%)" : "Cresc. Perpétuo g (%)"}
+                    label={tri(locale, "Cresc. Perpétuo g (%)", "Perpetuity g (%)", "Croiss. Perpétuelle g (%)")}
                     type="number"
                     step="0.5"
                     min={0}
@@ -518,17 +532,17 @@ export function AnalysisTab({
                     />
                     <div className="flex flex-col gap-1">
                       <label className="text-[11px] font-medium text-zinc-600">
-                        {locale === "en" ? "Distribution" : "Distribuição"}
+                        {tri(locale, "Distribuição", "Distribution", "Distribution")}
                       </label>
                       <select
                         value={mcDistribution}
                         onChange={(e) => setMcDistribution(e.target.value as "normal" | "triangular" | "correlated_normal")}
                         className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800 focus:border-zinc-400 focus:outline-none"
                       >
-                        <option value="normal">{locale === "en" ? "Independent Normal" : "Normal Independente"}</option>
-                        <option value="triangular">Triangular (PERT)</option>
+                        <option value="normal">{tri(locale, "Normal Independente", "Independent Normal", "Normale Indépendante")}</option>
+                        <option value="triangular">{tri(locale, "Triangular (PERT)", "Triangular (PERT)", "Triangulaire (PERT)")}</option>
                         <option value="correlated_normal">
-                          {locale === "en" ? "Correlated (Cholesky 3×3)" : "Correlacionada (Cholesky)"}
+                          {tri(locale, "Correlacionada (Cholesky)", "Correlated (Cholesky 3×3)", "Corrélée (Cholesky 3×3)")}
                         </option>
                       </select>
                     </div>
@@ -549,7 +563,7 @@ export function AnalysisTab({
                     onClick={() => void handleSensitivity()}
                     loading={runningSensitivity}
                   >
-                    <TrendingUp className="h-4 w-4" /> Sensibilidade
+                    <TrendingUp className="h-4 w-4" /> {tri(locale, "Sensibilidade", "Sensitivity", "Sensibilité")}
                   </Button>
                 ) : null}
                 {sensitivityAllowed ? (
@@ -559,15 +573,18 @@ export function AnalysisTab({
                     onClick={() => void handleScenarios()}
                     loading={runningScenarios}
                   >
-                    Cenários ±
+                    {tri(locale, "Cenários ±", "Scenarios ±", "Scénarios ±")}
                   </Button>
                 ) : null}
               </div>
               {!monteCarloAllowed || !sensitivityAllowed ? (
                 <p className="text-xs text-amber-700">
-                  {locale === "en"
-                    ? "Some risk tools require a higher plan."
-                    : "Algumas ferramentas de risco exigem um plano superior."}{" "}
+                  {tri(
+                    locale,
+                    "Algumas ferramentas de risco exigem um plano superior.",
+                    "Some risk tools require a higher plan.",
+                    "Certains outils de risque nécessitent un forfait supérieur.",
+                  )}{" "}
                   <a href="/planos" className="underline">
                     /planos
                   </a>
@@ -575,13 +592,16 @@ export function AnalysisTab({
               ) : null}
               <div className="border border-[var(--border-subtle)] bg-[var(--surface-muted)]/35 p-3">
                 <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400">
-                  {locale === "en"
-                    ? "VIM-2 Parameters: COMFAR FX Split, ECBA Shadow Prices & Brownfield Expansion"
-                    : "Parâmetros VIM-2: Split Cambial COMFAR, Preços-Sombra ECBA & Expansão Brownfield"}
+                  {tri(
+                    locale,
+                    "Parâmetros VIM-2: Split Cambial COMFAR, Preços-Sombra ECBA & Expansão Brownfield",
+                    "VIM-2 Parameters: COMFAR FX Split, ECBA Shadow Prices & Brownfield Expansion",
+                    "Paramètres VIM-2 : Répartition Devises COMFAR, Prix de Référence ECBA & Expansion Brownfield",
+                  )}
                 </p>
                 <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
                   <Input
-                    label="Receita FX (%)"
+                    label={tri(locale, "Receita FX (%)", "FX Revenue (%)", "Revenu FX (%)")}
                     type="number"
                     min={0}
                     max={100}
@@ -605,7 +625,7 @@ export function AnalysisTab({
                     onChange={(e) => setFxOpexPct(e.target.value)}
                   />
                   <Input
-                    label="Dívida FX (%)"
+                    label={tri(locale, "Dívida FX (%)", "FX Debt (%)", "Dette FX (%)")}
                     type="number"
                     min={0}
                     max={100}
@@ -613,7 +633,7 @@ export function AnalysisTab({
                     onChange={(e) => setFxDebtPct(e.target.value)}
                   />
                   <Input
-                    label="Câmbio (/USD)"
+                    label={tri(locale, "Câmbio (/USD)", "FX Rate (/USD)", "Taux de change (/USD)")}
                     type="number"
                     min={1}
                     value={fxRateUsd}
@@ -636,7 +656,7 @@ export function AnalysisTab({
                     onChange={(e) => setEcbaSwr(e.target.value)}
                   />
                   <Input
-                    label="Prémio SER (%)"
+                    label={tri(locale, "Prémio SER (%)", "SER Premium (%)", "Prime SER (%)")}
                     type="number"
                     step="0.5"
                     placeholder="Auto"
@@ -644,7 +664,7 @@ export function AnalysisTab({
                     onChange={(e) => setEcbaSerPct(e.target.value)}
                   />
                   <Input
-                    label="Externalidades/Ano"
+                    label={tri(locale, "Externalidades/Ano", "Externalities/Yr", "Externalités/An")}
                     type="number"
                     value={ecbaExtAnnual}
                     onChange={(e) => setEcbaExtAnnual(e.target.value)}
@@ -666,9 +686,12 @@ export function AnalysisTab({
         </Card>
       ) : (
         <ProjectCallout variant="info">
-          {locale === "en"
-            ? "You have view-only access. Financial analysis runs are performed by the project owner."
-            : "Tem acesso de visualização. As análises financeiras são executadas pelo proprietário do projecto."}
+          {tri(
+            locale,
+            "Tem acesso de visualização. As análises financeiras são executadas pelo proprietário do projecto.",
+            "You have view-only access. Financial analysis runs are performed by the project owner.",
+            "Vous disposez d'un accès en lecture seule. Les analyses financières sont exécutées par le propriétaire du projet.",
+          )}
         </ProjectCallout>
       )}
 
@@ -718,21 +741,32 @@ export function AnalysisTab({
                     <div className="space-y-0.5">
                       <p className="text-xs font-bold uppercase tracking-wider">
                         {viable
-                          ? locale === "en"
-                            ? "Executive Verdict: Financially Viable ✓"
-                            : "Semáforo Executivo: Projecto Financeiramente Viável ✓"
-                          : locale === "en"
-                            ? "Executive Verdict: Requires Cost / Revenue Calibration"
-                            : "Semáforo Executivo: Requer Calibração de Custos ou Receitas"}
+                          ? tri(
+                              locale,
+                              "Semáforo Executivo: Projecto Financeiramente Viável ✓",
+                              "Executive Verdict: Financially Viable ✓",
+                              "Verdict Exécutif : Projet Financièrement Viable ✓",
+                            )
+                          : tri(
+                              locale,
+                              "Semáforo Executivo: Requer Calibração de Custos ou Receitas",
+                              "Executive Verdict: Requires Cost / Revenue Calibration",
+                              "Verdict Exécutif : Nécessite un Ajustement des Coûts ou Revenus",
+                            )}
                       </p>
                       <p className="text-sm">
-                        {locale === "en"
-                          ? `Net Value (NPV): ${vplVal != null ? formatIndicatorValue(vplVal, project.currency, intlLocale) : "—"} · IRR: ${tirVal != null ? `${tirVal.toFixed(1)}%` : "—"} · Payback: ${paybackVal != null ? `${paybackVal.toFixed(1)} yrs` : "—"}.`
-                          : `Cria ${vplVal != null ? formatIndicatorValue(vplVal, project.currency, intlLocale) : "—"} de valor líquido (VPL), gera TIR de ${tirVal != null ? `${tirVal.toFixed(1)}%` : "—"} ao ano e recupera o capital em ${paybackVal != null ? `${paybackVal.toFixed(1)} anos` : "—"}.`}
+                        {tri(
+                          locale,
+                          `Cria ${vplVal != null ? formatIndicatorValue(vplVal, project.currency, intlLocale) : "—"} de valor líquido (VPL), gera TIR de ${tirVal != null ? `${tirVal.toFixed(1)}%` : "—"} ao ano e recupera o capital em ${paybackVal != null ? `${paybackVal.toFixed(1)} anos` : "—"}.`,
+                          `Net Value (NPV): ${vplVal != null ? formatIndicatorValue(vplVal, project.currency, intlLocale) : "—"} · IRR: ${tirVal != null ? `${tirVal.toFixed(1)}%` : "—"} · Payback: ${paybackVal != null ? `${paybackVal.toFixed(1)} yrs` : "—"}.`,
+                          `Valeur nette (VAN) : ${vplVal != null ? formatIndicatorValue(vplVal, project.currency, intlLocale) : "—"} · TRI : ${tirVal != null ? `${tirVal.toFixed(1)}%` : "—"} · Délai de récupération : ${paybackVal != null ? `${paybackVal.toFixed(1)} ans` : "—"}.`,
+                        )}
                       </p>
                     </div>
                     <Badge variant={viable ? "success" : "default"}>
-                      {viable ? (locale === "en" ? "Bank-Ready" : "Pronto para Dossier") : locale === "en" ? "Review Drivers" : "Ajustar Premissas"}
+                      {viable
+                        ? tri(locale, "Pronto para Dossier", "Bank-Ready", "Prêt pour Dossier")
+                        : tri(locale, "Ajustar Premissas", "Review Drivers", "Ajuster les Hypothèses")}
                     </Badge>
                   </div>
                 );
@@ -749,7 +783,12 @@ export function AnalysisTab({
 
               <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {summaryEntries.map(({ key, label, value }, index) => {
-                  const helpText = (locale === "en" ? INDICATOR_HELP_EN : INDICATOR_HELP_PT)[key];
+                  const helpByLocale: Record<string, Record<string, string>> = {
+                    pt: INDICATOR_HELP_PT,
+                    en: INDICATOR_HELP_EN,
+                    fr: INDICATOR_HELP_FR,
+                  };
+                  const helpText = (helpByLocale[locale] ?? INDICATOR_HELP_PT)[key];
                   return (
                     <article
                       key={key}
@@ -785,7 +824,7 @@ export function AnalysisTab({
                       ) : key === "payback_years" || key === "horizon_years" ? (
                         formatIndicatorValue(
                           value as number | null,
-                          locale === "en" ? "years" : "anos",
+                          tri(locale, "anos", "years", "ans"),
                           intlLocale,
                         )
                       ) : (
@@ -802,14 +841,20 @@ export function AnalysisTab({
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900">
-                        {locale === "en"
-                          ? "Viabiliza+ Africa Universal Feasibility Index (VUIFF v1.0)"
-                          : "Índice Universal de Viabilidade VUIFF v1.0 (0–100)"}
+                        {tri(
+                          locale,
+                          "Índice Universal de Viabilidade VUIFF v1.0 (0–100)",
+                          "Viabiliza+ Africa Universal Feasibility Index (VUIFF v1.0)",
+                          "Indice Universel de Faisabilité VUIFF v1.0 (0–100)",
+                        )}
                       </p>
                       <p className="text-xs text-zinc-600">
-                        {locale === "en"
-                          ? "8-pillar institutional appraisal (IFC / World Bank / AfDB / UNIDO) with MIRR, LLCR, ICR & Debt Capacity"
-                          : "Avaliação institucional em 8 pilares (IFC / Banco Mundial / AfDB / UNIDO) com MIRR, LLCR, ICR & Capacidade de Dívida"}
+                        {tri(
+                          locale,
+                          "Avaliação institucional em 8 pilares (IFC / Banco Mundial / AfDB / UNIDO) com MIRR, LLCR, ICR & Capacidade de Dívida",
+                          "8-pillar institutional appraisal (IFC / World Bank / AfDB / UNIDO) with MIRR, LLCR, ICR & Debt Capacity",
+                          "Évaluation institutionnelle en 8 piliers (IFC / Banque Mondiale / BAD / ONUDI) avec TRIM, LLCR, ICR & Capacité d'Endettement",
+                        )}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -827,7 +872,7 @@ export function AnalysisTab({
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                     <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        MIRR (TIR Modificada)
+                        {tri(locale, "MIRR (TIR Modificada)", "MIRR (Modified IRR)", "TRIM (TRI Modifié)")}
                       </p>
                       <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                         {formatIndicatorValue(vuiffSummary.mirr, "%", intlLocale)}
@@ -845,7 +890,7 @@ export function AnalysisTab({
                     </article>
                     <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        ICR Mín. (EBIT/Juros)
+                        {tri(locale, "ICR Mín. (EBIT/Juros)", "Min ICR (EBIT/Interest)", "ICR Min. (EBIT/Intérêts)")}
                       </p>
                       <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                         {vuiffSummary.icrMin !== null
@@ -855,7 +900,7 @@ export function AnalysisTab({
                     </article>
                     <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        {locale === "en" ? "Debt Capacity (1.25x)" : "Capacidade Máx. Dívida"}
+                        {tri(locale, "Capacidade Máx. Dívida", "Debt Capacity (1.25x)", "Capacité Max. Dette (1,25x)")}
                       </p>
                       <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                         {formatIndicatorValue(
@@ -867,7 +912,7 @@ export function AnalysisTab({
                     </article>
                     <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        {locale === "en" ? "Collateral Coverage" : "Cobertura Garantias"}
+                        {tri(locale, "Cobertura Garantias", "Collateral Coverage", "Couverture Garanties")}
                       </p>
                       <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                         {vuiffSummary.collateralCoverage !== null
@@ -878,9 +923,12 @@ export function AnalysisTab({
                     {vuiffSummary.vplEquity !== null ? (
                       <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
                         <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                          {locale === "en"
-                            ? `Equity NPV (Ke ${vuiffSummary.kePct !== null ? `${vuiffSummary.kePct.toFixed(1)}%` : "CAPM"})`
-                            : `VPL Accionista (Ke ${vuiffSummary.kePct !== null ? `${vuiffSummary.kePct.toFixed(1)}%` : "CAPM"})`}
+                          {tri(
+                            locale,
+                            `VPL Accionista (Ke ${vuiffSummary.kePct !== null ? `${vuiffSummary.kePct.toFixed(1)}%` : "CAPM"})`,
+                            `Equity NPV (Ke ${vuiffSummary.kePct !== null ? `${vuiffSummary.kePct.toFixed(1)}%` : "CAPM"})`,
+                            `VAN Actionnaire (Ke ${vuiffSummary.kePct !== null ? `${vuiffSummary.kePct.toFixed(1)}%` : "MEDAF"})`,
+                          )}
                         </p>
                         <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                           {formatIndicatorValue(vuiffSummary.vplEquity, project.currency, intlLocale)}
@@ -890,9 +938,12 @@ export function AnalysisTab({
                     {vuiffSummary.year1CashTrough !== null ? (
                       <article className="rounded-lg border border-amber-100 bg-white p-3 shadow-sm">
                         <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                          {locale === "en"
-                            ? `Yr-1 Cash Trough (${vuiffSummary.year1TroughMonth ?? "M1"})`
-                            : `Vale Caixa Ano 1 (${vuiffSummary.year1TroughMonth ?? "M1"})`}
+                          {tri(
+                            locale,
+                            `Vale Caixa Ano 1 (${vuiffSummary.year1TroughMonth ?? "M1"})`,
+                            `Yr-1 Cash Trough (${vuiffSummary.year1TroughMonth ?? "M1"})`,
+                            `Creux Trésorerie An 1 (${vuiffSummary.year1TroughMonth ?? "M1"})`,
+                          )}
                         </p>
                         <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                           {formatIndicatorValue(vuiffSummary.year1CashTrough, project.currency, intlLocale)}
@@ -908,26 +959,32 @@ export function AnalysisTab({
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
-                        {locale === "en"
-                          ? "Public Infrastructure · PPP & Social CBA"
-                          : "Infraestruturas Públicas · PPP & Análise Custo-Benefício (CBA)"}
+                        {tri(
+                          locale,
+                          "Infraestruturas Públicas · PPP & Análise Custo-Benefício (CBA)",
+                          "Public Infrastructure · PPP & Social CBA",
+                          "Infrastructures Publiques · PPP & Analyse Coûts-Avantages (ACA)",
+                        )}
                       </p>
                       <p className="text-xs text-zinc-600">
-                        {locale === "en"
-                          ? "AfDB / World Bank economic appraisal (10% social rate), Value for Money vs PSC, and VGF phasing"
-                          : "Avaliação económica AfDB / Banco Mundial (taxa social 10%), VfM vs PSC, subvenção VGF e faseamento EPC"}
+                        {tri(
+                          locale,
+                          "Avaliação económica AfDB / Banco Mundial (taxa social 10%), VfM vs PSC, subvenção VGF e faseamento EPC",
+                          "AfDB / World Bank economic appraisal (10% social rate), Value for Money vs PSC, and VGF phasing",
+                          "Évaluation économique BAD / Banque Mondiale (taux social 10 %), VfM vs PSC, subvention VGF et phasage EPC",
+                        )}
                       </p>
                     </div>
                     <Badge variant="success">
                       {pppCbaSummary.constructionYears > 0
-                        ? `${pppCbaSummary.constructionYears} ${locale === "en" ? "yr EPC" : "ano(s) EPC"}`
-                        : "CBA Social 10%"}
+                        ? `${pppCbaSummary.constructionYears} ${tri(locale, "ano(s) EPC", "yr EPC", "an(s) EPC")}`
+                        : tri(locale, "CBA Social 10%", "Social CBA 10%", "ACA Sociale 10 %")}
                     </Badge>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                     <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        ENPV (VAL Social)
+                        {tri(locale, "ENPV (VAL Social)", "ENPV (Social NPV)", "VANE (VAN Sociale)")}
                       </p>
                       <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                         {formatIndicatorValue(pppCbaSummary.enpv, project.currency, intlLocale)}
@@ -935,7 +992,7 @@ export function AnalysisTab({
                     </article>
                     <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        EIRR (TIR Económica)
+                        {tri(locale, "EIRR (TIR Económica)", "EIRR (Economic IRR)", "TRIE (TRI Économique)")}
                       </p>
                       <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                         {formatIndicatorValue(pppCbaSummary.eirr, "%", intlLocale)}
@@ -943,7 +1000,7 @@ export function AnalysisTab({
                     </article>
                     <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        {locale === "en" ? "BCR Ratio" : "Rácio BCR"}
+                        {tri(locale, "Rácio BCR", "BCR Ratio", "Ratio BCR")}
                       </p>
                       <p className="mt-1 text-base font-bold tabular-nums text-zinc-900">
                         {formatNumber(pppCbaSummary.bcr, "x", intlLocale)}
@@ -961,13 +1018,13 @@ export function AnalysisTab({
                     </article>
                     <article className="rounded-lg border border-teal-100 bg-white p-3 shadow-sm">
                       <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                        {locale === "en" ? "VGF Grant / Net Private" : "Subvenção VGF / Cap. Líquido"}
+                        {tri(locale, "Subvenção VGF / Cap. Líquido", "VGF Grant / Net Private", "Subvention VGF / Cap. Privé Net")}
                       </p>
                       <p className="mt-1 text-sm font-bold tabular-nums text-zinc-900">
                         {formatIndicatorValue(pppCbaSummary.vgf, project.currency, intlLocale)}
                       </p>
                       <p className="text-[10px] text-zinc-500">
-                        {locale === "en" ? "Private:" : "Privado:"}{" "}
+                        {tri(locale, "Privado:", "Private:", "Privé :")}{" "}
                         {formatIndicatorValue(pppCbaSummary.netPrivate, project.currency, intlLocale)}
                       </p>
                     </article>
@@ -1045,9 +1102,9 @@ export function AnalysisTab({
                     <p className="mt-2 text-xl font-bold">
                       {formatIndicatorValue(scenario.npv, project.currency, intlLocale)}
                     </p>
-                    <p className="text-xs text-zinc-500">VPL (VAL)</p>
+                    <p className="text-xs text-zinc-500">{tri(locale, "VPL (VAL)", "NPV", "VAN")}</p>
                     <p className="mt-2 text-sm">
-                      TIR:{" "}
+                      {tri(locale, "TIR:", "IRR:", "TRI :")}{" "}
                       {scenario.irr !== null
                         ? formatIndicatorValue(scenario.irr, "%", intlLocale)
                         : "—"}
@@ -1057,14 +1114,14 @@ export function AnalysisTab({
                       {scenario.payback_years !== null
                         ? formatIndicatorValue(
                             scenario.payback_years,
-                            locale === "en" ? "years" : "anos",
+                            tri(locale, "anos", "years", "ans"),
                             intlLocale,
                           )
                         : "—"}
                     </p>
                     {scenario.dscr_min != null ? (
                       <p className="mt-1 text-xs font-medium text-zinc-600">
-                        DSCR mín.:{" "}
+                        {tri(locale, "DSCR mín.:", "Min DSCR:", "DSCR min. :")}{" "}
                         <span
                           className={
                             scenario.dscr_min > 1.25
@@ -1074,7 +1131,9 @@ export function AnalysisTab({
                         >
                           {formatNumber(scenario.dscr_min, "x", intlLocale)}
                         </span>{" "}
-                        <span className="text-[10px] text-zinc-400">(meta &gt; 1,25x)</span>
+                        <span className="text-[10px] text-zinc-400">
+                          ({tri(locale, "meta > 1,25x", "target > 1.25x", "cible > 1,25x")})
+                        </span>
                       </p>
                     ) : null}
                   </div>
@@ -1085,12 +1144,13 @@ export function AnalysisTab({
             <Card variant="panel">
               <EmptyState
                 compact
-                title={locale === "en" ? "No scenarios yet" : "Sem cenários ainda"}
-                description={
-                  locale === "en"
-                    ? "Run scenario analysis from the toolbar above."
-                    : "Execute a análise de cenários na barra superior."
-                }
+                title={tri(locale, "Sem cenários ainda", "No scenarios yet", "Aucun scénario pour l'instant")}
+                description={tri(
+                  locale,
+                  "Execute a análise de cenários na barra superior.",
+                  "Run scenario analysis from the toolbar above.",
+                  "Lancez l'analyse de scénarios depuis la barre supérieure.",
+                )}
               />
             </Card>
           )}
@@ -1106,7 +1166,7 @@ export function AnalysisTab({
                   <div key={mc.id} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
                       <p className="text-xs font-semibold uppercase text-blue-900">
-                        {locale === "en" ? "NPV — Mean" : "VPL — Média"}
+                        {tri(locale, "VPL — Média", "NPV — Mean", "VAN — Moyenne")}
                       </p>
                       <p className="mt-1 text-2xl font-bold text-zinc-900">
                         {formatIndicatorValue(stats.mean, project.currency, intlLocale)}
@@ -1118,26 +1178,26 @@ export function AnalysisTab({
                     </div>
                     <div className="rounded-xl border p-4">
                       <p className="text-xs font-semibold uppercase text-zinc-600">
-                        {locale === "en" ? "Median (P50)" : "Mediana (P50)"}
+                        {tri(locale, "Mediana (P50)", "Median (P50)", "Médiane (P50)")}
                       </p>
                       <p className="mt-1 text-xl font-semibold">
                         {formatIndicatorValue(pct.p50, project.currency, intlLocale)}
                       </p>
                       <p className="mt-2 text-xs text-zinc-500">
-                        {locale === "en" ? "Std Dev:" : "Desvio:"}{" "}
+                        {tri(locale, "Desvio:", "Std Dev:", "Écart-type :")}{" "}
                         {formatIndicatorValue(stats.std, project.currency, intlLocale)}
                       </p>
                     </div>
                     <div className="rounded-xl border p-4">
                       <p className="text-xs font-semibold uppercase text-zinc-600">
-                        {locale === "en" ? "Prob. NPV > 0" : "Prob. VPL positivo"}
+                        {tri(locale, "Prob. VPL positivo", "Prob. NPV > 0", "Prob. VAN > 0")}
                       </p>
                       <p className="mt-1 text-xl font-semibold text-emerald-700">
-                        {formatNumber(mc.results.probability_npv_positive)}%
+                        {formatNumber(mc.results.probability_npv_positive, undefined, intlLocale)}%
                       </p>
                       <p className="mt-2 text-xs text-zinc-500">
                         {mc.iterations.toLocaleString(intlLocale)}{" "}
-                        {locale === "en" ? "iterations" : "iterações"} · {distLabel}
+                        {tri(locale, "iterações", "iterations", "itérations")} · {distLabel}
                       </p>
                     </div>
                     <div className="rounded-xl border border-rose-200/80 bg-rose-50/40 p-4">
@@ -1148,7 +1208,7 @@ export function AnalysisTab({
                           : formatIndicatorValue(pct.p5, project.currency, intlLocale)}
                       </p>
                       <p className="mt-2 text-xs text-rose-800 tabular-nums">
-                        {locale === "en" ? "Expected Shortfall:" : "CVaR (Tail Risk):"}{" "}
+                        {tri(locale, "CVaR (Tail Risk):", "Expected Shortfall:", "CVaR (Risque extrême) :")}{" "}
                         {stats.cvar_95 !== undefined
                           ? formatIndicatorValue(stats.cvar_95, project.currency, intlLocale)
                           : "—"}
@@ -1169,9 +1229,10 @@ export function AnalysisTab({
               {sensitivity.map((s) => (
                 <div key={s.id} className="space-y-2">
                   <p className="text-sm text-zinc-500">
-                    VPL base: {formatIndicatorValue(s.results.base_npv, project.currency, intlLocale)}
+                    {tri(locale, "VPL base:", "Base NPV:", "VAN de base :")}{" "}
+                    {formatIndicatorValue(s.results.base_npv, project.currency, intlLocale)}
                     {s.results.base_irr !== null
-                      ? ` · TIR: ${formatIndicatorValue(s.results.base_irr, "%", intlLocale)}`
+                      ? ` · ${tri(locale, "TIR:", "IRR:", "TRI :")} ${formatIndicatorValue(s.results.base_irr, "%", intlLocale)}`
                       : ""}
                   </p>
                   <div className="space-y-2">
@@ -1203,12 +1264,13 @@ export function AnalysisTab({
             <Card variant="panel" className="xl:col-span-2">
               <EmptyState
                 compact
-                title={locale === "en" ? "No risk analyses yet" : "Sem análises de risco"}
-                description={
-                  locale === "en"
-                    ? "Use Monte Carlo, sensitivity or scenarios from the toolbar."
-                    : "Use Monte Carlo, sensibilidade ou cenários na barra superior."
-                }
+                title={tri(locale, "Sem análises de risco", "No risk analyses yet", "Aucune analyse de risque")}
+                description={tri(
+                  locale,
+                  "Use Monte Carlo, sensibilidade ou cenários na barra superior.",
+                  "Use Monte Carlo, sensitivity or scenarios from the toolbar.",
+                  "Utilisez Monte Carlo, la sensibilité ou les scénarios dans la barre supérieure.",
+                )}
               />
             </Card>
           ) : null}
@@ -1244,8 +1306,8 @@ export function AnalysisTab({
                 <table className="min-w-full text-xs">
                   <thead className="sticky top-0 bg-zinc-50 text-left">
                     <tr>
-                      <th className="p-2">Ano</th>
-                      <th className="p-2">Receita</th>
+                      <th className="p-2">{tri(locale, "Ano", "Year", "Année")}</th>
+                      <th className="p-2">{tri(locale, "Receita", "Revenue", "Revenu")}</th>
                       <th className="p-2">OPEX</th>
                       <th className="p-2">EBITDA</th>
                       <th className="p-2">CFADS</th>
@@ -1312,18 +1374,25 @@ export function AnalysisTab({
               <CardHeader
                 title={
                   (project.country || "AO").toUpperCase() === "AO"
-                    ? locale === "en"
-                      ? "Projected Balance Sheet (Angolan PGC)"
-                      : "Balanço Previsional Consolidado (PGC Angolano)"
-                    : locale === "en"
-                      ? `Projected Balance Sheet (IFRS / ${project.country || "SADC"})`
-                      : `Balanço Previsional Consolidado (IFRS / ${project.country || "SADC"})`
+                    ? tri(
+                        locale,
+                        "Balanço Previsional Consolidado (PGC Angolano)",
+                        "Projected Balance Sheet (Angolan PGC)",
+                        "Bilan Prévisionnel Consolidé (PGC Angolais)",
+                      )
+                    : tri(
+                        locale,
+                        `Balanço Previsional Consolidado (IFRS / ${project.country || "SADC"})`,
+                        `Projected Balance Sheet (IFRS / ${project.country || "SADC"})`,
+                        `Bilan Prévisionnel Consolidé (IFRS / ${project.country || "SADC"})`,
+                      )
                 }
-                description={
-                  locale === "en"
-                    ? "Accounting identity check across the full projection horizon (Assets = Equity + Liabilities)."
-                    : "Equilíbrio contabilístico integral ao longo do horizonte temporal (Activo = Capital Próprio + Passivo)."
-                }
+                description={tri(
+                  locale,
+                  "Equilíbrio contabilístico integral ao longo do horizonte temporal (Activo = Capital Próprio + Passivo).",
+                  "Accounting identity check across the full projection horizon (Assets = Equity + Liabilities).",
+                  "Équilibre comptable intégral sur l'horizon de projection (Actif = Capitaux Propres + Passif).",
+                )}
               />
               <ProjectScrollPanel maxHeight="max-h-[min(48vh,440px)]">
                 <table className="min-w-full text-xs">
@@ -1331,12 +1400,12 @@ export function AnalysisTab({
                     <tr>
                       <th className="p-2">
                         {(project.country || "AO").toUpperCase() === "AO"
-                          ? locale === "en" ? "PGC Line Item" : "Rubrica PGC"
-                          : locale === "en" ? "Balance Sheet Line Item" : "Rubrica Balanço (IFRS)"}
+                          ? tri(locale, "Rubrica PGC", "PGC Line Item", "Poste PGC")
+                          : tri(locale, "Rubrica Balanço (IFRS)", "Balance Sheet Line Item", "Poste Bilan (IFRS)")}
                       </th>
                       {latest.cash_flows.balance_sheet.map((row) => (
                         <th key={row.year} className="p-2 text-right">
-                          {locale === "en" ? `Year ${row.year}` : `Ano ${row.year}`}
+                          {tri(locale, `Ano ${row.year}`, `Year ${row.year}`, `Année ${row.year}`)}
                         </th>
                       ))}
                     </tr>
@@ -1344,54 +1413,62 @@ export function AnalysisTab({
                   <tbody>
                     {[
                       {
-                        label:
-                          locale === "en"
-                            ? "Non-Current Assets (Net)"
-                            : "Activo Não Corrente Líquido",
+                        label: tri(
+                          locale,
+                          "Activo Não Corrente Líquido",
+                          "Non-Current Assets (Net)",
+                          "Actifs Non Courants Nets",
+                        ),
                         key: "non_current_net" as const,
                         bold: false,
                       },
                       {
-                        label:
-                          locale === "en"
-                            ? "Current Assets (Inv. + AR + Cash)"
-                            : "Activo Corrente (Exist. + Cli. + Caixa)",
+                        label: tri(
+                          locale,
+                          "Activo Corrente (Exist. + Cli. + Caixa)",
+                          "Current Assets (Inv. + AR + Cash)",
+                          "Actifs Courants (Stocks + Clients + Trésorerie)",
+                        ),
                         key: "current_assets" as const,
                         bold: false,
                       },
                       {
-                        label: locale === "en" ? "TOTAL ASSETS" : "TOTAL DO ACTIVO",
+                        label: tri(locale, "TOTAL DO ACTIVO", "TOTAL ASSETS", "TOTAL ACTIF"),
                         key: "total_assets" as const,
                         bold: true,
                       },
                       {
-                        label: locale === "en" ? "Total Equity" : "Capital Próprio",
+                        label: tri(locale, "Capital Próprio", "Total Equity", "Capitaux Propres"),
                         key: "total_equity" as const,
                         bold: false,
                       },
                       {
-                        label: locale === "en" ? "Long-Term Debt" : "Passivo Não Corrente (Dívida L/P)",
+                        label: tri(locale, "Passivo Não Corrente (Dívida L/P)", "Long-Term Debt", "Passif Non Courant (Dette L/T)"),
                         key: "debt_long_term" as const,
                         bold: false,
                       },
                       {
-                        label: locale === "en" ? "Current Liabilities" : "Passivo Corrente",
+                        label: tri(locale, "Passivo Corrente", "Current Liabilities", "Passif Courant"),
                         key: "current_liabilities" as const,
                         bold: false,
                       },
                       {
-                        label:
-                          locale === "en"
-                            ? "TOTAL EQUITY + LIABILITIES"
-                            : "TOTAL CAPITAL PRÓPRIO + PASSIVO",
+                        label: tri(
+                          locale,
+                          "TOTAL CAPITAL PRÓPRIO + PASSIVO",
+                          "TOTAL EQUITY + LIABILITIES",
+                          "TOTAL CAPITAUX PROPRES + PASSIF",
+                        ),
                         key: "total_equity_and_liabilities" as const,
                         bold: true,
                       },
                       {
-                        label:
-                          locale === "en"
-                            ? "Balance Check Diff"
-                            : "Diferença Contabilística (Ativo - CP+Passivo)",
+                        label: tri(
+                          locale,
+                          "Diferença Contabilística (Ativo - CP+Passivo)",
+                          "Balance Check Diff",
+                          "Écart de Bilan (Actif - CP+Passif)",
+                        ),
                         key: "balance_diff" as const,
                         bold: false,
                       },
@@ -1427,10 +1504,10 @@ export function AnalysisTab({
                 <table className="w-full text-sm">
                   <thead className="sticky top-0 bg-white">
                     <tr className="border-b text-left text-xs uppercase text-zinc-500">
-                      <th className="pb-2 pr-3 font-semibold">Métrica</th>
-                      <th className="pb-2 pr-3 font-semibold">Projeto</th>
-                      <th className="pb-2 pr-3 font-semibold">Benchmark</th>
-                      <th className="pb-2 font-semibold">Status</th>
+                      <th className="pb-2 pr-3 font-semibold">{tri(locale, "Métrica", "Metric", "Indicateur")}</th>
+                      <th className="pb-2 pr-3 font-semibold">{tri(locale, "Projeto", "Project", "Projet")}</th>
+                      <th className="pb-2 pr-3 font-semibold">{tri(locale, "Benchmark", "Benchmark", "Référence")}</th>
+                      <th className="pb-2 font-semibold">{tri(locale, "Estado", "Status", "Statut")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1446,7 +1523,7 @@ export function AnalysisTab({
                           {formatIndicatorValue(b.benchmark_value, b.unit, intlLocale)}
                         </td>
                         <td className="py-2.5">
-                          <BenchmarkStatus status={b.status} />
+                          <BenchmarkStatus status={b.status} locale={locale} />
                         </td>
                       </tr>
                     ))}
@@ -1460,12 +1537,13 @@ export function AnalysisTab({
             <Card variant="panel" className="xl:col-span-2">
               <EmptyState
                 compact
-                title={locale === "en" ? "No detail tables" : "Sem tabelas detalhadas"}
-                description={
-                  locale === "en"
-                    ? "Calculate indicators first to unlock cash flow and benchmarks."
-                    : "Calcule os indicadores primeiro para desbloquear fluxo de caixa e benchmarks."
-                }
+                title={tri(locale, "Sem tabelas detalhadas", "No detail tables", "Aucun tableau détaillé")}
+                description={tri(
+                  locale,
+                  "Calcule os indicadores primeiro para desbloquear fluxo de caixa e benchmarks.",
+                  "Calculate indicators first to unlock cash flow and benchmarks.",
+                  "Calculez d'abord les indicateurs pour débloquer les flux de trésorerie et les références.",
+                )}
               />
             </Card>
           ) : null}
@@ -1485,12 +1563,12 @@ export function AnalysisTab({
   );
 }
 
-function BenchmarkStatus({ status }: { status: BenchmarkComparison["status"] }) {
+function BenchmarkStatus({ status, locale }: { status: BenchmarkComparison["status"]; locale: string }) {
   const map = {
-    above: { label: "Acima", variant: "success" as const },
-    below: { label: "Abaixo", variant: "default" as const },
-    equal: { label: "Igual", variant: "default" as const },
-    no_data: { label: "Sem dados", variant: "default" as const },
+    above: { label: tri(locale, "Acima", "Above", "Au-dessus"), variant: "success" as const },
+    below: { label: tri(locale, "Abaixo", "Below", "En dessous"), variant: "default" as const },
+    equal: { label: tri(locale, "Igual", "Equal", "Égal"), variant: "default" as const },
+    no_data: { label: tri(locale, "Sem dados", "No data", "Aucune donnée"), variant: "default" as const },
   };
   const { label, variant } = map[status];
   return <Badge variant={variant}>{label}</Badge>;

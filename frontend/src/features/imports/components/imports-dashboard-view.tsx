@@ -26,6 +26,8 @@ import {
   Upload,
 } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -44,7 +46,11 @@ import type {
 
 type TabId = "radar" | "industrialization" | "alerts" | "data";
 
-function fmtCompactMoney(val: number | null | undefined, ccy: "AOA" | "USD"): string {
+function fmtCompactMoney(
+  val: number | null | undefined,
+  ccy: "AOA" | "USD",
+  intlLocale = "en-US",
+): string {
   if (val == null || Number.isNaN(val)) return "—";
   const abs = Math.abs(val);
   const unit = ccy === "USD" ? "USD" : "Kz";
@@ -52,19 +58,19 @@ function fmtCompactMoney(val: number | null | undefined, ccy: "AOA" | "USD"): st
   if (abs >= 1_000_000_000) return `${(val / 1_000_000_000).toFixed(2)}B ${unit}`;
   if (abs >= 1_000_000) return `${(val / 1_000_000).toFixed(1)}M ${unit}`;
   if (abs >= 1_000) return `${(val / 1_000).toFixed(1)}K ${unit}`;
-  return `${val.toLocaleString("pt-PT", { maximumFractionDigits: 0 })} ${unit}`;
+  return `${val.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} ${unit}`;
 }
 
-function alertTypeLabel(t: string): string {
+function alertTypeLabel(t: string, locale: string): string {
   switch (t) {
     case "high_imi":
-      return "Lacuna Crítica (IMI)";
+      return tri(locale, "Lacuna Crítica (IMI)", "Critical Gap (IMI)", "Déficit Critique (IMI)");
     case "yoy_surge":
-      return "Aceleração de Importação";
+      return tri(locale, "Aceleração de Importação", "Import Surge", "Accélération des Importations");
     case "origin_concentration":
-      return "Concentração de Origem";
+      return tri(locale, "Concentração de Origem", "Origin Concentration", "Concentration d'Origine");
     case "agro_industrial_gap":
-      return "Ponto Cego Agro-Indústria";
+      return tri(locale, "Ponto Cego Agro-Indústria", "Agro-Industrial Blind Spot", "Angle Mort Agro-Industriel");
     default:
       return t;
   }
@@ -76,17 +82,30 @@ function severityVariant(sev: string): "danger" | "warning" | "info" {
   return "info";
 }
 
-function scrBadge(row: ImportCategoryMetric) {
+function scrBadge(row: ImportCategoryMetric, locale: string) {
   if (row.scr_band === "sufficient") {
-    return <Badge variant="success">SCR {row.scr_net_pct.toFixed(1)}% · Cobertura Boa</Badge>;
+    return (
+      <Badge variant="success">
+        SCR {row.scr_net_pct.toFixed(1)}% · {tri(locale, "Cobertura Boa", "Good Coverage", "Bonne Couverture")}
+      </Badge>
+    );
   }
   if (row.scr_band === "in_progress") {
-    return <Badge variant="warning">SCR {row.scr_net_pct.toFixed(1)}% · Em Progresso</Badge>;
+    return (
+      <Badge variant="warning">
+        SCR {row.scr_net_pct.toFixed(1)}% · {tri(locale, "Em Progresso", "In Progress", "En Cours")}
+      </Badge>
+    );
   }
-  return <Badge variant="danger">SCR {row.scr_net_pct.toFixed(1)}% · Insuficiente</Badge>;
+  return (
+    <Badge variant="danger">
+      SCR {row.scr_net_pct.toFixed(1)}% · {tri(locale, "Insuficiente", "Insufficient", "Insuffisant")}
+    </Badge>
+  );
 }
 
 export function ImportsDashboardView() {
+  const { locale, intlLocale } = useI18n();
   const searchParams = useSearchParams();
   const initialTab = (searchParams.get("tab") as TabId | null) || "radar";
   const [tab, setTab] = useState<TabId>(
@@ -137,15 +156,27 @@ export function ImportsDashboardView() {
       setDashboard(dashRes);
       setStatistics(statsRes.items ?? []);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar Radar de Importações");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Erro ao carregar Radar de Importações",
+              "Error loading Import Radar",
+              "Erreur lors du chargement du Radar des Importations",
+            ),
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
+
+  const catName = (c: { name_pt: string; name_en?: string }) =>
+    tri(locale, c.name_pt, c.name_en || c.name_pt, c.name_en || c.name_pt);
 
   const filteredCategories = useMemo(() => {
     const items = dashboard?.categories ?? [];
@@ -154,6 +185,7 @@ export function ImportsDashboardView() {
     return items.filter(
       (c) =>
         c.name_pt.toLowerCase().includes(q) ||
+        c.name_en.toLowerCase().includes(q) ||
         c.category_code.toLowerCase().includes(q) ||
         c.origin_country_top5.some((o) => o.country.toLowerCase().includes(q)),
     );
@@ -170,12 +202,21 @@ export function ImportsDashboardView() {
     try {
       const res = await importsApi.evaluateAlerts(true);
       toast.success(
-        `Avaliação concluída: ${res.evaluated} alertas analisados (${res.created} novos · ${res.notified_users} notificado(s)).`,
+        tri(
+          locale,
+          `Avaliação concluída: ${res.evaluated} alertas analisados (${res.created} novos · ${res.notified_users} notificado(s)).`,
+          `Evaluation complete: ${res.evaluated} alerts analyzed (${res.created} new · ${res.notified_users} notified).`,
+          `Évaluation terminée : ${res.evaluated} alertes analysées (${res.created} nouvelles · ${res.notified_users} notifié(s)).`,
+        ),
       );
       await loadAll();
       setTab("alerts");
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao avaliar alertas");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao avaliar alertas", "Error evaluating alerts", "Erreur lors de l'évaluation des alertes"),
+      );
     } finally {
       setEvaluating(false);
     }
@@ -184,10 +225,32 @@ export function ImportsDashboardView() {
   async function handleAlertStatus(alert: ImportAlertItem, status: "active" | "acknowledged" | "resolved") {
     try {
       await importsApi.updateAlertStatus(alert.id, status);
-      toast.success(`Alerta marcado como ${status === "acknowledged" ? "reconhecido" : status === "resolved" ? "resolvido" : "activo"}.`);
+      const statusLabel =
+        status === "acknowledged"
+          ? tri(locale, "reconhecido", "acknowledged", "acquittée")
+          : status === "resolved"
+            ? tri(locale, "resolvido", "resolved", "résolue")
+            : tri(locale, "activo", "active", "active");
+      toast.success(
+        tri(
+          locale,
+          `Alerta marcado como ${statusLabel}.`,
+          `Alert marked as ${statusLabel}.`,
+          `Alerte marquée comme ${statusLabel}.`,
+        ),
+      );
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Sem permissão ou erro ao atualizar alerta");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Sem permissão ou erro ao atualizar alerta",
+              "Missing permission or error updating alert",
+              "Permission manquante ou erreur de mise à jour de l'alerte",
+            ),
+      );
     }
   }
 
@@ -202,11 +265,22 @@ export function ImportsDashboardView() {
         threshold_value: ruleThreshold || "70",
         notify_in_app: true,
       });
-      toast.success("Regra de alerta subscrita com sucesso! Receberá notificações in-app.");
+      toast.success(
+        tri(
+          locale,
+          "Regra de alerta subscrita com sucesso! Receberá notificações in-app.",
+          "Alert rule subscribed successfully! You will receive in-app notifications.",
+          "Règle d'alerte souscrite avec succès ! Vous recevrez des notifications in-app.",
+        ),
+      );
       setRuleModalOpen(false);
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao criar regra");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao criar regra", "Error creating rule", "Erreur lors de la création de la règle"),
+      );
     } finally {
       setSavingRule(false);
     }
@@ -215,7 +289,14 @@ export function ImportsDashboardView() {
   async function handleSaveStatistic(e: React.FormEvent) {
     e.preventDefault();
     if (!statAoa || !statPeriod) {
-      toast.error("Preencha o período e o valor em AOA.");
+      toast.error(
+        tri(
+          locale,
+          "Preencha o período e o valor em AOA.",
+          "Fill in the period and AOA value.",
+          "Renseignez la période et la valeur en AOA.",
+        ),
+      );
       return;
     }
     setSavingStat(true);
@@ -231,15 +312,38 @@ export function ImportsDashboardView() {
         structure_pct: statStruct || "0",
         yoy_growth: statYoy || "0",
         source: statSource,
-        source_document: statDoc || `Registo ${statSource} ${statPeriod}`,
+        source_document:
+          statDoc ||
+          tri(
+            locale,
+            `Registo ${statSource} ${statPeriod}`,
+            `Record ${statSource} ${statPeriod}`,
+            `Enregistrement ${statSource} ${statPeriod}`,
+          ),
         data_status: statStatus,
       });
-      toast.success("Estatística INE/AGT gravada e recalculada no radar!");
+      toast.success(
+        tri(
+          locale,
+          "Estatística INE/AGT gravada e recalculada no radar!",
+          "INE/AGT statistic saved and recalculated in radar!",
+          "Statistique INE/AGT enregistrée et recalculée dans le radar !",
+        ),
+      );
       setStatAoa("");
       setStatUsd("");
       await loadAll();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao gravar série estatística");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Erro ao gravar série estatística",
+              "Error saving statistical series",
+              "Erreur lors de l'enregistrement de la série statistique",
+            ),
+      );
     } finally {
       setSavingStat(false);
     }
@@ -247,7 +351,14 @@ export function ImportsDashboardView() {
 
   async function handleBulkUpload(dryRun: boolean) {
     if (!uploadFile) {
-      toast.error("Seleccione um ficheiro CSV ou XLSX primeiro.");
+      toast.error(
+        tri(
+          locale,
+          "Seleccione um ficheiro CSV ou XLSX primeiro.",
+          "Select a CSV or XLSX file first.",
+          "Sélectionnez d'abord un fichier CSV ou XLSX.",
+        ),
+      );
       return;
     }
     setUploading(true);
@@ -255,15 +366,33 @@ export function ImportsDashboardView() {
       const res = await importsApi.uploadStatisticsFile(uploadFile, dryRun);
       if (dryRun) {
         setUploadPreview(res.preview ?? []);
-        toast.info(`Pré-visualização pronta: ${res.rows_count ?? 0} linhas válidas.`);
+        toast.info(
+          tri(
+            locale,
+            `Pré-visualização pronta: ${res.rows_count ?? 0} linhas válidas.`,
+            `Preview ready: ${res.rows_count ?? 0} valid rows.`,
+            `Aperçu prêt : ${res.rows_count ?? 0} lignes valides.`,
+          ),
+        );
       } else {
         setUploadPreview(null);
         setUploadFile(null);
-        toast.success(`${res.imported_count ?? 0} registos INE/AGT importados com sucesso!`);
+        toast.success(
+          tri(
+            locale,
+            `${res.imported_count ?? 0} registos INE/AGT importados com sucesso!`,
+            `${res.imported_count ?? 0} INE/AGT records imported successfully!`,
+            `${res.imported_count ?? 0} enregistrements INE/AGT importés avec succès !`,
+          ),
+        );
         await loadAll();
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Erro na importação em lote");
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : tri(locale, "Erro na importação em lote", "Bulk import error", "Erreur lors de l'importation en lot"),
+      );
     } finally {
       setUploading(false);
     }
@@ -281,12 +410,29 @@ export function ImportsDashboardView() {
       a.remove();
       URL.revokeObjectURL(objUrl);
     } catch {
-      toast.error("Não foi possível descarregar o ficheiro CSV.");
+      toast.error(
+        tri(
+          locale,
+          "Não foi possível descarregar o ficheiro CSV.",
+          "Could not download CSV file.",
+          "Impossible de télécharger le fichier CSV.",
+        ),
+      );
     }
   }
 
   if (loading && !dashboard) {
-    return <PageLoader layout="section" message="A carregar Radar de Importações INE/AGT..." />;
+    return (
+      <PageLoader
+        layout="section"
+        message={tri(
+          locale,
+          "A carregar Radar de Importações INE/AGT...",
+          "Loading INE/AGT Import Radar...",
+          "Chargement du Radar des Importations INE/AGT...",
+        )}
+      />
+    );
   }
 
   const s = dashboard?.summary;
@@ -300,21 +446,36 @@ export function ImportsDashboardView() {
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-teal-200">
-                <Globe2 className="h-3.5 w-3.5" /> Módulo Independente · Inteligência Macro
+                <Globe2 className="h-3.5 w-3.5" />{" "}
+                {tri(
+                  locale,
+                  "Módulo Independente · Inteligência Macro",
+                  "Independent Module · Macro Intelligence",
+                  "Module Indépendant · Intelligence Macro",
+                )}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
-                INE · {dashboard?.latest_period ?? "Actual"}
+                INE · {dashboard?.latest_period ?? tri(locale, "Actual", "Current", "Actuel")}
               </span>
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-400/20 px-2.5 py-1 text-[11px] font-semibold text-sky-100">
-                Compatível AGT (SH/HS)
+                {tri(locale, "Compatível AGT (SH/HS)", "AGT Compatible (HS)", "Compatible AGT (SH/HS)")}
               </span>
             </div>
             <h1 className="font-[family-name:var(--font-poppins)] text-2xl font-bold tracking-tight sm:text-3xl">
-              Radar de Importações & Oportunidades Industriais
+              {tri(
+                locale,
+                "Radar de Importações & Oportunidades Industriais",
+                "Import Radar & Industrial Opportunities",
+                "Radar des Importations & Opportunités Industrielles",
+              )}
             </h1>
             <p className="max-w-3xl text-sm text-slate-200/90">
-              Cruza dados de importação do INE com a carteira real de projectos ViabilizA+ para medir lacunas de substituição
-              (SCR/IMI), detectar pontos cegos entre agricultura e agroindústria e disparar alertas estratégicos.
+              {tri(
+                locale,
+                "Cruza dados de importação do INE com a carteira real de projectos ViabilizA+ para medir lacunas de substituição (SCR/IMI), detectar pontos cegos entre agricultura e agroindústria e disparar alertas estratégicos.",
+                "Cross-references INE import flows with the live ViabilizA+ project portfolio to measure substitution gaps (SCR/IMI), detect agriculture-to-agro-industry blind spots, and trigger strategic alerts.",
+                "Croise les données d'importation de l'INE avec le portefeuille réel de projets ViabilizA+ pour mesurer les déficits de substitution (SCR/IMI), détecter les angles morts agro-industriels et déclencher des alertes stratégiques.",
+              )}
             </p>
           </div>
 
@@ -326,7 +487,7 @@ export function ImportsDashboardView() {
               className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold shadow-md"
             >
               <BellRing className="h-4 w-4" />
-              Avaliar & Disparar Alertas
+              {tri(locale, "Avaliar & Disparar Alertas", "Evaluate & Trigger Alerts", "Évaluer & Déclencher Alertes")}
               {activeAlertsCount > 0 ? (
                 <span className="ml-1 rounded-full bg-slate-950/15 px-1.5 py-0.5 text-[11px] font-bold">
                   {activeAlertsCount}
@@ -340,7 +501,7 @@ export function ImportsDashboardView() {
               className="border-white/25 bg-white/10 text-white hover:bg-white/20"
             >
               <BellPlus className="h-4 w-4" />
-              Subscrever Alerta
+              {tri(locale, "Subscrever Alerta", "Subscribe Alert", "S'abonner à une Alerte")}
             </Button>
 
             <Button
@@ -349,7 +510,7 @@ export function ImportsDashboardView() {
               className="border-white/25 bg-white/10 text-white hover:bg-white/20"
             >
               <Download className="h-4 w-4" />
-              Exportar CSV
+              {tri(locale, "Exportar CSV", "Export CSV", "Exporter CSV")}
             </Button>
 
             <Button
@@ -357,7 +518,7 @@ export function ImportsDashboardView() {
               onClick={() => setDisplayCcy((c) => (c === "USD" ? "AOA" : "USD"))}
               className="border-white/25 bg-white/10 text-white hover:bg-white/20"
             >
-              Moeda: {displayCcy}
+              {tri(locale, "Moeda:", "Currency:", "Devise :")} {displayCcy}
             </Button>
           </div>
         </div>
@@ -367,65 +528,76 @@ export function ImportsDashboardView() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <Card className="p-4 border-slate-200/90">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Importação Anualizada (TTM)
+            {tri(locale, "Importação Anualizada (TTM)", "Annualized Imports (TTM)", "Importations Annualisées (TTM)")}
           </p>
           <p className="mt-1.5 text-xl font-bold text-slate-900">
             {fmtCompactMoney(
               displayCcy === "USD" ? s?.total_annualized_import_usd : s?.total_annualized_import_aoa,
               displayCcy,
+              intlLocale,
             )}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            {s?.categories_count ?? 0} categorias INE monitorizadas
+            {s?.categories_count ?? 0}{" "}
+            {tri(locale, "categorias INE monitorizadas", "INE categories tracked", "catégories INE suivies")}
           </p>
         </Card>
 
         <Card className="p-4 border-slate-200/90">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Tendência Média (ITI 3M)
+            {tri(locale, "Tendência Média (ITI 3M)", "Average Trend (ITI 3M)", "Tendance Moyenne (ITI 3M)")}
           </p>
           <p className="mt-1.5 text-xl font-bold text-amber-700">
             {s ? `${s.avg_iti_pct >= 0 ? "+" : ""}${s.avg_iti_pct.toFixed(1)}%` : "—"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Pressão topo: {s?.top_pressure_category?.slice(0, 26) ?? "—"}
+            {tri(locale, "Pressão topo:", "Top pressure:", "Pression max :")} {s?.top_pressure_category?.slice(0, 26) ?? "—"}
           </p>
         </Card>
 
         <Card className="p-4 border-slate-200/90">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Cobertura Líquida (SCR)
+            {tri(locale, "Cobertura Líquida (SCR)", "Net Coverage (SCR)", "Couverture Nette (SCR)")}
           </p>
           <p className="mt-1.5 text-xl font-bold text-teal-700">
             {s ? `${s.overall_scr_net_pct.toFixed(2)}%` : "—"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Poupança líq.: {fmtCompactMoney(s?.total_net_fx_substitution_aoa, "AOA")}
+            {tri(locale, "Poupança líq.:", "Net FX savings:", "Économie nette :")} {fmtCompactMoney(s?.total_net_fx_substitution_aoa, "AOA", intlLocale)}
           </p>
         </Card>
 
         <Card className="p-4 border-slate-200/90">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Lacuna Nacional (IMI)
+            {tri(locale, "Lacuna Nacional (IMI)", "National Gap (IMI)", "Déficit National (IMI)")}
           </p>
           <p className="mt-1.5 text-xl font-bold text-rose-700">
             {s ? `${s.overall_imi_pct.toFixed(2)}%` : "—"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Espaço aberto a novos projectos locais
+            {tri(
+              locale,
+              "Espaço aberto a novos projectos locais",
+              "Headroom for new local projects",
+              "Marge ouverte aux nouveaux projets locaux",
+            )}
           </p>
         </Card>
 
         <Card className="p-4 border-slate-200/90">
           <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            Pontos Cegos & Alertas
+            {tri(locale, "Pontos Cegos & Alertas", "Blind Spots & Alerts", "Angles Morts & Alertes")}
           </p>
           <div className="mt-1.5 flex items-baseline gap-2">
             <span className="text-xl font-bold text-slate-900">{s?.blind_spots_count ?? 0}</span>
-            <span className="text-xs font-medium text-slate-500">clusters agro-indústria</span>
+            <span className="text-xs font-medium text-slate-500">
+              {tri(locale, "clusters agro-indústria", "agro-industrial clusters", "pôles agro-industriels")}
+            </span>
           </div>
           <p className="mt-1 text-xs text-amber-700 font-medium">
-            {activeAlertsCount} alertas activos · {s?.origin_concentration_count ?? 0} riscos de origem
+            {activeAlertsCount} {tri(locale, "alertas activos", "active alerts", "alertes actives")} ·{" "}
+            {s?.origin_concentration_count ?? 0}{" "}
+            {tri(locale, "riscos de origem", "origin risks", "risques d'origine")}
           </p>
         </Card>
       </div>
@@ -434,18 +606,31 @@ export function ImportsDashboardView() {
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div className="flex flex-wrap gap-2">
           {[
-            { id: "radar" as TabId, label: "Radar & Pressão INE", icon: Layers },
+            {
+              id: "radar" as TabId,
+              label: tri(locale, "Radar & Pressão INE", "INE Radar & Pressure", "Radar & Pression INE"),
+              icon: Layers,
+            },
             {
               id: "industrialization" as TabId,
-              label: `Oportunidades Agro-Indústria (${dashboard?.industrialization_opportunities.length ?? 0})`,
+              label: `${tri(
+                locale,
+                "Oportunidades Agro-Indústria",
+                "Agro-Industry Opportunities",
+                "Opportunités Agro-Industrielles",
+              )} (${dashboard?.industrialization_opportunities.length ?? 0})`,
               icon: Factory,
             },
             {
               id: "alerts" as TabId,
-              label: `Central de Alertas (${activeAlertsCount})`,
+              label: `${tri(locale, "Central de Alertas", "Alert Center", "Centre d'Alertes")} (${activeAlertsCount})`,
               icon: Bell,
             },
-            { id: "data" as TabId, label: "Base INE / AGT & Importação", icon: Database },
+            {
+              id: "data" as TabId,
+              label: tri(locale, "Base INE / AGT & Importação", "INE / AGT Database & Import", "Base INE / AGT & Import"),
+              icon: Database,
+            },
           ].map((item) => {
             const Icon = item.icon;
             const active = tab === item.id;
@@ -469,7 +654,7 @@ export function ImportsDashboardView() {
 
         <Button variant="outline" size="sm" onClick={() => void loadAll()} loading={loading}>
           <RefreshCw className="h-3.5 w-3.5" />
-          Atualizar
+          {tri(locale, "Atualizar", "Refresh", "Actualiser")}
         </Button>
       </div>
 
@@ -478,22 +663,44 @@ export function ImportsDashboardView() {
         <div className="space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Input
-              placeholder="Pesquisar categoria INE, código ou país de origem..."
+              placeholder={tri(
+                locale,
+                "Pesquisar categoria INE, código ou país de origem...",
+                "Search INE category, code or origin country...",
+                "Rechercher catégorie INE, code ou pays d'origine...",
+              )}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="max-w-md"
             />
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span>Ranking composto:</span>
-              <Badge variant="default">40% Peso ICS + 30% Lacuna IMI + 20% Tendência ITI + 10% Prontidão</Badge>
+              <span>{tri(locale, "Ranking composto:", "Composite ranking:", "Classement composite :")}</span>
+              <Badge variant="default">
+                {tri(
+                  locale,
+                  "40% Peso ICS + 30% Lacuna IMI + 20% Tendência ITI + 10% Prontidão",
+                  "40% ICS Weight + 30% IMI Gap + 20% ITI Trend + 10% Readiness",
+                  "40% Poids ICS + 30% Déficit IMI + 20% Tendance ITI + 10% Préparation",
+                )}
+              </Badge>
             </div>
           </div>
 
           {/* Gráfico Visual Comparativo de Pressão & Lacuna (IMI vs SCR) */}
           <Card className="p-5">
             <CardHeader
-              title="Matriz Visual de Pressão Cambial e Lacuna de Substituição (IMI)"
-              description="Quanto maior a barra vermelha/âmbar (IMI), maior a dependência de importação ainda sem cobertura produtiva na carteira."
+              title={tri(
+                locale,
+                "Matriz Visual de Pressão Cambial e Lacuna de Substituição (IMI)",
+                "Visual Matrix of FX Pressure & Substitution Gap (IMI)",
+                "Matrice Visuelle de Pression de Change et Déficit de Substitution (IMI)",
+              )}
+              description={tri(
+                locale,
+                "Quanto maior a barra vermelha/âmbar (IMI), maior a dependência de importação ainda sem cobertura produtiva na carteira.",
+                "The longer the red/amber bar (IMI), the greater the import dependency still uncovered by local portfolio production.",
+                "Plus la barre rouge/ambre (IMI) est longue, plus la dépendance aux importations reste non couverte par la production locale.",
+              )}
             />
             <div className="mt-4 space-y-3">
               {filteredCategories.slice(0, 8).map((row) => {
@@ -512,17 +719,23 @@ export function ImportsDashboardView() {
                         <span className="inline-flex h-5 w-5 items-center justify-center rounded-md bg-slate-900 text-[10px] font-bold text-white">
                           #{row.pressure_rank}
                         </span>
-                        <span className="font-semibold text-slate-800">{row.name_pt}</span>
+                        <span className="font-semibold text-slate-800">{catName(row)}</span>
                         {row.concentration_risk ? (
                           <Badge variant="danger">
-                            Concentração {row.origin_country_top5[0]?.country} ({row.origin_country_top5[0]?.share_pct.toFixed(0)}%)
+                            {tri(locale, "Concentração", "Concentration", "Concentration")}{" "}
+                            {row.origin_country_top5[0]?.country} ({row.origin_country_top5[0]?.share_pct.toFixed(0)}%)
                           </Badge>
                         ) : null}
                       </div>
                       <div className="flex items-center gap-3 font-medium">
-                        <span className="text-slate-600">{fmtCompactMoney(val, displayCcy)}/ano</span>
+                        <span className="text-slate-600">
+                          {fmtCompactMoney(val, displayCcy, intlLocale)}
+                          {tri(locale, "/ano", "/yr", "/an")}
+                        </span>
                         <span className="text-amber-700">YoY {row.yoy_growth_pct >= 0 ? "+" : ""}{row.yoy_growth_pct.toFixed(1)}%</span>
-                        <span className="font-bold text-slate-900">Pressão {row.pressure_score.toFixed(1)}</span>
+                        <span className="font-bold text-slate-900">
+                          {tri(locale, "Pressão", "Pressure", "Pression")} {row.pressure_score.toFixed(1)}
+                        </span>
                       </div>
                     </div>
                     <div className="relative h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
@@ -534,7 +747,7 @@ export function ImportsDashboardView() {
                         <div
                           className="absolute inset-y-0 left-0 rounded-full bg-emerald-600"
                           style={{ width: `${Math.min(widthPct, (widthPct * row.scr_net_pct) / 100)}%` }}
-                          title={`SCR Líquido: ${row.scr_net_pct.toFixed(1)}%`}
+                          title={`${tri(locale, "SCR Líquido:", "Net SCR:", "SCR Net :")} ${row.scr_net_pct.toFixed(1)}%`}
                         />
                       ) : null}
                     </div>
@@ -551,14 +764,14 @@ export function ImportsDashboardView() {
                 <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                   <tr>
                     <th className="px-4 py-3">#</th>
-                    <th className="px-4 py-3">Categoria INE</th>
-                    <th className="px-4 py-3">Import. Anual ({displayCcy})</th>
-                    <th className="px-4 py-3">Peso (ICS)</th>
-                    <th className="px-4 py-3">Cresc. / ITI 3M</th>
-                    <th className="px-4 py-3">Cobertura (SCR Líq.)</th>
-                    <th className="px-4 py-3">Lacuna (IMI)</th>
-                    <th className="px-4 py-3">Origem Top 1</th>
-                    <th className="px-4 py-3 text-right">Acção</th>
+                    <th className="px-4 py-3">{tri(locale, "Categoria INE", "INE Category", "Catégorie INE")}</th>
+                    <th className="px-4 py-3">{tri(locale, "Import. Anual", "Annual Imports", "Import. Annuelle")} ({displayCcy})</th>
+                    <th className="px-4 py-3">{tri(locale, "Peso (ICS)", "Weight (ICS)", "Poids (ICS)")}</th>
+                    <th className="px-4 py-3">{tri(locale, "Cresc. / ITI 3M", "Growth / ITI 3M", "Croiss. / ITI 3M")}</th>
+                    <th className="px-4 py-3">{tri(locale, "Cobertura (SCR Líq.)", "Coverage (Net SCR)", "Couverture (SCR Net)")}</th>
+                    <th className="px-4 py-3">{tri(locale, "Lacuna (IMI)", "Gap (IMI)", "Déficit (IMI)")}</th>
+                    <th className="px-4 py-3">{tri(locale, "Origem Top 1", "Top 1 Origin", "Origine Top 1")}</th>
+                    <th className="px-4 py-3 text-right">{tri(locale, "Acção", "Action", "Action")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -571,15 +784,22 @@ export function ImportsDashboardView() {
                       <tr key={row.category_code} className="hover:bg-slate-50/80">
                         <td className="px-4 py-3 font-bold text-slate-700">{row.pressure_rank}</td>
                         <td className="px-4 py-3">
-                          <p className="font-semibold text-slate-900">{row.name_pt}</p>
+                          <p className="font-semibold text-slate-900">{catName(row)}</p>
                           <p className="text-xs text-slate-500">
-                            {row.projects_count} projecto(s) activos · {row.latest_period} ({row.data_status === "preliminary" ? "Preliminar" : "Definitivo"})
+                            {row.projects_count}{" "}
+                            {tri(locale, "projecto(s) activos", "active project(s)", "projet(s) actif(s)")} ·{" "}
+                            {row.latest_period} (
+                            {row.data_status === "preliminary"
+                              ? tri(locale, "Preliminar", "Preliminary", "Préliminaire")
+                              : tri(locale, "Definitivo", "Definitive", "Définitif")}
+                            )
                           </p>
                         </td>
                         <td className="px-4 py-3 font-semibold text-slate-800">
                           {fmtCompactMoney(
                             displayCcy === "USD" ? row.annualized_import_usd : row.annualized_import_aoa,
                             displayCcy,
+                            intlLocale,
                           )}
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-700">{row.ics_pct.toFixed(1)}%</td>
@@ -591,7 +811,7 @@ export function ImportsDashboardView() {
                           </span>
                           <p className="text-[11px] text-slate-500">ITI 3M: {row.iti_pct.toFixed(1)}%</p>
                         </td>
-                        <td className="px-4 py-3">{scrBadge(row)}</td>
+                        <td className="px-4 py-3">{scrBadge(row, locale)}</td>
                         <td className="px-4 py-3 font-bold text-rose-700">{row.imi_pct.toFixed(1)}%</td>
                         <td className="px-4 py-3">
                           {top1 ? (
@@ -608,7 +828,7 @@ export function ImportsDashboardView() {
                             className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 transition"
                           >
                             <Plus className="h-3.5 w-3.5" />
-                            Criar Projecto
+                            {tri(locale, "Criar Projecto", "Create Project", "Créer un Projet")}
                           </Link>
                         </td>
                       </tr>
@@ -629,17 +849,30 @@ export function ImportsDashboardView() {
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-emerald-950 flex items-center gap-2">
                   <Sparkles className="h-4 w-4 text-emerald-700" />
-                  Motor Preditivo: Descompasso Agricultura → Indústria Transformadora
+                  {tri(
+                    locale,
+                    "Motor Preditivo: Descompasso Agricultura → Indústria Transformadora",
+                    "Predictive Engine: Agriculture → Processing Industry Gap",
+                    "Moteur Prédictif : Décalage Agriculture → Industrie de Transformation",
+                  )}
                 </h2>
                 <p className="text-xs text-emerald-900/80">
-                  Identifica províncias com projectos agrícolas activos onde falta capacidade industrial de transformação
-                  (descasque, moagem, refinação, frio ou embalagem) e valida a procura pelas importações do INE.
-                  Deduplicado por NIF e protegido por regra de k-anonimato multi-tenant.
+                  {tri(
+                    locale,
+                    "Identifica províncias com projectos agrícolas activos onde falta capacidade industrial de transformação (descasque, moagem, refinação, frio ou embalagem) e valida a procura pelas importações do INE. Deduplicado por NIF e protegido por regra de k-anonimato multi-tenant.",
+                    "Identifies provinces with active farming projects lacking local processing capacity (milling, refining, cold chain or packaging) and validates demand against INE imports. Deduplicated by Tax ID with multi-tenant k-anonymity.",
+                    "Identifie les provinces ayant des projets agricoles actifs sans capacité de transformation industrielle (mouture, raffinage, chaîne du froid, emballage) et valide la demande via les importations INE. Dédupliqué par NIF avec k-anonymat multi-tenant.",
+                  )}
                 </p>
               </div>
               <Button size="sm" onClick={() => void handleEvaluateAlerts()} loading={evaluating}>
                 <BellRing className="h-3.5 w-3.5" />
-                Gerar Alertas para Estes Pontos Cegos
+                {tri(
+                  locale,
+                  "Gerar Alertas para Estes Pontos Cegos",
+                  "Generate Alerts for These Blind Spots",
+                  "Générer des Alertes pour ces Angles Morts",
+                )}
               </Button>
             </div>
           </Card>
@@ -648,11 +881,20 @@ export function ImportsDashboardView() {
             <Card className="p-8 text-center space-y-3">
               <Factory className="mx-auto h-10 w-10 text-slate-400" />
               <h3 className="text-base font-semibold text-slate-900">
-                Nenhum ponto cego agroindustrial detectado nos projectos activos
+                {tri(
+                  locale,
+                  "Nenhum ponto cego agroindustrial detectado nos projectos activos",
+                  "No agro-industrial blind spots detected in active projects",
+                  "Aucun angle mort agro-industriel détecté dans les projets actifs",
+                )}
               </h3>
               <p className="mx-auto max-w-xl text-sm text-slate-500">
-                Assim que existirem projectos primários aprovados ou em curso (ex.: Arroz no Moxico, Milho no Huambo ou
-                Óleo de Palma no Uíge) sem unidade industrial correspondente na província, o radar destaca automaticamente a oportunidade aqui.
+                {tri(
+                  locale,
+                  "Assim que existirem projectos primários aprovados ou em curso (ex.: Arroz no Moxico, Milho no Huambo ou Óleo de Palma no Uíge) sem unidade industrial correspondente na província, o radar destaca automaticamente a oportunidade aqui.",
+                  "As soon as approved or active primary projects exist (e.g. rice in Moxico, maize in Huambo, or palm oil in Uíge) without a matching processing plant in the province, the radar highlights the opportunity here.",
+                  "Dès que des projets primaires approuvés ou actifs existent (ex. riz à Moxico, maïs à Huambo ou huile de palme à Uíge) sans unité industrielle correspondante dans la province, le radar met automatiquement l'opportunité en évidence.",
+                )}
               </p>
               <div className="pt-2">
                 <Link
@@ -660,7 +902,7 @@ export function ImportsDashboardView() {
                   className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
                 >
                   <Plus className="h-4 w-4" />
-                  Criar Projecto Agroindustrial
+                  {tri(locale, "Criar Projecto Agroindustrial", "Create Agro-Industrial Project", "Créer un Projet Agro-Industriel")}
                 </Link>
               </div>
             </Card>
@@ -672,46 +914,66 @@ export function ImportsDashboardView() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex items-center gap-2">
                         <Badge variant="warning">{opp.province_label}</Badge>
-                        <Badge variant="info">{opp.commodity_label_pt}</Badge>
+                        <Badge variant="info">
+                          {tri(locale, opp.commodity_label_pt, opp.commodity_label_en, opp.commodity_label_en)}
+                        </Badge>
                         {opp.hs_prefix ? <Badge variant="default">SH {opp.hs_prefix}</Badge> : null}
                       </div>
                       <span className="rounded-lg bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700">
-                        Urgência {opp.opportunity_score.toFixed(0)}/100
+                        {tri(locale, "Urgência", "Urgency", "Urgence")} {opp.opportunity_score.toFixed(0)}/100
                       </span>
                     </div>
 
                     <div>
-                      <h3 className="text-base font-bold text-slate-900">{opp.recommended_plant_pt}</h3>
+                      <h3 className="text-base font-bold text-slate-900">
+                        {tri(locale, opp.recommended_plant_pt, opp.recommended_plant_en, opp.recommended_plant_en)}
+                      </h3>
                       <p className="mt-1 text-xs text-slate-600">
-                        Categoria INE vinculada: <strong>{opp.ine_category_name}</strong> · Lacuna IMI{" "}
-                        <strong>{opp.ine_imi_pct.toFixed(1)}%</strong> · Crescimento{" "}
+                        {tri(locale, "Categoria INE vinculada:", "Linked INE category:", "Catégorie INE liée :")}{" "}
+                        <strong>{opp.ine_category_name}</strong> ·{" "}
+                        {tri(locale, "Lacuna IMI", "IMI Gap", "Déficit IMI")}{" "}
+                        <strong>{opp.ine_imi_pct.toFixed(1)}%</strong> ·{" "}
+                        {tri(locale, "Crescimento", "Growth", "Croissance")}{" "}
                         <strong>{opp.ine_yoy_growth_pct >= 0 ? "+" : ""}{opp.ine_yoy_growth_pct.toFixed(1)}%</strong>
                       </p>
                     </div>
 
                     <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center text-xs">
                       <div>
-                        <p className="text-slate-500">Agro Primário</p>
+                        <p className="text-slate-500">{tri(locale, "Agro Primário", "Primary Agro", "Agro Primaire")}</p>
                         <p className="text-base font-bold text-emerald-700">{opp.upstream_projects_count}</p>
                       </div>
                       <div>
-                        <p className="text-slate-500">Indústria Local</p>
+                        <p className="text-slate-500">{tri(locale, "Indústria Local", "Local Industry", "Industrie Locale")}</p>
                         <p className="text-base font-bold text-rose-700">{opp.downstream_projects_count}</p>
                       </div>
                       <div>
-                        <p className="text-slate-500">Cobertura</p>
+                        <p className="text-slate-500">{tri(locale, "Cobertura", "Coverage", "Couverture")}</p>
                         <p className="text-base font-bold text-slate-900">{opp.processing_coverage_pct.toFixed(0)}%</p>
                       </div>
                     </div>
 
                     {opp.privacy_masked ? (
                       <p className="text-[11px] text-slate-500 italic">
-                        Volume exacto agregado protegido (sigilo multi-tenant até ≥2 entidades distintas na província).
+                        {tri(
+                          locale,
+                          "Volume exacto agregado protegido (sigilo multi-tenant até ≥2 entidades distintas na província).",
+                          "Exact aggregated volume masked (multi-tenant privacy until ≥2 distinct entities in province).",
+                          "Volume agrégé exact masqué (confidentialité multi-tenant jusqu'à ≥2 entités distinctes dans la province).",
+                        )}
                       </p>
                     ) : opp.upstream_annual_value_aoa ? (
                       <p className="text-xs text-slate-700">
-                        Oferta agrícola estimada na província:{" "}
-                        <strong>{fmtCompactMoney(opp.upstream_annual_value_aoa, "AOA")}/ano</strong>
+                        {tri(
+                          locale,
+                          "Oferta agrícola estimada na província:",
+                          "Estimated provincial agricultural supply:",
+                          "Offre agricole provinciale estimée :",
+                        )}{" "}
+                        <strong>
+                          {fmtCompactMoney(opp.upstream_annual_value_aoa, "AOA", intlLocale)}
+                          {tri(locale, "/ano", "/yr", "/an")}
+                        </strong>
                       </p>
                     ) : null}
                   </div>
@@ -722,7 +984,12 @@ export function ImportsDashboardView() {
                       className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-800 transition"
                     >
                       <Plus className="h-3.5 w-3.5" />
-                      Criar Projecto para esta Lacuna
+                      {tri(
+                        locale,
+                        "Criar Projecto para esta Lacuna",
+                        "Create Project for This Gap",
+                        "Créer un Projet pour ce Déficit",
+                      )}
                       <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
                   </div>
@@ -750,22 +1017,35 @@ export function ImportsDashboardView() {
                         : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
                     }`}
                   >
-                    {st === "all" ? "Todos" : st === "active" ? "Activos" : st === "acknowledged" ? "Reconhecidos" : "Resolvidos"}
+                    {st === "all"
+                      ? tri(locale, "Todos", "All", "Toutes")
+                      : st === "active"
+                        ? tri(locale, "Activos", "Active", "Actives")
+                        : st === "acknowledged"
+                          ? tri(locale, "Reconhecidos", "Acknowledged", "Acquittées")
+                          : tri(locale, "Resolvidos", "Resolved", "Résolues")}
                   </button>
                 ))}
               </div>
               <Button size="sm" onClick={() => void handleEvaluateAlerts()} loading={evaluating}>
                 <BellRing className="h-3.5 w-3.5" />
-                Avaliar Alertas Agora
+                {tri(locale, "Avaliar Alertas Agora", "Evaluate Alerts Now", "Évaluer les Alertes")}
               </Button>
             </div>
 
             {filteredAlerts.length === 0 ? (
               <Card className="p-8 text-center space-y-3">
                 <Bell className="mx-auto h-9 w-9 text-slate-400" />
-                <p className="text-sm font-medium text-slate-700">Nenhum alerta nesta fila ainda.</p>
+                <p className="text-sm font-medium text-slate-700">
+                  {tri(locale, "Nenhum alerta nesta fila ainda.", "No alerts in this queue yet.", "Aucune alerte dans cette file.")}
+                </p>
                 <p className="text-xs text-slate-500">
-                  Clique em <strong>&ldquo;Avaliar & Disparar Alertas&rdquo;</strong> para analisar os dados INE mais recentes e gerar os alertas estratégicos.
+                  {tri(
+                    locale,
+                    "Clique em \"Avaliar & Disparar Alertas\" para analisar os dados INE mais recentes e gerar os alertas estratégicos.",
+                    "Click \"Evaluate & Trigger Alerts\" to analyze the latest INE data and generate strategic alerts.",
+                    "Cliquez sur « Évaluer & Déclencher Alertes » pour analyser les dernières données INE et générer des alertes stratégiques.",
+                  )}
                 </p>
               </Card>
             ) : (
@@ -780,14 +1060,24 @@ export function ImportsDashboardView() {
                     <Card key={al.id} className="p-4 space-y-2.5 border-slate-200">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={severityVariant(al.severity)}>{al.severity.toUpperCase()}</Badge>
-                          <Badge variant="default">{alertTypeLabel(al.alert_type)}</Badge>
+                          <Badge variant={severityVariant(al.severity)}>
+                            {al.severity === "critical"
+                              ? tri(locale, "CRÍTICO", "CRITICAL", "CRITIQUE")
+                              : al.severity === "high"
+                                ? tri(locale, "ALTO", "HIGH", "ÉLEVÉ")
+                                : tri(locale, "MÉDIO", "MEDIUM", "MOYEN")}
+                          </Badge>
+                          <Badge variant="default">{alertTypeLabel(al.alert_type, locale)}</Badge>
                           <Badge variant={al.status === "resolved" ? "success" : al.status === "acknowledged" ? "info" : "warning"}>
-                            {al.status === "active" ? "Activo" : al.status === "acknowledged" ? "Reconhecido" : "Resolvido"}
+                            {al.status === "active"
+                              ? tri(locale, "Activo", "Active", "Active")
+                              : al.status === "acknowledged"
+                                ? tri(locale, "Reconhecido", "Acknowledged", "Acquittée")
+                                : tri(locale, "Resolvido", "Resolved", "Résolue")}
                           </Badge>
                         </div>
                         <span className="text-[11px] text-slate-400">
-                          {al.created_at ? new Date(al.created_at).toLocaleDateString("pt-PT") : ""}
+                          {al.created_at ? new Date(al.created_at).toLocaleDateString(intlLocale) : ""}
                         </span>
                       </div>
 
@@ -798,7 +1088,8 @@ export function ImportsDashboardView() {
                       <p className="text-xs text-slate-600">{al.summary}</p>
                       {al.recommendation ? (
                         <p className="rounded-lg bg-teal-50 px-3 py-2 text-xs text-teal-900">
-                          <strong>Acção recomendada:</strong> {al.recommendation}
+                          <strong>{tri(locale, "Acção recomendada:", "Recommended action:", "Action recommandée :")}</strong>{" "}
+                          {al.recommendation}
                         </p>
                       ) : null}
 
@@ -809,7 +1100,7 @@ export function ImportsDashboardView() {
                             className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-teal-800"
                           >
                             <Plus className="h-3.5 w-3.5" />
-                            Criar Projecto
+                            {tri(locale, "Criar Projecto", "Create Project", "Créer un Projet")}
                           </Link>
                         ) : null}
                         {dashboard?.permissions.can_resolve_alerts ? (
@@ -820,7 +1111,7 @@ export function ImportsDashboardView() {
                                 variant="outline"
                                 onClick={() => void handleAlertStatus(al, "acknowledged")}
                               >
-                                Reconhecer
+                                {tri(locale, "Reconhecer", "Acknowledge", "Acquitter")}
                               </Button>
                             )}
                             {al.status !== "resolved" && (
@@ -830,7 +1121,7 @@ export function ImportsDashboardView() {
                                 onClick={() => void handleAlertStatus(al, "resolved")}
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                                Resolver
+                                {tri(locale, "Resolver", "Resolve", "Résoudre")}
                               </Button>
                             )}
                           </>
@@ -847,33 +1138,49 @@ export function ImportsDashboardView() {
           <div className="space-y-4">
             <Card className="p-4 space-y-4">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-bold text-slate-900">Minhas Regras de Alerta</h3>
+                <h3 className="text-sm font-bold text-slate-900">
+                  {tri(locale, "Minhas Regras de Alerta", "My Alert Rules", "Mes Règles d'Alerte")}
+                </h3>
                 <Button size="sm" variant="outline" onClick={() => setRuleModalOpen(true)}>
                   <BellPlus className="h-3.5 w-3.5" />
-                  Nova
+                  {tri(locale, "Nova", "New", "Nouvelle")}
                 </Button>
               </div>
               <p className="text-xs text-slate-500">
-                Receba notificações automáticas no sino do sistema sempre que um limiar for ultrapassado.
+                {tri(
+                  locale,
+                  "Receba notificações automáticas no sino do sistema sempre que um limiar for ultrapassado.",
+                  "Receive automatic in-app bell notifications whenever a threshold is exceeded.",
+                  "Recevez des notifications automatiques dans l'application dès qu'un seuil est dépassé.",
+                )}
               </p>
 
               {(dashboard?.alert_rules.length ?? 0) === 0 ? (
                 <div className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500">
-                  Ainda não subscreveu regras personalizadas.
+                  {tri(
+                    locale,
+                    "Ainda não subscreveu regras personalizadas.",
+                    "You have not subscribed to any custom rules yet.",
+                    "Vous n'avez encore souscrit aucune règle personnalisée.",
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   {dashboard?.alert_rules.map((r) => (
                     <div key={r.id} className="rounded-xl border border-slate-200 p-3 text-xs space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-slate-800">{alertTypeLabel(r.rule_type)}</span>
+                        <span className="font-semibold text-slate-800">{alertTypeLabel(r.rule_type, locale)}</span>
                         <Badge variant={r.is_active ? "success" : "default"}>
-                          {r.is_active ? "Activa" : "Pausada"}
+                          {r.is_active
+                            ? tri(locale, "Activa", "Active", "Active")
+                            : tri(locale, "Pausada", "Paused", "En pause")}
                         </Badge>
                       </div>
                       <p className="text-slate-600">
-                        Limiar: <strong>≥ {r.threshold_value}%</strong>
-                        {r.category_code ? ` · Cat: ${r.category_code}` : " · Todas as categorias"}
+                        {tri(locale, "Limiar:", "Threshold:", "Seuil :")} <strong>≥ {r.threshold_value}%</strong>
+                        {r.category_code
+                          ? ` · Cat: ${r.category_code}`
+                          : ` · ${tri(locale, "Todas as categorias", "All categories", "Toutes les catégories")}`}
                         {r.province ? ` · Prov: ${r.province}` : ""}
                       </p>
                       <div className="flex items-center gap-2">
@@ -884,14 +1191,16 @@ export function ImportsDashboardView() {
                             void importsApi.toggleAlertRule(r.id, !r.is_active).then(() => loadAll())
                           }
                         >
-                          {r.is_active ? "Pausar" : "Activar"}
+                          {r.is_active
+                            ? tri(locale, "Pausar", "Pause", "Mettre en pause")
+                            : tri(locale, "Activar", "Activate", "Activer")}
                         </Button>
                         <Button
                           size="sm"
                           variant="ghost"
                           onClick={() =>
                             void importsApi.deleteAlertRule(r.id).then(() => {
-                              toast.success("Regra removida");
+                              toast.success(tri(locale, "Regra removida", "Rule removed", "Règle supprimée"));
                               return loadAll();
                             })
                           }
@@ -915,42 +1224,52 @@ export function ImportsDashboardView() {
             <div className="grid gap-6 lg:grid-cols-2">
               <Card className="p-5 space-y-4">
                 <CardHeader
-                  title="Registar / Atualizar Série INE ou AGT"
-                  description="Suporta séries mensais/trimestrais do INE e campo hs_code para granularidade aduaneira AGT."
+                  title={tri(
+                    locale,
+                    "Registar / Atualizar Série INE ou AGT",
+                    "Record / Update INE or AGT Series",
+                    "Enregistrer / Mettre à jour Série INE ou AGT",
+                  )}
+                  description={tri(
+                    locale,
+                    "Suporta séries mensais/trimestrais do INE e campo hs_code para granularidade aduaneira AGT.",
+                    "Supports monthly/quarterly INE series and hs_code field for AGT customs granularity.",
+                    "Prend en charge les séries mensuelles/trimestrielles INE et le champ hs_code pour la granularité douanière AGT.",
+                  )}
                 />
                 <form onSubmit={(e) => void handleSaveStatistic(e)} className="grid gap-3 sm:grid-cols-2">
                   <Select
-                    label="Categoria INE"
+                    label={tri(locale, "Categoria INE", "INE Category", "Catégorie INE")}
                     value={statCat}
                     onChange={(e) => setStatCat(e.target.value)}
                   >
                     {(dashboard.category_catalog ?? []).map((c) => (
                       <option key={c.code} value={c.code}>
-                        {c.name_pt}
+                        {catName(c)}
                       </option>
                     ))}
                   </Select>
                   <Input
-                    label="Código SH / HS (AGT v2.0 opcional)"
+                    label={tri(locale, "Código SH / HS (AGT v2.0 opcional)", "HS Code (AGT v2.0 optional)", "Code SH / HS (AGT v2.0 optionnel)")}
                     placeholder="Ex: 100630"
                     value={statHs}
                     onChange={(e) => setStatHs(e.target.value)}
                   />
                   <Input
-                    label="Período (YYYY-MM ou YYYY-Q1)"
+                    label={tri(locale, "Período (YYYY-MM ou YYYY-Q1)", "Period (YYYY-MM or YYYY-Q1)", "Période (YYYY-MM ou YYYY-Q1)")}
                     value={statPeriod}
                     onChange={(e) => setStatPeriod(e.target.value)}
                     required
                   />
                   <Input
-                    label="Data de Referência"
+                    label={tri(locale, "Data de Referência", "Reference Date", "Date de Référence")}
                     type="date"
                     value={statPeriodDate}
                     onChange={(e) => setStatPeriodDate(e.target.value)}
                     required
                   />
                   <Input
-                    label="Valor Importado (AOA)"
+                    label={tri(locale, "Valor Importado (AOA)", "Import Value (AOA)", "Valeur Importée (AOA)")}
                     type="number"
                     placeholder="Ex: 112400000000"
                     value={statAoa}
@@ -958,14 +1277,14 @@ export function ImportsDashboardView() {
                     required
                   />
                   <Input
-                    label="Valor Importado (USD opcional)"
+                    label={tri(locale, "Valor Importado (USD opcional)", "Import Value (USD optional)", "Valeur Importée (USD optionnel)")}
                     type="number"
                     placeholder="Ex: 122500000"
                     value={statUsd}
                     onChange={(e) => setStatUsd(e.target.value)}
                   />
                   <Input
-                    label="Estrutura (%) no Total"
+                    label={tri(locale, "Estrutura (%) no Total", "Share (%) of Total", "Part (%) dans le Total")}
                     type="number"
                     step="0.01"
                     placeholder="Ex: 8.45"
@@ -973,7 +1292,7 @@ export function ImportsDashboardView() {
                     onChange={(e) => setStatStruct(e.target.value)}
                   />
                   <Input
-                    label="Crescimento Homólogo (%)"
+                    label={tri(locale, "Crescimento Homólogo (%)", "YoY Growth (%)", "Croissance Annuelle (%)")}
                     type="number"
                     step="0.01"
                     placeholder="Ex: 29.80"
@@ -981,32 +1300,46 @@ export function ImportsDashboardView() {
                     onChange={(e) => setStatYoy(e.target.value)}
                   />
                   <Select
-                    label="Fonte"
+                    label={tri(locale, "Fonte", "Source", "Source")}
                     value={statSource}
                     onChange={(e) => setStatSource(e.target.value as "INE" | "AGT")}
                   >
-                    <option value="INE">INE — Estatísticas Comércio Externo</option>
-                    <option value="AGT">AGT — Pauta Aduaneira</option>
+                    <option value="INE">
+                      {tri(
+                        locale,
+                        "INE — Estatísticas Comércio Externo",
+                        "INE — Foreign Trade Statistics",
+                        "INE — Statistiques du Commerce Extérieur",
+                      )}
+                    </option>
+                    <option value="AGT">
+                      {tri(locale, "AGT — Pauta Aduaneira", "AGT — Customs Tariff", "AGT — Tarif Douanier")}
+                    </option>
                   </Select>
                   <Select
-                    label="Estado do Dado"
+                    label={tri(locale, "Estado do Dado", "Data Status", "Statut des Données")}
                     value={statStatus}
                     onChange={(e) => setStatStatus(e.target.value as "preliminary" | "definitive")}
                   >
-                    <option value="preliminary">Preliminar</option>
-                    <option value="definitive">Definitivo</option>
+                    <option value="preliminary">{tri(locale, "Preliminar", "Preliminary", "Préliminaire")}</option>
+                    <option value="definitive">{tri(locale, "Definitivo", "Definitive", "Définitif")}</option>
                   </Select>
                   <div className="sm:col-span-2">
                     <Input
-                      label="Documento de Origem / Boletim"
-                      placeholder="Ex: Folha de Informação Rápida INE - Nov/2026"
+                      label={tri(locale, "Documento de Origem / Boletim", "Source Document / Bulletin", "Document Source / Bulletin")}
+                      placeholder={tri(
+                        locale,
+                        "Ex: Folha de Informação Rápida INE - Nov/2026",
+                        "e.g. INE Quick Info Bulletin - Nov/2026",
+                        "Ex : Bulletin d'Information Rapide INE - Nov/2026",
+                      )}
                       value={statDoc}
                       onChange={(e) => setStatDoc(e.target.value)}
                     />
                   </div>
                   <div className="sm:col-span-2 flex justify-end">
                     <Button type="submit" loading={savingStat}>
-                      Guardar Série no Radar
+                      {tri(locale, "Guardar Série no Radar", "Save Series to Radar", "Enregistrer la Série")}
                     </Button>
                   </div>
                 </form>
@@ -1014,8 +1347,18 @@ export function ImportsDashboardView() {
 
               <Card className="p-5 space-y-4">
                 <CardHeader
-                  title="Importação em Lote (CSV / XLSX do INE ou AGT)"
-                  description="Importe dezenas de categorias ou códigos SH de uma só vez a partir dos boletins oficiais."
+                  title={tri(
+                    locale,
+                    "Importação em Lote (CSV / XLSX do INE ou AGT)",
+                    "Bulk Import (INE or AGT CSV / XLSX)",
+                    "Importation en Lot (CSV / XLSX INE ou AGT)",
+                  )}
+                  description={tri(
+                    locale,
+                    "Importe dezenas de categorias ou códigos SH de uma só vez a partir dos boletins oficiais.",
+                    "Import dozens of categories or HS codes at once from official bulletins.",
+                    "Importez des dizaines de catégories ou codes SH en une seule fois depuis les bulletins officiels.",
+                  )}
                 />
                 <div className="space-y-3">
                   <Button
@@ -1030,7 +1373,12 @@ export function ImportsDashboardView() {
                     }
                   >
                     <FileSpreadsheet className="h-4 w-4" />
-                    Descarregar Modelo CSV (INE / AGT)
+                    {tri(
+                      locale,
+                      "Descarregar Modelo CSV (INE / AGT)",
+                      "Download CSV Template (INE / AGT)",
+                      "Télécharger le Modèle CSV (INE / AGT)",
+                    )}
                   </Button>
 
                   <input
@@ -1051,7 +1399,7 @@ export function ImportsDashboardView() {
                       loading={uploading}
                       onClick={() => void handleBulkUpload(true)}
                     >
-                      Pré-visualizar
+                      {tri(locale, "Pré-visualizar", "Preview", "Prévisualiser")}
                     </Button>
                     <Button
                       type="button"
@@ -1060,14 +1408,15 @@ export function ImportsDashboardView() {
                       onClick={() => void handleBulkUpload(false)}
                     >
                       <Upload className="h-4 w-4" />
-                      Importar & Atualizar Radar
+                      {tri(locale, "Importar & Atualizar Radar", "Import & Refresh Radar", "Importer & Actualiser le Radar")}
                     </Button>
                   </div>
 
                   {uploadPreview && uploadPreview.length > 0 ? (
                     <div className="max-h-48 overflow-auto rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs">
                       <p className="font-semibold text-slate-700 mb-1">
-                        Pré-visualização ({uploadPreview.length} linhas):
+                        {tri(locale, "Pré-visualização", "Preview", "Aperçu")} ({uploadPreview.length}{" "}
+                        {tri(locale, "linhas", "rows", "lignes")}):
                       </p>
                       {uploadPreview.slice(0, 6).map((r, i) => (
                         <div key={i} className="truncate py-0.5 text-slate-600">
@@ -1082,26 +1431,37 @@ export function ImportsDashboardView() {
           ) : (
             <Card className="p-4 bg-slate-50 border-slate-200 text-xs text-slate-600 flex items-center gap-2">
               <ShieldAlert className="h-4 w-4 text-slate-500" />
-              Modo de consulta: apenas administradores e analistas financeiros podem publicar novas séries do INE/AGT.
+              {tri(
+                locale,
+                "Modo de consulta: apenas administradores e analistas financeiros podem publicar novas séries do INE/AGT.",
+                "Read-only mode: only administrators and financial analysts can publish new INE/AGT series.",
+                "Mode lecture seule : seuls les administrateurs et analystes financiers peuvent publier de nouvelles séries INE/AGT.",
+              )}
             </Card>
           )}
 
           <Card className="overflow-hidden">
             <div className="border-b border-slate-200 px-4 py-3 font-semibold text-sm text-slate-800">
-              Registos Históricos Armazenados ({statistics.length})
+              {tri(
+                locale,
+                "Registos Históricos Armazenados",
+                "Stored Historical Records",
+                "Enregistrements Historiques Stockés",
+              )}{" "}
+              ({statistics.length})
             </div>
             <div className="overflow-x-auto max-h-[420px]">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
                   <tr>
-                    <th className="px-4 py-2.5">Período</th>
-                    <th className="px-4 py-2.5">Categoria</th>
-                    <th className="px-4 py-2.5">Código SH</th>
-                    <th className="px-4 py-2.5">Valor AOA</th>
-                    <th className="px-4 py-2.5">Valor USD</th>
-                    <th className="px-4 py-2.5">Estrutura</th>
-                    <th className="px-4 py-2.5">Homólogo</th>
-                    <th className="px-4 py-2.5">Fonte / Estado</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Período", "Period", "Période")}</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Categoria", "Category", "Catégorie")}</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Código SH", "HS Code", "Code SH")}</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Valor AOA", "AOA Value", "Valeur AOA")}</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Valor USD", "USD Value", "Valeur USD")}</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Estrutura", "Share", "Structure")}</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Homólogo", "YoY", "Glissement")}</th>
+                    <th className="px-4 py-2.5">{tri(locale, "Fonte / Estado", "Source / Status", "Source / Statut")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1110,15 +1470,18 @@ export function ImportsDashboardView() {
                       <td className="px-4 py-2.5 font-semibold">{st.period}</td>
                       <td className="px-4 py-2.5">{st.product_label || st.category_code}</td>
                       <td className="px-4 py-2.5 font-mono">{st.hs_code || "—"}</td>
-                      <td className="px-4 py-2.5">{fmtCompactMoney(st.import_value_aoa, "AOA")}</td>
-                      <td className="px-4 py-2.5">{fmtCompactMoney(st.import_value_usd, "USD")}</td>
+                      <td className="px-4 py-2.5">{fmtCompactMoney(st.import_value_aoa, "AOA", intlLocale)}</td>
+                      <td className="px-4 py-2.5">{fmtCompactMoney(st.import_value_usd, "USD", intlLocale)}</td>
                       <td className="px-4 py-2.5">{st.structure_pct.toFixed(2)}%</td>
                       <td className="px-4 py-2.5 font-semibold text-amber-700">
                         {st.yoy_growth >= 0 ? "+" : ""}{st.yoy_growth.toFixed(2)}%
                       </td>
                       <td className="px-4 py-2.5">
                         <Badge variant={st.data_status === "definitive" ? "success" : "warning"}>
-                          {st.source} · {st.data_status === "definitive" ? "Definitivo" : "Preliminar"}
+                          {st.source} ·{" "}
+                          {st.data_status === "definitive"
+                            ? tri(locale, "Definitivo", "Definitive", "Définitif")
+                            : tri(locale, "Preliminar", "Preliminary", "Préliminaire")}
                         </Badge>
                       </td>
                     </tr>
@@ -1134,11 +1497,16 @@ export function ImportsDashboardView() {
       <Modal
         open={ruleModalOpen}
         onClose={() => setRuleModalOpen(false)}
-        title="Subscrever Nova Regra de Alerta de Importação"
+        title={tri(
+          locale,
+          "Subscrever Nova Regra de Alerta de Importação",
+          "Subscribe New Import Alert Rule",
+          "Souscrire une Nouvelle Règle d'Alerte",
+        )}
       >
         <form onSubmit={(e) => void handleCreateRule(e)} className="space-y-4">
           <Select
-            label="Gatilho do Alerta"
+            label={tri(locale, "Gatilho do Alerta", "Alert Trigger", "Déclencheur d'Alerte")}
             value={ruleType}
             onChange={(e) =>
               setRuleType(
@@ -1146,33 +1514,66 @@ export function ImportsDashboardView() {
               )
             }
           >
-            <option value="high_imi">Lacuna de Substituição Elevada (IMI ≥ limiar %)</option>
-            <option value="yoy_surge">Aceleração de Importações (YoY ≥ limiar %)</option>
-            <option value="agro_industrial_gap">Ponto Cego Agro-Indústria (Score ≥ limiar)</option>
-            <option value="origin_concentration">Concentração num Único País (&gt; limiar %)</option>
+            <option value="high_imi">
+              {tri(
+                locale,
+                "Lacuna de Substituição Elevada (IMI ≥ limiar %)",
+                "High Substitution Gap (IMI ≥ threshold %)",
+                "Déficit de Substitution Élevé (IMI ≥ seuil %)",
+              )}
+            </option>
+            <option value="yoy_surge">
+              {tri(
+                locale,
+                "Aceleração de Importações (YoY ≥ limiar %)",
+                "Import Surge (YoY ≥ threshold %)",
+                "Accélération des Importations (YoY ≥ seuil %)",
+              )}
+            </option>
+            <option value="agro_industrial_gap">
+              {tri(
+                locale,
+                "Ponto Cego Agro-Indústria (Score ≥ limiar)",
+                "Agro-Industrial Blind Spot (Score ≥ threshold)",
+                "Angle Mort Agro-Industriel (Score ≥ seuil)",
+              )}
+            </option>
+            <option value="origin_concentration">
+              {tri(
+                locale,
+                "Concentração num Único País (> limiar %)",
+                "Single-Country Concentration (> threshold %)",
+                "Concentration sur un Seul Pays (> seuil %)",
+              )}
+            </option>
           </Select>
           <Select
-            label="Categoria INE (opcional — todas se vazio)"
+            label={tri(
+              locale,
+              "Categoria INE (opcional — todas se vazio)",
+              "INE Category (optional — all if empty)",
+              "Catégorie INE (optionnel — toutes si vide)",
+            )}
             value={ruleCategory}
             onChange={(e) => setRuleCategory(e.target.value)}
           >
-            <option value="">Todas as categorias INE</option>
+            <option value="">{tri(locale, "Todas as categorias INE", "All INE categories", "Toutes les catégories INE")}</option>
             {(dashboard?.category_catalog ?? []).map((c) => (
               <option key={c.code} value={c.code}>
-                {c.name_pt}
+                {catName(c)}
               </option>
             ))}
           </Select>
           {ruleType === "agro_industrial_gap" ? (
             <Input
-              label="Província alvo (opcional)"
+              label={tri(locale, "Província alvo (opcional)", "Target province (optional)", "Province cible (optionnel)")}
               placeholder="Ex: moxico, huambo, benguela"
               value={ruleProvince}
               onChange={(e) => setRuleProvince(e.target.value)}
             />
           ) : null}
           <Input
-            label="Limiar de Disparo (% ou Score)"
+            label={tri(locale, "Limiar de Disparo (% ou Score)", "Trigger Threshold (% or Score)", "Seuil de Déclenchement (% ou Score)")}
             type="number"
             value={ruleThreshold}
             onChange={(e) => setRuleThreshold(e.target.value)}
@@ -1180,10 +1581,10 @@ export function ImportsDashboardView() {
           />
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setRuleModalOpen(false)}>
-              Cancelar
+              {tri(locale, "Cancelar", "Cancel", "Annuler")}
             </Button>
             <Button type="submit" loading={savingRule}>
-              Guardar Regra & Subscrever
+              {tri(locale, "Guardar Regra & Subscrever", "Save Rule & Subscribe", "Enregistrer & S'abonner")}
             </Button>
           </div>
         </form>

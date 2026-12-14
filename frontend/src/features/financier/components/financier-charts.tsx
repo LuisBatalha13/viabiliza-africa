@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useInView } from "@/hooks/use-in-view";
 import { BRAND_COLORS } from "@/lib/constants/brand-colors";
 import { cn } from "@/lib/utils/cn";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 export type ChartSlice = { label: string; value: number; color: string };
 
@@ -401,6 +403,7 @@ export function FluxoCaixaGroupedChart({
   outflowLabel: string;
   emptyHint?: string;
 }) {
+  const { locale } = useI18n();
   const n = Math.max(points.length, 1);
   const inflowPerMonth = totalInflow / n;
   const max = Math.max(...points.map((p) => Math.max(p.amount, inflowPerMonth)), 1);
@@ -437,7 +440,13 @@ export function FluxoCaixaGroupedChart({
           ))}
         </div>
         <p className="mt-3 text-center text-xs text-[var(--muted)]">
-          {emptyHint ?? "Sem movimentos mensais registados na carteira."}
+          {emptyHint ??
+            tri(
+              locale,
+              "Sem movimentos mensais registados na carteira.",
+              "No monthly cash flows recorded in portfolio.",
+              "Aucun flux mensuel enregistré dans le portefeuille.",
+            )}
         </p>
       </div>
     );

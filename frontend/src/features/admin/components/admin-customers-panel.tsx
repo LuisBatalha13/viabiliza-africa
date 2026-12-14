@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { usersApi } from "@/lib/api/users-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -22,18 +23,18 @@ type Props = {
   onChanged: () => void;
 };
 
-const STATUS_LABELS: Record<string, { pt: string; en: string; className: string }> = {
-  active: { pt: "Activo", en: "Active", className: "bg-emerald-100 text-emerald-700" },
-  active_expiring: { pt: "Expira em breve", en: "Expiring soon", className: "bg-amber-100 text-amber-800" },
-  payment_pending: { pt: "Pagamento pendente", en: "Payment pending", className: "bg-orange-100 text-orange-800" },
-  expired: { pt: "Expirado", en: "Expired", className: "bg-rose-100 text-rose-700" },
-  trial: { pt: "Trial", en: "Trial", className: "bg-blue-100 text-blue-700" },
-  no_subscription: { pt: "Sem subscrição", en: "No subscription", className: "bg-zinc-200 text-zinc-600" },
+const STATUS_LABELS: Record<string, { pt: string; en: string; fr: string; className: string }> = {
+  active: { pt: "Activo", en: "Active", fr: "Actif", className: "bg-emerald-100 text-emerald-700" },
+  active_expiring: { pt: "Expira em breve", en: "Expiring soon", fr: "Expire bientôt", className: "bg-amber-100 text-amber-800" },
+  payment_pending: { pt: "Pagamento pendente", en: "Payment pending", fr: "Paiement en attente", className: "bg-orange-100 text-orange-800" },
+  expired: { pt: "Expirado", en: "Expired", fr: "Expiré", className: "bg-rose-100 text-rose-700" },
+  trial: { pt: "Trial", en: "Trial", fr: "Essai", className: "bg-blue-100 text-blue-700" },
+  no_subscription: { pt: "Sem subscrição", en: "No subscription", fr: "Sans abonnement", className: "bg-zinc-200 text-zinc-600" },
 };
 
 export function AdminCustomersPanel({ plans, onChanged }: Props) {
   const { locale, intlLocale, formatMoney } = useI18n();
-  const en = locale === "en";
+  const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
   const [items, setItems] = useState<AdminCustomer[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -45,11 +46,15 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
       const res = await adminApi.listCustomers({ limit: 200 });
       setItems(res.items ?? []);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Failed to load clients" : "Erro ao carregar clientes");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : t3("Erro ao carregar clientes", "Failed to load clients", "Erreur lors du chargement des clients"),
+      );
     } finally {
       setLoading(false);
     }
-  }, [en]);
+  }, [t3]);
 
   useEffect(() => {
     void load();
@@ -73,46 +78,60 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
   async function toggleUserActive(customer: AdminCustomer) {
     try {
       await usersApi.update(customer.user.id, { is_active: !customer.user.is_active });
-      toast.success(en ? "User updated" : "Utilizador actualizado");
+      toast.success(t3("Utilizador actualizado", "User updated", "Utilisateur mis à jour"));
       void load();
       onChanged();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Update failed" : "Falha");
+      toast.error(error instanceof ApiError ? error.message : t3("Falha", "Update failed", "Échec de la mise à jour"));
     }
   }
 
   async function assignFreePlan(customer: AdminCustomer) {
     const freePlan = plans.find((p) => p.code === "free");
     if (!freePlan) {
-      toast.error(en ? "Free plan not found — sync catalog first" : "Plano free não encontrado — sincronize o catálogo");
+      toast.error(
+        t3(
+          "Plano free não encontrado — sincronize o catálogo",
+          "Free plan not found — sync catalog first",
+          "Plan gratuit introuvable — synchronisez d'abord le catalogue",
+        ),
+      );
       return;
     }
     try {
       await adminApi.assignSubscription({ user_id: customer.user.id, plan_id: freePlan.id, status: "active" });
-      toast.success(en ? "Plan assigned" : "Plano atribuído");
+      toast.success(t3("Plano atribuído", "Plan assigned", "Plan attribué"));
       void load();
       onChanged();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Assign failed" : "Falha ao atribuir");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : t3("Falha ao atribuir", "Assign failed", "Échec de l'attribution"),
+      );
     }
   }
 
   const filters = [
-    { id: "all", label: en ? "All" : "Todos" },
-    { id: "active", label: en ? "Active" : "Activos" },
-    { id: "payment_pending", label: en ? "Pending pay" : "Pag. pendente" },
-    { id: "active_expiring", label: en ? "Expiring" : "A expirar" },
-    { id: "expired", label: en ? "Expired" : "Expirados" },
-    { id: "no_subscription", label: en ? "No plan" : "Sem plano" },
+    { id: "all", label: t3("Todos", "All", "Tous") },
+    { id: "active", label: t3("Activos", "Active", "Actifs") },
+    { id: "payment_pending", label: t3("Pag. pendente", "Pending pay", "Paiement en attente") },
+    { id: "active_expiring", label: t3("A expirar", "Expiring", "Expire bientôt") },
+    { id: "expired", label: t3("Expirados", "Expired", "Expirés") },
+    { id: "no_subscription", label: t3("Sem plano", "No plan", "Sans plan") },
   ];
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{en ? "Clients" : "Clientes"}</h2>
+          <h2 className="text-lg font-semibold">{t3("Clientes", "Clients", "Clients")}</h2>
           <p className="text-sm text-zinc-500">
-            {en ? "Everything happening with your customers in real time" : "Tudo o que acontece com os clientes em tempo real"}
+            {t3(
+              "Tudo o que acontece com os clientes em tempo real",
+              "Everything happening with your customers in real time",
+              "Tout ce qui se passe avec vos clients en temps réel",
+            )}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => { void load(); onChanged(); }}>
@@ -135,7 +154,7 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
           </button>
         ))}
         <Input
-          placeholder={en ? "Search client..." : "Pesquisar cliente..."}
+          placeholder={t3("Pesquisar cliente...", "Search client...", "Rechercher un client...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-xs"
@@ -143,19 +162,19 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
       </div>
 
       {loading ? (
-        <PageLoader message={en ? "Loading clients..." : "A carregar clientes..."} />
+        <PageLoader message={t3("A carregar clientes...", "Loading clients...", "Chargement des clients...")} />
       ) : (
         <Card className="overflow-x-auto p-0">
           <table className="min-w-full text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
               <tr>
-                <th className="px-4 py-3">{en ? "Client" : "Cliente"}</th>
-                <th className="px-4 py-3">{en ? "Plan" : "Plano"}</th>
-                <th className="px-4 py-3">{en ? "Billing" : "Facturação"}</th>
-                <th className="px-4 py-3">{en ? "Last payment" : "Último pagamento"}</th>
-                <th className="px-4 py-3">{en ? "Projects" : "Projectos"}</th>
-                <th className="px-4 py-3">{en ? "Expires" : "Expira"}</th>
-                <th className="px-4 py-3">{en ? "Actions" : "Acções"}</th>
+                <th className="px-4 py-3">{t3("Cliente", "Client", "Client")}</th>
+                <th className="px-4 py-3">{t3("Plano", "Plan", "Plan")}</th>
+                <th className="px-4 py-3">{t3("Facturação", "Billing", "Facturation")}</th>
+                <th className="px-4 py-3">{t3("Último pagamento", "Last payment", "Dernier paiement")}</th>
+                <th className="px-4 py-3">{t3("Projectos", "Projects", "Projets")}</th>
+                <th className="px-4 py-3">{t3("Expira", "Expires", "Expire")}</th>
+                <th className="px-4 py-3">{t3("Acções", "Actions", "Actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -169,7 +188,7 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
                       <p className="font-medium text-zinc-900">{customer.user.full_name}</p>
                       <p className="text-xs text-zinc-500">{customer.user.email}</p>
                       <p className="text-[10px] text-zinc-400">
-                        {customer.user.role} · {customer.user.is_active ? (en ? "active" : "activo") : en ? "inactive" : "inactivo"}
+                        {customer.user.role} · {customer.user.is_active ? t3("activo", "active", "actif") : t3("inactivo", "inactive", "inactif")}
                       </p>
                     </td>
                     <td className="px-4 py-3">
@@ -184,7 +203,7 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
                     </td>
                     <td className="px-4 py-3">
                       <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", status.className)}>
-                        {en ? status.en : status.pt}
+                        {t3(status.pt, status.en, status.fr)}
                       </span>
                     </td>
                     <td className="px-4 py-3">
@@ -201,7 +220,7 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
                     <td className="px-4 py-3">
                       {sub?.ends_at ? (
                         <span className={cn(sub.days_remaining != null && sub.days_remaining <= 7 && "font-bold text-rose-600")}>
-                          {sub.days_remaining != null ? `${sub.days_remaining}d` : formatDateTime(sub.ends_at, intlLocale)}
+                          {sub.days_remaining != null ? `${sub.days_remaining}${t3("d", "d", "j")}` : formatDateTime(sub.ends_at, intlLocale)}
                         </span>
                       ) : (
                         "—"
@@ -214,7 +233,7 @@ export function AdminCustomersPanel({ plans, onChanged }: Props) {
                         </Button>
                         {!sub ? (
                           <Button size="sm" variant="outline" onClick={() => void assignFreePlan(customer)}>
-                            Free
+                            {t3("Gratuito", "Free", "Gratuit")}
                           </Button>
                         ) : null}
                         <Link href="/planos" target="_blank" className="inline-flex">

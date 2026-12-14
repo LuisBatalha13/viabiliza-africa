@@ -1,3 +1,5 @@
+import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import type { SubscriptionPlan } from "@/lib/types/subscription";
 
 function plan(
@@ -325,6 +327,139 @@ export function mergePlanWithFallback(plan: SubscriptionPlan): SubscriptionPlan 
   return merged;
 }
 
+export const PLAN_FEATURE_LINES_BY_LOCALE: Record<
+  AppLocale,
+  Record<string, string[]>
+> = {
+  pt: PLAN_FEATURE_LINES,
+  en: {
+    starter: [
+      "All sector modules",
+      "Up to 20 active projects",
+      "Automated scraping (50 items/mo)",
+      "BFA, BDA, AIPEX & International reports",
+      "Sensitivity and scenario analysis",
+      "Email support (48h)",
+    ],
+    business: [
+      "Unlimited projects",
+      "Automated scraping (500 items/mo)",
+      "All institutional bankable reports",
+      "Integrated ESG analysis",
+      "API & integrations (ERP, CRM)",
+      "Up to 5 users",
+      "Priority support (24h)",
+    ],
+    enterprise: [
+      "Unlimited projects and scraping",
+      "Customizable reports",
+      "Advanced ESG & impact analysis",
+      "Unlimited users",
+      "Team training and onboarding",
+      "Included advisory hours",
+      "Dedicated support (4h)",
+    ],
+    academia_institutional: [
+      "Full access for faculty and students",
+      "Unlimited academic projects",
+      "Didactic manual (Viabiliza+Academia)",
+      "Faculty training sessions",
+      "Competency certification",
+    ],
+    government: [
+      "All sector modules",
+      "Custom institutional reports",
+      "Government system integration",
+      "24/7 dedicated support",
+      "Public compliance & audit trail",
+    ],
+    ipo_advisory: [
+      "Checklists for BODIVA, JSE, NGX, EGX, CSE, BVM, BVC",
+      "3–5 yr history + 4 valuation methods (DCF, Multiples, NAV, SOTP)",
+      "IPO Prospectus (14 Chapters) & Valuation Report (10 Chapters)",
+      "9-Sheet Excel model with formulas + Roadshow Deck PPTX",
+      "5-Front Due Diligence, ESG, Governance & Data Room",
+    ],
+  },
+  fr: {
+    starter: [
+      "Tous les modules sectoriels",
+      "Jusqu'à 20 projets actifs",
+      "Scraping automatisé (50 articles/mois)",
+      "Rapports BFA, BDA, AIPEX & Internationaux",
+      "Analyse de sensibilité et scénarios",
+      "Support par e-mail (48h)",
+    ],
+    business: [
+      "Projets illimités",
+      "Scraping automatisé (500 articles/mois)",
+      "Tous les rapports bancables",
+      "Analyse ESG intégrée",
+      "API et intégrations (ERP, CRM)",
+      "Jusqu'à 5 utilisateurs",
+      "Support prioritaire (24h)",
+    ],
+    enterprise: [
+      "Projets et scraping illimités",
+      "Rapports personnalisables",
+      "Analyse ESG avancée",
+      "Utilisateurs illimités",
+      "Formation et intégration d'équipe",
+      "Accompagnement conseil inclus",
+      "Support dédié (4h)",
+    ],
+    academia_institutional: [
+      "Accès complet enseignants et étudiants",
+      "Projets académiques illimités",
+      "Manuel didactique (Viabiliza+Academia)",
+      "Formation pour enseignants",
+      "Certification des compétences",
+    ],
+    government: [
+      "Tous les modules sectoriels",
+      "Rapports institutionnels sur mesure",
+      "Intégration aux systèmes publics",
+      "Support 24/7 dédié",
+      "Conformité réglementaire & piste d'audit",
+    ],
+    ipo_advisory: [
+      "Listes BODIVA, JSE, NGX, EGX, CSE, BVM, BVC",
+      "Historique 3–5 ans + Évaluation 4 méthodes (DCF, Multiples, ANR, SOTP)",
+      "Prospectus IPO (14 Chapitres) & Rapport d'Évaluation (10 Chapitres)",
+      "Modèle Excel 9 onglets avec formules + Pitch Deck PPTX",
+      "Due Diligence 5 volets, ESG, Gouvernance & Data Room",
+    ],
+  },
+};
+
+export function getPlanFeatureLines(code: string, locale: AppLocale): string[] {
+  return PLAN_FEATURE_LINES_BY_LOCALE[locale]?.[code] ?? PLAN_FEATURE_LINES[code] ?? [];
+}
+
+export function getPlanDescription(plan: SubscriptionPlan, locale: AppLocale): string {
+  switch (plan.code) {
+    case "starter":
+      return tri(locale, "Para PMEs e consultores individuais", "For SMEs and independent consultants", "Pour PME et consultants indépendants");
+    case "business":
+      return tri(locale, "Para empresas e consultorias de médio porte", "For mid-sized companies and advisory firms", "Pour moyennes entreprises et cabinets");
+    case "enterprise":
+      return tri(locale, "Para grandes empresas, bancos e organizações", "For large corporates, banks and institutions", "Pour grands groupes, banques et institutions");
+    case "academia_institutional":
+      return tri(locale, "Para universidades, faculdades e centros de investigação", "For universities, faculties and research centers", "Pour universités et centres de recherche");
+    case "government":
+      return tri(locale, "Para instituições públicas e governamentais", "For ministries and public institutions", "Pour institutions publiques et ministères");
+    case "ipo_advisory":
+      return tri(
+        locale,
+        "Módulo autónomo para abertura de capital em bolsas africanas (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
+        "Standalone IPO & corporate valuation module for African exchanges (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
+        "Module autonome d'introduction en bourse et évaluation pour les places africaines (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
+      );
+    default:
+      return plan.description ?? "";
+  }
+}
+
 export const COMPARISON_ROWS = [
   { label: "Projetos activos", starter: "20", business: "Ilimitado", enterprise: "Ilimitado", academia: "Ilimitado", governo: "Ilimitado" },
   { label: "Scraping automático", starter: "50/mês", business: "500/mês", enterprise: "Ilimitado", academia: "Ilimitado", governo: "Ilimitado" },
@@ -335,3 +470,19 @@ export const COMPARISON_ROWS = [
   { label: "Utilizadores", starter: "1", business: "5", enterprise: "Ilimitado", academia: "250", governo: "Ilimitado" },
   { label: "Suporte", starter: "Email (48h)", business: "24h", enterprise: "4h", academia: "Prioritário", governo: "24/7" },
 ];
+
+export function getComparisonRows(locale: AppLocale) {
+  const unlim = tri(locale, "Ilimitado", "Unlimited", "Illimité");
+  const adv = tri(locale, "Avançada", "Advanced", "Avancée");
+  const pm = tri(locale, "/mês", "/mo", "/mois");
+  return [
+    { label: tri(locale, "Projetos activos", "Active projects", "Projets actifs"), starter: "20", business: unlim, enterprise: unlim, academia: unlim, governo: unlim },
+    { label: tri(locale, "Scraping automático", "Automated scraping", "Scraping automatisé"), starter: `50${pm}`, business: `500${pm}`, enterprise: unlim, academia: unlim, governo: unlim },
+    { label: tri(locale, "Relatório BFA", "BFA Report", "Rapport BFA"), starter: "✓", business: "✓", enterprise: "✓", academia: "✓", governo: "✓" },
+    { label: tri(locale, "Relatório BDA", "BDA Report", "Rapport BDA"), starter: "✓", business: "✓", enterprise: "✓", academia: "✓", governo: "✓" },
+    { label: tri(locale, "Análise ESG", "ESG Analysis", "Analyse ESG"), starter: tri(locale, "Básica", "Basic", "De base"), business: adv, enterprise: adv, academia: adv, governo: adv },
+    { label: tri(locale, "API e integrações", "API & integrations", "API et intégrations"), starter: "—", business: "✓", enterprise: "✓", academia: "✓", governo: "✓" },
+    { label: tri(locale, "Utilizadores", "Users", "Utilisateurs"), starter: "1", business: "5", enterprise: unlim, academia: "250", governo: unlim },
+    { label: tri(locale, "Suporte", "Support", "Support"), starter: tri(locale, "Email (48h)", "Email (48h)", "E-mail (48h)"), business: "24h", enterprise: "4h", academia: tri(locale, "Prioritário", "Priority", "Prioritaire"), governo: "24/7" },
+  ];
+}

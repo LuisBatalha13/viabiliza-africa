@@ -14,6 +14,7 @@ import {
 
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { AdminTabId } from "@/features/admin/components/admin-settings-hub";
 import type { AdminBillingOverview } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
@@ -25,62 +26,62 @@ type Props = {
 
 export function AdminOverviewPanel({ overview, onNavigate }: Props) {
   const { locale, formatMoney } = useI18n();
-  const en = locale === "en";
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const { subscriptions: subs, payments, system } = overview;
 
   const kpis = [
     {
-      label: en ? "Total users" : "Utilizadores",
+      label: t3("Utilizadores", "Total users", "Utilisateurs"),
       value: String(overview.users_total),
       icon: Users,
       color: "text-blue-600 bg-blue-50",
       tab: "clients" as AdminTabId,
     },
     {
-      label: en ? "Active subscriptions" : "Subscrições activas",
+      label: t3("Subscrições activas", "Active subscriptions", "Abonnements actifs"),
       value: String(subs.active),
       icon: CheckCircle2,
       color: "text-emerald-600 bg-emerald-50",
       tab: "subscriptions" as AdminTabId,
     },
     {
-      label: en ? "Expiring in 7 days" : "Expiram em 7 dias",
+      label: t3("Expiram em 7 dias", "Expiring in 7 days", "Expirent sous 7 jours"),
       value: String(subs.expiring_7_days),
       icon: AlertTriangle,
       color: "text-amber-600 bg-amber-50",
       tab: "subscriptions" as AdminTabId,
     },
     {
-      label: en ? "Expired / cancelled" : "Expiradas / canceladas",
+      label: t3("Expiradas / canceladas", "Expired / cancelled", "Expirés / annulés"),
       value: String(subs.expired + subs.cancelled),
       icon: XCircle,
       color: "text-rose-600 bg-rose-50",
       tab: "subscriptions" as AdminTabId,
     },
     {
-      label: en ? "Pending payments" : "Pagamentos pendentes",
+      label: t3("Pagamentos pendentes", "Pending payments", "Paiements en attente"),
       value: String(payments.pending_count),
       icon: Clock,
       color: "text-orange-600 bg-orange-50",
       tab: "payments" as AdminTabId,
     },
     {
-      label: en ? "Paid (total)" : "Pagos (total)",
+      label: t3("Pagos (total)", "Paid (total)", "Payés (total)"),
       value: formatMoney(Number(payments.paid_total_amount), payments.paid_currency),
       icon: Wallet,
       color: "text-teal-600 bg-teal-50",
       tab: "payments" as AdminTabId,
     },
     {
-      label: en ? "Paid this month" : "Pagos este mês",
+      label: t3("Pagos este mês", "Paid this month", "Payés ce mois-ci"),
       value: formatMoney(Number(payments.paid_this_month_amount), payments.paid_currency),
-      sub: `${payments.paid_this_month_count} ${en ? "transactions" : "transacções"}`,
+      sub: `${payments.paid_this_month_count} ${t3("transacções", "transactions", "transactions")}`,
       icon: CreditCard,
       color: "text-violet-600 bg-violet-50",
       tab: "payments" as AdminTabId,
     },
     {
-      label: en ? "Failed payments" : "Pagamentos falhados",
+      label: t3("Pagamentos falhados", "Failed payments", "Paiements échoués"),
       value: String(payments.failed_count),
       icon: XCircle,
       color: "text-zinc-600 bg-zinc-100",
@@ -90,22 +91,22 @@ export function AdminOverviewPanel({ overview, onNavigate }: Props) {
 
   const systemCards = [
     {
-      label: en ? "Marketing & Relations" : locale === "fr" ? "Marketing & Relations" : "Marketing e Relações",
+      label: t3("Marketing e Relações", "Marketing & Relations", "Marketing & Relations"),
       value: "Summit 2028",
       tab: "marketing" as AdminTabId,
       highlight: true,
     },
-    { label: en ? "Plans" : "Planos", value: system.subscription_plans, tab: "plans" as AdminTabId },
+    { label: t3("Planos", "Plans", "Plans"), value: system.subscription_plans, tab: "plans" as AdminTabId },
     {
-      label: en ? "Promotions" : "Promoções",
-      value: en ? "Campaign" : "Campanha",
+      label: t3("Promoções", "Promotions", "Promotions"),
+      value: t3("Campanha", "Campaign", "Campagne"),
       tab: "promotions" as AdminTabId,
       highlight: true,
     },
-    { label: en ? "Integrations" : "Integrações", value: system.integrations, tab: "integrations" as AdminTabId },
-    { label: en ? "Scraping sources" : "Fontes scraping", value: system.scraping_sources, tab: "scraping" as AdminTabId },
-    { label: en ? "Budget templates" : "Templates", value: system.budget_templates, tab: "templates" as AdminTabId },
-    { label: en ? "Audit records" : "Auditoria", value: system.audit_records, tab: "audit" as AdminTabId },
+    { label: t3("Integrações", "Integrations", "Intégrations"), value: system.integrations, tab: "integrations" as AdminTabId },
+    { label: t3("Fontes scraping", "Scraping sources", "Sources de scraping"), value: system.scraping_sources, tab: "scraping" as AdminTabId },
+    { label: t3("Templates", "Budget templates", "Modèles"), value: system.budget_templates, tab: "templates" as AdminTabId },
+    { label: t3("Auditoria", "Audit records", "Audit"), value: system.audit_records, tab: "audit" as AdminTabId },
   ];
 
   return (
@@ -136,7 +137,7 @@ export function AdminOverviewPanel({ overview, onNavigate }: Props) {
       <Card>
         <div className="mb-4 flex items-center gap-2">
           <ScrollText className="h-5 w-5 text-teal-600" />
-          <h2 className="text-lg font-semibold">{en ? "System resources" : "Recursos do sistema"}</h2>
+          <h2 className="text-lg font-semibold">{t3("Recursos do sistema", "System resources", "Ressources du système")}</h2>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {systemCards.map((item) => (
@@ -164,19 +165,27 @@ export function AdminOverviewPanel({ overview, onNavigate }: Props) {
       {(subs.expiring_7_days > 0 || payments.pending_count > 0) && (
         <Card className="border-amber-200 bg-amber-50/50">
           <h3 className="font-semibold text-amber-900">
-            {en ? "Attention required" : "Acção necessária"}
+            {t3("Acção necessária", "Attention required", "Action requise")}
           </h3>
           <ul className="mt-2 space-y-1 text-sm text-amber-800">
             {subs.expiring_7_days > 0 ? (
               <li>
                 • {subs.expiring_7_days}{" "}
-                {en ? "subscription(s) expire within 7 days" : "subscrição(ões) expiram em 7 dias"}
+                {t3(
+                  "subscrição(ões) expiram em 7 dias",
+                  "subscription(s) expire within 7 days",
+                  "abonnement(s) expirent sous 7 jours",
+                )}
               </li>
             ) : null}
             {payments.pending_count > 0 ? (
               <li>
                 • {payments.pending_count}{" "}
-                {en ? "pending payment(s) awaiting confirmation" : "pagamento(s) pendente(s) aguardam confirmação"}
+                {t3(
+                  "pagamento(s) pendente(s) aguardam confirmação",
+                  "pending payment(s) awaiting confirmation",
+                  "paiement(s) en attente de confirmation",
+                )}
               </li>
             ) : null}
           </ul>
@@ -185,7 +194,9 @@ export function AdminOverviewPanel({ overview, onNavigate }: Props) {
 
       {overview.subscribers_by_plan && overview.subscribers_by_plan.length > 0 ? (
         <Card>
-          <h2 className="mb-4 text-lg font-semibold">{en ? "Clients by plan" : "Clientes por plano"}</h2>
+          <h2 className="mb-4 text-lg font-semibold">
+            {t3("Clientes por plano", "Clients by plan", "Clients par plan")}
+          </h2>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {overview.subscribers_by_plan.map((plan) => (
               <button
@@ -199,7 +210,8 @@ export function AdminOverviewPanel({ overview, onNavigate }: Props) {
                 </p>
                 <p className="text-2xl font-bold text-teal-700">{plan.active_subscribers}</p>
                 <p className="text-xs text-zinc-500">
-                  {en ? "active clients" : "clientes activos"} · {plan.total_subscriptions} {en ? "total" : "total"}
+                  {t3("clientes activos", "active clients", "clients actifs")} · {plan.total_subscriptions}{" "}
+                  {t3("total", "total", "au total")}
                 </p>
               </button>
             ))}
@@ -210,9 +222,11 @@ export function AdminOverviewPanel({ overview, onNavigate }: Props) {
       {overview.recent_payments && overview.recent_payments.length > 0 ? (
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">{en ? "Recent payments" : "Pagamentos recentes"}</h2>
+            <h2 className="text-lg font-semibold">
+              {t3("Pagamentos recentes", "Recent payments", "Paiements récents")}
+            </h2>
             <button type="button" onClick={() => onNavigate("payments")} className="text-sm font-semibold text-teal-700 hover:underline">
-              {en ? "View all" : "Ver todos"}
+              {t3("Ver todos", "View all", "Voir tout")}
             </button>
           </div>
           <div className="space-y-2">

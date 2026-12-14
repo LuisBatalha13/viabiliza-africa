@@ -6,6 +6,8 @@ import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/ui/searchable-select";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { MetadataOption, ProjectMetadata } from "@/lib/types/project";
 import { toSelectOptions, type WizardValues } from "./wizard-schema";
 
@@ -46,12 +48,20 @@ export function WizardBankStep({
   onBankChange,
   onOpenReviewModal,
 }: WizardBankStepProps) {
+  const { locale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   return (
     <section className="space-y-6">
       <header className="space-y-1">
-        <h2 className="text-xl font-semibold text-zinc-900">Dados bancários</h2>
+        <h2 className="text-xl font-semibold text-zinc-900">
+          {t3("Dados bancários", "Banking Details", "Données Bancaires")}
+        </h2>
         <p className="text-sm text-zinc-500">
-          Instituição financiadora, tipo de crédito e taxa de referência para análise de viabilidade.
+          {t3(
+            "Instituição financiadora, tipo de crédito e taxa de referência para análise de viabilidade.",
+            "Financing institution, credit structure and benchmark discount rate for feasibility analysis.",
+            "Institution financière, type de crédit et taux de référence pour l'analyse de faisabilité.",
+          )}
         </p>
       </header>
       <div className="grid gap-4 md:grid-cols-2">
@@ -59,9 +69,9 @@ export function WizardBankStep({
           <div className="flex flex-col gap-3 md:flex-row md:items-end">
             <div className="min-w-0 flex-1">
               <SearchableSelect
-                label="Banco financiador"
-                placeholder="Seleccionar banco..."
-                searchPlaceholder="Pesquisar banco..."
+                label={t3("Banco financiador", "Financing bank", "Banque de financement")}
+                placeholder={t3("Seleccionar banco...", "Select bank...", "Sélectionner une banque...")}
+                searchPlaceholder={t3("Pesquisar banco...", "Search bank...", "Rechercher une banque...")}
                 value={selectedBankCode}
                 onChange={onBankChange}
                 options={toSelectOptions(banks)}
@@ -88,28 +98,30 @@ export function WizardBankStep({
               rel="noopener noreferrer"
               className="text-xs text-emerald-700 hover:underline"
             >
-              Portal oficial: {selectedBank.website.replace(/^https?:\/\//, "")}
+              {t3("Portal oficial:", "Official portal:", "Portail officiel :")} {selectedBank.website.replace(/^https?:\/\//, "")}
             </a>
           ) : null}
         </div>
         <SearchableSelect
-          label="Tipo de financiamento"
-          placeholder="Seleccionar tipo..."
-          searchPlaceholder="Pesquisar..."
+          label={t3("Tipo de financiamento", "Financing type", "Type de financement")}
+          placeholder={t3("Seleccionar tipo...", "Select type...", "Sélectionner le type...")}
+          searchPlaceholder={t3("Pesquisar...", "Search...", "Rechercher...")}
           value={values.financing_type || ""}
           onChange={(value) => form.setValue("financing_type", value)}
           options={toSelectOptions(metadata.financing_types ?? [])}
         />
         <div className="space-y-1.5">
           <Input
-            label="Taxa de desconto / juro (%)"
+            label={t3("Taxa de desconto / juro (%)", "Discount / interest rate (%)", "Taux d'actualisation / intérêt (%)")}
             type="number"
             step="0.001"
             {...form.register("discount_rate")}
             disabled={loadingRate}
           />
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] text-zinc-500">WACC Privado (12%–18%):</span>
+            <span className="text-[11px] text-zinc-500">
+              {t3("WACC Privado (12%–18%):", "Private WACC (12%–18%):", "CMPC Privé (12%–18%) :")}
+            </span>
             {[12, 14, 16, 18].map((rate) => {
               const active = Number(watchedDiscountRate) === rate;
               return (
@@ -135,11 +147,11 @@ export function WizardBankStep({
           </div>
         </div>
         <Input
-          label="Prazo do financiamento (meses)"
+          label={t3("Prazo do financiamento (meses)", "Loan tenor (months)", "Durée du financement (mois)")}
           type="number"
           min={1}
           max={360}
-          placeholder="Opcional (1–360)"
+          placeholder={t3("Opcional (1–360)", "Optional (1–360)", "Optionnel (1–360)")}
           value={Number.isFinite(values.loan_term_months) ? String(values.loan_term_months) : ""}
           onChange={(event) => {
             const raw = event.target.value.trim();
@@ -155,55 +167,65 @@ export function WizardBankStep({
           error={form.formState.errors.loan_term_months?.message}
         />
         <SearchableSelect
-          label="Agência bancária"
+          label={t3("Agência bancária", "Bank branch", "Agence bancaire")}
           placeholder={
             !province
-              ? "Seleccione primeiro a província da empresa"
+              ? t3("Seleccione primeiro a província da empresa", "Select company province first", "Sélectionnez d'abord la province")
               : !selectedBankCode
-                ? "Seleccione primeiro o banco"
+                ? t3("Seleccione primeiro o banco", "Select bank first", "Sélectionnez d'abord la banque")
                 : loadingBranches
-                  ? "A carregar agências..."
-                  : "Seleccionar agência..."
+                  ? t3("A carregar agências...", "Loading branches...", "Chargement des agences...")
+                  : t3("Seleccionar agência...", "Select branch...", "Sélectionner l'agence...")
           }
-          searchPlaceholder="Pesquisar agência ou morada..."
+          searchPlaceholder={t3("Pesquisar agência ou morada...", "Search branch or address...", "Rechercher agence ou adresse...")}
           value={resolvedBankBranchValue}
           onChange={(value) => form.setValue("bank_branch", value, { shouldValidate: true })}
           options={bankBranches}
           disabled={!province || !selectedBankCode || loadingBranches}
           emptyMessage={
             !province
-              ? "Seleccione a província da empresa"
+              ? t3("Seleccione a província da empresa", "Select company province", "Sélectionnez la province")
               : selectedBankCode
-                ? "Este banco não possui agência disponível na província seleccionada"
-                : "Seleccione um banco"
+                ? t3(
+                    "Este banco não possui agência disponível na província seleccionada",
+                    "No branches available in the selected province",
+                    "Aucune agence disponible dans la province sélectionnée",
+                  )
+                : t3("Seleccione um banco", "Select a bank", "Sélectionnez une banque")
           }
           error={form.formState.errors.bank_branch?.message}
         />
         {selectedBankCode && bankBranches.length > 0 && province ? (
           <p className="text-xs text-emerald-700 md:col-span-2">
-            A mostrar exclusivamente agências disponíveis na província seleccionada.
+            {t3(
+              "A mostrar exclusivamente agências disponíveis na província seleccionada.",
+              "Showing branches available exclusively in the selected province.",
+              "Affichage exclusif des agences disponibles dans la province sélectionnée.",
+            )}
           </p>
         ) : null}
       </div>
       {loadingRate ? (
-        <p className="text-xs text-zinc-500">A obter taxa real do site do banco...</p>
+        <p className="text-xs text-zinc-500">
+          {t3("A obter taxa real do site do banco...", "Fetching live bank reference rate...", "Récupération du taux bancaire en cours...")}
+        </p>
       ) : null}
-      {rateInfo ? <p className="text-xs text-emerald-700">Fonte: {rateInfo}</p> : null}
+      {rateInfo ? <p className="text-xs text-emerald-700">{t3("Fonte:", "Source:", "Source :")} {rateInfo}</p> : null}
 
       <div className="rounded-xl border border-dashed border-emerald-200 bg-gradient-to-br from-emerald-50/80 via-white to-teal-50/50 p-4 text-sm text-emerald-900 shadow-sm">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="font-semibold">Resumo antes de criar</p>
+            <p className="font-semibold">{t3("Resumo antes de criar", "Pre-creation summary", "Résumé avant création")}</p>
             <ul className="mt-2 space-y-1 text-emerald-800/90">
               <li>
-                <strong>Empresa:</strong> {values.company_name || "—"}
+                <strong>{t3("Empresa:", "Company:", "Entreprise :")}</strong> {values.company_name || "—"}
               </li>
               <li>
-                <strong>Projecto:</strong> {values.name || "—"} ·{" "}
+                <strong>{t3("Projecto:", "Project:", "Projet :")}</strong> {values.name || "—"} ·{" "}
                 {metadata.sectors.find((s) => s.value === watchedSector)?.label ?? "—"}
               </li>
               <li>
-                <strong>Investimento:</strong> {values.investment_amount || "—"} {values.currency}
+                <strong>{t3("Investimento:", "Investment:", "Investissement :")}</strong> {values.investment_amount || "—"} {values.currency}
               </li>
             </ul>
           </div>
@@ -214,7 +236,7 @@ export function WizardBankStep({
             onClick={onOpenReviewModal}
           >
             <Eye className="h-4 w-4" />
-            Ver resumo completo
+            {t3("Ver resumo completo", "View full summary", "Voir le résumé complet")}
           </Button>
         </div>
       </div>

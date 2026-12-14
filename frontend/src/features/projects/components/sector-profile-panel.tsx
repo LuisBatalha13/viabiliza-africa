@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { projectsApi } from "@/lib/api/projects-api";
 import type { SectorProfile, UseCaseStatus } from "@/lib/types/sector-profile";
 
@@ -33,7 +34,7 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
     setLoading(true);
     setError(false);
     void projectsApi
-      .getSectorProfile(projectId, locale === "en" ? "en" : "pt")
+      .getSectorProfile(projectId, tri(locale, "pt", "en", "fr"))
       .then((data) => {
         if (!cancelled) setProfile(data);
       })
@@ -86,9 +87,12 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-wider text-teal-800">
-                    {locale === "en"
-                      ? `SADC / African Agency Matrix · ${profile.sadc_classification.agency_name}`
-                      : `Matriz SADC / África · Agência ${profile.sadc_classification.agency_name}`}
+                    {tri(
+                      locale,
+                      `Matriz SADC / África · Agência ${profile.sadc_classification.agency_name}`,
+                      `SADC / African Agency Matrix · ${profile.sadc_classification.agency_name}`,
+                      `Matrice SADC / Afrique · Agence ${profile.sadc_classification.agency_name}`,
+                    )}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-zinc-700">
                     {profile.sadc_classification.advisory_summary_pt}
@@ -96,10 +100,14 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {profile.sadc_classification.is_promoted ? (
-                    <Badge variant="success">PROMOVIDO_COM_INCENTIVOS</Badge>
+                    <Badge variant="success">
+                      {tri(locale, "PROMOVIDO COM INCENTIVOS", "PROMOTED WITH INCENTIVES", "PROMU AVEC INCITATIONS")}
+                    </Badge>
                   ) : null}
                   {profile.sadc_classification.is_structural_need ? (
-                    <Badge variant="warning">NECESSIDADE_ESTRUTURAL</Badge>
+                    <Badge variant="warning">
+                      {tri(locale, "NECESSIDADE ESTRUTURAL", "STRUCTURAL NEED", "BESOIN STRUCTUREL")}
+                    </Badge>
                   ) : null}
                 </div>
               </div>
@@ -111,7 +119,7 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
                       key={`p-${niche}`}
                       className="rounded-md bg-emerald-100/80 px-2 py-0.5 text-[11px] font-medium text-emerald-900"
                     >
-                      Incentivo: {niche}
+                      {tri(locale, "Incentivo:", "Incentive:", "Incitation :")} {niche}
                     </span>
                   ))}
                   {profile.sadc_classification.deficit_niches_pt.map((niche) => (
@@ -119,7 +127,7 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
                       key={`d-${niche}`}
                       className="rounded-md bg-amber-100/80 px-2 py-0.5 text-[11px] font-medium text-amber-900"
                     >
-                      Défice: {niche}
+                      {tri(locale, "Défice:", "Deficit:", "Déficit :")} {niche}
                     </span>
                   ))}
                 </div>

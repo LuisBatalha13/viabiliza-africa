@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { IntegrationSetting } from "@/lib/types/admin";
@@ -41,7 +42,7 @@ const INTEGRATION_FIELDS: Record<string, { key: string; label: string; secret?: 
 
 export function AdminIntegrationsPanel() {
   const { locale, intlLocale } = useI18n();
-  const en = locale === "en";
+  const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
   const [items, setItems] = useState<IntegrationSetting[]>([]);
   const [loading, setLoading] = useState(true);
   const [testing, setTesting] = useState<string | null>(null);
@@ -55,11 +56,11 @@ export function AdminIntegrationsPanel() {
       const res = await adminApi.listIntegrations();
       setItems(res.items ?? []);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Failed to load" : "Erro ao carregar");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao carregar", "Failed to load", "Échec du chargement"));
     } finally {
       setLoading(false);
     }
-  }, [en]);
+  }, [t3]);
 
   useEffect(() => {
     void load();
@@ -85,11 +86,11 @@ export function AdminIntegrationsPanel() {
         if (v && v !== "••••••••") payload[k] = v;
       }
       await adminApi.updateIntegration(editing.integration_key, { settings: payload, is_active: editing.is_active });
-      toast.success(en ? "Integration updated" : "Integração actualizada");
+      toast.success(t3("Integração actualizada", "Integration updated", "Intégration mise à jour"));
       setEditing(null);
       void load();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Save failed" : "Falha ao guardar");
+      toast.error(error instanceof ApiError ? error.message : t3("Falha ao guardar", "Save failed", "Échec de l'enregistrement"));
     } finally {
       setSaving(false);
     }
@@ -101,20 +102,26 @@ export function AdminIntegrationsPanel() {
       const res = await adminApi.testIntegration(key);
       toast[res.success ? "success" : "error"](res.message);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Test failed" : "Teste falhou");
+      toast.error(error instanceof ApiError ? error.message : t3("Teste falhou", "Test failed", "Échec du test"));
     } finally {
       setTesting(null);
     }
   }
 
-  if (loading) return <PageLoader message={en ? "Loading integrations..." : "A carregar integrações..."} />;
+  if (loading) return <PageLoader message={t3("A carregar integrações...", "Loading integrations...", "Chargement des intégrations...")} />;
 
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold">{en ? "Integrations" : "Integrações"}</h2>
-          <p className="text-sm text-zinc-500">{en ? "Secure credential editor + connection test" : "Editor de credenciais + teste de ligação"}</p>
+          <h2 className="text-lg font-semibold">{t3("Integrações", "Integrations", "Intégrations")}</h2>
+          <p className="text-sm text-zinc-500">
+            {t3(
+              "Editor de credenciais + teste de ligação",
+              "Secure credential editor + connection test",
+              "Éditeur sécurisé d'identifiants + test de connexion",
+            )}
+          </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()}>
           <RefreshCw className="h-4 w-4" />
@@ -129,17 +136,17 @@ export function AdminIntegrationsPanel() {
                 <p className="text-xs text-zinc-500">{formatDateTime(item.updated_at, intlLocale)}</p>
               </div>
               <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", item.is_active ? "bg-emerald-100 text-emerald-700" : "bg-zinc-200")}>
-                {item.is_active ? (en ? "Active" : "Activa") : en ? "Inactive" : "Inactiva"}
+                {item.is_active ? t3("Activa", "Active", "Active") : t3("Inactiva", "Inactive", "Inactive")}
               </span>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
               <Button size="sm" variant="outline" onClick={() => openEdit(item)}>
                 <Pencil className="h-3.5 w-3.5" />
-                {en ? "Edit" : "Editar"}
+                {t3("Editar", "Edit", "Modifier")}
               </Button>
               <Button size="sm" variant="outline" disabled={testing === item.integration_key} onClick={() => void handleTest(item.integration_key)}>
                 <Play className="h-3.5 w-3.5" />
-                {en ? "Test" : "Testar"}
+                {t3("Testar", "Test", "Tester")}
               </Button>
             </div>
           </Card>
@@ -149,11 +156,11 @@ export function AdminIntegrationsPanel() {
       <Modal
         open={!!editing}
         onClose={() => setEditing(null)}
-        title={editing ? `${en ? "Edit" : "Editar"} ${editing.integration_key.toUpperCase()}` : ""}
+        title={editing ? `${t3("Editar", "Edit", "Modifier")} ${editing.integration_key.toUpperCase()}` : ""}
         footer={
           <Button onClick={() => void handleSave()} disabled={saving}>
             <Save className="h-4 w-4" />
-            {en ? "Save" : "Guardar"}
+            {t3("Guardar", "Save", "Enregistrer")}
           </Button>
         }
       >

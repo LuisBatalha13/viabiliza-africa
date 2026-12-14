@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
+
 
 def _fnum(val: Any, default: float = 0.0) -> float:
     if val is None or val == "":
@@ -41,7 +43,7 @@ def build_expansion_report_context(
         return None
 
     fx = float(exchange_rate or 1.0)
-    is_en = (language or "pt").strip().lower().startswith("en")
+    lang = normalize_report_lang(language)
     sb = (exp_cf.get("starting_balance_sheet") or {}) if exp_cf else {}
 
     rev_arr = cf.get("revenue") or []
@@ -80,16 +82,40 @@ def build_expansion_report_context(
             }
         )
 
-    def _t(pt: str, en: str) -> str:
-        return en if is_en else pt
+    def _t(pt: str, en: str, fr: str | None = None) -> str:
+        return trilingue(lang, pt, en, fr)
 
     summary_rows = [
-        (_t("Activos Existentes (Balanço Inicial)", "Existing Assets (Opening Balance)"), existing_assets, _t("Base patrimonial pré-existente", "Pre-existing asset base")),
-        (_t("Dívida Financeira Pré-Existente", "Pre-Existing Financial Debt"), existing_debt, _t("Responsabilidades em curso", "Existing debt obligations")),
-        (_t("Receita Histórica / Sem Projecto", "Historical / Without-Project Revenue"), without_rev, _t("Linha de base inercial anual", "Inertial annual baseline")),
-        (_t("EBITDA Histórico de Referência", "Reference Historical EBITDA"), hist_ebitda, _t("Desempenho operacional pré-expansão", "Pre-expansion operating performance")),
-        (_t("Receita Projectada Ano 1 (Com Projecto)", "Projected Year 1 Revenue (With Project)"), with_rev_scaled, _t("Capacidade expandida instalada", "Expanded installed capacity")),
-        (_t("Incremento Anual de Receita (Com - Sem)", "Annual Revenue Uplift (With - Without)"), inc_rev, _t("Ganho líquido de expansão no Ano 1", "Net Year 1 expansion uplift")),
+        (
+            _t("Activos Existentes (Balanço Inicial)", "Existing Assets (Opening Balance)", "Actifs Existants (Bilan d'Ouverture)"),
+            existing_assets,
+            _t("Base patrimonial pré-existente", "Pre-existing asset base", "Base patrimoniale préexistante"),
+        ),
+        (
+            _t("Dívida Financeira Pré-Existente", "Pre-Existing Financial Debt", "Dette Financière Préexistante"),
+            existing_debt,
+            _t("Responsabilidades em curso", "Existing debt obligations", "Engagements financiers en cours"),
+        ),
+        (
+            _t("Receita Histórica / Sem Projecto", "Historical / Without-Project Revenue", "Chiffre d'Affaires Historique / Sans Projet"),
+            without_rev,
+            _t("Linha de base inercial anual", "Inertial annual baseline", "Ligne de base inertielle annuelle"),
+        ),
+        (
+            _t("EBITDA Histórico de Referência", "Reference Historical EBITDA", "EBITDA Historique de Référence"),
+            hist_ebitda,
+            _t("Desempenho operacional pré-expansão", "Pre-expansion operating performance", "Performance opérationnelle pré-expansion"),
+        ),
+        (
+            _t("Receita Projectada Ano 1 (Com Projecto)", "Projected Year 1 Revenue (With Project)", "Chiffre d'Affaires Projeté Année 1 (Avec Projet)"),
+            with_rev_scaled,
+            _t("Capacidade expandida instalada", "Expanded installed capacity", "Capacité installée étendue"),
+        ),
+        (
+            _t("Incremento Anual de Receita (Com - Sem)", "Annual Revenue Uplift (With - Without)", "Gain Annuel de Revenus (Avec - Sans)"),
+            inc_rev,
+            _t("Ganho líquido de expansão no Ano 1", "Net Year 1 expansion uplift", "Gain net d'expansion à l'Année 1"),
+        ),
     ]
     return {
         "is_expansion": True,

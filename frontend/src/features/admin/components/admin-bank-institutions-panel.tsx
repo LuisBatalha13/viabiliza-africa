@@ -9,6 +9,7 @@ import { BankLogoBadge } from "@/features/financier/components/bank-logo-badge";
 import { PageLoader } from "@/components/ui/spinner";
 import { RegisterBankUserModal } from "@/features/admin/components/register-bank-user-modal";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { usersApi } from "@/lib/api/users-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { User } from "@/lib/types/auth";
@@ -16,7 +17,6 @@ import { FinancierStatusPill } from "@/features/financier/components/financier-s
 
 export function AdminBankInstitutionsPanel() {
   const { t, locale } = useI18n();
-  const en = locale === "en";
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -89,7 +89,7 @@ export function AdminBankInstitutionsPanel() {
                 <div>
                   <p className="font-semibold text-[#011636]">{code.toUpperCase()}</p>
                   <p className="text-xs text-zinc-500">
-                    {list.length} {en ? "portal user(s)" : "acesso(s) ao portal"}
+                    {list.length} {tri(locale, "acesso(s) ao portal", "portal user(s)", "utilisateur(s) du portail")}
                   </p>
                 </div>
               </div>
@@ -105,7 +105,11 @@ export function AdminBankInstitutionsPanel() {
                     </div>
                     <FinancierStatusPill
                       status={u.is_active ? "on_track" : "critical"}
-                      label={u.is_active ? (en ? "Active" : "Activo") : en ? "Inactive" : "Inactivo"}
+                      label={
+                        u.is_active
+                          ? tri(locale, "Activo", "Active", "Actif")
+                          : tri(locale, "Inactivo", "Inactive", "Inactif")
+                      }
                     />
                   </li>
                 ))}

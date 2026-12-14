@@ -22,6 +22,11 @@ from app.domain.catalog.economic_context import (
     compute_economic_impact_metrics,
     compute_equity_valuation_metrics,
 )
+from app.domain.catalog.report_i18n_fr import (
+    normalize_report_lang,
+    translate_en_to_fr_report_text,
+    trilingue,
+)
 from app.domain.enums.report_deliverable import ReportDeliverable
 from app.infrastructure.pdf.report_themes import ReportTheme, get_report_theme
 
@@ -60,7 +65,7 @@ class PitchDeckPptxGenerator:
     ) -> bytes:
         style = template_style or getattr(data, "template_style", "modern") or "modern"
         theme: ReportTheme = get_report_theme(style)
-        lang = getattr(data, "report_language", "pt") or "pt"
+        lang = normalize_report_lang(getattr(data, "report_language", "pt"))
         currency = getattr(data, "report_currency", "AOA") or "AOA"
         fx = float(getattr(data, "exchange_rate", 1.0) or 1.0)
         p = data.project
@@ -94,18 +99,16 @@ class PitchDeckPptxGenerator:
         def _aoa_compact(aoa_amount: Any) -> str:
             return _compact_raw(_num(aoa_amount, 0.0) * aoa_to_report_fx)
 
-        is_en_doc = (lang or "pt").strip().lower().startswith("en")
-
-        def _t(pt: str, en: str) -> str:
-            return en if is_en_doc else pt
+        def _t(pt: str, en: str, fr: str | None = None) -> str:
+            return trilingue(lang, pt, en, fr)
 
         from app.domain.catalog.vuiff_framework import compute_vuiff_assessment, get_country_institutional_profile
 
         cp = get_country_institutional_profile(getattr(p, "country", None))
-        c_name = cp["name_en"] if is_en_doc else cp["name"]
-        c_strat = cp["strategy_en"] if is_en_doc else cp["strategy"]
-        c_acc = cp["accounting_en"] if is_en_doc else cp["accounting_pt"]
-        c_labor = cp["labor_en"] if is_en_doc else cp["labor_pt"]
+        c_name = _t(cp["name"], cp["name_en"], cp.get("name_fr"))
+        c_strat = _t(cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
+        c_acc = _t(cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
+        c_labor = _t(cp["labor_pt"], cp["labor_en"], cp.get("labor_fr"))
 
         diag = data.bankable_diagnostics or compute_bankable_diagnostic_metrics(
             sector=p.sector,
@@ -116,6 +119,7 @@ class PitchDeckPptxGenerator:
             cost_items=data.cost_items,
             province=getattr(p, "company_province", None),
         )
+        cat_lang = "en" if lang in ("en", "fr") else "pt"
         eco = compute_economic_impact_metrics(
             sector=p.sector,
             product_name=getattr(p, "company_activity", None) or p.name,
@@ -124,16 +128,31 @@ class PitchDeckPptxGenerator:
             cost_items=data.cost_items,
             bankable_diagnostics=diag,
             exchange_rate=fx,
-            language=lang,
+            language=cat_lang,
         )
         eq = compute_equity_valuation_metrics(
             cash_flows=cf,
             indicators_summary=s,
             assumptions=assump,
             exchange_rate=fx,
-            language=lang,
+            language=cat_lang,
         )
-        deliv_meta = ReportDeliverable.resolve(getattr(data, "deliverable_format", None)).meta()
+        if lang == "fr":
+            for ek in ("sector_label", "international_economy_pt", "world_product_pt", "national_economy_pt"):
+                if eco.get(ek):
+                    eco[ek] = translate_en_to_fr_report_text(eco[ek])
+            for m_row in eq.get("multiples_table") or []:
+                if isinstance(m_row, dict):
+                    for mk, mv in list(m_row.items()):
+                        if isinstance(mv, str):
+                            m_row[mk] = translate_en_to_fr_report_text(mv)
+            for ex_row in eq.get("exit_options") or []:
+                if isinstance(ex_row, dict):
+                    for xk, xv in list(ex_row.items()):
+                        if isinstance(xv, str):
+                            ex_row[xk] = translate_en_to_fr_report_text(xv)
+
+        deliv_meta = ReportDeliverable.resolve(getattr(data, "deliverable_format", None)).meta(lang)
 
         vuiff = compute_vuiff_assessment(
             project=p,
@@ -146,8 +165,15 @@ class PitchDeckPptxGenerator:
             equity_valuation=eq,
             monte_carlo=data.monte_carlo,
             ine_import_context=getattr(data, "ine_import_context", None),
-            language=lang,
+            language=cat_lang,
         )
+        if lang == "fr":
+            vuiff["vuiff_index"]["decision"] = translate_en_to_fr_report_text(vuiff["vuiff_index"].get("decision"))
+            vuiff["vuiff_index"]["rating"] = translate_en_to_fr_report_text(vuiff["vuiff_index"].get("rating"))
+            for pr in vuiff["vuiff_index"].get("pillars") or []:
+                if pr.get("label"):
+                    pr["label"] = translate_en_to_fr_report_text(pr["label"])
+
         from app.domain.catalog.institutional_models import compute_institutional_dossier
 
         inst_info = (
@@ -161,7 +187,7 @@ class PitchDeckPptxGenerator:
                 economic_impact=eco,
                 equity_valuation=eq,
                 cost_items=data.cost_items,
-                language=lang,
+                language=cat_lang,
             )
             if institutional_model
             else {}
@@ -201,15 +227,19 @@ class PitchDeckPptxGenerator:
             if s.get("payback_discounted_years") is not None
             else (s.get("payback_discounted") or s.get("payback_years") or s.get("payback_simple"))
         )
-        yr_u = _t("Anos", "Years")
+        yr_u = _t("Anos", "Years", "Ans")
         pb_str = f"{_num(payback):.1f} {yr_u}" if payback is not None else f"> {horizon} {yr_u}"
         dscr_min = s.get("dscr_min")
-        dscr_str = f"{_num(dscr_min):.2f}x" if dscr_min is not None else _t("N/A (0% Dívida)", "N/A (0% Debt)")
+        dscr_str = f"{_num(dscr_min):.2f}x" if dscr_min is not None else _t("N/A (0% Dívida)", "N/A (0% Debt)", "N/A (0% Dette)")
         il_val = _num(s.get("pi") or s.get("profitability_index"), 0.0)
         b_idx = diag.get("bankability_index") or {}
         bank_score = _num(b_idx.get("overall_score_pct"), 0.0)
         viable = vpl > 0 and (dscr_min is None or _num(dscr_min) >= 1.2)
-        verdict = _t("PROJECTO VIÁVEL · BANCÁVEL", "VIABLE · BANKABLE PROJECT") if viable else _t("ANÁLISE RECOMENDADA / REESTRUTURAÇÃO", "REVIEW / RESTRUCTURING ADVISED")
+        verdict = (
+            _t("PROJECTO VIÁVEL · BANCÁVEL", "VIABLE · BANKABLE PROJECT", "PROJET VIABLE · FINANÇABLE")
+            if viable
+            else _t("ANÁLISE RECOMENDADA / REESTRUTURAÇÃO", "REVIEW / RESTRUCTURING ADVISED", "RÉVISION / RESTRUCTURATION RECOMMANDÉE")
+        )
 
         def _set_slide_bg(slide, color: RGBColor) -> None:
             fill = slide.background.fill
@@ -244,7 +274,7 @@ class PitchDeckPptxGenerator:
             ft = slide.shapes.add_textbox(Inches(0.55), Inches(7.12), Inches(12.2), Inches(0.3))
             ftf = ft.text_frame
             fp = ftf.paragraphs[0]
-            fp.text = f"ViabilizA+ {_t('África', 'Africa')}  ·  {p.name} ({p.company_name or _t('Promotor', 'Sponsor')})  ·  {_t('Moeda', 'Currency')}: {currency}  ·  Slide {num_label}/12"
+            fp.text = f"ViabilizA+ {_t('África', 'Africa', 'Afrique')}  ·  {p.name} ({p.company_name or _t('Promotor', 'Sponsor', 'Promoteur')})  ·  {_t('Moeda', 'Currency', 'Devise')}: {currency}  ·  {_t('Slide', 'Slide', 'Diapo')} {num_label}/12"
             fp.font.size = Pt(9.5)
             fp.font.color.rgb = c_muted
 
@@ -321,9 +351,9 @@ class PitchDeckPptxGenerator:
 
             include_guide = bool(getattr(data, "include_teacher_guide", True))
             pack = build_academic_pedagogical_pack(data, include_teacher_guide=include_guide)
-            is_en = pack.get("language") == "en"
+            plang = normalize_report_lang(pack.get("language") or lang)
             capm = pack["capm_breakdown"]
-            yr_lbl = "Yr" if is_en else "Ano"
+            yr_lbl = trilingue(plang, "Ano", "Yr", "An")
             revs_op = [_num(cf.get("revenue")[i]) for i in op_idx] if cf.get("revenue") else [0.0] * len(op_idx)
             ebits_op = [_num(cf.get("ebitda")[i]) for i in op_idx] if cf.get("ebitda") else [0.0] * len(op_idx)
             nets_op = [_num(cf.get("net_income")[i]) for i in op_idx] if cf.get("net_income") else [0.0] * len(op_idx)
@@ -345,17 +375,19 @@ class PitchDeckPptxGenerator:
             b_l.fill.fore_color.rgb = c_accent
             b_l.line.fill.background()
             bp_l = b_l.text_frame.paragraphs[0]
-            if is_en:
-                bp_l.text = (
-                    "  UNIVERSITY LECTURE DECK · INSTRUCTOR EDITION (WITH KEY)"
-                    if include_guide
-                    else "  UNIVERSITY LECTURE DECK · STUDENT WORKBOOK"
+            if include_guide:
+                bp_l.text = trilingue(
+                    plang,
+                    "  AULA DIDÁCTICA UNIVERSITÁRIA · EDIÇÃO DOCENTE (COM GABARITO)",
+                    "  UNIVERSITY LECTURE DECK · INSTRUCTOR EDITION (WITH KEY)",
+                    "  SUPPORT DE COURS UNIVERSITAIRE · ÉDITION ENSEIGNANT (AVEC CORRIGÉ)",
                 )
             else:
-                bp_l.text = (
-                    "  AULA DIDÁCTICA UNIVERSITÁRIA · EDIÇÃO DOCENTE (COM GABARITO)"
-                    if include_guide
-                    else "  AULA DIDÁCTICA UNIVERSITÁRIA · CADERNO DO ESTUDANTE"
+                bp_l.text = trilingue(
+                    plang,
+                    "  AULA DIDÁCTICA UNIVERSITÁRIA · CADERNO DO ESTUDANTE",
+                    "  UNIVERSITY LECTURE DECK · STUDENT WORKBOOK",
+                    "  SUPPORT DE COURS UNIVERSITAIRE · CAHIER ÉTUDIANT",
                 )
             bp_l.font.bold = True
             bp_l.font.size = Pt(11)
@@ -365,30 +397,31 @@ class PitchDeckPptxGenerator:
             ttf_l = tb_l.text_frame
             ttf_l.word_wrap = True
             lp1 = ttf_l.paragraphs[0]
-            lp1.text = f"{'Case Study' if is_en else 'Estudo de Caso'}: {p.name}"
+            lp1.text = f"{trilingue(plang, 'Estudo de Caso', 'Case Study', 'Étude de Cas')}: {p.name}"
             lp1.font.bold = True
             lp1.font.size = Pt(34)
             lp1.font.color.rgb = c_white
             lp2 = ttf_l.add_paragraph()
-            lp2.text = f"{p.company_name or ('Sponsor Entity' if is_en else 'Entidade Promotora')} · {eco.get('sector_label') or eco['sector_label_pt']}"
+            lp2.text = f"{p.company_name or trilingue(plang, 'Entidade Promotora', 'Sponsor Entity', 'Entité Promotrice')} · {eco.get('sector_label') or eco['sector_label_pt']}"
             lp2.font.size = Pt(18)
             lp2.font.color.rgb = RGBColor(200, 230, 225)
             lp2.space_before = Pt(10)
             lp3 = ttf_l.add_paragraph()
-            lp3.text = (
-                f"{p.company_province or ''}, {capm['country_label']} · {horizon}-Year Horizon · Nominal WACC {pack['wacc_pct']:.2f}% (Real {capm['wacc_real_pct']:.2f}%) · IFRS / AfDB"
-                if is_en
-                else f"{p.company_province or ''}, {capm['country_label']} · Horizonte {horizon} Anos · WACC {pack['wacc_pct']:.2f}% (Real {capm['wacc_real_pct']:.2f}%) · IFC / BNA / AfDB"
+            lp3.text = trilingue(
+                plang,
+                f"{p.company_province or ''}, {capm['country_label']} · Horizonte {horizon} Anos · WACC {pack['wacc_pct']:.2f}% (Real {capm['wacc_real_pct']:.2f}%) · IFC / BNA / AfDB",
+                f"{p.company_province or ''}, {capm['country_label']} · {horizon}-Year Horizon · Nominal WACC {pack['wacc_pct']:.2f}% (Real {capm['wacc_real_pct']:.2f}%) · IFRS / AfDB",
+                f"{p.company_province or ''}, {capm['country_label']} · Horizon {horizon} Ans · CMPC Nominal {pack['wacc_pct']:.2f}% (Réel {capm['wacc_real_pct']:.2f}%) · IFRS / BAD",
             )
             lp3.font.size = Pt(13)
             lp3.font.color.rgb = RGBColor(180, 200, 215)
             lp3.space_before = Pt(8)
 
             lcover_metrics = [
-                ("GLOBAL OUTLAY (I0 = CAPEX+NWC0)" if is_en else "INVESTIMENTO (I0 = CAPEX + NFM0)", _compact(i0_val), f"CAPEX {_compact(capex_val)} · NFM0 {_compact(nfm0_val)}"),
-                ("NET PRESENT VALUE (NPV)" if is_en else "CRIAÇÃO DE VALOR (VAL)", _compact(vpl), f"WACC {pack['wacc_pct']:.2f}% | Ke {capm['ke_usd_pct']:.1f}%"),
-                ("RETURN (IRR / PAYBACK)" if is_en else "RETORNO (TIR / PAYBACK)", tir_str, f"Payback {pb_str}"),
-                ("ECONOMIC VALUE (GVA)" if is_en else "IMPACTO NACIONAL (VAB)", _compact(eco["vab_total"]), f"Min DSCR {dscr_str}"),
+                (trilingue(plang, "INVESTIMENTO (I0 = CAPEX + NFM0)", "GLOBAL OUTLAY (I0 = CAPEX+NWC0)", "INVESTISSEMENT (I0 = CAPEX + BFR0)"), _compact(i0_val), f"CAPEX {_compact(capex_val)} · {trilingue(plang, 'NFM0', 'NWC0', 'BFR0')} {_compact(nfm0_val)}"),
+                (trilingue(plang, "CRIAÇÃO DE VALOR (VAL)", "NET PRESENT VALUE (NPV)", "CRÉATION DE VALEUR (VAN)"), _compact(vpl), f"WACC {pack['wacc_pct']:.2f}% | Ke {capm['ke_usd_pct']:.1f}%"),
+                (trilingue(plang, "RETORNO (TIR / PAYBACK)", "RETURN (IRR / PAYBACK)", "RENTABILITÉ (TRI / PAYBACK)"), tir_str, f"Payback {pb_str}"),
+                (trilingue(plang, "IMPACTO NACIONAL (VAB)", "ECONOMIC VALUE (GVA)", "VALEUR AJOUTÉE (VAB)"), _compact(eco["vab_total"]), f"Min DSCR {dscr_str}"),
             ]
             for idx, (m_t, m_v, m_s) in enumerate(lcover_metrics):
                 _card(ls1, 0.75 + idx * 3.02, 4.45, 2.85, 1.55, m_t, m_v, m_s, accent=c_accent if idx % 2 else c_sec)
@@ -403,29 +436,41 @@ class PitchDeckPptxGenerator:
             ls2 = prs.slides.add_slide(blank)
             _header_footer(
                 ls2, "02",
-                "LEARNING OBJECTIVES & SEMINAR ROADMAP" if is_en else "OBJECTIVOS PEDAGÓGICOS & ROTEIRO DO SEMINÁRIO",
-                "Analytical Competencies Built on Live SSoT Project Actuals" if is_en else "Competências Analíticas Trabalhadas a Partir dos Dados SSoT do Projecto",
+                trilingue(plang, "OBJECTIVOS PEDAGÓGICOS & ROTEIRO DO SEMINÁRIO", "LEARNING OBJECTIVES & SEMINAR ROADMAP", "OBJECTIFS PÉDAGOGIQUES & FEUILLE DE ROUTE"),
+                trilingue(plang, "Competências Analíticas Trabalhadas a Partir dos Dados SSoT do Projecto", "Analytical Competencies Built on Live SSoT Project Actuals", "Compétences Analytiques Développées à Partir des Données SSoT du Projet"),
             )
-            roadmap = (
+            roadmap = trilingue(
+                plang,
+                [
+                    ["Módulo 1 (Slides 3–4)", "Estrutura de Investimento I0 & DRE", "Separar CAPEX vs NFM0 e EBITDA vs Lucro Líquido Contabilístico"],
+                    ["Módulo 2 (Slides 5–6)", "CAPM Soberano, (1+WACC)^-t, VAL & TIR", "Provar manualmente cada fluxo FCFF descontado e a taxa real de Fisher"],
+                    ["Módulo 3 (Slides 7–8)", "Bancabilidade DSCR & Análise de Risco", "Avaliar solvabilidade BNA/IFC (>= 1.20x–1.25x) e stress +4 p.p. no WACC"],
+                    ["Módulo 4 (Slides 9–10)", "Macroeconomia VAB/INE & Conceitos-Chave", "Ligar rentabilidade privada ao impacto nacional, divisas e IFC PS1–PS8"],
+                    ["Módulo 5 (Slides 11–12)", "Caso de Estudo, Questões & Gabarito", "6 perguntas quantitativas/qualitativas para debate ou exame universitário"],
+                ],
                 [
                     ["Module 1 (Slides 3–4)", "Global Outlay I0 & P&L Structure", "Separate CAPEX vs NWC0 and EBITDA vs Accounting Net Income"],
                     ["Module 2 (Slides 5–6)", "CAPM Sovereign Risk, (1+r)^-t & NPV/IRR", "Audit manual FCFF discounting, Fisher real WACC and capital budgeting criteria"],
                     ["Module 3 (Slides 7–8)", "Bankability (DSCR) & Risk Stress Test", "Test debt service coverage (>= 1.25x), +4 pp WACC shock and Monte Carlo"],
                     ["Module 4 (Slides 9–10)", "Macro Impact (GVA / FX) & Bilingual Glossary", "Bridge corporate finance to AfDB economic impact and IFC PS1–PS8"],
                     ["Module 5 (Slides 11–12)", "Case Study Questions & Instructor Key", "6 quantitative/policy seminar questions + verified solution key"],
-                ]
-                if is_en
-                else [
-                    ["Módulo 1 (Slides 3–4)", "Estrutura de Investimento I0 & DRE", "Separar CAPEX vs NFM0 e EBITDA vs Lucro Líquido Contabilístico"],
-                    ["Módulo 2 (Slides 5–6)", "CAPM Soberano, (1+WACC)^-t, VAL & TIR", "Provar manualmente cada fluxo FCFF descontado e a taxa real de Fisher"],
-                    ["Módulo 3 (Slides 7–8)", "Bancabilidade DSCR & Análise de Risco", "Avaliar solvabilidade BNA/IFC (>= 1.20x–1.25x) e stress +4 p.p. no WACC"],
-                    ["Módulo 4 (Slides 9–10)", "Macroeconomia VAB/INE & Conceitos-Chave", "Ligar rentabilidade privada ao impacto nacional, divisas e IFC PS1–PS8"],
-                    ["Módulo 5 (Slides 11–12)", "Caso de Estudo, Questões & Gabarito", "6 perguntas quantitativas/qualitativas para debate ou exame universitário"],
-                ]
+                ],
+                [
+                    ["Module 1 (Diapos 3–4)", "Investissement Initial I0 & Compte de Résultat", "Distinguer CAPEX vs BFR0 et EBE/EBITDA vs Résultat Net Comptable"],
+                    ["Module 2 (Diapos 5–6)", "MEDAF/CAPM Souverain, (1+r)^-t, VAN & TRI", "Vérifier l'actualisation des FCFF, le CMPC réel de Fisher et les critères"],
+                    ["Module 3 (Diapos 7–8)", "Bancabilité (DSCR) & Test de Résistance", "Tester la couverture de dette (>= 1,25x), choc +4 p.p. CMPC et Monte-Carlo"],
+                    ["Module 4 (Diapos 9–10)", "Impact Macro (VAB / Devises) & Glossaire", "Relier finance d'entreprise à l'impact économique BAD et normes IFC PS1–PS8"],
+                    ["Module 5 (Diapos 11–12)", "Étude de Cas, Questions & Corrigé", "6 questions quantitatives et de politique financière + corrigé détaillé"],
+                ],
             )
             _table(
                 ls2, 0.55, 1.3, 12.22, 5.45,
-                ["SESSION MODULE", "CORE TOPIC", "COMPETENCY / LEARNING OUTCOME"] if is_en else ["ETAPA DA AULA", "TEMA CENTRAL", "COMPETÊNCIA / RESULTADO ESPERADO"],
+                trilingue(
+                    plang,
+                    ["ETAPA DA AULA", "TEMA CENTRAL", "COMPETÊNCIA / RESULTADO ESPERADO"],
+                    ["SESSION MODULE", "CORE TOPIC", "COMPETENCY / LEARNING OUTCOME"],
+                    ["MODULE DU COURS", "THÈME CENTRAL", "COMPÉTENCE / ACQUIS VISÉ"],
+                ),
                 roadmap, [2.7, 3.8, 5.72],
             )
 
@@ -433,21 +478,21 @@ class PitchDeckPptxGenerator:
             ls3 = prs.slides.add_slide(blank)
             _header_footer(
                 ls3, "03",
-                "STEP 1 — GLOBAL INVESTMENT (I0 = CAPEX + NWC0)" if is_en else "PASSO 1 — INVESTIMENTO GLOBAL (I0 = CAPEX + NFM0)",
-                "Why Initial Net Working Capital Integrates into Year-0 Outlay" if is_en else "Porque o Capital Circulante Inicial Integra a Saída do Ano 0",
+                trilingue(plang, "PASSO 1 — INVESTIMENTO GLOBAL (I0 = CAPEX + NFM0)", "STEP 1 — GLOBAL INVESTMENT (I0 = CAPEX + NWC0)", "ÉTAPE 1 — INVESTISSEMENT GLOBAL (I0 = CAPEX + BFR0)"),
+                trilingue(plang, "Porque o Capital Circulante Inicial Integra a Saída do Ano 0", "Why Initial Net Working Capital Integrates into Year-0 Outlay", "Pourquoi le BFR Initial s'Intègre dans la Sortie de Trésorerie An 0"),
             )
             f0 = pack["formulas_walkthrough"][0]
-            _card(ls3, 0.55, 1.25, 3.9, 1.5, "INITIAL CAPEX" if is_en else "CAPEX INICIAL", _compact(capex_val), "Fixed & intangible assets" if is_en else "Imobilizado tangível e intangível")
-            _card(ls3, 4.7, 1.25, 3.9, 1.5, "INITIAL NWC (NWC0)" if is_en else "NFM INICIAL (ANO 0)", _compact(nfm0_val), "Inventory + receivables net of payables" if is_en else "Existências + clientes líquidos de fornecedores")
-            _card(ls3, 8.85, 1.25, 3.9, 1.5, "GLOBAL OUTLAY (I0)" if is_en else "INVESTIMENTO TOTAL (I0)", _compact(i0_val), f0["formula"])
+            _card(ls3, 0.55, 1.25, 3.9, 1.5, trilingue(plang, "CAPEX INICIAL", "INITIAL CAPEX", "CAPEX INITIAL"), _compact(capex_val), trilingue(plang, "Imobilizado tangível e intangível", "Fixed & intangible assets", "Immobilisations corporelles et incorporelles"))
+            _card(ls3, 4.7, 1.25, 3.9, 1.5, trilingue(plang, "NFM INICIAL (ANO 0)", "INITIAL NWC (NWC0)", "BFR INITIAL (BFR0)"), _compact(nfm0_val), trilingue(plang, "Existências + clientes líquidos de fornecedores", "Inventory + receivables net of payables", "Stocks + créances clients nets des fournisseurs"))
+            _card(ls3, 8.85, 1.25, 3.9, 1.5, trilingue(plang, "INVESTIMENTO TOTAL (I0)", "GLOBAL OUTLAY (I0)", "INVESTISSEMENT TOTAL (I0)"), _compact(i0_val), f0["formula"])
             _table(
                 ls3, 0.55, 3.0, 12.22, 3.7,
-                ["DECISION COMPONENT" if is_en else "COMPONENTE DE DECISÃO", "DEFINITION & CASE APPLICATION" if is_en else "DEFINIÇÃO & SUBSTITUIÇÃO NO CASO"],
+                trilingue(plang, ["COMPONENTE DE DECISÃO", "DEFINIÇÃO & SUBSTITUIÇÃO NO CASO"], ["DECISION COMPONENT", "DEFINITION & CASE APPLICATION"], ["COMPOSANTE DE DÉCISION", "DÉFINITION & APPLICATION AU CAS"]),
                 [
-                    ["General Formula" if is_en else "Fórmula Geral", f0["formula"]],
-                    ["Variables" if is_en else "Variáveis", f0["variables"]],
-                    ["Live Case Substitution" if is_en else "Aplicação Numérica Real", f0["substitution"]],
-                    ["Classroom Pitfall" if is_en else "Erro Comum em Aula", f0["pedagogical_note"]],
+                    [trilingue(plang, "Fórmula Geral", "General Formula", "Formule Générale"), f0["formula"]],
+                    [trilingue(plang, "Variáveis", "Variables", "Variables"), f0["variables"]],
+                    [trilingue(plang, "Aplicação Numérica Real", "Live Case Substitution", "Application Numérique Réelle"), f0["substitution"]],
+                    [trilingue(plang, "Erro Comum em Aula", "Classroom Pitfall", "Erreur Fréquente"), f0["pedagogical_note"]],
                 ],
                 [3.4, 8.82],
             )
@@ -456,27 +501,27 @@ class PitchDeckPptxGenerator:
             ls4 = prs.slides.add_slide(blank)
             _header_footer(
                 ls4, "04",
-                "STEP 2 — INCOME STATEMENT (EBITDA VS. NET INCOME)" if is_en else "PASSO 2 — DEMONSTRAÇÃO DE RESULTADOS (EBITDA VS. LUCRO LÍQUIDO)",
-                "Why Cash Valuation Starts from EBITDA Rather than Accounting Profit" if is_en else "Porque Partimos do EBITDA e Não do Lucro Líquido para Medir Caixa",
+                trilingue(plang, "PASSO 2 — DEMONSTRAÇÃO DE RESULTADOS (EBITDA VS. LUCRO LÍQUIDO)", "STEP 2 — INCOME STATEMENT (EBITDA VS. NET INCOME)", "ÉTAPE 2 — COMPTE DE RÉSULTAT (EBITDA VS. RÉSULTAT NET)"),
+                trilingue(plang, "Porque Partimos do EBITDA e Não do Lucro Líquido para Medir Caixa", "Why Cash Valuation Starts from EBITDA Rather than Accounting Profit", "Pourquoi l'Évaluation des Flux Part de l'EBITDA et Non du Résultat Net"),
             )
             cd_dre = CategoryChartData()
             cd_dre.categories = [f"{yr_lbl} {y}" for y in op_years]
-            cd_dre.add_series("Revenue" if is_en else "Receita", [round(v * fx, 2) for v in revs_op])
+            cd_dre.add_series(trilingue(plang, "Receita", "Revenue", "Chiffre d'affaires"), [round(v * fx, 2) for v in revs_op])
             cd_dre.add_series("EBITDA", [round(v * fx, 2) for v in ebits_op])
-            cd_dre.add_series("Net Income" if is_en else "Lucro Líquido", [round(v * fx, 2) for v in nets_op])
+            cd_dre.add_series(trilingue(plang, "Lucro Líquido", "Net Income", "Résultat Net"), [round(v * fx, 2) for v in nets_op])
             ch_dre = ls4.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.55), Inches(1.25), Inches(7.1), Inches(5.5), cd_dre).chart
             ch_dre.has_legend = True
             ch_dre.legend.position = XL_LEGEND_POSITION.BOTTOM
-            _card(ls4, 7.85, 1.25, 4.9, 1.7, "CLASSROOM RULE: DEPRECIATION" if is_en else "CONCEITO DE AULA: DEPRECIAÇÃO", "Non-Cash Charge" if is_en else "Custo Não-Caixa", "Lowers accounting EBT & tax shield without leaving the bank account." if is_en else "Reduz o lucro contabilístico e gera poupança fiscal, mas não sai do banco no exercício.")
-            _card(ls4, 7.85, 3.15, 4.9, 1.7, "CUMULATIVE EBITDA" if is_en else "EBITDA ACUMULADO", _compact(sum(ebits_op)), f"{'Avg margin' if is_en else 'Margem média'}: {(sum(ebits_op) / sum(revs_op) * 100.0 if sum(revs_op) else 0):.1f}%")
-            _card(ls4, 7.85, 5.05, 4.9, 1.7, "CUMULATIVE NET INCOME" if is_en else "LUCRO LÍQUIDO ACUMULADO", _compact(sum(nets_op)), "After D&A, debt interest & corporate tax" if is_en else "Após amortizações, juros e Imposto Industrial")
+            _card(ls4, 7.85, 1.25, 4.9, 1.7, trilingue(plang, "CONCEITO DE AULA: DEPRECIAÇÃO", "CLASSROOM RULE: DEPRECIATION", "RÈGLE CLÉ : AMORTISSEMENT"), trilingue(plang, "Custo Não-Caixa", "Non-Cash Charge", "Charge Non Décaissée"), trilingue(plang, "Reduz o lucro contabilístico e gera poupança fiscal, mas não sai do banco no exercício.", "Lowers accounting EBT & tax shield without leaving the bank account.", "Réduit le résultat comptable et l'impôt sans sortie réelle de trésorerie."))
+            _card(ls4, 7.85, 3.15, 4.9, 1.7, trilingue(plang, "EBITDA ACUMULADO", "CUMULATIVE EBITDA", "EBITDA CUMULÉ"), _compact(sum(ebits_op)), f"{trilingue(plang, 'Margem média', 'Avg margin', 'Marge moyenne')}: {(sum(ebits_op) / sum(revs_op) * 100.0 if sum(revs_op) else 0):.1f}%")
+            _card(ls4, 7.85, 5.05, 4.9, 1.7, trilingue(plang, "LUCRO LÍQUIDO ACUMULADO", "CUMULATIVE NET INCOME", "RÉSULTAT NET CUMULÉ"), _compact(sum(nets_op)), trilingue(plang, "Após amortizações, juros e Imposto Industrial", "After D&A, debt interest & corporate tax", "Après dotations, intérêts financiers et impôt"))
 
             # Slide 5: Passo 3 — FCFF & Tabela de Actualização
             ls5 = prs.slides.add_slide(blank)
             _header_footer(
                 ls5, "05",
-                f"{'STEP 3 — DISCOUNTING PROOF' if is_en else 'PASSO 3 — TABELA DE ACTUALIZAÇÃO'} (1 + {pack['wacc_pct']:.2f}%)^-t",
-                "Year-by-Year Proof of Free Cash Flow to the Firm (FCFF) & Cumulative PV" if is_en else "Prova Matemática Anual do Fluxo Livre (FCFF) e Saldo Actualizado",
+                f"{trilingue(plang, 'PASSO 3 — TABELA DE ACTUALIZAÇÃO', 'STEP 3 — DISCOUNTING PROOF', 'ÉTAPE 3 — PREUVE D\'ACTUALISATION')} (1 + {pack['wacc_pct']:.2f}%)^-t",
+                trilingue(plang, "Prova Matemática Anual do Fluxo Livre (FCFF) e Saldo Actualizado", "Year-by-Year Proof of Free Cash Flow to the Firm (FCFF) & Cumulative PV", "Preuve Mathématique Annuelle du Flux Disponible (FCFF) & VA Cumulée"),
             )
             sched_rows = [
                 [
@@ -491,9 +536,12 @@ class PitchDeckPptxGenerator:
             ]
             _table(
                 ls5, 0.55, 1.25, 12.22, 5.5,
-                ["YEAR", "FCFF", "FACTOR (1+r)^-t", "PV", "CUMULATIVE PV", "DISCOUNT FORMULA"]
-                if is_en
-                else ["ANO", "FCFF", "FACTOR (1+r)^-t", "VA (PV)", "VA ACUMULADO", "FÓRMULA DE DESCONTO"],
+                trilingue(
+                    plang,
+                    ["ANO", "FCFF", "FACTOR (1+r)^-t", "VA (PV)", "VA ACUMULADO", "FÓRMULA DE DESCONTO"],
+                    ["YEAR", "FCFF", "FACTOR (1+r)^-t", "PV", "CUMULATIVE PV", "DISCOUNT FORMULA"],
+                    ["ANNÉE", "FCFF", "FACTEUR (1+r)^-t", "VA", "VA CUMULÉE", "FORMULE D'ACTUALISATION"],
+                ),
                 sched_rows, [1.0, 2.2, 1.7, 2.2, 2.3, 2.82],
             )
 
@@ -501,20 +549,20 @@ class PitchDeckPptxGenerator:
             ls6 = prs.slides.add_slide(blank)
             _header_footer(
                 ls6, "06",
-                "STEP 4 — CAPITAL BUDGETING CRITERIA & SOVEREIGN CAPM" if is_en else "PASSO 4 — CRITÉRIOS DE DECISÃO & CAPM SOBERANO",
-                "NPV > 0, IRR > WACC, PI > 1.0x, CAPM (Ke = Rf + β·ERP + CRP) & Fisher" if is_en else "VAL > 0, TIR > WACC, IL > 1.0x, CAPM (Ke = Rf + β·ERP + CRP) & Fisher",
+                trilingue(plang, "PASSO 4 — CRITÉRIOS DE DECISÃO & CAPM SOBERANO", "STEP 4 — CAPITAL BUDGETING CRITERIA & SOVEREIGN CAPM", "ÉTAPE 4 — CRITÈRES DE DÉCISION & MEDAF SOUVERAIN"),
+                trilingue(plang, "VAL > 0, TIR > WACC, IL > 1.0x, CAPM (Ke = Rf + β·ERP + CRP) & Fisher", "NPV > 0, IRR > WACC, PI > 1.0x, CAPM (Ke = Rf + β·ERP + CRP) & Fisher", "VAN > 0, TRI > CMPC, IP > 1,0x, MEDAF (Ke = Rf + β·ERP + CRP) & Fisher"),
             )
-            _card(ls6, 0.55, 1.25, 2.9, 1.55, "NPV (VAL)" if is_en else "VAL (VPL)", _compact(vpl), "Accept if NPV > 0" if is_en else "Aceitar se VAL > 0")
-            _card(ls6, 3.65, 1.25, 2.9, 1.55, "IRR vs WACC" if is_en else "TIR vs WACC", tir_str, f"Nom {pack['wacc_pct']:.2f}% | Real {capm['wacc_real_pct']:.2f}%")
+            _card(ls6, 0.55, 1.25, 2.9, 1.55, trilingue(plang, "VAL (VPL)", "NPV (VAL)", "VAN (NPV)"), _compact(vpl), trilingue(plang, "Aceitar se VAL > 0", "Accept if NPV > 0", "Accepter si VAN > 0"))
+            _card(ls6, 3.65, 1.25, 2.9, 1.55, trilingue(plang, "TIR vs WACC", "IRR vs WACC", "TRI vs CMPC"), tir_str, f"Nom {pack['wacc_pct']:.2f}% | {trilingue(plang, 'Real', 'Real', 'Réel')} {capm['wacc_real_pct']:.2f}%")
             _card(ls6, 6.75, 1.25, 2.9, 1.55, "CAPM Ke (USD)", f"{capm['ke_usd_pct']:.2f}%", f"Rf {capm['rf_pct']}% + CRP {capm['crp_pct']}%")
-            _card(ls6, 9.85, 1.25, 2.9, 1.55, "DISCOUNTED PAYBACK" if is_en else "PAYBACK DESCONTADO", pb_str, f"PI/IL = {il_val:.2f}x")
+            _card(ls6, 9.85, 1.25, 2.9, 1.55, trilingue(plang, "PAYBACK DESCONTADO", "DISCOUNTED PAYBACK", "PAYBACK ACTUALISÉ"), pb_str, f"PI/IL = {il_val:.2f}x")
             f_val = pack["formulas_walkthrough"][1]
             f_capm = pack["formulas_walkthrough"][3]
             _table(
                 ls6, 0.55, 3.05, 12.22, 3.7,
-                ["CRITERION" if is_en else "CRITÉRIO", "FORMULA" if is_en else "FÓRMULA", "CASE SUBSTITUTION" if is_en else "APLICAÇÃO NO CASO", "RULE" if is_en else "REGRA DE DECISÃO"],
+                trilingue(plang, ["CRITÉRIO", "FÓRMULA", "APLICAÇÃO NO CASO", "REGRA DE DECISÃO"], ["CRITERION", "FORMULA", "CASE SUBSTITUTION", "RULE"], ["CRITÈRE", "FORMULE", "APPLICATION AU CAS", "RÈGLE DE DÉCISION"]),
                 [
-                    ["NPV" if is_en else "VAL", f_val["formula"], f_val["substitution"], f_val["pedagogical_note"]],
+                    [trilingue(plang, "VAL", "NPV", "VAN"), f_val["formula"], f_val["substitution"], f_val["pedagogical_note"]],
                     ["CAPM & Fisher", f_capm["formula"], f_capm["substitution"], f_capm["pedagogical_note"]],
                 ],
                 [1.8, 3.3, 3.6, 3.52],
@@ -524,43 +572,54 @@ class PitchDeckPptxGenerator:
             ls7 = prs.slides.add_slide(blank)
             _header_footer(
                 ls7, "07",
-                "STEP 5 — DEBT STRUCTURE & COVERAGE RATIO (DSCR)" if is_en else "PASSO 5 — FINANCIAMENTO & COBERTURA DA DÍVIDA (DSCR)",
-                "Annual Bank Solvency vs. Long-Run NPV (IFC / BNA Prudential Floors)" if is_en else "Solvabilidade Bancária Anual vs. Rentabilidade de Longo Prazo",
+                trilingue(plang, "PASSO 5 — FINANCIAMENTO & COBERTURA DA DÍVIDA (DSCR)", "STEP 5 — DEBT STRUCTURE & COVERAGE RATIO (DSCR)", "ÉTAPE 5 — FINANCEMENT & COUVERTURE DE LA DETTE (DSCR)"),
+                trilingue(plang, "Solvabilidade Bancária Anual vs. Rentabilidade de Longo Prazo", "Annual Bank Solvency vs. Long-Run NPV (IFC / BNA Prudential Floors)", "Solvabilité Bancaire Annuelle vs. Rentabilité à Long Terme (Seuils IFC / BAD)"),
             )
             cd_dscr = CategoryChartData()
             cd_dscr.categories = [f"{yr_lbl} {y}" for y in op_years]
             cd_dscr.add_series("CFADS", [round(v * fx, 2) for v in cfads_op])
-            cd_dscr.add_series("Debt Service" if is_en else "Serviço da Dívida", [round(v * fx, 2) for v in ds_op])
+            cd_dscr.add_series(trilingue(plang, "Serviço da Dívida", "Debt Service", "Service de la Dette"), [round(v * fx, 2) for v in ds_op])
             ch_dscr = ls7.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(0.55), Inches(1.25), Inches(7.1), Inches(5.5), cd_dscr).chart
             ch_dscr.has_legend = True
             ch_dscr.legend.position = XL_LEGEND_POSITION.BOTTOM
             f_dscr = pack["formulas_walkthrough"][4]
-            _card(ls7, 7.85, 1.25, 4.9, 1.65, "MINIMUM DSCR" if is_en else "DSCR MÍNIMO APURADO", dscr_str, "BNA >= 1.20x | IFC / DFI > 1.25x")
-            _card(ls7, 7.85, 3.1, 4.9, 1.75, "COVERAGE FORMULA" if is_en else "FÓRMULA DE COBERTURA", "CFADS / Debt Service" if is_en else "CFADS / Serviço Dívida", f_dscr["substitution"])
-            _card(ls7, 7.85, 5.05, 4.9, 1.7, "BANKING INSIGHT" if is_en else "LIÇÃO PRÁTICA DE CRÉDITO", "Grace Period & Tenor" if is_en else "Carência & Maturidade", f_dscr["pedagogical_note"])
+            _card(ls7, 7.85, 1.25, 4.9, 1.65, trilingue(plang, "DSCR MÍNIMO APURADO", "MINIMUM DSCR", "DSCR MINIMUM CALCULÉ"), dscr_str, "BNA >= 1.20x | IFC / DFI > 1.25x")
+            _card(ls7, 7.85, 3.1, 4.9, 1.75, trilingue(plang, "FÓRMULA DE COBERTURA", "COVERAGE FORMULA", "FORMULE DE COUVERTURE"), trilingue(plang, "CFADS / Serviço Dívida", "CFADS / Debt Service", "CFADS / Service Dette"), f_dscr["substitution"])
+            _card(ls7, 7.85, 5.05, 4.9, 1.7, trilingue(plang, "LIÇÃO PRÁTICA DE CRÉDITO", "BANKING INSIGHT", "ENSEIGNEMENT CRÉDIT"), trilingue(plang, "Carência & Maturidade", "Grace Period & Tenor", "Différé & Maturité"), f_dscr["pedagogical_note"])
 
             # Slide 8: Passo 6 — Análise de Risco & Teste de Stress WACC
             ls8 = prs.slides.add_slide(blank)
             _header_footer(
                 ls8, "08",
-                "STEP 6 — DETERMINISTIC VS. STOCHASTIC RISK (MONTE CARLO)" if is_en else "PASSO 6 — RISCO DETERMINÍSTICO VS. ESTOCÁSTICO (MONTE CARLO)",
-                f"{'Monetary Stress Shock (+4.0 pp WACC' if is_en else 'Impacto de Choque Monetário (+4 p.p. no WACC'} → {(pack['wacc_pct'] + 4.0):.2f}%)",
+                trilingue(plang, "PASSO 6 — RISCO DETERMINÍSTICO VS. ESTOCÁSTICO (MONTE CARLO)", "STEP 6 — DETERMINISTIC VS. STOCHASTIC RISK (MONTE CARLO)", "ÉTAPE 6 — RISQUE DÉTERMINISTE VS. STOCHASTIQUE (MONTE-CARLO)"),
+                f"{trilingue(plang, 'Impacto de Choque Monetário (+4 p.p. no WACC', 'Monetary Stress Shock (+4.0 pp WACC', 'Choc Monétaire (+4,0 p.p. sur le CMPC')} → {(pack['wacc_pct'] + 4.0):.2f}%)",
             )
             mc = data.monte_carlo or {}
             mc_res = mc.get("results") or {} if isinstance(mc, dict) else {}
             prob_raw = mc_res.get("probability_npv_positive") or mc_res.get("probability_viable") or 0.0
             prob_pct = float(prob_raw) * 100.0 if float(prob_raw) <= 1.0 else float(prob_raw)
-            _card(ls8, 0.55, 1.25, 3.9, 1.55, "BASE CASE NPV" if is_en else "VAL CENÁRIO BASE", _compact(vpl), f"WACC Base {pack['wacc_pct']:.2f}%")
-            _card(ls8, 4.7, 1.25, 3.9, 1.55, "STRESS NPV (+4 pp WACC)" if is_en else "VAL STRESS (+4 p.p. WACC)", _compact(pack["vpl_stress_4pp"]), f"Stress WACC {(pack['wacc_pct'] + 4.0):.2f}%")
-            _card(ls8, 8.85, 1.25, 3.9, 1.55, "MONTE CARLO P(NPV > 0)" if is_en else "MONTE CARLO P(VAL > 0)", f"{prob_pct:.1f}%" if mc_res else ("Run in Analysis" if is_en else "Disponível no Painel"), f"{int(mc.get('iterations') or 0):,} trials")
+            _card(ls8, 0.55, 1.25, 3.9, 1.55, trilingue(plang, "VAL CENÁRIO BASE", "BASE CASE NPV", "VAN SCÉNARIO DE BASE"), _compact(vpl), f"WACC Base {pack['wacc_pct']:.2f}%")
+            _card(ls8, 4.7, 1.25, 3.9, 1.55, trilingue(plang, "VAL STRESS (+4 p.p. WACC)", "STRESS NPV (+4 pp WACC)", "VAN STRESS (+4 p.p. CMPC)"), _compact(pack["vpl_stress_4pp"]), f"Stress WACC {(pack['wacc_pct'] + 4.0):.2f}%")
+            _card(ls8, 8.85, 1.25, 3.9, 1.55, trilingue(plang, "MONTE CARLO P(VAL > 0)", "MONTE CARLO P(NPV > 0)", "MONTE-CARLO P(VAN > 0)"), f"{prob_pct:.1f}%" if mc_res else trilingue(plang, "Disponível no Painel", "Run in Analysis", "Disponible en Analyse"), f"{int(mc.get('iterations') or 0):,} {trilingue(plang, 'ensaios', 'trials', 'essais')}")
             c3 = pack["didactic_callouts"][3]
             _table(
                 ls8, 0.55, 3.05, 12.22, 3.65,
-                ["RISK DIMENSION" if is_en else "DIMENSÃO DE RISCO", "DIDACTIC EVIDENCE" if is_en else "EXPOSIÇÃO DIDÁCTICA"],
+                trilingue(plang, ["DIMENSÃO DE RISCO", "EXPOSIÇÃO DIDÁCTICA"], ["RISK DIMENSION", "DIDACTIC EVIDENCE"], ["DIMENSION DE RISQUE", "ÉVIDENCE PÉDAGOGIQUE"]),
                 [
                     [c3["title"], c3["body"]],
-                    ["Rate Elasticity" if is_en else "Elasticidade ao Custo do Capital", f"+4.0 pp WACC shock shifts NPV from {_compact(vpl)} to {_compact(pack['vpl_stress_4pp'])}." if is_en else f"Subir o WACC em +4,0 p.p. reduz o VAL de {_compact(vpl)} para {_compact(pack['vpl_stress_4pp'])}."],
-                    ["IFC PS1–PS8 Bankability", f"A–F Readiness Score: {bank_score:.1f}% ({(b_idx.get('tier_en') if is_en else b_idx.get('tier_pt')) or 'Bankable'})."],
+                    [
+                        trilingue(plang, "Elasticidade ao Custo do Capital", "Rate Elasticity", "Élasticité au Coût du Capital"),
+                        trilingue(
+                            plang,
+                            f"Subir o WACC em +4,0 p.p. reduz o VAL de {_compact(vpl)} para {_compact(pack['vpl_stress_4pp'])}.",
+                            f"+4.0 pp WACC shock shifts NPV from {_compact(vpl)} to {_compact(pack['vpl_stress_4pp'])}.",
+                            f"Un choc de +4,0 p.p. sur le CMPC fait passer la VAN de {_compact(vpl)} à {_compact(pack['vpl_stress_4pp'])}.",
+                        ),
+                    ],
+                    [
+                        "IFC PS1–PS8 Bankability",
+                        f"A–F Readiness Score: {bank_score:.1f}% ({b_idx.get('tier_fr') if (plang == 'fr' and b_idx.get('tier_fr')) else trilingue(plang, b_idx.get('tier_pt') or 'Bancável', b_idx.get('tier_en') or 'Bankable', 'Finançable')}).",
+                    ],
                 ],
                 [3.8, 8.42],
             )
@@ -569,18 +628,18 @@ class PitchDeckPptxGenerator:
             ls9 = prs.slides.add_slide(blank)
             _header_footer(
                 ls9, "09",
-                "STEP 7 — MACRO IMPACT (GVA · NET FX · CONTINENTAL DEVELOPMENT)" if is_en else "PASSO 7 — IMPACTO MACROECONÓMICO (VAB · DIVISAS · PRODESI)",
-                "From Private Profitability to National Economic Development (AfDB / IFC)" if is_en else "Da Rentabilidade Privada para o Desenvolvimento Económico Nacional",
+                trilingue(plang, "PASSO 7 — IMPACTO MACROECONÓMICO (VAB · DIVISAS · PRODESI)", "STEP 7 — MACRO IMPACT (GVA · NET FX · CONTINENTAL DEVELOPMENT)", "ÉTAPE 7 — IMPACT MACROÉCONOMIQUE (VAB · DEVISES · DÉVELOPPEMENT)"),
+                trilingue(plang, "Da Rentabilidade Privada para o Desenvolvimento Económico Nacional", "From Private Profitability to National Economic Development (AfDB / IFC)", "De la Rentabilité Privée au Développement Économique National (BAD / IFC)"),
             )
-            _card(ls9, 0.55, 1.25, 2.9, 1.55, "TOTAL GVA" if is_en else "VAB TOTAL", _compact(eco["vab_total"]), f"{eco['vab_over_rev_pct']:.1f}% {'of revenue' if is_en else 'das receitas'}")
-            _card(ls9, 3.65, 1.25, 2.9, 1.55, "NET FX SAVINGS" if is_en else "POUPANÇA LÍQ. FX", _compact(eco["net_fx_savings"]), f"{'Retention' if is_en else 'Retenção'} {eco['fx_savings_pct']:.1f}%")
-            _card(ls9, 6.75, 1.25, 2.9, 1.55, "TOTAL JOBS" if is_en else "EMPREGOS TOTAIS", f"{eco['total_jobs']} Jobs" if is_en else f"{eco['total_jobs']} Postos", f"{eco['direct_jobs']} Dir. + {eco['indirect_jobs']} Indir.")
-            _card(ls9, 9.85, 1.25, 2.9, 1.55, "FISCAL CONTRIBUTION" if is_en else "CONTRIBUIÇÃO FISCAL", _compact(eco["fiscal_contribution_total"]), "CIT + Social Security" if is_en else "Imposto Ind. + Seg. Social")
+            _card(ls9, 0.55, 1.25, 2.9, 1.55, trilingue(plang, "VAB TOTAL", "TOTAL GVA", "VAB TOTALE"), _compact(eco["vab_total"]), f"{eco['vab_over_rev_pct']:.1f}% {trilingue(plang, 'das receitas', 'of revenue', 'des revenus')}")
+            _card(ls9, 3.65, 1.25, 2.9, 1.55, trilingue(plang, "POUPANÇA LÍQ. FX", "NET FX SAVINGS", "ÉCONOMIE NETTE DE DEVISES"), _compact(eco["net_fx_savings"]), f"{trilingue(plang, 'Retenção', 'Retention', 'Rétention')} {eco['fx_savings_pct']:.1f}%")
+            _card(ls9, 6.75, 1.25, 2.9, 1.55, trilingue(plang, "EMPREGOS TOTAIS", "TOTAL JOBS", "EMPLOIS TOTAUX"), f"{eco['total_jobs']} {trilingue(plang, 'Postos', 'Jobs', 'Postes')}", f"{eco['direct_jobs']} Dir. + {eco['indirect_jobs']} Indir.")
+            _card(ls9, 9.85, 1.25, 2.9, 1.55, trilingue(plang, "CONTRIBUIÇÃO FISCAL", "FISCAL CONTRIBUTION", "CONTRIBUTION FISCALE"), _compact(eco["fiscal_contribution_total"]), trilingue(plang, "Imposto Ind. + Seg. Social", "Corporate Tax + Soc. Sec.", "Impôt Sociétés + Séc. Soc."))
             f_vab = pack["formulas_walkthrough"][5]
             ls9_rows = [
-                ["Gross Value Added (GVA)" if is_en else "Valor Acrescentado Bruto (VAB)", f_vab["substitution"]],
-                ["Sovereign CRP & Nominal/Real", pack["didactic_callouts"][2]["body"]],
-                ["Key Takeaway" if is_en else "Nota Crítica", f_vab["pedagogical_note"]],
+                [trilingue(plang, "Valor Acrescentado Bruto (VAB)", "Gross Value Added (GVA)", "Valeur Ajoutée Brute (VAB)"), f_vab["substitution"]],
+                [trilingue(plang, "CRP Soberano & Nominal/Real", "Sovereign CRP & Nominal/Real", "Prime Pays & Nominal/Réel"), pack["didactic_callouts"][2]["body"]],
+                [trilingue(plang, "Nota Crítica", "Key Takeaway", "Point Clé"), f_vab["pedagogical_note"]],
             ]
             from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
             ppp_ctx_ac = extract_ppp_cba_context(
@@ -594,12 +653,12 @@ class PitchDeckPptxGenerator:
                 eirr_ac = f"{ppp_ctx_ac['eirr']:.1f}%" if ppp_ctx_ac.get("eirr") is not None else "N/A"
                 vfm_ac = f"{ppp_ctx_ac['vfm_savings_pct']:+.1f}%" if ppp_ctx_ac.get("vfm_savings_pct") is not None else "N/A"
                 ls9_rows.append([
-                    "Economic CBA & PPP (AfDB)" if is_en else "CBA Económico-Social & PPP",
-                    f"ENPV {_compact(ppp_ctx_ac.get('enpv') or 0)} · EIRR {eirr_ac} · BCR {float(ppp_ctx_ac.get('bcr') or 0):.2f}x · VfM {vfm_ac} · EPC {ppp_ctx_ac['construction_years']}y",
+                    trilingue(plang, "CBA Económico-Social & PPP", "Economic CBA & PPP (AfDB)", "ACA Économique & PPP (BAD)"),
+                    f"ENPV {_compact(ppp_ctx_ac.get('enpv') or 0)} · EIRR {eirr_ac} · BCR {float(ppp_ctx_ac.get('bcr') or 0):.2f}x · VfM {vfm_ac} · EPC {ppp_ctx_ac['construction_years']}{trilingue(plang, 'a', 'y', 'ans')}",
                 ])
             _table(
                 ls9, 0.55, 3.05, 12.22, 3.65,
-                ["MACROECONOMIC CONCEPT" if is_en else "CONCEITO MACROECONÓMICO", "EVIDENCE & CLASSROOM INTERPRETATION" if is_en else "EVIDÊNCIA & INTERPRETAÇÃO EM AULA"],
+                trilingue(plang, ["CONCEITO MACROECONÓMICO", "EVIDÊNCIA & INTERPRETAÇÃO EM AULA"], ["MACROECONOMIC CONCEPT", "EVIDENCE & CLASSROOM INTERPRETATION"], ["CONCEPT MACROÉCONOMIQUE", "ÉVIDENCE & INTERPRÉTATION"]),
                 ls9_rows,
                 [3.8, 8.42],
             )
@@ -608,13 +667,13 @@ class PitchDeckPptxGenerator:
             ls10 = prs.slides.add_slide(blank)
             _header_footer(
                 ls10, "10",
-                "CORE CONCEPTS & BILINGUAL GLOSSARY (EN / PT)" if is_en else "CONCEITOS-CHAVE & GLOSSÁRIO TÉCNICO BILINGUE (PT / EN)",
-                "Essential Finance & Bankability Vocabulary" if is_en else "Vocabulário Obrigatório para Relatórios Corporativos e Comités Bancários",
+                trilingue(plang, "CONCEITOS-CHAVE & GLOSSÁRIO TÉCNICO BILINGUE (PT / EN)", "CORE CONCEPTS & BILINGUAL GLOSSARY (EN / PT)", "CONCEPTS CLÉS & GLOSSAIRE TECHNIQUE (FR / EN)"),
+                trilingue(plang, "Vocabulário Obrigatório para Relatórios Corporativos e Comités Bancários", "Essential Finance & Bankability Vocabulary", "Vocabulaire Essentiel de Finance & Bancabilité"),
             )
             g_rows = [[g[0], g[1], g[2]] for g in pack["glossary"][:10]]
             _table(
                 ls10, 0.55, 1.25, 12.22, 5.55,
-                ["ACRONYM", "FINANCE TERM", "DIDACTIC DEFINITION"] if is_en else ["TERMO", "INGLÊS (FINANCE)", "DEFINIÇÃO DIDÁCTICA"],
+                trilingue(plang, ["TERMO", "INGLÊS (FINANCE)", "DEFINIÇÃO DIDÁCTICA"], ["ACRONYM", "FINANCE TERM", "DIDACTIC DEFINITION"], ["SIGLE / TERME", "TERME FINANCIER", "DÉFINITION PÉDAGOGIQUE"]),
                 g_rows, [2.2, 3.4, 6.62],
             )
 
@@ -622,13 +681,13 @@ class PitchDeckPptxGenerator:
             ls11 = prs.slides.add_slide(blank)
             _header_footer(
                 ls11, "11",
-                "CLASSROOM CASE STUDY — 6 SEMINAR / EXAM QUESTIONS" if is_en else "CASO DE ESTUDO EM SALA — 6 QUESTÕES DE SEMINÁRIO / EXAME",
-                "Applied Questions Computed on Live Project Figures" if is_en else "Exercícios Aplicados Baseados nos Números Reais Deste Projecto",
+                trilingue(plang, "CASO DE ESTUDO EM SALA — 6 QUESTÕES DE SEMINÁRIO / EXAME", "CLASSROOM CASE STUDY — 6 SEMINAR / EXAM QUESTIONS", "ÉTUDE DE CAS EN COURS — 6 QUESTIONS DE SÉMINAIRE / EXAMEN"),
+                trilingue(plang, "Exercícios Aplicados Baseados nos Números Reais Deste Projecto", "Applied Questions Computed on Live Project Figures", "Exercices Appliqués sur les Chiffres Réels du Projet"),
             )
             q_rows = [[f"Q{q['num']}", q["question"], q["objective"]] for q in pack["case_study_questions"]]
             _table(
                 ls11, 0.55, 1.25, 12.22, 5.55,
-                ["#", "QUESTION PROMPT", "LEARNING OBJECTIVE"] if is_en else ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO PEDAGÓGICO"],
+                trilingue(plang, ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO PEDAGÓGICO"], ["#", "QUESTION PROMPT", "LEARNING OBJECTIVE"], ["#", "ÉNONCÉ DE LA QUESTION", "OBJECTIF PÉDAGOGIQUE"]),
                 q_rows, [0.7, 7.82, 3.7],
             )
 
@@ -637,25 +696,25 @@ class PitchDeckPptxGenerator:
             if include_guide:
                 _header_footer(
                     ls12, "12",
-                    "INSTRUCTOR GUIDE — SOLUTION KEY & QR SHA-256" if is_en else "MÓDULO DO DOCENTE — GABARITO & BIBLIOGRAFIA + QR SHA-256",
-                    "Model Solutions & Cryptographic Authentication" if is_en else "Respostas de Referência para Correcção em Aula e Verificação Oficial",
+                    trilingue(plang, "MÓDULO DO DOCENTE — GABARITO & BIBLIOGRAFIA + QR SHA-256", "INSTRUCTOR GUIDE — SOLUTION KEY & QR SHA-256", "MODULE ENSEIGNANT — CORRIGÉ & SCEAU QR SHA-256"),
+                    trilingue(plang, "Respostas de Referência para Correcção em Aula e Verificação Oficial", "Model Solutions & Cryptographic Authentication", "Corrigés de Référence & Authentification Cryptographique"),
                 )
                 ans_rows = [[f"Q{q['num']}", q["teacher_answer"]] for q in pack["case_study_questions"]]
                 _table(
                     ls12, 0.55, 1.25, 8.55, 5.5,
-                    ["#", "INSTRUCTOR SOLUTION KEY"] if is_en else ["#", "SOLUÇÃO COMENTADA (DOCENTE)"],
+                    trilingue(plang, ["#", "SOLUÇÃO COMENTADA (DOCENTE)"], ["#", "INSTRUCTOR SOLUTION KEY"], ["#", "CORRIGÉ ENSEIGNANT"]),
                     ans_rows, [0.65, 7.9],
                 )
             else:
                 _header_footer(
                     ls12, "12",
-                    "ACADEMIC BIBLIOGRAPHY & SHA-256 AUTHENTICATION" if is_en else "BIBLIOGRAFIA ACADÉMICA & CERTIFICAÇÃO DIGITAL SHA-256",
-                    "Student Workbook (Solutions Hidden) · Textbooks & QR Seal" if is_en else "Edição do Estudante (Gabarito Oculto) · Fontes Normativas & QR Code",
+                    trilingue(plang, "BIBLIOGRAFIA ACADÉMICA & CERTIFICAÇÃO DIGITAL SHA-256", "ACADEMIC BIBLIOGRAPHY & SHA-256 AUTHENTICATION", "BIBLIOGRAPHIE ACADÉMIQUE & AUTHENTIFICATION SHA-256"),
+                    trilingue(plang, "Edição do Estudante (Gabarito Oculto) · Fontes Normativas & QR Code", "Student Workbook (Solutions Hidden) · Textbooks & QR Seal", "Cahier Étudiant (Corrigé Masqué) · Références & Code QR"),
                 )
                 bib_rows = [[b[0], b[1], b[2]] for b in pack["bibliography"]]
                 _table(
                     ls12, 0.55, 1.25, 8.55, 5.5,
-                    ["REF", "AUTHOR / INSTITUTION", "WORK / STANDARD"] if is_en else ["REF", "AUTOR / ENTIDADE", "OBRA / DIPLOMA"],
+                    trilingue(plang, ["REF", "AUTOR / ENTIDADE", "OBRA / DIPLOMA"], ["REF", "AUTHOR / INSTITUTION", "WORK / STANDARD"], ["RÉF", "AUTEUR / INSTITUTION", "OUVRAGE / NORME"]),
                     bib_rows, [0.65, 3.1, 4.8],
                 )
 
@@ -666,7 +725,7 @@ class PitchDeckPptxGenerator:
             qtl = qr_box_l.text_frame
             qtl.word_wrap = True
             qpl = qtl.paragraphs[0]
-            qpl.text = "OFFICIAL VERIFICATION (QR)" if is_en else "VERIFICAÇÃO OFICIAL (QR)"
+            qpl.text = trilingue(plang, "VERIFICAÇÃO OFICIAL (QR)", "OFFICIAL VERIFICATION (QR)", "VÉRIFICATION OFFICIELLE (QR)")
             qpl.font.bold = True
             qpl.font.size = Pt(11)
             qpl.font.color.rgb = c_primary
@@ -705,10 +764,10 @@ class PitchDeckPptxGenerator:
         bp = btf.paragraphs[0]
         if inst_info:
             sp_p = inst_info["spec"]
-            sp_foc = (sp_p.get("focus_en") or sp_p["focus_pt"]) if is_en_doc else sp_p["focus_pt"]
+            sp_foc = _t(sp_p["focus_pt"], sp_p.get("focus_en") or sp_p["focus_pt"], sp_p.get("focus_fr"))
             bp.text = f"  {sp_p['short_name'].upper()} PITCH DECK  ·  {sp_foc.upper()} ({inst_info['institutional_score']:.1f}/100 · {inst_info['decision'].upper()})"
         else:
-            bp.text = f"  {_t('PITCH DECK INVESTIDORES', 'INVESTOR PITCH DECK')}  ·  VUIFF v1.0 ({vu_idx['overall_score']:.1f}/100 · {vu_idx['decision'].upper()})"
+            bp.text = f"  {_t('PITCH DECK INVESTIDORES', 'INVESTOR PITCH DECK', 'PITCH DECK INVESTISSEURS')}  ·  VUIFF v1.0 ({vu_idx['overall_score']:.1f}/100 · {vu_idx['decision'].upper()})"
         bp.font.bold = True
         bp.font.size = Pt(11)
         bp.font.color.rgb = c_white
@@ -733,17 +792,17 @@ class PitchDeckPptxGenerator:
         tp3.space_before = Pt(8)
 
         cover_metrics = [
-            (_t("INVESTIMENTO GLOBAL (I0)", "TOTAL INVESTMENT (I0)"), _compact(i0_val), f"CAPEX {_compact(capex_val)}"),
-            (_t("VALOR ACTUAL LÍQUIDO (VAL)", "NET PRESENT VALUE (NPV)"), _compact(vpl), f"WACC {_num(assump.get('discount_rate'), 12):.1f}%"),
-            (_t("RENTABILIDADE (TIR FCFF)", "RETURN (FCFF IRR)"), tir_str, f"Payback {pb_str}"),
-            (_t("VAB & PRONTIDÃO BANCÁVEL", "GVA & BANKABILITY SCORE"), _compact(eco["vab_total"]), f"Score IFC {bank_score:.0f}/100"),
+            (_t("INVESTIMENTO GLOBAL (I0)", "TOTAL INVESTMENT (I0)", "INVESTISSEMENT GLOBAL (I0)"), _compact(i0_val), f"CAPEX {_compact(capex_val)}"),
+            (_t("VALOR ACTUAL LÍQUIDO (VAL)", "NET PRESENT VALUE (NPV)", "VALEUR ACTUELLE NETTE (VAN)"), _compact(vpl), f"WACC {_num(assump.get('discount_rate'), 12):.1f}%"),
+            (_t("RENTABILIDADE (TIR FCFF)", "RETURN (FCFF IRR)", "RENTABILITÉ (TRI FCFF)"), tir_str, f"Payback {pb_str}"),
+            (_t("VAB & PRONTIDÃO BANCÁVEL", "GVA & BANKABILITY SCORE", "VAB & SCORE DE BANCABILITÉ"), _compact(eco["vab_total"]), f"Score IFC {bank_score:.0f}/100"),
         ]
         for idx, (m_t, m_v, m_s) in enumerate(cover_metrics):
             _card(s1, 0.75 + idx * 3.02, 4.45, 2.85, 1.55, m_t, m_v, m_s, accent=c_accent if idx % 2 else c_sec)
 
         f1 = s1.shapes.add_textbox(Inches(0.75), Inches(6.55), Inches(11.8), Inches(0.5))
         f1p = f1.text_frame.paragraphs[0]
-        f1p.text = f"{_t('Emissão', 'Issued')}: {datetime.now().strftime('%d/%m/%Y')}  ·  {_t('Selo SHA-256', 'SHA-256 Seal')}: {(data.verification_hash or '')[:24]}...  ·  {verdict}"
+        f1p.text = f"{_t('Emissão', 'Issued', 'Émis le')}: {datetime.now().strftime('%d/%m/%Y')}  ·  {_t('Selo SHA-256', 'SHA-256 Seal', 'Sceau SHA-256')}: {(data.verification_hash or '')[:24]}...  ·  {verdict}"
         f1p.font.size = Pt(11)
         f1p.font.color.rgb = RGBColor(210, 225, 235)
 
@@ -751,17 +810,21 @@ class PitchDeckPptxGenerator:
         s2 = prs.slides.add_slide(blank)
         _header_footer(
             s2, "02",
-            _t("SUMÁRIO EXECUTIVO & PAINEL DE VIABILIDADE", "EXECUTIVE SUMMARY & FEASIBILITY SCORECARD"),
-            _t("Síntese de Decisão Bancária (FCFF / WACC), DSCR e Prontidão Bancável 0–100", "Banking Decision Synthesis (FCFF / WACC), DSCR & Bankability Readiness 0–100"),
+            _t("SUMÁRIO EXECUTIVO & PAINEL DE VIABILIDADE", "EXECUTIVE SUMMARY & FEASIBILITY SCORECARD", "RÉSUMÉ EXÉCUTIF & TABLEAU DE BORD DE FAISABILITÉ"),
+            _t("Síntese de Decisão Bancária (FCFF / WACC), DSCR e Prontidão Bancável 0–100", "Banking Decision Synthesis (FCFF / WACC), DSCR & Bankability Readiness 0–100", "Synthèse Décisionnelle Bancaire (FCFF / CMPC), DSCR & Préparation Bancable 0–100"),
         )
-        tier_lbl = (b_idx.get("tier_en") if (is_en_doc and b_idx.get("tier_en")) else b_idx.get("tier_pt")) or verdict
+        tier_lbl = (
+            b_idx.get("tier_fr")
+            if (lang == "fr" and b_idx.get("tier_fr"))
+            else _t(b_idx.get("tier_pt") or verdict, b_idx.get("tier_en") or b_idx.get("tier_pt") or verdict)
+        )
         kpis_s2 = [
-            (_t("VALOR ACTUAL LÍQUIDO", "NET PRESENT VALUE (NPV)"), _compact(vpl), _t("Criação líquida acima do WACC", "Net value creation above WACC")),
-            (_t("TIR UNLEVERED (FCFF)", "UNLEVERED IRR (FCFF)"), tir_str, _t("Retorno anual composto", "Compound annual return")),
-            (_t("PAYBACK DESCONTADO", "DISCOUNTED PAYBACK"), pb_str, _t(f"Horizonte de {horizon} anos", f"{horizon}-year horizon")),
-            (_t("COBERTURA DSCR MÍN.", "MIN. DSCR COVERAGE"), dscr_str, _t("Meta IFC > 1.25x / Min. 1.20x", "IFC Target > 1.25x / Min. 1.20x")),
-            (_t("ÍNDICE LUCRATIVIDADE", "PROFITABILITY INDEX (PI)"), f"{il_val:.2f}x", _t("Benefício actualizado / I0", "PV of cash flows / I0")),
-            (_t("SCORE BANCÁVEL (A–F)", "BANKABILITY SCORE (A–F)"), f"{bank_score:.1f}/100", tier_lbl),
+            (_t("VALOR ACTUAL LÍQUIDO", "NET PRESENT VALUE (NPV)", "VALEUR ACTUELLE NETTE (VAN)"), _compact(vpl), _t("Criação líquida acima do WACC", "Net value creation above WACC", "Création nette de valeur au-delà du CMPC")),
+            (_t("TIR UNLEVERED (FCFF)", "UNLEVERED IRR (FCFF)", "TRI NON ENDETTÉ (FCFF)"), tir_str, _t("Retorno anual composto", "Compound annual return", "Rendement annuel composé")),
+            (_t("PAYBACK DESCONTADO", "DISCOUNTED PAYBACK", "PAYBACK ACTUALISÉ"), pb_str, _t(f"Horizonte de {horizon} anos", f"{horizon}-year horizon", f"Horizon de {horizon} ans")),
+            (_t("COBERTURA DSCR MÍN.", "MIN. DSCR COVERAGE", "COUVERTURE DSCR MIN."), dscr_str, _t("Meta IFC > 1.25x / Min. 1.20x", "IFC Target > 1.25x / Min. 1.20x", "Cible IFC > 1,25x / Min. 1,20x")),
+            (_t("ÍNDICE LUCRATIVIDADE", "PROFITABILITY INDEX (PI)", "INDICE DE PROFITABILITÉ (IP)"), f"{il_val:.2f}x", _t("Benefício actualizado / I0", "PV of cash flows / I0", "VA des flux / I0")),
+            (_t("SCORE BANCÁVEL (A–F)", "BANKABILITY SCORE (A–F)", "SCORE DE BANCABILITÉ (A–F)"), f"{bank_score:.1f}/100", tier_lbl),
         ]
         for idx, (kt, kv, kn) in enumerate(kpis_s2):
             row, col = divmod(idx, 3)
@@ -774,7 +837,7 @@ class PitchDeckPptxGenerator:
         ttf2 = thesis_box.text_frame
         ttf2.word_wrap = True
         tp = ttf2.paragraphs[0]
-        tp.text = f"{_t('PARECER CONCLUSIVO', 'EXECUTIVE OPINION')}: {verdict}"
+        tp.text = f"{_t('PARECER CONCLUSIVO', 'EXECUTIVE OPINION', 'AVIS TECHNIQUE CONCLUSIF')}: {verdict}"
         tp.font.bold = True
         tp.font.size = Pt(13)
         tp.font.color.rgb = c_accent
@@ -787,6 +850,9 @@ class PitchDeckPptxGenerator:
             f"«{p.name}» requires I0 of {_money(i0_val)} and projects cumulative EBITDA of {cum_eb_s2} "
             f"over {horizon} years. It creates {eco['total_jobs']} total jobs ({eco['direct_jobs']} direct + {eco['indirect_jobs']} indirect) "
             f"and national GVA of {_compact(eco['vab_total'])}.",
+            f"Le projet « {p.name} » requiert un investissement I0 de {_money(i0_val)} et projette un EBITDA cumulé de {cum_eb_s2} "
+            f"sur {horizon} ans. Il génère {eco['total_jobs']} emplois totaux ({eco['direct_jobs']} directs + {eco['indirect_jobs']} indirects) "
+            f"et une valeur ajoutée nationale de {_compact(eco['vab_total'])}.",
         )
         tp_b.font.size = Pt(11.5)
         tp_b.font.color.rgb = c_dark
@@ -828,7 +894,11 @@ class PitchDeckPptxGenerator:
             else f"{c_name} ({cp['investment_agency']}): {c_strat}. {cp['gdp']} · {cp['inflation']} · {cp['fx_env']}."
         )
         if isinstance(ine_cat, dict):
-            ine_nm = (ine_cat.get("name_en") or ine_cat.get("name_pt") or "") if is_en else (ine_cat.get("name_pt") or "")
+            ine_nm = (
+                ine_cat.get("name_fr")
+                if (lang == "fr" and ine_cat.get("name_fr"))
+                else _t(ine_cat.get("name_pt") or "", ine_cat.get("name_en") or ine_cat.get("name_pt") or "")
+            )
             national_eco_text += (
                 f"\n\nRadar {cp['stats_agency']} ({ine_cat.get('latest_period', '')}): "
                 f"{ine_nm} ({float(ine_cat.get('ics_pct', 0)):.1f}% {_t('das importações', 'import share')}, "
@@ -1135,11 +1205,11 @@ class PitchDeckPptxGenerator:
         s12 = prs.slides.add_slide(blank)
         _header_footer(
             s12, "12",
-            _t("RECOMENDAÇÃO FINAL VUIFF v1.0 & CERTIFICAÇÃO SHA-256", "FINAL VUIFF v1.0 RECOMMENDATION & SHA-256 SEAL"),
-            _t("Decisão de Investimento, Condições Precedentes e Validação Online via QR Code", "Investment Decision, Conditions Precedent & Online QR Verification"),
+            _t("RECOMENDAÇÃO FINAL VUIFF v1.0 & CERTIFICAÇÃO SHA-256", "FINAL VUIFF v1.0 RECOMMENDATION & SHA-256 SEAL", "RECOMMANDATION FINALE VUIFF v1.0 & SCEAU SHA-256"),
+            _t("Decisão de Investimento, Condições Precedentes e Validação Online via QR Code", "Investment Decision, Conditions Precedent & Online QR Verification", "Décision d'Investissement, Conditions Suspensives & Vérification QR"),
         )
-        _card(s12, 0.55, 1.35, 8.2, 2.35, f"{_t('DECISÃO FINAL VUIFF', 'FINAL VUIFF DECISION')}: {vu_idx['decision'].upper()}", f"{vu_idx['overall_score']:.1f}/100 ({vu_idx['rating']}) — {verdict}", f"{_t('VAL', 'NPV')}: {_money(vpl)} | {_t('TIR', 'IRR')}: {tir_str} | MIRR: {mirr_s} | LLCR: {llcr_s} | MOIC: {eq['base_moic_5x']:.2f}x", accent=c_accent)
-        _card(s12, 0.55, 3.95, 8.2, 2.8, _t("RASTREABILIDADE CRIPTOGRÁFICA (IMUTÁVEL)", "CRYPTOGRAPHIC TRACEABILITY (IMMUTABLE)"), f"SHA-256: {(data.verification_hash or '')[:32]}...", f"{_t('Verificação pública', 'Public verification')}: {verification_url}", accent=c_primary)
+        _card(s12, 0.55, 1.35, 8.2, 2.35, f"{_t('DECISÃO FINAL VUIFF', 'FINAL VUIFF DECISION', 'DÉCISION FINALE VUIFF')}: {vu_idx['decision'].upper()}", f"{vu_idx['overall_score']:.1f}/100 ({vu_idx['rating']}) — {verdict}", f"{_t('VAL', 'NPV', 'VAN')}: {_money(vpl)} | {_t('TIR', 'IRR', 'TRI')}: {tir_str} | MIRR: {mirr_s} | LLCR: {llcr_s} | MOIC: {eq['base_moic_5x']:.2f}x", accent=c_accent)
+        _card(s12, 0.55, 3.95, 8.2, 2.8, _t("RASTREABILIDADE CRIPTOGRÁFICA (IMUTÁVEL)", "CRYPTOGRAPHIC TRACEABILITY (IMMUTABLE)", "TRAÇABILITÉ CRYPTOGRAPHIQUE (IMMUABLE)"), f"SHA-256: {(data.verification_hash or '')[:32]}...", f"{_t('Verificação pública', 'Public verification', 'Vérification publique')}: {verification_url}", accent=c_primary)
 
         qr_box = s12.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(9.05), Inches(1.35), Inches(3.72), Inches(5.4))
         qr_box.fill.solid()
@@ -1148,7 +1218,7 @@ class PitchDeckPptxGenerator:
         qt = qr_box.text_frame
         qt.word_wrap = True
         qp = qt.paragraphs[0]
-        qp.text = _t("AUTENTICAÇÃO QR CODE OFICIAL", "OFFICIAL QR AUTHENTICATION")
+        qp.text = _t("AUTENTICAÇÃO QR CODE OFICIAL", "OFFICIAL QR AUTHENTICATION", "AUTHENTIFICATION QR OFFICIELLE")
         qp.font.bold = True
         qp.font.size = Pt(11)
         qp.font.color.rgb = c_primary
@@ -1165,7 +1235,7 @@ class PitchDeckPptxGenerator:
             q_note = s12.shapes.add_textbox(Inches(9.35), Inches(3.0), Inches(3.1), Inches(1.2))
             q_note.text_frame.word_wrap = True
             qnp = q_note.text_frame.paragraphs[0]
-            qnp.text = _t("QR Code gerado no portal ViabilizA+ África", "QR Code generated on ViabilizA+ Africa portal")
+            qnp.text = _t("QR Code gerado no portal ViabilizA+ África", "QR Code generated on ViabilizA+ Africa portal", "Code QR généré sur le portail ViabilizA+ Afrique")
             qnp.alignment = PP_ALIGN.CENTER
             qnp.font.size = Pt(11)
             qnp.font.color.rgb = c_muted

@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
 import { marketsApi } from "@/lib/api/markets-api";
@@ -56,7 +57,6 @@ function fmtMoney(v: number | undefined, ccy: string, intlLocale: string): strin
 
 export default function IpoModulePage() {
   const { locale, intlLocale } = useI18n();
-  const isEn = locale === "en";
 
   const [loading, setLoading] = useState(true);
   const [catalog, setCatalog] = useState<IpoCatalogResponse | null>(null);
@@ -125,11 +125,15 @@ export default function IpoModulePage() {
         setSelectedId((prev) => (prev && listRes.items.some((x) => x.id === prev) ? prev : first.id));
       }
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar módulo IPO");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao carregar módulo IPO", "Error loading IPO module", "Erreur lors du chargement du module IPO"),
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     void loadAll();
@@ -166,7 +170,7 @@ export default function IpoModulePage() {
 
   async function handleCreateMandate() {
     if (!newCompany.trim()) {
-      toast.error(isEn ? "Enter the company name" : "Indique o nome da empresa");
+      toast.error(tri(locale, "Indique o nome da empresa", "Enter the company name", "Indiquez le nom de l'entreprise"));
       return;
     }
     const ex = catalog?.exchanges.find((e) => e.code === newExchange) ?? catalog?.selected_exchange;
@@ -183,13 +187,13 @@ export default function IpoModulePage() {
         legal_advisor: newLegal.trim() || undefined,
         lead_coordinator: newCoordinator.trim() || undefined,
       });
-      toast.success(isEn ? "IPO mandate created" : "Mandato IPO criado e calculado");
+      toast.success(tri(locale, "Mandato IPO criado e calculado", "IPO mandate created", "Mandat IPO créé et calculé"));
       setShowCreate(false);
       setNewCompany("");
       setMandates((prev) => [created, ...prev]);
       setSelectedId(created.id);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao criar mandato");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao criar mandato", "Error creating mandate", "Erreur lors de la création du mandat"));
     } finally {
       setSaving(false);
     }
@@ -220,9 +224,9 @@ export default function IpoModulePage() {
         },
       });
       setMandates((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
-      toast.success(isEn ? "Valuation recalculated" : "Valuation IPO recalculado com sucesso");
+      toast.success(tri(locale, "Valuation IPO recalculado com sucesso", "Valuation recalculated", "Valorisation IPO recalculée avec succès"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao recalcular");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao recalcular", "Error recalculating", "Erreur lors du recalcul"));
     } finally {
       setSaving(false);
     }
@@ -239,9 +243,9 @@ export default function IpoModulePage() {
         historical_financials: nextYears,
       });
       setMandates((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
-      toast.success(isEn ? "Historical financials updated" : "Exercício histórico actualizado");
+      toast.success(tri(locale, "Exercício histórico actualizado", "Historical financials updated", "Exercice historique mis à jour"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao actualizar histórico");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao actualizar histórico", "Error updating financials", "Erreur lors de la mise à jour de l'historique"));
     } finally {
       setSaving(false);
     }
@@ -257,7 +261,7 @@ export default function IpoModulePage() {
       });
       setMandates((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao actualizar checklist");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao actualizar checklist", "Error updating checklist", "Erreur lors de la mise à jour de la checklist"));
     }
   }
 
@@ -268,7 +272,7 @@ export default function IpoModulePage() {
       setMarketCompanies(ov.companies ?? []);
       setMarketYields(ov.sovereign_yields ?? []);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ViabilizA+ Markets");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao carregar ViabilizA+ Markets", "Error loading ViabilizA+ Markets", "Erreur lors du chargement de ViabilizA+ Markets"));
     }
   }
 
@@ -283,11 +287,16 @@ export default function IpoModulePage() {
       });
       setMandates((prev) => prev.map((m) => (m.id === res.mandate.id ? res.mandate : m)));
       toast.success(
-        `${res.imported_peers_count} pares reais de ViabilizA+ Markets aplicados ao Valuation`,
+        tri(
+          locale,
+          `${res.imported_peers_count} pares reais de ViabilizA+ Markets aplicados ao Valuation`,
+          `${res.imported_peers_count} real peers from ViabilizA+ Markets applied to Valuation`,
+          `${res.imported_peers_count} pairs réels de ViabilizA+ Markets appliqués à la Valorisation`,
+        ),
       );
       setShowMarketsImport(false);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao importar pares de mercado");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao importar pares de mercado", "Error importing market peers", "Erreur lors de l'importation des pairs"));
     } finally {
       setApplyingMarketPeers(false);
     }
@@ -316,9 +325,9 @@ export default function IpoModulePage() {
         locale,
       );
       triggerBlobDownload(blob, filename);
-      toast.success(`${filename} transferido`);
+      toast.success(tri(locale, `${filename} transferido`, `${filename} downloaded`, `${filename} téléchargé`));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro no download");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro no download", "Download error", "Erreur lors du téléchargement"));
     } finally {
       setDownloadingKey(null);
     }
@@ -329,9 +338,9 @@ export default function IpoModulePage() {
     try {
       const snap = await ipoApi.refreshFxRates();
       setFxSnapshot(snap);
-      toast.success(`Câmbio ao vivo sincronizado (${snap.source})`);
+      toast.success(tri(locale, `Câmbio ao vivo sincronizado (${snap.source})`, `Live FX synced (${snap.source})`, `Taux de change synchronisés (${snap.source})`));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Falha ao sincronizar câmbio");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Falha ao sincronizar câmbio", "Failed to sync FX", "Échec de la synchronisation des taux"));
     } finally {
       setSyncingFx(false);
     }
@@ -341,9 +350,9 @@ export default function IpoModulePage() {
     try {
       const { blob, filename } = await ipoApi.downloadHistoricalTemplate(activeMandate?.currency || "AOA");
       triggerBlobDownload(blob, filename);
-      toast.success("Template Excel 3–5 anos transferido");
+      toast.success(tri(locale, "Template Excel 3–5 anos transferido", "3–5 year Excel template downloaded", "Modèle Excel 3–5 ans téléchargé"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro no download do template");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro no download do template", "Error downloading template", "Erreur lors du téléchargement du modèle"));
     }
   }
 
@@ -353,9 +362,16 @@ export default function IpoModulePage() {
     try {
       const res = await ipoApi.importHistoricalFinancials(activeMandate.id, file);
       setMandates((prev) => prev.map((m) => (m.id === res.mandate.id ? res.mandate : m)));
-      toast.success(`${res.years_count} exercícios importados (${res.imported_years.join(", ")}) e Valuation recalculado!`);
+      toast.success(
+        tri(
+          locale,
+          `${res.years_count} exercícios importados (${res.imported_years.join(", ")}) e Valuation recalculado!`,
+          `${res.years_count} fiscal years imported (${res.imported_years.join(", ")}) and Valuation recalculated!`,
+          `${res.years_count} exercices importés (${res.imported_years.join(", ")}) et valorisation recalculée !`,
+        ),
+      );
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao importar histórico");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao importar histórico", "Error importing financials", "Erreur lors de l'importation de l'historique"));
     } finally {
       setImportingHist(false);
       if (histFileRef.current) histFileRef.current.value = "";
@@ -373,9 +389,16 @@ export default function IpoModulePage() {
       );
       setDataroomFiles((prev) => [res.file, ...prev]);
       setMandates((prev) => prev.map((m) => (m.id === res.mandate.id ? res.mandate : m)));
-      toast.success(`"${res.file.filename}" carregado no Data Room (SHA-256)`);
+      toast.success(
+        tri(
+          locale,
+          `"${res.file.filename}" carregado no Data Room (SHA-256)`,
+          `"${res.file.filename}" uploaded to Data Room (SHA-256)`,
+          `"${res.file.filename}" chargé dans la Data Room (SHA-256)`,
+        ),
+      );
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro no upload para o Data Room");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro no upload para o Data Room", "Data Room upload error", "Erreur d'envoi vers la Data Room"));
     } finally {
       setUploadingFile(false);
       if (drFileRef.current) drFileRef.current.value = "";
@@ -388,7 +411,7 @@ export default function IpoModulePage() {
       const { blob, filename } = await ipoApi.downloadDataroomFile(activeMandate.id, fileId);
       triggerBlobDownload(blob, filename);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao descarregar ficheiro");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao descarregar ficheiro", "Error downloading file", "Erreur lors du téléchargement du fichier"));
     }
   }
 
@@ -397,9 +420,9 @@ export default function IpoModulePage() {
     try {
       await ipoApi.deleteDataroomFile(activeMandate.id, fileId);
       setDataroomFiles((prev) => prev.filter((f) => f.id !== fileId));
-      toast.success("Ficheiro removido do Data Room");
+      toast.success(tri(locale, "Ficheiro removido do Data Room", "File removed from Data Room", "Fichier retiré de la Data Room"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao remover ficheiro");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao remover ficheiro", "Error removing file", "Erreur lors de la suppression du fichier"));
     }
   }
 
@@ -409,9 +432,9 @@ export default function IpoModulePage() {
     try {
       const { blob, filename } = await ipoApi.exportDataroomZip(activeMandate.id, locale);
       triggerBlobDownload(blob, filename);
-      toast.success(`Pacote completo ${filename} transferido`);
+      toast.success(tri(locale, `Pacote completo ${filename} transferido`, `Full package ${filename} downloaded`, `Pack complet ${filename} téléchargé`));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar ZIP");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao gerar ZIP", "Error generating ZIP", "Erreur lors de la génération du ZIP"));
     } finally {
       setDownloadingKey(null);
     }
@@ -427,20 +450,23 @@ export default function IpoModulePage() {
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-300">
                 <Lock className="h-3.5 w-3.5" />
-                {isEn ? "Standalone Premium Module" : "Módulo Comercial Autónomo · ECM & Investment Banking"}
+                {tri(locale, "Módulo Comercial Autónomo · ECM & Investment Banking", "Standalone Premium Module", "Module Commercial Autonome · ECM & Banque d'Affaires")}
               </div>
               <h1 className="text-2xl font-bold tracking-tight">
                 ViabilizA+ IPO & Corporate Valuation
               </h1>
               <p className="max-w-2xl text-sm text-slate-200">
-                {isEn
-                  ? "Prepare large corporates and high-growth fintechs for African Stock Exchange listings (BODIVA, JSE, NGX, EGX, CSE, BVM, BVC) with Big Four deliverables."
-                  : "Prepare médias e grandes empresas para admissão em bolsas de valores africanas (BODIVA, JSE, NGX, EGX, Casablanca, BVM, BVC) com avaliação multimetodologia e dossiê completo de IPO."}
+                {tri(
+                  locale,
+                  "Prepare médias e grandes empresas para admissão em bolsas de valores africanas (BODIVA, JSE, NGX, EGX, Casablanca, BVM, BVC) com avaliação multimetodologia e dossiê completo de IPO.",
+                  "Prepare large corporates and high-growth fintechs for African Stock Exchange listings (BODIVA, JSE, NGX, EGX, CSE, BVM, BVC) with Big Four deliverables.",
+                  "Préparez moyennes et grandes entreprises à l'introduction sur les bourses africaines (BODIVA, JSE, NGX, EGX, CSE, BVM, BVC) avec valorisation multi-méthodes et dossier complet d'IPO.",
+                )}
               </p>
             </div>
             <Link href="/planos">
               <Button variant="secondary" size="lg" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
-                {isEn ? "Unlock IPO Advisory Module" : "Activar Módulo IPO Advisory"}
+                {tri(locale, "Activar Módulo IPO Advisory", "Unlock IPO Advisory Module", "Activer le Module IPO Advisory")}
               </Button>
             </Link>
           </div>
@@ -448,12 +474,12 @@ export default function IpoModulePage() {
 
         <div className="grid gap-4 md:grid-cols-2">
           <Card variant="panel">
-            <CardHeader title={isEn ? "Supported African Exchanges" : "Bolsas Africanas Integradas"} />
+            <CardHeader title={tri(locale, "Bolsas Africanas Integradas", "Supported African Exchanges", "Bourses Africaines Intégrées")} />
             <div className="space-y-2 text-xs text-slate-700">
               {catalog.exchanges.map((ex) => (
                 <div key={ex.code} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5">
                   <div>
-                    <p className="font-semibold text-slate-900">{ex.name_pt}</p>
+                    <p className="font-semibold text-slate-900">{tri(locale, ex.name_pt, ex.name_en, ex.name_en)}</p>
                     <p className="text-[11px] text-slate-500">{ex.regulator} · {ex.accounting_standard}</p>
                   </div>
                   <Badge variant="info">{ex.currency}</Badge>
@@ -462,12 +488,12 @@ export default function IpoModulePage() {
             </div>
           </Card>
           <Card variant="panel">
-            <CardHeader title={isEn ? "Big Four Deliverable Suite" : "Pacote Completo de Entregáveis IPO"} />
+            <CardHeader title={tri(locale, "Pacote Completo de Entregáveis IPO", "Big Four Deliverable Suite", "Suite Complète de Livrables IPO")} />
             <div className="space-y-2 text-xs text-slate-700">
               {catalog.deliverables.map((d) => (
                 <div key={d.code} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span className="font-medium text-slate-900">{isEn ? d.label_en : d.label_pt}</span>
+                  <span className="font-medium text-slate-900">{tri(locale, d.label_pt, d.label_en, d.label_en)}</span>
                 </div>
               ))}
             </div>
@@ -509,16 +535,28 @@ export default function IpoModulePage() {
               </span>
               <span className="text-slate-400">·</span>
               <span className="text-[10px] text-slate-500">
-                {fxSnapshot.source.includes("live") || fxSnapshot.source.includes("open") ? "Live FX" : "Ref."}
+                {fxSnapshot.source.includes("live") || fxSnapshot.source.includes("open")
+                  ? tri(locale, "Câmbio Vivo", "Live FX", "Change Live")
+                  : tri(locale, "Ref.", "Ref.", "Réf.")}
               </span>
             </div>
           ) : null}
-          <Button size="sm" variant="outline" loading={syncingFx} onClick={() => void handleRefreshFx()} title="Sincronizar taxas de câmbio ao vivo">
-            <RefreshCw className="h-3.5 w-3.5" /> {isEn ? "Sync FX" : "Câmbio"}
+          <Button
+            size="sm"
+            variant="outline"
+            loading={syncingFx}
+            onClick={() => void handleRefreshFx()}
+            title={tri(locale, "Sincronizar taxas de câmbio ao vivo", "Sync live FX rates", "Synchroniser les taux de change")}
+          >
+            <RefreshCw className="h-3.5 w-3.5" /> {tri(locale, "Câmbio", "Sync FX", "Change")}
           </Button>
           <Link href="/academia?chapter=cap4_valuation_ipo">
-            <Button size="sm" variant="outline" title="Abrir capítulo de Valuation & IPO no Manual Academia">
-              <GraduationCap className="h-3.5 w-3.5 text-amber-600" /> {isEn ? "Manual" : "Manual"}
+            <Button
+              size="sm"
+              variant="outline"
+              title={tri(locale, "Abrir capítulo de Valuation & IPO no Manual Academia", "Open Valuation & IPO chapter in Academy Manual", "Ouvrir le chapitre Valorisation & IPO dans le Manuel")}
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-amber-600" /> {tri(locale, "Manual", "Manual", "Manuel")}
             </Button>
           </Link>
           <Link
@@ -528,7 +566,11 @@ export default function IpoModulePage() {
                 : "/academia?tab=validation-lab"
             }
           >
-            <Button size="sm" variant="outline" title="Auditar este mandato IPO no ViabilizA+ Validation Lab">
+            <Button
+              size="sm"
+              variant="outline"
+              title={tri(locale, "Auditar este mandato IPO no ViabilizA+ Validation Lab", "Audit this IPO mandate in ViabilizA+ Validation Lab", "Auditer ce mandat IPO dans ViabilizA+ Validation Lab")}
+            >
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" /> Validation Lab
             </Button>
           </Link>
@@ -546,7 +588,7 @@ export default function IpoModulePage() {
             </select>
           ) : null}
           <Button size="sm" onClick={() => setShowCreate((v) => !v)}>
-            <Plus className="h-4 w-4" /> {isEn ? "New IPO Mandate" : "Novo Mandato IPO"}
+            <Plus className="h-4 w-4" /> {tri(locale, "Novo Mandato IPO", "New IPO Mandate", "Nouveau Mandat IPO")}
           </Button>
         </div>
       </div>
@@ -554,17 +596,17 @@ export default function IpoModulePage() {
       {/* Create Form */}
       {showCreate ? (
         <Card variant="panel" className="border-[#F5A623]/60 bg-amber-50/20">
-          <CardHeader title={isEn ? "Create IPO Valuation Mandate" : "Estruturar Novo Mandato de IPO / Bolsa"} />
+          <CardHeader title={tri(locale, "Estruturar Novo Mandato de IPO / Bolsa", "Create IPO Valuation Mandate", "Structurer un Nouveau Mandat IPO")} />
           <div className="grid gap-3 md:grid-cols-3">
             <Input
-              label={isEn ? "Issuer Company Name" : "Empresa Emissora"}
+              label={tri(locale, "Empresa Emissora", "Issuer Company Name", "Société Émettrice")}
               value={newCompany}
               onChange={(e) => setNewCompany(e.target.value)}
-              placeholder="Ex.: Banco Atlântico / PayFast África SA"
+              placeholder={tri(locale, "Ex.: Banco Atlântico / PayFast África SA", "E.g. Banco Atlântico / PayFast Africa SA", "Ex. : Banco Atlântico / PayFast Africa SA")}
             />
             <div className="flex flex-col gap-1">
               <label className="text-xs font-medium text-slate-700">
-                {isEn ? "Target African Exchange" : "Bolsa de Valores Alvo"}
+                {tri(locale, "Bolsa de Valores Alvo", "Target African Exchange", "Bourse Cible")}
               </label>
               <select
                 value={newExchange}
@@ -573,31 +615,46 @@ export default function IpoModulePage() {
               >
                 {catalog?.exchanges.map((ex) => (
                   <option key={ex.code} value={ex.code}>
-                    {ex.name_pt} ({ex.currency})
+                    {tri(locale, ex.name_pt, ex.name_en, ex.name_en)} ({ex.currency})
                   </option>
                 ))}
               </select>
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-slate-700">{isEn ? "Sector" : "Sector"}</label>
+              <label className="text-xs font-medium text-slate-700">{tri(locale, "Sector", "Sector", "Secteur")}</label>
               <select
                 value={newSector}
                 onChange={(e) => setNewSector(e.target.value)}
                 className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-xs"
               >
-                <option value="services">Serviços / Corporativo</option>
-                <option value="technology">Tecnologia / Fintech</option>
-                <option value="manufacturing">Indústria Transformadora</option>
-                <option value="energy">Energia & Utilities</option>
-                <option value="mining">Mineração</option>
-                <option value="agroindustry">Agroindústria</option>
-                <option value="transport">Logística & Transportes</option>
-                <option value="retail">Retalho & Distribuição</option>
+                <option value="services">{tri(locale, "Serviços / Corporativo", "Services / Corporate", "Services / Corporate")}</option>
+                <option value="technology">{tri(locale, "Tecnologia / Fintech", "Technology / Fintech", "Technologie / Fintech")}</option>
+                <option value="manufacturing">{tri(locale, "Indústria Transformadora", "Manufacturing", "Industrie Manufacturière")}</option>
+                <option value="energy">{tri(locale, "Energia & Utilities", "Energy & Utilities", "Énergie & Services Publics")}</option>
+                <option value="mining">{tri(locale, "Mineração", "Mining", "Mines")}</option>
+                <option value="agroindustry">{tri(locale, "Agroindústria", "Agro-industry", "Agro-industrie")}</option>
+                <option value="transport">{tri(locale, "Logística & Transportes", "Logistics & Transport", "Logistique & Transports")}</option>
+                <option value="retail">{tri(locale, "Retalho & Distribuição", "Retail & Distribution", "Commerce & Distribution")}</option>
               </select>
             </div>
-            <Input label="Auditor Externo" value={newAuditor} onChange={(e) => setNewAuditor(e.target.value)} placeholder="PwC / Deloitte / EY / KPMG" />
-            <Input label="Consultor Jurídico" value={newLegal} onChange={(e) => setNewLegal(e.target.value)} placeholder="Sociedade de Advogados" />
-            <Input label="Coordenador da Oferta" value={newCoordinator} onChange={(e) => setNewCoordinator(e.target.value)} placeholder="Banco de Investimento / Corretora" />
+            <Input
+              label={tri(locale, "Auditor Externo", "External Auditor", "Auditeur Externe")}
+              value={newAuditor}
+              onChange={(e) => setNewAuditor(e.target.value)}
+              placeholder="PwC / Deloitte / EY / KPMG"
+            />
+            <Input
+              label={tri(locale, "Consultor Jurídico", "Legal Advisor", "Conseil Juridique")}
+              value={newLegal}
+              onChange={(e) => setNewLegal(e.target.value)}
+              placeholder={tri(locale, "Sociedade de Advogados", "Law Firm", "Cabinet d'Avocats")}
+            />
+            <Input
+              label={tri(locale, "Coordenador da Oferta", "Lead Coordinator", "Coordinateur Global")}
+              value={newCoordinator}
+              onChange={(e) => setNewCoordinator(e.target.value)}
+              placeholder={tri(locale, "Banco de Investimento / Corretora", "Investment Bank / Broker", "Banque d'Affaires / Courtier")}
+            />
           </div>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-800">
@@ -607,12 +664,19 @@ export default function IpoModulePage() {
                 onChange={(e) => setNewIsFintech(e.target.checked)}
                 className="h-4 w-4 rounded border-slate-300"
               />
-              {isEn ? "Enable Fintech Unit Economics (MAU, DAU, ARPU, LTV/CAC, Churn)" : "Activar Métricas Fintech / Digital (MAU, DAU, ARPU, LTV/CAC, Churn)"}
+              {tri(
+                locale,
+                "Activar Métricas Fintech / Digital (MAU, DAU, ARPU, LTV/CAC, Churn)",
+                "Enable Fintech Unit Economics (MAU, DAU, ARPU, LTV/CAC, Churn)",
+                "Activer les Indicateurs Fintech (MAU, DAU, ARPU, LTV/CAC, Churn)",
+              )}
             </label>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => setShowCreate(false)}>Cancelar</Button>
+              <Button variant="outline" size="sm" onClick={() => setShowCreate(false)}>
+                {tri(locale, "Cancelar", "Cancel", "Annuler")}
+              </Button>
               <Button size="sm" loading={saving} onClick={() => void handleCreateMandate()}>
-                Criar & Calcular Valuation IPO
+                {tri(locale, "Criar & Calcular Valuation IPO", "Create & Calculate IPO Valuation", "Créer & Calculer la Valorisation IPO")}
               </Button>
             </div>
           </div>
@@ -623,10 +687,15 @@ export default function IpoModulePage() {
         <Card variant="panel" className="py-10 text-center">
           <Landmark className="mx-auto h-10 w-10 text-[#0B2265]/40" />
           <p className="mt-3 text-sm font-semibold text-slate-800">
-            Nenhum mandato de IPO criado ainda
+            {tri(locale, "Nenhum mandato de IPO criado ainda", "No IPO mandate created yet", "Aucun mandat IPO créé pour le moment")}
           </p>
           <p className="mt-1 text-xs text-slate-500">
-            Clique em &ldquo;Novo Mandato IPO&rdquo; acima para iniciar a avaliação e o pacote de listagem em bolsa.
+            {tri(
+              locale,
+              'Clique em "Novo Mandato IPO" acima para iniciar a avaliação e o pacote de listagem em bolsa.',
+              'Click "New IPO Mandate" above to start valuation and exchange listing preparation.',
+              'Cliquez sur « Nouveau Mandat IPO » ci-dessus pour démarrer la valorisation et le dossier d\'introduction.',
+            )}
           </p>
         </Card>
       ) : (
@@ -635,11 +704,11 @@ export default function IpoModulePage() {
           <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
             {(
               [
-                ["overview", "Resumo & Oferta IPO"],
-                ["financials", "Histórico 3–5A & Fintech"],
-                ["valuation", "DCF, Múltiplos, NAV & SOTP"],
-                ["checklist", "Checklist Bolsa & Data Room"],
-                ["deliverables", "Pacote Documental Big Four"],
+                ["overview", tri(locale, "Resumo & Oferta IPO", "Overview & IPO Offer", "Synthèse & Offre IPO")],
+                ["financials", tri(locale, "Histórico 3–5A & Fintech", "3–5Y History & Fintech", "Historique 3–5A & Fintech")],
+                ["valuation", tri(locale, "DCF, Múltiplos, NAV & SOTP", "DCF, Multiples, NAV & SOTP", "DCF, Multiples, ANR & SOTP")],
+                ["checklist", tri(locale, "Checklist Bolsa & Data Room", "Exchange Checklist & Data Room", "Checklist Bourse & Data Room")],
+                ["deliverables", tri(locale, "Pacote Documental Big Four", "Big Four Deliverables", "Livrables Big Four")],
               ] as const
             ).map(([k, label]) => (
               <button
@@ -661,42 +730,42 @@ export default function IpoModulePage() {
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500">Valuation Pré-Money</p>
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Valuation Pré-Money", "Pre-Money Valuation", "Valorisation Pré-Money")}</p>
                   <p className="mt-1 text-lg font-bold text-[#0B2265] tabular-nums">
                     {fmtMoney(ipo?.valuation_pre_money, ccy, intlLocale)}
                   </p>
                   <p className="mt-1 text-[11px] text-slate-500">EV: {fmtMoney(ipo?.enterprise_value_implied, ccy, intlLocale)}</p>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500">Captação Alvo & Pós-Money</p>
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Captação Alvo & Pós-Money", "Target Raise & Post-Money", "Levée Cible & Post-Money")}</p>
                   <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
                     {fmtMoney(ipo?.capital_to_raise, ccy, intlLocale)}
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500">Pós: {fmtMoney(ipo?.valuation_post_money, ccy, intlLocale)}</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{tri(locale, "Pós", "Post", "Post")}: {fmtMoney(ipo?.valuation_post_money, ccy, intlLocale)}</p>
                 </div>
                 <div className="rounded-xl border border-amber-300/70 bg-amber-50/40 p-4">
-                  <p className="text-[11px] font-semibold uppercase text-amber-900">Preço Indicativo / Acção</p>
+                  <p className="text-[11px] font-semibold uppercase text-amber-900">{tri(locale, "Preço Indicativo / Acção", "Indicative Price / Share", "Prix Indicatif / Action")}</p>
                   <p className="mt-1 text-lg font-bold text-amber-950 tabular-nums">
                     {Number(ipo?.share_price_mid ?? 0).toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {ccy}
                   </p>
                   <p className="mt-1 text-[11px] text-amber-800">
-                    Faixa: {ipo?.share_price_low?.toFixed(2)} – {ipo?.share_price_high?.toFixed(2)}
+                    {tri(locale, "Faixa", "Range", "Fourchette")}: {ipo?.share_price_low?.toFixed(2)} – {ipo?.share_price_high?.toFixed(2)}
                   </p>
                 </div>
                 <div className="rounded-xl border border-slate-200 bg-white p-4">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500">Free Float & WACC</p>
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Free Float & WACC", "Free Float & WACC", "Flottant & CMPC")}</p>
                   <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
                     {ipo?.actual_free_float_pct?.toFixed(1)}% · {wacc?.wacc_pct?.toFixed(2)}%
                   </p>
-                  <p className="mt-1 text-[11px] text-slate-500">CAPM Ke: {wacc?.cost_of_equity_ke_pct?.toFixed(2)}%</p>
+                  <p className="mt-1 text-[11px] text-slate-500">{tri(locale, "CAPM Ke", "CAPM Ke", "MEDAF Ke")}: {wacc?.cost_of_equity_ke_pct?.toFixed(2)}%</p>
                 </div>
                 <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-                  <p className="text-[11px] font-semibold uppercase text-emerald-900">Prontidão {activeMandate.exchange_code}</p>
+                  <p className="text-[11px] font-semibold uppercase text-emerald-900">{tri(locale, "Prontidão", "Readiness", "Préparation")} {activeMandate.exchange_code}</p>
                   <p className="mt-1 text-lg font-bold text-emerald-900 tabular-nums">
                     {readiness?.score_pct?.toFixed(1)}%
                   </p>
                   <p className="mt-1 text-[11px] text-emerald-800">
-                    {readiness?.completed_items}/{readiness?.total_items} itens validados
+                    {readiness?.completed_items}/{readiness?.total_items} {tri(locale, "itens validados", "items validated", "éléments validés")}
                   </p>
                 </div>
               </div>
@@ -704,8 +773,8 @@ export default function IpoModulePage() {
               {/* Football Field Visual */}
               <Card variant="panel">
                 <CardHeader
-                  title="Football Field Valuation (Consolidação de Metodologias)"
-                  description={`${val.exchange.name_pt} · ${val.exchange.regulator}`}
+                  title={tri(locale, "Football Field Valuation (Consolidação de Metodologias)", "Football Field Valuation (Methodology Summary)", "Football Field Valuation (Synthèse des Méthodes)")}
+                  description={`${tri(locale, val.exchange.name_pt, val.exchange.name_en, val.exchange.name_en)} · ${val.exchange.regulator}`}
                 />
                 <div className="space-y-3">
                   {val.football_field.map((ff) => {
@@ -731,17 +800,17 @@ export default function IpoModulePage() {
 
               {/* Quick Offer Calibration */}
               <Card variant="panel">
-                <CardHeader title="Calibrar Estrutura da Oferta IPO & Drivers Principais" />
+                <CardHeader title={tri(locale, "Calibrar Estrutura da Oferta IPO & Drivers Principais", "Calibrate IPO Offer Structure & Core Drivers", "Calibrer la Structure de l'Offre IPO & Leviers Clés")} />
                 <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
-                  <Input label={`Receita Base (${ccy})`} type="number" value={baseRevenueHint} onChange={(e) => setBaseRevenueHint(e.target.value)} />
-                  <Input label="Cresc. Receita (%/ano)" type="number" value={revGrowthPct} onChange={(e) => setRevGrowthPct(e.target.value)} />
-                  <Input label="Margem EBITDA (%)" type="number" value={ebitdaMarginPct} onChange={(e) => setEbitdaMarginPct(e.target.value)} />
-                  <Input label="Nº Acções Existentes" type="number" value={existingShares} onChange={(e) => setExistingShares(e.target.value)} />
-                  <Input label="Free Float Alvo (%)" type="number" value={freeFloatPct} onChange={(e) => setFreeFloatPct(e.target.value)} />
+                  <Input label={`${tri(locale, "Receita Base", "Base Revenue", "Revenu de Base")} (${ccy})`} type="number" value={baseRevenueHint} onChange={(e) => setBaseRevenueHint(e.target.value)} />
+                  <Input label={tri(locale, "Cresc. Receita (%/ano)", "Revenue Growth (%/yr)", "Croiss. Revenus (%/an)")} type="number" value={revGrowthPct} onChange={(e) => setRevGrowthPct(e.target.value)} />
+                  <Input label={tri(locale, "Margem EBITDA (%)", "EBITDA Margin (%)", "Marge EBITDA (%)")} type="number" value={ebitdaMarginPct} onChange={(e) => setEbitdaMarginPct(e.target.value)} />
+                  <Input label={tri(locale, "Nº Acções Existentes", "Existing Shares", "Actions Existantes")} type="number" value={existingShares} onChange={(e) => setExistingShares(e.target.value)} />
+                  <Input label={tri(locale, "Free Float Alvo (%)", "Target Free Float (%)", "Flottant Cible (%)")} type="number" value={freeFloatPct} onChange={(e) => setFreeFloatPct(e.target.value)} />
                 </div>
                 <div className="mt-3 flex justify-end">
                   <Button size="sm" loading={saving} onClick={() => void handleSaveAndRecalculate()}>
-                    <Calculator className="h-4 w-4" /> Guardar & Recalcular Valuation
+                    <Calculator className="h-4 w-4" /> {tri(locale, "Guardar & Recalcular Valuation", "Save & Recalculate Valuation", "Enregistrer & Recalculer")}
                   </Button>
                 </div>
               </Card>
@@ -753,12 +822,12 @@ export default function IpoModulePage() {
               <Card variant="panel">
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
                   <CardHeader
-                    title="Demonstrações Financeiras Históricas Auditadas (3–5 Anos)"
-                    description={`CAGR Receita: ${val.historical.historical_revenue_cagr_pct}% · CAGR EBITDA: ${val.historical.historical_ebitda_cagr_pct}%`}
+                    title={tri(locale, "Demonstrações Financeiras Históricas Auditadas (3–5 Anos)", "Audited Historical Financial Statements (3–5 Years)", "États Financiers Historiques Audités (3–5 Ans)")}
+                    description={`${tri(locale, "CAGR Receita", "Revenue CAGR", "TCAC Revenus")}: ${val.historical.historical_revenue_cagr_pct}% · ${tri(locale, "CAGR EBITDA", "EBITDA CAGR", "TCAC EBITDA")}: ${val.historical.historical_ebitda_cagr_pct}%`}
                   />
                   <div className="flex flex-wrap items-center gap-2">
                     <Button size="sm" variant="outline" onClick={() => void handleDownloadHistoricalTemplate()}>
-                      <Download className="h-3.5 w-3.5" /> Template Excel (3–5A)
+                      <Download className="h-3.5 w-3.5" /> {tri(locale, "Template Excel (3–5A)", "Excel Template (3–5Y)", "Modèle Excel (3–5A)")}
                     </Button>
                     <input
                       ref={histFileRef}
@@ -772,7 +841,7 @@ export default function IpoModulePage() {
                       loading={importingHist}
                       onClick={() => histFileRef.current?.click()}
                     >
-                      <Upload className="h-3.5 w-3.5" /> Importar Balanço / DRE (.xlsx / .csv)
+                      <Upload className="h-3.5 w-3.5" /> {tri(locale, "Importar Balanço / DRE (.xlsx / .csv)", "Import Balance Sheet / P&L (.xlsx / .csv)", "Importer Bilan / CR (.xlsx / .csv)")}
                     </Button>
                   </div>
                 </div>
@@ -780,13 +849,13 @@ export default function IpoModulePage() {
                   <table className="w-full text-xs">
                     <thead className="bg-[#0B2265] text-white">
                       <tr>
-                        <th className="p-2 text-left">Ano</th>
-                        <th className="p-2 text-right">Receita</th>
+                        <th className="p-2 text-left">{tri(locale, "Ano", "Year", "Année")}</th>
+                        <th className="p-2 text-right">{tri(locale, "Receita", "Revenue", "Revenus")}</th>
                         <th className="p-2 text-right">EBITDA</th>
-                        <th className="p-2 text-right">Lucro Líquido</th>
-                        <th className="p-2 text-right">Activos Totais</th>
-                        <th className="p-2 text-right">Capital Próprio</th>
-                        <th className="p-2 text-right">Liquidez Corr.</th>
+                        <th className="p-2 text-right">{tri(locale, "Lucro Líquido", "Net Income", "Résultat Net")}</th>
+                        <th className="p-2 text-right">{tri(locale, "Activos Totais", "Total Assets", "Actifs Totaux")}</th>
+                        <th className="p-2 text-right">{tri(locale, "Capital Próprio", "Equity", "Capitaux Propres")}</th>
+                        <th className="p-2 text-right">{tri(locale, "Liquidez Corr.", "Current Ratio", "Liquidité Gén.")}</th>
                         <th className="p-2 text-right">ROE</th>
                       </tr>
                     </thead>
@@ -819,13 +888,13 @@ export default function IpoModulePage() {
               </Card>
 
               <Card variant="panel">
-                <CardHeader title="Unit Economics Fintech & Economia Digital (MAU / DAU / LTV / CAC)" />
+                <CardHeader title={tri(locale, "Unit Economics Fintech & Economia Digital (MAU / DAU / LTV / CAC)", "Fintech & Digital Economy Unit Economics (MAU / DAU / LTV / CAC)", "Économie Unitaire Fintech & Numérique (MAU / DAU / LTV / CAC)")} />
                 <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-5">
-                  <Input label="MAU (Mensais)" type="number" value={mau} onChange={(e) => setMau(e.target.value)} />
-                  <Input label="DAU (Diários)" type="number" value={dau} onChange={(e) => setDau(e.target.value)} />
-                  <Input label={`ARPU Mensal (${ccy})`} type="number" value={arpu} onChange={(e) => setArpu(e.target.value)} />
+                  <Input label={tri(locale, "MAU (Mensais)", "MAU (Monthly)", "MAU (Mensuels)")} type="number" value={mau} onChange={(e) => setMau(e.target.value)} />
+                  <Input label={tri(locale, "DAU (Diários)", "DAU (Daily)", "DAU (Quotidiens)")} type="number" value={dau} onChange={(e) => setDau(e.target.value)} />
+                  <Input label={`${tri(locale, "ARPU Mensal", "Monthly ARPU", "ARPU Mensuel")} (${ccy})`} type="number" value={arpu} onChange={(e) => setArpu(e.target.value)} />
                   <Input label={`CAC (${ccy})`} type="number" value={cac} onChange={(e) => setCac(e.target.value)} />
-                  <Input label="Churn Mensal (%)" type="number" step="0.1" value={churnPct} onChange={(e) => setChurnPct(e.target.value)} />
+                  <Input label={tri(locale, "Churn Mensal (%)", "Monthly Churn (%)", "Attrition Mensuelle (%)")} type="number" step="0.1" value={churnPct} onChange={(e) => setChurnPct(e.target.value)} />
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-4">
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -833,21 +902,21 @@ export default function IpoModulePage() {
                     <p className="text-base font-bold text-[#0B2265]">{val.fintech.stickiness_dau_mau_pct}%</p>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-                    <p className="text-slate-500">LTV Calculado</p>
+                    <p className="text-slate-500">{tri(locale, "LTV Calculado", "Calculated LTV", "LTV Calculée")}</p>
                     <p className="text-base font-bold text-slate-900">{fmtMoney(val.fintech.ltv, ccy, intlLocale)}</p>
                   </div>
                   <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs">
-                    <p className="text-emerald-800">Rácio LTV / CAC</p>
+                    <p className="text-emerald-800">{tri(locale, "Rácio LTV / CAC", "LTV / CAC Ratio", "Ratio LTV / CAC")}</p>
                     <p className="text-base font-bold text-emerald-900">{val.fintech.ltv_cac_ratio}x</p>
                   </div>
                   <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
                     <p className="text-slate-500">CAC Payback</p>
-                    <p className="text-base font-bold text-slate-900">{val.fintech.cac_payback_months} meses</p>
+                    <p className="text-base font-bold text-slate-900">{val.fintech.cac_payback_months} {tri(locale, "meses", "months", "mois")}</p>
                   </div>
                 </div>
                 <div className="mt-3 flex justify-end">
                   <Button size="sm" loading={saving} onClick={() => void handleSaveAndRecalculate()}>
-                    <RefreshCw className="h-4 w-4" /> Actualizar Unit Economics
+                    <RefreshCw className="h-4 w-4" /> {tri(locale, "Actualizar Unit Economics", "Update Unit Economics", "Mettre à jour l'Économie Unitaire")}
                   </Button>
                 </div>
               </Card>
@@ -859,38 +928,38 @@ export default function IpoModulePage() {
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0B2265]/20 bg-gradient-to-r from-slate-50 to-amber-50/40 p-3.5">
                 <div className="text-xs">
                   <p className="font-bold text-[#0B2265]">
-                    Alimentar Múltiplos Comparáveis & CAPM (Rf / β) com Dados Reais
+                    {tri(locale, "Alimentar Múltiplos Comparáveis & CAPM (Rf / β) com Dados Reais", "Feed Comparable Multiples & CAPM (Rf / β) with Live Market Data", "Alimenter Multiples Comparables & MEDAF (Rf / β) avec Données Réelles")}
                   </p>
                   <p className="text-slate-600">
-                    Seleccione empresas cotadas da BODIVA, JSE e SADC em ViabilizA+ Markets para substituir múltiplos padrão por pares reais de bolsa.
+                    {tri(locale, "Seleccione empresas cotadas da BODIVA, JSE e SADC em ViabilizA+ Markets para substituir múltiplos padrão por pares reais de bolsa.", "Select BODIVA, JSE, and SADC listed companies in ViabilizA+ Markets to replace default multiples with live peers.", "Sélectionnez des sociétés cotées sur BODIVA, JSE et SADC dans ViabilizA+ Markets pour remplacer les multiples par défaut par des pairs réels.")}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={() => void handleOpenMarketsModal()}>
-                    <CandlestickChart className="h-4 w-4" /> Importar Pares & Rf de Markets
+                    <CandlestickChart className="h-4 w-4" /> {tri(locale, "Importar Pares & Rf de Markets", "Import Peers & Rf from Markets", "Importer Pairs & Rf depuis Markets")}
                   </Button>
                   <Link href="/mercados">
-                    <Button size="sm" variant="outline">Abrir Terminal /mercados</Button>
+                    <Button size="sm" variant="outline">{tri(locale, "Abrir Terminal /mercados", "Open /mercados Terminal", "Ouvrir le Terminal /mercados")}</Button>
                   </Link>
                 </div>
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
                 <Card variant="panel">
-                  <CardHeader title="A. DCF & Sensibilidade" />
+                  <CardHeader title={tri(locale, "A. DCF & Sensibilidade", "A. DCF & Sensitivity", "A. DCF & Sensibilité")} />
                   <div className="space-y-2 text-xs">
                     <div className="flex justify-between"><span>DCF Gordon Growth Equity:</span><strong>{fmtMoney(val.dcf.equity_value_gordon, ccy, intlLocale)}</strong></div>
                     <div className="flex justify-between"><span>DCF Exit Multiple Equity:</span><strong>{fmtMoney(val.dcf.equity_value_exit, ccy, intlLocale)}</strong></div>
-                    <div className="flex justify-between border-t pt-2"><span>Equity DCF Ponderado:</span><strong className="text-[#0B2265]">{fmtMoney(val.dcf.equity_value_dcf, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between border-t pt-2"><span>{tri(locale, "Equity DCF Ponderado:", "Weighted DCF Equity:", "Fonds Propres DCF Pondérés :")}</span><strong className="text-[#0B2265]">{fmtMoney(val.dcf.equity_value_dcf, ccy, intlLocale)}</strong></div>
                   </div>
                 </Card>
                 <Card variant="panel">
-                  <CardHeader title="B. Múltiplos Comparáveis, NAV & SOTP" />
+                  <CardHeader title={tri(locale, "B. Múltiplos Comparáveis, NAV & SOTP", "B. Comparable Multiples, NAV & SOTP", "B. Multiples Comparables, ANR & SOTP")} />
                   <div className="space-y-2 text-xs">
-                    <div className="flex justify-between"><span>Mediana EV/EBITDA ({val.multiples.median_ev_ebitda}x):</span><strong>{fmtMoney(val.multiples.implied_equity_ev_ebitda, ccy, intlLocale)}</strong></div>
-                    <div className="flex justify-between"><span>Mediana P/E ({val.multiples.median_pe}x) · PEG ({val.multiples.median_peg}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pe, ccy, intlLocale)}</strong></div>
-                    <div className="flex justify-between"><span>Mediana P/BV ({val.multiples.median_pbv}x) · P/Sales ({val.multiples.median_psales}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pbv, ccy, intlLocale)}</strong></div>
-                    <div className="flex justify-between"><span>Valor Patrimonial Líquido (NAV):</span><strong>{fmtMoney(val.nav.net_asset_value, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>{tri(locale, "Mediana", "Median", "Médiane")} EV/EBITDA ({val.multiples.median_ev_ebitda}x):</span><strong>{fmtMoney(val.multiples.implied_equity_ev_ebitda, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>{tri(locale, "Mediana", "Median", "Médiane")} P/E ({val.multiples.median_pe}x) · PEG ({val.multiples.median_peg}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pe, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>{tri(locale, "Mediana", "Median", "Médiane")} P/BV ({val.multiples.median_pbv}x) · P/Sales ({val.multiples.median_psales}x):</span><strong>{fmtMoney(val.multiples.implied_equity_pbv, ccy, intlLocale)}</strong></div>
+                    <div className="flex justify-between"><span>{tri(locale, "Valor Patrimonial Líquido (NAV):", "Net Asset Value (NAV):", "Actif Net Réévalué (ANR) :")}</span><strong>{fmtMoney(val.nav.net_asset_value, ccy, intlLocale)}</strong></div>
                     <div className="flex justify-between border-t pt-2"><span>Sum-of-the-Parts (SOTP):</span><strong className="text-[#0B2265]">{fmtMoney(val.sotp.sotp_equity_value, ccy, intlLocale)}</strong></div>
                   </div>
                 </Card>
@@ -904,9 +973,9 @@ export default function IpoModulePage() {
               <Card variant="panel" className="border-[#0B2265]/20 bg-slate-50/40">
                 <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
                   <CardHeader
-                    eyebrow="Cofre Documental Virtual Data Room (VDR)"
-                    title="Upload de Documentos Auditados & Exportação Completa (.zip)"
-                    description="Anexe certidões, estatutos, pareceres ou demonstrações auditadas (até 8 MB). Cada ficheiro recebe hash SHA-256 e valida automaticamente o requisito ligado."
+                    eyebrow={tri(locale, "Cofre Documental Virtual Data Room (VDR)", "Virtual Data Room Vault (VDR)", "Coffre Documentaire Virtual Data Room (VDR)")}
+                    title={tri(locale, "Upload de Documentos Auditados & Exportação Completa (.zip)", "Audited Document Upload & Full Export (.zip)", "Envoi de Documents Audités & Export Complet (.zip)")}
+                    description={tri(locale, "Anexe certidões, estatutos, pareceres ou demonstrações auditadas (até 8 MB). Cada ficheiro recebe hash SHA-256 e valida automaticamente o requisito ligado.", "Attach certificates, bylaws, opinions, or audited financials (up to 8 MB). Each file receives a SHA-256 hash and auto-validates the linked requirement.", "Joignez attestations, statuts, avis ou états audités (jusqu'à 8 Mo). Chaque fichier reçoit une empreinte SHA-256 et valide automatiquement l'exigence liée.")}
                   />
                   <Button
                     size="sm"
@@ -914,24 +983,24 @@ export default function IpoModulePage() {
                     loading={downloadingKey === "dataroom:zip"}
                     onClick={() => void handleExportDataroomZip()}
                   >
-                    <Archive className="h-4 w-4" /> Exportar Data Room (.zip)
+                    <Archive className="h-4 w-4" /> {tri(locale, "Exportar Data Room (.zip)", "Export Data Room (.zip)", "Exporter la Data Room (.zip)")}
                   </Button>
                 </div>
 
                 <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
                   <div className="flex min-w-[220px] flex-1 flex-col gap-1">
                     <label className="text-[11px] font-semibold uppercase text-slate-600">
-                      Requisito da Checklist Associado
+                      {tri(locale, "Requisito da Checklist Associado", "Linked Checklist Requirement", "Exigence de Checklist Associée")}
                     </label>
                     <select
                       value={selectedChecklistForUpload}
                       onChange={(e) => setSelectedChecklistForUpload(e.target.value)}
                       className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
                     >
-                      <option value="">Pasta Geral (05_Geral — Documento Avulso)</option>
+                      <option value="">{tri(locale, "Pasta Geral (05_Geral — Documento Avulso)", "General Folder (05_Geral — Standalone File)", "Dossier Général (05_Geral — Document Libre)")}</option>
                       {checklistItems.map((it) => (
                         <option key={it.code} value={it.code}>
-                          {it.group} · {isEn ? it.label_en : it.label_pt}
+                          {it.group} · {tri(locale, it.label_pt, it.label_en, it.label_en)}
                         </option>
                       ))}
                     </select>
@@ -948,7 +1017,7 @@ export default function IpoModulePage() {
                     loading={uploadingFile}
                     onClick={() => drFileRef.current?.click()}
                   >
-                    <Upload className="h-4 w-4" /> Anexar Ficheiro no Data Room
+                    <Upload className="h-4 w-4" /> {tri(locale, "Anexar Ficheiro no Data Room", "Attach File to Data Room", "Joindre un Fichier à la Data Room")}
                   </Button>
                 </div>
 
@@ -957,11 +1026,11 @@ export default function IpoModulePage() {
                     <table className="w-full text-xs">
                       <thead className="bg-[#0B2265] text-white">
                         <tr>
-                          <th className="p-2 text-left">Pasta VDR</th>
-                          <th className="p-2 text-left">Ficheiro</th>
+                          <th className="p-2 text-left">{tri(locale, "Pasta VDR", "VDR Folder", "Dossier VDR")}</th>
+                          <th className="p-2 text-left">{tri(locale, "Ficheiro", "File", "Fichier")}</th>
                           <th className="p-2 text-left">SHA-256 (Audit)</th>
-                          <th className="p-2 text-right">Tamanho</th>
-                          <th className="p-2 text-right">Acções</th>
+                          <th className="p-2 text-right">{tri(locale, "Tamanho", "Size", "Taille")}</th>
+                          <th className="p-2 text-right">{tri(locale, "Acções", "Actions", "Actions")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -999,15 +1068,20 @@ export default function IpoModulePage() {
                   </div>
                 ) : (
                   <p className="mt-3 text-xs text-slate-500">
-                    Nenhum ficheiro anexado ainda neste mandato. Os ficheiros carregados são incluídos automaticamente no pacote `.zip` para auditores e investidores.
+                    {tri(
+                      locale,
+                      "Nenhum ficheiro anexado ainda neste mandato. Os ficheiros carregados são incluídos automaticamente no pacote `.zip` para auditores e investidores.",
+                      "No files attached to this mandate yet. Uploaded files are automatically included in the `.zip` package for auditors and investors.",
+                      "Aucun fichier joint à ce mandat pour l'instant. Les fichiers importés sont automatiquement inclus dans le pack `.zip` pour auditeurs et investisseurs.",
+                    )}
                   </p>
                 )}
               </Card>
 
               <Card variant="panel">
                 <CardHeader
-                  title={`Checklist Oficial ${activeMandate.exchange_code} + Checklist Universal & Due Diligence`}
-                  description="Clique em cada requisito para alternar entre Pendente, Em Revisão e Validado (ou carregue um ficheiro acima ligado ao requisito)."
+                  title={`${tri(locale, "Checklist Oficial", "Official Checklist", "Checklist Officielle")} ${activeMandate.exchange_code} + ${tri(locale, "Checklist Universal & Due Diligence", "Universal & Due Diligence Checklist", "Checklist Universelle & Due Diligence")}`}
+                  description={tri(locale, "Clique em cada requisito para alternar entre Pendente, Em Revisão e Validado (ou carregue um ficheiro acima ligado ao requisito).", "Click any requirement to cycle between Pending, In Review, and Validated (or upload a linked file above).", "Cliquez sur chaque exigence pour basculer entre En attente, En revue et Validé (ou importez un fichier lié ci-dessus).")}
                 />
                 <div className="grid gap-2 md:grid-cols-2">
                   {checklistItems.map((item) => {
@@ -1021,12 +1095,16 @@ export default function IpoModulePage() {
                       >
                         <div>
                           <p className="text-xs font-semibold text-slate-900">
-                            {isEn ? item.label_en : item.label_pt}
+                            {tri(locale, item.label_pt, item.label_en, item.label_en)}
                           </p>
                           <p className="text-[11px] text-slate-500">{item.group} · {item.pillar}</p>
                         </div>
                         <Badge variant={st === "done" ? "success" : st === "in_progress" ? "warning" : "default"}>
-                          {st === "done" ? "Validado" : st === "in_progress" ? "Em Revisão" : "Pendente"}
+                          {st === "done"
+                            ? tri(locale, "Validado", "Validated", "Validé")
+                            : st === "in_progress"
+                              ? tri(locale, "Em Revisão", "In Review", "En Revue")
+                              : tri(locale, "Pendente", "Pending", "En Attente")}
                         </Badge>
                       </button>
                     );
@@ -1040,8 +1118,8 @@ export default function IpoModulePage() {
             <div className="grid gap-4 md:grid-cols-2">
               <Card variant="panel">
                 <CardHeader
-                  title="Modelo Excel 9 Abas & Investor Roadshow Deck"
-                  description="Fórmulas Excel inter-abas + Gráficos & Slides 16:9"
+                  title={tri(locale, "Modelo Excel 9 Abas & Investor Roadshow Deck", "9-Tab Excel Model & Investor Roadshow Deck", "Modèle Excel 9 Onglets & Pitch Deck Investisseurs")}
+                  description={tri(locale, "Fórmulas Excel inter-abas + Gráficos & Slides 16:9", "Cross-sheet Excel formulas + Charts & 16:9 Slides", "Formules Excel inter-feuilles + Graphiques & Slides 16:9")}
                 />
                 <div className="space-y-3">
                   <Button
@@ -1049,7 +1127,7 @@ export default function IpoModulePage() {
                     loading={downloadingKey === "ipo_excel_model:xlsx"}
                     onClick={() => void handleDownload("ipo_excel_model", "xlsx")}
                   >
-                    <span className="flex items-center gap-2"><FileSpreadsheet className="h-4 w-4" /> Modelo Financeiro IPO (9 Abas Excel .xlsx)</span>
+                    <span className="flex items-center gap-2"><FileSpreadsheet className="h-4 w-4" /> {tri(locale, "Modelo Financeiro IPO (9 Abas Excel .xlsx)", "IPO Financial Model (9-Tab Excel .xlsx)", "Modèle Financier IPO (9 Onglets Excel .xlsx)")}</span>
                     <Download className="h-4 w-4" />
                   </Button>
                   <Button
@@ -1066,16 +1144,16 @@ export default function IpoModulePage() {
 
               <Card variant="panel">
                 <CardHeader
-                  title="Documentos Formais (PDF & Word Editável)"
-                  description="Padrão Big Four / Bancos de Investimento"
+                  title={tri(locale, "Documentos Formais (PDF & Word Editável)", "Formal Documents (PDF & Editable Word)", "Documents Officiels (PDF & Word Modifiable)")}
+                  description={tri(locale, "Padrão Big Four / Bancos de Investimento", "Big Four / Investment Banking Standard", "Standard Big Four / Banques d'Affaires")}
                 />
                 <div className="space-y-2">
                   {[
-                    ["valuation_10ch", "Relatório Final de Valuation (10 Capítulos)"],
-                    ["ipo_prospectus", "Prospecto Preliminar de IPO (Capa + 14 Capítulos)"],
-                    ["due_diligence_pack", "Due Diligence Completa (5 Frentes)"],
-                    ["governance_esg_pack", "Relatório ESG & Governação Corporativa"],
-                    ["legal_audit_growth_pack", "Parecer Jurídico, Auditor, Riscos & Pós-IPO"],
+                    ["valuation_10ch", tri(locale, "Relatório Final de Valuation (10 Capítulos)", "Final Valuation Report (10 Chapters)", "Rapport Final de Valorisation (10 Chapitres)")],
+                    ["ipo_prospectus", tri(locale, "Prospecto Preliminar de IPO (Capa + 14 Capítulos)", "Preliminary IPO Prospectus (Cover + 14 Chapters)", "Prospectus Préliminaire IPO (Couverture + 14 Chapitres)")],
+                    ["due_diligence_pack", tri(locale, "Due Diligence Completa (5 Frentes)", "Full Due Diligence Pack (5 Tracks)", "Due Diligence Complète (5 Volets)")],
+                    ["governance_esg_pack", tri(locale, "Relatório ESG & Governação Corporativa", "ESG & Corporate Governance Report", "Rapport ESG & Gouvernance d'Entreprise")],
+                    ["legal_audit_growth_pack", tri(locale, "Parecer Jurídico, Auditor, Riscos & Pós-IPO", "Legal, Audit, Risk & Post-IPO Pack", "Avis Juridique, Audit, Risques & Post-IPO")],
                   ].map(([docType, label]) => (
                     <div key={docType} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 p-2.5">
                       <span className="flex items-center gap-2 text-xs font-medium text-slate-800">
@@ -1112,11 +1190,16 @@ export default function IpoModulePage() {
       <Modal
         open={showMarketsImport}
         onClose={() => setShowMarketsImport(false)}
-        title="Importar Comparáveis Reais & CAPM Rf (ViabilizA+ Markets)"
+        title={tri(locale, "Importar Comparáveis Reais & CAPM Rf (ViabilizA+ Markets)", "Import Real Comparables & CAPM Rf (ViabilizA+ Markets)", "Importer Comparables Réels & MEDAF Rf (ViabilizA+ Markets)")}
       >
         <div className="space-y-3 text-xs">
           <p className="text-slate-600">
-            Marque as empresas cotadas (BODIVA / JSE / SADC) para injectar os seus múltiplos reais (`EV/EBITDA`, `P/E`, `P/BV`, `Beta`) no cálculo deste mandato.
+            {tri(
+              locale,
+              "Marque as empresas cotadas (BODIVA / JSE / SADC) para injectar os seus múltiplos reais (`EV/EBITDA`, `P/E`, `P/BV`, `Beta`) no cálculo deste mandato.",
+              "Select listed companies (BODIVA / JSE / SADC) to inject their real multiples (`EV/EBITDA`, `P/E`, `P/BV`, `Beta`) into this mandate.",
+              "Cochez les sociétés cotées (BODIVA / JSE / SADC) pour injecter leurs multiples réels (`EV/EBITDA`, `P/E`, `P/BV`, `Bêta`) dans ce mandat.",
+            )}
           </p>
           <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-lg border border-slate-200 p-2">
             {marketCompanies.map((mc) => {
@@ -1150,13 +1233,13 @@ export default function IpoModulePage() {
             })}
           </div>
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">Taxa Soberana CAPM (Risk-Free Rate)</label>
+            <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Taxa Soberana CAPM (Risk-Free Rate)", "Sovereign CAPM Risk-Free Rate", "Taux Sans Risque Souverain (MEDAF)")}</label>
             <select
               value={pickedSovereign}
               onChange={(e) => setPickedSovereign(e.target.value)}
               className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
             >
-              <option value="">Manter Rf actual</option>
+              <option value="">{tri(locale, "Manter Rf actual", "Keep current Rf", "Conserver le Rf actuel")}</option>
               {marketYields.map((y) => (
                 <option key={y.instrument_code} value={y.instrument_code}>
                   {y.instrument_code} — {y.issuer} ({y.yield_pct.toFixed(2)}% {y.currency})
@@ -1166,10 +1249,10 @@ export default function IpoModulePage() {
           </div>
           <div className="flex justify-end gap-2 border-t pt-3">
             <Button size="sm" variant="outline" onClick={() => setShowMarketsImport(false)}>
-              Cancelar
+              {tri(locale, "Cancelar", "Cancel", "Annuler")}
             </Button>
             <Button size="sm" loading={applyingMarketPeers} onClick={() => void handleApplyMarketPeers()}>
-              Aplicar Pares ({pickedTickers.length}) & Recalcular
+              {tri(locale, `Aplicar Pares (${pickedTickers.length}) & Recalcular`, `Apply Peers (${pickedTickers.length}) & Recalculate`, `Appliquer les Pairs (${pickedTickers.length}) & Recalculer`)}
             </Button>
           </div>
         </div>

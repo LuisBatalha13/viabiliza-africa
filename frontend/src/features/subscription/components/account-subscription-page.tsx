@@ -14,6 +14,9 @@ import { toast } from "sonner";
 
 
 import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
+import type { AppLocale } from "@/i18n";
 
 import { ErpBillingPanel } from "@/features/subscription/components/erp-billing-panel";
 import { PricingShell } from "@/features/subscription/components/pricing-shell";
@@ -140,120 +143,78 @@ function CapabilityRow({
 
 
 
-function buildCapabilityRows(cap: PlanCapabilities) {
-
+function buildCapabilityRows(cap: PlanCapabilities, locale: AppLocale, intlLocale: string) {
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   return [
-
     {
-
-      label: "Projectos activos",
-
+      label: t3("Projectos activos", "Active projects", "Projets actifs"),
       enabled: true,
-
       detail: cap.projects_limit_label,
-
     },
-
     {
-
-      label: "Ingestão automática / scraping",
-
+      label: t3("Ingestão automática / scraping", "Auto-ingestion / scraping", "Ingestion auto / scraping"),
       enabled: cap.auto_ingestion_enabled,
-
       detail: cap.scraping_limit_label,
-
     },
-
     {
-
       label: "Monte Carlo",
-
       enabled: cap.monte_carlo_enabled,
-
-      detail: `até ${cap.monte_carlo_iterations_limit.toLocaleString("pt-AO")} iterações`,
-
+      detail: `${t3("até", "up to", "jusqu'à")} ${cap.monte_carlo_iterations_limit.toLocaleString(intlLocale)} ${t3("iterações", "iterations", "itérations")}`,
     },
-
-    { label: "Análise de sensibilidade", enabled: cap.sensitivity_enabled },
-
-    { label: "Relatório internacional", enabled: cap.reports_international },
-
-    { label: "Relatório BFA", enabled: cap.reports_bfa },
-
-    { label: "Relatório BDA", enabled: cap.reports_bda },
-
-    { label: "Relatório AIPEX", enabled: cap.reports_aipex },
-
-    { label: "API bancária", enabled: cap.bank_api_enabled },
-
-    { label: "Análise ESG", enabled: cap.esg_enabled, detail: cap.esg_advanced_enabled ? "Avançada" : cap.esg_enabled ? "Básica" : undefined },
-
+    { label: t3("Análise de sensibilidade", "Sensitivity analysis", "Analyse de sensibilité"), enabled: cap.sensitivity_enabled },
+    { label: t3("Relatório internacional", "International report", "Rapport international"), enabled: cap.reports_international },
+    { label: t3("Relatório BFA", "BFA report", "Rapport BFA"), enabled: cap.reports_bfa },
+    { label: t3("Relatório BDA", "BDA report", "Rapport BDA"), enabled: cap.reports_bda },
+    { label: t3("Relatório AIPEX", "AIPEX report", "Rapport AIPEX"), enabled: cap.reports_aipex },
+    { label: t3("API bancária", "Banking API", "API bancaire"), enabled: cap.bank_api_enabled },
+    {
+      label: t3("Análise ESG", "ESG analysis", "Analyse ESG"),
+      enabled: cap.esg_enabled,
+      detail: cap.esg_advanced_enabled
+        ? t3("Avançada", "Advanced", "Avancée")
+        : cap.esg_enabled
+          ? t3("Básica", "Basic", "Basique")
+          : undefined,
+    },
     { label: "Digital Twin", enabled: cap.digital_twin_enabled },
-
-    { label: "SROI / impacto social", enabled: cap.sroi_enabled },
-
+    { label: t3("SROI / impacto social", "SROI / social impact", "SROI / impact social"), enabled: cap.sroi_enabled },
     {
-      label: "ERP de facturação (API)",
+      label: t3("ERP de facturação (API)", "Billing ERP (API)", "ERP de facturation (API)"),
       enabled: Boolean(cap.erp_billing_integration),
-      detail: cap.erp_auto_fiscal_invoice ? "Factura auto (Business+)" : "Manual / export AGT",
+      detail: cap.erp_auto_fiscal_invoice
+        ? t3("Factura auto (Business+)", "Auto invoice (Business+)", "Facturation auto (Business+)")
+        : t3("Manual / export AGT", "Manual / AGT export", "Manuel / export AGT"),
     },
-
     {
-
-      label: "Utilizadores na equipa",
-
+      label: t3("Utilizadores na equipa", "Team members", "Membres d'équipe"),
       enabled: true,
-
       detail: cap.team_members_limit_label,
-
     },
-
     {
-
-      label: "Suporte",
-
+      label: t3("Suporte", "Support", "Assistance"),
       enabled: true,
-
       detail: cap.support_sla ?? "—",
-
     },
-
   ];
-
 }
 
-
-
 export function AccountSubscriptionPage() {
-
   const { isAuthenticated, isLoading: authLoading } = useAuth();
-
+  const { locale, intlLocale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const [data, setData] = useState<MySubscriptionResponse | null>(null);
-
   const [loading, setLoading] = useState(true);
 
-
-
   const load = async () => {
-
     setLoading(true);
-
     try {
-
       const sub = await subscriptionApi.getMySubscription();
-
       setData(sub);
-
     } catch (err) {
-
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar assinatura");
-
+      toast.error(err instanceof ApiError ? err.message : t3("Erro ao carregar assinatura", "Failed to load subscription", "Échec du chargement de l'abonnement"));
     } finally {
-
       setLoading(false);
-
     }
-
   };
 
 
@@ -290,166 +251,96 @@ export function AccountSubscriptionPage() {
 
   const capabilities = data?.capabilities;
 
-  const capabilityRows = capabilities ? buildCapabilityRows(capabilities) : [];
-
-
+  const capabilityRows = capabilities ? buildCapabilityRows(capabilities, locale, intlLocale) : [];
 
   return (
-
     <PricingShell isAuthenticated>
-
       <div className="flex flex-wrap items-start justify-between gap-4">
-
         <div>
-
           <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold text-[#0a1a2e]">
-
-            Minha assinatura
-
+            {t3("Minha assinatura", "My subscription", "Mon abonnement")}
           </h1>
-
           <p className="mt-2 text-zinc-600">
-
-            Limites e funcionalidades do seu plano — alinhados com a página de preços
-
+            {t3(
+              "Limites e funcionalidades do seu plano — alinhados com a página de preços",
+              "Plan limits and capabilities aligned with the pricing catalog",
+              "Limites et fonctionnalités de votre offre — alignées sur la grille tarifaire",
+            )}
           </p>
-
         </div>
-
         <button
-
           type="button"
-
           onClick={() => void load()}
-
           className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
-
         >
-
           <RefreshCw className="h-4 w-4" />
-
-          Actualizar
-
+          {t3("Actualizar", "Refresh", "Actualiser")}
         </button>
-
       </div>
-
-
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-
         <div className="rounded-2xl border border-zinc-200 bg-gradient-to-br from-[#0a1a2e] to-[#1a3a5c] p-6 text-white shadow-lg">
-
-          <p className="text-xs font-semibold uppercase tracking-widest text-white/60">Plano actual</p>
-
-          <p className="mt-2 font-[family-name:var(--font-poppins)] text-3xl font-bold">
-
-            {plan?.emoji ? `${plan.emoji} ` : ""}
-
-            {plan?.name ?? "—"}
-
+          <p className="text-xs font-semibold uppercase tracking-widest text-white/60">
+            {t3("Plano actual", "Current plan", "Offre actuelle")}
           </p>
-
+          <p className="mt-2 font-[family-name:var(--font-poppins)] text-3xl font-bold">
+            {plan?.emoji ? `${plan.emoji} ` : ""}
+            {plan?.name ?? "—"}
+          </p>
           <p className="mt-2 text-sm text-white/70">{plan?.description}</p>
-
           {capabilities?.support_sla ? (
-
             <p className="mt-3 text-xs text-white/60">SLA: {capabilities.support_sla}</p>
-
           ) : null}
-
           {subscription?.ends_at ? (
-
             <p className="mt-2 text-xs text-white/50">
-
-              Renovação: {new Date(subscription.ends_at).toLocaleDateString("pt-AO")}
-
+              {t3("Renovação:", "Renewal:", "Renouvellement :")} {new Date(subscription.ends_at).toLocaleDateString(intlLocale)}
             </p>
-
           ) : null}
-
           <Link
-
             href="/planos"
-
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#c6a43f] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#a8892e]"
-
           >
-
-            Alterar plano
-
+            {t3("Alterar plano", "Change plan", "Changer d'offre")}
             <ArrowUpRight className="h-4 w-4" />
-
           </Link>
-
         </div>
-
-
 
         <div className="space-y-4">
-
           <UsageBar
-
-            label="Projectos activos"
-
+            label={t3("Projectos activos", "Active projects", "Projets actifs")}
             used={usage?.projects_count ?? 0}
-
             limit={usage?.projects_limit}
-
           />
-
           <UsageBar
-
-            label="Scraping / ingestão automática (este mês)"
-
+            label={t3("Scraping / ingestão automática (este mês)", "Scraping / auto-ingestion (this month)", "Scraping / ingestion auto (ce mois)")}
             used={usage?.scraping_items_this_month ?? 0}
-
             limit={
-
               capabilities?.scraping_enabled ? usage?.scraping_items_limit : 0
-
             }
-
           />
-
           <UsageBar
-
-            label="Colaboradores na equipa"
-
+            label={t3("Colaboradores na equipa", "Team collaborators", "Collaborateurs de l'équipe")}
             used={usage?.collaborators_count ?? 0}
-
             limit={
-
               usage?.team_members_limit != null
-
                 ? Math.max(0, usage.team_members_limit - 1)
-
                 : null
-
             }
-
           />
-
         </div>
-
       </div>
 
-
-
       {capabilities ? (
-
         <div className="mt-8 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-
           <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold text-[#0a1a2e]">
-
-            Funcionalidades incluídas
-
+            {t3("Funcionalidades incluídas", "Included features", "Fonctionnalités incluses")}
           </h2>
-
           <p className="mt-1 text-sm text-zinc-500">
-
-            O que o sistema permite com o plano «{capabilities.plan_name}»
-
+            {t3(
+              `O que o sistema permite com o plano «${capabilities.plan_name}»`,
+              `Capabilities enabled under the "${capabilities.plan_name}" plan`,
+              `Capacités incluses dans l'offre « ${capabilities.plan_name} »`,
+            )}
           </p>
 
           <ul className="mt-5 grid gap-2 sm:grid-cols-2">

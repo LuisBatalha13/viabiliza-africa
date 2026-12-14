@@ -15,6 +15,7 @@ import { PageLoader } from "@/components/ui/spinner";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { AutoIngestionPreviewModal } from "@/features/projects/components/auto-ingestion-preview-modal";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
@@ -56,7 +57,7 @@ import {
 function formatMoney(
   amount: string | number | undefined,
   currency = "AOA",
-  intlLocale = "pt-AO",
+  intlLocale?: string,
 ) {
   const value = typeof amount === "number" ? amount : parseFloat(String(amount ?? "0"));
   try {
@@ -226,7 +227,7 @@ export function IngestionTab({
     void projectsApi
       .getSectorTemplate(project.sector, {
         currency: project.currency,
-        lang: locale === "en" ? "en" : "pt",
+        lang: tri(locale, "pt", "en", "fr"),
         country: project.country,
       })
       .then((tpl) => {
@@ -268,14 +269,20 @@ export function IngestionTab({
       const result = await ingestionApi.importExcel(project.id, file);
       const skippedMsg =
         result.skipped_duplicates && result.skipped_duplicates > 0
-          ? locale === "en"
-            ? ` (${result.skipped_duplicates} duplicate row(s) skipped)`
-            : ` (${result.skipped_duplicates} duplicado(s) ignorado(s))`
+          ? tri(
+              locale,
+              ` (${result.skipped_duplicates} duplicado(s) ignorado(s))`,
+              ` (${result.skipped_duplicates} duplicate row(s) skipped)`,
+              ` (${result.skipped_duplicates} doublon(s) ignoré(s))`,
+            )
           : "";
       toast.success(
-        (locale === "en"
-          ? `${result.imported} item(s) imported`
-          : `${result.imported} item(ns) importado(s)`) + skippedMsg,
+        tri(
+          locale,
+          `${result.imported} item(ns) importado(s)`,
+          `${result.imported} item(s) imported`,
+          `${result.imported} élément(s) importé(s)`,
+        ) + skippedMsg,
       );
       void reloadAfterMutation();
     } catch (error) {
@@ -297,9 +304,12 @@ export function IngestionTab({
       setSupplierInfo(result);
       setNewItem((p) => ({ ...p, supplier_nif: result.nif }));
       toast.success(
-        locale === "en"
-          ? `Supplier found: ${result.company_name}`
-          : `Fornecedor encontrado: ${result.company_name}`,
+        tri(
+          locale,
+          `Fornecedor encontrado: ${result.company_name}`,
+          `Supplier found: ${result.company_name}`,
+          `Fournisseur trouvé : ${result.company_name}`,
+        ),
       );
     } catch (error) {
       setSupplierInfo(null);
@@ -340,7 +350,14 @@ export function IngestionTab({
       });
       setCostDbItems(res.items ?? []);
     } catch {
-      toast.error(locale === "en" ? "Unable to load Cost Connect catalog" : "Erro ao carregar catálogo Cost Connect");
+      toast.error(
+        tri(
+          locale,
+          "Erro ao carregar catálogo Cost Connect",
+          "Unable to load Cost Connect catalog",
+          "Impossible de charger le catalogue Cost Connect",
+        ),
+      );
     } finally {
       setCostDbLoading(false);
     }
@@ -348,13 +365,13 @@ export function IngestionTab({
 
   function applyCostDbSelection(picked: CostPriceSummaryItem) {
     const catMap: Record<string, string> = {
-      construction: locale === "en" ? "Civil Works & Construction" : "Construção & Obras",
-      equipment: locale === "en" ? "Industrial Equipment" : "Equipamentos",
-      energy: locale === "en" ? "Energy & Solar" : "Energia & Solar",
-      agriculture: locale === "en" ? "Agro Inputs & Feed" : "Insumos Agrícolas",
-      labor: locale === "en" ? "Payroll & Labor" : "Pessoal & Salários",
-      logistics: locale === "en" ? "Fuel & Logistics" : "Logística & Combustível",
-      technology: locale === "en" ? "IT & Software" : "Tecnologia & TI",
+      construction: tri(locale, "Construção & Obras", "Civil Works & Construction", "Génie Civil & Construction"),
+      equipment: tri(locale, "Equipamentos", "Industrial Equipment", "Équipements Industriels"),
+      energy: tri(locale, "Energia & Solar", "Energy & Solar", "Énergie & Solaire"),
+      agriculture: tri(locale, "Insumos Agrícolas", "Agro Inputs & Feed", "Intrants Agricoles"),
+      labor: tri(locale, "Pessoal & Salários", "Payroll & Labor", "Personnel & Salaires"),
+      logistics: tri(locale, "Logística & Combustível", "Fuel & Logistics", "Logistique & Carburant"),
+      technology: tri(locale, "Tecnologia & TI", "IT & Software", "Technologie & Informatique"),
     };
     const ccMap: Record<string, string> = {
       construction: "CC-06",
@@ -391,7 +408,16 @@ export function IngestionTab({
       });
       setCostingPreview(res);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao estimar CAPEX/OPEX via Cost Connect");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(
+              locale,
+              "Erro ao estimar CAPEX/OPEX via Cost Connect",
+              "Failed to estimate CAPEX/OPEX via Cost Connect",
+              "Erreur lors de l'estimation CAPEX/OPEX via Cost Connect",
+            ),
+      );
     } finally {
       setCostingLoading(false);
     }
@@ -422,14 +448,26 @@ export function IngestionTab({
         })),
       );
       toast.success(
-        locale === "en"
-          ? `${res.imported} CAPEX & OPEX items imported from Cost Connect`
-          : `${res.imported} itens CAPEX & OPEX importados do Cost Connect`,
+        tri(
+          locale,
+          `${res.imported} itens CAPEX & OPEX importados do Cost Connect`,
+          `${res.imported} CAPEX & OPEX items imported from Cost Connect`,
+          `${res.imported} éléments CAPEX & OPEX importés depuis Cost Connect`,
+        ),
       );
       setCostingModal(false);
       void reloadAfterMutation();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao importar itens Cost Connect");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(
+              locale,
+              "Erro ao importar itens Cost Connect",
+              "Failed to import Cost Connect items",
+              "Erreur lors de l'importation Cost Connect",
+            ),
+      );
     } finally {
       setCostingImporting(false);
     }
@@ -580,9 +618,12 @@ export function IngestionTab({
         client_tax_id: project.company_tax_id ?? undefined,
       });
       toast.success(
-        locale === "en"
-          ? `Proforma invoice ${result.invoice_number} generated`
-          : `Fatura proforma ${result.invoice_number} gerada`,
+        tri(
+          locale,
+          `Fatura proforma ${result.invoice_number} gerada`,
+          `Proforma invoice ${result.invoice_number} generated`,
+          `Facture proforma ${result.invoice_number} générée`,
+        ),
       );
       void load();
       setQrProforma(result);
@@ -606,9 +647,12 @@ export function IngestionTab({
       const results = Array.isArray(res.results) ? res.results : [];
       toast.success(
         results.length > 0
-          ? locale === "en"
-            ? `Scraping complete: ${results.length} result(s)`
-            : `Scraping concluído: ${results.length} resultado(s)`
+          ? tri(
+              locale,
+              `Scraping concluído: ${results.length} resultado(s)`,
+              `Scraping complete: ${results.length} result(s)`,
+              `Collecte terminée : ${results.length} résultat(s)`,
+            )
           : t("ingestion.scrapingEmpty"),
       );
       setScrapingJobs((prev) => [job, ...prev.filter((j) => j.id !== job.id)]);
@@ -637,7 +681,7 @@ export function IngestionTab({
     try {
       await ingestionApi.selectScrapingResult(project.id, result.id, {
         item_type: "capex",
-        category: locale === "en" ? "Supplier (scraping)" : "Fornecedor (scraping)",
+        category: tri(locale, "Fornecedor (scraping)", "Supplier (scraping)", "Fournisseur (collecte)"),
         quantity: "1",
       });
       toast.success(t("ingestion.supplierSelected"));
@@ -668,9 +712,7 @@ export function IngestionTab({
       toast.error(
         error instanceof ApiError
           ? error.message
-          : locale === "en"
-            ? "Failed to fetch audit trail"
-            : "Erro ao obter audit trail",
+          : tri(locale, "Erro ao obter audit trail", "Failed to fetch audit trail", "Échec du chargement de la piste d'audit"),
       );
     }
   }
@@ -689,9 +731,7 @@ export function IngestionTab({
       toast.error(
         error instanceof ApiError
           ? error.message
-          : locale === "en"
-            ? "Failed to preview catalogue"
-            : "Erro ao pré-visualizar catálogo",
+          : tri(locale, "Erro ao pré-visualizar catálogo", "Failed to preview catalogue", "Échec de l'aperçu du catalogue"),
       );
     }
   }
@@ -708,9 +748,12 @@ export function IngestionTab({
     });
     if (!payloadItems.some((i) => i.include)) {
       toast.error(
-        locale === "en"
-          ? "Select at least one item with quantity"
-          : "Seleccione pelo menos um item com quantidade",
+        tri(
+          locale,
+          "Seleccione pelo menos um item com quantidade",
+          "Select at least one item with quantity",
+          "Sélectionnez au moins un élément avec une quantité",
+        ),
       );
       return;
     }
@@ -724,23 +767,27 @@ export function IngestionTab({
       setTransparency(result.transparency_document);
       setPreviewOpen(false);
       toast.success(
-        locale === "en"
-          ? `Auto ingestion: ${result.items_count} items, budget and proforma generated`
-          : `Ingestão automática: ${result.items_count} itens, orçamento e proforma gerados`,
+        tri(
+          locale,
+          `Ingestão automática: ${result.items_count} itens, orçamento e proforma gerados`,
+          `Auto ingestion: ${result.items_count} items, budget and proforma generated`,
+          `Ingestion automatique : ${result.items_count} éléments, budget et proforma générés`,
+        ),
       );
       void reloadAfterMutation();
     } catch (error) {
       const message =
         error instanceof ApiError
           ? error.message
-          : locale === "en"
-            ? "Auto ingestion failed"
-            : "Erro na ingestão automática";
+          : tri(locale, "Erro na ingestão automática", "Auto ingestion failed", "Échec de l'ingestion automatique");
       if (message.toLowerCase().includes("já tem itens") || message.toLowerCase().includes("already has items")) {
         const ok = window.confirm(
-          locale === "en"
-            ? "This project already has items. Replace them with auto-ingestion items?"
-            : "O projecto já tem itens. Substituir pelos itens da ingestão automática?",
+          tri(
+            locale,
+            "O projecto já tem itens. Substituir pelos itens da ingestão automática?",
+            "This project already has items. Replace them with auto-ingestion items?",
+            "Ce projet contient déjà des éléments. Les remplacer par ceux de l'ingestion automatique ?",
+          ),
         );
         if (ok) {
           setAutoRunning(false);
@@ -760,19 +807,21 @@ export function IngestionTab({
     { id: "items", label: t("ingestion.costItems"), count: items.length || undefined },
     {
       id: "wbs_chat",
-      label:
-        locale === "en"
-          ? "Analytical OPEX & CAPEX Inventory"
-          : "Inventariação dos OPEX e CAPEX analítica",
+      label: tri(
+        locale,
+        "Inventariação dos OPEX e CAPEX analítica",
+        "Analytical OPEX & CAPEX Inventory",
+        "Inventaire Analytique OPEX & CAPEX",
+      ),
     },
     {
       id: "sources",
-      label: locale === "en" ? "Sources" : "Fontes",
+      label: tri(locale, "Fontes", "Sources", "Sources"),
       count: scrapingJobs.length || undefined,
     },
     {
       id: "documents",
-      label: locale === "en" ? "Documents" : "Documentos",
+      label: tri(locale, "Documentos", "Documents", "Documents"),
       count: budgets.length + proformas.length || undefined,
     },
     { id: "insights", label: t("ingestion.insights") },
@@ -788,7 +837,7 @@ export function IngestionTab({
             void loadCostDbPrices();
           }}
         >
-          <Plus className="h-4 w-4" /> {locale === "en" ? "Add item" : "Adicionar item"}
+          <Plus className="h-4 w-4" /> {tri(locale, "Adicionar item", "Add item", "Ajouter un élément")}
         </Button>
         <Button
           variant="outline"
@@ -797,9 +846,12 @@ export function IngestionTab({
           onClick={() => setSection("wbs_chat")}
         >
           <Bot className="h-4 w-4 text-teal-700" />{" "}
-          {locale === "en"
-            ? "Analytical OPEX/CAPEX Chat"
-            : "Inventariação dos OPEX e CAPEX analítica"}
+          {tri(
+            locale,
+            "Inventariação dos OPEX e CAPEX analítica",
+            "Analytical OPEX/CAPEX Chat",
+            "Chat Analytique OPEX/CAPEX",
+          )}
         </Button>
         <Button
           variant="outline"
@@ -810,13 +862,13 @@ export function IngestionTab({
           }}
         >
           <Calculator className="h-4 w-4 text-teal-700" />{" "}
-          {locale === "en" ? "Cost Connect (CAPEX + OPEX)" : "Cost Connect (CAPEX + OPEX)"}
+          Cost Connect (CAPEX + OPEX)
         </Button>
         <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} loading={uploading}>
-          <Upload className="h-4 w-4" /> {locale === "en" ? "Import Excel/CSV" : "Importar Excel/CSV"}
+          <Upload className="h-4 w-4" /> {tri(locale, "Importar Excel/CSV", "Import Excel/CSV", "Importer Excel/CSV")}
         </Button>
         <Button variant="ghost" size="sm" onClick={() => void handleDownloadTemplate()}>
-          <Download className="h-4 w-4" /> {locale === "en" ? "Template .xlsx" : "Modelo .xlsx"}
+          <Download className="h-4 w-4" /> {tri(locale, "Modelo .xlsx", "Template .xlsx", "Modèle .xlsx")}
         </Button>
         <input
           ref={fileRef}
@@ -835,7 +887,7 @@ export function IngestionTab({
           loading={generatingBudget}
           onClick={() => void handleGenerateBudget()}
         >
-          <FileSpreadsheet className="h-4 w-4" /> {locale === "en" ? "Generate budget" : "Gerar orçamento"}
+          <FileSpreadsheet className="h-4 w-4" /> {tri(locale, "Gerar orçamento", "Generate budget", "Générer le budget")}
         </Button>
         <Button
           size="sm"
@@ -846,26 +898,34 @@ export function IngestionTab({
           loading={autoRunning}
           disabled={!autoIngestionAllowed}
         >
-          <Sparkles className="h-4 w-4" /> {locale === "en" ? "Auto ingestion" : "Ingestão automática"}
+          <Sparkles className="h-4 w-4" /> {tri(locale, "Ingestão automática", "Auto ingestion", "Ingestion automatique")}
         </Button>
         {canEdit ? (
           <Button variant="ghost" size="sm" onClick={() => void handleOpenAudit()}>
-            {locale === "en" ? "Audit trail" : "Audit trail"}
+            {tri(locale, "Trilha de auditoria", "Audit trail", "Piste d'audit")}
           </Button>
         ) : null}
         <Button variant="outline" size="sm" onClick={() => setLegalTableModal(true)}>
           <FileText className="h-4 w-4 text-teal-700" />
           {(project.country || "AO").toUpperCase() === "AO"
-            ? (locale === "en" ? "Legal Depreciation Table (DP 207/15)" : "Tabela Legal (DP 207/15)")
-            : (locale === "en" ? `Statutory Depreciation Table (${project.country || "SADC"})` : `Tabela Legal Amortizações (${project.country || "SADC"})`)}
+            ? tri(locale, "Tabela Legal (DP 207/15)", "Legal Depreciation Table (DP 207/15)", "Barème Légal (DP 207/15)")
+            : tri(
+                locale,
+                `Tabela Legal Amortizações (${project.country || "SADC"})`,
+                `Statutory Depreciation Table (${project.country || "SADC"})`,
+                `Barème Légal Amortissements (${project.country || "SADC"})`,
+              )}
         </Button>
       </div>
     </Card>
   ) : (
     <ProjectCallout variant="info">
-      {locale === "en"
-        ? "You have view-only access. Data ingestion is done by the project owner."
-        : "Tem acesso de visualização. A ingestão de dados é feita pelo proprietário."}
+      {tri(
+        locale,
+        "Tem acesso de visualização. A ingestão de dados é feita pelo proprietário.",
+        "You have view-only access. Data ingestion is done by the project owner.",
+        "Vous disposez d'un accès en lecture seule. L'ingestion des données est effectuée par le propriétaire.",
+      )}
     </ProjectCallout>
   );
 
@@ -879,15 +939,21 @@ export function IngestionTab({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/90 px-4 py-3 text-sm">
           <div className="min-w-0">
             <p className="font-semibold text-amber-950">
-              {locale === "en"
-                ? `Traceable budget pending approval: ${pendingBudget.budget_number || pendingBudget.title}`
-                : `Orçamento rastreável pendente de aprovação: ${pendingBudget.budget_number || pendingBudget.title}`}
+              {tri(
+                locale,
+                `Orçamento rastreável pendente de aprovação: ${pendingBudget.budget_number || pendingBudget.title}`,
+                `Traceable budget pending approval: ${pendingBudget.budget_number || pendingBudget.title}`,
+                `Budget traçable en attente d'approbation : ${pendingBudget.budget_number || pendingBudget.title}`,
+              )}
             </p>
             <p className="text-xs text-amber-800">
               {formatMoney(pendingBudget.total_amount, pendingBudget.currency || project.currency, intlLocale)} ·{" "}
-              {locale === "en"
-                ? "Approve to unlock institutional reports and proforma invoice."
-                : "Aprove para desbloquear relatórios institucionais e fatura pró-forma."}
+              {tri(
+                locale,
+                "Aprove para desbloquear relatórios institucionais e fatura pró-forma.",
+                "Approve to unlock institutional reports and proforma invoice.",
+                "Approuvez pour débloquer les rapports institutionnels et la facture proforma.",
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -896,11 +962,11 @@ export function IngestionTab({
               loading={approvingBudgetId === pendingBudget.id}
               onClick={() => void handleApprove(pendingBudget.id)}
             >
-              {locale === "en" ? "Approve budget" : "Aprovar orçamento"}
+              {tri(locale, "Aprovar orçamento", "Approve budget", "Approuver le budget")}
             </Button>
             {section !== "documents" ? (
               <Button size="sm" variant="outline" onClick={() => setSection("documents")}>
-                {locale === "en" ? "View in Documents" : "Ver em Documentos"}
+                {tri(locale, "Ver em Documentos", "View in Documents", "Voir dans Documents")}
               </Button>
             ) : null}
           </div>
@@ -908,22 +974,16 @@ export function IngestionTab({
       ) : null}
 
       {canEdit && !autoIngestionAllowed ? (
-        <ProjectCallout variant="warning" title={locale === "en" ? "Plan limitation" : "Limitação do plano"}>
-          {locale === "en" ? (
-            <>
-              Automatic ingestion is not included in your plan. Starter includes 50 scraping items/month.{" "}
-              <a href="/planos" className="font-semibold text-teal-800 underline">
-                Upgrade at /planos
-              </a>
-            </>
-          ) : (
-            <>
-              Ingestão automática não incluída no plano Starter (50 itens scraping/mês).{" "}
-              <a href="/planos" className="font-semibold text-teal-800 underline">
-                Actualize em /planos
-              </a>
-            </>
-          )}
+        <ProjectCallout variant="warning" title={tri(locale, "Limitação do plano", "Plan limitation", "Limite du forfait")}>
+          {tri(
+            locale,
+            "Ingestão automática não incluída no plano Starter (50 itens scraping/mês).",
+            "Automatic ingestion is not included in your plan. Starter includes 50 scraping items/month.",
+            "L'ingestion automatique n'est pas incluse dans votre forfait. Starter inclut 50 articles/mois.",
+          )}{" "}
+          <a href="/planos" className="font-semibold text-teal-800 underline">
+            {tri(locale, "Actualize em /planos", "Upgrade at /planos", "Mettre à niveau sur /planos")}
+          </a>
         </ProjectCallout>
       ) : null}
 
@@ -944,7 +1004,7 @@ export function IngestionTab({
               action={
                 canEdit ? (
                   <Button size="sm" onClick={() => setAddModal(true)}>
-                    <Plus className="h-4 w-4" /> {locale === "en" ? "Add item" : "Adicionar item"}
+                    <Plus className="h-4 w-4" /> {tri(locale, "Adicionar item", "Add item", "Ajouter un élément")}
                   </Button>
                 ) : undefined
               }
@@ -954,13 +1014,13 @@ export function IngestionTab({
               <table className="min-w-[760px] w-full text-sm">
                 <thead className="sticky top-0 bg-zinc-50 text-left text-xs uppercase text-zinc-500">
                   <tr>
-                    <th className="p-2">{locale === "en" ? "Type" : "Tipo"}</th>
+                    <th className="p-2">{tri(locale, "Tipo", "Type", "Type")}</th>
                     <th className="p-2">{t("ingestion.category")}</th>
                     <th className="p-2">{t("ingestion.description")}</th>
                     <th className="p-2">{t("ingestion.quantity")}</th>
                     <th className="p-2">{t("ingestion.unitPrice")}</th>
-                    <th className="p-2">{locale === "en" ? "Total" : "Total"}</th>
-                    <th className="p-2">{locale === "en" ? "Supplier" : "Fornecedor"}</th>
+                    <th className="p-2">Total</th>
+                    <th className="p-2">{tri(locale, "Fornecedor", "Supplier", "Fournisseur")}</th>
                     {canEdit ? <th className="p-2" /> : null}
                   </tr>
                 </thead>
@@ -980,7 +1040,7 @@ export function IngestionTab({
                             {typeof (item.metadata as Record<string, unknown> | undefined)?.cost_center === "string" ? (() => {
                               const ccCode = String((item.metadata as Record<string, unknown>).cost_center);
                               const ccObj = COST_CENTER_OPTIONS.find((c) => c.code === ccCode);
-                              const ccLbl = ccObj ? (locale === "en" ? ccObj.en : ccObj.pt) : ccCode;
+                              const ccLbl = ccObj ? tri(locale, ccObj.pt, ccObj.en, ccObj.fr) : ccCode;
                               return (
                                 <span className="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-700">
                                   {ccLbl}
@@ -990,7 +1050,7 @@ export function IngestionTab({
                             {typeof (item.metadata as Record<string, unknown> | undefined)?.asset_class === "string" ? (() => {
                               const acCode = String((item.metadata as Record<string, unknown>).asset_class);
                               const acObj = LEGAL_ASSET_CLASS_OPTIONS.find((a) => a.code === acCode);
-                              const acLbl = acObj ? (locale === "en" ? acObj.en : acObj.pt) : acCode;
+                              const acLbl = acObj ? tri(locale, acObj.pt, acObj.en, acObj.fr) : acCode;
                               return (
                                 <span className="inline-block rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-medium text-teal-800">
                                   {acLbl}
@@ -1048,11 +1108,12 @@ export function IngestionTab({
               <CardHeader
                 compact
                 title={t("ingestion.autoIngestTitle")}
-                description={
-                  locale === "en"
-                    ? "Sector catalogue → market prices → budget + proforma"
-                    : "Catálogo setorial → preços de mercado → orçamento + proforma"
-                }
+                description={tri(
+                  locale,
+                  "Catálogo setorial → preços de mercado → orçamento + proforma",
+                  "Sector catalogue → market prices → budget + proforma",
+                  "Catalogue sectoriel → prix du marché → budget + proforma",
+                )}
               />
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -1062,11 +1123,11 @@ export function IngestionTab({
                   disabled={!autoIngestionAllowed}
                 >
                   <Sparkles className="h-4 w-4" />{" "}
-                  {locale === "en" ? "View catalogue" : "Ver catálogo"}
+                  {tri(locale, "Ver catálogo", "View catalogue", "Voir le catalogue")}
                 </Button>
                 {transparency ? (
                   <Button variant="outline" size="sm" onClick={() => setTransparency({ ...transparency })}>
-                    {locale === "en" ? "Transparency doc" : "Doc. transparência"}
+                    {tri(locale, "Doc. transparência", "Transparency doc", "Doc. transparence")}
                   </Button>
                 ) : null}
               </div>
@@ -1079,23 +1140,26 @@ export function IngestionTab({
               {canEdit ? (
                 <>
                   <Input
-                    placeholder={
-                      locale === "en" ? "Search (e.g. cement 50kg)" : "Pesquisar (ex: cimento 50kg)"
-                    }
+                    placeholder={tri(
+                      locale,
+                      "Pesquisar (ex: cimento 50kg)",
+                      "Search (e.g. cement 50kg)",
+                      "Rechercher (ex : ciment 50 kg)",
+                    )}
                     value={scrapeQuery}
                     onChange={(e) => setScrapeQuery(e.target.value)}
                   />
                   <Select
-                    label={locale === "en" ? "Source" : "Fonte"}
+                    label={tri(locale, "Fonte", "Source", "Source")}
                     value={selectedSource}
                     onChange={(e) => setSelectedSource(e.target.value)}
                   >
                     <option value="">
-                      {locale === "en" ? "All active sources" : "Todas as fontes activas"}
+                      {tri(locale, "Todas as fontes activas", "All active sources", "Toutes les sources actives")}
                     </option>
                     {scrapingSources
                       .slice()
-                      .sort((a, b) => a.name.localeCompare(b.name, locale === "en" ? "en" : "pt"))
+                      .sort((a, b) => a.name.localeCompare(b.name, intlLocale))
                       .map((s) => (
                         <option key={s.code} value={s.code}>
                           {s.name}
@@ -1109,11 +1173,16 @@ export function IngestionTab({
                     loading={scraping}
                     disabled={!scrapingAllowed}
                   >
-                    {locale === "en" ? "Start scraping" : "Iniciar scraping"}
+                    {tri(locale, "Iniciar scraping", "Start scraping", "Lancer la collecte")}
                   </Button>
                   {!scrapingAllowed ? (
                     <p className="text-xs text-amber-700">
-                      {locale === "en" ? "Requires Starter plan or higher." : "Requer plano Starter ou superior."}{" "}
+                      {tri(
+                        locale,
+                        "Requer plano Starter ou superior.",
+                        "Requires Starter plan or higher.",
+                        "Nécessite un forfait Starter ou supérieur.",
+                      )}{" "}
                       <a href="/planos" className="underline">
                         /planos
                       </a>
@@ -1131,11 +1200,11 @@ export function IngestionTab({
                           <p className="truncate font-medium">{job.search_query}</p>
                           <p className="text-xs text-zinc-500">
                             {job.status} · {job.results_count ?? 0}{" "}
-                            {locale === "en" ? "result(s)" : "resultado(s)"}
+                            {tri(locale, "resultado(s)", "result(s)", "résultat(s)")}
                           </p>
                         </div>
                         <Button size="sm" variant="outline" onClick={() => void openJob(job.id)}>
-                          {locale === "en" ? "View" : "Ver"}
+                          {tri(locale, "Ver", "View", "Voir")}
                         </Button>
                       </li>
                     ))}
@@ -1144,14 +1213,10 @@ export function IngestionTab({
               ) : (
                 <EmptyState
                   compact
-                  title={
-                    locale === "en" ? "No scraping jobs" : "Sem jobs de scraping"
-                  }
+                  title={tri(locale, "Sem jobs de scraping", "No scraping jobs", "Aucune collecte lancée")}
                   description={
                     canEdit
-                      ? locale === "en"
-                        ? "Search a product to start."
-                        : "Pesquise um produto para iniciar."
+                      ? tri(locale, "Pesquise um produto para iniciar.", "Search a product to start.", "Recherchez un produit pour commencer.")
                       : undefined
                   }
                 />
@@ -1240,8 +1305,8 @@ export function IngestionTab({
             onValueChange={(raw) => setEditForm((p) => ({ ...p, quantity: raw || "1" }))}
           />
           <Input
-            label={locale === "en" ? "Unit" : "Unidade"}
-            placeholder="un / kg / L / mês"
+            label={tri(locale, "Unidade", "Unit", "Unité")}
+            placeholder={tri(locale, "un / kg / L / mês", "un / kg / L / mo", "u / kg / L / mois")}
             value={editForm.unit}
             onChange={(e) => setEditForm((p) => ({ ...p, unit: e.target.value }))}
           />
@@ -1251,7 +1316,7 @@ export function IngestionTab({
             onValueChange={(raw) => setEditForm((p) => ({ ...p, unit_price: raw }))}
           />
           <Select
-            label={locale === "en" ? "Input Currency (auto-FX)" : "Moeda (câmbio auto.)"}
+            label={tri(locale, "Moeda (câmbio auto.)", "Input Currency (auto-FX)", "Devise (change auto.)")}
             value={editForm.currency}
             onChange={(e) => setEditForm((p) => ({ ...p, currency: e.target.value }))}
           >
@@ -1263,14 +1328,14 @@ export function IngestionTab({
               ))}
           </Select>
           <Select
-            label={locale === "en" ? "Cost Center (Analytical)" : "Centro de Custos (Analítica)"}
+            label={tri(locale, "Centro de Custos (Analítica)", "Cost Center (Analytical)", "Centre de Coûts (Analytique)")}
             value={editForm.cost_center}
             onChange={(e) => setEditForm((p) => ({ ...p, cost_center: e.target.value }))}
           >
-            <option value="">{locale === "en" ? "Auto-classify by category" : "Automático por categoria"}</option>
+            <option value="">{tri(locale, "Automático por categoria", "Auto-classify by category", "Automatique par catégorie")}</option>
             {COST_CENTER_OPTIONS.map((cc) => (
               <option key={cc.code} value={cc.code}>
-                {locale === "en" ? cc.en : cc.pt}
+                {tri(locale, cc.pt, cc.en, cc.fr)}
               </option>
             ))}
           </Select>
@@ -1278,16 +1343,21 @@ export function IngestionTab({
             <Select
               label={
                 (project.country || "AO").toUpperCase() === "AO"
-                  ? (locale === "en" ? "Statutory Asset Class (DP 207/15)" : "Classe Legal Amortização (DP 207/15)")
-                  : (locale === "en" ? `Statutory Asset Class (${project.country || "SADC"} / IAS 16)` : `Classe Legal Amortização (${project.country || "SADC"})`)
+                  ? tri(locale, "Classe Legal Amortização (DP 207/15)", "Statutory Asset Class (DP 207/15)", "Classe Légale Amortissement (DP 207/15)")
+                  : tri(
+                      locale,
+                      `Classe Legal Amortização (${project.country || "SADC"})`,
+                      `Statutory Asset Class (${project.country || "SADC"} / IAS 16)`,
+                      `Classe Légale Amortissement (${project.country || "SADC"} / IAS 16)`,
+                    )
               }
               value={editForm.asset_class}
               onChange={(e) => setEditForm((p) => ({ ...p, asset_class: e.target.value }))}
             >
-              <option value="">{locale === "en" ? "Auto-infer from asset" : "Automático por activo"}</option>
+              <option value="">{tri(locale, "Automático por activo", "Auto-infer from asset", "Automatique par actif")}</option>
               {LEGAL_ASSET_CLASS_OPTIONS.map((ac) => (
                 <option key={ac.code} value={ac.code}>
-                  {locale === "en" ? ac.en : ac.pt}
+                  {tri(locale, ac.pt, ac.en, ac.fr)}
                 </option>
               ))}
             </Select>
@@ -1301,12 +1371,13 @@ export function IngestionTab({
           setAddModal(false);
           resetAddForm();
         }}
-        title={locale === "en" ? "Add cost item" : "Adicionar item de custo"}
-        description={
-          locale === "en"
-            ? "Consult supplier NIF on AGT before adding."
-            : "Consulte o NIF do fornecedor na AGT antes de adicionar."
-        }
+        title={tri(locale, "Adicionar item de custo", "Add cost item", "Ajouter un poste de coût")}
+        description={tri(
+          locale,
+          "Consulte o NIF do fornecedor na AGT antes de adicionar.",
+          "Consult supplier NIF on AGT before adding.",
+          "Consultez le NIF du fournisseur avant d'ajouter.",
+        )}
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
@@ -1320,7 +1391,7 @@ export function IngestionTab({
               {t("common.cancel")}
             </Button>
             <Button onClick={() => void handleAddItem()}>
-              {locale === "en" ? "Add" : "Adicionar"}
+              {tri(locale, "Adicionar", "Add", "Ajouter")}
             </Button>
           </div>
         }
@@ -1329,25 +1400,27 @@ export function IngestionTab({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
               <Database className="h-3.5 w-3.5" />
-              {locale === "en"
-                ? `Africa Cost DB (${project.country || "AO"} · ${project.currency})`
-                : `Preencher com Cost Connect (${project.country || "AO"} · ${project.currency})`}
+              {tri(
+                locale,
+                `Preencher com Cost Connect (${project.country || "AO"} · ${project.currency})`,
+                `Africa Cost DB (${project.country || "AO"} · ${project.currency})`,
+                `Remplir via Cost Connect (${project.country || "AO"} · ${project.currency})`,
+              )}
             </span>
             <span className="text-[11px] text-teal-700">
               {costDbLoading
-                ? locale === "en"
-                  ? "Loading catalog…"
-                  : "A carregar…"
-                : `${costDbItems.length} ${locale === "en" ? "items" : "referências"}`}
+                ? tri(locale, "A carregar…", "Loading catalog…", "Chargement du catalogue…")
+                : `${costDbItems.length} ${tri(locale, "referências", "items", "références")}`}
             </span>
           </div>
           <Input
             label=""
-            placeholder={
-              locale === "en"
-                ? "Search Cost DB (e.g. cement, solar, salary, diesel, tractor…)"
-                : "Pesquisar na Cost DB (ex.: cimento, solar, salário, gasóleo, tractor…)"
-            }
+            placeholder={tri(
+              locale,
+              "Pesquisar na Cost DB (ex.: cimento, solar, salário, gasóleo, tractor…)",
+              "Search Cost DB (e.g. cement, solar, salary, diesel, tractor…)",
+              "Rechercher dans Cost DB (ex. : ciment, solaire, salaire, diesel, tracteur…)",
+            )}
             value={costDbSearch}
             onChange={(e) => setCostDbSearch(e.target.value)}
             className="mt-2"
@@ -1390,9 +1463,12 @@ export function IngestionTab({
           {newItem.item_type === "opex" && opexGroupTemplates.length > 0 ? (
             <div className="sm:col-span-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-2.5 text-xs">
               <p className="mb-1.5 font-semibold text-indigo-950">
-                {locale === "en"
-                  ? "Functional OPEX Group & Sub-items (Click to pre-fill)"
-                  : "Bloco Funcional OPEX & Sub-rubricas (Clique para preencher)"}
+                {tri(
+                  locale,
+                  "Bloco Funcional OPEX & Sub-rubricas (Clique para preencher)",
+                  "Functional OPEX Group & Sub-items (Click to pre-fill)",
+                  "Groupe Fonctionnel OPEX & Sous-rubriques (Cliquez pour pré-remplir)",
+                )}
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {opexGroupTemplates.map((grp) => (
@@ -1425,7 +1501,7 @@ export function IngestionTab({
                 return (
                   <div className="mt-2 flex flex-wrap items-center gap-1">
                     <span className="text-[10px] text-zinc-500">
-                      {locale === "en" ? "Sub-items:" : "Sub-rubricas:"}
+                      {tri(locale, "Sub-rubricas:", "Sub-items:", "Sous-rubriques :")}
                     </span>
                     {activeGrp.sub_items.map((si) => (
                       <button
@@ -1443,7 +1519,7 @@ export function IngestionTab({
             </div>
           ) : null}
           <Select
-            label={locale === "en" ? "Type" : "Tipo"}
+            label={tri(locale, "Tipo", "Type", "Type")}
             value={newItem.item_type}
             onChange={(e) => setNewItem((p) => ({ ...p, item_type: e.target.value }))}
           >
@@ -1468,19 +1544,19 @@ export function IngestionTab({
             onValueChange={(raw) => setNewItem((p) => ({ ...p, quantity: raw || "1" }))}
           />
           <Input
-            label={locale === "en" ? "Unit" : "Unidade"}
-            placeholder="un / kg / L / mês"
-            value={newItem.unit}
+            label={tri(locale, "Unidade", "Unit", "Unité")}
+            placeholder={tri(locale, "un / kg / L / mês", "un / kg / L / mo", "u / kg / L / mois")}
+            value={editForm.unit ? newItem.unit : newItem.unit}
             onChange={(e) => setNewItem((p) => ({ ...p, unit: e.target.value }))}
           />
           <MoneyInput
             label={t("ingestion.unitPrice")}
-            placeholder="Ex: 250.000"
+            placeholder={tri(locale, "Ex: 250.000", "E.g. 250,000", "Ex. : 250 000")}
             value={newItem.unit_price}
             onValueChange={(raw) => setNewItem((p) => ({ ...p, unit_price: raw }))}
           />
           <Select
-            label={locale === "en" ? "Price Currency (auto-FX)" : "Moeda do Preço (auto FX)"}
+            label={tri(locale, "Moeda do Preço (auto FX)", "Price Currency (auto-FX)", "Devise du Prix (change auto.)")}
             value={newItem.currency}
             onChange={(e) => setNewItem((p) => ({ ...p, currency: e.target.value }))}
           >
@@ -1492,14 +1568,14 @@ export function IngestionTab({
               ))}
           </Select>
           <Select
-            label={locale === "en" ? "Cost Center (Analytical)" : "Centro de Custos (Analítica)"}
+            label={tri(locale, "Centro de Custos (Analítica)", "Cost Center (Analytical)", "Centre de Coûts (Analytique)")}
             value={newItem.cost_center}
             onChange={(e) => setNewItem((p) => ({ ...p, cost_center: e.target.value }))}
           >
-            <option value="">{locale === "en" ? "Auto-classify by category" : "Automático por categoria"}</option>
+            <option value="">{tri(locale, "Automático por categoria", "Auto-classify by category", "Automatique par catégorie")}</option>
             {COST_CENTER_OPTIONS.map((cc) => (
               <option key={cc.code} value={cc.code}>
-                {locale === "en" ? cc.en : cc.pt}
+                {tri(locale, cc.pt, cc.en, cc.fr)}
               </option>
             ))}
           </Select>
@@ -1507,16 +1583,21 @@ export function IngestionTab({
             <Select
               label={
                 (project.country || "AO").toUpperCase() === "AO"
-                  ? (locale === "en" ? "Statutory Asset Class (DP 207/15)" : "Classe Legal Amortização (DP 207/15)")
-                  : (locale === "en" ? `Statutory Asset Class (${project.country || "SADC"} / IAS 16)` : `Classe Legal Amortização (${project.country || "SADC"})`)
+                  ? tri(locale, "Classe Legal Amortização (DP 207/15)", "Statutory Asset Class (DP 207/15)", "Classe Légale Amortissement (DP 207/15)")
+                  : tri(
+                      locale,
+                      `Classe Legal Amortização (${project.country || "SADC"})`,
+                      `Statutory Asset Class (${project.country || "SADC"} / IAS 16)`,
+                      `Classe Légale Amortissement (${project.country || "SADC"} / IAS 16)`,
+                    )
               }
               value={newItem.asset_class}
               onChange={(e) => setNewItem((p) => ({ ...p, asset_class: e.target.value }))}
             >
-              <option value="">{locale === "en" ? "Auto-infer from asset" : "Automático por activo"}</option>
+              <option value="">{tri(locale, "Automático por activo", "Auto-infer from asset", "Automatique par actif")}</option>
               {LEGAL_ASSET_CLASS_OPTIONS.map((ac) => (
                 <option key={ac.code} value={ac.code}>
-                  {locale === "en" ? ac.en : ac.pt}
+                  {tri(locale, ac.pt, ac.en, ac.fr)}
                 </option>
               ))}
             </Select>
@@ -1524,10 +1605,10 @@ export function IngestionTab({
           <Input
             label={
               (project.country || "AO").toUpperCase() === "AO"
-                ? (locale === "en" ? "Supplier NIF *" : "NIF do fornecedor *")
-                : (locale === "en" ? "Supplier Tax ID (optional)" : "NIF / NUIT do fornecedor (opcional)")
+                ? tri(locale, "NIF do fornecedor *", "Supplier NIF *", "NIF du fournisseur *")
+                : tri(locale, "NIF / NUIT do fornecedor (opcional)", "Supplier Tax ID (optional)", "N° fiscal du fournisseur (optionnel)")
             }
-            placeholder={(project.country || "AO").toUpperCase() === "AO" ? "Ex: 5410003284" : "Optional Tax ID"}
+            placeholder={(project.country || "AO").toUpperCase() === "AO" ? "Ex: 5410003284" : tri(locale, "NIF opcional", "Optional Tax ID", "N° fiscal optionnel")}
             value={newItem.supplier_nif}
             onChange={(e) => {
               setSupplierInfo(null);
@@ -1544,8 +1625,8 @@ export function IngestionTab({
             >
               <Search className="h-4 w-4" />
               {(project.country || "AO").toUpperCase() === "AO"
-                ? (locale === "en" ? "AGT lookup" : "Buscar AGT")
-                : (locale === "en" ? "Lookup Tax ID" : "Consultar NIF")}
+                ? tri(locale, "Buscar AGT", "AGT lookup", "Vérifier AGT")
+                : tri(locale, "Consultar NIF", "Lookup Tax ID", "Vérifier N° fiscal")}
             </Button>
           </div>
           {supplierInfo ? (
@@ -1556,12 +1637,18 @@ export function IngestionTab({
           ) : (
             <p className="sm:col-span-2 text-xs text-zinc-500">
               {(project.country || "AO").toUpperCase() === "AO"
-                ? (locale === "en"
-                    ? "Look up the NIF on the AGT/MINFIN portal to auto-fill supplier details."
-                    : "Consulte o NIF no portal AGT/MINFIN para preencher automaticamente os dados do fornecedor.")
-                : (locale === "en"
-                    ? "For non-Angola SADC projects, supplier Tax ID lookup is optional."
-                    : "Para projectos SADC fora de Angola, a consulta fiscal do fornecedor é opcional.")}
+                ? tri(
+                    locale,
+                    "Consulte o NIF no portal AGT/MINFIN para preencher automaticamente os dados do fornecedor.",
+                    "Look up the NIF on the AGT/MINFIN portal to auto-fill supplier details.",
+                    "Consultez le NIF sur le portail AGT/MINFIN pour pré-remplir le fournisseur.",
+                  )
+                : tri(
+                    locale,
+                    "Para projectos SADC fora de Angola, a consulta fiscal do fornecedor é opcional.",
+                    "For non-Angola SADC projects, supplier Tax ID lookup is optional.",
+                    "Pour les projets SADC hors Angola, la vérification fiscale du fournisseur est optionnelle.",
+                  )}
             </p>
           )}
         </div>
@@ -1570,16 +1657,18 @@ export function IngestionTab({
       <Modal
         open={costingModal}
         onClose={() => setCostingModal(false)}
-        title={
-          locale === "en"
-            ? "Cost Connect Parametric Estimator (CAPEX + OPEX)"
-            : "Orçamentador Cost Connect (CAPEX + OPEX)"
-        }
-        description={
-          locale === "en"
-            ? `Generates live CAPEX & Year-1 OPEX lines from Africa Cost DB in ${project.currency}.`
-            : `Estima rubricas reais de CAPEX e OPEX (Ano 1) a partir da Africa Cost DB em ${project.currency}.`
-        }
+        title={tri(
+          locale,
+          "Orçamentador Cost Connect (CAPEX + OPEX)",
+          "Cost Connect Parametric Estimator (CAPEX + OPEX)",
+          "Estimateur Paramétrique Cost Connect (CAPEX + OPEX)",
+        )}
+        description={tri(
+          locale,
+          `Estima rubricas reais de CAPEX e OPEX (Ano 1) a partir da Africa Cost DB em ${project.currency}.`,
+          `Generates live CAPEX & Year-1 OPEX lines from Africa Cost DB in ${project.currency}.`,
+          `Génère des postes CAPEX et OPEX (An 1) à partir de l'Africa Cost DB en ${project.currency}.`,
+        )}
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
@@ -1588,9 +1677,12 @@ export function IngestionTab({
             </Button>
             {costingPreview ? (
               <Button loading={costingImporting} onClick={() => void handleImportConnectCosting()}>
-                {locale === "en"
-                  ? "Import CAPEX + OPEX items"
-                  : "Importar CAPEX + OPEX para o Projecto"}
+                {tri(
+                  locale,
+                  "Importar CAPEX + OPEX para o Projecto",
+                  "Import CAPEX + OPEX items",
+                  "Importer les postes CAPEX + OPEX",
+                )}
               </Button>
             ) : null}
           </div>
@@ -1600,27 +1692,27 @@ export function IngestionTab({
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="sm:col-span-2">
               <Select
-                label={locale === "en" ? "Project Archetype" : "Tipologia"}
+                label={tri(locale, "Tipologia", "Project Archetype", "Typologie de Projet")}
                 value={costingType}
                 onChange={(e) => setCostingType(e.target.value)}
               >
-                <option value="agro_farm">Agro-Indústria & Processamento</option>
-                <option value="factory">Unidade Industrial / Fábrica</option>
-                <option value="warehouse">Armazém & Cadeia de Frio</option>
-                <option value="clinic">Clínica Médica / Diagnóstico</option>
-                <option value="hotel">Hotel & Complexo Turístico</option>
-                <option value="solar_plant">Central Solar / Mini-Rede</option>
-                <option value="retail_store">Supermercado / Retalho</option>
+                <option value="agro_farm">{tri(locale, "Agro-Indústria & Processamento", "Agro-Industry & Processing", "Agro-industrie & Transformation")}</option>
+                <option value="factory">{tri(locale, "Unidade Industrial / Fábrica", "Industrial Plant / Factory", "Unité Industrielle / Usine")}</option>
+                <option value="warehouse">{tri(locale, "Armazém & Cadeia de Frio", "Warehouse & Cold Chain", "Entrepôt & Chaîne du Froid")}</option>
+                <option value="clinic">{tri(locale, "Clínica Médica / Diagnóstico", "Medical Clinic / Diagnostics", "Clinique Médicale / Diagnostic")}</option>
+                <option value="hotel">{tri(locale, "Hotel & Complexo Turístico", "Hotel & Tourism Resort", "Hôtel & Complexe Touristique")}</option>
+                <option value="solar_plant">{tri(locale, "Central Solar / Mini-Rede", "Solar Plant / Mini-Grid", "Centrale Solaire / Mini-Réseau")}</option>
+                <option value="retail_store">{tri(locale, "Supermercado / Retalho", "Supermarket / Retail", "Supermarché / Commerce")}</option>
               </Select>
             </div>
             <Input
-              label={locale === "en" ? "Area (m²)" : "Área (m²)"}
+              label={tri(locale, "Área (m²)", "Area (m²)", "Surface (m²)")}
               type="number"
               value={costingArea}
               onChange={(e) => setCostingArea(e.target.value)}
             />
             <Input
-              label={locale === "en" ? "Staff" : "Equipa"}
+              label={tri(locale, "Equipa", "Staff", "Effectif")}
               type="number"
               value={costingEmployees}
               onChange={(e) => setCostingEmployees(e.target.value)}
@@ -1628,19 +1720,19 @@ export function IngestionTab({
           </div>
           <Button size="sm" variant="secondary" loading={costingLoading} onClick={() => void handlePreviewConnectCosting()}>
             <Calculator className="h-4 w-4" />{" "}
-            {locale === "en" ? "Calculate CAPEX & OPEX" : "Calcular CAPEX + OPEX"}
+            {tri(locale, "Calcular CAPEX + OPEX", "Calculate CAPEX & OPEX", "Calculer CAPEX & OPEX")}
           </Button>
           {costingPreview ? (
             <div className="space-y-3 text-xs">
               <div className="grid gap-2 sm:grid-cols-2">
                 <div className="rounded-lg border border-blue-200 bg-blue-50/70 p-2.5">
                   <p className="font-semibold text-blue-900">
-                    CAPEX Total: {fmtMoney(costingPreview.capexTotal ?? costingPreview.totalCost, costingPreview.currency)}
+                    {tri(locale, "CAPEX Total:", "Total CAPEX:", "CAPEX Total :")} {fmtMoney(costingPreview.capexTotal ?? costingPreview.totalCost, costingPreview.currency)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5">
                   <p className="font-semibold text-emerald-900">
-                    OPEX Ano 1: {fmtMoney(costingPreview.opexTotalAnnual ?? costingPreview.laborCost, costingPreview.currency)}
+                    {tri(locale, "OPEX Ano 1:", "Year-1 OPEX:", "OPEX An 1 :")} {fmtMoney(costingPreview.opexTotalAnnual ?? costingPreview.laborCost, costingPreview.currency)}
                   </p>
                 </div>
               </div>

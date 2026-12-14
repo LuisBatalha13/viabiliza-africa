@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 type AnchoredPanelProps = {
@@ -24,6 +26,7 @@ export function AnchoredPanel({
   backdropClassName,
   align = "right",
 }: AnchoredPanelProps) {
+  const { locale } = useI18n();
   const panelRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [style, setStyle] = useState<{ top: number; left?: number; right?: number }>({ top: 0, right: 0 });
@@ -93,7 +96,7 @@ export function AnchoredPanel({
     <>
       <button
         type="button"
-        aria-label="Fechar"
+        aria-label={tri(locale, "Fechar", "Close", "Fermer")}
         className={cn("fixed inset-0 z-[90] cursor-default bg-slate-900/25 backdrop-blur-[1px]", backdropClassName)}
         onClick={onClose}
       />

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.domain.catalog.country_packs import get_country_pack
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
 
 # Multiplicadores de emprego indirecto, taxa de substituição de importações sectorial e narrativas de Produto Mundial
 SECTOR_ECONOMIC_PROFILES: dict[str, dict[str, Any]] = {
@@ -295,7 +296,7 @@ def compute_economic_impact_metrics(
     fx_savings_pct = (net_fx_savings / gross_import_substitution * 100.0) if gross_import_substitution > 0 else 0.0
     fiscal_contribution_total = round(total_corp_tax + inss_patronal_total + inss_trabalhador_total, 2)
 
-    is_en = (language or "pt").strip().lower() == "en"
+    lang = normalize_report_lang(language)
     sector_en_map = {
         "agriculture": "Agriculture & Food Crops",
         "agroindustry": "Agro-industry & Food Processing",
@@ -318,33 +319,70 @@ def compute_economic_impact_metrics(
         "retail": "Modern Retail & Distribution",
         "real_estate": "Commercial & Logistics Real Estate",
     }
-    sector_label = sector_en_map.get((sector or "services").lower().strip(), prof["product_name_pt"]) if is_en else prof["product_name_pt"]
+    sector_fr_map = {
+        "agriculture": "Agriculture & Cultures Alimentaires",
+        "agroindustry": "Agro-industrie & Transformation Alimentaire",
+        "livestock": "Élevage & Protéines Animales",
+        "fisheries": "Pêche, Aquaculture & Chaîne du Froid",
+        "manufacturing": "Industrie Manufacturière & Biens Industriels",
+        "energy": "Production d'Énergie & Énergies Renouvelables",
+        "construction": "BTP, Matériaux & Infrastructures",
+        "transport": "Transports, Logistique & Chaînes du Froid",
+        "mining": "Mines & Traitement des Ressources Minérales",
+        "services": "Services aux Entreprises & Conseil Spécialisé",
+        "health": "Santé, Cliniques & Diagnostic Médical",
+        "education": "Éducation & Formation Technique et Professionnelle",
+        "roads_bridges": "Routes, Ponts & Corridors de Transport",
+        "ports_maritime": "Ports & Terminaux Maritimes",
+        "airports": "Aéroports, Aviation & Fret Aérien",
+        "water_sanitation": "Eau Potable, Assainissement & Services Publics",
+        "tourism": "Tourisme, Hôtellerie & Éco-Resorts",
+        "technology": "Technologie, Fintech & SaaS",
+        "retail": "Commerce de Détail Moderne & Distribution",
+        "real_estate": "Immobilier Commercial & Parcs Logistiques",
+    }
+    sec_key = (sector or "services").lower().strip()
+    sector_label = trilingue(
+        lang,
+        prof["product_name_pt"],
+        sector_en_map.get(sec_key, prof["product_name_pt"]),
+        sector_fr_map.get(sec_key, prof["product_name_pt"]),
+    )
 
     return {
         "sector_label_pt": prof["product_name_pt"],
+        "sector_label_fr": sector_fr_map.get(sec_key, sector_label),
         "sector_label": sector_label,
         "product_focus": product_name or sector_label,
-        "international_economy_pt": (
-            "The global economy is undergoing supply-chain reconfiguration with strong capital selectivity "
-            "(elevated interest rates and strict climate/ESG underwriting). DFIs such as IFC, World Bank, AfDB and UNIDO "
-            "prioritize real-economy investments delivering formal jobs, local value chains and measurable ESG impact."
-            if is_en
-            else "A economia mundial atravessa um ciclo de reconfiguração das cadeias produtivas e forte "
+        "international_economy_pt": trilingue(
+            lang,
+            "A economia mundial atravessa um ciclo de reconfiguração das cadeias produtivas e forte "
             "selectividade no acesso a capital internacional (taxas de juro globais elevadas e foco "
             "em projectos resilientes ao clima). Instituições como a IFC, o Banco Mundial e o AfDB "
-            "priorizam investimentos reais que geram emprego formal, cadeias de valor locais e impacto ESG mensurável."
+            "priorizam investimentos reais que geram emprego formal, cadeias de valor locais e impacto ESG mensurável.",
+            "The global economy is undergoing supply-chain reconfiguration with strong capital selectivity "
+            "(elevated interest rates and strict climate/ESG underwriting). DFIs such as IFC, World Bank, AfDB and UNIDO "
+            "prioritize real-economy investments delivering formal jobs, local value chains and measurable ESG impact.",
+            "L'économie mondiale traverse un cycle de reconfiguration des chaînes d'approvisionnement marqué par une forte "
+            "sélectivité du capital (taux d'intérêt élevés et exigences strictes climat/ESG). Les IFD telles que la SFI (IFC), "
+            "la Banque mondiale, la BAD (AfDB) et l'ONUDI privilégient les investissements réels générateurs d'emplois formels, "
+            "de chaînes de valeur locales et d'un impact ESG mesurable.",
         ),
-        "world_product_pt": (
+        "world_product_pt": trilingue(
+            lang,
+            prof["world_product_pt"],
             f"Global demand in {sector_label} shows resilient long-term growth driven by regional value-chain integration, "
-            "efficiency gains, decarbonization and multilateral development financing."
-            if is_en
-            else prof["world_product_pt"]
+            "efficiency gains, decarbonization and multilateral development financing.",
+            f"La demande mondiale dans le secteur « {sector_label} » affiche une croissance résiliente à long terme, "
+            "portée par l'intégration des chaînes de valeur régionales, les gains d'efficacité, la décarbonation et les financements multilatéraux.",
         ),
-        "national_economy_pt": (
+        "national_economy_pt": trilingue(
+            lang,
+            prof["national_economy_pt"],
             f"Across African and SADC markets, {sector_label} is prioritized to strengthen domestic supply resilience, "
-            "replace costly imports, preserve foreign exchange reserves and expand formal skilled employment."
-            if is_en
-            else prof["national_economy_pt"]
+            "replace costly imports, preserve foreign exchange reserves and expand formal skilled employment.",
+            f"Sur les marchés africains et de la SADC, le secteur « {sector_label} » est prioritaire pour renforcer la résilience "
+            "de l'offre nationale, substituer les importations coûteuses, préserver les réserves de change et développer l'emploi formel qualifié.",
         ),
         "horizon_years": horizon,
         "direct_jobs": direct_jobs,
@@ -488,8 +526,8 @@ def compute_equity_valuation_metrics(
     irr_equity_pure = _compute_irr_bisection([_f(v) for v in fcfe_arr[: (horizon + 1)]]) if fcfe_arr else None
 
     # Cap Table configurável (ou Pro-Forma 70%/30% quando não fornecida)
-    is_en = (language or "pt").strip().lower() == "en"
-    yr_lbl = "Year" if is_en else "Ano"
+    lang = normalize_report_lang(language)
+    yr_lbl = trilingue(lang, "Ano", "Year", "Année")
     raw_cap_table = assump.get("cap_table") if isinstance(assump.get("cap_table"), list) else []
     if raw_cap_table:
         cap_table = []
@@ -499,8 +537,8 @@ def compute_equity_valuation_metrics(
             spct = _f(row.get("share_pct"), 0.0)
             cap_table.append(
                 {
-                    "stakeholder": str(row.get("stakeholder") or "Accionista"),
-                    "instrument": str(row.get("instrument") or ("Common Shares" if is_en else "Acções Ordinárias")),
+                    "stakeholder": str(row.get("stakeholder") or trilingue(lang, "Accionista", "Shareholder", "Actionnaire")),
+                    "instrument": str(row.get("instrument") or trilingue(lang, "Acções Ordinárias", "Common Shares", "Actions Ordinaires")),
                     "share_pct": round(spct, 2),
                     "capital_amount": round(_f(row.get("capital_amount"), equity_invested * (spct / 100.0)), 2),
                     "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (spct / 100.0), 2),
@@ -511,15 +549,35 @@ def compute_equity_valuation_metrics(
         fund_eq_pct = 30.0
         cap_table = [
             {
-                "stakeholder": "Lead Sponsor / Founding Shareholders" if is_en else "Promotor Principal / Sócios Fundadores",
-                "instrument": "Common Shares (Class A)" if is_en else "Acções Ordinárias (Classe A)",
+                "stakeholder": trilingue(
+                    lang,
+                    "Promotor Principal / Sócios Fundadores",
+                    "Lead Sponsor / Founding Shareholders",
+                    "Promoteur Principal / Actionnaires Fondateurs",
+                ),
+                "instrument": trilingue(
+                    lang,
+                    "Acções Ordinárias (Classe A)",
+                    "Common Shares (Class A)",
+                    "Actions Ordinaires (Catégorie A)",
+                ),
                 "share_pct": promoter_eq_pct,
                 "capital_amount": round(equity_invested * (promoter_eq_pct / 100.0), 2),
                 "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (promoter_eq_pct / 100.0), 2),
             },
             {
-                "stakeholder": "Private Equity Fund / Strategic Co-Investor (Pro-Forma)" if is_en else "Fundo de Investimento / Parceiro Estratégico (Pro-Forma)",
-                "instrument": "Preferred Equity / Minority Stake" if is_en else "Capital Preferencial / Participação Minoritária",
+                "stakeholder": trilingue(
+                    lang,
+                    "Fundo de Investimento / Parceiro Estratégico (Pro-Forma)",
+                    "Private Equity Fund / Strategic Co-Investor (Pro-Forma)",
+                    "Fonds d'Investissement / Co-Investisseur Stratégique (Pro-Forma)",
+                ),
+                "instrument": trilingue(
+                    lang,
+                    "Capital Preferencial / Participação Minoritária",
+                    "Preferred Equity / Minority Stake",
+                    "Actions Privilégiées / Participation Minoritaire",
+                ),
                 "share_pct": fund_eq_pct,
                 "capital_amount": round(equity_invested * (fund_eq_pct / 100.0), 2),
                 "exit_proceeds_5x": round(base_case["total_cash_to_equity"] * (fund_eq_pct / 100.0), 2),
@@ -528,22 +586,52 @@ def compute_equity_valuation_metrics(
 
     exit_options = [
         {
-            "strategy": "Strategic Trade Sale (M&A / Regional SADC)" if is_en else "Venda Estratégica (Fusão e Aquisição / Regional SADC)",
+            "strategy": trilingue(
+                lang,
+                "Venda Estratégica (Fusão e Aquisição / Regional SADC)",
+                "Strategic Trade Sale (M&A / Regional SADC)",
+                "Cession Stratégique (Fusions-Acquisitions / Régional SADC)",
+            ),
             "target_year": f"{yr_lbl} {horizon}",
-            "valuation_basis": f"5.0x–6.0x EV/EBITDA ({yr_lbl} {horizon})" if is_en else f"5.0x–6.0x EV/EBITDA ({horizon}º exercício)",
+            "valuation_basis": trilingue(
+                lang,
+                f"5.0x–6.0x EV/EBITDA ({horizon}º exercício)",
+                f"5.0x–6.0x EV/EBITDA ({yr_lbl} {horizon})",
+                f"5,0x–6,0x EV/EBITDA ({yr_lbl} {horizon})",
+            ),
             "estimated_moic": f"{base_case['moic']:.2f}x – {multiples[2]['moic']:.2f}x",
         },
         {
-            "strategy": "Sponsor Buyback (Management Buyout — MBO)" if is_en else "Recompra pelos Promotores (Management Buyout — MBO)",
+            "strategy": trilingue(
+                lang,
+                "Recompra pelos Promotores (Management Buyout — MBO)",
+                "Sponsor Buyback (Management Buyout — MBO)",
+                "Rachat par les Promoteurs (Management Buyout — MBO)",
+            ),
             "target_year": f"{yr_lbl} {max(3, horizon - 1)}",
-            "valuation_basis": "4.0x–5.0x EV/EBITDA funded via retained cash" if is_en else "4.0x–5.0x EV/EBITDA via caixa acumulado",
+            "valuation_basis": trilingue(
+                lang,
+                "4.0x–5.0x EV/EBITDA via caixa acumulado",
+                "4.0x–5.0x EV/EBITDA funded via retained cash",
+                "4,0x–5,0x EV/EBITDA financé par la trésorerie accumulée",
+            ),
             "estimated_moic": f"{multiples[0]['moic']:.2f}x – {base_case['moic']:.2f}x",
         },
         {
-            "strategy": "Recapitalization & Recurring Dividend Yield" if is_en else "Recapitalização & Distribuição Contínua de Dividendos",
+            "strategy": trilingue(
+                lang,
+                "Recapitalização & Distribuição Contínua de Dividendos",
+                "Recapitalization & Recurring Dividend Yield",
+                "Recapitalisation & Distribution Récurrente de Dividendes",
+            ),
             "target_year": f"{yr_lbl} {max(3, horizon - 2)}–{horizon}",
-            "valuation_basis": "Recurring FCFE Cash Yield post debt amortization" if is_en else "Cash Yield FCFE recorrente após amortização parcial",
-            "estimated_moic": f"{(fcfe_total_op / equity_invested if equity_invested > 0 else 0.0):.2f}x ({'Pure Dividends' if is_en else 'Dividendos puros'})",
+            "valuation_basis": trilingue(
+                lang,
+                "Cash Yield FCFE recorrente após amortização parcial",
+                "Recurring FCFE Cash Yield post debt amortization",
+                "Rendement FCFE récurrent après amortissement partiel de la dette",
+            ),
+            "estimated_moic": f"{(fcfe_total_op / equity_invested if equity_invested > 0 else 0.0):.2f}x ({trilingue(lang, 'Dividendos puros', 'Pure Dividends', 'Dividendes purs')})",
         },
     ]
 

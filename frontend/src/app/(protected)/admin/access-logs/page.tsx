@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { adminApi, type AccessLog } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
 import { formatDateTime } from "@/lib/utils/format";
@@ -27,9 +28,7 @@ export default function AccessLogsPage() {
         toast.error(
           error instanceof ApiError
             ? error.message
-            : locale === "en"
-              ? "Failed to load logs"
-              : "Erro ao carregar logs",
+            : tri(locale, "Erro ao carregar logs", "Failed to load logs", "Erreur lors du chargement des journaux"),
         );
       })
       .finally(() => setLoading(false));
@@ -37,7 +36,9 @@ export default function AccessLogsPage() {
 
   if (loading) {
     return (
-      <PageLoader message={locale === "en" ? "Loading logs..." : "A carregar logs..."} />
+      <PageLoader
+        message={tri(locale, "A carregar logs...", "Loading logs...", "Chargement des journaux...")}
+      />
     );
   }
 
@@ -46,28 +47,32 @@ export default function AccessLogsPage() {
       <div>
         <h1 className="text-2xl font-semibold">{t("nav.accessLogs")}</h1>
         <p className="text-sm text-zinc-500">
-          {locale === "en"
-            ? `${total} audit record(s)`
-            : `${total} registo(s) de auditoria`}
+          {tri(
+            locale,
+            `${total} registo(s) de auditoria`,
+            `${total} audit record(s)`,
+            `${total} enregistrement(s) d'audit`,
+          )}
         </p>
       </div>
 
       <Card>
         <CardHeader
-          title={locale === "en" ? "Recent activity" : "Actividade recente"}
-          description={
-            locale === "en"
-              ? "Platform access history"
-              : "Histórico de acessos à plataforma"
-          }
+          title={tri(locale, "Actividade recente", "Recent activity", "Activité récente")}
+          description={tri(
+            locale,
+            "Histórico de acessos à plataforma",
+            "Platform access history",
+            "Historique des accès à la plateforme",
+          )}
         />
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead className="bg-zinc-50 text-left">
               <tr>
                 <th className="p-3">{t("common.date")}</th>
-                <th className="p-3">{locale === "en" ? "User" : "Utilizador"}</th>
-                <th className="p-3">{locale === "en" ? "Action" : "Acção"}</th>
+                <th className="p-3">{tri(locale, "Utilizador", "User", "Utilisateur")}</th>
+                <th className="p-3">{tri(locale, "Acção", "Action", "Action")}</th>
                 <th className="p-3">IP</th>
               </tr>
             </thead>

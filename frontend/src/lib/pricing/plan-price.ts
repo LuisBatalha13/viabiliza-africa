@@ -1,4 +1,5 @@
 import type { BillingPeriod, PricingPromotion, SubscriptionPlan } from "@/lib/types/subscription";
+import type { AppLocale } from "@/i18n";
 
 export function periodAoaKey(period: BillingPeriod): keyof SubscriptionPlan {
   if (period === "semiannual") return "price_semiannual_aoa";
@@ -10,18 +11,22 @@ export function referenceAoaKey(period: BillingPeriod): string {
   return "reference_yearly_aoa";
 }
 
-export function periodSuffix(period: BillingPeriod, locale: "pt" | "en"): string {
+export function periodSuffix(period: BillingPeriod, locale: AppLocale | string = "pt"): string {
   if (locale === "en") {
-    if (period === "semiannual") return "/ 6 months";
-    return "/ year";
+    return period === "semiannual" ? "/ 6 months" : "/ year";
   }
-  if (period === "semiannual") return " Kz/semestre";
-  return " Kz/ano";
+  if (locale === "fr") {
+    return period === "semiannual" ? "/ 6 mois" : "/ an";
+  }
+  return period === "semiannual" ? " Kz/semestre" : " Kz/ano";
 }
 
-export function periodLabel(period: BillingPeriod, locale: "pt" | "en"): string {
+export function periodLabel(period: BillingPeriod, locale: AppLocale | string = "pt"): string {
   if (locale === "en") {
     return period === "semiannual" ? "Semiannual" : "Annual";
+  }
+  if (locale === "fr") {
+    return period === "semiannual" ? "Semestriel" : "Annuel";
   }
   return period === "semiannual" ? "Semestral" : "Anual";
 }

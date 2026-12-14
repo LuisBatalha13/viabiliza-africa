@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -12,17 +12,16 @@ import { Modal } from "@/components/ui/modal";
 import { BankInstitutionSelect } from "@/features/financier/components/bank-institution-select";
 import { ANGOLAN_BANK_CODES } from "@/lib/data/angolan-banks";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { authApi } from "@/lib/api/auth-api";
 
-const schema = z.object({
-  email: z.email("Email inválido"),
-  password: z.string().min(8, "Mínimo 8 caracteres"),
-  full_name: z.string().min(2, "Mínimo 2 caracteres"),
-  bank_code: z.enum(ANGOLAN_BANK_CODES),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = {
+  email: string;
+  password: string;
+  full_name: string;
+  bank_code: (typeof ANGOLAN_BANK_CODES)[number];
+};
 
 export function RegisterBankUserModal({
   open,
@@ -33,8 +32,19 @@ export function RegisterBankUserModal({
   onClose: () => void;
   onSuccess: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [submitting, setSubmitting] = useState(false);
+
+  const schema = useMemo(
+    () =>
+      z.object({
+        email: z.email(tri(locale, "Email inválido", "Invalid email", "E-mail invalide")),
+        password: z.string().min(8, tri(locale, "Mínimo 8 caracteres", "Minimum 8 characters", "Minimum 8 caractères")),
+        full_name: z.string().min(2, tri(locale, "Mínimo 2 caracteres", "Minimum 2 characters", "Minimum 2 caractères")),
+        bank_code: z.enum(ANGOLAN_BANK_CODES),
+      }),
+    [locale],
+  );
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),

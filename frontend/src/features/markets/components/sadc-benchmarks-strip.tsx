@@ -5,12 +5,12 @@ import { useEffect, useState } from "react";
 import { ArrowUpRight, CandlestickChart, Landmark, TrendingUp } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
 import type { SectorBenchmarksResponse } from "@/lib/types/markets";
 
 export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
   const { locale } = useI18n();
-  const isEn = locale === "en";
   const [data, setData] = useState<SectorBenchmarksResponse | null>(null);
 
   useEffect(() => {
@@ -47,9 +47,12 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
               </span>
             </div>
             <p className="text-xs text-slate-200">
-              {isEn
-                ? "Live listed comparables and sovereign yield curves for feasibility studies and credit analysis."
-                : "Múltiplos reais de cotadas Angola/SADC e curva soberana para estudos de viabilidade e crédito."}
+              {tri(
+                locale,
+                "Múltiplos reais de cotadas Angola/SADC e curva soberana para estudos de viabilidade e crédito.",
+                "Live listed comparables and sovereign yield curves for feasibility studies and credit analysis.",
+                "Multiples réels de sociétés cotées Angola/SADC et courbe souveraine pour études de faisabilité et crédit.",
+              )}
             </p>
           </div>
         </div>
@@ -58,7 +61,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
           href="/mercados"
           className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-300"
         >
-          {isEn ? "Open Markets Terminal" : "Abrir Terminal Markets"}
+          {tri(locale, "Abrir Terminal Markets", "Open Markets Terminal", "Ouvrir le Terminal Markets")}
           <ArrowUpRight className="h-3.5 w-3.5" />
         </Link>
       </div>
@@ -66,7 +69,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-xl bg-white/10 px-3 py-2">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
-            BODIVA MBA ({data.bodiva_count} {isEn ? "listed" : "cotadas"})
+            BODIVA MBA ({data.bodiva_count} {tri(locale, "cotadas", "listed", "cotées")})
           </p>
           <p className="mt-0.5 text-sm font-bold tabular-nums">
             P/E {data.bodiva_median_pe.toFixed(1)}x · Div {data.bodiva_median_div_yield_pct.toFixed(1)}%
@@ -74,7 +77,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
         </div>
         <div className="rounded-xl bg-white/10 px-3 py-2">
           <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-300">
-            SADC ({data.sadc_count} {isEn ? "peers" : "pares"})
+            SADC ({data.sadc_count} {tri(locale, "pares", "peers", "pairs")})
           </p>
           <p className="mt-0.5 text-sm font-bold tabular-nums">
             EV/EBITDA {data.sadc_median_ev_ebitda.toFixed(1)}x · ROE {data.sadc_median_roe_pct.toFixed(1)}%
@@ -83,7 +86,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
         <div className="rounded-xl bg-white/10 px-3 py-2">
           <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
             <Landmark className="h-3 w-3 text-amber-300" />
-            Angola Sovereign Rf (CAPM)
+            {tri(locale, "Taxa Soberana Angola Rf (CAPM)", "Angola Sovereign Rf (CAPM)", "Taux Souverain Angola Rf (MEDAF)")}
           </p>
           <p className="mt-0.5 text-sm font-bold tabular-nums">
             OTNR 5A {data.angola_otnr_5y_pct.toFixed(2)}% · OT-ME USD {data.angola_otme_usd_5y_pct.toFixed(2)}%
@@ -92,7 +95,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
         <div className="rounded-xl bg-white/10 px-3 py-2">
           <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-300">
             <TrendingUp className="h-3 w-3 text-emerald-300" />
-            {isEn ? "SADC Median EBITDA Margin" : "Margem EBITDA Mediana SADC"}
+            {tri(locale, "Margem EBITDA Mediana SADC", "SADC Median EBITDA Margin", "Marge EBITDA Médiane SADC")}
           </p>
           <p className="mt-0.5 text-sm font-bold tabular-nums">
             {data.sadc_median_ebitda_margin_pct.toFixed(1)}% · BT 364D {data.angola_bt_364d_pct.toFixed(2)}%

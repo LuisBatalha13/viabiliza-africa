@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { connectApi } from "@/lib/api/connect-api";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
@@ -56,19 +57,18 @@ import type { IpoMandate } from "@/lib/types/ipo";
 type ConnectTab = "standardizer" | "cost_db" | "costing" | "gateway" | "vmico";
 
 const COUNTRIES = [
-  { code: "AO", label: "Angola (AOA)" },
-  { code: "ZA", label: "África do Sul (ZAR)" },
-  { code: "MZ", label: "Moçambique (MZN)" },
-  { code: "NA", label: "Namíbia (NAD)" },
-  { code: "BW", label: "Botswana (BWP)" },
-  { code: "ZM", label: "Zâmbia (ZMW)" },
-  { code: "NG", label: "Nigéria (NGN)" },
-  { code: "CV", label: "Cabo Verde (CVE)" },
+  { code: "AO", pt: "Angola (AOA)", en: "Angola (AOA)", fr: "Angola (AOA)" },
+  { code: "ZA", pt: "África do Sul (ZAR)", en: "South Africa (ZAR)", fr: "Afrique du Sud (ZAR)" },
+  { code: "MZ", pt: "Moçambique (MZN)", en: "Mozambique (MZN)", fr: "Mozambique (MZN)" },
+  { code: "NA", pt: "Namíbia (NAD)", en: "Namibia (NAD)", fr: "Namibie (NAD)" },
+  { code: "BW", pt: "Botswana (BWP)", en: "Botswana (BWP)", fr: "Botswana (BWP)" },
+  { code: "ZM", pt: "Zâmbia (ZMW)", en: "Zambia (ZMW)", fr: "Zambie (ZMW)" },
+  { code: "NG", pt: "Nigéria (NGN)", en: "Nigeria (NGN)", fr: "Nigeria (NGN)" },
+  { code: "CV", pt: "Cabo Verde (CVE)", en: "Cape Verde (CVE)", fr: "Cap-Vert (CVE)" },
 ];
 
 export default function ConnectPage() {
   const { locale, intlLocale } = useI18n();
-  const isEn = locale === "en";
 
   const [tab, setTab] = useState<ConnectTab>("standardizer");
   const [loading, setLoading] = useState(true);
@@ -223,11 +223,15 @@ export default function ConnectPage() {
       }
       await loadVmicoBenchmarks();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ViabilizA+ Connect");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao carregar ViabilizA+ Connect", "Error loading ViabilizA+ Connect", "Erreur lors du chargement de ViabilizA+ Connect"),
+      );
     } finally {
       setLoading(false);
     }
-  }, [costCountry, costProvince, costCategory, costCurrency, selectedProduct, loadVmicoBenchmarks]);
+  }, [costCountry, costProvince, costCategory, costCurrency, selectedProduct, loadVmicoBenchmarks, locale]);
 
   useEffect(() => {
     void loadInitial();
@@ -245,12 +249,21 @@ export default function ConnectPage() {
         currency: erpCurrency,
       });
       toast.success(
-        `Dados ${erpSystem.toUpperCase()} normalizados (${res.canonical.mapping_confidence_pct}% confiança)`,
+        tri(
+          locale,
+          `Dados ${erpSystem.toUpperCase()} normalizados (${res.canonical.mapping_confidence_pct}% confiança)`,
+          `${erpSystem.toUpperCase()} data normalized (${res.canonical.mapping_confidence_pct}% confidence)`,
+          `Données ${erpSystem.toUpperCase()} normalisées (${res.canonical.mapping_confidence_pct}% confiance)`,
+        ),
       );
       const cf = await connectApi.getCompanyFinancials();
       setConnectData(cf);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Falha na normalização ERP");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Falha na normalização ERP", "ERP normalization failed", "Échec de la normalisation ERP"),
+      );
     } finally {
       setUploadingErp(false);
       if (erpFileRef.current) erpFileRef.current.value = "";
@@ -274,10 +287,17 @@ export default function ConnectPage() {
           "Passivo Total": 112_000_000,
         },
       });
-      toast.success(`Exemplo ${res.canonical.source_system.toUpperCase()} normalizado para Schema Canónico`);
+      toast.success(
+        tri(
+          locale,
+          `Exemplo ${res.canonical.source_system.toUpperCase()} normalizado para Schema Canónico`,
+          `Sample ${res.canonical.source_system.toUpperCase()} normalized to Canonical Schema`,
+          `Exemple ${res.canonical.source_system.toUpperCase()} normalisé vers le Schéma Canonique`,
+        ),
+      );
       setConnectData(await connectApi.getCompanyFinancials());
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro na normalização");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro na normalização", "Normalization error", "Erreur de normalisation"));
     } finally {
       setUploadingErp(false);
     }
@@ -294,11 +314,20 @@ export default function ConnectPage() {
         currency: erpCurrency,
       });
       toast.success(
-        `Extracto ${bankCode.toUpperCase()} normalizado (${res.canonical.transactionsCount} movimentos)`,
+        tri(
+          locale,
+          `Extracto ${bankCode.toUpperCase()} normalizado (${res.canonical.transactionsCount} movimentos)`,
+          `${bankCode.toUpperCase()} statement normalized (${res.canonical.transactionsCount} transactions)`,
+          `Relevé ${bankCode.toUpperCase()} normalisé (${res.canonical.transactionsCount} opérations)`,
+        ),
       );
       setConnectData(await connectApi.getCompanyFinancials());
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Falha na normalização bancária");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Falha na normalização bancária", "Banking normalization failed", "Échec de la normalisation bancaire"),
+      );
     } finally {
       setUploadingBank(false);
       if (bankFileRef.current) bankFileRef.current.value = "";
@@ -312,8 +341,8 @@ export default function ConnectPage() {
       if (!res.has_access || !res.items.length) {
         toast.info(
           res.has_access
-            ? "Crie primeiro um mandato em /ipo para importar estes dados."
-            : "A injecção em mandatos IPO requer o módulo IPO Advisory / Enterprise.",
+            ? tri(locale, "Crie primeiro um mandato em /ipo para importar estes dados.", "Create a mandate in /ipo first to import this data.", "Créez d'abord un mandat dans /ipo pour importer ces données.")
+            : tri(locale, "A injecção em mandatos IPO requer o módulo IPO Advisory / Enterprise.", "Injection into IPO mandates requires the IPO Advisory / Enterprise module.", "L'injection dans les mandats IPO requiert le module IPO Advisory / Enterprise."),
         );
         return;
       }
@@ -321,7 +350,7 @@ export default function ConnectPage() {
       setTargetMandateId(res.items[0].id);
       setShowIpoModal(true);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar mandatos IPO");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao carregar mandatos IPO", "Error loading IPO mandates", "Erreur lors du chargement des mandats IPO"));
     }
   }
 
@@ -330,10 +359,17 @@ export default function ConnectPage() {
     setApplyingIpo(true);
     try {
       const res = await connectApi.applyFeedToIpo(targetMandateId, selectedFeedId);
-      toast.success(`Exercício ${res.imported_period} (${res.source_system}) injectado em ${res.mandate.company_name}`);
+      toast.success(
+        tri(
+          locale,
+          `Exercício ${res.imported_period} (${res.source_system}) injectado em ${res.mandate.company_name}`,
+          `Fiscal year ${res.imported_period} (${res.source_system}) injected into ${res.mandate.company_name}`,
+          `Exercice ${res.imported_period} (${res.source_system}) injecté dans ${res.mandate.company_name}`,
+        ),
+      );
       setShowIpoModal(false);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao aplicar no IPO");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao aplicar no IPO", "Error applying to IPO", "Erreur lors de l'application à l'IPO"));
     } finally {
       setApplyingIpo(false);
     }
@@ -352,7 +388,11 @@ export default function ConnectPage() {
       });
       setCostingResult(res);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao calcular orçamento paramétrico");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao calcular orçamento paramétrico", "Error computing parametric costing", "Erreur lors du calcul du chiffrage paramétrique"),
+      );
     } finally {
       setEstimatingCost(false);
     }
@@ -360,7 +400,7 @@ export default function ConnectPage() {
 
   async function handleGenerateDynamicBudget(injectToProject = false) {
     if (injectToProject && !injectProjectId) {
-      toast.error("Seleccione um projecto de destino primeiro.");
+      toast.error(tri(locale, "Seleccione um projecto de destino primeiro.", "Select a target project first.", "Sélectionnez d'abord un projet cible."));
       return;
     }
     if (injectToProject) {
@@ -382,13 +422,29 @@ export default function ConnectPage() {
       setDynamicBudget(res);
       if (injectToProject && res.injected_to_project) {
         toast.success(
-          `Orçamento V-MICO injectado: ${res.injected_to_project.created} itens adicionados ao projecto (${res.injected_to_project.skipped_duplicates} duplicados ignorados).`,
+          tri(
+            locale,
+            `Orçamento V-MICO injectado: ${res.injected_to_project.created} itens adicionados ao projecto (${res.injected_to_project.skipped_duplicates} duplicados ignorados).`,
+            `V-MICO budget injected: ${res.injected_to_project.created} items added to project (${res.injected_to_project.skipped_duplicates} duplicates skipped).`,
+            `Budget V-MICO injecté : ${res.injected_to_project.created} lignes ajoutées au projet (${res.injected_to_project.skipped_duplicates} doublons ignorés).`,
+          ),
         );
       } else {
-        toast.success(`Orçamento V-MICO gerado por fórmulas (${res.capex_items.length} CAPEX · ${res.opex_items.length} OPEX).`);
+        toast.success(
+          tri(
+            locale,
+            `Orçamento V-MICO gerado por fórmulas (${res.capex_items.length} CAPEX · ${res.opex_items.length} OPEX).`,
+            `V-MICO formula budget generated (${res.capex_items.length} CAPEX · ${res.opex_items.length} OPEX).`,
+            `Budget V-MICO généré par formules (${res.capex_items.length} CAPEX · ${res.opex_items.length} OPEX).`,
+          ),
+        );
       }
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro no gerador dinâmico V-MICO");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro no gerador dinâmico V-MICO", "V-MICO dynamic generator error", "Erreur du générateur dynamique V-MICO"),
+      );
     } finally {
       setGeneratingDynamic(false);
       setInjectingBudget(false);
@@ -402,15 +458,22 @@ export default function ConnectPage() {
         product_code: selectedProduct,
         country_code: costCountry,
         province: newPxProv,
-        supplier_name: newPxSupplier || "Fornecedor Local Verificado",
+        supplier_name: newPxSupplier || tri(locale, "Fornecedor Local Verificado", "Verified Local Supplier", "Fournisseur Local Vérifié"),
         price: parseFloat(newPxVal) || 0,
         currency: costCurrency,
       });
-      toast.success("Preço registado e histórico mensal actualizado na Cost DB");
+      toast.success(
+        tri(
+          locale,
+          "Preço registado e histórico mensal actualizado na Cost DB",
+          "Price logged and monthly history updated in Cost DB",
+          "Prix enregistré et historique mensuel mis à jour dans Cost DB",
+        ),
+      );
       setShowContributeModal(false);
       await loadInitial();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao registar preço");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao registar preço", "Error logging price", "Erreur lors de l'enregistrement du prix"));
     } finally {
       setSavingPrice(false);
     }
@@ -424,9 +487,9 @@ export default function ConnectPage() {
       setPlainKeyOnce(res.plain_secret_once);
       setNewKeyName("");
       setApiKeys((prev) => [res.api_key, ...prev]);
-      toast.success("Chave API criada! Copie o segredo agora.");
+      toast.success(tri(locale, "Chave API criada! Copie o segredo agora.", "API key created! Copy the secret now.", "Clé API créée ! Copiez le secret maintenant."));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar chave API");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao gerar chave API", "Error creating API key", "Erreur lors de la création de la clé API"));
     } finally {
       setCreatingKey(false);
     }
@@ -436,9 +499,9 @@ export default function ConnectPage() {
     try {
       await connectApi.revokeApiKey(id);
       setApiKeys((prev) => prev.map((k) => (k.id === id ? { ...k, is_active: false } : k)));
-      toast.success("Chave revogada");
+      toast.success(tri(locale, "Chave revogada", "Key revoked", "Clé révoquée"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao revogar chave");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao revogar chave", "Error revoking key", "Erreur lors de la révocation de la clé"));
     }
   }
 
@@ -455,7 +518,11 @@ export default function ConnectPage() {
       });
       setSalesForecast(res);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro na previsão de vendas V-MICO");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro na previsão de vendas V-MICO", "V-MICO sales forecast error", "Erreur de prévision des ventes V-MICO"),
+      );
     } finally {
       setLoadingSales(false);
     }
@@ -479,9 +546,13 @@ export default function ConnectPage() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success("Relatório PDF V-MICO exportado com sucesso");
+      toast.success(tri(locale, "Relatório PDF V-MICO exportado com sucesso", "V-MICO PDF report exported", "Rapport PDF V-MICO exporté avec succès"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar relatório PDF V-MICO");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao gerar relatório PDF V-MICO", "Error generating V-MICO PDF report", "Erreur lors de la génération du PDF V-MICO"),
+      );
     } finally {
       setExportingPdf(false);
     }
@@ -495,11 +566,20 @@ export default function ConnectPage() {
         city: costProvince === "ALL" ? "Luanda" : costProvince,
       });
       toast.success(
-        `World Bank ICP sincronizado (${res.icp.synced_countries} países)${res.numbeo.configured ? ` · Numbeo (${res.numbeo.synced_items} itens)` : " · Numbeo em modo cidade"}.`,
+        tri(
+          locale,
+          `World Bank ICP sincronizado (${res.icp.synced_countries} países)${res.numbeo.configured ? ` · Numbeo (${res.numbeo.synced_items} itens)` : " · Numbeo em modo cidade"}.`,
+          `World Bank ICP synced (${res.icp.synced_countries} countries)${res.numbeo.configured ? ` · Numbeo (${res.numbeo.synced_items} items)` : " · Numbeo city mode"}.`,
+          `PCI Banque Mondiale synchronisé (${res.icp.synced_countries} pays)${res.numbeo.configured ? ` · Numbeo (${res.numbeo.synced_items} articles)` : " · Numbeo en mode ville"}.`,
+        ),
       );
       await loadVmicoBenchmarks();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao sincronizar ICP Banco Mundial");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao sincronizar ICP Banco Mundial", "Error syncing World Bank ICP", "Erreur lors de la synchronisation PCI Banque Mondiale"),
+      );
     } finally {
       setSyncingExternal(false);
     }
@@ -519,7 +599,7 @@ export default function ConnectPage() {
         company_name: erpCompany,
         source_system: erpSystem,
         invoice_number: invNumber.trim() || `FA-${Date.now()}`,
-        supplier: invSupplier.trim() || "Fornecedor ERP",
+        supplier: invSupplier.trim() || tri(locale, "Fornecedor ERP", "ERP Supplier", "Fournisseur ERP"),
         country: costCountry,
         province: costProvince === "ALL" ? "Luanda" : costProvince,
         currency: costCurrency,
@@ -527,11 +607,20 @@ export default function ConnectPage() {
       });
       setLastInvoiceResult(res);
       toast.success(
-        `Fatura ${res.invoice_number} processada: ${res.mapped_lines}/${res.total_lines} linhas mapeadas (${res.outliers_flagged} outliers filtrados).`,
+        tri(
+          locale,
+          `Fatura ${res.invoice_number} processada: ${res.mapped_lines}/${res.total_lines} linhas mapeadas (${res.outliers_flagged} outliers filtrados).`,
+          `Invoice ${res.invoice_number} processed: ${res.mapped_lines}/${res.total_lines} lines mapped (${res.outliers_flagged} outliers flagged).`,
+          `Facture ${res.invoice_number} traitée : ${res.mapped_lines}/${res.total_lines} lignes mappées (${res.outliers_flagged} valeurs aberrantes filtrées).`,
+        ),
       );
       await loadVmicoBenchmarks();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Verifique o JSON das linhas ou a migração 058.");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Verifique o JSON das linhas ou a migração 058.", "Check the invoice lines JSON or migration 058.", "Vérifiez le JSON des lignes ou la migration 058."),
+      );
     } finally {
       setImportingInvoice(false);
     }
@@ -559,15 +648,18 @@ export default function ConnectPage() {
               <Badge variant="warning">Middleware · Cost DB · API Gateway</Badge>
             </div>
             <p className="max-w-3xl text-xs text-slate-200">
-              {isEn
-                ? "Normalize multi-ERP data (SAP, Primavera, Sage, Dynamics, Odoo, QuickBooks, SAF-T AO) and bank feeds into one canonical format, query live African market cost intelligence across provinces, and estimate full project CAPEX via API."
-                : "Camada intermédia que normaliza SAP, Primavera, Sage, Dynamics, Odoo, QuickBooks, SAF-T AO e extractos bancários (BAI, BFA, Standard Bank) para um único padrão interno — alimentada pela base histórica de custos multi-província Africa Cost DB."}
+              {tri(
+                locale,
+                "Camada intermédia que normaliza SAP, Primavera, Sage, Dynamics, Odoo, QuickBooks, SAF-T AO e extractos bancários (BAI, BFA, Standard Bank) para um único padrão interno — alimentada pela base histórica de custos multi-província Africa Cost DB.",
+                "Normalize multi-ERP data (SAP, Primavera, Sage, Dynamics, Odoo, QuickBooks, SAF-T AO) and bank feeds into one canonical format, query live African market cost intelligence across provinces, and estimate full project CAPEX via API.",
+                "Couche intermédiaire qui normalise SAP, Primavera, Sage, Dynamics, Odoo, QuickBooks, SAF-T AO et relevés bancaires (BAI, BFA, Standard Bank) vers un format canonique unique, alimenté par Africa Cost DB.",
+              )}
             </p>
           </div>
           <div className="flex gap-2">
             <Link href="/mercados">
               <Button size="sm" variant="secondary" className="bg-white/15 text-white hover:bg-white/25">
-                Abrir Markets & AEO
+                {tri(locale, "Abrir Markets & AEO", "Open Markets & AEO", "Ouvrir Markets & AEO")}
               </Button>
             </Link>
           </div>
@@ -578,11 +670,11 @@ export default function ConnectPage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {(
           [
-            ["standardizer", "1. Connect Data Standardizer (ERP & Bancos)"],
-            ["cost_db", "2. Africa Cost Intelligence DB (Preços & Histórico)"],
-            ["costing", "3. Orçamentador Paramétrico (/project/costing)"],
-            ["gateway", "4. API Gateway & Chaves B2B"],
-            ["vmico", "5. Observatório V-MICO (Benchmarks & Faturas ERP)"],
+            ["standardizer", tri(locale, "1. Connect Data Standardizer (ERP & Bancos)", "1. Connect Data Standardizer (ERP & Banks)", "1. Connect Data Standardizer (ERP & Banques)")],
+            ["cost_db", tri(locale, "2. Africa Cost Intelligence DB (Preços & Histórico)", "2. Africa Cost Intelligence DB (Prices & History)", "2. Africa Cost Intelligence DB (Prix & Historique)")],
+            ["costing", tri(locale, "3. Orçamentador Paramétrico (/project/costing)", "3. Parametric Costing (/project/costing)", "3. Chiffrage Paramétrique (/project/costing)")],
+            ["gateway", tri(locale, "4. API Gateway & Chaves B2B", "4. API Gateway & B2B Keys", "4. API Gateway & Clés B2B")],
+            ["vmico", tri(locale, "5. Observatório V-MICO (Benchmarks & Faturas ERP)", "5. V-MICO Observatory (Benchmarks & ERP Invoices)", "5. Observatoire V-MICO (Benchmarks & Factures ERP)")],
           ] as const
         ).map(([k, lbl]) => (
           <button
@@ -606,12 +698,12 @@ export default function ConnectPage() {
             <Card variant="panel" className="space-y-3">
               <CardHeader
                 eyebrow="ERP Connector Service"
-                title="Normalizador Multi-ERP & SAF-T AO (XML / Excel / CSV)"
+                title={tri(locale, "Normalizador Multi-ERP & SAF-T AO (XML / Excel / CSV)", "Multi-ERP & SAF-T AO Normalizer (XML / Excel / CSV)", "Normaliseur Multi-ERP & SAF-T AO (XML / Excel / CSV)")}
                 description="SAP · Primavera · Sage · Dynamics · Odoo · QuickBooks · Oracle · SAF-T AO"
               />
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div className="flex flex-col gap-1 text-xs">
-                  <label className="font-semibold text-slate-700">Sistema ERP de Origem</label>
+                  <label className="font-semibold text-slate-700">{tri(locale, "Sistema ERP de Origem", "Source ERP System", "Système ERP Source")}</label>
                   <select
                     value={erpSystem}
                     onChange={(e) => setErpSystem(e.target.value)}
@@ -627,9 +719,9 @@ export default function ConnectPage() {
                     <option value="oracle">Oracle NetSuite</option>
                   </select>
                 </div>
-                <Input label="Empresa" value={erpCompany} onChange={(e) => setErpCompany(e.target.value)} />
-                <Input label="Período (Ano / AAAA-MM)" value={erpPeriod} onChange={(e) => setErpPeriod(e.target.value)} />
-                <Input label="Moeda" value={erpCurrency} onChange={(e) => setErpCurrency(e.target.value)} />
+                <Input label={tri(locale, "Empresa", "Company", "Entreprise")} value={erpCompany} onChange={(e) => setErpCompany(e.target.value)} />
+                <Input label={tri(locale, "Período (Ano / AAAA-MM)", "Period (Year / YYYY-MM)", "Période (Année / AAAA-MM)")} value={erpPeriod} onChange={(e) => setErpPeriod(e.target.value)} />
+                <Input label={tri(locale, "Moeda", "Currency", "Devise")} value={erpCurrency} onChange={(e) => setErpCurrency(e.target.value)} />
               </div>
               <input
                 ref={erpFileRef}
@@ -640,10 +732,10 @@ export default function ConnectPage() {
               />
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button size="sm" loading={uploadingErp} onClick={() => erpFileRef.current?.click()}>
-                  <Upload className="h-3.5 w-3.5" /> Importar Balancete / SAF-T AO
+                  <Upload className="h-3.5 w-3.5" /> {tri(locale, "Importar Balancete / SAF-T AO", "Import Trial Balance / SAF-T AO", "Importer Balance / SAF-T AO")}
                 </Button>
                 <Button size="sm" variant="outline" loading={uploadingErp} onClick={() => void handleQuickDemoErp()}>
-                  Testar Payload Normalizado ({erpSystem.toUpperCase()})
+                  {tri(locale, `Testar Payload Normalizado (${erpSystem.toUpperCase()})`, `Test Normalized Payload (${erpSystem.toUpperCase()})`, `Tester Charge Normalisée (${erpSystem.toUpperCase()})`)}
                 </Button>
               </div>
             </Card>
@@ -652,12 +744,12 @@ export default function ConnectPage() {
             <Card variant="panel" className="space-y-3">
               <CardHeader
                 eyebrow="Banking Connector Service"
-                title="Normalizador de Extractos & Open Banking"
+                title={tri(locale, "Normalizador de Extractos & Open Banking", "Bank Statement & Open Banking Normalizer", "Normaliseur de Relevés & Open Banking")}
                 description="BAI · BFA · Standard Bank · Access Bank · Millennium Atlântico"
               />
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <div className="flex flex-col gap-1 text-xs">
-                  <label className="font-semibold text-slate-700">Banco / Provedor</label>
+                  <label className="font-semibold text-slate-700">{tri(locale, "Banco / Provedor", "Bank / Provider", "Banque / Fournisseur")}</label>
                   <select
                     value={bankCode}
                     onChange={(e) => setBankCode(e.target.value)}
@@ -671,7 +763,7 @@ export default function ConnectPage() {
                     <option value="open_banking">Open Banking API Feed</option>
                   </select>
                 </div>
-                <Input label="IBAN / Conta" value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} />
+                <Input label={tri(locale, "IBAN / Conta", "IBAN / Account", "IBAN / Compte")} value={bankAccount} onChange={(e) => setBankAccount(e.target.value)} />
               </div>
               <input
                 ref={bankFileRef}
@@ -682,11 +774,11 @@ export default function ConnectPage() {
               />
               <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                 <Button size="sm" loading={uploadingBank} onClick={() => bankFileRef.current?.click()}>
-                  <Landmark className="h-3.5 w-3.5" /> Normalizar Extracto (.csv / .xlsx)
+                  <Landmark className="h-3.5 w-3.5" /> {tri(locale, "Normalizar Extracto (.csv / .xlsx)", "Normalize Statement (.csv / .xlsx)", "Normaliser Relevé (.csv / .xlsx)")}
                 </Button>
                 {latestBank ? (
                   <div className="text-xs text-slate-700">
-                    Saldo Canónico: <strong>{latestBank.balance.toLocaleString(intlLocale)} {latestBank.currency}</strong>
+                    {tri(locale, "Saldo Canónico:", "Canonical Balance:", "Solde Canonique :")} <strong>{latestBank.balance.toLocaleString(intlLocale)} {latestBank.currency}</strong>
                   </div>
                 ) : null}
               </div>
@@ -697,10 +789,10 @@ export default function ConnectPage() {
           <div className="grid gap-4 lg:grid-cols-12">
             <Card variant="panel" className="lg:col-span-6">
               <div className="mb-2 flex items-center justify-between">
-                <CardHeader title="Último Output Canónico ERP (`GET /api/v1/connect/company/financials`)" />
+                <CardHeader title={tri(locale, "Último Output Canónico ERP (`GET /api/v1/connect/company/financials`)", "Latest Canonical ERP Output (`GET /api/v1/connect/company/financials`)", "Dernière Sortie Canonique ERP (`GET /api/v1/connect/company/financials`)")} />
                 {latestErp ? (
                   <Button size="sm" className="bg-amber-400 text-slate-950 hover:bg-amber-300" onClick={() => void openApplyIpo()}>
-                    <Send className="h-3.5 w-3.5" /> Injectar no /ipo
+                    <Send className="h-3.5 w-3.5" /> {tri(locale, "Injectar no /ipo", "Inject into /ipo", "Injecter dans /ipo")}
                   </Button>
                 ) : null}
               </div>
@@ -710,13 +802,18 @@ export default function ConnectPage() {
                 </pre>
               ) : (
                 <p className="py-8 text-center text-xs text-slate-500">
-                  Carregue um balancete ERP/SAF-T ou clique em &ldquo;Testar Payload Normalizado&rdquo; para ver o formato canónico.
+                  {tri(
+                    locale,
+                    'Carregue um balancete ERP/SAF-T ou clique em "Testar Payload Normalizado" para ver o formato canónico.',
+                    'Upload an ERP/SAF-T file or click "Test Normalized Payload" to preview the canonical schema.',
+                    'Importez un fichier ERP/SAF-T ou cliquez sur « Tester Charge Normalisée » pour voir le schéma canonique.',
+                  )}
                 </p>
               )}
             </Card>
 
             <Card variant="panel" className="lg:col-span-6">
-              <CardHeader title={`Histórico de Feeds Normalizados (${connectData?.feeds.length ?? 0})`} />
+              <CardHeader title={`${tri(locale, "Histórico de Feeds Normalizados", "Normalized Feeds History", "Historique des Flux Normalisés")} (${connectData?.feeds.length ?? 0})`} />
               <div className="max-h-72 space-y-2 overflow-y-auto text-xs">
                 {(connectData?.feeds ?? []).map((f) => (
                   <div key={f.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5">
@@ -726,12 +823,12 @@ export default function ConnectPage() {
                         <span className="font-semibold text-slate-900">{f.company_name}</span>
                       </div>
                       <p className="mt-0.5 text-[11px] text-slate-500">
-                        Período {f.period_label} · Moeda {f.currency}
+                        {tri(locale, "Período", "Period", "Période")} {f.period_label} · {tri(locale, "Moeda", "Currency", "Devise")} {f.currency}
                       </p>
                     </div>
                     {f.feed_kind === "erp" ? (
                       <Button size="sm" variant="outline" onClick={() => void openApplyIpo(f.id)}>
-                        Enviar p/ IPO
+                        {tri(locale, "Enviar p/ IPO", "Send to IPO", "Envoyer vers IPO")}
                       </Button>
                     ) : null}
                   </div>
@@ -749,7 +846,7 @@ export default function ConnectPage() {
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="flex flex-wrap items-end gap-2.5 text-xs">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">País</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "País", "Country", "Pays")}</label>
                   <select
                     value={costCountry}
                     onChange={(e) => {
@@ -759,34 +856,34 @@ export default function ConnectPage() {
                     className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
                   >
                     {COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>{c.label}</option>
+                      <option key={c.code} value={c.code}>{tri(locale, c.pt, c.en, c.fr)}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Província / Praça</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Província / Praça", "Province / City", "Province / Ville")}</label>
                   <select
                     value={costProvince}
                     onChange={(e) => setCostProvince(e.target.value)}
                     className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
                   >
-                    <option value="ALL">Todas as Províncias</option>
+                    <option value="ALL">{tri(locale, "Todas as Províncias", "All Provinces", "Toutes les Provinces")}</option>
                     {availableProvinces.map((p) => (
                       <option key={p} value={p}>{p}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Categoria</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Categoria", "Category", "Catégorie")}</label>
                   <select
                     value={costCategory}
                     onChange={(e) => setCostCategory(e.target.value)}
                     className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
                   >
-                    <option value="all">Todas ({pricesData?.products?.length ?? 700})</option>
+                    <option value="all">{tri(locale, "Todas", "All", "Toutes")} ({pricesData?.products?.length ?? 700})</option>
                     {(pricesData?.categories ?? []).map((cat) => (
                       <option key={cat.code} value={cat.code}>
-                        {cat.label_pt}
+                        {tri(locale, cat.label_pt, cat.label_en, cat.label_en)}
                         {pricesData?.categoryCounts?.[cat.code] != null
                           ? ` (${pricesData.categoryCounts[cat.code]})`
                           : ""}
@@ -795,17 +892,17 @@ export default function ConnectPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Pesquisar Item</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Pesquisar Item", "Search Item", "Rechercher Article")}</label>
                   <input
                     type="text"
                     value={costSearch}
                     onChange={(e) => setCostSearch(e.target.value)}
-                    placeholder="Cimento, solar, tractor, CFO..."
+                    placeholder={tri(locale, "Cimento, solar, tractor, CFO...", "Cement, solar, tractor, CFO...", "Ciment, solaire, tracteur, DAF...")}
                     className="h-9 w-48 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Moeda", "Currency", "Devise")}</label>
                   <select
                     value={costCurrency}
                     onChange={(e) => setCostCurrency(e.target.value)}
@@ -819,7 +916,7 @@ export default function ConnectPage() {
               </div>
 
               <Button size="sm" onClick={() => setShowContributeModal(true)}>
-                <Plus className="h-3.5 w-3.5" /> Registar Cotação Real
+                <Plus className="h-3.5 w-3.5" /> {tri(locale, "Registar Cotação Real", "Log Real Quote", "Enregistrer Cotation Réelle")}
               </Button>
             </div>
           </Card>
@@ -827,18 +924,18 @@ export default function ConnectPage() {
           <div className="grid gap-4 lg:grid-cols-12">
             <Card variant="panel" className="lg:col-span-8">
               <CardHeader
-                title={`Preços de Mercado Verificados (${pricesData?.total ?? 0} referências)`}
-                description="Clique num produto para inspeccionar a série histórica de inflação sectorial à direita."
+                title={tri(locale, `Preços de Mercado Verificados (${pricesData?.total ?? 0} referências)`, `Verified Market Prices (${pricesData?.total ?? 0} references)`, `Prix de Marché Vérifiés (${pricesData?.total ?? 0} références)`)}
+                description={tri(locale, "Clique num produto para inspeccionar a série histórica de inflação sectorial à direita.", "Click a product to inspect its historical sector inflation series on the right.", "Cliquez sur un produit pour consulter son historique d'inflation sectorielle à droite.")}
               />
               <div className="max-h-[420px] overflow-auto">
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                      <th className="p-2 text-left">Produto</th>
-                      <th className="p-2 text-left">Praça</th>
-                      <th className="p-2 text-right">Médio ({costCurrency})</th>
-                      <th className="p-2 text-right">Mín – Máx</th>
-                      <th className="p-2 text-center">Fontes</th>
+                      <th className="p-2 text-left">{tri(locale, "Produto", "Product", "Produit")}</th>
+                      <th className="p-2 text-left">{tri(locale, "Praça", "Market", "Place")}</th>
+                      <th className="p-2 text-right">{tri(locale, "Médio", "Avg", "Moyen")} ({costCurrency})</th>
+                      <th className="p-2 text-right">{tri(locale, "Mín – Máx", "Min – Max", "Min – Max")}</th>
+                      <th className="p-2 text-center">{tri(locale, "Fontes", "Sources", "Sources")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -884,8 +981,8 @@ export default function ConnectPage() {
             <Card variant="panel" className="lg:col-span-4">
               <CardHeader
                 eyebrow="GET /api/v1/prices/history"
-                title={`Histórico: ${priceHistory?.product ?? selectedProduct}`}
-                description={`Variação 6 meses (${priceHistory?.currency ?? costCurrency}): ${priceHistory?.periodChangePct ?? 0}%`}
+                title={`${tri(locale, "Histórico:", "History:", "Historique :")} ${priceHistory?.product ?? selectedProduct}`}
+                description={`${tri(locale, "Variação 6 meses", "6-month change", "Variation 6 mois")} (${priceHistory?.currency ?? costCurrency}): ${priceHistory?.periodChangePct ?? 0}%`}
               />
               <div className="space-y-2 text-xs">
                 {(priceHistory?.history ?? []).map((pt) => (
@@ -909,42 +1006,42 @@ export default function ConnectPage() {
             <Card variant="panel" className="space-y-3 lg:col-span-5">
               <CardHeader
                 eyebrow="POST /api/v1/budget/generate & /project/costing"
-                title="Gerador Dinâmico de Orçamento V-MICO"
-                description="Calcula linhas WBS CAPEX/OPEX por fórmulas de capacidade usando os preços vivos validados do V-MICO e injecta directamente num projecto."
+                title={tri(locale, "Gerador Dinâmico de Orçamento V-MICO", "V-MICO Dynamic Budget Generator", "Générateur Dynamique de Budget V-MICO")}
+                description={tri(locale, "Calcula linhas WBS CAPEX/OPEX por fórmulas de capacidade usando os preços vivos validados do V-MICO e injecta directamente num projecto.", "Computes CAPEX/OPEX WBS lines by capacity formulas using live validated V-MICO prices and injects them directly into a project.", "Calcule les lignes WBS CAPEX/OPEX par formules de capacité à partir des prix V-MICO validés et les injecte dans un projet.")}
               />
               <div className="space-y-3 text-xs">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Template / Tipologia de Projecto</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Template / Tipologia de Projecto", "Project Template / Typology", "Modèle / Typologie de Projet")}</label>
                   <select value={cType} onChange={(e) => setCType(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
                     {budgetTemplates.map((t) => (
                       <option key={t.template_code} value={t.template_code}>
-                        {t.name_pt} ({t.template_code})
+                        {tri(locale, t.name_pt, t.name_en, t.name_en)} ({t.template_code})
                       </option>
                     ))}
                     {!budgetTemplates.some((t) => t.template_code === "water_factory") ? (
-                      <option value="water_factory">Fábrica de Água & Dessalinização (water_factory)</option>
+                      <option value="water_factory">{tri(locale, "Fábrica de Água & Dessalinização (water_factory)", "Water & Desalination Plant (water_factory)", "Usine d'Eau & Dessalement (water_factory)")}</option>
                     ) : null}
-                    <option value="warehouse">Armazém Logístico & Cadeia de Frio</option>
-                    <option value="clinic">Clínica Médica / Centro Diagnóstico</option>
-                    <option value="hotel">Hotel & Complexo Turístico</option>
-                    <option value="retail_store">Supermercado / Centro Comercial</option>
+                    <option value="warehouse">{tri(locale, "Armazém Logístico & Cadeia de Frio", "Logistics Warehouse & Cold Chain", "Entrepôt Logistique & Chaîne du Froid")}</option>
+                    <option value="clinic">{tri(locale, "Clínica Médica / Centro Diagnóstico", "Medical Clinic / Diagnostic Center", "Clinique Médicale / Centre de Diagnostic")}</option>
+                    <option value="hotel">{tri(locale, "Hotel & Complexo Turístico", "Hotel & Hospitality Resort", "Hôtel & Complexe Touristique")}</option>
+                    <option value="retail_store">{tri(locale, "Supermercado / Centro Comercial", "Supermarket / Retail Center", "Supermarché / Centre Commercial")}</option>
                   </select>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">País</label>
+                    <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "País", "Country", "Pays")}</label>
                     <select value={cCountry} onChange={(e) => setCCountry(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
-                      {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                      {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{tri(locale, c.pt, c.en, c.fr)}</option>)}
                     </select>
                   </div>
-                  <Input label="Província / Cidade" value={cProvince} onChange={(e) => setCProvince(e.target.value)} />
+                  <Input label={tri(locale, "Província / Cidade", "Province / City", "Province / Ville")} value={cProvince} onChange={(e) => setCProvince(e.target.value)} />
                 </div>
                 <div className="grid grid-cols-4 gap-2">
-                  <Input label="Capacidade" type="number" value={cCapacity} onChange={(e) => setCCapacity(e.target.value)} />
-                  <Input label="Área (m²)" type="number" value={cArea} onChange={(e) => setCArea(e.target.value)} />
-                  <Input label="Equipa (nº)" type="number" value={cEmployees} onChange={(e) => setCEmployees(e.target.value)} />
+                  <Input label={tri(locale, "Capacidade", "Capacity", "Capacité")} type="number" value={cCapacity} onChange={(e) => setCCapacity(e.target.value)} />
+                  <Input label={tri(locale, "Área (m²)", "Area (m²)", "Surface (m²)")} type="number" value={cArea} onChange={(e) => setCArea(e.target.value)} />
+                  <Input label={tri(locale, "Equipa (nº)", "Staff (qty)", "Équipe (eff.)")} type="number" value={cEmployees} onChange={(e) => setCEmployees(e.target.value)} />
                   <div>
-                    <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
+                    <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Moeda", "Currency", "Devise")}</label>
                     <select value={cCurrency} onChange={(e) => setCCurrency(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2">
                       {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
                     </select>
@@ -952,17 +1049,17 @@ export default function ConnectPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <Button className="w-full" loading={generatingDynamic} onClick={() => void handleGenerateDynamicBudget(false)}>
-                    <Calculator className="h-4 w-4" /> Gerar WBS V-MICO
+                    <Calculator className="h-4 w-4" /> {tri(locale, "Gerar WBS V-MICO", "Generate V-MICO WBS", "Générer WBS V-MICO")}
                   </Button>
                   <Button variant="outline" className="w-full" loading={estimatingCost} onClick={() => void handleEstimateCosting()}>
-                    Estimar /costing
+                    {tri(locale, "Estimar /costing", "Estimate /costing", "Estimer /costing")}
                   </Button>
                 </div>
 
                 {userProjects.length > 0 ? (
                   <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
                     <label className="block font-semibold text-slate-700">
-                      Injectar Itens Directamente num Projecto do Estúdio
+                      {tri(locale, "Injectar Itens Directamente num Projecto do Estúdio", "Inject Items Directly into a Studio Project", "Injecter les Lignes dans un Projet du Studio")}
                     </label>
                     <select
                       value={injectProjectId}
@@ -981,7 +1078,7 @@ export default function ConnectPage() {
                       loading={injectingBudget}
                       onClick={() => void handleGenerateDynamicBudget(true)}
                     >
-                      <Send className="h-3.5 w-3.5" /> Gerar & Injectar no Projecto Seleccionado
+                      <Send className="h-3.5 w-3.5" /> {tri(locale, "Gerar & Injectar no Projecto Seleccionado", "Generate & Inject into Selected Project", "Générer & Injecter dans le Projet")}
                     </Button>
                   </div>
                 ) : null}
@@ -992,17 +1089,17 @@ export default function ConnectPage() {
               <CardHeader
                 title={
                   dynamicBudget
-                    ? `${dynamicBudget.template_name} · Cap. ${dynamicBudget.capacity.toLocaleString(intlLocale)} ${dynamicBudget.capacity_unit}`
+                    ? `${dynamicBudget.template_name} · ${tri(locale, "Cap.", "Cap.", "Cap.")} ${dynamicBudget.capacity.toLocaleString(intlLocale)} ${dynamicBudget.capacity_unit}`
                     : costingResult
                       ? `${costingResult.projectTypeLabel} · ${costingResult.province} (${costingResult.country})`
-                      : "Resultado do Gerador Dinâmico V-MICO"
+                      : tri(locale, "Resultado do Gerador Dinâmico V-MICO", "V-MICO Dynamic Generator Output", "Résultat du Générateur Dynamique V-MICO")
                 }
                 description={
                   dynamicBudget
-                    ? `Praça: ${dynamicBudget.province} (${dynamicBudget.country}) · Factor Regional: ${dynamicBudget.regional_logistics_factor}x · Preços vivos V-MICO`
+                    ? `${tri(locale, "Praça:", "Market:", "Place :")} ${dynamicBudget.province} (${dynamicBudget.country}) · ${tri(locale, "Factor Regional:", "Regional Factor:", "Facteur Régional :")} ${dynamicBudget.regional_logistics_factor}x · ${tri(locale, "Preços vivos V-MICO", "Live V-MICO prices", "Prix V-MICO en direct")}`
                     : costingResult
-                      ? `Factor Logístico Regional: ${costingResult.regionalLogisticsFactor}x · Potência Solar Ref.: ${costingResult.estimatedPowerKw} kW`
-                      : "Seleccione um template (ex.: water_factory) e clique em Gerar WBS V-MICO"
+                      ? `${tri(locale, "Factor Logístico Regional:", "Regional Logistics Factor:", "Facteur Logistique Régional :")} ${costingResult.regionalLogisticsFactor}x · ${tri(locale, "Potência Solar Ref.:", "Ref. Solar Power:", "Puissance Solaire Réf. :")} ${costingResult.estimatedPowerKw} kW`
+                      : tri(locale, "Seleccione um template (ex.: water_factory) e clique em Gerar WBS V-MICO", "Select a template (e.g. water_factory) and click Generate V-MICO WBS", "Sélectionnez un modèle (ex. : water_factory) et cliquez sur Générer WBS V-MICO")
                 }
               />
 
@@ -1010,21 +1107,21 @@ export default function ConnectPage() {
                 <div className="space-y-3">
                   <div className="grid gap-2.5 sm:grid-cols-3">
                     <div className="rounded-xl bg-[#0B2265] p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-amber-300">CAPEX Dinâmico V-MICO</p>
+                      <p className="text-[10px] font-semibold uppercase text-amber-300">{tri(locale, "CAPEX Dinâmico V-MICO", "V-MICO Dynamic CAPEX", "CAPEX Dynamique V-MICO")}</p>
                       <p className="mt-1 text-lg font-bold tabular-nums">
                         {dynamicBudget.capex_total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
                       </p>
-                      <p className="text-[10px] text-slate-200">{dynamicBudget.capex_items.length} linhas WBS CAP-*</p>
+                      <p className="text-[10px] text-slate-200">{dynamicBudget.capex_items.length} {tri(locale, "linhas WBS CAP-*", "WBS CAP-* lines", "lignes WBS CAP-*")}</p>
                     </div>
                     <div className="rounded-xl bg-emerald-800 p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-emerald-200">OPEX Anual (Ano 1)</p>
+                      <p className="text-[10px] font-semibold uppercase text-emerald-200">{tri(locale, "OPEX Anual (Ano 1)", "Annual OPEX (Year 1)", "OPEX Annuel (An 1)")}</p>
                       <p className="mt-1 text-lg font-bold tabular-nums">
                         {dynamicBudget.opex_annual_total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
                       </p>
-                      <p className="text-[10px] text-emerald-100">{dynamicBudget.opex_items.length} linhas WBS OPE-*</p>
+                      <p className="text-[10px] text-emerald-100">{dynamicBudget.opex_items.length} {tri(locale, "linhas WBS OPE-*", "WBS OPE-* lines", "lignes WBS OPE-*")}</p>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="font-semibold uppercase text-slate-500">Orçamento Ano 1 Total</p>
+                      <p className="font-semibold uppercase text-slate-500">{tri(locale, "Orçamento Ano 1 Total", "Total Year 1 Budget", "Budget Total An 1")}</p>
                       <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
                         {dynamicBudget.total_first_year_budget.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
                       </p>
@@ -1056,7 +1153,7 @@ export default function ConnectPage() {
                       href={`/projects/new?sector=${encodeURIComponent(dynamicBudget.sector)}&country=${encodeURIComponent(dynamicBudget.country)}&province=${encodeURIComponent(dynamicBudget.province)}&currency=${encodeURIComponent(dynamicBudget.currency)}&investment_amount=${encodeURIComponent(String(Math.round(dynamicBudget.capex_total)))}&name=${encodeURIComponent(`${dynamicBudget.template_name} (${dynamicBudget.province})`)}`}
                     >
                       <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
-                        Criar Novo Projecto com Este Orçamento <ArrowRight className="h-3.5 w-3.5" />
+                        {tri(locale, "Criar Novo Projecto com Este Orçamento", "Create New Project with This Budget", "Créer un Projet avec ce Budget")} <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </Link>
                   </div>
@@ -1064,33 +1161,33 @@ export default function ConnectPage() {
               ) : !costingResult ? (
                 <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
                   <Building2 className="mb-2 h-8 w-8 text-[#0B2265]/40" />
-                  Gere aqui um orçamento paramétrico auditável por fórmulas (`/budget/generate`) e lance ou injecte num projecto.
+                  {tri(locale, "Gere aqui um orçamento paramétrico auditável por fórmulas (`/budget/generate`) e lance ou injecte num projecto.", "Generate a formula-auditable parametric budget (`/budget/generate`) here and launch or inject into a project.", "Générez ici un budget paramétrique auditable (`/budget/generate`) et injectez-le dans un projet.")}
                 </div>
               ) : (
                 <div className="space-y-4">
                   <div className="grid gap-2.5 sm:grid-cols-4">
                     <div className="rounded-xl bg-[#0B2265] p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-amber-300">CAPEX Total Estimado</p>
+                      <p className="text-[10px] font-semibold uppercase text-amber-300">{tri(locale, "CAPEX Total Estimado", "Estimated Total CAPEX", "CAPEX Total Estimé")}</p>
                       <p className="mt-1 text-lg font-bold tabular-nums">
                         {(costingResult.capexTotal ?? costingResult.totalCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
                       </p>
                       <p className="text-[10px] text-slate-200">{costingResult.costPerM2.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} / m²</p>
                     </div>
                     <div className="rounded-xl bg-emerald-800 p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-emerald-200">OPEX Anual (Ano 1)</p>
+                      <p className="text-[10px] font-semibold uppercase text-emerald-200">{tri(locale, "OPEX Anual (Ano 1)", "Annual OPEX (Year 1)", "OPEX Annuel (An 1)")}</p>
                       <p className="mt-1 text-lg font-bold tabular-nums">
                         {(costingResult.opexTotalAnnual ?? costingResult.laborCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
                       </p>
-                      <p className="text-[10px] text-emerald-100">Pessoal · Energia · Insumos</p>
+                      <p className="text-[10px] text-emerald-100">{tri(locale, "Pessoal · Energia · Insumos", "Staff · Energy · Inputs", "Personnel · Énergie · Intrants")}</p>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">Construção Civil</p>
+                      <p className="text-slate-500">{tri(locale, "Construção Civil", "Civil Works", "Génie Civil")}</p>
                       <p className="mt-1 font-bold text-slate-900 tabular-nums">
                         {costingResult.constructionCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">Equipamentos & Linhas</p>
+                      <p className="text-slate-500">{tri(locale, "Equipamentos & Linhas", "Equipment & Lines", "Équipements & Lignes")}</p>
                       <p className="mt-1 font-bold text-slate-900 tabular-nums">
                         {costingResult.equipmentCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
                       </p>
@@ -1113,7 +1210,7 @@ export default function ConnectPage() {
                       href={`/projects/new?sector=${encodeURIComponent(costingResult.sectorCode)}&country=${encodeURIComponent(costingResult.country)}&province=${encodeURIComponent(costingResult.province)}&currency=${encodeURIComponent(costingResult.currency)}&investment_amount=${encodeURIComponent(String(Math.round(costingResult.totalCost)))}&name=${encodeURIComponent(`${costingResult.projectTypeLabel} (${costingResult.province})`)}`}
                     >
                       <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
-                        Criar Projecto com Este Orçamento <ArrowRight className="h-3.5 w-3.5" />
+                        {tri(locale, "Criar Projecto com Este Orçamento", "Create Project with This Budget", "Créer un Projet avec ce Budget")} <ArrowRight className="h-3.5 w-3.5" />
                       </Button>
                     </Link>
                   </div>
@@ -1130,25 +1227,25 @@ export default function ConnectPage() {
           <Card variant="panel" className="space-y-3 lg:col-span-6">
             <CardHeader
               eyebrow="B2B & Banking API Gateway"
-              title="Chaves de API (`X-Viabiliza-Api-Key`) & Metering"
-              description="Integre ERPs, sistemas bancários e dashboards BI directamente no Gateway ViabilizA+."
+              title={tri(locale, "Chaves de API (`X-Viabiliza-Api-Key`) & Metering", "API Keys (`X-Viabiliza-Api-Key`) & Metering", "Clés API (`X-Viabiliza-Api-Key`) & Metering")}
+              description={tri(locale, "Integre ERPs, sistemas bancários e dashboards BI directamente no Gateway ViabilizA+.", "Integrate ERPs, banking cores, and BI dashboards directly into the ViabilizA+ Gateway.", "Intégrez vos ERP, systèmes bancaires et tableaux BI directement dans la passerelle ViabilizA+.")}
             />
             <div className="flex gap-2">
-              <Input label="" placeholder="Nome da integração (ex.: Core Bancário BAI / ERP Primavera)" value={newKeyName} onChange={(e) => setNewKeyName(e.target.value)} />
+              <Input label="" placeholder={tri(locale, "Nome da integração (ex.: Core Bancário BAI / ERP Primavera)", "Integration name (e.g. Core Banking / Primavera ERP)", "Nom de l'intégration (ex. : Core Bancaire / ERP Primavera)")} value={newKeyName} onChange={(e) => setNewKeyName(e.target.value)} />
               <Button size="sm" loading={creatingKey} onClick={() => void handleCreateApiKey()} className="mt-1 shrink-0">
-                <KeyRound className="h-3.5 w-3.5" /> Gerar Chave
+                <KeyRound className="h-3.5 w-3.5" /> {tri(locale, "Gerar Chave", "Generate Key", "Générer Clé")}
               </Button>
             </div>
             {plainKeyOnce ? (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs">
-                <p className="font-bold text-amber-950">Copie esta chave agora (exibida apenas uma vez):</p>
+                <p className="font-bold text-amber-950">{tri(locale, "Copie esta chave agora (exibida apenas uma vez):", "Copy this key now (shown only once):", "Copiez cette clé maintenant (affichée une seule fois) :")}</p>
                 <div className="mt-1 flex items-center justify-between gap-2 rounded bg-white px-2.5 py-1.5 font-mono text-[11px]">
                   <span className="truncate">{plainKeyOnce}</span>
                   <button
                     type="button"
                     onClick={() => {
                       void navigator.clipboard.writeText(plainKeyOnce);
-                      toast.success("Chave copiada");
+                      toast.success(tri(locale, "Chave copiada", "Key copied", "Clé copiée"));
                     }}
                     className="text-[#0B2265] hover:underline"
                   >
@@ -1164,10 +1261,12 @@ export default function ConnectPage() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-slate-900">{k.key_name}</span>
-                      <Badge variant={k.is_active ? "success" : "danger"}>{k.is_active ? "Activa" : "Revogada"}</Badge>
+                      <Badge variant={k.is_active ? "success" : "danger"}>
+                        {k.is_active ? tri(locale, "Activa", "Active", "Active") : tri(locale, "Revogada", "Revoked", "Révoquée")}
+                      </Badge>
                     </div>
                     <p className="mt-0.5 font-mono text-[11px] text-slate-500">
-                      {k.key_prefix}... · {k.requests_count} chamadas
+                      {k.key_prefix}... · {k.requests_count} {tri(locale, "chamadas", "requests", "requêtes")}
                     </p>
                   </div>
                   {k.is_active ? (
@@ -1182,37 +1281,37 @@ export default function ConnectPage() {
 
           <Card variant="panel" className="lg:col-span-6">
             <CardHeader
-              eyebrow="Documentação Rápida (cURL)"
-              title="Endpoints Públicos Autenticados"
-              description="Pronto para consumir Cost DB, Orçamentador e Financials Canónicos"
+              eyebrow={tri(locale, "Documentação Rápida (cURL)", "Quick Docs (cURL)", "Documentation Rapide (cURL)")}
+              title={tri(locale, "Endpoints Públicos Autenticados", "Authenticated Public Endpoints", "Points d'Accès Publics Authentifiés")}
+              description={tri(locale, "Pronto para consumir Cost DB, Orçamentador e Financials Canónicos", "Ready to query Cost DB, Costing Engine, and Canonical Financials", "Prêt pour interroger Cost DB, Chiffrage et États Canoniques")}
             />
             <pre className="overflow-x-auto rounded-xl bg-slate-950 p-4 text-[11px] leading-relaxed text-slate-200">
-{`# 1. Consultar Preços Regionais (Africa Cost DB)
-curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+{`# 1. ${tri(locale, "Consultar Preços Regionais (Africa Cost DB)", "Query Regional Prices (Africa Cost DB)", "Consulter les Prix Régionaux (Africa Cost DB)")}
+curl -H "X-Viabiliza-Api-Key: YOUR_API_KEY" \\
   "https://api.viabiliza-africa.com/api/v1/prices?country=AO&product=cimento_50kg&province=Luanda"
 
-# 2. Consultar Histórico de Preços (6 Meses)
-curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+# 2. ${tri(locale, "Consultar Histórico de Preços (6 Meses)", "Query Price History (6 Months)", "Consulter l'Historique des Prix (6 Mois)")}
+curl -H "X-Viabiliza-Api-Key: YOUR_API_KEY" \\
   "https://api.viabiliza-africa.com/api/v1/prices/history?product=cimento_50kg&country=AO"
 
-# 3. Orçamentação Paramétrica de Projecto
-curl -X POST -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+# 3. ${tri(locale, "Orçamentação Paramétrica de Projecto", "Parametric Project Costing", "Chiffrage Paramétrique de Projet")}
+curl -X POST -H "X-Viabiliza-Api-Key: YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"projectType":"factory","country":"AO","location":"Huambo","area":5000,"employees":120}' \\
   "https://api.viabiliza-africa.com/api/v1/project/costing"
 
-# 4. Financials Canónicos Normalizados (ERP Connect)
-curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+# 4. ${tri(locale, "Financials Canónicos Normalizados (ERP Connect)", "Normalized Canonical Financials (ERP Connect)", "États Financiers Canoniques (ERP Connect)")}
+curl -H "X-Viabiliza-Api-Key: YOUR_API_KEY" \\
   "https://api.viabiliza-africa.com/api/v1/connect/company/financials"
 
-# 5. V-MICO: Ingestão de Linhas de Fatura ERP (Mapeamento + Z-Score/IQR)
-curl -X POST -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+# 5. ${tri(locale, "V-MICO: Ingestão de Linhas de Fatura ERP (Mapeamento + Z-Score/IQR)", "V-MICO: ERP Invoice Ingestion (Mapping + Z-Score/IQR)", "V-MICO : Ingestion de Factures ERP (Mapping + Z-Score/IQR)")}
+curl -X POST -H "X-Viabiliza-Api-Key: YOUR_API_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"invoice_number":"FA-101","country":"AO","province":"Luanda","currency":"AOA","items":[{"description":"Cimento CEM II","quantity":100,"unit_price":6200}]}' \\
   "https://api.viabiliza-africa.com/api/v1/erp/import"
 
-# 6. V-MICO: Benchmark Cruzado (ERP vs Numbeo vs World Bank ICP)
-curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
+# 6. ${tri(locale, "V-MICO: Benchmark Cruzado (ERP vs Numbeo vs World Bank ICP)", "V-MICO: Cross Benchmark (ERP vs Numbeo vs World Bank ICP)", "V-MICO : Benchmark Croisé (ERP vs Numbeo vs PCI Banque Mondiale)")}
+curl -H "X-Viabiliza-Api-Key: YOUR_API_KEY" \\
   "https://api.viabiliza-africa.com/api/v1/prices/benchmark?item=cement&country=AO&city=Luanda"`}
             </pre>
           </Card>
@@ -1227,17 +1326,17 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="flex flex-wrap items-end gap-2.5 text-xs">
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Item / Termo Livre (Mapping Engine)</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Item / Termo Livre (Mapping Engine)", "Item / Free Term (Mapping Engine)", "Article / Terme Libre (Moteur de Mapping)")}</label>
                   <input
                     type="text"
                     value={bmQuery}
                     onChange={(e) => setBmQuery(e.target.value)}
-                    placeholder="Ex.: cimento_50kg, cement, diesel, solar..."
+                    placeholder={tri(locale, "Ex.: cimento_50kg, cement, diesel, solar...", "E.g. cimento_50kg, cement, diesel, solar...", "Ex. : cimento_50kg, ciment, diesel, solaire...")}
                     className="h-9 w-64 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">País</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "País", "Country", "Pays")}</label>
                   <select
                     value={costCountry}
                     onChange={(e) => {
@@ -1246,30 +1345,30 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                     }}
                     className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
                   >
-                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{tri(locale, c.pt, c.en, c.fr)}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Cidade / Província</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Cidade / Província", "City / Province", "Ville / Province")}</label>
                   <select value={costProvince} onChange={(e) => setCostProvince(e.target.value)} className="h-9 rounded-lg border border-slate-300 bg-white px-2.5">
-                    <option value="ALL">Todas</option>
+                    <option value="ALL">{tri(locale, "Todas", "All", "Toutes")}</option>
                     {availableProvinces.map((p) => <option key={p} value={p}>{p}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-semibold text-slate-700">Moeda</label>
+                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Moeda", "Currency", "Devise")}</label>
                   <select value={costCurrency} onChange={(e) => setCostCurrency(e.target.value)} className="h-9 rounded-lg border border-slate-300 bg-white px-2.5">
                     {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
                   </select>
                 </div>
                 <Button size="sm" onClick={() => void loadVmicoBenchmarks()}>
-                  <Activity className="h-3.5 w-3.5" /> Consultar Benchmark
+                  <Activity className="h-3.5 w-3.5" /> {tri(locale, "Consultar Benchmark", "Query Benchmark", "Consulter Benchmark")}
                 </Button>
                 <Button size="sm" variant="outline" loading={exportingPdf} onClick={() => void handleExportVmicoPdf()}>
-                  <Download className="h-3.5 w-3.5" /> PDF Mercado V-MICO
+                  <Download className="h-3.5 w-3.5" /> {tri(locale, "PDF Mercado V-MICO", "V-MICO Market PDF", "PDF Marché V-MICO")}
                 </Button>
                 <Button size="sm" variant="outline" loading={syncingExternal} onClick={() => void handleSyncExternalBenchmarks()}>
-                  <RefreshCw className="h-3.5 w-3.5" /> Sincronizar WB ICP
+                  <RefreshCw className="h-3.5 w-3.5" /> {tri(locale, "Sincronizar WB ICP", "Sync WB ICP", "Synchro PCI BM")}
                 </Button>
               </div>
               <Badge variant="info">Z-Score · IQR · ICP · Holt-Winters</Badge>
@@ -1285,17 +1384,17 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                 return (
                   <Card key={idxKey} variant="panel" className="p-3.5">
                     <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-semibold uppercase text-slate-500">{idx.label_pt}</p>
+                      <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, idx.label_pt, idx.label_en, idx.label_en)}</p>
                       <Badge variant={idx.cumulative_change_pct >= 0 ? "warning" : "success"}>
                         {idx.cumulative_change_pct >= 0 ? "+" : ""}
                         {idx.cumulative_change_pct}%
                       </Badge>
                     </div>
                     <p className="mt-1 text-xl font-extrabold text-[#0B2265] tabular-nums">
-                      {idx.current_index.toFixed(2)} <span className="text-xs font-normal text-slate-500">pts (Base 100)</span>
+                      {idx.current_index.toFixed(2)} <span className="text-xs font-normal text-slate-500">{tri(locale, "pts (Base 100)", "pts (Base 100)", "pts (Base 100)")}</span>
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-500">
-                      Janela: {sectorIndices.base_month ?? "—"} → {sectorIndices.latest_month ?? "—"} · {sectorIndices.country} ({sectorIndices.currency})
+                      {tri(locale, "Janela:", "Window:", "Fenêtre :")} {sectorIndices.base_month ?? "—"} → {sectorIndices.latest_month ?? "—"} · {sectorIndices.country} ({sectorIndices.currency})
                     </p>
                   </Card>
                 );
@@ -1307,54 +1406,54 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
           {bmDetail ? (
             <div className="grid gap-3 md:grid-cols-5">
               <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Média ERP Real</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Média ERP Real", "Actual ERP Avg", "Moyenne ERP Réelle")}</p>
                 <p className="mt-1 text-lg font-extrabold text-[#0B2265] tabular-nums">
                   {bmDetail.erp_average != null
                     ? `${bmDetail.erp_average.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} ${bmDetail.currency}`
-                    : "Sem faturas ERP"}
+                    : tri(locale, "Sem faturas ERP", "No ERP invoices", "Aucune facture ERP")}
                 </p>
                 <p className="text-[11px] text-slate-500">
                   {bmDetail.erp_min != null ? `Min ${bmDetail.erp_min} · Max ${bmDetail.erp_max}` : bmDetail.product_name}
                 </p>
               </Card>
               <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Mercado Validado</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Mercado Validado", "Validated Market", "Marché Validé")}</p>
                 <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
                   {bmDetail.market_average.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
                 </p>
-                <p className="text-[11px] text-slate-500">Mediana: {bmDetail.market_median.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</p>
+                <p className="text-[11px] text-slate-500">{tri(locale, "Mediana:", "Median:", "Médiane :")} {bmDetail.market_median.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</p>
               </Card>
               <Card variant="panel" className="p-3.5">
                 <div className="flex items-center justify-between gap-1">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500">Referência Numbeo</p>
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Referência Numbeo", "Numbeo Reference", "Référence Numbeo")}</p>
                   <Badge variant={bmDetail.numbeo_source === "numbeo_live_api" ? "success" : "default"}>
-                    {bmDetail.numbeo_source === "numbeo_live_api" ? "API Live" : "Modelo Cidade"}
+                    {bmDetail.numbeo_source === "numbeo_live_api" ? "API Live" : tri(locale, "Modelo Cidade", "City Model", "Modèle Ville")}
                   </Badge>
                 </div>
                 <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
                   {bmDetail.numbeo.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
                 </p>
-                <p className="text-[11px] text-slate-500">Desvio: {bmDetail.deviation_numbeo != null ? `${bmDetail.deviation_numbeo > 0 ? "+" : ""}${bmDetail.deviation_numbeo}%` : "—"}</p>
+                <p className="text-[11px] text-slate-500">{tri(locale, "Desvio:", "Deviation:", "Écart :")} {bmDetail.deviation_numbeo != null ? `${bmDetail.deviation_numbeo > 0 ? "+" : ""}${bmDetail.deviation_numbeo}%` : "—"}</p>
               </Card>
               <Card variant="panel" className="p-3.5">
                 <div className="flex items-center justify-between gap-1">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500">Equivalente World Bank ICP</p>
+                  <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Equivalente World Bank ICP", "World Bank ICP Equivalent", "Équivalent PCI Banque Mondiale")}</p>
                   <Badge variant={bmDetail.icp_source === "wb_icp_live" ? "success" : "default"}>
-                    {bmDetail.icp_source === "wb_icp_live" ? `WB Live ${bmDetail.icp_year ?? ""}` : "Paramétrico"}
+                    {bmDetail.icp_source === "wb_icp_live" ? `WB Live ${bmDetail.icp_year ?? ""}` : tri(locale, "Paramétrico", "Parametric", "Paramétrique")}
                   </Badge>
                 </div>
                 <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
                   {bmDetail.icp.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
                 </p>
-                <p className="text-[11px] text-slate-500">Desvio ICP: {bmDetail.deviation_icp != null ? `${bmDetail.deviation_icp > 0 ? "+" : ""}${bmDetail.deviation_icp}%` : "—"}</p>
+                <p className="text-[11px] text-slate-500">{tri(locale, "Desvio ICP:", "ICP Deviation:", "Écart PCI :")} {bmDetail.deviation_icp != null ? `${bmDetail.deviation_icp > 0 ? "+" : ""}${bmDetail.deviation_icp}%` : "—"}</p>
               </Card>
               <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Score de Confiança & Qualidade</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Score de Confiança & Qualidade", "Confidence & Quality Score", "Score de Confiance & Qualité")}</p>
                 <p className="mt-1 text-lg font-extrabold text-emerald-700 tabular-nums">
                   {Math.round(bmDetail.confidence_score * 100)}%
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  {bmDetail.valid_count} válidas · {bmDetail.suspect_count} suspeitas · {bmDetail.outlier_count} outliers
+                  {bmDetail.valid_count} {tri(locale, "válidas", "valid", "valides")} · {bmDetail.suspect_count} {tri(locale, "suspeitas", "suspect", "suspectes")} · {bmDetail.outlier_count} {tri(locale, "outliers", "outliers", "aberrantes")}
                 </p>
               </Card>
             </div>
@@ -1365,15 +1464,15 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
             <Card variant="panel" className="space-y-3 lg:col-span-6">
               <CardHeader
                 eyebrow="POST /api/v1/erp/import"
-                title="Ingestão de Linhas de Faturas ERP"
-                description="Mapeamento semântico de descrições, anonimização de fornecedor e filtro automático Z-Score + IQR."
+                title={tri(locale, "Ingestão de Linhas de Faturas ERP", "ERP Invoice Lines Ingestion", "Ingestion de Lignes de Factures ERP")}
+                description={tri(locale, "Mapeamento semântico de descrições, anonimização de fornecedor e filtro automático Z-Score + IQR.", "Semantic description mapping, supplier anonymization, and automatic Z-Score + IQR filtering.", "Mapping sémantique des libellés, anonymisation fournisseur et filtrage automatique Z-Score + IQR.")}
               />
               <div className="grid gap-2.5 sm:grid-cols-2">
-                <Input label="Nº Fatura" value={invNumber} onChange={(e) => setInvNumber(e.target.value)} />
-                <Input label="Fornecedor (privado do tenant)" value={invSupplier} onChange={(e) => setInvSupplier(e.target.value)} />
+                <Input label={tri(locale, "Nº Fatura", "Invoice No.", "N° Facture")} value={invNumber} onChange={(e) => setInvNumber(e.target.value)} />
+                <Input label={tri(locale, "Fornecedor (privado do tenant)", "Supplier (tenant-private)", "Fournisseur (privé)")} value={invSupplier} onChange={(e) => setInvSupplier(e.target.value)} />
               </div>
               <div className="text-xs">
-                <label className="mb-1 block font-semibold text-slate-700">Linhas da Fatura (`items[]` JSON)</label>
+                <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Linhas da Fatura (`items[]` JSON)", "Invoice Lines (`items[]` JSON)", "Lignes de Facture (`items[]` JSON)")}</label>
                 <textarea
                   rows={7}
                   value={invLinesJson}
@@ -1383,17 +1482,17 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Button size="sm" loading={importingInvoice} onClick={() => void handleImportErpInvoice()}>
-                  <FileSpreadsheet className="h-3.5 w-3.5" /> Processar Fatura & Alimentar V-MICO
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> {tri(locale, "Processar Fatura & Alimentar V-MICO", "Process Invoice & Feed V-MICO", "Traiter Facture & Alimenter V-MICO")}
                 </Button>
-                <span className="text-[11px] text-slate-500">Histórico privado: {erpInvoices.length} faturas</span>
+                <span className="text-[11px] text-slate-500">{tri(locale, "Histórico privado:", "Private history:", "Historique privé :")} {erpInvoices.length} {tri(locale, "faturas", "invoices", "factures")}</span>
               </div>
 
               {lastInvoiceResult ? (
                 <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
                   <div className="flex items-center justify-between font-semibold text-[#0B2265]">
-                    <span>Resultado {lastInvoiceResult.invoice_number}</span>
+                    <span>{tri(locale, "Resultado", "Result", "Résultat")} {lastInvoiceResult.invoice_number}</span>
                     <span>
-                      {lastInvoiceResult.mapped_lines}/{lastInvoiceResult.total_lines} mapeadas · {lastInvoiceResult.outliers_flagged} outliers
+                      {lastInvoiceResult.mapped_lines}/{lastInvoiceResult.total_lines} {tri(locale, "mapeadas", "mapped", "mappées")} · {lastInvoiceResult.outliers_flagged} {tri(locale, "outliers", "outliers", "aberrantes")}
                     </span>
                   </div>
                   <div className="max-h-48 space-y-1.5 overflow-y-auto">
@@ -1402,7 +1501,7 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                         <div>
                           <p className="font-semibold text-slate-900">{ln.description}</p>
                           <p className="text-[10px] text-slate-500">
-                            → {ln.product_code ?? "Não mapeado"} ({Math.round(ln.mapping_confidence * 100)}%) · Z={ln.z_score}
+                            → {ln.product_code ?? tri(locale, "Não mapeado", "Unmapped", "Non mappé")} ({Math.round(ln.mapping_confidence * 100)}%) · Z={ln.z_score}
                           </p>
                         </div>
                         <Badge
@@ -1426,18 +1525,18 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
             <Card variant="panel" className="lg:col-span-6">
               <CardHeader
                 eyebrow="GET /api/v1/prices/benchmark"
-                title={`Matriz Benchmark ${costCountry} (${costCurrency})`}
-                description="Clique num item para inspeccionar desvios ERP vs ICP/Numbeo e anomalias detectadas."
+                title={`${tri(locale, "Matriz Benchmark", "Benchmark Matrix", "Matrice Benchmark")} ${costCountry} (${costCurrency})`}
+                description={tri(locale, "Clique num item para inspeccionar desvios ERP vs ICP/Numbeo e anomalias detectadas.", "Click any item to inspect ERP vs ICP/Numbeo spreads and detected anomalies.", "Cliquez sur un article pour inspecter les écarts ERP vs PCI/Numbeo et les anomalies.")}
               />
               <div className="max-h-[420px] overflow-auto">
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                      <th className="p-2 text-left">Item Mestre</th>
-                      <th className="p-2 text-right">Mercado</th>
+                      <th className="p-2 text-left">{tri(locale, "Item Mestre", "Master Item", "Article Maître")}</th>
+                      <th className="p-2 text-right">{tri(locale, "Mercado", "Market", "Marché")}</th>
                       <th className="p-2 text-right">Numbeo</th>
-                      <th className="p-2 text-right">ICP</th>
-                      <th className="p-2 text-center">Confiança</th>
+                      <th className="p-2 text-right">{tri(locale, "ICP", "ICP", "PCI")}</th>
+                      <th className="p-2 text-center">{tri(locale, "Confiança", "Confidence", "Confiance")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1475,7 +1574,7 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
               {bmDetail?.anomalies && bmDetail.anomalies.length > 0 ? (
                 <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-900">
                   <div className="flex items-center gap-1.5 font-bold">
-                    <ShieldAlert className="h-3.5 w-3.5" /> Anomalias Filtradas ({bmDetail.anomalies.length})
+                    <ShieldAlert className="h-3.5 w-3.5" /> {tri(locale, "Anomalias Filtradas", "Filtered Anomalies", "Anomalies Filtrées")} ({bmDetail.anomalies.length})
                   </div>
                   <p className="mt-1">
                     {bmDetail.anomalies.map((a) => `${a.quality_status}: ${a.price} ${a.currency} (Z=${a.z_score})`).join(" · ")}
@@ -1490,11 +1589,11 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
             <Card variant="panel" className="space-y-3 lg:col-span-6">
               <CardHeader
                 eyebrow="GET /api/v1/forecast/price · Holt-Winters Damped"
-                title={`Previsão de Preço 6M — ${priceForecast?.product_name ?? bmQuery}`}
+                title={`${tri(locale, "Previsão de Preço 6M", "6M Price Forecast", "Prévision Prix 6M")} — ${priceForecast?.product_name ?? bmQuery}`}
                 description={
                   priceForecast
-                    ? `Variação projectada: ${priceForecast.expected_change_pct >= 0 ? "+" : ""}${priceForecast.expected_change_pct}% · Volatilidade residual: ${priceForecast.residual_volatility_pct}%`
-                    : "Banda de confiança 85% calculada em NumPy + âncora inflacionária AEO"
+                    ? `${tri(locale, "Variação projectada:", "Projected change:", "Variation projetée :")} ${priceForecast.expected_change_pct >= 0 ? "+" : ""}${priceForecast.expected_change_pct}% · ${tri(locale, "Volatilidade residual:", "Residual volatility:", "Volatilité résiduelle :")} ${priceForecast.residual_volatility_pct}%`
+                    : tri(locale, "Banda de confiança 85% calculada em NumPy + âncora inflacionária AEO", "85% confidence band computed in NumPy + AEO inflation anchor", "Bande de confiance à 85% calculée sous NumPy + ancre inflation AEO")
                 }
               />
               <div className="space-y-1.5 text-xs">
@@ -1506,7 +1605,7 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                     <div>
                       <span className="font-mono font-bold text-[#0B2265]">{pt.date}</span>
                       <span className="ml-2 text-[10px] text-slate-500">
-                        Banda: {pt.lower_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} – {pt.upper_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
+                        {tri(locale, "Banda:", "Band:", "Bande :")} {pt.lower_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} – {pt.upper_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1523,31 +1622,31 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
             <Card variant="panel" className="space-y-3 lg:col-span-6">
               <CardHeader
                 eyebrow="POST /api/v1/forecast/sales · SADC Seasonality + AEO GDP"
-                title="Simulador de Previsão de Vendas (12 Meses)"
-                description="Cruza previsão de preço, rampa comercial, sazonalidade regional e crescimento do PIB AEO."
+                title={tri(locale, "Simulador de Previsão de Vendas (12 Meses)", "Sales Forecast Simulator (12 Months)", "Simulateur de Prévision des Ventes (12 Mois)")}
+                description={tri(locale, "Cruza previsão de preço, rampa comercial, sazonalidade regional e crescimento do PIB AEO.", "Combines price forecast, commercial ramp-up, regional seasonality, and AEO GDP growth.", "Croise prévision des prix, montée en charge, saisonnalité régionale et croissance du PIB AEO.")}
               />
               <div className="flex flex-wrap items-end gap-2 text-xs">
                 <Input
-                  label={`Volume Base Mensal (${bmDetail?.unit ?? "un"})`}
+                  label={`${tri(locale, "Volume Base Mensal", "Base Monthly Volume", "Volume Mensuel de Base")} (${bmDetail?.unit ?? tri(locale, "un", "unit", "u")})`}
                   type="number"
                   value={salesVolume}
                   onChange={(e) => setSalesVolume(e.target.value)}
                 />
                 <Button size="sm" loading={loadingSales} onClick={() => void handleSimulateSalesForecast()}>
-                  <TrendingUp className="h-3.5 w-3.5" /> Projectar Receita 12M
+                  <TrendingUp className="h-3.5 w-3.5" /> {tri(locale, "Projectar Receita 12M", "Project 12M Revenue", "Projeter Revenus 12M")}
                 </Button>
               </div>
               {salesForecast ? (
                 <div className="space-y-2.5 text-xs">
                   <div className="grid grid-cols-2 gap-2">
                     <div className="rounded-lg bg-slate-100 p-2.5">
-                      <p className="text-[10px] font-semibold uppercase text-slate-500">Volume Anual Previsto</p>
+                      <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Volume Anual Previsto", "Projected Annual Volume", "Volume Annuel Prévu")}</p>
                       <p className="text-base font-extrabold text-[#0B2265] tabular-nums">
                         {salesForecast.total_predicted_volume.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
                       </p>
                     </div>
                     <div className="rounded-lg bg-emerald-50 p-2.5">
-                      <p className="text-[10px] font-semibold uppercase text-emerald-700">Receita Anual Prevista</p>
+                      <p className="text-[10px] font-semibold uppercase text-emerald-700">{tri(locale, "Receita Anual Prevista", "Projected Annual Revenue", "Revenu Annuel Prévu")}</p>
                       <p className="text-base font-extrabold text-emerald-900 tabular-nums">
                         {salesForecast.total_predicted_revenue.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {salesForecast.currency}
                       </p>
@@ -1557,7 +1656,7 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                     {salesForecast.forecast.slice(0, 6).map((sf) => (
                       <div key={sf.forecast_ym} className="flex items-center justify-between rounded border border-slate-100 px-2.5 py-1.5">
                         <span className="font-mono font-semibold text-slate-700">
-                          {sf.forecast_ym} <span className="text-[10px] text-slate-400">({sf.predicted_volume.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} un)</span>
+                          {sf.forecast_ym} <span className="text-[10px] text-slate-400">({sf.predicted_volume.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {tri(locale, "un", "unit", "u")})</span>
                         </span>
                         <span className="font-bold tabular-nums text-[#0B2265]">
                           {sf.predicted_revenue.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {salesForecast.currency}
@@ -1568,7 +1667,12 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
                 </div>
               ) : (
                 <p className="py-6 text-center text-xs text-slate-500">
-                  Indique o volume mensal estimado e clique em &ldquo;Projectar Receita 12M&rdquo; para gerar o SalesForecast.
+                  {tri(
+                    locale,
+                    'Indique o volume mensal estimado e clique em "Projectar Receita 12M" para gerar o SalesForecast.',
+                    'Enter estimated monthly volume and click "Project 12M Revenue" to generate SalesForecast.',
+                    'Indiquez le volume mensuel estimé et cliquez sur « Projeter Revenus 12M » pour générer SalesForecast.',
+                  )}
                 </p>
               )}
             </Card>
@@ -1577,33 +1681,38 @@ curl -H "X-Viabiliza-Api-Key: SUA_CHAVE" \\
       ) : null}
 
       {/* Modal Aplicar Feed Connect ao /ipo */}
-      <Modal open={showIpoModal} onClose={() => setShowIpoModal(false)} title="Injectar Financials Canónicos no Módulo /ipo">
+      <Modal open={showIpoModal} onClose={() => setShowIpoModal(false)} title={tri(locale, "Injectar Financials Canónicos no Módulo /ipo", "Inject Canonical Financials into /ipo", "Injecter États Canoniques dans /ipo")}>
         <div className="space-y-3 text-xs">
-          <p className="text-slate-600">Seleccione o mandato IPO de destino para importar este exercício normalizado e recalcular o DCF & Múltiplos:</p>
+          <p className="text-slate-600">{tri(locale, "Seleccione o mandato IPO de destino para importar este exercício normalizado e recalcular o DCF & Múltiplos:", "Select the target IPO mandate to import this normalized fiscal year and recalculate DCF & Multiples:", "Sélectionnez le mandat IPO cible pour importer cet exercice normalisé et recalculer DCF & Multiples :")}</p>
           <select value={targetMandateId} onChange={(e) => setTargetMandateId(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
             {mandates.map((m) => (
               <option key={m.id} value={m.id}>{m.company_name} ({m.exchange_code} · {m.currency})</option>
             ))}
           </select>
           <div className="flex justify-end gap-2 border-t pt-3">
-            <Button size="sm" variant="outline" onClick={() => setShowIpoModal(false)}>Cancelar</Button>
-            <Button size="sm" loading={applyingIpo} onClick={() => void handleApplyIpo()}>Importar & Recalcular</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowIpoModal(false)}>{tri(locale, "Cancelar", "Cancel", "Annuler")}</Button>
+            <Button size="sm" loading={applyingIpo} onClick={() => void handleApplyIpo()}>{tri(locale, "Importar & Recalcular", "Import & Recalculate", "Importer & Recalculer")}</Button>
           </div>
         </div>
       </Modal>
 
       {/* Modal Registar Preço Real */}
-      <Modal open={showContributeModal} onClose={() => setShowContributeModal(false)} title="Registar Nova Cotação na Africa Cost DB">
+      <Modal open={showContributeModal} onClose={() => setShowContributeModal(false)} title={tri(locale, "Registar Nova Cotação na Africa Cost DB", "Log New Quote in Africa Cost DB", "Enregistrer une Cotation dans Africa Cost DB")}>
         <div className="space-y-3 text-xs">
-          <Input label="Produto" value={selectedProduct} disabled />
+          <Input label={tri(locale, "Produto", "Product", "Produit")} value={selectedProduct} disabled />
           <div className="grid grid-cols-2 gap-2">
-            <Input label="Província" value={newPxProv} onChange={(e) => setNewPxProv(e.target.value)} />
-            <Input label={`Preço (${costCurrency})`} type="number" value={newPxVal} onChange={(e) => setNewPxVal(e.target.value)} />
+            <Input label={tri(locale, "Província", "Province", "Province")} value={newPxProv} onChange={(e) => setNewPxProv(e.target.value)} />
+            <Input label={`${tri(locale, "Preço", "Price", "Prix")} (${costCurrency})`} type="number" value={newPxVal} onChange={(e) => setNewPxVal(e.target.value)} />
           </div>
-          <Input label="Fornecedor / Fonte" value={newPxSupplier} onChange={(e) => setNewPxSupplier(e.target.value)} placeholder="Ex.: Bricomat / Pró-forma verificada" />
+          <Input
+            label={tri(locale, "Fornecedor / Fonte", "Supplier / Source", "Fournisseur / Source")}
+            value={newPxSupplier}
+            onChange={(e) => setNewPxSupplier(e.target.value)}
+            placeholder={tri(locale, "Ex.: Bricomat / Pró-forma verificada", "E.g. Bricomat / Verified proforma", "Ex. : Bricomat / Proforma vérifiée")}
+          />
           <div className="flex justify-end gap-2 border-t pt-3">
-            <Button size="sm" variant="outline" onClick={() => setShowContributeModal(false)}>Cancelar</Button>
-            <Button size="sm" loading={savingPrice} onClick={() => void handleContributePrice()}>Guardar na Cost DB</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowContributeModal(false)}>{tri(locale, "Cancelar", "Cancel", "Annuler")}</Button>
+            <Button size="sm" loading={savingPrice} onClick={() => void handleContributePrice()}>{tri(locale, "Guardar na Cost DB", "Save to Cost DB", "Enregistrer dans Cost DB")}</Button>
           </div>
         </div>
       </Modal>

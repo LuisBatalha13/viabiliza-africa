@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import {
   CostBreakdownDonutChart,
   CumulativeCashFlowAreaChart,
@@ -22,7 +24,9 @@ export function buildCostBreakdownSlices(
   costItems: CostItem[],
   latest?: FinancialAnalysis | null,
   fallbackInvestment = 0,
+  locale = "pt",
 ): CostBreakdownSummary {
+  const othersLabel = tri(locale, "Outros", "Others", "Autres");
   const groupItems = (kind: string): { slices: DonutSlice[]; total: number } => {
     const byCat = new Map<string, number>();
     let sum = 0;
@@ -30,7 +34,7 @@ export function buildCostBreakdownSlices(
       if ((item.item_type ?? "").toLowerCase() !== kind) continue;
       const val = Number(item.total_amount ?? 0);
       if (!Number.isFinite(val) || val <= 0) continue;
-      const cat = (item.category || "Outros").trim();
+      const cat = (item.category || othersLabel).trim();
       byCat.set(cat, (byCat.get(cat) ?? 0) + val);
       sum += val;
     }
@@ -40,7 +44,7 @@ export function buildCostBreakdownSlices(
     if (sorted.length > 4) {
       const top = sorted.slice(0, 3);
       const rest = sorted.slice(3).reduce((acc, s) => acc + s.value, 0);
-      return { slices: [...top, { label: "Outros", value: rest }], total: sum };
+      return { slices: [...top, { label: othersLabel, value: rest }], total: sum };
     }
     return { slices: sorted, total: sum };
   };
@@ -57,14 +61,14 @@ export function buildCostBreakdownSlices(
       cap.slices.length > 0
         ? cap.slices
         : invFallback > 0
-          ? [{ label: "Equipamento & Instalação", value: invFallback }]
+          ? [{ label: tri(locale, "Equipamento & Instalação", "Equipment & Installation", "Équipement & Installation"), value: invFallback }]
           : [],
     capexTotal: cap.total || invFallback,
     opexSlices:
       opx.slices.length > 0
         ? opx.slices
         : opexFallback > 0
-          ? [{ label: "Custos Operacionais", value: opexFallback }]
+          ? [{ label: tri(locale, "Custos Operacionais", "Operating Costs", "Coûts Opérationnels"), value: opexFallback }]
           : [],
     opexTotal: opx.total || opexFallback,
   };
@@ -88,9 +92,12 @@ export function ViabilityBentoShowcase({
   horizonYears = 5,
   discountRate = 12,
   fallbackInvestment = 0,
-  locale = "pt",
-  intlLocale = "pt-AO",
+  locale,
+  intlLocale,
 }: ViabilityBentoShowcaseProps) {
+  const { locale: ctxLocale, intlLocale: ctxIntlLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
+  const effIntlLocale = intlLocale ?? ctxIntlLocale;
   const summary = analysis.indicators?.summary ?? {};
   const vplNum = Number(summary.vpl ?? 0);
   const tirVal = summary.tir as number | null | undefined;
@@ -105,6 +112,7 @@ export function ViabilityBentoShowcase({
     costItems,
     analysis,
     Number(fallbackInvestment ?? 0),
+    effLocale,
   );
 
   return (
@@ -119,51 +127,57 @@ export function ViabilityBentoShowcase({
               : "border-rose-200 bg-gradient-to-br from-rose-100/85 via-rose-50/65 to-white",
           )}
         >
-          <p className="text-xs font-medium text-zinc-600">VPL Atual:</p>
+          <p className="text-xs font-medium text-zinc-600">
+            {tri(effLocale, "VPL Atual:", "Current NPV:", "VAN Actuelle :")}
+          </p>
           <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-950">
-            {formatIndicatorValue(vplNum, currency, intlLocale)}
+            {formatIndicatorValue(vplNum, currency, effIntlLocale)}
           </p>
         </article>
 
         <article className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-zinc-500">TIR Projetada:</p>
+          <p className="text-xs font-medium text-zinc-500">
+            {tri(effLocale, "TIR Projetada:", "Projected IRR:", "TRI Projeté :")}
+          </p>
           <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-950">
             {tirVal !== null && tirVal !== undefined
-              ? formatIndicatorValue(tirVal, "%", intlLocale)
-              : locale === "en"
-                ? "Unviable (< 0%)"
-                : "Inviável (< 0%)"}
+              ? formatIndicatorValue(tirVal, "%", effIntlLocale)
+              : tri(effLocale, "Inviável (< 0%)", "Unviable (< 0%)", "Non viable (< 0%)")}
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-400">
-            {locale === "en" ? "Hurdle rate" : "Taxa Hurdle"}:{" "}
-            {formatNumber(hurdleRate, "%", intlLocale)}
+            {tri(effLocale, "Taxa Hurdle", "Hurdle rate", "Taux cible")}:{" "}
+            {formatNumber(hurdleRate, "%", effIntlLocale)}
           </p>
         </article>
 
         <article className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-zinc-500">ROI Total:</p>
+          <p className="text-xs font-medium text-zinc-500">
+            {tri(effLocale, "ROI Total:", "Total ROI:", "ROI Total :")}
+          </p>
           <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-950">
-            {formatIndicatorValue(roiVal ?? null, "%", intlLocale)}
+            {formatIndicatorValue(roiVal ?? null, "%", effIntlLocale)}
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-400">
-            Margem EBITDA: {formatNumber(ebitdaMargin, "%", intlLocale)}
+            {tri(effLocale, "Margem EBITDA:", "EBITDA Margin:", "Marge EBITDA :")} {formatNumber(ebitdaMargin, "%", effIntlLocale)}
           </p>
         </article>
 
         <article className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
-          <p className="text-xs font-medium text-zinc-500">Payback:</p>
+          <p className="text-xs font-medium text-zinc-500">
+            {tri(effLocale, "Payback:", "Payback:", "Délai de récupération :")}
+          </p>
           <p className="mt-1.5 text-2xl font-bold tracking-tight tabular-nums text-zinc-950">
             {paybackVal !== null && paybackVal !== undefined
               ? formatIndicatorValue(
                   paybackVal,
-                  locale === "en" ? "years" : "anos",
-                  intlLocale,
+                  tri(effLocale, "anos", "years", "ans"),
+                  effIntlLocale,
                 )
-              : `> ${horizonYrs} ${locale === "en" ? "yrs" : "Anos"}`}
+              : `> ${horizonYrs} ${tri(effLocale, "Anos", "yrs", "ans")}`}
           </p>
           <p className="mt-0.5 text-[11px] text-zinc-400">
-            {locale === "en" ? "Horizon" : "Horizonte"}: {horizonYrs}{" "}
-            {locale === "en" ? "years" : "Anos"}
+            {tri(effLocale, "Horizonte", "Horizon", "Horizon")}: {horizonYrs}{" "}
+            {tri(effLocale, "Anos", "years", "ans")}
           </p>
         </article>
       </div>
@@ -175,24 +189,26 @@ export function ViabilityBentoShowcase({
             <CumulativeCashFlowAreaChart
               cashFlows={analysis.cash_flows}
               currency={currency}
-              intlLocale={intlLocale}
+              locale={effLocale}
+              intlLocale={effIntlLocale}
             />
           </div>
           <div className="space-y-4 lg:col-span-6">
             <OperationalPerformanceBarChart
               cashFlows={analysis.cash_flows}
               currency={currency}
-              intlLocale={intlLocale}
+              locale={effLocale}
+              intlLocale={effIntlLocale}
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <CostBreakdownDonutChart
-                title="Estrutura de CAPEX"
+                title={tri(effLocale, "Estrutura de CAPEX", "CAPEX Structure", "Structure du CAPEX")}
                 slices={capexSlices}
                 total={capexTotal}
                 currency={currency}
               />
               <CostBreakdownDonutChart
-                title="Decomposição do OPEX (Ano 1)"
+                title={tri(effLocale, "Decomposição do OPEX (Ano 1)", "OPEX Breakdown (Year 1)", "Ventilation OPEX (An 1)")}
                 slices={opexSlices}
                 total={opexTotal}
                 currency={currency}

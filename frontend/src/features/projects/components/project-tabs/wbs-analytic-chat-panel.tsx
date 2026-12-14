@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { ApiError } from "@/lib/api/http-client";
 import type {
@@ -40,31 +41,36 @@ interface WbsAnalyticChatPanelProps {
   onCommitted: () => Promise<void> | void;
 }
 
-const QUICK_ARCHETYPES: Array<{ key: string; labelPt: string; labelEn: string }> = [
+const QUICK_ARCHETYPES: Array<{ key: string; labelPt: string; labelEn: string; labelFr: string }> = [
   {
     key: "desalination_swro",
     labelPt: "Dessalinização SWRO + Universidade",
     labelEn: "Desalination SWRO + University",
+    labelFr: "Dessalement SWRO + Université",
   },
   {
     key: "agroindustry_milling",
     labelPt: "Agroindústria / Moagem",
     labelEn: "Agro-Milling Plant",
+    labelFr: "Agro-industrie / Minoterie",
   },
   {
     key: "fintech_digital_payments",
     labelPt: "Fintech (Aviso BNA 4/25)",
     labelEn: "Fintech & Digital Payments",
+    labelFr: "Fintech & Paiements Numériques",
   },
   {
     key: "solar_energy",
     labelPt: "Energia Solar + BESS",
     labelEn: "Solar PV + BESS Storage",
+    labelFr: "Énergie Solaire + BESS",
   },
   {
     key: "agriculture_pivot",
     labelPt: "Agricultura Irrigada / Pivô",
     labelEn: "Mechanized Pivot Farming",
+    labelFr: "Agriculture Irriguée / Pivot",
   },
 ];
 
@@ -93,8 +99,8 @@ export function WbsAnalyticChatPanel({
   onCommitted,
 }: WbsAnalyticChatPanelProps) {
   const { locale, intlLocale } = useI18n();
-  const isEn = locale === "en";
-  const lang: "pt" | "en" = isEn ? "en" : "pt";
+  const lang: "pt" | "en" | "fr" =
+    locale === "en" ? "en" : locale === "fr" ? "fr" : "pt";
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -151,7 +157,12 @@ export function WbsAnalyticChatPanel({
               {
                 id: `u-${Date.now()}`,
                 role: "user" as const,
-                text: `Carregar blueprint EAC/WBS: ${blueprintKey}`,
+                text: tri(
+                  locale,
+                  `Carregar blueprint EAC/WBS: ${blueprintKey}`,
+                  `Load WBS blueprint: ${blueprintKey}`,
+                  `Charger le modèle WBS : ${blueprintKey}`,
+                ),
               },
             ]
           : []),
@@ -162,7 +173,16 @@ export function WbsAnalyticChatPanel({
         },
       ]);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao iniciar inventariação EAC/WBS");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Erro ao iniciar inventariação EAC/WBS",
+              "Error initializing WBS inventory",
+              "Erreur lors du chargement de l'inventaire WBS",
+            ),
+      );
     } finally {
       setLoadingChat(false);
     }
@@ -195,7 +215,16 @@ export function WbsAnalyticChatPanel({
         { id: `a-${Date.now() + 1}`, role: "assistant", text: res.reply },
       ]);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro no chat analítico");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Erro no chat analítico",
+              "Analytical chat error",
+              "Erreur du chat analytique",
+            ),
+      );
     } finally {
       setLoadingChat(false);
     }
@@ -217,18 +246,33 @@ export function WbsAnalyticChatPanel({
         {
           id: `p-${Date.now()}`,
           role: "assistant",
-          text: isEn
-            ? `Pricing completed across **${pricedSummary.pricedCount}** lines using ${res.sources_consulted.join(", ") || "market references"}.\n• CAPEX: ${fmtMoney(pricedSummary.capexTotal)}\n• OPEX (yr): ${fmtMoney(pricedSummary.opexTotal)}\n• Products Revenue (Yr 1): ${fmtMoney(pricedSummary.revenueTotal)}`
-            : `Precificação concluída para **${pricedSummary.pricedCount} itens** via Scraping, Africa Cost DB & referências (${res.sources_consulted.slice(0, 6).join(", ")}):\n• **CAPEX Total:** ${fmtMoney(pricedSummary.capexTotal)}\n• **OPEX Anual:** ${fmtMoney(pricedSummary.opexTotal)}\n• **Receita Produtos Ano 1:** ${fmtMoney(pricedSummary.revenueTotal)}\n\nReveja ou ajuste qualquer preço na grelha e clique em **2. Transferir para Orçamento & Viabilidade**.`,
+          text: tri(
+            locale,
+            `Precificação concluída para **${pricedSummary.pricedCount} itens** via Scraping, Africa Cost DB & referências (${res.sources_consulted.slice(0, 6).join(", ")}):\n• **CAPEX Total:** ${fmtMoney(pricedSummary.capexTotal)}\n• **OPEX Anual:** ${fmtMoney(pricedSummary.opexTotal)}\n• **Receita Produtos Ano 1:** ${fmtMoney(pricedSummary.revenueTotal)}\n\nReveja ou ajuste qualquer preço na grelha e clique em **2. Transferir para Orçamento & Viabilidade**.`,
+            `Pricing completed across **${pricedSummary.pricedCount}** lines using ${res.sources_consulted.join(", ") || "market references"}.\n• CAPEX: ${fmtMoney(pricedSummary.capexTotal)}\n• OPEX (yr): ${fmtMoney(pricedSummary.opexTotal)}\n• Products Revenue (Yr 1): ${fmtMoney(pricedSummary.revenueTotal)}`,
+            `Chiffrage terminé pour **${pricedSummary.pricedCount} postes** via ${res.sources_consulted.slice(0, 6).join(", ") || "références de marché"} :\n• **CAPEX Total :** ${fmtMoney(pricedSummary.capexTotal)}\n• **OPEX Annuel :** ${fmtMoney(pricedSummary.opexTotal)}\n• **Recettes Produits (An 1) :** ${fmtMoney(pricedSummary.revenueTotal)}\n\nVérifiez les prix dans le tableau puis cliquez sur **2. Transférer vers Budget & Viabilité**.`,
+          ),
         },
       ]);
       toast.success(
-        isEn
-          ? "Analytical WBS priced successfully"
-          : "Listagem EAC/WBS precificada com sucesso!",
+        tri(
+          locale,
+          "Listagem EAC/WBS precificada com sucesso!",
+          "Analytical WBS priced successfully",
+          "Structure WBS chiffrée avec succès !",
+        ),
       );
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Falha ao precificar EAC/WBS");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Falha ao precificar EAC/WBS",
+              "Failed to price WBS inventory",
+              "Échec du chiffrage WBS",
+            ),
+      );
     } finally {
       setPricing(false);
     }
@@ -240,9 +284,12 @@ export function WbsAnalyticChatPanel({
     const unpriced = active.some((i) => i.unit_price === null || i.unit_price === undefined);
     if (unpriced) {
       toast.error(
-        isEn
-          ? "Please run step 1 (Price via Scraping & APIs) before committing."
-          : "Execute primeiro o passo «1. Precificar via Scraping & APIs» antes de transferir.",
+        tri(
+          locale,
+          "Execute primeiro o passo «1. Precificar via Scraping & APIs» antes de transferir.",
+          "Please run step 1 (Price via Scraping & APIs) before committing.",
+          "Veuillez d'abord exécuter l'étape « 1. Chiffrer via Scraping & APIs » avant de transférer.",
+        ),
       );
       return;
     }
@@ -250,9 +297,12 @@ export function WbsAnalyticChatPanel({
     let replaceExisting = false;
     if (existingCostItemsCount > 0) {
       replaceExisting = window.confirm(
-        isEn
-          ? `Project currently has ${existingCostItemsCount} cost items. Replace them with this analytical WBS (${active.length} items)?`
-          : `O projecto já possui ${existingCostItemsCount} itens de custo. Substituí-los por esta EAC/WBS (${active.length} itens)?`,
+        tri(
+          locale,
+          `O projecto já possui ${existingCostItemsCount} itens de custo. Substituí-los por esta EAC/WBS (${active.length} itens)?`,
+          `Project currently has ${existingCostItemsCount} cost items. Replace them with this analytical WBS (${active.length} items)?`,
+          `Le projet contient déjà ${existingCostItemsCount} postes de coûts. Les remplacer par ce WBS analytique (${active.length} postes) ?`,
+        ),
       );
     }
 
@@ -264,23 +314,38 @@ export function WbsAnalyticChatPanel({
         generate_budget: true,
       });
       toast.success(
-        isEn
-          ? `Committed ${res.committed_cost_items} CAPEX/OPEX items & ${res.committed_products} revenue products!`
-          : `Transferidos ${res.committed_cost_items} itens CAPEX/OPEX + ${res.committed_products} produtos para Orçamento & Viabilidade!`,
+        tri(
+          locale,
+          `Transferidos ${res.committed_cost_items} itens CAPEX/OPEX + ${res.committed_products} produtos para Orçamento & Viabilidade!`,
+          `Committed ${res.committed_cost_items} CAPEX/OPEX items & ${res.committed_products} revenue products!`,
+          `${res.committed_cost_items} postes CAPEX/OPEX et ${res.committed_products} produits transférés vers Budget & Viabilité !`,
+        ),
       );
       setMessages((prev) => [
         ...prev,
         {
           id: `c-${Date.now()}`,
           role: "assistant",
-          text: isEn
-            ? `Committed **${res.committed_cost_items}** CAPEX/OPEX cost items and **${res.committed_products}** commercial revenue lines. Open the **Analysis** tab to calculate IRR/NPV.`
-            : `Integração concluída: **${res.committed_cost_items} itens CAPEX/OPEX** gravados (com Orçamento rastreável) e **${res.committed_products} Produtos Comerciais** injectados como fluxos de receita do Estudo de Viabilidade. Já pode calcular os indicadores na aba **Análise**.`,
+          text: tri(
+            locale,
+            `Integração concluída: **${res.committed_cost_items} itens CAPEX/OPEX** gravados (com Orçamento rastreável) e **${res.committed_products} Produtos Comerciais** injectados como fluxos de receita do Estudo de Viabilidade. Já pode calcular os indicadores na aba **Análise**.`,
+            `Committed **${res.committed_cost_items}** CAPEX/OPEX cost items and **${res.committed_products}** commercial revenue lines. Open the **Analysis** tab to calculate IRR/NPV.`,
+            `Intégration terminée : **${res.committed_cost_items} postes CAPEX/OPEX** enregistrés et **${res.committed_products} produits commerciaux** injectés en recettes. Ouvrez l'onglet **Analyse** pour calculer le TRI/VAN.`,
+          ),
         },
       ]);
       await onCommitted();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao transferir para o orçamento");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Erro ao transferir para o orçamento",
+              "Error committing to budget",
+              "Erreur lors du transfert au budget",
+            ),
+      );
     } finally {
       setCommitting(false);
     }
@@ -297,9 +362,25 @@ export function WbsAnalyticChatPanel({
       a.download = filename || "eac_wbs_viabiliza.xlsx";
       a.click();
       URL.revokeObjectURL(url);
-      toast.success(isEn ? "ERP Excel exported" : "Estrutura EAC/WBS exportada para Excel (.xlsx)");
+      toast.success(
+        tri(
+          locale,
+          "Estrutura EAC/WBS exportada para Excel (.xlsx)",
+          "ERP Excel exported",
+          "Structure WBS exportée en Excel (.xlsx)",
+        ),
+      );
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao exportar Excel EAC/WBS");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Erro ao exportar Excel EAC/WBS",
+              "Error exporting WBS Excel",
+              "Erreur d'export Excel WBS",
+            ),
+      );
     } finally {
       setExporting(false);
     }
@@ -317,7 +398,7 @@ export function WbsAnalyticChatPanel({
           next.total_price = Number((Number(next.quantity || 0) * Number(next.unit_price || 0)).toFixed(2));
           if (patch.unit_price !== undefined) {
             next.price_source = "manual";
-            next.price_source_label = isEn ? "Manual adjustment" : "Ajuste manual";
+            next.price_source_label = tri(locale, "Ajuste manual", "Manual adjustment", "Ajustement manuel");
           }
         }
         return next;
@@ -349,16 +430,20 @@ export function WbsAnalyticChatPanel({
       <CardHeader
         compact
         eyebrow="EAC / WBS · SAP · ODOO · DYNAMICS 365"
-        title={
-          isEn
-            ? "Analytical OPEX, CAPEX & Products Inventory Chat"
-            : "Inventariação dos OPEX e CAPEX analítica"
-        }
+        title={tri(
+          locale,
+          "Inventariação dos OPEX e CAPEX analítica",
+          "Analytical OPEX, CAPEX & Products Inventory Chat",
+          "Inventaire Analytique OPEX, CAPEX & Produits",
+        )}
         description={
           blueprintTitle ||
-          (isEn
-            ? "Generate normalized WBS codes (CAP-*, OPE-*, PRD-*), price via Scraping & APIs, and feed your feasibility study."
-            : "Gere códigos normalizados (CAP-*, OPE-*, PRD-*), precifique via Scraping & APIs e alimente diretamente o orçamento e o estudo de viabilidade.")
+          tri(
+            locale,
+            "Gere códigos normalizados (CAP-*, OPE-*, PRD-*), precifique via Scraping & APIs e alimente diretamente o orçamento e o estudo de viabilidade.",
+            "Generate normalized WBS codes (CAP-*, OPE-*, PRD-*), price via Scraping & APIs, and feed your feasibility study.",
+            "Générez des codes WBS normalisés (CAP-*, OPE-*, PRD-*), chiffrez via Scraping & APIs et alimentez votre étude de viabilité.",
+          )
         }
         action={
           <div className="flex flex-wrap gap-2">
@@ -370,7 +455,7 @@ export function WbsAnalyticChatPanel({
               onClick={() => void handleExportXlsx()}
             >
               <Download className="h-4 w-4" />{" "}
-              {isEn ? "Export WBS .xlsx" : "Exportar EAC .xlsx"}
+              {tri(locale, "Exportar EAC .xlsx", "Export WBS .xlsx", "Exporter WBS .xlsx")}
             </Button>
             {canEdit ? (
               <>
@@ -382,7 +467,12 @@ export function WbsAnalyticChatPanel({
                   onClick={() => void handlePriceViaScraping()}
                 >
                   <Coins className="h-4 w-4" />{" "}
-                  {isEn ? "1. Price via Scraping & APIs" : "1. Precificar via Scraping & APIs"}
+                  {tri(
+                    locale,
+                    "1. Precificar via Scraping & APIs",
+                    "1. Price via Scraping & APIs",
+                    "1. Chiffrer via Scraping & APIs",
+                  )}
                 </Button>
                 <Button
                   size="sm"
@@ -391,9 +481,12 @@ export function WbsAnalyticChatPanel({
                   onClick={() => void handleCommitToViability()}
                 >
                   <CheckCircle2 className="h-4 w-4" />{" "}
-                  {isEn
-                    ? "2. Send to Budget & Viability"
-                    : "2. Transferir para Orçamento & Viabilidade"}
+                  {tri(
+                    locale,
+                    "2. Transferir para Orçamento & Viabilidade",
+                    "2. Send to Budget & Viability",
+                    "2. Transférer vers Budget & Viabilité",
+                  )}
                 </Button>
               </>
             ) : null}
@@ -408,41 +501,51 @@ export function WbsAnalyticChatPanel({
             CAPEX (CAP-*)
           </p>
           <p className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums">
-            {summary.pricedCount > 0 ? fmtMoney(summary.capexTotal) : `${summary.capexCount} itens`}
+            {summary.pricedCount > 0
+              ? fmtMoney(summary.capexTotal)
+              : `${summary.capexCount} ${tri(locale, "itens", "items", "postes")}`}
           </p>
-          <p className="text-[11px] text-slate-500">{summary.capexCount} rubricas ativas</p>
+          <p className="text-[11px] text-slate-500">
+            {summary.capexCount} {tri(locale, "rubricas ativas", "active lines", "lignes actives")}
+          </p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            OPEX Anual (OPE-*)
+            {tri(locale, "OPEX Anual (OPE-*)", "Annual OPEX (OPE-*)", "OPEX Annuel (OPE-*)")}
           </p>
           <p className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums">
-            {summary.pricedCount > 0 ? fmtMoney(summary.opexTotal) : `${summary.opexCount} itens`}
+            {summary.pricedCount > 0
+              ? fmtMoney(summary.opexTotal)
+              : `${summary.opexCount} ${tri(locale, "itens", "items", "postes")}`}
           </p>
-          <p className="text-[11px] text-slate-500">{summary.opexCount} rubricas ativas</p>
+          <p className="text-[11px] text-slate-500">
+            {summary.opexCount} {tri(locale, "rubricas ativas", "active lines", "lignes actives")}
+          </p>
         </div>
         <div className="rounded-lg border border-teal-200 bg-teal-50/60 p-2.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-800">
-            {isEn ? "Commercial Products (PRD-*)" : "Produtos Comerciais (PRD-*)"}
+            {tri(locale, "Produtos Comerciais (PRD-*)", "Commercial Products (PRD-*)", "Produits Commerciaux (PRD-*)")}
           </p>
           <p className="mt-0.5 text-sm font-bold text-teal-900 tabular-nums">
-            {summary.pricedCount > 0 ? fmtMoney(summary.revenueTotal) : `${summary.productCount} produtos`}
+            {summary.pricedCount > 0
+              ? fmtMoney(summary.revenueTotal)
+              : `${summary.productCount} ${tri(locale, "produtos", "products", "produits")}`}
           </p>
-          <p className="text-[11px] text-teal-700">{summary.productCount} linhas de receita</p>
+          <p className="text-[11px] text-teal-700">
+            {summary.productCount} {tri(locale, "linhas de receita", "revenue lines", "lignes de recettes")}
+          </p>
         </div>
         <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            {isEn ? "Pricing Coverage" : "Cobertura de Cotações"}
+            {tri(locale, "Cobertura de Cotações", "Pricing Coverage", "Couverture des Prix")}
           </p>
           <p className="mt-0.5 text-sm font-bold text-slate-900 tabular-nums">
             {summary.pricedCount} / {summary.selectedCount}
           </p>
           <p className="truncate text-[11px] text-slate-500">
             {sourcesConsulted.length
-              ? `${sourcesConsulted.length} fonte(s)`
-              : isEn
-                ? "Ready for step 1"
-                : "Pronto para precificar"}
+              ? `${sourcesConsulted.length} ${tri(locale, "fonte(s)", "source(s)", "source(s)")}`
+              : tri(locale, "Pronto para precificar", "Ready for step 1", "Prêt pour l'étape 1")}
           </p>
         </div>
       </div>
@@ -454,7 +557,7 @@ export function WbsAnalyticChatPanel({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
                 <Sparkles className="h-4 w-4 text-teal-600" />
-                {isEn ? "WBS Engineering Assistant" : "Assistente Analítico EAC/WBS"}
+                {tri(locale, "Assistente Analítico EAC/WBS", "WBS Engineering Assistant", "Assistant Analytique WBS")}
               </div>
               <Badge variant="info">{project.currency}</Badge>
             </div>
@@ -467,7 +570,7 @@ export function WbsAnalyticChatPanel({
                   onClick={() => void handleLoadBlueprint(arch.key)}
                   className="rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-700 transition hover:border-teal-400 hover:bg-teal-50 hover:text-teal-900"
                 >
-                  {isEn ? arch.labelEn : arch.labelPt}
+                  {tri(locale, arch.labelPt, arch.labelEn, arch.labelFr)}
                 </button>
               ))}
             </div>
@@ -507,7 +610,12 @@ export function WbsAnalyticChatPanel({
             ))}
             {loadingChat ? (
               <div className="text-[11px] italic text-slate-400">
-                {isEn ? "Structuring analytical WBS..." : "A estruturar EAC/WBS analítica..."}
+                {tri(
+                  locale,
+                  "A estruturar EAC/WBS analítica...",
+                  "Structuring analytical WBS...",
+                  "Structuration du WBS analytique...",
+                )}
               </div>
             ) : null}
             <div ref={chatEndRef} />
@@ -521,11 +629,12 @@ export function WbsAnalyticChatPanel({
               <Input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder={
-                  isEn
-                    ? "e.g. 'scale 2x', 'add solar pump 2 un capex', 'remove CAP-9001'"
-                    : "Ex.: «escalar 2x», «adicionar bomba 2 un capex», «remover CAP-9001»"
-                }
+                placeholder={tri(
+                  locale,
+                  "Ex.: «escalar 2x», «adicionar bomba 2 un capex», «remover CAP-9001»",
+                  "e.g. 'scale 2x', 'add solar pump 2 un capex', 'remove CAP-9001'",
+                  "Ex. : « doubler », « ajouter pompe 2 un capex », « supprimer CAP-9001 »",
+                )}
                 disabled={loadingChat}
                 className="text-xs"
               />
@@ -552,7 +661,7 @@ export function WbsAnalyticChatPanel({
                   },
                   {
                     id: "product" as const,
-                    label: `${isEn ? "Products" : "Produtos"} (${summary.productCount})`,
+                    label: `${tri(locale, "Produtos", "Products", "Produits")} (${summary.productCount})`,
                   },
                 ]
               ).map((tab) => (
@@ -573,29 +682,32 @@ export function WbsAnalyticChatPanel({
             <div className="flex items-center gap-1.5 text-[11px] text-slate-500">
               <Layers className="h-3.5 w-3.5" />
               {groupedActiveItems.length}{" "}
-              {isEn ? "WBS packages" : "grupos analíticos"}
+              {tri(locale, "grupos analíticos", "WBS packages", "lots analytiques")}
             </div>
           </div>
 
           <div className="max-h-[460px] overflow-auto">
             {groupedActiveItems.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500">
-                {isEn
-                  ? "No lines in this block yet. Ask the chat assistant on the left to generate or add items."
-                  : "Sem linhas neste bloco. Utilize o chat ao lado para gerar ou adicionar rubricas."}
+                {tri(
+                  locale,
+                  "Sem linhas neste bloco. Utilize o chat ao lado para gerar ou adicionar rubricas.",
+                  "No lines in this block yet. Ask the chat assistant on the left to generate or add items.",
+                  "Aucune ligne dans ce bloc. Utilisez l'assistant ci-contre pour générer ou ajouter des postes.",
+                )}
               </div>
             ) : (
               <table className="min-w-[680px] w-full text-xs">
                 <thead className="sticky top-0 z-10 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
                   <tr>
                     <th className="w-8 p-2 text-center">Inc.</th>
-                    <th className="p-2">{isEn ? "Code" : "Código"}</th>
-                    <th className="p-2">{isEn ? "Description" : "Descrição"}</th>
-                    <th className="w-20 p-2">{isEn ? "Qty" : "Qtd"}</th>
-                    <th className="w-16 p-2">{isEn ? "Unit" : "Unid."}</th>
-                    <th className="w-28 p-2 text-right">{isEn ? "Unit Price" : "Preço Unit."}</th>
-                    <th className="w-28 p-2 text-right">Subtotal</th>
-                    <th className="p-2">{isEn ? "Source" : "Fonte"}</th>
+                    <th className="p-2">{tri(locale, "Código", "Code", "Code")}</th>
+                    <th className="p-2">{tri(locale, "Descrição", "Description", "Description")}</th>
+                    <th className="w-20 p-2">{tri(locale, "Qtd", "Qty", "Qté")}</th>
+                    <th className="w-16 p-2">{tri(locale, "Unid.", "Unit", "Unité")}</th>
+                    <th className="w-28 p-2 text-right">{tri(locale, "Preço Unit.", "Unit Price", "Prix Unit.")}</th>
+                    <th className="w-28 p-2 text-right">{tri(locale, "Subtotal", "Subtotal", "Sous-total")}</th>
+                    <th className="p-2">{tri(locale, "Fonte", "Source", "Source")}</th>
                   </tr>
                 </thead>
                 <tbody>

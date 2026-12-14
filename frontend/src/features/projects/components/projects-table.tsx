@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { AnchoredPanel } from "@/components/ui/anchored-panel";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { compactProjectLabel } from "@/features/projects/lib/project-display";
 import { exportProjectsCsv } from "@/features/projects/lib/export-projects-csv";
 import type { ProjectSortKey, SortDir } from "@/features/projects/hooks/use-projects-table";
@@ -53,36 +54,51 @@ function RowActionsMenu({
   project,
   canDelete,
   onDeleted,
-  en,
+  locale,
 }: {
   project: Project;
   canDelete: boolean;
   onDeleted: () => void;
-  en: boolean;
+  locale: string;
 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
 
   async function handleDelete() {
-    if (!confirm(en ? "Delete this project?" : "Excluir este projecto?")) return;
+    if (
+      !confirm(
+        tri(
+          locale,
+          "Excluir este projecto?",
+          "Delete this project?",
+          "Supprimer ce projet ?",
+        ),
+      )
+    ) {
+      return;
+    }
     try {
       await projectsApi.delete(project.id);
-      toast.success(en ? "Project deleted" : "Projecto excluído");
+      toast.success(tri(locale, "Projecto excluído", "Project deleted", "Projet supprimé"));
       onDeleted();
       setOpen(false);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Delete failed" : "Falha ao excluir");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(locale, "Falha ao excluir", "Delete failed", "Échec de la suppression"),
+      );
     }
   }
 
   async function copyId() {
     try {
       await navigator.clipboard.writeText(project.id);
-      toast.success(en ? "ID copied" : "ID copiado");
+      toast.success(tri(locale, "ID copiado", "ID copied", "ID copié"));
       setOpen(false);
     } catch {
-      toast.error(en ? "Copy failed" : "Falha ao copiar");
+      toast.error(tri(locale, "Falha ao copiar", "Copy failed", "Échec de la copie"));
     }
   }
 
@@ -96,7 +112,7 @@ function RowActionsMenu({
           setOpen((v) => !v);
         }}
         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-600 transition hover:bg-zinc-50"
-        aria-label={en ? "Actions" : "Acções"}
+        aria-label={tri(locale, "Acções", "Actions", "Actions")}
       >
         <MoreHorizontal className="h-4 w-4" />
       </button>
@@ -116,7 +132,7 @@ function RowActionsMenu({
           }}
         >
           <ExternalLink className="h-3.5 w-3.5 text-teal-700" />
-          {en ? "Open study" : "Abrir estudo"}
+          {tri(locale, "Abrir estudo", "Open study", "Ouvrir l'étude")}
         </button>
         <button
           type="button"
@@ -127,7 +143,7 @@ function RowActionsMenu({
           }}
         >
           <Wallet className="h-3.5 w-3.5 text-zinc-500" />
-          {en ? "Costs & Budget" : "Custos & Orçamento"}
+          {tri(locale, "Custos & Orçamento", "Costs & Budget", "Coûts & Budget")}
         </button>
         <button
           type="button"
@@ -138,7 +154,7 @@ function RowActionsMenu({
           }}
         >
           <BarChart3 className="h-3.5 w-3.5 text-zinc-500" />
-          {en ? "Financial Analysis" : "Análise Financeira"}
+          {tri(locale, "Análise Financeira", "Financial Analysis", "Analyse Financière")}
         </button>
         <button
           type="button"
@@ -149,7 +165,7 @@ function RowActionsMenu({
           }}
         >
           <FileText className="h-3.5 w-3.5 text-zinc-500" />
-          {en ? "Reports & PDF" : "Relatórios & PDF"}
+          {tri(locale, "Relatórios & PDF", "Reports & PDF", "Rapports & PDF")}
         </button>
         <div className="my-1 border-t border-zinc-100" />
         <button
@@ -158,7 +174,7 @@ function RowActionsMenu({
           onClick={() => void copyId()}
         >
           <Copy className="h-3.5 w-3.5" />
-          {en ? "Copy ID" : "Copiar ID"}
+          {tri(locale, "Copiar ID", "Copy ID", "Copier l'ID")}
         </button>
         {canDelete ? (
           <button
@@ -167,7 +183,7 @@ function RowActionsMenu({
             onClick={() => void handleDelete()}
           >
             <Trash2 className="h-3.5 w-3.5" />
-            {en ? "Delete" : "Excluir"}
+            {tri(locale, "Excluir", "Delete", "Supprimer")}
           </button>
         ) : null}
       </AnchoredPanel>
@@ -218,7 +234,6 @@ export function ProjectsTable({
 }: ProjectsTableProps) {
   const { user } = useAuth();
   const { t, locale, formatMoney, intlLocale } = useI18n();
-  const en = locale === "en";
   const visibleIds = useMemo(() => items.map((p) => p.id), [items]);
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
   const someSelected = selectedIds.size > 0;
@@ -251,9 +266,12 @@ export function ProjectsTable({
     <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-zinc-50/80 px-3 py-2 sm:px-4">
         <p className="text-xs text-zinc-600">
-          {en
-            ? `${rangeStart}–${rangeEnd} of ${total}`
-            : `${rangeStart}–${rangeEnd} de ${total}`}
+          {tri(
+            locale,
+            `${rangeStart}–${rangeEnd} de ${total}`,
+            `${rangeStart}–${rangeEnd} of ${total}`,
+            `${rangeStart}–${rangeEnd} sur ${total}`,
+          )}
           {refreshing ? (
             <span className="ml-2 inline-flex items-center gap-1 text-teal-700">
               <RefreshCw className="h-3 w-3 animate-spin" />
@@ -270,15 +288,26 @@ export function ProjectsTable({
               onClick={() => exportProjectsCsv(selectedProjects)}
             >
               <Download className="h-3.5 w-3.5" />
-              {en ? `Export (${selectedIds.size})` : `Exportar (${selectedIds.size})`}
+              {tri(
+                locale,
+                `Exportar (${selectedIds.size})`,
+                `Export (${selectedIds.size})`,
+                `Exporter (${selectedIds.size})`,
+              )}
             </Button>
           ) : (
             <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => exportProjectsCsv(items)}>
               <Download className="h-3.5 w-3.5" />
-              {en ? "Export page" : "Exportar página"}
+              {tri(locale, "Exportar página", "Export page", "Exporter la page")}
             </Button>
           )}
-          <Button variant="ghost" size="sm" className="h-8 w-8 p-0" onClick={() => onRefresh()} title={en ? "Refresh" : "Actualizar"}>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 w-8 p-0"
+            onClick={() => onRefresh()}
+            title={tri(locale, "Actualizar", "Refresh", "Actualiser")}
+          >
             <RefreshCw className={cn("h-4 w-4", refreshing && "animate-spin")} />
           </Button>
         </div>
@@ -295,17 +324,17 @@ export function ProjectsTable({
                   checked={allVisibleSelected}
                   onChange={() => onToggleSelectAll(visibleIds)}
                   className="h-3.5 w-3.5 rounded border-zinc-300 text-teal-600 focus:ring-teal-500/30"
-                  aria-label={en ? "Select all" : "Seleccionar todos"}
+                  aria-label={tri(locale, "Seleccionar todos", "Select all", "Tout sélectionner")}
                 />
               </th>
-              <th className="p-2.5">{headerBtn("name", en ? "Project" : "Projecto")}</th>
-              <th className="p-2.5">{headerBtn("sector_label", en ? "Sector" : "Sector")}</th>
-              <th className="hidden p-2.5 md:table-cell">{headerBtn("country_label", en ? "Country" : "País")}</th>
-              <th className="p-2.5 text-right">{headerBtn("investment_amount", en ? "Investment" : "Investimento", "justify-end w-full")}</th>
-              <th className="hidden p-2.5 lg:table-cell">{headerBtn("status_label", en ? "Status" : "Estado")}</th>
-              <th className="hidden p-2.5 xl:table-cell">{en ? "Access" : "Acesso"}</th>
-              <th className="hidden p-2.5 sm:table-cell">{headerBtn("updated_at", en ? "Updated" : "Actualizado")}</th>
-              <th className="p-2.5 text-right">{en ? "Actions" : "Acções"}</th>
+              <th className="p-2.5">{headerBtn("name", tri(locale, "Projecto", "Project", "Projet"))}</th>
+              <th className="p-2.5">{headerBtn("sector_label", tri(locale, "Sector", "Sector", "Secteur"))}</th>
+              <th className="hidden p-2.5 md:table-cell">{headerBtn("country_label", tri(locale, "País", "Country", "Pays"))}</th>
+              <th className="p-2.5 text-right">{headerBtn("investment_amount", tri(locale, "Investimento", "Investment", "Investissement"), "justify-end w-full")}</th>
+              <th className="hidden p-2.5 lg:table-cell">{headerBtn("status_label", tri(locale, "Estado", "Status", "Statut"))}</th>
+              <th className="hidden p-2.5 xl:table-cell">{tri(locale, "Acesso", "Access", "Accès")}</th>
+              <th className="hidden p-2.5 sm:table-cell">{headerBtn("updated_at", tri(locale, "Actualizado", "Updated", "Mis à jour"))}</th>
+              <th className="p-2.5 text-right">{tri(locale, "Acções", "Actions", "Actions")}</th>
             </tr>
           </thead>
           <tbody className={cn(loading && "opacity-50")}>
@@ -358,7 +387,7 @@ export function ProjectsTable({
                     </p>
                     {remaining != null ? (
                       <p className="text-[10px] tabular-nums text-zinc-500">
-                        {en ? "Bal." : "Saldo"} {formatMoney(remaining, project.currency)}
+                        {tri(locale, "Saldo", "Bal.", "Solde")} {formatMoney(remaining, project.currency)}
                       </p>
                     ) : null}
                   </td>
@@ -373,7 +402,7 @@ export function ProjectsTable({
                           {t("projects.sharedWithMe")}
                         </span>
                       ) : (
-                        <span>{en ? "Owner" : "Proprietário"}</span>
+                        <span>{tri(locale, "Proprietário", "Owner", "Propriétaire")}</span>
                       )}
                       {project.shares_count > 0 ? (
                         <span className="inline-flex items-center gap-1">
@@ -393,7 +422,7 @@ export function ProjectsTable({
                       project={project}
                       canDelete={canDelete}
                       onDeleted={onDeleted}
-                      en={en}
+                      locale={locale}
                     />
                   </td>
                 </tr>
@@ -427,7 +456,12 @@ export function ProjectsTable({
                     checked={isSelected}
                     onChange={() => onToggleSelect(project.id)}
                     className="mt-1 h-4 w-4 shrink-0 rounded border-zinc-300 text-teal-600 focus:ring-teal-500/30"
-                    aria-label={`Select ${project.name}`}
+                    aria-label={tri(
+                      locale,
+                      `Seleccionar ${project.name}`,
+                      `Select ${project.name}`,
+                      `Sélectionner ${project.name}`,
+                    )}
                   />
                   <div className="min-w-0">
                     <Link
@@ -437,7 +471,7 @@ export function ProjectsTable({
                       {project.name}
                     </Link>
                     <p className="truncate text-xs text-zinc-500">
-                      {project.company_name || (en ? "No company" : "Sem empresa")}
+                      {project.company_name || tri(locale, "Sem empresa", "No company", "Sans entreprise")}
                     </p>
                   </div>
                 </div>
@@ -447,7 +481,7 @@ export function ProjectsTable({
                     project={project}
                     canDelete={canDelete}
                     onDeleted={onDeleted}
-                    en={en}
+                    locale={locale}
                   />
                 </div>
               </div>
@@ -477,14 +511,14 @@ export function ProjectsTable({
               <div className="mt-3 flex items-center justify-between border-t border-zinc-100/90 pt-2 text-xs">
                 <div>
                   <span className="text-[10px] uppercase font-semibold text-zinc-400 block">
-                    {en ? "Investment" : "Investimento"}
+                    {tri(locale, "Investimento", "Investment", "Investissement")}
                   </span>
                   <span className="font-bold tabular-nums text-teal-800 text-sm">
                     {formatMoney(project.investment_amount, project.currency)}
                   </span>
                   {remaining != null ? (
                     <span className="ml-2 text-[11px] tabular-nums text-zinc-500">
-                      ({en ? "Bal." : "Saldo"} {formatMoney(remaining, project.currency)})
+                      ({tri(locale, "Saldo", "Bal.", "Solde")} {formatMoney(remaining, project.currency)})
                     </span>
                   ) : null}
                 </div>
@@ -503,7 +537,7 @@ export function ProjectsTable({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 bg-zinc-50/60 px-3 py-2.5 sm:px-4">
         <div className="flex items-center gap-2 text-xs text-zinc-600">
-          <span>{en ? "Rows" : "Linhas"}</span>
+          <span>{tri(locale, "Linhas", "Rows", "Lignes")}</span>
           <select
             value={pageSize}
             onChange={(e) => onPageSizeChange(Number(e.target.value))}

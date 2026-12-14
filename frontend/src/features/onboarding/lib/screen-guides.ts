@@ -1,4 +1,5 @@
 import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 
 export interface ScreenGuideLocaleContent {
   title: string;
@@ -682,26 +683,28 @@ export function resolveScreenGuide(pathname: string): ScreenGuideDefinition {
 }
 
 export function getLocalizedGuideContent(guide: ScreenGuideDefinition, locale: AppLocale): ScreenGuideLocaleContent {
-  if (locale === "en") return guide.en;
-  if (locale === "fr") return guide.fr;
-  return guide.pt;
+  const map: Record<AppLocale, ScreenGuideLocaleContent> = {
+    pt: guide.pt,
+    en: guide.en,
+    fr: guide.fr,
+  };
+  return map[locale] ?? guide.pt;
 }
 
 export function buildSpeechScript(content: ScreenGuideLocaleContent, locale: AppLocale): string {
-  const stepIntro =
-    locale === "en" ? "Step" : locale === "fr" ? "Étape" : "Passo";
-  const highlightsIntro =
-    locale === "en"
-      ? "What you will find on this screen:"
-      : locale === "fr"
-        ? "Ce que vous trouverez sur cet écran :"
-        : "O que encontra neste ecrã:";
-  const howToIntro =
-    locale === "en"
-      ? "How to use step by step:"
-      : locale === "fr"
-        ? "Comment utiliser étape par étape :"
-        : "Como usar passo a passo:";
+  const stepIntro = tri(locale, "Passo", "Step", "Étape");
+  const highlightsIntro = tri(
+    locale,
+    "O que encontra neste ecrã:",
+    "What you will find on this screen:",
+    "Ce que vous trouverez sur cet écran :",
+  );
+  const howToIntro = tri(
+    locale,
+    "Como usar passo a passo:",
+    "How to use step by step:",
+    "Comment utiliser étape par étape :",
+  );
 
   return [
     `${content.title}. ${content.subtitle}`,

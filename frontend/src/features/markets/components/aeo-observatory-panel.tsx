@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
 import { marketsApi } from "@/lib/api/markets-api";
@@ -40,7 +41,6 @@ function scoreColor(val: number): string {
 
 export function AeoObservatoryPanel() {
   const { locale } = useI18n();
-  const isEn = locale === "en";
 
   const [countryCode, setCountryCode] = useState("AO");
   const [subTab, setSubTab] = useState<AeoSubTab>("indices");
@@ -82,11 +82,15 @@ export function AeoObservatoryPanel() {
         setCitRate(String(res.selected_country.cit_rate_pct));
       }
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar Observatório AEO");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao carregar Observatório AEO", "Error loading AEO Observatory", "Erreur lors du chargement de l'Observatoire AEO"),
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     void loadAeo(countryCode);
@@ -99,7 +103,11 @@ export function AeoObservatoryPanel() {
       toast.success(res.message);
       await loadAeo(countryCode);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao sincronizar World Bank Open Data");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao sincronizar World Bank Open Data", "Error syncing World Bank Open Data", "Erreur lors de la synchronisation World Bank Open Data"),
+      );
     } finally {
       setSyncingWb(false);
     }
@@ -118,7 +126,11 @@ export function AeoObservatoryPanel() {
       });
       setSimResult(res);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro na simulação macro-fiscal");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro na simulação macro-fiscal", "Macro-fiscal simulation error", "Erreur lors de la simulation macro-fiscale"),
+      );
     } finally {
       setSimulating(false);
     }
@@ -127,7 +139,7 @@ export function AeoObservatoryPanel() {
   async function handleDownloadOutlook() {
     setDownloadingPdf(true);
     try {
-      const { blob, filename } = await marketsApi.downloadAeoOutlookPdf(countryCode, isEn ? "en" : "pt");
+      const { blob, filename } = await marketsApi.downloadAeoOutlookPdf(countryCode, tri(locale, "pt", "en", "en"));
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -136,9 +148,9 @@ export function AeoObservatoryPanel() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(`Relatório ${filename} transferido`);
+      toast.success(tri(locale, `Relatório ${filename} transferido`, `Report ${filename} downloaded`, `Rapport ${filename} téléchargé`));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar Outlook PDF");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao gerar Outlook PDF", "Error generating Outlook PDF", "Erreur lors de la génération de l'Outlook PDF"));
     } finally {
       setDownloadingPdf(false);
     }
@@ -150,8 +162,8 @@ export function AeoObservatoryPanel() {
       if (!res.has_access || !res.items.length) {
         toast.info(
           res.has_access
-            ? "Crie primeiro um mandato em /ipo para injectar estes parâmetros macro."
-            : "A injecção automática em mandatos requer o módulo IPO Advisory / Enterprise.",
+            ? tri(locale, "Crie primeiro um mandato em /ipo para injectar estes parâmetros macro.", "Create a mandate in /ipo first to inject these macro parameters.", "Créez d'abord un mandat dans /ipo pour injecter ces paramètres macro.")
+            : tri(locale, "A injecção automática em mandatos requer o módulo IPO Advisory / Enterprise.", "Automatic injection into mandates requires the IPO Advisory / Enterprise module.", "L'injection automatique dans les mandats requiert le module IPO Advisory / Enterprise."),
         );
         return;
       }
@@ -159,7 +171,7 @@ export function AeoObservatoryPanel() {
       setTargetMandateId(res.items[0].id);
       setShowIpoModal(true);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao listar mandatos IPO");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao listar mandatos IPO", "Error listing IPO mandates", "Erreur lors du chargement des mandats IPO"));
     }
   }
 
@@ -169,11 +181,16 @@ export function AeoObservatoryPanel() {
     try {
       const res = await marketsApi.applyAeoMacroToIpo(targetMandateId, countryCode);
       toast.success(
-        `CRP (${res.applied_crp_pct}%), Inflação (${res.applied_inflation_pct}%) e PIB (${res.applied_gdp_growth_pct}%) aplicados a ${res.mandate.company_name}`,
+        tri(
+          locale,
+          `CRP (${res.applied_crp_pct}%), Inflação (${res.applied_inflation_pct}%) e PIB (${res.applied_gdp_growth_pct}%) aplicados a ${res.mandate.company_name}`,
+          `CRP (${res.applied_crp_pct}%), Inflation (${res.applied_inflation_pct}%) & GDP (${res.applied_gdp_growth_pct}%) applied to ${res.mandate.company_name}`,
+          `CRP (${res.applied_crp_pct}%), Inflation (${res.applied_inflation_pct}%) et PIB (${res.applied_gdp_growth_pct}%) appliqués à ${res.mandate.company_name}`,
+        ),
       );
       setShowIpoModal(false);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao aplicar macro ao /ipo");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao aplicar macro ao /ipo", "Error applying macro to /ipo", "Erreur lors de l'application macro à /ipo"));
     } finally {
       setApplyingIpo(false);
     }
@@ -189,15 +206,15 @@ export function AeoObservatoryPanel() {
         impact_level: "high",
         title_pt: alertTitle.trim(),
         summary_pt: alertSummary.trim(),
-        source_name: alertSource.trim() || "Regulador Nacional",
+        source_name: alertSource.trim() || tri(locale, "Regulador Nacional", "National Regulator", "Régulateur National"),
       });
-      toast.success("Alerta regulatório publicado no Observatório AEO");
+      toast.success(tri(locale, "Alerta regulatório publicado no Observatório AEO", "Regulatory alert published to AEO Observatory", "Alerte réglementaire publiée dans l'Observatoire AEO"));
       setShowAlertModal(false);
       setAlertTitle("");
       setAlertSummary("");
       await loadAeo(countryCode);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao publicar alerta");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao publicar alerta", "Error publishing alert", "Erreur lors de la publication de l'alerte"));
     } finally {
       setSavingAlert(false);
     }
@@ -206,18 +223,19 @@ export function AeoObservatoryPanel() {
   if (loading && !data) return <PageLoader layout="section" />;
   const sel = data?.selected_country;
   const ps = sel?.policy_scores;
+  const countryLabel = sel ? tri(locale, sel.country_name_pt, sel.country_name_en, sel.country_name_en) : "";
 
   const tenModules = ps
     ? [
-        { code: "01", name: "Macroeconomic Intelligence", index: "Macroeconomic Risk Score", val: ps.macroeconomic_risk_score },
-        { code: "02", name: "Fiscal Intelligence", index: "Fiscal Sustainability Index", val: ps.fiscal_sustainability_index },
-        { code: "03", name: "Monetary Intelligence", index: "Monetary Stability Score", val: ps.monetary_stability_score },
-        { code: "04", name: "Debt Intelligence", index: "Debt Risk Index", val: ps.debt_risk_index },
-        { code: "05", name: "Investment Intelligence", index: "Investment Attractiveness Score", val: ps.investment_attractiveness_score },
-        { code: "06", name: "Sector Intelligence", index: "Sector Opportunity Index", val: ps.sector_opportunity_index },
-        { code: "07", name: "Competitiveness Intelligence", index: "National Competitiveness Index", val: ps.national_competitiveness_index },
-        { code: "08", name: "Trade Intelligence", index: "Trade Performance Index", val: ps.trade_performance_index },
-        { code: "09", name: "ESG Intelligence", index: "National ESG Index", val: ps.national_esg_index },
+        { code: "01", name: tri(locale, "Inteligência Macroeconómica", "Macroeconomic Intelligence", "Intelligence Macroéconomique"), index: tri(locale, "Score de Risco Macroeconómico", "Macroeconomic Risk Score", "Score de Risque Macroéconomique"), val: ps.macroeconomic_risk_score },
+        { code: "02", name: tri(locale, "Inteligência Fiscal", "Fiscal Intelligence", "Intelligence Fiscale"), index: tri(locale, "Índice de Sustentabilidade Fiscal", "Fiscal Sustainability Index", "Indice de Soutenabilité Fiscale"), val: ps.fiscal_sustainability_index },
+        { code: "03", name: tri(locale, "Inteligência Monetária", "Monetary Intelligence", "Intelligence Monétaire"), index: tri(locale, "Score de Estabilidade Monetária", "Monetary Stability Score", "Score de Stabilité Monétaire"), val: ps.monetary_stability_score },
+        { code: "04", name: tri(locale, "Inteligência de Dívida", "Debt Intelligence", "Intelligence de la Dette"), index: tri(locale, "Índice de Risco de Dívida", "Debt Risk Index", "Indice de Risque de Dette"), val: ps.debt_risk_index },
+        { code: "05", name: tri(locale, "Inteligência de Investimento", "Investment Intelligence", "Intelligence d'Investissement"), index: tri(locale, "Score de Atractividade de Investimento", "Investment Attractiveness Score", "Score d'Attractivité"), val: ps.investment_attractiveness_score },
+        { code: "06", name: tri(locale, "Inteligência Sectorial", "Sector Intelligence", "Intelligence Sectorielle"), index: tri(locale, "Índice de Oportunidade Sectorial", "Sector Opportunity Index", "Indice d'Opportunité Sectorielle"), val: ps.sector_opportunity_index },
+        { code: "07", name: tri(locale, "Inteligência de Competitividade", "Competitiveness Intelligence", "Intelligence de Compétitivité"), index: tri(locale, "Índice de Competitividade Nacional", "National Competitiveness Index", "Indice de Compétitivité Nationale"), val: ps.national_competitiveness_index },
+        { code: "08", name: tri(locale, "Inteligência Comercial", "Trade Intelligence", "Intelligence Commerciale"), index: tri(locale, "Índice de Desempenho Comercial", "Trade Performance Index", "Indice de Performance Commerciale"), val: ps.trade_performance_index },
+        { code: "09", name: tri(locale, "Inteligência ESG", "ESG Intelligence", "Intelligence ESG"), index: tri(locale, "Índice ESG Nacional", "National ESG Index", "Indice ESG National"), val: ps.national_esg_index },
       ]
     : [];
 
@@ -229,10 +247,10 @@ export function AeoObservatoryPanel() {
           <div className="flex flex-wrap items-center gap-3">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                Africa Economic Observatory · {data?.summary.countries_covered ?? 22} Economias
+                Africa Economic Observatory · {data?.summary.countries_covered ?? 22} {tri(locale, "Economias", "Economies", "Économies")}
               </p>
               <h2 className="text-base font-bold text-[#0B2265]">
-                {sel ? `${sel.country_name_pt} (${sel.country_code}) · ${sel.central_bank}` : "Observatório África"}
+                {sel ? `${countryLabel} (${sel.country_code}) · ${sel.central_bank}` : tri(locale, "Observatório África", "Africa Observatory", "Observatoire Afrique")}
               </h2>
             </div>
 
@@ -246,7 +264,7 @@ export function AeoObservatoryPanel() {
             >
               {(data?.countries ?? []).map((c) => (
                 <option key={c.country_code} value={c.country_code}>
-                  {c.country_name_pt} ({c.country_code}) — {c.region_group}
+                  {tri(locale, c.country_name_pt, c.country_name_en, c.country_name_en)} ({c.country_code}) — {c.region_group}
                 </option>
               ))}
             </select>
@@ -254,17 +272,17 @@ export function AeoObservatoryPanel() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="outline" loading={syncingWb} onClick={() => void handleSyncWorldBank()}>
-              <RefreshCw className="h-3.5 w-3.5" /> Sync World Bank API
+              <RefreshCw className="h-3.5 w-3.5" /> {tri(locale, "Sincronizar World Bank API", "Sync World Bank API", "Synchro API Banque Mondiale")}
             </Button>
             <Button size="sm" variant="outline" loading={downloadingPdf} onClick={() => void handleDownloadOutlook()}>
-              <Download className="h-3.5 w-3.5" /> {isEn ? "Country Outlook (PDF)" : "Relatório Outlook (PDF)"}
+              <Download className="h-3.5 w-3.5" /> {tri(locale, "Relatório Outlook (PDF)", "Country Outlook (PDF)", "Rapport Perspectives (PDF)")}
             </Button>
             <Button
               size="sm"
               className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300"
               onClick={() => void openApplyMacroModal()}
             >
-              <Send className="h-3.5 w-3.5" /> Alimentar CRP/Macro no /ipo
+              <Send className="h-3.5 w-3.5" /> {tri(locale, "Alimentar CRP/Macro no /ipo", "Feed CRP/Macro to /ipo", "Injecter CRP/Macro dans /ipo")}
             </Button>
           </div>
         </div>
@@ -273,9 +291,9 @@ export function AeoObservatoryPanel() {
         <div className="mt-3 flex flex-wrap gap-2 border-t border-slate-200 pt-3">
           {(
             [
-              ["indices", "Observatório & Policy Intelligence (10 Índices)"],
-              ["simulator", "Policy Simulator & Top 10 Reformas"],
-              ["alerts", `Regulatory Intelligence (${data?.regulatory_alerts.length ?? 0} Alertas)`],
+              ["indices", tri(locale, "Observatório & Policy Intelligence (10 Índices)", "Observatory & Policy Intelligence (10 Indices)", "Observatoire & Policy Intelligence (10 Indices)")],
+              ["simulator", tri(locale, "Policy Simulator & Top 10 Reformas", "Policy Simulator & Top 10 Reforms", "Simulateur de Politiques & Top 10 Réformes")],
+              ["alerts", `${tri(locale, "Inteligência Regulatória", "Regulatory Intelligence", "Veille Réglementaire")} (${data?.regulatory_alerts.length ?? 0} ${tri(locale, "Alertas", "Alerts", "Alertes")})`],
             ] as const
           ).map(([k, lbl]) => (
             <button
@@ -298,51 +316,51 @@ export function AeoObservatoryPanel() {
           {/* Macro Header Cards */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
             <div className="rounded-xl border border-[#0B2265]/30 bg-[#0B2265] p-3.5 text-white">
-              <p className="text-[10px] font-semibold uppercase text-amber-300">Índice Composto AEO</p>
+              <p className="text-[10px] font-semibold uppercase text-amber-300">{tri(locale, "Índice Composto AEO", "Composite AEO Index", "Indice Composite AEO")}</p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{ps.overall_aeo_index} / 100</p>
               <p className="text-[10px] text-slate-200">{ps.risk_band_pt}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">PIB & Crescimento</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "PIB & Crescimento", "GDP & Growth", "PIB & Croissance")}</p>
               <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
                 USD {sel.gdp_usd_billions.toFixed(1)}B
               </p>
-              <p className="text-[11px] font-semibold text-emerald-700">+{sel.gdp_growth_pct.toFixed(2)}% anual</p>
+              <p className="text-[11px] font-semibold text-emerald-700">+{sel.gdp_growth_pct.toFixed(2)}% {tri(locale, "anual", "annual", "annuel")}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">Inflação & Taxa BC</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Inflação & Taxa BC", "Inflation & Policy Rate", "Inflation & Taux Directeur")}</p>
               <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.inflation_pct.toFixed(1)}%</p>
-              <p className="text-[11px] text-slate-600">Taxa Directora: {sel.policy_rate_pct.toFixed(2)}%</p>
+              <p className="text-[11px] text-slate-600">{tri(locale, "Taxa Directora", "Policy Rate", "Taux Directeur")}: {sel.policy_rate_pct.toFixed(2)}%</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">Dívida Pública & Défice</p>
-              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.public_debt_gdp_pct.toFixed(1)}% PIB</p>
-              <p className="text-[11px] text-slate-600">Saldo Fiscal: {sel.fiscal_balance_gdp_pct.toFixed(1)}% PIB</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Dívida Pública & Défice", "Public Debt & Deficit", "Dette Publique & Déficit")}</p>
+              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.public_debt_gdp_pct.toFixed(1)}% {tri(locale, "PIB", "GDP", "PIB")}</p>
+              <p className="text-[11px] text-slate-600">{tri(locale, "Saldo Fiscal", "Fiscal Balance", "Solde Budgétaire")}: {sel.fiscal_balance_gdp_pct.toFixed(1)}% {tri(locale, "PIB", "GDP", "PIB")}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-              <p className="text-[10px] font-semibold uppercase text-slate-500">Reservas & IDE</p>
-              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.reserves_months_imports.toFixed(1)} meses</p>
-              <p className="text-[11px] text-slate-600">IDE: {sel.fdi_gdp_pct.toFixed(2)}% PIB</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Reservas & IDE", "Reserves & FDI", "Réserves & IDE")}</p>
+              <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.reserves_months_imports.toFixed(1)} {tri(locale, "meses", "months", "mois")}</p>
+              <p className="text-[11px] text-slate-600">{tri(locale, "IDE", "FDI", "IDE")}: {sel.fdi_gdp_pct.toFixed(2)}% {tri(locale, "PIB", "GDP", "PIB")}</p>
             </div>
             <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-3.5">
-              <p className="text-[10px] font-semibold uppercase text-amber-900">Risco País (CAPM CRP)</p>
+              <p className="text-[10px] font-semibold uppercase text-amber-900">{tri(locale, "Risco País (CAPM CRP)", "Country Risk (CAPM CRP)", "Risque Pays (MEDAF CRP)")}</p>
               <p className="mt-1 text-lg font-bold text-amber-950 tabular-nums">{sel.country_risk_premium_pct.toFixed(2)}%</p>
-              <p className="text-[11px] text-amber-800">IVA {sel.vat_rate_pct}% · IRC {sel.cit_rate_pct}%</p>
+              <p className="text-[11px] text-amber-800">{tri(locale, "IVA", "VAT", "TVA")} {sel.vat_rate_pct}% · {tri(locale, "IRC", "CIT", "IS")} {sel.cit_rate_pct}%</p>
             </div>
           </div>
 
           {/* 10 Policy Intelligence Scorecards */}
           <Card variant="panel">
             <CardHeader
-              eyebrow="Policy Intelligence Engine — 10 Módulos"
-              title={`Matriz de Risco & Inteligência Económica: ${sel.country_name_pt}`}
-              description={`Fonte: ${sel.source_provider}`}
+              eyebrow={tri(locale, "Policy Intelligence Engine — 10 Módulos", "Policy Intelligence Engine — 10 Modules", "Policy Intelligence Engine — 10 Modules")}
+              title={`${tri(locale, "Matriz de Risco & Inteligência Económica", "Risk & Economic Intelligence Matrix", "Matrice de Risque & Intelligence Économique")}: ${countryLabel}`}
+              description={`${tri(locale, "Fonte", "Source", "Source")}: ${sel.source_provider}`}
             />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {tenModules.map((m) => (
                 <div key={m.code} className="rounded-xl border border-slate-200 bg-white p-3">
                   <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-500">
-                    <span>Mód. {m.code}</span>
+                    <span>{tri(locale, "Mód.", "Mod.", "Mod.")} {m.code}</span>
                     <span className="text-[#0B2265]">{m.val}/100</span>
                   </div>
                   <p className="mt-1 text-xs font-bold text-slate-900">{m.index}</p>
@@ -354,16 +372,16 @@ export function AeoObservatoryPanel() {
               ))}
               <div className="rounded-xl border border-amber-300 bg-amber-50/40 p-3">
                 <div className="flex items-center justify-between text-[10px] font-bold uppercase text-amber-900">
-                  <span>Mód. 10</span>
-                  <span>{data?.selected_country_alerts.length ?? 0} Alertas</span>
+                  <span>{tri(locale, "Mód.", "Mod.", "Mod.")} 10</span>
+                  <span>{data?.selected_country_alerts.length ?? 0} {tri(locale, "Alertas", "Alerts", "Alertes")}</span>
                 </div>
-                <p className="mt-1 text-xs font-bold text-amber-950">Regulatory Intelligence</p>
+                <p className="mt-1 text-xs font-bold text-amber-950">{tri(locale, "Inteligência Regulatória", "Regulatory Intelligence", "Veille Réglementaire")}</p>
                 <button
                   type="button"
                   onClick={() => setSubTab("alerts")}
                   className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B2265] underline"
                 >
-                  Ver leis & avisos activos →
+                  {tri(locale, "Ver leis & avisos activos →", "View active laws & notices →", "Voir les lois & avis actifs →")}
                 </button>
               </div>
             </div>
@@ -373,19 +391,19 @@ export function AeoObservatoryPanel() {
           <div className="grid gap-4 lg:grid-cols-12">
             <Card variant="panel" className="lg:col-span-7">
               <CardHeader
-                title="Economic Scenario Engine (Base · Optimista · Pessimista)"
-                description="Projeções macroeconómicas para calibração de estudos de viabilidade, banca e IPO"
+                title={tri(locale, "Economic Scenario Engine (Base · Optimista · Pessimista)", "Economic Scenario Engine (Base · Optimistic · Pessimistic)", "Moteur de Scénarios Économiques (Base · Optimiste · Pessimiste)")}
+                description={tri(locale, "Projeções macroeconómicas para calibração de estudos de viabilidade, banca e IPO", "Macroeconomic projections for calibrating feasibility studies, banking and IPOs", "Projections macroéconomiques pour calibrer études de faisabilité, crédit et IPO")}
               />
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                      <th className="p-2 text-left">Cenário</th>
-                      <th className="p-2 text-right">PIB %</th>
-                      <th className="p-2 text-right">Inflação</th>
-                      <th className="p-2 text-right">Taxa BC</th>
-                      <th className="p-2 text-right">Dívida/PIB</th>
-                      <th className="p-2 text-left">Pressão Cambial</th>
+                      <th className="p-2 text-left">{tri(locale, "Cenário", "Scenario", "Scénario")}</th>
+                      <th className="p-2 text-right">{tri(locale, "PIB %", "GDP %", "PIB %")}</th>
+                      <th className="p-2 text-right">{tri(locale, "Inflação", "Inflation", "Inflation")}</th>
+                      <th className="p-2 text-right">{tri(locale, "Taxa BC", "Policy Rate", "Taux BC")}</th>
+                      <th className="p-2 text-right">{tri(locale, "Dívida/PIB", "Debt/GDP", "Dette/PIB")}</th>
+                      <th className="p-2 text-left">{tri(locale, "Pressão Cambial", "FX Pressure", "Pression Change")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -394,7 +412,7 @@ export function AeoObservatoryPanel() {
                       if (!row) return null;
                       return (
                         <tr key={k} className="border-b border-slate-100">
-                          <td className="p-2 font-semibold text-[#0B2265]">{isEn ? row.label_en : row.label_pt}</td>
+                          <td className="p-2 font-semibold text-[#0B2265]">{tri(locale, row.label_pt, row.label_en, row.label_en)}</td>
                           <td className="p-2 text-right font-bold tabular-nums">{row.gdp_growth_pct.toFixed(2)}%</td>
                           <td className="p-2 text-right tabular-nums">{row.inflation_pct.toFixed(2)}%</td>
                           <td className="p-2 text-right tabular-nums">{row.policy_rate_pct.toFixed(2)}%</td>
@@ -411,7 +429,7 @@ export function AeoObservatoryPanel() {
             <Card variant="panel" className="lg:col-span-5">
               <CardHeader
                 title="Sector Opportunity Index"
-                description="Nichos prioritários & incentivos governamentais (SADC / AIPEX)"
+                description={tri(locale, "Nichos prioritários & incentivos governamentais (SADC / AIPEX)", "Priority niches & government incentives (SADC / AIPEX)", "Niches prioritaires & incitations gouvernementales (SADC / AIPEX)")}
               />
               <div className="space-y-2 text-xs">
                 {(data?.sector_opportunities ?? []).slice(0, 5).map((so) => (
@@ -435,26 +453,26 @@ export function AeoObservatoryPanel() {
           <div className="grid gap-4 lg:grid-cols-12">
             <Card variant="panel" className="lg:col-span-5">
               <CardHeader
-                eyebrow="Policy Simulator (Elasticidades Auditáveis)"
-                title={`Simulador de Choques Económicos: ${sel.country_name_pt}`}
-                description="Teste políticas fiscais, monetárias e cambiais (ex.: cortar IVA de 14% para 10%)."
+                eyebrow={tri(locale, "Policy Simulator (Elasticidades Auditáveis)", "Policy Simulator (Auditable Elasticities)", "Simulateur de Politiques (Élasticités Auditables)")}
+                title={`${tri(locale, "Simulador de Choques Económicos", "Economic Shock Simulator", "Simulateur de Chocs Économiques")}: ${countryLabel}`}
+                description={tri(locale, "Teste políticas fiscais, monetárias e cambiais (ex.: cortar IVA de 14% para 10%).", "Test fiscal, monetary, and FX policies (e.g. cutting VAT from 14% to 10%).", "Testez des politiques fiscales, monétaires et de change (ex. : réduire la TVA de 14% à 10%).")}
               />
               <div className="space-y-3 text-xs">
                 <div className="grid grid-cols-2 gap-3">
-                  <Input label={`IVA Simulado (%) [Actual: ${sel.vat_rate_pct}%]`} type="number" step="0.5" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />
-                  <Input label={`IRC Empresas (%) [Actual: ${sel.cit_rate_pct}%]`} type="number" step="0.5" value={citRate} onChange={(e) => setCitRate(e.target.value)} />
+                  <Input label={`${tri(locale, "IVA Simulado (%)", "Simulated VAT (%)", "TVA Simulée (%)")} [${tri(locale, "Actual", "Current", "Actuel")}: ${sel.vat_rate_pct}%]`} type="number" step="0.5" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />
+                  <Input label={`${tri(locale, "IRC Empresas (%)", "Corporate Tax (%)", "Impôt Sociétés (%)")} [${tri(locale, "Actual", "Current", "Actuel")}: ${sel.cit_rate_pct}%]`} type="number" step="0.5" value={citRate} onChange={(e) => setCitRate(e.target.value)} />
                 </div>
                 <div className="grid grid-cols-3 gap-2">
-                  <Input label="Choque Taxa BC (bps)" type="number" step="25" value={rateDeltaBps} onChange={(e) => setRateDeltaBps(e.target.value)} />
-                  <Input label="Choque Câmbio (%)" type="number" step="1" value={fxShockPct} onChange={(e) => setFxShockPct(e.target.value)} />
-                  <Input label="Tarifa Aduan. (pp)" type="number" step="1" value={tariffDeltaPct} onChange={(e) => setTariffDeltaPct(e.target.value)} />
+                  <Input label={tri(locale, "Choque Taxa BC (bps)", "Rate Shock (bps)", "Choc Taux BC (bps)")} type="number" step="25" value={rateDeltaBps} onChange={(e) => setRateDeltaBps(e.target.value)} />
+                  <Input label={tri(locale, "Choque Câmbio (%)", "FX Shock (%)", "Choc Change (%)")} type="number" step="1" value={fxShockPct} onChange={(e) => setFxShockPct(e.target.value)} />
+                  <Input label={tri(locale, "Tarifa Aduan. (pp)", "Import Tariff (pp)", "Tarif Douanier (pp)")} type="number" step="1" value={tariffDeltaPct} onChange={(e) => setTariffDeltaPct(e.target.value)} />
                 </div>
                 <div className="flex items-center justify-between pt-1">
                   <Link href="/academia?chapter=cap5_development_esg" className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0B2265] underline">
-                    <GraduationCap className="h-3.5 w-3.5 text-amber-600" /> Metodologia no Manual Academia
+                    <GraduationCap className="h-3.5 w-3.5 text-amber-600" /> {tri(locale, "Metodologia no Manual Academia", "Methodology in Academy Manual", "Méthodologie dans le Manuel Académie")}
                   </Link>
                   <Button size="sm" loading={simulating} onClick={() => void handleSimulate()}>
-                    <Sliders className="h-3.5 w-3.5" /> Simular Política
+                    <Sliders className="h-3.5 w-3.5" /> {tri(locale, "Simular Política", "Simulate Policy", "Simuler la Politique")}
                   </Button>
                 </div>
               </div>
@@ -462,19 +480,19 @@ export function AeoObservatoryPanel() {
 
             <Card variant="panel" className="lg:col-span-7">
               <CardHeader
-                title="Impacto Estimado no PIB, Arrecadação, Consumo & Inflação"
-                description={simResult ? simResult.methodology.model_name : "Clique em 'Simular Política' para calcular os impactos"}
+                title={tri(locale, "Impacto Estimado no PIB, Arrecadação, Consumo & Inflação", "Estimated Impact on GDP, Tax Revenue, Consumption & Inflation", "Impact Estimé sur le PIB, Recettes Fiscales, Consommation & Inflation")}
+                description={simResult ? simResult.methodology.model_name : tri(locale, "Clique em 'Simular Política' para calcular os impactos", "Click 'Simulate Policy' to calculate impacts", "Cliquez sur « Simuler la Politique » pour calculer les impacts")}
               />
               {!simResult ? (
                 <div className="flex h-40 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
                   <BarChart3 className="mb-2 h-8 w-8 text-[#0B2265]/40" />
-                  Defina os parâmetros ao lado e clique em <strong>Simular Política</strong>.
+                  {tri(locale, "Defina os parâmetros ao lado e clique em Simular Política.", "Set parameters on the left and click Simulate Policy.", "Définissez les paramètres à gauche et cliquez sur Simuler la Politique.")}
                 </div>
               ) : (
                 <div className="space-y-3">
                   <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">Crescimento PIB</p>
+                      <p className="text-slate-500">{tri(locale, "Crescimento PIB", "GDP Growth", "Croissance PIB")}</p>
                       <p className="mt-0.5 text-base font-bold text-[#0B2265] tabular-nums">
                         {simResult.impacts.gdp_growth_after_pct.toFixed(2)}%
                       </p>
@@ -484,25 +502,25 @@ export function AeoObservatoryPanel() {
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">Arrecadação Fiscal</p>
+                      <p className="text-slate-500">{tri(locale, "Arrecadação Fiscal", "Tax Revenue", "Recettes Fiscales")}</p>
                       <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
                         {simResult.impacts.tax_revenue_change_pct >= 0 ? "+" : ""}
                         {simResult.impacts.tax_revenue_change_pct.toFixed(1)}%
                       </p>
                       <p className="text-[11px] text-slate-600">
-                        Saldo: {simResult.impacts.fiscal_balance_after_gdp_pct.toFixed(2)}% PIB
+                        {tri(locale, "Saldo", "Balance", "Solde")}: {simResult.impacts.fiscal_balance_after_gdp_pct.toFixed(2)}% {tri(locale, "PIB", "GDP", "PIB")}
                       </p>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">Consumo Privado</p>
+                      <p className="text-slate-500">{tri(locale, "Consumo Privado", "Private Consumption", "Consommation Privée")}</p>
                       <p className="mt-0.5 text-base font-bold text-emerald-700 tabular-nums">
                         {simResult.impacts.household_consumption_delta_pct >= 0 ? "+" : ""}
                         {simResult.impacts.household_consumption_delta_pct.toFixed(2)}%
                       </p>
-                      <p className="text-[11px] text-slate-600">Efeito rendimento disponível</p>
+                      <p className="text-[11px] text-slate-600">{tri(locale, "Efeito rendimento disponível", "Disposable income effect", "Effet revenu disponible")}</p>
                     </div>
                     <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">Inflação Projectada</p>
+                      <p className="text-slate-500">{tri(locale, "Inflação Projectada", "Projected Inflation", "Inflation Projetée")}</p>
                       <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
                         {simResult.impacts.inflation_after_pct.toFixed(2)}%
                       </p>
@@ -512,12 +530,12 @@ export function AeoObservatoryPanel() {
                     </div>
                   </div>
                   <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-3 text-[11px] text-slate-700">
-                    <p className="font-bold text-amber-950">Equação & Transparência do Modelo:</p>
+                    <p className="font-bold text-amber-950">{tri(locale, "Equação & Transparência do Modelo:", "Model Equation & Transparency:", "Équation & Transparence du Modèle :")}</p>
                     <p className="mt-0.5 font-mono text-[10px] text-[#0B2265]">{simResult.methodology.equation_summary}</p>
                     <p className="mt-1">
-                      Multiplicador Fiscal Aberto: <strong>{simResult.methodology.open_fiscal_multiplier}x</strong> ·
-                      Propensão a Importar: <strong>{(simResult.methodology.import_leakage_share * 100).toFixed(0)}%</strong> ·
-                      Compensação Laffer (Formalização): <strong>{(simResult.methodology.vat_formalization_offset * 100).toFixed(0)}%</strong>
+                      {tri(locale, "Multiplicador Fiscal Aberto", "Open Fiscal Multiplier", "Multiplicateur Budgétaire Ouvert")}: <strong>{simResult.methodology.open_fiscal_multiplier}x</strong> ·
+                      {tri(locale, "Propensão a Importar", "Import Propensity", "Propension à Importer")}: <strong>{(simResult.methodology.import_leakage_share * 100).toFixed(0)}%</strong> ·
+                      {tri(locale, "Compensação Laffer (Formalização)", "Laffer Formalization Offset", "Compensation Laffer (Formalisation)")}: <strong>{(simResult.methodology.vat_formalization_offset * 100).toFixed(0)}%</strong>
                     </p>
                   </div>
                 </div>
@@ -529,18 +547,18 @@ export function AeoObservatoryPanel() {
           <Card variant="panel">
             <CardHeader
               eyebrow="Reform Prioritization Engine"
-              title={`Top 10 Reformas Económicas Prioritárias (${sel.country_name_pt})`}
-              description="Ranking multicritério por impacto potencial no PIB real, custo orçamental e horizonte de execução"
+              title={`${tri(locale, "Top 10 Reformas Económicas Prioritárias", "Top 10 Priority Economic Reforms", "Top 10 Réformes Économiques Prioritaires")} (${countryLabel})`}
+              description={tri(locale, "Ranking multicritério por impacto potencial no PIB real, custo orçamental e horizonte de execução", "Multi-criteria ranking by potential real GDP impact, fiscal cost, and execution horizon", "Classement multicritère selon l'impact potentiel sur le PIB réel, le coût budgétaire et l'horizon")}
             />
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
                     <th className="p-2 text-center">#</th>
-                    <th className="p-2 text-left">Reforma Estrutural</th>
-                    <th className="p-2 text-right">Impacto PIB</th>
-                    <th className="p-2 text-left">Custo Fiscal</th>
-                    <th className="p-2 text-left">Prazo</th>
+                    <th className="p-2 text-left">{tri(locale, "Reforma Estrutural", "Structural Reform", "Réforme Structurelle")}</th>
+                    <th className="p-2 text-right">{tri(locale, "Impacto PIB", "GDP Impact", "Impact PIB")}</th>
+                    <th className="p-2 text-left">{tri(locale, "Custo Fiscal", "Fiscal Cost", "Coût Budgétaire")}</th>
+                    <th className="p-2 text-left">{tri(locale, "Prazo", "Horizon", "Horizon")}</th>
                     <th className="p-2 text-right">Score</th>
                   </tr>
                 </thead>
@@ -567,12 +585,12 @@ export function AeoObservatoryPanel() {
         <Card variant="panel">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <CardHeader
-              eyebrow="Módulo 10 · Regulatory Intelligence"
-              title="Monitor de Leis, Avisos BNA/CMC/SARB & Reformas Africanas"
-              description="Alertas institucionais com citação obrigatória de fonte oficial"
+              eyebrow={tri(locale, "Módulo 10 · Inteligência Regulatória", "Module 10 · Regulatory Intelligence", "Module 10 · Veille Réglementaire")}
+              title={tri(locale, "Monitor de Leis, Avisos BNA/CMC/SARB & Reformas Africanas", "African Laws, Central Bank Notices & Reforms Monitor", "Suivi des Lois, Avis Banques Centrales & Réformes Africaines")}
+              description={tri(locale, "Alertas institucionais com citação obrigatória de fonte oficial", "Institutional alerts with mandatory official source citation", "Alertes institutionnelles avec citation obligatoire de la source officielle")}
             />
             <Button size="sm" onClick={() => setShowAlertModal(true)}>
-              <Plus className="h-3.5 w-3.5" /> Publicar Alerta Oficial
+              <Plus className="h-3.5 w-3.5" /> {tri(locale, "Publicar Alerta Oficial", "Publish Official Alert", "Publier une Alerte Officielle")}
             </Button>
           </div>
           <div className="space-y-2.5">
@@ -581,13 +599,13 @@ export function AeoObservatoryPanel() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Badge variant={al.impact_level === "high" ? "danger" : "info"}>{al.country_code}</Badge>
-                    <span className="font-bold text-[#0B2265]">{isEn ? al.title_en : al.title_pt}</span>
+                    <span className="font-bold text-[#0B2265]">{tri(locale, al.title_pt, al.title_en, al.title_en)}</span>
                   </div>
                   <span className="text-[11px] text-slate-400">{al.published_date}</span>
                 </div>
-                <p className="mt-1.5 text-slate-700">{isEn ? al.summary_en : al.summary_pt}</p>
+                <p className="mt-1.5 text-slate-700">{tri(locale, al.summary_pt, al.summary_en, al.summary_en)}</p>
                 <p className="mt-1.5 text-[11px] text-slate-500">
-                  Fonte Oficial: <strong>{al.source_name}</strong>
+                  {tri(locale, "Fonte Oficial", "Official Source", "Source Officielle")}: <strong>{al.source_name}</strong>
                 </p>
               </div>
             ))}
@@ -599,12 +617,12 @@ export function AeoObservatoryPanel() {
       <Modal
         open={showIpoModal}
         onClose={() => setShowIpoModal(false)}
-        title={`Injectar Parâmetros Macro AEO (${countryCode}) no Módulo /ipo`}
+        title={tri(locale, `Injectar Parâmetros Macro AEO (${countryCode}) no Módulo /ipo`, `Inject AEO Macro Parameters (${countryCode}) into /ipo`, `Injecter les Paramètres Macro AEO (${countryCode}) dans /ipo`)}
       >
         <div className="space-y-3 text-xs">
           <p className="text-slate-600">
-            Serão injectados no WACC/CAPM e nas premissas do mandato: <strong>CRP {sel?.country_risk_premium_pct}%</strong>,{" "}
-            <strong>Inflação {sel?.inflation_pct}%</strong> e <strong>Crescimento PIB {sel?.gdp_growth_pct}%</strong>.
+            {tri(locale, "Serão injectados no WACC/CAPM e nas premissas do mandato:", "Will be injected into WACC/CAPM and mandate assumptions:", "Seront injectés dans le CMPC/MEDAF et les hypothèses du mandat :")} <strong>CRP {sel?.country_risk_premium_pct}%</strong>,{" "}
+            <strong>{tri(locale, "Inflação", "Inflation", "Inflation")} {sel?.inflation_pct}%</strong> {tri(locale, "e", "and", "et")} <strong>{tri(locale, "Crescimento PIB", "GDP Growth", "Croissance PIB")} {sel?.gdp_growth_pct}%</strong>.
           </p>
           <select
             value={targetMandateId}
@@ -618,32 +636,42 @@ export function AeoObservatoryPanel() {
             ))}
           </select>
           <div className="flex justify-end gap-2 border-t pt-3">
-            <Button size="sm" variant="outline" onClick={() => setShowIpoModal(false)}>Cancelar</Button>
-            <Button size="sm" loading={applyingIpo} onClick={() => void handleApplyMacro()}>Aplicar & Recalcular Valuation</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowIpoModal(false)}>{tri(locale, "Cancelar", "Cancel", "Annuler")}</Button>
+            <Button size="sm" loading={applyingIpo} onClick={() => void handleApplyMacro()}>{tri(locale, "Aplicar & Recalcular Valuation", "Apply & Recalculate Valuation", "Appliquer & Recalculer la Valorisation")}</Button>
           </div>
         </div>
       </Modal>
 
       {/* Modal Publicar Alerta Regulatório */}
-      <Modal open={showAlertModal} onClose={() => setShowAlertModal(false)} title={`Novo Alerta Regulatório (${countryCode})`}>
+      <Modal open={showAlertModal} onClose={() => setShowAlertModal(false)} title={tri(locale, `Novo Alerta Regulatório (${countryCode})`, `New Regulatory Alert (${countryCode})`, `Nouvelle Alerte Réglementaire (${countryCode})`)}>
         <div className="space-y-3 text-xs">
-          <Input label="Título do Aviso / Decreto / Norma" value={alertTitle} onChange={(e) => setAlertTitle(e.target.value)} placeholder="Ex.: BNA reduz taxa directora em 50 bps" />
-          <Input label="Resumo do Impacto Económico" value={alertSummary} onChange={(e) => setAlertSummary(e.target.value)} placeholder="Impacto no crédito bancário e taxas de juro..." />
+          <Input
+            label={tri(locale, "Título do Aviso / Decreto / Norma", "Notice / Decree / Regulation Title", "Titre de l'Avis / Décret / Norme")}
+            value={alertTitle}
+            onChange={(e) => setAlertTitle(e.target.value)}
+            placeholder={tri(locale, "Ex.: BNA reduz taxa directora em 50 bps", "E.g. Central Bank cuts policy rate by 50 bps", "Ex. : La Banque centrale réduit son taux directeur de 50 pb")}
+          />
+          <Input
+            label={tri(locale, "Resumo do Impacto Económico", "Economic Impact Summary", "Résumé de l'Impact Économique")}
+            value={alertSummary}
+            onChange={(e) => setAlertSummary(e.target.value)}
+            placeholder={tri(locale, "Impacto no crédito bancário e taxas de juro...", "Impact on bank lending and interest rates...", "Impact sur le crédit bancaire et les taux d'intérêt...")}
+          />
           <div className="grid grid-cols-2 gap-2">
-            <Input label="Fonte Oficial" value={alertSource} onChange={(e) => setAlertSource(e.target.value)} />
+            <Input label={tri(locale, "Fonte Oficial", "Official Source", "Source Officielle")} value={alertSource} onChange={(e) => setAlertSource(e.target.value)} />
             <div className="flex flex-col gap-1">
-              <label className="font-medium text-slate-700">Categoria</label>
+              <label className="font-medium text-slate-700">{tri(locale, "Categoria", "Category", "Catégorie")}</label>
               <select value={alertCategory} onChange={(e) => setAlertCategory(e.target.value)} className="h-10 rounded-lg border border-slate-300 bg-white px-2">
-                <option value="fiscal_monetary">Fiscal & Monetária</option>
-                <option value="capital_markets">Mercado de Capitais</option>
-                <option value="trade_logistics">Comércio & Aduaneira</option>
-                <option value="esg_governance">ESG & Governança</option>
+                <option value="fiscal_monetary">{tri(locale, "Fiscal & Monetária", "Fiscal & Monetary", "Fiscale & Monétaire")}</option>
+                <option value="capital_markets">{tri(locale, "Mercado de Capitais", "Capital Markets", "Marchés de Capitaux")}</option>
+                <option value="trade_logistics">{tri(locale, "Comércio & Aduaneira", "Trade & Customs", "Commerce & Douanes")}</option>
+                <option value="esg_governance">{tri(locale, "ESG & Governança", "ESG & Governance", "ESG & Gouvernance")}</option>
               </select>
             </div>
           </div>
           <div className="flex justify-end gap-2 border-t pt-3">
-            <Button size="sm" variant="outline" onClick={() => setShowAlertModal(false)}>Cancelar</Button>
-            <Button size="sm" loading={savingAlert} onClick={() => void handlePublishAlert()}>Publicar Alerta</Button>
+            <Button size="sm" variant="outline" onClick={() => setShowAlertModal(false)}>{tri(locale, "Cancelar", "Cancel", "Annuler")}</Button>
+            <Button size="sm" loading={savingAlert} onClick={() => void handlePublishAlert()}>{tri(locale, "Publicar Alerta", "Publish Alert", "Publier l'Alerte")}</Button>
           </div>
         </div>
       </Modal>

@@ -16,6 +16,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { useNotifications } from "@/hooks/use-notifications";
 import { AnchoredPanel } from "@/components/ui/anchored-panel";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { useDocumentUnreadTitle } from "@/hooks/use-document-unread-title";
 import { unlockChatNotificationSound } from "@/lib/chat/chat-notification-sound";
 import type { AppNotification, NotificationType } from "@/lib/types/notifications";
@@ -35,7 +36,7 @@ const ICONS: Record<NotificationType, typeof Bell> = {
 export function NotificationCenter() {
   const { user } = useAuth();
   const { locale } = useI18n();
-  const en = locale === "en";
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const notificationsEnabled = Boolean(user?.id && user.id !== "session");
   const { items, unreadCount, markRead, markAllRead } = useNotifications(notificationsEnabled);
   const [open, setOpen] = useState(false);
@@ -62,7 +63,7 @@ export function NotificationCenter() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="va-header-pill relative flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-white text-zinc-600 transition hover:bg-zinc-50"
-        aria-label={en ? "Notifications" : "Notificações"}
+        aria-label={t3("Notificações", "Notifications", "Notifications")}
       >
         <Bell className="h-4 w-4" />
         {unreadCount > 0 ? (
@@ -80,7 +81,7 @@ export function NotificationCenter() {
       >
         <div className="max-h-[min(70vh,24rem)] overflow-y-auto">
           <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">
-            <p className="text-sm font-bold text-zinc-900">{en ? "Notifications" : "Notificações"}</p>
+            <p className="text-sm font-bold text-zinc-900">{t3("Notificações", "Notifications", "Notifications")}</p>
             {unreadCount > 0 ? (
               <button
                 type="button"
@@ -88,14 +89,14 @@ export function NotificationCenter() {
                 className="flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                {en ? "Mark all read" : "Marcar lidas"}
+                {t3("Marcar lidas", "Mark all read", "Tout marquer lu")}
               </button>
             ) : null}
           </div>
           <div>
             {items.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-zinc-500">
-                {en ? "No notifications yet" : "Sem notificações"}
+                {t3("Sem notificações", "No notifications yet", "Aucune notification")}
               </p>
             ) : (
               items.map((n) => (

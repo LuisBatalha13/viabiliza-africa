@@ -2,18 +2,32 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { AppLocale } from "@/i18n";
+import { getIntlLocale, type AppLocale } from "@/i18n";
 
 export type SpeechStatus = "idle" | "loading" | "speaking" | "paused" | "unsupported";
 
 const LOCALE_VOICE_PRIORITY: Record<AppLocale, string[]> = {
-  pt: ["pt-pt", "pt-ao", "pt-br", "pt"],
+  pt: ["pt"],
   en: ["en-gb", "en-za", "en-us", "en"],
   fr: ["fr-fr", "fr-be", "fr-ca", "fr"],
 };
 
+const SPEECH_LANG: Record<AppLocale, string> = {
+  pt: getIntlLocale("pt"),
+  en: "en-GB",
+  fr: "fr-FR",
+};
+
 function pickBestVoice(voices: SpeechSynthesisVoice[], locale: AppLocale): SpeechSynthesisVoice | null {
   if (!voices.length) return null;
+  if (locale === "pt") {
+    const intl = getIntlLocale("pt").toLowerCase();
+    const exact = voices.find((v) => v.lang.toLowerCase() === intl);
+    if (exact) return exact;
+    const nonBr = voices.find((v) => v.lang.toLowerCase().startsWith("pt") && !v.lang.toLowerCase().endsWith("-br"));
+    if (nonBr) return nonBr;
+    return voices.find((v) => v.lang.toLowerCase().startsWith("pt")) ?? null;
+  }
   const prefs = LOCALE_VOICE_PRIORITY[locale] ?? LOCALE_VOICE_PRIORITY.pt;
   for (const tag of prefs) {
     const exact = voices.find((v) => v.lang.toLowerCase() === tag);
@@ -76,7 +90,7 @@ export function useSpeechNarration(locale: AppLocale, rate = 1.0) {
       // Pequeno atraso após cancel() evita bug do Chrome/Edge onde speak() silenciosamente ignora a fala
       startTimerRef.current = window.setTimeout(() => {
         const utterance = new SpeechSynthesisUtterance(clean);
-        utterance.lang = locale === "en" ? "en-GB" : locale === "fr" ? "fr-FR" : "pt-PT";
+        utterance.lang = SPEECH_LANG[locale] ?? getIntlLocale(locale);
         utterance.rate = Math.max(0.7, Math.min(1.5, rate));
         utterance.pitch = 1.0;
 

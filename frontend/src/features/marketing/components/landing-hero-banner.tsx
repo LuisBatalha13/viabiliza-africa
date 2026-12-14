@@ -5,17 +5,21 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import {
   BRAND_BANNER_APP,
   BRAND_BANNER_CONFIANCA,
   BRAND_BANNER_INVESTIMENTO,
 } from "@/lib/constants/brand-assets";
 
+type TriText = { pt: string; en: string; fr: string };
+
 type HeroSlide = {
   id: string;
   image: string;
-  alt: string;
-  label: string;
+  alt: TriText;
+  label: TriText;
   href: string;
   /** object-position — subjecto (rosto) visível em cover full-bleed */
   focal: string;
@@ -25,24 +29,36 @@ const SLIDES: HeroSlide[] = [
   {
     id: "investimento",
     image: BRAND_BANNER_INVESTIMENTO,
-    alt: "ViabilizA+ África — viabilidade e decisões de investimento",
-    label: "Investimento",
+    alt: {
+      pt: "ViabilizA+ África — viabilidade e decisões de investimento",
+      en: "ViabilizA+ Africa — feasibility studies & investment decisions",
+      fr: "ViabilizA+ Afrique — études de faisabilité & décisions d'investissement",
+    },
+    label: { pt: "Investimento", en: "Investment", fr: "Investissement" },
     href: "/planos",
     focal: "32% 38%",
   },
   {
     id: "app",
     image: BRAND_BANNER_APP,
-    alt: "ViabilizA+ África — plataforma SaaS de análise",
-    label: "Plataforma",
+    alt: {
+      pt: "ViabilizA+ África — plataforma SaaS de análise",
+      en: "ViabilizA+ Africa — SaaS financial analysis platform",
+      fr: "ViabilizA+ Afrique — plateforme SaaS d'analyse financière",
+    },
+    label: { pt: "Plataforma", en: "Platform", fr: "Plateforme" },
     href: "/signup",
     focal: "26% 34%",
   },
   {
     id: "confianca",
     image: BRAND_BANNER_CONFIANCA,
-    alt: "ViabilizA+ África — confiança e rastreabilidade",
-    label: "Confiança",
+    alt: {
+      pt: "ViabilizA+ África — confiança e rastreabilidade",
+      en: "ViabilizA+ Africa — trust & full traceability",
+      fr: "ViabilizA+ Afrique — confiance & traçabilité",
+    },
+    label: { pt: "Confiança", en: "Trust", fr: "Confiance" },
     href: "/planos",
     focal: "34% 44%",
   },
@@ -59,6 +75,7 @@ const HERO_CANVAS =
   "landing-hero-canvas w-full min-h-[13.5rem] h-[min(calc(100vw*794/1024),26rem)] sm:min-h-[14.5rem] sm:h-[min(calc(100vw*794/1024),27rem)] lg:h-[min(calc(100vw*794/1024),28rem)]";
 
 export function LandingHeroBanner() {
+  const { locale } = useI18n();
   const [active, setActive] = useState(0);
   const [leaving, setLeaving] = useState<number | null>(null);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -128,7 +145,7 @@ export function LandingHeroBanner() {
     <section
       className="relative left-1/2 w-screen max-w-[100vw] -translate-x-1/2"
       aria-roledescription="carousel"
-      aria-label="Campanhas ViabilizA+ África"
+      aria-label={tri(locale, "Campanhas ViabilizA+ África", "ViabilizA+ Africa Campaigns", "Campagnes ViabilizA+ Afrique")}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onTouchStart={onTouchStart}
@@ -141,6 +158,7 @@ export function LandingHeroBanner() {
           const isActive = i === active;
           const isLeaving = i === leaving;
           if (!isActive && !isLeaving) return null;
+          const sAlt = tri(locale, s.alt.pt, s.alt.en, s.alt.fr);
 
           const motionClass = isActive
             ? direction === 1
@@ -155,7 +173,7 @@ export function LandingHeroBanner() {
               <div className="landing-hero-img-scale absolute inset-0">
                 <Image
                   src={s.image}
-                  alt={s.alt}
+                  alt={sAlt}
                   fill
                   priority={i === 0}
                   draggable={false}
@@ -173,7 +191,7 @@ export function LandingHeroBanner() {
                 key={s.id}
                 href={s.href}
                 className="absolute inset-0 z-20 block"
-                aria-label={s.alt}
+                aria-label={sAlt}
               >
                 {media}
               </Link>
@@ -204,31 +222,34 @@ export function LandingHeroBanner() {
             <div className="mx-auto flex max-w-7xl items-stretch justify-between gap-4 px-4 py-3 sm:px-6 sm:py-3.5">
               <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 sm:gap-1.5">
                 <p className="landing-hero-controls-eyebrow">
-                  Campanha {String(active + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")}
+                  {tri(locale, "Campanha", "Campaign", "Campagne")} {String(active + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")}
                 </p>
                 <p className="truncate font-[family-name:var(--font-poppins)] text-sm font-semibold tracking-tight text-white sm:text-[15px]">
-                  {slide.label}
+                  {tri(locale, slide.label.pt, slide.label.en, slide.label.fr)}
                 </p>
               </div>
 
               <div
                 className="hidden items-center gap-1 border-l border-white/10 pl-4 sm:flex"
                 role="tablist"
-                aria-label="Seleccionar banner"
+                aria-label={tri(locale, "Seleccionar banner", "Select banner", "Sélectionner bannière")}
               >
-                {SLIDES.map((s, i) => (
-                  <button
-                    key={s.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={i === active}
-                    aria-label={s.label}
-                    onClick={() => goTo(i, i > active ? 1 : -1)}
-                    className={`landing-hero-segment ${i === active ? "landing-hero-segment-active" : ""}`}
-                  >
-                    {s.label}
-                  </button>
-                ))}
+                {SLIDES.map((s, i) => {
+                  const sLabel = tri(locale, s.label.pt, s.label.en, s.label.fr);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={i === active}
+                      aria-label={sLabel}
+                      onClick={() => goTo(i, i > active ? 1 : -1)}
+                      className={`landing-hero-segment ${i === active ? "landing-hero-segment-active" : ""}`}
+                    >
+                      {sLabel}
+                    </button>
+                  );
+                })}
               </div>
 
               <div className="flex items-center gap-3 sm:border-l sm:border-white/10 sm:pl-4">
@@ -237,7 +258,7 @@ export function LandingHeroBanner() {
                     <button
                       key={`m-${s.id}`}
                       type="button"
-                      aria-label={s.label}
+                      aria-label={tri(locale, s.label.pt, s.label.en, s.label.fr)}
                       aria-current={i === active ? "true" : undefined}
                       onClick={() => goTo(i, i > active ? 1 : -1)}
                       className={`landing-hero-tick ${i === active ? "landing-hero-tick-active" : ""}`}
@@ -245,10 +266,10 @@ export function LandingHeroBanner() {
                   ))}
                 </div>
                 <div className="landing-hero-nav-group flex">
-                  <button type="button" onClick={prev} aria-label="Banner anterior" className="landing-hero-nav-btn">
+                  <button type="button" onClick={prev} aria-label={tri(locale, "Banner anterior", "Previous banner", "Bannière précédente")} className="landing-hero-nav-btn">
                     <ChevronLeft className="h-4 w-4" strokeWidth={2.25} />
                   </button>
-                  <button type="button" onClick={next} aria-label="Próximo banner" className="landing-hero-nav-btn">
+                  <button type="button" onClick={next} aria-label={tri(locale, "Próximo banner", "Next banner", "Bannière suivante")} className="landing-hero-nav-btn">
                     <ChevronRight className="h-4 w-4" strokeWidth={2.25} />
                   </button>
                 </div>

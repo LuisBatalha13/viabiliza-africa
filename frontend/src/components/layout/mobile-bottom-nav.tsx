@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
@@ -25,7 +26,7 @@ interface MobileBottomNavProps {
 export function MobileBottomNav({ user, onOpenMenu }: MobileBottomNavProps) {
   const pathname = usePathname();
   const { t, locale } = useI18n();
-  const isEn = locale === "en";
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const isBank = user.role === "bank";
   const isAdmin = user.role === "admin";
@@ -37,14 +38,14 @@ export function MobileBottomNav({ user, onOpenMenu }: MobileBottomNavProps) {
       ? { href: "/admin", label: "Admin", icon: Shield }
       : isFinancial
         ? { href: "/escritorio", label: t("nav.myOffice"), icon: Briefcase }
-        : { href: "/conta/assinatura", label: isEn ? "Plan" : "Conta", icon: CreditCard };
+        : { href: "/conta/assinatura", label: t3("Conta", "Plan", "Compte"), icon: CreditCard };
 
   const items = isBank
     ? [contextualItem]
     : [
         { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard },
         { href: "/projects", label: t("nav.projects"), icon: FolderKanban },
-        { href: "/projects/new", label: isEn ? "New" : "Novo", icon: Plus, isCta: true },
+        { href: "/projects/new", label: t3("Novo", "New", "Nouveau"), icon: Plus, isCta: true },
         contextualItem,
       ];
 

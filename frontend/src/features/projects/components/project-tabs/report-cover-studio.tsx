@@ -26,8 +26,10 @@ export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [
     tier: "standard",
     label_pt: "Institucional Clara (Bandeira + Foto Sectorial)",
     label_en: "Institutional White (Flag + Sector Hero Photo)",
+    label_fr: "Institutionnelle Claire (Drapeau + Photo Sectorielle)",
     description_pt: "Capa editorial limpa com bandeira no topo esquerdo, título ampliado e fotografia HD do sector.",
     description_en: "Clean editorial cover featuring top-left flag, enlarged typography and sector HD photography.",
+    description_fr: "Couverture éditoriale épurée avec drapeau en haut à gauche, grand titre et photo HD du secteur.",
     preview: { bg: "#FFFFFF", primary: "#0B2265", accent: "#C6973F", layout: "flag_hero" },
   },
   {
@@ -35,8 +37,10 @@ export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [
     tier: "standard",
     label_pt: "Editorial Azul-Marinho Duotónico",
     label_en: "Royal Navy Duotone Editorial",
+    label_fr: "Éditorial Bleu Marine Duotone",
     description_pt: "Tela azul-marinho texturizada com bandeira em duotónico, gráfico financeiro subtil e tipografia branca.",
     description_en: "Textured Royal Navy canvas with monochrome national flag, subtle market grid & crisp white text.",
+    description_fr: "Toile bleu marine texturée avec drapeau monochrome, grille financière subtile et typographie blanche.",
     preview: { bg: "#0B2265", primary: "#FFFFFF", accent: "#93C5FD", layout: "navy_duotone" },
   },
   {
@@ -44,8 +48,10 @@ export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [
     tier: "standard",
     label_pt: "Geométrica Diagonal Vanguardista",
     label_en: "Avant-Garde Diagonal Geometric",
+    label_fr: "Géométrique Diagonale Avant-Garde",
     description_pt: "Blocos diagonais de alto contraste nas cores nacionais, bandeira estilizada e leitura contemporânea.",
     description_en: "High-contrast diagonal panels in national colors, stylized flag & contemporary layout.",
+    description_fr: "Panneaux diagonaux à fort contraste aux couleurs nationales, drapeau stylisé et lecture contemporaine.",
     preview: { bg: "#FAF7F2", primary: "#0F172A", accent: "#DC2626", layout: "diagonal_split" },
   },
   {
@@ -53,8 +59,10 @@ export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [
     tier: "premium",
     label_pt: "Soberana Mercados & Candlestick (Premium)",
     label_en: "Sovereign Markets & Candlestick (Premium)",
+    label_fr: "Souveraine Marchés & Chandeliers (Premium)",
     description_pt: "Bandeira nacional em tela cheia texturizada com gráfico candlestick dourado de alta gama.",
     description_en: "Full-bleed textured national flag overlaid with golden financial candlestick telemetry.",
+    description_fr: "Drapeau national plein écran texturé rehaussé de graphiques en chandeliers dorés haut de gamme.",
     preview: { bg: "#1F1209", primary: "#FFFFFF", accent: "#F5A623", layout: "candlestick_flag" },
   },
   {
@@ -90,6 +98,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["I"],
     label_pt: "O Pensador · Mercados & Visão",
     label_en: "The Thinker · Markets & Vision",
+    label_fr: "Le Penseur · Marchés & Vision",
     dark_bg: null,
   },
   {
@@ -100,6 +109,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["I", "II"],
     label_pt: "Horizonte Urbano & Mercados SADC",
     label_en: "Urban Skyline & SADC Markets",
+    label_fr: "Horizon Urbain & Marchés SADC",
     dark_bg: null,
   },
   {
@@ -110,6 +120,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["III"],
     label_pt: "Serra da Leba · Fluxos & Project Finance",
     label_en: "Serra da Leba · Flows & Project Finance",
+    label_fr: "Serra da Leba · Flux & Financement de Projet",
     dark_bg: null,
   },
   {
@@ -120,6 +131,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["IV"],
     label_pt: "Capital Natural & Resiliência IFC ESG",
     label_en: "Natural Capital & IFC ESG Resilience",
+    label_fr: "Capital Naturel & Résilience IFC ESG",
     dark_bg: null,
   },
   {
@@ -130,6 +142,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["I", "IV"],
     label_pt: "Fenda da Tundavala · Território & Risco",
     label_en: "Tundavala Rift · Territory & Risk",
+    label_fr: "Faille de Tundavala · Territoire & Risques",
     dark_bg: null,
   },
   {
@@ -140,6 +153,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["II"],
     label_pt: "Rainha Njinga Mbandi · Azul Soberano (Premium)",
     label_en: "Queen Njinga Mbandi · Sovereign Navy (Premium)",
+    label_fr: "Reine Njinga Mbandi · Bleu Souverain (Premium)",
     dark_bg: "#003E5F",
   },
   {
@@ -150,6 +164,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["II", "III"],
     label_pt: "Corredor Ferroviário & Logística (Premium)",
     label_en: "Lobito Rail Corridor & Logistics (Premium)",
+    label_fr: "Corridor Ferroviaire de Lobito & Logistique (Premium)",
     dark_bg: null,
   },
   {
@@ -160,6 +175,7 @@ export const DEFAULT_DIVIDER_PRESETS: ReportDividerPresetOption[] = [
     recommended_parts: ["III", "IV"],
     label_pt: "Geometria Sona & Candlestick Ouro (Premium)",
     label_en: "Sona Geometry & Gold Candlestick (Premium)",
+    label_fr: "Géométrie Sona & Chandeliers Or (Premium)",
     dark_bg: "#0F172A",
   },
 ];

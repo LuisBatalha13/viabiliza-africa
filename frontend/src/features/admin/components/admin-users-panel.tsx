@@ -19,6 +19,8 @@ import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { RegisterUserModal } from "@/features/users/components/register-user-modal";
 import { useI18n } from "@/components/providers/locale-provider";
+import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { usersApi } from "@/lib/api/users-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -31,16 +33,15 @@ type FilterTab = "pending" | "all" | "active" | "inactive";
 
 const ACCESS_PRESETS = [30, 90, 180, 365] as const;
 
-function roleLabel(role: UserRole, en: boolean) {
-  if (role === "admin") return en ? "Admin" : "Administrador";
-  if (role === "financial") return en ? "Analyst" : "Analista";
-  if (role === "bank") return en ? "Bank portal" : "Portal bancário";
-  return en ? "Collaborator" : "Colaborador";
+function roleLabel(role: UserRole, locale: AppLocale) {
+  if (role === "admin") return tri(locale, "Administrador", "Admin", "Administrateur");
+  if (role === "financial") return tri(locale, "Analista", "Analyst", "Analyste");
+  if (role === "bank") return tri(locale, "Portal bancário", "Bank portal", "Portail bancaire");
+  return tri(locale, "Colaborador", "Collaborator", "Collaborateur");
 }
 
 export function AdminUsersPanel() {
   const { locale, intlLocale, t } = useI18n();
-  const en = locale === "en";
 
   const [users, setUsers] = useState<User[]>([]);
   const [subscriptions, setSubscriptions] = useState<AdminUserSubscription[]>([]);
@@ -249,7 +250,7 @@ export function AdminUsersPanel() {
                           <p className="font-medium text-zinc-900">{user.full_name}</p>
                           <p className="text-xs text-zinc-500">{user.email}</p>
                         </td>
-                        <td className="p-3">{roleLabel(user.role, en)}</td>
+                        <td className="p-3">{roleLabel(user.role, locale)}</td>
                         <td className="p-3">{sub?.plan?.name ?? "—"}</td>
                         <td className="p-3">
                           {sub?.ends_at ? (
@@ -258,7 +259,7 @@ export function AdminUsersPanel() {
                               {formatDateTime(sub.ends_at, intlLocale)}
                               {sub.days_remaining != null ? (
                                 <span className="text-zinc-400">
-                                  ({sub.days_remaining}d)
+                                  ({sub.days_remaining}{tri(locale, "d", "d", "j")})
                                 </span>
                               ) : null}
                             </span>
@@ -343,7 +344,7 @@ export function AdminUsersPanel() {
                     <div className="grid grid-cols-2 gap-2 text-xs text-zinc-600 bg-zinc-50/70 rounded-xl p-2.5">
                       <div>
                         <span className="text-[10px] uppercase font-semibold text-zinc-400 block">{t("adminUsers.colRole")}</span>
-                        <span className="font-medium text-zinc-800">{roleLabel(user.role, en)}</span>
+                        <span className="font-medium text-zinc-800">{roleLabel(user.role, locale)}</span>
                       </div>
                       <div>
                         <span className="text-[10px] uppercase font-semibold text-zinc-400 block">{t("adminUsers.colPlan")}</span>
@@ -355,7 +356,7 @@ export function AdminUsersPanel() {
                           <span className="inline-flex items-center gap-1 text-xs text-teal-800 font-medium">
                             <CalendarClock className="h-3.5 w-3.5 text-teal-600" />
                             {formatDateTime(sub.ends_at, intlLocale)}
-                            {sub.days_remaining != null ? ` (${sub.days_remaining}d)` : ""}
+                            {sub.days_remaining != null ? ` (${sub.days_remaining}${tri(locale, "d", "d", "j")})` : ""}
                           </span>
                         </div>
                       ) : null}
@@ -406,8 +407,8 @@ export function AdminUsersPanel() {
               value={modalRole}
               onChange={(e) => setModalRole(e.target.value as "financial" | "user")}
             >
-              <option value="financial">{en ? "Financial analyst" : "Analista financeiro"}</option>
-              <option value="user">{en ? "Collaborator" : "Colaborador"}</option>
+              <option value="financial">{tri(locale, "Analista financeiro", "Financial analyst", "Analyste financier")}</option>
+              <option value="user">{tri(locale, "Colaborador", "Collaborator", "Collaborateur")}</option>
             </Select>
             {modalRole === "financial" ? (
               <>
@@ -437,7 +438,7 @@ export function AdminUsersPanel() {
                             : "border-zinc-200 text-zinc-600",
                         )}
                       >
-                        {days} {en ? "days" : "dias"}
+                        {days} {tri(locale, "dias", "days", "jours")}
                       </button>
                     ))}
                   </div>
@@ -497,7 +498,7 @@ export function AdminUsersPanel() {
                       : "border-zinc-200 text-zinc-600",
                   )}
                 >
-                  {days} {en ? "days" : "dias"}
+                  {days} {tri(locale, "dias", "days", "jours")}
                 </button>
               ))}
             </div>

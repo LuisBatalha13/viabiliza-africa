@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { BudgetTemplate } from "@/lib/types/admin";
@@ -16,7 +17,7 @@ import { cn } from "@/lib/utils/cn";
 
 export function AdminTemplatesPanel() {
   const { locale } = useI18n();
-  const en = locale === "en";
+  const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
   const [items, setItems] = useState<BudgetTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<BudgetTemplate | null>(null);
@@ -27,11 +28,11 @@ export function AdminTemplatesPanel() {
       const res = await adminApi.listBudgetTemplates();
       setItems(res.items ?? []);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Failed to load" : "Erro ao carregar");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao carregar", "Failed to load", "Échec du chargement"));
     } finally {
       setLoading(false);
     }
-  }, [en]);
+  }, [t3]);
 
   useEffect(() => {
     void load();
@@ -40,29 +41,29 @@ export function AdminTemplatesPanel() {
   async function setDefault(id: string) {
     try {
       await adminApi.setDefaultTemplate(id);
-      toast.success(en ? "Default template set" : "Template predefinido actualizado");
+      toast.success(t3("Template predefinido actualizado", "Default template set", "Modèle par défaut mis à jour"));
       void load();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Failed" : "Falha");
+      toast.error(error instanceof ApiError ? error.message : t3("Falha", "Failed", "Échec"));
     }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm(en ? "Delete template?" : "Remover template?")) return;
+    if (!confirm(t3("Remover template?", "Delete template?", "Supprimer le modèle ?"))) return;
     try {
       await adminApi.deleteBudgetTemplate(id);
-      toast.success(en ? "Deleted" : "Removido");
+      toast.success(t3("Removido", "Deleted", "Supprimé"));
       void load();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Delete failed" : "Falha ao remover");
+      toast.error(error instanceof ApiError ? error.message : t3("Falha ao remover", "Delete failed", "Échec de la suppression"));
     }
   }
 
-  if (loading) return <PageLoader message={en ? "Loading templates..." : "A carregar templates..."} />;
+  if (loading) return <PageLoader message={t3("A carregar templates...", "Loading templates...", "Chargement des modèles...")} />;
 
   return (
     <div className="space-y-4">
-      <h2 className="text-lg font-semibold">{en ? "Budget templates" : "Templates de orçamento"}</h2>
+      <h2 className="text-lg font-semibold">{t3("Templates de orçamento", "Budget templates", "Modèles de budget")}</h2>
       <div className="grid gap-3 md:grid-cols-2">
         {items.map((tpl) => (
           <Card key={tpl.id} className="overflow-hidden p-0">
@@ -75,11 +76,11 @@ export function AdminTemplatesPanel() {
                 <div className="flex flex-col items-end gap-1">
                   {tpl.is_default ? (
                     <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
-                      {en ? "Default" : "Predefinido"}
+                      {t3("Predefinido", "Default", "Par défaut")}
                     </span>
                   ) : null}
                   <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", tpl.is_active ? "bg-emerald-100 text-emerald-700" : "bg-zinc-200")}>
-                    {tpl.is_active ? (en ? "Active" : "Activo") : en ? "Inactive" : "Inactivo"}
+                    {tpl.is_active ? t3("Activo", "Active", "Actif") : t3("Inactivo", "Inactive", "Inactif")}
                   </span>
                 </div>
               </div>
@@ -91,7 +92,7 @@ export function AdminTemplatesPanel() {
               <div className="mt-3 flex gap-2">
                 <Button size="sm" variant="outline" onClick={() => setPreview(tpl)}>
                   <Eye className="h-3.5 w-3.5" />
-                  {en ? "Preview" : "Pré-visualizar"}
+                  {t3("Pré-visualizar", "Preview", "Aperçu")}
                 </Button>
                 {!tpl.is_default ? (
                   <>
@@ -113,14 +114,16 @@ export function AdminTemplatesPanel() {
         open={!!preview}
         onClose={() => setPreview(null)}
         title={preview?.name ?? ""}
-        footer={<Button variant="outline" onClick={() => setPreview(null)}>{en ? "Close" : "Fechar"}</Button>}
+        footer={<Button variant="outline" onClick={() => setPreview(null)}>{t3("Fechar", "Close", "Fermer")}</Button>}
       >
         {preview ? (
           <div className="space-y-3">
             <div className="rounded-xl border border-dashed border-zinc-200 bg-zinc-50 p-6 text-center">
               <p className="text-xs font-bold uppercase tracking-wide text-zinc-400">{preview.template_type}</p>
               <p className="mt-2 text-lg font-bold text-zinc-800">{preview.name}</p>
-              <p className="mt-1 text-sm text-zinc-500">{en ? "Budget document preview" : "Pré-visualização do documento de orçamento"}</p>
+              <p className="mt-1 text-sm text-zinc-500">
+                {t3("Pré-visualização do documento de orçamento", "Budget document preview", "Aperçu du document budgétaire")}
+              </p>
             </div>
             <pre className="max-h-64 overflow-auto rounded-xl bg-slate-900 p-3 text-[10px] text-emerald-300">
               {JSON.stringify(preview, null, 2)}

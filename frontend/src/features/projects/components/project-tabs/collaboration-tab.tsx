@@ -22,6 +22,7 @@ import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ProjectCallout } from "@/features/projects/components/project-callout";
 import { BulkShareModal } from "@/features/projects/components/bulk-share-modal";
 import { PipWbsCpmPanel } from "@/features/projects/components/pip-wbs-cpm-panel";
@@ -46,8 +47,7 @@ const POLL_MS = 3500;
 
 export function CollaborationTab({ project }: { project: Project }) {
   const { user } = useAuth();
-  const { t, intlLocale } = useI18n();
-  const en = intlLocale.startsWith("en");
+  const { t, locale, intlLocale } = useI18n();
   const [tasks, setTasks] = useState<GroupedTasks | null>(null);
   const [dependencies, setDependencies] = useState<TaskDependency[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -181,9 +181,9 @@ export function CollaborationTab({ project }: { project: Project }) {
       setPredId("");
       setSuccId("");
       void load();
-      toast.success(en ? "Dependency created" : "Dependência criada");
+      toast.success(tri(locale, "Dependência criada", "Dependency created", "Dépendance créée"));
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Failed" : "Falha");
+      toast.error(error instanceof ApiError ? error.message : tri(locale, "Falha", "Failed", "Échec"));
     }
   }
 
@@ -209,8 +209,9 @@ export function CollaborationTab({ project }: { project: Project }) {
   return (
     <div className="space-y-4">
       <ProjectCallout variant="neutral" title={t("projectTabs.collaboration")}>
-        {totalTasks} {en ? "tasks" : "tarefas"} · {messages.length} {en ? "messages" : "mensagens"}
-        {online.length ? ` · ${online.length} ${en ? "online" : "online"}` : ""}
+        {totalTasks} {tri(locale, "tarefas", "tasks", "tâches")} · {messages.length}{" "}
+        {tri(locale, "mensagens", "messages", "messages")}
+        {online.length ? ` · ${online.length} ${tri(locale, "online", "online", "en ligne")}` : ""}
       </ProjectCallout>
 
       <div className="grid gap-4 xl:grid-cols-12">
@@ -218,7 +219,7 @@ export function CollaborationTab({ project }: { project: Project }) {
           <CardHeader
             eyebrow={t("collaboration.kanban")}
             title={t("projectTabs.collaboration")}
-            description={`${totalTasks} ${en ? "tasks" : "tarefas"}`}
+            description={`${totalTasks} ${tri(locale, "tarefas", "tasks", "tâches")}`}
             action={
               <div className="flex flex-wrap gap-2">
                 {user?.role === "admin" || user?.role === "financial" ? (
@@ -227,17 +228,17 @@ export function CollaborationTab({ project }: { project: Project }) {
                     className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50 px-3 text-xs font-semibold text-teal-900 transition hover:bg-teal-100"
                   >
                     <Briefcase className="h-3.5 w-3.5" />
-                    {en ? "Manage Team in Office" : "Gerir Equipa no Escritório"}
+                    {tri(locale, "Gerir Equipa no Escritório", "Manage Team in Office", "Gérer l'Équipe au Bureau")}
                   </Link>
                 ) : project.is_owner ? (
                   <Button size="sm" variant="outline" onClick={() => setBulkShareModal(true)}>
                     <Users className="h-3.5 w-3.5" />
-                    {en ? "External Batch Share" : "Partilha Externa"}
+                    {tri(locale, "Partilha Externa", "External Batch Share", "Partage Externe")}
                   </Button>
                 ) : null}
                 <Button size="sm" variant="outline" onClick={() => setDepModal(true)}>
                   <GitBranch className="h-3.5 w-3.5" />
-                  {en ? "Dependencies" : "Dependências"}
+                  {tri(locale, "Dependências", "Dependencies", "Dépendances")}
                 </Button>
               </div>
             }
@@ -287,7 +288,7 @@ export function CollaborationTab({ project }: { project: Project }) {
                   <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-0.5">
                     {colTasks.length === 0 ? (
                       <p className="rounded-lg border border-dashed border-zinc-200/80 bg-white/50 px-2 py-6 text-center text-xs text-zinc-400">
-                        {en ? "Drop here" : "Arraste aqui"}
+                        {tri(locale, "Arraste aqui", "Drop here", "Déposez ici")}
                       </p>
                     ) : (
                       colTasks.map((task) => (
@@ -300,7 +301,7 @@ export function CollaborationTab({ project }: { project: Project }) {
                           ownerName={project.owner?.full_name}
                           onAssign={(aid) => void handleAssign(task, aid)}
                           onMove={(status) => void handleMoveTask(task.id, status)}
-                          en={en}
+                          locale={locale}
                         />
                       ))
                     )}
@@ -314,7 +315,7 @@ export function CollaborationTab({ project }: { project: Project }) {
             <div className="mt-4 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3">
               <p className="mb-2 flex items-center gap-1 text-xs font-bold uppercase text-zinc-500">
                 <Link2 className="h-3.5 w-3.5" />
-                {en ? "Task dependencies" : "Dependências entre tarefas"}
+                {tri(locale, "Dependências entre tarefas", "Task dependencies", "Dépendances entre tâches")}
               </p>
               <ul className="space-y-1 text-xs text-zinc-600">
                 {dependencies.map((d) => {
@@ -342,7 +343,7 @@ export function CollaborationTab({ project }: { project: Project }) {
             title={t("collaboration.chat")}
             description={
               online.length
-                ? `${online.map((o) => o.name.split(" ")[0]).join(", ")} ${en ? "online" : "online"}`
+                ? `${online.map((o) => o.name.split(" ")[0]).join(", ")} ${tri(locale, "online", "online", "en ligne")}`
                 : undefined
             }
           />
@@ -408,18 +409,18 @@ export function CollaborationTab({ project }: { project: Project }) {
       <Modal
         open={depModal}
         onClose={() => setDepModal(false)}
-        title={en ? "New dependency" : "Nova dependência"}
-        footer={<Button onClick={() => void handleCreateDependency()}>{en ? "Create" : "Criar"}</Button>}
+        title={tri(locale, "Nova dependência", "New dependency", "Nouvelle dépendance")}
+        footer={<Button onClick={() => void handleCreateDependency()}>{tri(locale, "Criar", "Create", "Créer")}</Button>}
       >
         <div className="space-y-3">
-          <label className="block text-xs font-semibold text-zinc-600">{en ? "Predecessor" : "Predecessora"}</label>
+          <label className="block text-xs font-semibold text-zinc-600">{tri(locale, "Predecessora", "Predecessor", "Prédécesseur")}</label>
           <select className="w-full rounded-xl border px-3 py-2 text-sm" value={predId} onChange={(e) => setPredId(e.target.value)}>
             <option value="">—</option>
             {flatTasks.map((t) => (
               <option key={t.id} value={t.id}>{t.title}</option>
             ))}
           </select>
-          <label className="block text-xs font-semibold text-zinc-600">{en ? "Successor" : "Sucessora"}</label>
+          <label className="block text-xs font-semibold text-zinc-600">{tri(locale, "Sucessora", "Successor", "Successeur")}</label>
           <select className="w-full rounded-xl border px-3 py-2 text-sm" value={succId} onChange={(e) => setSuccId(e.target.value)}>
             <option value="">—</option>
             {flatTasks.map((t) => (
@@ -446,7 +447,7 @@ function TaskCard({
   ownerName,
   onAssign,
   onMove,
-  en,
+  locale = "pt",
 }: {
   task: Task;
   deps: TaskDependency[];
@@ -455,7 +456,7 @@ function TaskCard({
   ownerName?: string;
   onAssign: (id: string) => void;
   onMove?: (status: TaskStatus) => void;
-  en?: boolean;
+  locale?: string;
 }) {
   const pendingDeps = deps.filter((d) => {
     const pred = flatTasks.find((t) => t.id === d.predecessor_task_id);
@@ -474,7 +475,7 @@ function TaskCard({
           <p className="font-semibold leading-snug text-zinc-900">{task.title}</p>
           {pendingDeps.length ? (
             <p className="mt-1 text-[10px] font-medium text-amber-700">
-              {pendingDeps.length} dep. pendente(s)
+              {pendingDeps.length} {tri(locale, "dep. pendente(s)", "pending dep(s)", "dép. en attente")}
             </p>
           ) : null}
           <div className="mt-2 flex items-center gap-2">
@@ -497,17 +498,17 @@ function TaskCard({
 
           {onMove ? (
             <div className="mt-2 flex items-center justify-between border-t border-zinc-100 pt-1.5 md:hidden">
-              <span className="text-[10px] text-zinc-400">{en ? "Move to:" : "Mover:"}</span>
+              <span className="text-[10px] text-zinc-400">{tri(locale, "Mover:", "Move to:", "Déplacer :")}</span>
               <select
                 className="rounded border border-zinc-200 bg-zinc-50 px-1.5 py-0.5 text-[10px] font-medium text-zinc-700"
                 value={task.status}
                 onChange={(e) => onMove(e.target.value as TaskStatus)}
                 onClick={(e) => e.stopPropagation()}
               >
-                <option value="todo">{en ? "To Do" : "A Fazer"}</option>
-                <option value="in_progress">{en ? "In Progress" : "Em Progresso"}</option>
-                <option value="review">{en ? "Review" : "Em Revisão"}</option>
-                <option value="done">{en ? "Done" : "Concluído"}</option>
+                <option value="todo">{tri(locale, "A Fazer", "To Do", "À faire")}</option>
+                <option value="in_progress">{tri(locale, "Em Progresso", "In Progress", "En cours")}</option>
+                <option value="review">{tri(locale, "Em Revisão", "Review", "En révision")}</option>
+                <option value="done">{tri(locale, "Concluído", "Done", "Terminé")}</option>
               </select>
             </div>
           ) : null}

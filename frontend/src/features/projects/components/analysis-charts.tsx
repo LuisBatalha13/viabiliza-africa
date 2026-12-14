@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type {
   CashFlowProjection,
   CostCenterAnalytics,
@@ -35,12 +37,17 @@ function formatAxisTick(value: number): string {
 export function CumulativeCashFlowAreaChart({
   cashFlows,
   currency,
-  intlLocale = "pt-AO",
+  locale,
+  intlLocale,
 }: {
   cashFlows: CashFlowProjection;
   currency: string;
+  locale?: string;
   intlLocale?: string;
 }) {
+  const { locale: ctxLocale, intlLocale: ctxIntlLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
+  const effIntlLocale = intlLocale ?? ctxIntlLocale;
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const years = cashFlows.years ?? [];
   const values = cashFlows.cumulative_fcf ?? [];
@@ -84,16 +91,29 @@ export function CumulativeCashFlowAreaChart({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">
-            Tendência do Fluxo de Caixa Acumulado ({horizonOp} Anos)
+            {tri(
+              effLocale,
+              `Tendência do Fluxo de Caixa Acumulado (${horizonOp} Anos)`,
+              `Cumulative Cash Flow Trend (${horizonOp} Years)`,
+              `Tendance des Flux de Trésorerie Cumulés (${horizonOp} ans)`,
+            )}
           </h3>
           <p className="text-xs text-zinc-500">
-            Evolução acumulada a partir do Ano 0 ({formatCompactMoney(values[0] ?? 0, currency)})
+            {tri(
+              effLocale,
+              `Evolução acumulada a partir do Ano 0 (${formatCompactMoney(values[0] ?? 0, currency)})`,
+              `Cumulative evolution from Year 0 (${formatCompactMoney(values[0] ?? 0, currency)})`,
+              `Évolution cumulée à partir de l'Année 0 (${formatCompactMoney(values[0] ?? 0, currency)})`,
+            )}
           </p>
         </div>
         {activePoint ? (
           <div className="rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs">
             <span className="font-semibold text-zinc-700">
-              {activePoint.year === 0 ? "Ano 0" : `Ano ${activePoint.year}`}:
+              {activePoint.year === 0
+                ? tri(effLocale, "Ano 0", "Year 0", "Année 0")
+                : tri(effLocale, `Ano ${activePoint.year}`, `Year ${activePoint.year}`, `Année ${activePoint.year}`)}
+              :
             </span>{" "}
             <span
               className={cn(
@@ -101,7 +121,7 @@ export function CumulativeCashFlowAreaChart({
                 activePoint.val >= 0 ? "text-emerald-700" : "text-rose-600",
               )}
             >
-              {formatNumber(activePoint.val, currency, intlLocale)}
+              {formatNumber(activePoint.val, currency, effIntlLocale)}
             </span>
           </div>
         ) : null}
@@ -205,7 +225,7 @@ export function CumulativeCashFlowAreaChart({
           textAnchor="middle"
           className="fill-zinc-500 text-[10.5px] font-medium"
         >
-          {intlLocale.startsWith("en") ? "Year" : "Ano"}
+          {tri(effLocale, "Ano", "Year", "Année")}
         </text>
       </svg>
     </div>
@@ -215,12 +235,17 @@ export function CumulativeCashFlowAreaChart({
 export function OperationalPerformanceBarChart({
   cashFlows,
   currency,
-  intlLocale = "pt-AO",
+  locale,
+  intlLocale,
 }: {
   cashFlows: CashFlowProjection;
   currency: string;
+  locale?: string;
   intlLocale?: string;
 }) {
+  const { locale: ctxLocale, intlLocale: ctxIntlLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
+  const effIntlLocale = intlLocale ?? ctxIntlLocale;
   const [hoveredYearIdx, setHoveredYearIdx] = useState<number | null>(null);
   const years = cashFlows.years ?? [];
   const opIndices = years
@@ -231,7 +256,7 @@ export function OperationalPerformanceBarChart({
   if (opIndices.length === 0) return null;
 
   const seriesData = opIndices.map(({ y, idx }) => ({
-    label: `Ano ${y}`,
+    label: tri(effLocale, `Ano ${y}`, `Yr ${y}`, `An ${y}`),
     revenue: cashFlows.revenue[idx] ?? 0,
     ebitda: cashFlows.ebitda[idx] ?? 0,
     fcf: cashFlows.free_cash_flow[idx] ?? 0,
@@ -265,12 +290,17 @@ export function OperationalPerformanceBarChart({
     <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-zinc-900">
-          Desempenho Operacional por Ano (Anos 1 a {opIndices.length})
+          {tri(
+            effLocale,
+            `Desempenho Operacional por Ano (Anos 1 a ${opIndices.length})`,
+            `Annual Operating Performance (Years 1–${opIndices.length})`,
+            `Performance Opérationnelle Annuelle (Ans 1 à ${opIndices.length})`,
+          )}
         </h3>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-600">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
-            Receita Total
+            {tri(effLocale, "Receita Total", "Total Revenue", "Revenu Total")}
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-slate-800" />
@@ -278,7 +308,7 @@ export function OperationalPerformanceBarChart({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
-            Fluxo de Caixa Livre
+            {tri(effLocale, "Fluxo de Caixa Livre", "Free Cash Flow", "Flux de Trésorerie Libre")}
           </span>
         </div>
       </div>
@@ -287,13 +317,13 @@ export function OperationalPerformanceBarChart({
         <div className="mb-2 flex flex-wrap gap-3 rounded-lg bg-zinc-50 px-3 py-1.5 text-[11px]">
           <span className="font-semibold text-zinc-800">{active.label}:</span>
           <span className="text-emerald-700">
-            Receita {formatNumber(active.revenue, currency, intlLocale)}
+            {tri(effLocale, "Receita", "Revenue", "Revenu")} {formatNumber(active.revenue, currency, effIntlLocale)}
           </span>
           <span className="text-slate-800">
-            EBITDA {formatNumber(active.ebitda, currency, intlLocale)}
+            EBITDA {formatNumber(active.ebitda, currency, effIntlLocale)}
           </span>
           <span className={active.fcf >= 0 ? "text-teal-700" : "text-rose-600"}>
-            FCF {formatNumber(active.fcf, currency, intlLocale)}
+            FCF {formatNumber(active.fcf, currency, effIntlLocale)}
           </span>
         </div>
       ) : null}
@@ -467,6 +497,7 @@ export function CostBreakdownDonutChart({
 }
 
 export function MonteCarloChart({ runs }: { runs: MonteCarloResult[] }) {
+  const { locale, intlLocale } = useI18n();
   const latest = runs[0];
   if (!latest?.results?.percentiles) return null;
 
@@ -483,12 +514,12 @@ export function MonteCarloChart({ runs }: { runs: MonteCarloResult[] }) {
   return (
     <div className="rounded-xl border border-zinc-100 bg-zinc-50/50 p-4">
       <p className="mb-3 text-xs font-bold uppercase tracking-wide text-zinc-500">
-        Monte Carlo — percentis VPL ({latest.iterations.toLocaleString()} iter.)
+        Monte Carlo — {tri(locale, "percentis VPL", "NPV percentiles", "percentiles VAN")} ({latest.iterations.toLocaleString(intlLocale)} {tri(locale, "iter.", "iter.", "itér.")})
       </p>
       <div className="flex h-36 items-end gap-2">
         {bars.map((b, i) => (
           <div key={b.label} className="flex flex-1 flex-col items-center gap-1">
-            <span className="text-[9px] font-semibold text-zinc-500">{formatNumber(b.value)}</span>
+            <span className="text-[9px] font-semibold text-zinc-500">{formatNumber(b.value, undefined, intlLocale)}</span>
             <div
               className="va-bar-grow w-full origin-bottom rounded-t bg-gradient-to-t from-violet-600 to-teal-400"
               style={{ height: `${Math.max(8, (Math.abs(b.value) / max) * 100)}%`, animationDelay: `${i * 40}ms` }}
@@ -498,7 +529,7 @@ export function MonteCarloChart({ runs }: { runs: MonteCarloResult[] }) {
         ))}
       </div>
       <p className="mt-2 text-center text-xs text-teal-700">
-        Prob. VPL &gt; 0: {formatNumber(latest.results.probability_npv_positive ?? 0)}%
+        {tri(locale, "Prob. VPL > 0:", "Prob. NPV > 0:", "Prob. VAN > 0:")} {formatNumber(latest.results.probability_npv_positive ?? 0, undefined, intlLocale)}%
       </p>
     </div>
   );
@@ -506,12 +537,13 @@ export function MonteCarloChart({ runs }: { runs: MonteCarloResult[] }) {
 
 export function ScenarioCompareChart({
   data,
-  locale = "pt",
+  locale,
 }: {
   data: ScenarioAnalysisResult;
   locale?: string;
 }) {
-  const isEn = locale === "en";
+  const { locale: ctxLocale, intlLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
   const scenarios = data.scenarios ?? [];
   if (!scenarios.length) return null;
 
@@ -521,7 +553,12 @@ export function ScenarioCompareChart({
   return (
     <div className="rounded-xl border border-zinc-100 bg-white p-4 shadow-sm">
       <p className="mb-3 text-xs font-bold uppercase tracking-wide text-zinc-500">
-        {isEn ? "SADC Macro Scenarios — Comparative NPV & DSCR" : "Cenários Macroeconómicos SADC — VPL & DSCR comparáveis"}
+        {tri(
+          effLocale,
+          "Cenários Macroeconómicos SADC — VPL & DSCR comparáveis",
+          "SADC Macro Scenarios — Comparative NPV & DSCR",
+          "Scénarios Macroéconomiques SADC — VAN & DSCR comparatifs",
+        )}
       </p>
       <div className="space-y-3">
         {scenarios.map((row, i) => {
@@ -537,13 +574,13 @@ export function ScenarioCompareChart({
                   {row.label}
                   {extra.revenue_growth_rate ? (
                     <span className="ml-1.5 text-[11px] font-normal text-zinc-500">
-                      ({isEn ? "Growth" : "Cresc."} {extra.revenue_growth_rate}% · {isEn ? "Infl." : "Infl."} {extra.inflation_rate ?? "—"}%)
+                      ({tri(effLocale, "Cresc.", "Growth", "Croiss.")} {extra.revenue_growth_rate}% · {tri(effLocale, "Infl.", "Infl.", "Infl.")} {extra.inflation_rate ?? "—"}%)
                     </span>
                   ) : null}
                 </span>
                 <span className="text-zinc-500">
-                  {isEn ? "NPV" : "VPL"} {formatNumber(row.npv)} · {isEn ? "IRR" : "TIR"} {row.irr != null ? `${formatNumber(row.irr)}%` : "—"}
-                  {extra.dscr_min != null ? ` · DSCR ${formatNumber(extra.dscr_min, "x")}` : ""}
+                  {tri(effLocale, "VPL", "NPV", "VAN")} {formatNumber(row.npv, undefined, intlLocale)} · {tri(effLocale, "TIR", "IRR", "TRI")} {row.irr != null ? `${formatNumber(row.irr, undefined, intlLocale)}%` : "—"}
+                  {extra.dscr_min != null ? ` · DSCR ${formatNumber(extra.dscr_min, "x", intlLocale)}` : ""}
                 </span>
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100">
@@ -585,13 +622,14 @@ export function CashFlowSparkline({ values, color = "#14b8a6" }: { values: numbe
 export function LegalDepreciationChart({
   schedule,
   currency,
-  locale = "pt",
+  locale,
 }: {
   schedule: LegalDepreciationSchedule;
   currency: string;
   locale?: string;
 }) {
-  const isEn = locale === "en";
+  const { locale: ctxLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
   const classes = (schedule.classes ?? []).filter((c) => c.gross_value_base > 0);
   if (!classes.length) return null;
   const maxGross = Math.max(...classes.map((c) => c.gross_value_base), 1);
@@ -599,14 +637,23 @@ export function LegalDepreciationChart({
   return (
     <div className="mb-3 rounded-lg border border-emerald-100 bg-white p-3">
       <div className="mb-2 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
-        <span>{isEn ? "Asset Class Capex vs Annual Depreciation" : "Imobilizado Bruto vs Quota Anual por Classe"}</span>
+        <span>
+          {tri(
+            effLocale,
+            "Imobilizado Bruto vs Quota Anual por Classe",
+            "Asset Class Capex vs Annual Depreciation",
+            "Immobilisations Brutes vs Dotation Annuelle par Classe",
+          )}
+        </span>
         <span className="font-mono text-[10px] text-zinc-500">
-          {isEn ? "Weighted Life:" : "Vida Média:"} {schedule.weighted_useful_life_years.toFixed(1)} {isEn ? "yrs" : "anos"}
+          {tri(effLocale, "Vida Média:", "Weighted Life:", "Durée Moyenne :")}{" "}
+          {schedule.weighted_useful_life_years.toFixed(1)}{" "}
+          {tri(effLocale, "anos", "yrs", "ans")}
         </span>
       </div>
       <div className="space-y-2">
         {classes.map((c) => {
-          const lbl = isEn ? (c.label_en || c.label) : (c.label_pt || c.label);
+          const lbl = tri(effLocale, c.label_pt || c.label, c.label_en || c.label, c.label_en || c.label);
           const grossW = Math.max(4, Math.min(100, (c.gross_value_base / maxGross) * 100));
           const depW = Math.max(c.annual_depreciation_base > 0 ? 3 : 0, Math.min(100, (c.annual_depreciation_base / maxGross) * 100));
           return (
@@ -614,7 +661,7 @@ export function LegalDepreciationChart({
               <div className="mb-0.5 flex items-center justify-between gap-2">
                 <span className="truncate font-medium text-zinc-700">{lbl}</span>
                 <span className="shrink-0 tabular-nums text-zinc-600">
-                  {formatCompactMoney(c.gross_value_base, currency)} · {c.rate_pct.toFixed(1)}% ({formatCompactMoney(c.annual_depreciation_base, currency)}/{isEn ? "yr" : "ano"})
+                  {formatCompactMoney(c.gross_value_base, currency)} · {c.rate_pct.toFixed(1)}% ({formatCompactMoney(c.annual_depreciation_base, currency)}/{tri(effLocale, "ano", "yr", "an")})
                 </span>
               </div>
               <div className="relative h-2 overflow-hidden rounded-full bg-zinc-100">
@@ -634,13 +681,14 @@ export function LegalDepreciationChart({
 export function CostCenterBreakdownChart({
   analytics,
   currency,
-  locale = "pt",
+  locale,
 }: {
   analytics: CostCenterAnalytics;
   currency: string;
   locale?: string;
 }) {
-  const isEn = locale === "en";
+  const { locale: ctxLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
   const centers = analytics.centers ?? [];
   if (!centers.length) return null;
   const maxVal = Math.max(...centers.map((c) => Math.max(c.capex_base, c.opex_base)), 1);
@@ -648,7 +696,14 @@ export function CostCenterBreakdownChart({
   return (
     <div className="mb-3 rounded-lg border border-slate-200 bg-white p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wide text-slate-800">
-        <span>{isEn ? "CAPEX vs Annual OPEX by Cost Center" : "Distribuição CAPEX vs OPEX Anual por Centro de Custos"}</span>
+        <span>
+          {tri(
+            effLocale,
+            "Distribuição CAPEX vs OPEX Anual por Centro de Custos",
+            "CAPEX vs Annual OPEX by Cost Center",
+            "Répartition CAPEX vs OPEX Annuel par Centre de Coûts",
+          )}
+        </span>
         <div className="flex items-center gap-3 text-[10px] font-medium normal-case text-zinc-500">
           <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-teal-600" /> CAPEX</span>
           <span className="inline-flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-amber-500" /> OPEX</span>
@@ -656,7 +711,7 @@ export function CostCenterBreakdownChart({
       </div>
       <div className="space-y-2">
         {centers.map((cc) => {
-          const lbl = isEn ? (cc.label_en || cc.label) : (cc.label_pt || cc.label);
+          const lbl = tri(effLocale, cc.label_pt || cc.label, cc.label_en || cc.label, cc.label_en || cc.label);
           const cW = cc.capex_base > 0 ? Math.max(3, Math.min(100, (cc.capex_base / maxVal) * 100)) : 0;
           const oW = cc.opex_base > 0 ? Math.max(3, Math.min(100, (cc.opex_base / maxVal) * 100)) : 0;
           return (
@@ -818,8 +873,8 @@ export function ExecutiveKpiDashboard({
   sector,
   currency,
   analysis,
-  locale = "pt",
-  intlLocale = "pt-AO",
+  locale,
+  intlLocale,
 }: {
   projectName: string;
   sector: string;
@@ -828,9 +883,11 @@ export function ExecutiveKpiDashboard({
   locale?: string;
   intlLocale?: string;
 }) {
+  const { locale: ctxLocale, intlLocale: ctxIntlLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
+  const effIntlLocale = intlLocale ?? ctxIntlLocale;
   const [hoveredYear, setHoveredYear] = useState<number | null>(null);
   const [hoveredTrendIdx, setHoveredTrendIdx] = useState<number | null>(null);
-  const isEn = locale === "en";
   const cf = analysis.cash_flows;
   const summary = analysis.indicators?.summary ?? {};
   const items = analysis.indicators?.items ?? [];
@@ -901,25 +958,25 @@ export function ExecutiveKpiDashboard({
   // Chart 2: Horizontal Margins & ROI (Year 1 vs Year N vs Benchmark)
   const benchRows = [
     {
-      label: isEn ? "Annual ROI" : "ROI Anual",
+      label: tri(effLocale, "ROI Anual", "Annual ROI", "ROI Annuel"),
       y1: rois[0] ?? 0,
       yn: rois[rois.length - 1] ?? 0,
       bench: 20,
     },
     {
-      label: isEn ? "Net Margin" : "Margem Líquida",
+      label: tri(effLocale, "Margem Líquida", "Net Margin", "Marge Nette"),
       y1: netMargins[0] ?? 0,
       yn: netMargins[netMargins.length - 1] ?? 0,
       bench: 10,
     },
     {
-      label: isEn ? "EBITDA Margin" : "Margem EBITDA",
+      label: tri(effLocale, "Margem EBITDA", "EBITDA Margin", "Marge EBITDA"),
       y1: ebitdaMargins[0] ?? 0,
       yn: ebitdaMargins[ebitdaMargins.length - 1] ?? 0,
       bench: 25,
     },
     {
-      label: isEn ? "Gross Margin" : "Margem Bruta",
+      label: tri(effLocale, "Margem Bruta", "Gross Margin", "Marge Brute"),
       y1: grossMargins[0] ?? 0,
       yn: grossMargins[grossMargins.length - 1] ?? 0,
       bench: 40,
@@ -940,37 +997,21 @@ export function ExecutiveKpiDashboard({
   const c2ZeroX = xToC2(0);
 
   // Chart 3: Sectoral KPI Architecture Donut
-  const dimNameMap: Record<string, string> = isEn
-    ? {
-        anual: "Annual Series",
-        series: "Annual Series",
-        viabilidade: "Viability",
-        rentabilidade: "Profitability",
-        eficiencia: "Efficiency",
-        liquidez: "Liquidity",
-        endividamento: "Leverage / Debt",
-        fluxo_caixa: "Cash Flow",
-        risco: "Risk",
-        valor: "Value / EVA",
-        operacional: "Operational",
-        esg: "ESG",
-        outros: "Others",
-      }
-    : {
-        anual: "Séries Anuais",
-        series: "Séries Anuais",
-        viabilidade: "Viabilidade",
-        rentabilidade: "Rentabilidade",
-        eficiencia: "Eficiência",
-        liquidez: "Liquidez",
-        endividamento: "Endividamento",
-        fluxo_caixa: "Fluxo de Caixa",
-        risco: "Risco",
-        valor: "Valor / EVA",
-        operacional: "Operacional",
-        esg: "ESG",
-        outros: "Outros",
-      };
+  const dimNameMap: Record<string, string> = {
+    anual: tri(effLocale, "Séries Anuais", "Annual Series", "Séries Annuelles"),
+    series: tri(effLocale, "Séries Anuais", "Annual Series", "Séries Annuelles"),
+    viabilidade: tri(effLocale, "Viabilidade", "Viability", "Faisabilité"),
+    rentabilidade: tri(effLocale, "Rentabilidade", "Profitability", "Rentabilité"),
+    eficiencia: tri(effLocale, "Eficiência", "Efficiency", "Efficience"),
+    liquidez: tri(effLocale, "Liquidez", "Liquidity", "Liquidité"),
+    endividamento: tri(effLocale, "Endividamento", "Leverage / Debt", "Endettement"),
+    fluxo_caixa: tri(effLocale, "Fluxo de Caixa", "Cash Flow", "Flux de Trésorerie"),
+    risco: tri(effLocale, "Risco", "Risk", "Risque"),
+    valor: tri(effLocale, "Valor / EVA", "Value / EVA", "Valeur / EVA"),
+    operacional: tri(effLocale, "Operacional", "Operational", "Opérationnel"),
+    esg: "ESG",
+    outros: tri(effLocale, "Outros", "Others", "Autres"),
+  };
   const dimEntries = Object.entries(byCategory).filter(([, list]) => list.length > 0);
   const kpiDonutSlices: ExecDonutSlice[] = dimEntries.map(([k, list]) => ({
     label: dimNameMap[k] ?? k,
@@ -990,14 +1031,14 @@ export function ExecutiveKpiDashboard({
   const rawCapexSlices: ExecDonutSlice[] =
     capexClasses.length > 0
       ? capexClasses.map((c) => ({
-          label: isEn ? (c.label_en || c.label) : (c.label_pt || c.label),
+          label: tri(effLocale, c.label_pt || c.label, c.label_en || c.label, c.label_en || c.label),
           value: c.gross_value_base,
           detail: `${formatCompactMoney(c.gross_value_base, currency)} · ${c.share_pct.toFixed(1)}%`,
         }))
       : capexCenters
           .filter((cc) => cc.capex_base > 0)
           .map((cc) => ({
-            label: isEn ? (cc.label_en || cc.label) : (cc.label_pt || cc.label),
+            label: tri(effLocale, cc.label_pt || cc.label, cc.label_en || cc.label, cc.label_en || cc.label),
             value: cc.capex_base,
             detail: `${formatCompactMoney(cc.capex_base, currency)} · ${cc.capex_share_pct.toFixed(1)}%`,
           }));
@@ -1008,14 +1049,14 @@ export function ExecutiveKpiDashboard({
       ? rawCapexSlices
       : [
           {
-            label: isEn ? "Equity Capital" : "Capital Próprio",
+            label: tri(effLocale, "Capital Próprio", "Equity Capital", "Fonds Propres"),
             value: equityVal,
             detail: `${formatCompactMoney(equityVal, currency)} · ${equityRatioPct.toFixed(0)}%`,
           },
           ...(debtVal > 0
             ? [
                 {
-                  label: isEn ? "Bank Debt" : "Dívida Bancária",
+                  label: tri(effLocale, "Dívida Bancária", "Bank Debt", "Dette Bancaire"),
                   value: debtVal,
                   detail: `${formatCompactMoney(debtVal, currency)} · ${debtRatioPct.toFixed(0)}%`,
                 },
@@ -1051,16 +1092,19 @@ export function ExecutiveKpiDashboard({
     <div className="mb-5 rounded-xl border border-zinc-200 bg-gradient-to-b from-slate-50/80 to-white p-4 shadow-sm">
       <div className="border-b-2 border-[#C6973F] pb-2.5">
         <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-          {isEn
-            ? "VIABILIZA+ ÁFRICA — EXECUTIVE KPI DASHBOARD"
-            : "VIABILIZA+ ÁFRICA — DASHBOARD EXECUTIVO DE KPIs"}
+          {tri(
+            effLocale,
+            "VIABILIZA+ ÁFRICA — DASHBOARD EXECUTIVO DE KPIs",
+            "VIABILIZA+ ÁFRICA — EXECUTIVE KPI DASHBOARD",
+            "VIABILIZA+ ÁFRICA — TABLEAU DE BORD EXÉCUTIF DES KPI",
+          )}
         </p>
         <p className="mt-0.5 text-[11px] text-zinc-500">
-          {isEn ? "Project:" : "Projecto:"} <strong className="text-zinc-700">{projectName}</strong>
+          {tri(effLocale, "Projecto:", "Project:", "Projet :")} <strong className="text-zinc-700">{projectName}</strong>
           {" · "}
-          {isEn ? "Sector:" : "Sector:"} <strong className="capitalize text-zinc-700">{sector.replace(/_/g, " ")}</strong>
+          {tri(effLocale, "Sector:", "Sector:", "Secteur :")} <strong className="capitalize text-zinc-700">{sector.replace(/_/g, " ")}</strong>
           {" · "}
-          {isEn ? "Currency:" : "Moeda:"} <strong className="text-zinc-700">{currency}</strong>
+          {tri(effLocale, "Moeda:", "Currency:", "Devise :")} <strong className="text-zinc-700">{currency}</strong>
         </p>
       </div>
 
@@ -1075,15 +1119,18 @@ export function ExecutiveKpiDashboard({
           )}
         >
           <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
-            {isEn ? "NPV (NET PRESENT VALUE)" : "VPL (VALOR PRESENTE LÍQUIDO)"}
+            {tri(effLocale, "VPL (VALOR PRESENTE LÍQUIDO)", "NPV (NET PRESENT VALUE)", "VAN (VALEUR ACTUELLE NETTE)")}
           </p>
           <p className={cn("mt-1 text-base font-bold tabular-nums", vpl > 0 ? "text-emerald-800" : "text-rose-700")}>
             {formatCompactMoney(vpl, currency)}
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-500">
-            {isEn
-              ? `Criterion: > 0 (${vpl > 0 ? "Viable" : "Review"})`
-              : `Critério: > 0 (${vpl > 0 ? "Viável" : "Não Viável"})`}
+            {tri(
+              effLocale,
+              `Critério: > 0 (${vpl > 0 ? "Viável" : "Não Viável"})`,
+              `Criterion: > 0 (${vpl > 0 ? "Viable" : "Review"})`,
+              `Critère : > 0 (${vpl > 0 ? "Viable" : "À revoir"})`,
+            )}
           </p>
         </div>
 
@@ -1096,7 +1143,7 @@ export function ExecutiveKpiDashboard({
           )}
         >
           <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
-            {isEn ? "IRR vs WACC" : "TIR vs WACC"}
+            {tri(effLocale, "TIR vs WACC", "IRR vs WACC", "TRI vs WACC")}
           </p>
           <p
             className={cn(
@@ -1104,14 +1151,12 @@ export function ExecutiveKpiDashboard({
               spreadPp !== null && spreadPp > 0 ? "text-emerald-800" : "text-rose-700",
             )}
           >
-            {tir !== null ? `${tir.toFixed(2)}%` : isEn ? "n/c" : "n.c."} vs {wacc.toFixed(2)}%
+            {tir !== null ? `${tir.toFixed(2)}%` : tri(effLocale, "n.c.", "n/c", "n/c")} vs {wacc.toFixed(2)}%
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-500">
             {spreadPp !== null
               ? `Spread: ${spreadPp >= 0 ? "+" : ""}${spreadPp.toFixed(2)} p.p.`
-              : isEn
-                ? "Unconverged IRR vs WACC"
-                : "TIR não convergente vs WACC"}
+              : tri(effLocale, "TIR não convergente vs WACC", "Unconverged IRR vs WACC", "TRI non convergent vs WACC")}
           </p>
         </div>
 
@@ -1124,40 +1169,40 @@ export function ExecutiveKpiDashboard({
           )}
         >
           <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
-            {isEn ? "PROFITABILITY INDEX (PI)" : "ÍNDICE RENTABILIDADE (IL)"}
+            {tri(effLocale, "ÍNDICE RENTABILIDADE (IL)", "PROFITABILITY INDEX (PI)", "INDICE DE RENTABILITÉ (IR)")}
           </p>
           <p className={cn("mt-1 text-base font-bold tabular-nums", pi > 1 ? "text-emerald-800" : "text-rose-700")}>
             {pi.toFixed(2)}x
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-500">
-            {isEn ? "Criterion: > 1.00x per unit invested" : "Critério: > 1,00x por unidade investida"}
+            {tri(effLocale, "Critério: > 1,00x por unidade investida", "Criterion: > 1.00x per unit invested", "Critère : > 1,00x par unité investie")}
           </p>
         </div>
 
         <div className="rounded-lg border border-zinc-200 border-t-2 border-t-[#C6973F] bg-white p-3">
           <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
-            {isEn ? "BREAK-EVEN REVENUE" : "RECEITA BREAK-EVEN"}
+            {tri(effLocale, "RECEITA BREAK-EVEN", "BREAK-EVEN REVENUE", "CHIFFRE D'AFFAIRES SEUIL")}
           </p>
           <p className="mt-1 text-base font-bold tabular-nums text-[#0B1F3A]">
-            {formatCompactMoney(breakEvenRev, currency)}/{isEn ? "yr" : "ano"}
+            {formatCompactMoney(breakEvenRev, currency)}/{tri(effLocale, "ano", "yr", "an")}
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-500">
             {safetyPct !== null
-              ? `${isEn ? "Safety Margin:" : "Margem Segurança:"} ${safetyPct.toFixed(1)}%`
-              : `${isEn ? "Avg Revenue:" : "Receita Média:"} ${formatCompactMoney(avgRev, currency)}`}
+              ? `${tri(effLocale, "Margem Segurança:", "Safety Margin:", "Marge de Sécurité :")} ${safetyPct.toFixed(1)}%`
+              : `${tri(effLocale, "Receita Média:", "Avg Revenue:", "Revenu Moyen :")} ${formatCompactMoney(avgRev, currency)}`}
           </p>
         </div>
 
         <div className="rounded-lg border border-amber-200 border-t-2 border-t-[#C6973F] bg-amber-50/60 p-3">
           <p className="text-[10px] font-bold uppercase tracking-wide text-zinc-500">
-            {isEn ? "GROSS MARGIN / VUIFF" : "MARGEM BRUTA / SCORE"}
+            {tri(effLocale, "MARGEM BRUTA / SCORE", "GROSS MARGIN / VUIFF", "MARGE BRUTE / SCORE")}
           </p>
           <p className="mt-1 text-base font-bold tabular-nums text-[#9A6F20]">
             {avgGross.toFixed(1)}%
             {vuiffScore !== null ? ` | ${vuiffScore.toFixed(0)}/100` : ""}
           </p>
           <p className="mt-0.5 text-[10px] text-zinc-500">
-            {isEn ? "Sector Target: 40.0%" : "Meta Sectorial: 40,0%"}
+            {tri(effLocale, "Meta Sectorial: 40,0%", "Sector Target: 40.0%", "Objectif Sectoriel : 40,0%")}
           </p>
         </div>
       </div>
@@ -1169,13 +1214,16 @@ export function ExecutiveKpiDashboard({
           <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-semibold text-slate-900">
-                {isEn
-                  ? `1. Annual Financial Evolution: Revenue, EBITDA & FCFF (${currency})`
-                  : `1. Evolução Financeira Anual: Receita, EBITDA e FCFF (${currency})`}
+                {tri(
+                  effLocale,
+                  `1. Evolução Financeira Anual: Receita, EBITDA e FCFF (${currency})`,
+                  `1. Annual Financial Evolution: Revenue, EBITDA & FCFF (${currency})`,
+                  `1. Évolution Financière Annuelle : Revenu, EBITDA & FCFF (${currency})`,
+                )}
               </h4>
               <div className="flex items-center gap-3 text-[10px] text-zinc-600">
                 <span className="inline-flex items-center gap-1">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-[#0B1F3A]" /> {isEn ? "Revenue" : "Receita"}
+                  <span className="h-2.5 w-2.5 rounded-sm bg-[#0B1F3A]" /> {tri(effLocale, "Receita", "Revenue", "Revenu")}
                 </span>
                 <span className="inline-flex items-center gap-1">
                   <span className="h-2.5 w-2.5 rounded-sm bg-[#C6973F]" /> EBITDA
@@ -1245,7 +1293,7 @@ export function ExecutiveKpiDashboard({
                         fontSize="10"
                         fill="#475569"
                       >
-                        {isEn ? `Yr ${p.y}` : `Ano ${p.y}`}
+                        {tri(effLocale, `Ano ${p.y}`, `Yr ${p.y}`, `An ${p.y}`)}
                       </text>
                     ) : null}
                   </g>
@@ -1254,11 +1302,13 @@ export function ExecutiveKpiDashboard({
             </svg>
             {hoveredYear !== null ? (
               <p className="mt-1 text-center text-[11px] text-zinc-600">
-                <strong>{isEn ? `Year ${opIndices[hoveredYear]!.y}` : `Ano ${opIndices[hoveredYear]!.y}`}</strong>
+                <strong>
+                  {tri(effLocale, `Ano ${opIndices[hoveredYear]!.y}`, `Year ${opIndices[hoveredYear]!.y}`, `Année ${opIndices[hoveredYear]!.y}`)}
+                </strong>
                 {": "}
-                {isEn ? "Rev" : "Rec"} {formatNumber(rev[hoveredYear] ?? 0, undefined, intlLocale)} · EBITDA{" "}
-                {formatNumber(ebt[hoveredYear] ?? 0, undefined, intlLocale)} · FCFF{" "}
-                {formatNumber(fcff[hoveredYear] ?? 0, undefined, intlLocale)} {currency}
+                {tri(effLocale, "Rec", "Rev", "Rev")} {formatNumber(rev[hoveredYear] ?? 0, undefined, effIntlLocale)} · EBITDA{" "}
+                {formatNumber(ebt[hoveredYear] ?? 0, undefined, effIntlLocale)} · FCFF{" "}
+                {formatNumber(fcff[hoveredYear] ?? 0, undefined, effIntlLocale)} {currency}
               </p>
             ) : null}
           </div>
@@ -1267,9 +1317,12 @@ export function ExecutiveKpiDashboard({
         {/* 2. Margins & Return (%): Year 1 vs Year N vs Benchmark */}
         <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
           <h4 className="mb-2 text-center text-xs font-semibold text-slate-900">
-            {isEn
-              ? `2. Margins & Return (%): Year 1 vs. Year ${horizon || "N"} vs. Benchmark`
-              : `2. Margens e Retorno (%): Ano 1 vs. Ano ${horizon || "N"} vs. Benchmark`}
+            {tri(
+              effLocale,
+              `2. Margens e Retorno (%): Ano 1 vs. Ano ${horizon || "N"} vs. Benchmark`,
+              `2. Margins & Return (%): Year 1 vs. Year ${horizon || "N"} vs. Benchmark`,
+              `2. Marges et Rendement (%) : An 1 vs An ${horizon || "N"} vs Référence`,
+            )}
           </h4>
           <svg viewBox={`0 0 ${c2W} ${c2H}`} className="w-full overflow-visible">
             <line x1={c2ZeroX} y1={c2PadT} x2={c2ZeroX} y2={c2H - c2PadB} stroke="#64748b" />
@@ -1334,10 +1387,10 @@ export function ExecutiveKpiDashboard({
           </svg>
           <div className="mt-1 flex flex-wrap justify-center gap-4 text-[10px] text-zinc-600">
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#94A3B8]" /> {isEn ? "Year 1 (%)" : "Ano 1 (%)"}
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#94A3B8]" /> {tri(effLocale, "Ano 1 (%)", "Year 1 (%)", "An 1 (%)")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="h-2.5 w-2.5 rounded-sm bg-[#0B1F3A]" /> {isEn ? `Year ${horizon || "N"} (%)` : `Ano ${horizon || "N"} (%)`}
+              <span className="h-2.5 w-2.5 rounded-sm bg-[#0B1F3A]" /> {tri(effLocale, `Ano ${horizon || "N"} (%)`, `Year ${horizon || "N"} (%)`, `An ${horizon || "N"} (%)`)}
             </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2.5 w-2.5 rounded-sm bg-[#C6973F]" /> Benchmark (%)
@@ -1348,29 +1401,31 @@ export function ExecutiveKpiDashboard({
         {/* 3. Sectoral KPI Architecture Donut */}
         {kpiDonutSlices.length > 0 ? (
           <MinimalDonutChart
-            title={
-              isEn
-                ? `3. Sectoral Architecture of ${totalKpiCount} KPIs by Dimension`
-                : `3. Arquitectura Sectorial dos ${totalKpiCount} KPIs por Dimensão`
-            }
+            title={tri(
+              effLocale,
+              `3. Arquitectura Sectorial dos ${totalKpiCount} KPIs por Dimensão`,
+              `3. Sectoral Architecture of ${totalKpiCount} KPIs by Dimension`,
+              `3. Architecture Sectorielle des ${totalKpiCount} KPIs par Dimension`,
+            )}
             slices={kpiDonutSlices}
             centerMain={`${totalKpiCount} KPIs`}
-            centerSub={`${kpiDonutSlices.length} ${isEn ? "Dimensions" : "Dimensões"}`}
+            centerSub={`${kpiDonutSlices.length} ${tri(effLocale, "Dimensões", "Dimensions", "Dimensions")}`}
           />
         ) : null}
 
         {/* 4. Sectoral Investment (CAPEX) & Capital Donut */}
         {capexSlices.length > 0 ? (
           <MinimalDonutChart
-            title={
-              isEn
-                ? "4. Sectoral Investment Structure (CAPEX) & Capital"
-                : "4. Estrutura Sectorial do Investimento (CAPEX) e Capital"
-            }
+            title={tri(
+              effLocale,
+              "4. Estrutura Sectorial do Investimento (CAPEX) e Capital",
+              "4. Sectoral Investment Structure (CAPEX) & Capital",
+              "4. Structure Sectorielle de l'Investissement (CAPEX) & Capital",
+            )}
             slices={capexSlices}
-            centerTop={isEn ? "Total CAPEX" : "CAPEX Total"}
+            centerTop={tri(effLocale, "CAPEX Total", "Total CAPEX", "CAPEX Total")}
             centerMain={formatCompactMoney(capexTotal, currency)}
-            centerSub={`${equityRatioPct.toFixed(0)}% ${isEn ? "Eq" : "CP"} / ${debtRatioPct.toFixed(0)}% ${isEn ? "Debt" : "Dívida"}`}
+            centerSub={`${equityRatioPct.toFixed(0)}% ${tri(effLocale, "CP", "Eq", "FP")} / ${debtRatioPct.toFixed(0)}% ${tri(effLocale, "Dívida", "Debt", "Dette")}`}
             colorOffset={2}
           />
         ) : null}
@@ -1381,16 +1436,19 @@ export function ExecutiveKpiDashboard({
         <div className="mt-4 rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-semibold text-slate-900">
-              {isEn
-                ? "5. Efficiency, Margin & Profitability Trajectory (%)"
-                : "5. Tendência Anual de Eficiência, Margens e Retorno (%)"}
+              {tri(
+                effLocale,
+                "5. Tendência Anual de Eficiência, Margens e Retorno (%)",
+                "5. Efficiency, Margin & Profitability Trajectory (%)",
+                "5. Trajectoire Annuelle d'Efficience, Marges et Rentabilité (%)",
+              )}
             </h4>
             <div className="flex flex-wrap items-center gap-3 text-[10px] text-zinc-600">
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-4 rounded bg-[#0B1F3A]" /> {isEn ? "Gross Margin" : "Margem Bruta"}
+                <span className="h-2 w-4 rounded bg-[#0B1F3A]" /> {tri(effLocale, "Margem Bruta", "Gross Margin", "Marge Brute")}
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="h-2 w-4 rounded bg-[#C6973F]" /> {isEn ? "EBITDA Margin" : "Margem EBITDA"}
+                <span className="h-2 w-4 rounded bg-[#C6973F]" /> {tri(effLocale, "Margem EBITDA", "EBITDA Margin", "Marge EBITDA")}
               </span>
               <span className="inline-flex items-center gap-1">
                 <span className="h-2 w-4 rounded bg-[#2E75D3]" /> ROI s/ I₀
@@ -1424,7 +1482,7 @@ export function ExecutiveKpiDashboard({
                 <circle cx={xToC5(idx)} cy={yToC5(rois[idx] ?? 0)} r={hoveredTrendIdx === idx ? 4.5 : 3} fill="#2E75D3" />
                 {showXLabel(idx) ? (
                   <text x={xToC5(idx)} y={c5H - 8} textAnchor="middle" fontSize="10" fill="#475569">
-                    {isEn ? `Yr ${p.y}` : `Ano ${p.y}`}
+                    {tri(effLocale, `Ano ${p.y}`, `Yr ${p.y}`, `An ${p.y}`)}
                   </text>
                 ) : null}
               </g>
@@ -1432,9 +1490,11 @@ export function ExecutiveKpiDashboard({
           </svg>
           {hoveredTrendIdx !== null ? (
             <p className="mt-1 text-center text-[11px] text-zinc-600">
-              <strong>{isEn ? `Year ${opIndices[hoveredTrendIdx]!.y}` : `Ano ${opIndices[hoveredTrendIdx]!.y}`}</strong>
+              <strong>
+                {tri(effLocale, `Ano ${opIndices[hoveredTrendIdx]!.y}`, `Year ${opIndices[hoveredTrendIdx]!.y}`, `Année ${opIndices[hoveredTrendIdx]!.y}`)}
+              </strong>
               {" · "}
-              {isEn ? "Gross:" : "Bruta:"} {(grossMargins[hoveredTrendIdx] ?? 0).toFixed(1)}% · EBITDA:{" "}
+              {tri(effLocale, "Bruta:", "Gross:", "Brute :")} {(grossMargins[hoveredTrendIdx] ?? 0).toFixed(1)}% · EBITDA:{" "}
               {(ebitdaMargins[hoveredTrendIdx] ?? 0).toFixed(1)}% · ROI:{" "}
               {(rois[hoveredTrendIdx] ?? 0).toFixed(1)}%
               {dscr[hoveredTrendIdx] !== null
@@ -1450,104 +1510,130 @@ export function ExecutiveKpiDashboard({
 
 const DIM_META: Record<
   string,
-  { pt: string; en: string; color: string; descPt: string; descEn: string }
+  { pt: string; en: string; fr: string; color: string; descPt: string; descEn: string; descFr: string }
 > = {
   viabilidade: {
     pt: "Viabilidade",
     en: "Viability",
+    fr: "Faisabilité",
     color: "#0B1F3A",
     descPt: "Decisão de investimento, VPL, TIR, Payback e margem de segurança",
     descEn: "Investment decision metrics, NPV, IRR, Payback, and safety margin",
+    descFr: "Décision d'investissement, VAN, TRI, Payback et marge de sécurité",
   },
   rentabilidade: {
     pt: "Rentabilidade",
     en: "Profitability",
+    fr: "Rentabilité",
     color: "#C6973F",
     descPt: "Margens operacionais, ROI, ROE, ROA, ROIC e retorno sobre capital",
     descEn: "Operating margins, ROI, ROE, ROA, ROIC, and return on capital",
+    descFr: "Marges opérationnelles, ROI, ROE, ROA, ROIC et rendement du capital",
   },
   eficiencia: {
     pt: "Eficiência",
     en: "Efficiency",
+    fr: "Efficience",
     color: "#2E75D3",
     descPt: "Rotação de activos, produtividade OPEX, CAGR e carga fiscal",
     descEn: "Asset turnover, OPEX efficiency, revenue CAGR, and effective tax load",
+    descFr: "Rotation des actifs, efficience OPEX, TCAC des revenus et charge fiscale",
   },
   liquidez: {
     pt: "Liquidez & Dívida",
     en: "Liquidity & Debt",
+    fr: "Liquidité & Dette",
     color: "#0F766E",
     descPt: "Cobertura DSCR, LLCR, ICR, capacidade de dívida e tesouraria",
     descEn: "DSCR, LLCR, ICR coverage, debt capacity, and liquidity ratios",
+    descFr: "Couverture DSCR, LLCR, ICR, capacité d'endettement et trésorerie",
   },
   fluxo_caixa: {
     pt: "Fluxo de Caixa",
     en: "Cash Flow",
+    fr: "Flux de Trésorerie",
     color: "#1E40AF",
     descPt: "Geração de FCFF, FCFE, CFADS, EBITDA acumulado e tesouraria livre",
     descEn: "FCFF, FCFE, CFADS generation, cumulative EBITDA, and free cash flow",
+    descFr: "Génération de FCFF, FCFE, CFADS, EBITDA cumulé et trésorerie libre",
   },
   risco: {
     pt: "Risco & Sensibilidade",
     en: "Risk & Sensitivity",
+    fr: "Risque & Sensibilité",
     color: "#B45309",
     descPt: "Volatilidade, ponto de equilíbrio, alavancagem e cobertura",
     descEn: "Volatility, break-even thresholds, leverage, and coverage cushion",
+    descFr: "Volatilité, seuil de rentabilité, levier financier et coussin de couverture",
   },
   valor: {
     pt: "Valor / EVA",
     en: "Value / EVA",
+    fr: "Valeur / EVA",
     color: "#4338CA",
     descPt: "Criação de valor económico (EVA), MVA, múltiplos e terminal value",
     descEn: "Economic Value Added (EVA), MVA, valuation multiples, and terminal value",
+    descFr: "Création de valeur économique (EVA), MVA, multiples et valeur terminale",
   },
   anual: {
     pt: "Séries Anuais",
     en: "Annual Series",
+    fr: "Séries Annuelles",
     color: "#334155",
     descPt: "Trajectória anual consolidada de Receita, EBITDA e FCFF ao longo do horizonte",
     descEn: "Consolidated annual Revenue, EBITDA, and FCFF trajectory over horizon",
+    descFr: "Trajectoire annuelle consolidée des Revenus, EBITDA et FCFF sur l'horizon",
   },
   series: {
     pt: "Séries Anuais",
     en: "Annual Series",
+    fr: "Séries Annuelles",
     color: "#334155",
     descPt: "Trajectória anual consolidada de Receita, EBITDA e FCFF ao longo do horizonte",
     descEn: "Consolidated annual Revenue, EBITDA, and FCFF trajectory over horizon",
+    descFr: "Trajectoire annuelle consolidée des Revenus, EBITDA et FCFF sur l'horizon",
   },
   endividamento: {
     pt: "Endividamento",
     en: "Leverage",
+    fr: "Endettement",
     color: "#0F766E",
     descPt: "Alavancagem financeira, dívida/EBITDA e perfil de amortização",
     descEn: "Financial leverage, debt/EBITDA, and amortization profile",
+    descFr: "Levier financier, dette/EBITDA et profil d'amortissement",
   },
   operacional: {
     pt: "Operacional",
     en: "Operational",
+    fr: "Opérationnel",
     color: "#0369A1",
     descPt: "Drivers unitários, capacidade utilizada e eficiência produtiva",
     descEn: "Unit drivers, capacity utilization, and operational productivity",
+    descFr: "Facteurs unitaires, taux d'utilisation et productivité opérationnelle",
   },
   esg: {
     pt: "ESG & Impacto",
     en: "ESG & Impact",
+    fr: "ESG & Impact",
     color: "#15803D",
     descPt: "Empregos, valor acrescentado local e sustentabilidade ambiental",
     descEn: "Employment creation, local value added, and environmental impact",
+    descFr: "Création d'emplois, valeur ajoutée locale et durabilité environnementale",
   },
   outros: {
     pt: "Outros",
     en: "Others",
+    fr: "Autres",
     color: "#64748B",
     descPt: "Indicadores complementares da análise financeira",
     descEn: "Supplementary financial analysis indicators",
+    descFr: "Indicateurs complémentaires de l'analyse financière",
   },
 };
 
-function getDimLabel(key: string, isEn: boolean): string {
+function getDimLabel(key: string, locale: string): string {
   const m = DIM_META[key];
-  if (m) return isEn ? m.en : m.pt;
+  if (m) return tri(locale, m.pt, m.en, m.fr);
   return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -1573,7 +1659,7 @@ function AnnualSeriesMiniCard({
   unit,
   currency,
   intlLocale,
-  isEn,
+  locale,
 }: {
   seriesTitle: string;
   points: Array<{ year: number; value: number; item: IndicatorItem }>;
@@ -1581,7 +1667,7 @@ function AnnualSeriesMiniCard({
   unit: string;
   currency: string;
   intlLocale: string;
-  isEn: boolean;
+  locale: string;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const sorted = [...points].sort((a, b) => a.year - b.year);
@@ -1611,7 +1697,7 @@ function AnnualSeriesMiniCard({
         <div>
           <p className="text-xs font-bold text-[#0B1F3A]">{seriesTitle}</p>
           <p className="text-[10px] text-zinc-500">
-            {sorted.length} {isEn ? "years" : "anos"} · {isEn ? "Avg" : "Média"}:{" "}
+            {sorted.length} {tri(locale, "anos", "years", "ans")} · {tri(locale, "Média", "Avg", "Moy.")}:{" "}
             <strong className="text-zinc-700">{formatCompactMoney(avgVal, effUnit)}</strong>
           </p>
         </div>
@@ -1621,7 +1707,7 @@ function AnnualSeriesMiniCard({
             lastVal >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700",
           )}
         >
-          {isEn ? `Yr ${sorted[sorted.length - 1]?.year}` : `Ano ${sorted[sorted.length - 1]?.year}`}:{" "}
+          {tri(locale, `Ano ${sorted[sorted.length - 1]?.year}`, `Yr ${sorted[sorted.length - 1]?.year}`, `An ${sorted[sorted.length - 1]?.year}`)}:{" "}
           {formatCompactMoney(lastVal, effUnit)}
         </span>
       </div>
@@ -1675,17 +1761,17 @@ function AnnualSeriesMiniCard({
       <div className="mt-1 flex items-center justify-between border-t border-zinc-100 pt-1.5 text-[10px] text-zinc-500">
         {hoverIdx !== null ? (
           <span className="font-semibold text-[#0B1F3A]">
-            {isEn ? `Year ${sorted[hoverIdx]!.year}` : `Ano ${sorted[hoverIdx]!.year}`}:{" "}
+            {tri(locale, `Ano ${sorted[hoverIdx]!.year}`, `Year ${sorted[hoverIdx]!.year}`, `Année ${sorted[hoverIdx]!.year}`)}:{" "}
             {formatIndicatorValue(sorted[hoverIdx]!.value, effUnit, intlLocale)}
           </span>
         ) : (
           <span>
-            {isEn ? `Yr ${sorted[0]?.year}` : `Ano ${sorted[0]?.year}`}:{" "}
+            {tri(locale, `Ano ${sorted[0]?.year}`, `Yr ${sorted[0]?.year}`, `An ${sorted[0]?.year}`)}:{" "}
             {formatCompactMoney(firstVal, effUnit)}
           </span>
         )}
         <span className="tabular-nums text-zinc-400">
-          Máx {formatCompactMoney(maxV, effUnit)}
+          {tri(locale, "Máx", "Max", "Max")} {formatCompactMoney(maxV, effUnit)}
         </span>
       </div>
     </div>
@@ -1711,9 +1797,9 @@ function DimensionVisualCard({
   expanded: boolean;
   onSelect: () => void;
 }) {
-  const isEn = locale === "en";
-  const label = getDimLabel(category, isEn);
-  const desc = isEn ? DIM_META[category]?.descEn : DIM_META[category]?.descPt;
+  const label = getDimLabel(category, locale);
+  const meta = DIM_META[category];
+  const desc = meta ? tri(locale, meta.descPt, meta.descEn, meta.descFr) : undefined;
 
   // Detect annual series items inside this category (e.g. "Receita Ano 1" or "EBITDA Year 2")
   const seriesGroups: Record<
@@ -1792,7 +1878,7 @@ function DimensionVisualCard({
         <div className="flex items-center gap-2">
           {totalNumeric > 0 ? (
             <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[10px] font-semibold text-[#9A6F20]">
-              {healthPct}% {isEn ? "positive" : "positivos"}
+              {healthPct}% {tri(locale, "positivos", "positive", "positifs")}
             </span>
           ) : null}
           {!expanded ? (
@@ -1801,7 +1887,7 @@ function DimensionVisualCard({
               onClick={onSelect}
               className="rounded-md border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] font-medium text-zinc-600 hover:bg-zinc-100"
             >
-              {isEn ? "Expand" : "Expandir"}
+              {tri(locale, "Expandir", "Expand", "Développer")}
             </button>
           ) : null}
         </div>
@@ -1818,7 +1904,7 @@ function DimensionVisualCard({
               unit={pts[0]?.unit || currency}
               currency={currency}
               intlLocale={intlLocale}
-              isEn={isEn}
+              locale={locale}
             />
           ))}
         </div>
@@ -1865,7 +1951,7 @@ function DimensionVisualCard({
                       />
                     </div>
                     <span className="w-12 text-right text-[9px] font-semibold uppercase text-zinc-400">
-                      {item.unit || (isEn ? "val" : "val")}
+                      {item.unit || "val"}
                     </span>
                   </div>
                 ) : null}
@@ -1882,8 +1968,8 @@ export function KpiDimensionShowcase({
   groupedIndicators,
   totalCount,
   currency,
-  locale = "pt",
-  intlLocale = "pt-AO",
+  locale,
+  intlLocale,
 }: {
   groupedIndicators: Record<string, IndicatorItem[]>;
   totalCount: number;
@@ -1891,10 +1977,12 @@ export function KpiDimensionShowcase({
   locale?: string;
   intlLocale?: string;
 }) {
+  const { locale: ctxLocale, intlLocale: ctxIntlLocale } = useI18n();
+  const effLocale = locale ?? ctxLocale;
+  const effIntlLocale = intlLocale ?? ctxIntlLocale;
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [viewMode, setViewMode] = useState<"visual" | "table">("visual");
   const [query, setQuery] = useState("");
-  const isEn = locale === "en";
 
   const orderedEntries = Object.entries(groupedIndicators).sort((a, b) => {
     const order = [
@@ -1944,14 +2032,20 @@ export function KpiDimensionShowcase({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
-              {isEn
-                ? `Sectoral KPI Explorer (${totalCount} Indicators across ${orderedEntries.length} Dimensions)`
-                : `Mapa Visual & Sectorial dos ${totalCount} KPIs por Dimensão`}
+              {tri(
+                effLocale,
+                `Mapa Visual & Sectorial dos ${totalCount} KPIs por Dimensão`,
+                `Sectoral KPI Explorer (${totalCount} Indicators across ${orderedEntries.length} Dimensions)`,
+                `Explorateur Sectoriel de ${totalCount} KPIs sur ${orderedEntries.length} Dimensions`,
+              )}
             </p>
             <p className="mt-0.5 text-[11px] text-zinc-500">
-              {isEn
-                ? "Click any dimension segment, compare proportional performance bars, or switch to the analytical table."
-                : "Clique em qualquer dimensão na barra proporcional, compare os rácios em barras visuais ou alterne para a tabela analítica."}
+              {tri(
+                effLocale,
+                "Clique em qualquer dimensão na barra proporcional, compare os rácios em barras visuais ou alterne para a tabela analítica.",
+                "Click any dimension segment, compare proportional performance bars, or switch to the analytical table.",
+                "Cliquez sur une dimension, comparez les barres proportionnelles ou passez au tableau analytique.",
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1959,7 +2053,7 @@ export function KpiDimensionShowcase({
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={isEn ? "Filter KPI..." : "Filtrar KPI..."}
+              placeholder={tri(effLocale, "Filtrar KPI...", "Filter KPI...", "Filtrer KPI...")}
               className="h-8 w-40 rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs text-zinc-800 placeholder:text-zinc-400 focus:border-[#0B1F3A] focus:bg-white focus:outline-none"
             />
             <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-0.5 text-[11px] font-semibold">
@@ -1973,7 +2067,7 @@ export function KpiDimensionShowcase({
                     : "text-zinc-600 hover:text-zinc-900",
                 )}
               >
-                {isEn ? "Visual Dashboard" : "Gráficos & Barras"}
+                {tri(effLocale, "Gráficos & Barras", "Visual Dashboard", "Tableau Visuel")}
               </button>
               <button
                 type="button"
@@ -1985,7 +2079,7 @@ export function KpiDimensionShowcase({
                     : "text-zinc-600 hover:text-zinc-900",
                 )}
               >
-                {isEn ? "Analytical Table" : "Tabela Executiva"}
+                {tri(effLocale, "Tabela Executiva", "Analytical Table", "Tableau Analytique")}
               </button>
             </div>
           </div>
@@ -2001,7 +2095,7 @@ export function KpiDimensionShowcase({
               <button
                 key={cat}
                 type="button"
-                title={`${getDimLabel(cat, isEn)}: ${list.length} KPIs (${pct.toFixed(1)}%)`}
+                title={`${getDimLabel(cat, effLocale)}: ${list.length} KPIs (${pct.toFixed(1)}%)`}
                 onClick={() =>
                   setSelectedCategory((prev) => (prev === cat ? "all" : cat))
                 }
@@ -2027,7 +2121,7 @@ export function KpiDimensionShowcase({
                 : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50",
             )}
           >
-            {isEn ? "All" : "Todos"} ({totalCount})
+            {tri(effLocale, "Todos", "All", "Tous")} ({totalCount})
           </button>
           {orderedEntries.map(([cat, list], idx) => {
             const active = selectedCategory === cat;
@@ -2048,7 +2142,7 @@ export function KpiDimensionShowcase({
                   className="h-2 w-2 rounded-full"
                   style={{ backgroundColor: active ? "#C6973F" : clr }}
                 />
-                {getDimLabel(cat, isEn)} ({list.length})
+                {getDimLabel(cat, effLocale)} ({list.length})
               </button>
             );
           })}
@@ -2065,8 +2159,8 @@ export function KpiDimensionShowcase({
               items={list}
               dimColor={getDimColor(cat, idx)}
               currency={currency}
-              locale={locale}
-              intlLocale={intlLocale}
+              locale={effLocale}
+              intlLocale={effIntlLocale}
               expanded={selectedCategory !== "all"}
               onSelect={() => setSelectedCategory(cat)}
             />
@@ -2077,11 +2171,11 @@ export function KpiDimensionShowcase({
           <table className="w-full text-xs">
             <thead className="border-b border-zinc-200 bg-[#0B1F3A] text-left text-[10px] uppercase tracking-wide text-white">
               <tr>
-                <th className="p-2.5">{isEn ? "Dimension" : "Dimensão"}</th>
-                <th className="p-2.5">{isEn ? "KPI / Metric" : "Indicador (KPI)"}</th>
-                <th className="p-2.5 text-right">{isEn ? "Value" : "Valor"}</th>
-                <th className="p-2.5">{isEn ? "Unit" : "Unidade"}</th>
-                <th className="w-36 p-2.5">{isEn ? "Visual Scale" : "Escala Visual"}</th>
+                <th className="p-2.5">{tri(effLocale, "Dimensão", "Dimension", "Dimension")}</th>
+                <th className="p-2.5">{tri(effLocale, "Indicador (KPI)", "KPI / Metric", "Indicateur (KPI)")}</th>
+                <th className="p-2.5 text-right">{tri(effLocale, "Valor", "Value", "Valeur")}</th>
+                <th className="p-2.5">{tri(effLocale, "Unidade", "Unit", "Unité")}</th>
+                <th className="w-36 p-2.5">{tri(effLocale, "Escala Visual", "Visual Scale", "Échelle Visuelle")}</th>
               </tr>
             </thead>
             <tbody>
@@ -2101,7 +2195,7 @@ export function KpiDimensionShowcase({
                     <td className="p-2.5">
                       <span className="inline-flex items-center gap-1.5 font-medium text-zinc-700">
                         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: clr }} />
-                        {getDimLabel(cat, isEn)}
+                        {getDimLabel(cat, effLocale)}
                       </span>
                     </td>
                     <td className="p-2.5 font-medium text-zinc-900">{item.label}</td>
@@ -2111,7 +2205,7 @@ export function KpiDimensionShowcase({
                         numVal !== null && numVal < 0 ? "text-rose-700" : "text-[#0B1F3A]",
                       )}
                     >
-                      {formatIndicatorValue(item.value, item.unit, intlLocale)}
+                      {formatIndicatorValue(item.value, item.unit, effIntlLocale)}
                     </td>
                     <td className="p-2.5 text-zinc-500">{item.unit || "—"}</td>
                     <td className="p-2.5">

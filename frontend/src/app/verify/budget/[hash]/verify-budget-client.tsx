@@ -6,12 +6,14 @@ import { CheckCircle2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { PageLoader } from "@/components/ui/spinner";
 import { LocaleSelector } from "@/components/layout/locale-selector";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { verifyBudgetPublic } from "@/lib/api/ingestion-api";
 import { formatCurrencyAmount, formatDateTime } from "@/lib/utils/format";
 import type { BudgetVerification } from "@/lib/types/ingestion";
 
 export function VerifyBudgetClient({ hash }: { hash: string }) {
   const { t, locale, intlLocale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const [data, setData] = useState<BudgetVerification | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -19,7 +21,9 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
   const statusLabel: Record<string, string> =
     locale === "en"
       ? { draft: "Draft", approved: "Approved", superseded: "Superseded" }
-      : { draft: "Rascunho", approved: "Aprovado", superseded: "Substituído" };
+      : locale === "fr"
+        ? { draft: "Brouillon", approved: "Approuvé", superseded: "Remplacé" }
+        : { draft: "Rascunho", approved: "Aprovado", superseded: "Substituído" };
 
   const sourceLabel: Record<string, string> =
     locale === "en"
@@ -30,13 +34,21 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
           agt: "AGT",
           unknown: "Unknown",
         }
-      : {
-          manual: "Manual",
-          excel: "Excel",
-          scraping: "Scraping",
-          agt: "AGT",
-          unknown: "Desconhecida",
-        };
+      : locale === "fr"
+        ? {
+            manual: "Manuel",
+            excel: "Excel",
+            scraping: "Scraping",
+            agt: "AGT",
+            unknown: "Inconnue",
+          }
+        : {
+            manual: "Manual",
+            excel: "Excel",
+            scraping: "Scraping",
+            agt: "AGT",
+            unknown: "Desconhecida",
+          };
 
   useEffect(() => {
     let cancelled = false;
@@ -51,9 +63,12 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
         if (cancelled) return;
         if (err.name === "AbortError") {
           setError(
-            locale === "en"
-              ? "Verification timed out. Use the PC's current LAN IP (e.g. 192.168.1.185), not an old IP."
-              : "A verificação demorou demasiado. Use o IP actual do PC na rede (ex.: 192.168.1.185), não um IP antigo.",
+            tri(
+              locale,
+              "A verificação demorou demasiado. Use o IP actual do PC na rede (ex.: 192.168.1.185), não um IP antigo.",
+              "Verification timed out. Use the PC's current LAN IP (e.g. 192.168.1.185), not an old IP.",
+              "La vérification a expiré. Utilisez l'adresse IP actuelle du serveur.",
+            ),
           );
         } else {
           setError(err.message);
@@ -87,14 +102,14 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
 
         {loading ? (
           <PageLoader
-            message={locale === "en" ? "Verifying budget…" : "A verificar orçamento…"}
+            message={t3("A verificar orçamento…", "Verifying budget…", "Vérification du budget…")}
             layout="section"
           />
         ) : error ? (
           <div className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center">
             <ShieldAlert className="mx-auto h-10 w-10 text-red-600" />
             <p className="mt-3 font-semibold text-red-900">
-              {locale === "en" ? "Budget not verified" : "Orçamento não verificado"}
+              {t3("Orçamento não verificado", "Budget not verified", "Budget non vérifié")}
             </p>
             <p className="mt-1 text-sm text-red-700">{error}</p>
           </div>
@@ -116,12 +131,8 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
                 <div>
                   <p className="text-lg font-semibold text-zinc-900">
                     {data.valid
-                      ? locale === "en"
-                        ? "Authentic budget"
-                        : "Orçamento autêntico"
-                      : locale === "en"
-                        ? "Budget found"
-                        : "Orçamento encontrado"}
+                      ? t3("Orçamento autêntico", "Authentic budget", "Budget authentique")
+                      : t3("Orçamento encontrado", "Budget found", "Budget trouvé")}
                   </p>
                   {data.project_name ? (
                     <p className="mt-1 text-sm font-medium text-zinc-800">{data.project_name}</p>
@@ -142,7 +153,7 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
                   {data.approved_at ? (
                     <p className="mt-2 flex items-center gap-1 text-sm text-emerald-800">
                       <CheckCircle2 className="h-4 w-4" />
-                      {locale === "en" ? "Approved on" : "Aprovado em"}{" "}
+                      {t3("Aprovado em", "Approved on", "Approuvé le")}{" "}
                       {formatDateTime(data.approved_at, intlLocale)}
                     </p>
                   ) : null}
@@ -157,17 +168,19 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
 
             <div className="rounded-2xl border bg-white p-6 shadow-sm">
               <h2 className="mb-4 text-lg font-semibold">
-                {locale === "en"
-                  ? `Traceable items (${data.items_count})`
-                  : `Itens rastreáveis (${data.items_count})`}
+                {t3(
+                  `Itens rastreáveis (${data.items_count})`,
+                  `Traceable items (${data.items_count})`,
+                  `Postes traçables (${data.items_count})`,
+                )}
               </h2>
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
                   <thead className="bg-zinc-50 text-left">
                     <tr>
-                      <th className="p-2">{locale === "en" ? "Type" : "Tipo"}</th>
-                      <th className="p-2">{locale === "en" ? "Description" : "Descrição"}</th>
-                      <th className="p-2">{locale === "en" ? "Source" : "Fonte"}</th>
+                      <th className="p-2">{t3("Tipo", "Type", "Type")}</th>
+                      <th className="p-2">{t3("Descrição", "Description", "Description")}</th>
+                      <th className="p-2">{t3("Fonte", "Source", "Source")}</th>
                       <th className="p-2">Total</th>
                       <th className="p-2">Hash</th>
                     </tr>
@@ -200,9 +213,11 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
             </div>
 
             <p className="text-center text-xs text-zinc-500">
-              {locale === "en"
-                ? "Real-time verification · Data registered with SHA-256 hash per item"
-                : "Verificação em tempo real · Dados registados com hash SHA-256 por item"}
+              {t3(
+                "Verificação em tempo real · Dados registados com hash SHA-256 por item",
+                "Real-time verification · Data registered with SHA-256 hash per item",
+                "Vérification en temps réel · Données enregistrées avec empreinte SHA-256 par poste",
+              )}
             </p>
           </div>
         ) : null}

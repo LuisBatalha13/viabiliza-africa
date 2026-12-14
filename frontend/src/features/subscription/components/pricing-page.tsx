@@ -13,16 +13,21 @@ import {
   Zap,
 } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { LocaleSelector } from "@/components/layout/locale-selector";
 import { PageLoader } from "@/components/ui/spinner";
 import { PricingHeroCarousel } from "@/features/subscription/components/pricing-hero-carousel";
 import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
+import type { AppLocale } from "@/i18n";
 import { subscriptionApi } from "@/lib/api/subscription-api";
 import { buildQuery } from "@/lib/api/http-client";
 import {
-  COMPARISON_ROWS,
   FALLBACK_PLANS,
+  getComparisonRows,
+  getPlanDescription,
+  getPlanFeatureLines,
   mergePlanWithFallback,
-  PLAN_FEATURE_LINES,
 } from "@/lib/data/pricing-plans";
 import {
   formatAoa,
@@ -49,6 +54,7 @@ function PlanCard({
   isCurrent,
   onSelect,
   index,
+  locale,
 }: {
   plan: SubscriptionPlan;
   period: BillingPeriod;
@@ -57,15 +63,18 @@ function PlanCard({
   isCurrent: boolean;
   onSelect: (plan: SubscriptionPlan) => void;
   index: number;
+  locale: AppLocale;
 }) {
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const popular = plan.popular ?? plan.features?.popular;
   const contactOnly = plan.contact_only ?? plan.features?.contact_only;
   const emoji = plan.emoji ?? plan.features?.emoji ?? "";
-  const lines = PLAN_FEATURE_LINES[plan.code] ?? [];
+  const lines = getPlanFeatureLines(plan.code, locale);
+  const planDesc = getPlanDescription(plan, locale);
   const rec = plan.recommendation;
 
   const { pay, reference, promoActive } = resolveDisplayAoa(plan, period, promotion);
-  const suffix = currency === "AOA" ? periodSuffix(period, "pt") : periodSuffix(period, "en");
+  const suffix = currency === "AOA" ? periodSuffix(period, locale) : periodSuffix(period, locale === "pt" ? "en" : locale);
   const amount =
     currency === "AOA"
       ? formatAoa(pay)
@@ -82,13 +91,13 @@ function PlanCard({
     >
       {popular ? (
         <span className="absolute -top-3.5 left-1/2 -translate-x-1/2 rounded-full bg-[#00777f] px-4 py-1 text-[11px] font-bold tracking-wide text-white shadow-md">
-          ⭐ MAIS POPULAR
+          {t3("⭐ MAIS POPULAR", "⭐ MOST POPULAR", "⭐ PLUS POPULAIRE")}
         </span>
       ) : null}
 
       {isCurrent ? (
         <span className="absolute right-4 top-4 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-800">
-          Plano actual
+          {t3("Plano actual", "Current plan", "Offre actuelle")}
         </span>
       ) : null}
 
@@ -96,7 +105,7 @@ function PlanCard({
         <h3 className="font-[family-name:var(--font-poppins)] text-xl font-bold text-[#011636]">
           {emoji} {plan.name}
         </h3>
-        <p className="mt-2 min-h-[40px] text-sm leading-relaxed text-zinc-500">{plan.description}</p>
+        <p className="mt-2 min-h-[40px] text-sm leading-relaxed text-zinc-500">{planDesc}</p>
         {rec?.headline_pt ? (
           <p className="mt-2 text-xs font-semibold text-[#00777f]">{rec.headline_pt}</p>
         ) : null}
@@ -118,10 +127,16 @@ function PlanCard({
 
       {promoActive ? (
         <p className="mb-3 text-center text-xs font-semibold text-[#ffa900]">
-          Campanha −{promotion?.discount_pct ?? 20}% sobre preço de referência
+          {t3(
+            `Campanha −${promotion?.discount_pct ?? 20}% sobre preço de referência`,
+            `Promo −${promotion?.discount_pct ?? 20}% off list price`,
+            `Offre −${promotion?.discount_pct ?? 20}% sur le tarif de référence`,
+          )}
         </p>
       ) : (
-        <p className="mb-3 text-center text-xs text-zinc-500">Preço fixo comercial</p>
+        <p className="mb-3 text-center text-xs text-zinc-500">
+          {t3("Preço fixo comercial", "Standard commercial rate", "Tarif commercial fixe")}
+        </p>
       )}
 
       {rec?.reason_pt ? (
@@ -163,15 +178,15 @@ function PlanCard({
         }`}
       >
         {isCurrent ? (
-          "Plano activo"
+          t3("Plano activo", "Active plan", "Offre active")
         ) : contactOnly ? (
           <>
             <Mail className="h-4 w-4" />
-            Contactar comercial
+            {t3("Contactar comercial", "Contact sales", "Contacter le service commercial")}
           </>
         ) : (
           <>
-            Assinar {periodLabel(period, "pt").toLowerCase()}
+            {t3("Assinar", "Subscribe", "Souscrire")} {periodLabel(period, locale).toLowerCase()}
             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
           </>
         )}
@@ -182,6 +197,8 @@ function PlanCard({
 
 export function PricingPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  const { locale, intlLocale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const [plans, setPlans] = useState<SubscriptionPlan[]>(FALLBACK_PLANS);
   const [mySub, setMySub] = useState<MySubscriptionResponse | null>(null);
   const [period, setPeriod] = useState<BillingPeriod>("semiannual");
@@ -247,6 +264,7 @@ export function PricingPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
           <BrandLogo variant="full" size="md" theme="light" href="/planos" priority />
           <div className="flex items-center gap-3">
+            <LocaleSelector />
             {isAuthenticated ? (
               <Link
                 href="/dashboard"
@@ -259,7 +277,7 @@ export function PricingPage() {
                 href="/login"
                 className="rounded-full bg-[#011636] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#023048]"
               >
-                Entrar
+                {t3("Entrar", "Sign in", "Se connecter")}
               </Link>
             )}
           </div>
@@ -273,7 +291,7 @@ export function PricingPage() {
               <div className="inline-flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm text-emerald-900">
                 <Shield className="h-4 w-4" />
                 <span>
-                  Plano actual: <strong>{mySub.plan.name}</strong>
+                  {t3("Plano actual:", "Current plan:", "Offre actuelle :")} <strong>{mySub.plan.name}</strong>
                 </span>
               </div>
             ) : undefined
@@ -287,11 +305,21 @@ export function PricingPage() {
             <Megaphone className="h-8 w-8 shrink-0 text-[#ffa900]" />
             <div className="flex-1">
               <p className="font-[family-name:var(--font-poppins)] text-lg font-bold text-[#011636]">
-                Campanha comercial activa — 20% sobre o preço de referência
+                {t3(
+                  "Campanha comercial activa — 20% sobre o preço de referência",
+                  "Active commercial promotion — 20% off list price",
+                  "Campagne promotionnelle active — 20% de remise",
+                )}
               </p>
               <p className="mt-1 text-sm text-zinc-600">
-                Os preços fixos mantêm-se no catálogo; durante a campanha paga menos com base no
-                preço anterior. {promotion.ends_at ? `Válida até ${new Date(promotion.ends_at).toLocaleDateString("pt-AO")}.` : ""}
+                {t3(
+                  "Os preços fixos mantêm-se no catálogo; durante a campanha paga menos com base no preço anterior.",
+                  "Catalog rates remain locked; during the promotion you benefit from reduced billing.",
+                  "Les tarifs fixes restent inchangés ; bénéficiez d'une réduction pendant la campagne.",
+                )}{" "}
+                {promotion.ends_at
+                  ? `${t3("Válida até", "Valid until", "Valable jusqu'au")} ${new Date(promotion.ends_at).toLocaleDateString(intlLocale)}.`
+                  : ""}
               </p>
             </div>
             <Sparkles className="hidden h-6 w-6 text-[#00777f] sm:block" />
@@ -311,7 +339,7 @@ export function PricingPage() {
                   period === p ? "bg-[#011636] text-white shadow-md" : "text-zinc-600 hover:text-zinc-900"
                 }`}
               >
-                {periodLabel(p, "pt")}
+                {periodLabel(p, locale)}
               </button>
             ))}
           </div>
@@ -336,7 +364,7 @@ export function PricingPage() {
         <div className="mb-8 flex items-center gap-3">
           <Zap className="h-5 w-5 text-[#ffa900]" />
           <h2 className="font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#011636]">
-            Planos ViabilizA+ África
+            {t3("Planos ViabilizA+ África", "ViabilizA+ Africa Plans", "Offres ViabilizA+ Africa")}
           </h2>
         </div>
 
@@ -354,35 +382,40 @@ export function PricingPage() {
                 isCurrent={currentPlanCode === plan.code}
                 onSelect={handleSelect}
                 index={index}
+                locale={locale}
               />
             ))}
           </div>
         )}
 
         <p className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <strong>Facturação:</strong> Semestral (180 dias) ou Anual (365 dias).
-          Valores em AOA; IVA 25% aplicado no checkout AppyPay.
+          <strong>{t3("Facturação:", "Billing:", "Facturation :")}</strong>{" "}
+          {t3(
+            "Semestral (180 dias) ou Anual (365 dias). Valores em AOA ou USD equivalente; impostos aplicáveis exibidos no checkout.",
+            "Semiannual (180 days) or Annual (365 days). Quoted in AOA or USD equivalent; applicable VAT shown at checkout.",
+            "Semestrielle (180 jours) ou Annuelle (365 jours). Montants en AOA ou USD ; taxes applicables affichées au paiement.",
+          )}
         </p>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
         <h2 className="mb-8 text-center font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#011636]">
-          Comparativo de funcionalidades
+          {t3("Comparativo de funcionalidades", "Feature comparison", "Comparatif des fonctionnalités")}
         </h2>
         <div className="overflow-x-auto rounded-2xl border border-zinc-200 shadow-sm">
           <table className="w-full min-w-[720px] text-sm">
             <thead>
               <tr className="bg-[#011636] text-left text-white">
-                <th className="px-4 py-3 font-semibold">Funcionalidade</th>
+                <th className="px-4 py-3 font-semibold">{t3("Funcionalidade", "Capability", "Fonctionnalité")}</th>
                 <th className="px-4 py-3 text-center font-semibold">Starter</th>
                 <th className="px-4 py-3 text-center font-semibold">Business</th>
                 <th className="px-4 py-3 text-center font-semibold">Enterprise</th>
                 <th className="px-4 py-3 text-center font-semibold">Academia</th>
-                <th className="px-4 py-3 text-center font-semibold">Governo</th>
+                <th className="px-4 py-3 text-center font-semibold">{t3("Governo", "Government", "Gouvernement")}</th>
               </tr>
             </thead>
             <tbody>
-              {COMPARISON_ROWS.map((row, i) => (
+              {getComparisonRows(locale).map((row, i) => (
                 <tr key={row.label} className={i % 2 === 0 ? "bg-white" : "bg-zinc-50"}>
                   <td className="border-t border-zinc-100 px-4 py-3 font-medium text-zinc-800">
                     {row.label}
@@ -403,7 +436,9 @@ export function PricingPage() {
         <div className="flex justify-center">
           <BrandLogo variant="full" size="md" theme="light" href="/planos" />
         </div>
-        <p className="mt-4 text-sm text-zinc-500">Comercialização v2.1 — ciclos semestral e anual</p>
+        <p className="mt-4 text-sm text-zinc-500">
+          {t3("Comercialização v2.1 — ciclos semestral e anual", "Commercial catalog v2.1 — semiannual & annual cycles", "Catalogue v2.1 — cycles semestriel et annuel")}
+        </p>
         <p className="mt-4 text-xs">
           <a href={`mailto:${CONTACT_EMAIL}`} className="text-[#00777f] hover:underline">
             {CONTACT_EMAIL}

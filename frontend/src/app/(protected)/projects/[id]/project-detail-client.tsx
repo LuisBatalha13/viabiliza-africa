@@ -9,6 +9,7 @@ import { PageLoader } from "@/components/ui/spinner";
 import { Tabs } from "@/components/ui/tabs";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ProjectBalanceCards } from "@/features/projects/components/project-balance-cards";
 import { ProjectDetailHeader } from "@/features/projects/components/project-detail-header";
 import {
@@ -270,7 +271,12 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
               onClick={() => handleToggleUiMode("institutional")}
               className="mb-2 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition"
             >
-              {locale === "en" ? "+3 advanced (Dossier, Tasks, Bank)" : "+ Avançados (Dossiê, Tarefas, Financiamento)"}
+              {tri(
+                locale,
+                "+ Avançados (Dossiê, Tarefas, Financiamento)",
+                "+3 advanced (Dossier, Tasks, Bank)",
+                "+3 avancés (Dossier, Tâches, Financement)",
+              )}
             </button>
           ) : null}
         </div>

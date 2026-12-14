@@ -8,6 +8,11 @@ from docx import Document
 from docx.shared import Pt, RGBColor
 
 from app.domain.catalog.academia_manual import get_academia_manual
+from app.domain.catalog.report_i18n_fr import (
+    normalize_report_lang,
+    translate_en_to_fr_report_text,
+    trilingue,
+)
 
 
 def generate_academia_manual_docx(
@@ -16,8 +21,24 @@ def generate_academia_manual_docx(
     chapter_id: str | None = None,
 ) -> bytes:
     """Exporta o Manual Didático / Syllabus Docente em formato Word (.docx) editável."""
-    manual = get_academia_manual(language)
-    is_en = manual["language"] == "en"
+    lang = normalize_report_lang(language)
+    manual = get_academia_manual("en" if lang in ("en", "fr") else "pt")
+    if lang == "fr":
+        def _fr_manual(obj):
+            if isinstance(obj, list):
+                return [_fr_manual(x) for x in obj]
+            if isinstance(obj, dict):
+                return {
+                    k: (v if k in ("id", "code", "language", "symbol", "week") else _fr_manual(v))
+                    for k, v in obj.items()
+                }
+            if isinstance(obj, str):
+                return translate_en_to_fr_report_text(obj)
+            return obj
+
+        manual = _fr_manual(manual)
+        manual["language"] = "fr"
+
     chapters = manual["chapters"]
     if chapter_id:
         filtered = [c for c in chapters if c["id"] == chapter_id]
@@ -34,7 +55,9 @@ def generate_academia_manual_docx(
         sub.runs[0].italic = True
         sub.runs[0].font.size = Pt(10)
 
-    doc.add_paragraph(f"{('Curriculum Alignment' if is_en else 'Alinhamento Curricular')}: {' · '.join(manual['alignment_badges'])}")
+    doc.add_paragraph(
+        f"{trilingue(lang, 'Alinhamento Curricular', 'Curriculum Alignment', 'Alignement Académique')}: {' · '.join(manual['alignment_badges'])}"
+    )
 
     for ch in chapters:
         ch_h = doc.add_heading(f"{ch['code']} — {ch['title']}", level=1)
@@ -45,7 +68,7 @@ def generate_academia_manual_docx(
 
         for topic in ch.get("topics", []):
             doc.add_heading(topic["title"], level=2)
-            p_eq = doc.add_paragraph(f"{('Formula' if is_en else 'Fórmula')}: {topic['formula']}")
+            p_eq = doc.add_paragraph(f"{trilingue(lang, 'Fórmula', 'Formula', 'Formule')}: {topic['formula']}")
             if p_eq.runs:
                 p_eq.runs[0].bold = True
 
@@ -56,19 +79,28 @@ def generate_academia_manual_docx(
             doc.add_paragraph(f"{ex['title']} — {ex['inputs']}")
             for stp in ex.get("steps", []):
                 doc.add_paragraph(f"   {stp}")
-            doc.add_paragraph(f"{('Result' if is_en else 'Resultado')}: {ex['result']} ({ex['interpretation']})")
-            doc.add_paragraph(f"{('Software Module' if is_en else 'Módulo no Software')}: {topic['software_module']}")
-            doc.add_paragraph(f"{('Exam Note' if is_en else 'Armadilha de Exame')}: {topic['exam_trap']}")
+            doc.add_paragraph(f"{trilingue(lang, 'Resultado', 'Result', 'Résultat')}: {ex['result']} ({ex['interpretation']})")
+            doc.add_paragraph(f"{trilingue(lang, 'Módulo no Software', 'Software Module', 'Module Logiciel')}: {topic['software_module']}")
+            doc.add_paragraph(f"{trilingue(lang, 'Armadilha de Exame', 'Exam Note', 'Piège d\'Examen')}: {topic['exam_trap']}")
 
     if not chapter_id or chapter_id == "cap6_instructor_syllabus":
         doc.add_heading(
-            "12-Week University Course Syllabus" if is_en else "Plano de Curso Universitário (12 Semanas)",
+            trilingue(
+                lang,
+                "Plano de Curso Universitário (12 Semanas)",
+                "12-Week University Course Syllabus",
+                "Programme de Cours Universitaire (12 Semaines)",
+            ),
             level=1,
         )
         weeks = manual.get("syllabus_weeks", [])
         tbl = doc.add_table(rows=len(weeks) + 1, cols=3)
         tbl.style = "Table Grid"
-        headers = ["Week", "Topic", "ViabilizA+ Lab"] if is_en else ["Semana", "Tema Lectivo", "Laboratório ViabilizA+"]
+        headers = [
+            trilingue(lang, "Semana", "Week", "Semaine"),
+            trilingue(lang, "Tema Lectivo", "Topic", "Thème du Cours"),
+            trilingue(lang, "Laboratório ViabilizA+", "ViabilizA+ Lab", "Atelier ViabilizA+"),
+        ]
         for ci, h_txt in enumerate(headers):
             cell = tbl.cell(0, ci)
             cell.text = h_txt
@@ -79,7 +111,7 @@ def generate_academia_manual_docx(
             tbl.cell(ri, 1).text = w["theme"]
             tbl.cell(ri, 2).text = w["lab"]
 
-        doc.add_heading("Bibliography" if is_en else "Bibliografia", level=2)
+        doc.add_heading(trilingue(lang, "Bibliografia", "Bibliography", "Bibliographie"), level=2)
         for ref in manual.get("bibliography", []):
             doc.add_paragraph(f"• {ref}")
 

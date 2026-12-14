@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { OwnershipFilter } from "@/features/projects/hooks/use-projects-table";
 import { projectsApi } from "@/lib/api/projects-api";
 import type { MetadataOption } from "@/lib/types/project";
@@ -46,28 +47,27 @@ export function ProjectFilters({
   hasFilters,
 }: ProjectFiltersProps) {
   const { t, locale } = useI18n();
-  const en = locale === "en";
   const [statuses, setStatuses] = useState<MetadataOption[]>([]);
   const [countries, setCountries] = useState<MetadataOption[]>([]);
   const [sectors, setSectors] = useState<MetadataOption[]>([]);
   const [expandedMobile, setExpandedMobile] = useState(false);
 
   useEffect(() => {
-    void projectsApi.metadata().then((meta) => {
+    void projectsApi.metadata(locale).then((meta) => {
       setStatuses(meta.statuses);
       setCountries(meta.countries);
       setSectors(meta.sectors);
     });
-  }, []);
+  }, [locale]);
 
   const currencies = useMemo(
     () => [
       { value: "AOA", label: "AOA — Kwanza" },
-      { value: "USD", label: "USD — Dólar" },
+      { value: "USD", label: tri(locale, "USD — Dólar", "USD — US Dollar", "USD — Dollar") },
       { value: "EUR", label: "EUR — Euro" },
       { value: "ZAR", label: "ZAR — Rand" },
     ],
-    [],
+    [locale],
   );
 
   return (
@@ -90,12 +90,12 @@ export function ProjectFilters({
           >
             {expandedMobile ? (
               <>
-                <span>{en ? "Hide filters" : "Ocultar filtros"}</span>
+                <span>{tri(locale, "Ocultar filtros", "Hide filters", "Masquer les filtres")}</span>
                 <ChevronUp className="h-3.5 w-3.5" />
               </>
             ) : (
               <>
-                <span>{en ? "More filters" : "Mais filtros"}</span>
+                <span>{tri(locale, "Mais filtros", "More filters", "Plus de filtres")}</span>
                 <ChevronDown className="h-3.5 w-3.5" />
               </>
             )}
@@ -103,7 +103,7 @@ export function ProjectFilters({
           {hasFilters ? (
             <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={onClear}>
               <RotateCcw className="h-3.5 w-3.5" />
-              {en ? "Clear" : "Limpar"}
+              {tri(locale, "Limpar", "Clear", "Effacer")}
             </Button>
           ) : null}
         </div>
@@ -163,7 +163,7 @@ export function ProjectFilters({
             value={currency}
             onChange={(e) => onCurrencyChange(e.target.value)}
           >
-            <option value="">{en ? "Currency" : "Moeda"}</option>
+            <option value="">{tri(locale, "Moeda", "Currency", "Devise")}</option>
             {currencies.map((c) => (
               <option key={c.value} value={c.value}>
                 {c.value}
@@ -174,9 +174,9 @@ export function ProjectFilters({
             value={ownership}
             onChange={(e) => onOwnershipChange(e.target.value as OwnershipFilter)}
           >
-            <option value="all">{en ? "All access" : "Todo acesso"}</option>
-            <option value="owned">{en ? "Mine" : "Meus"}</option>
-            <option value="shared">{en ? "Shared" : "Partilhados"}</option>
+            <option value="all">{tri(locale, "Todo acesso", "All access", "Tous les accès")}</option>
+            <option value="owned">{tri(locale, "Meus", "Mine", "Mes projets")}</option>
+            <option value="shared">{tri(locale, "Partilhados", "Shared", "Partagés")}</option>
           </Select>
         </div>
       </div>

@@ -18,12 +18,14 @@ import { useApprovalStatusPoll } from "@/features/auth/hooks/use-approval-status
 import { ApiError } from "@/lib/api/http-client";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 type LoginFormValues = { email: string; password: string };
 
 export function LoginForm() {
   const { login } = useAuth();
   const { t, locale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") ?? undefined;
   const emailParam = searchParams.get("email") ?? "";
@@ -97,7 +99,7 @@ export function LoginForm() {
         label={t("common.email")}
         type="email"
         autoComplete="email"
-        placeholder={locale === "en" ? "Enter your email" : "Insira o seu email"}
+        placeholder={t3("Insira o seu email", "Enter your email", "Saisissez votre e-mail")}
         icon={<Mail className="h-5 w-5" strokeWidth={1.75} />}
         error={form.formState.errors.email?.message}
         {...form.register("email")}
@@ -107,7 +109,7 @@ export function LoginForm() {
         label={t("common.password")}
         type={showPassword ? "text" : "password"}
         autoComplete="current-password"
-        placeholder={locale === "en" ? "Enter your password" : "Insira a sua senha"}
+        placeholder={t3("Insira a sua senha", "Enter your password", "Saisissez votre mot de passe")}
         icon={<LockKeyhole className="h-5 w-5" strokeWidth={1.75} />}
         error={form.formState.errors.password?.message}
         rightElement={
@@ -115,7 +117,7 @@ export function LoginForm() {
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             className="text-zinc-400 transition hover:text-zinc-600"
-            aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+            aria-label={showPassword ? t3("Ocultar senha", "Hide password", "Masquer le mot de passe") : t3("Mostrar senha", "Show password", "Afficher le mot de passe")}
           >
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
@@ -132,9 +134,9 @@ export function LoginForm() {
       <AuthSubmitButton loading={submitting}>{t("auth.loginButton")}</AuthSubmitButton>
 
       <AuthFormFooter
-        prompt={locale === "en" ? "Don't have an account?" : "Não tem uma conta?"}
+        prompt={t3("Não tem uma conta?", "Don't have an account?", "Vous n'avez pas de compte ?")}
         linkHref={signupHref}
-        linkLabel={locale === "en" ? "Sign up" : "Cadastrar"}
+        linkLabel={t3("Cadastrar", "Sign up", "Créer un compte")}
       />
       </form>
     </div>

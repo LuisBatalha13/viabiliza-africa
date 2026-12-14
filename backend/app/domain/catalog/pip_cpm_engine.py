@@ -10,6 +10,8 @@ import math
 from collections import defaultdict, deque
 from typing import Any
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
+
 
 def _f(value: Any, default: float = 0.0) -> float:
     try:
@@ -48,7 +50,7 @@ def compute_pip_cpm_schedule(
     language: str = "pt",
 ) -> dict[str, Any]:
     """Executa Forward Pass, Backward Pass, Folgas (Float) e Caminho Crítico CPM/PERT."""
-    is_en = (language or "pt").strip().lower().startswith("en")
+    lang = normalize_report_lang(language)
     if not tasks:
         return {
             "total_tasks": 0,
@@ -60,7 +62,7 @@ def compute_pip_cpm_schedule(
             "p90_duration_days": 0.0,
             "peak_parallel_tasks": 0,
             "pip_maturity": "conceptual_pip",
-            "pip_maturity_label": "Conceptual PIP (Sem WBS)" if not is_en else "Conceptual PIP (Empty WBS)",
+            "pip_maturity_label": trilingue(lang, "Conceptual PIP (Sem WBS)", "Conceptual PIP (Empty WBS)", "PIP Conceptuel (WBS Vide)"),
             "critical_path_task_ids": [],
             "critical_path_titles": [],
             "items": [],
@@ -178,10 +180,20 @@ def compute_pip_cpm_schedule(
     has_deps = any(len(n["predecessors"]) > 0 for n in nodes.values())
     if has_raci and has_pert and has_deps and len(nodes) >= 4:
         pip_maturity = "detailed_pip"
-        pip_label = "Detailed PIP (UNIDO Ready)" if is_en else "Detailed PIP (WBS + CPM/PERT + RACI Completo)"
+        pip_label = trilingue(
+            lang,
+            "Detailed PIP (WBS + CPM/PERT + RACI Completo)",
+            "Detailed PIP (UNIDO Ready)",
+            "PIP Détaillé (WBS + CPM/PERT + RACI Complet)",
+        )
     else:
         pip_maturity = "conceptual_pip"
-        pip_label = "Conceptual PIP (Needs PERT/RACI)" if is_en else "Conceptual PIP (Em Estruturação)"
+        pip_label = trilingue(
+            lang,
+            "Conceptual PIP (Em Estruturação)",
+            "Conceptual PIP (Needs PERT/RACI)",
+            "PIP Conceptuel (Nécessite PERT/RACI)",
+        )
 
     ordered_items = [nodes[u] for u in sorted(topo, key=lambda k: (nodes[k]["early_start"], nodes[k]["wbs_code"]))]
     raci_matrix = [
@@ -223,121 +235,188 @@ def build_default_pip_wbs_template(
     language: str = "pt",
 ) -> tuple[list[dict[str, Any]], list[tuple[int, int]]]:
     """Devolve 8 pacotes WBS UNIDO IPPA com PERT (O/M/P), RACI e arestas DAG."""
-    is_en = (language or "pt").strip().lower().startswith("en")
+    lang = normalize_report_lang(language)
     inv = max(0.0, float(total_investment or 0.0))
+
+    def _t(pt: str, en: str, fr: str) -> str:
+        return trilingue(lang, pt, en, fr)
 
     packages = [
         {
             "wbs_code": "1.1",
-            "title": "Licensing, Legal & ESIA/EIA Permits" if is_en else "Licenciamento Legal, Fundiário & AIA/ESG",
-            "description": "Statutory licenses, land titles and IFC PS1–PS8 environmental clearance.",
+            "title": _t(
+                "Licenciamento Legal, Fundiário & AIA/ESG",
+                "Licensing, Legal & ESIA/EIA Permits",
+                "Licences Légales, Foncier & EIES/ESG",
+            ),
+            "description": _t(
+                "Licenças estatutárias, títulos fundiários e aprovação ambiental IFC PS1–PS8.",
+                "Statutory licenses, land titles and IFC PS1–PS8 environmental clearance.",
+                "Licences réglementaires, titres fonciers et autorisation environnementale SFI PS1–PS8.",
+            ),
             "optimistic_days": 20.0,
             "most_likely_days": 30.0,
             "pessimistic_days": 52.0,
             "phase_gate": "conceptual_pip",
             "budget_allocation": round(inv * 0.03, 2),
-            "raci_responsible": "Director Jurídico / Ambiental",
-            "raci_accountable": "Promotor / CEO",
-            "raci_consulted": "Regulador Sectorial / AIPEX",
-            "raci_informed": "Financiador / Banco",
+            "raci_responsible": _t("Director Jurídico / Ambiental", "Legal / Environmental Director", "Directeur Juridique / Environnemental"),
+            "raci_accountable": _t("Promotor / CEO", "Sponsor / CEO", "Promoteur / PDG"),
+            "raci_consulted": _t("Regulador Sectorial / AIPEX", "Sector Regulator / Investment Agency", "Régulateur Sectoriel / Agence d'Investissement"),
+            "raci_informed": _t("Financiador / Banco", "Lender / Bank", "Bailleur / Banque"),
         },
         {
             "wbs_code": "1.2",
-            "title": "Detailed Engineering & Detailed PIP" if is_en else "Engenharia de Detalhe & Detailed PIP",
-            "description": "Basic/detailed engineering drawings, BoQ and EPC tender documents.",
+            "title": _t(
+                "Engenharia de Detalhe & Detailed PIP",
+                "Detailed Engineering & Detailed PIP",
+                "Ingénierie Détaillée & PIP Détaillé",
+            ),
+            "description": _t(
+                "Projectos de engenharia básica/detalhe, mapa de quantidades (BoQ) e caderno de encargos EPC.",
+                "Basic/detailed engineering drawings, BoQ and EPC tender documents.",
+                "Plans d'ingénierie de base/détaillée, bordereau de quantités (BoQ) et dossier d'appel d'offres EPC.",
+            ),
             "optimistic_days": 25.0,
             "most_likely_days": 40.0,
             "pessimistic_days": 65.0,
             "phase_gate": "detailed_pip",
             "budget_allocation": round(inv * 0.04, 2),
-            "raci_responsible": "Engenheiro-Chefe",
-            "raci_accountable": "Director Técnico",
-            "raci_consulted": "Consultor Independente",
-            "raci_informed": "Promotor / CEO",
+            "raci_responsible": _t("Engenheiro-Chefe", "Chief Engineer", "Ingénieur en Chef"),
+            "raci_accountable": _t("Director Técnico", "Technical Director", "Directeur Technique"),
+            "raci_consulted": _t("Consultor Independente", "Independent Advisor", "Consultant Indépendant"),
+            "raci_informed": _t("Promotor / CEO", "Sponsor / CEO", "Promoteur / PDG"),
         },
         {
             "wbs_code": "2.1",
-            "title": "Financial Close & Debt Escrow" if is_en else "Fecho Financeiro, Term Sheet & Escrow/DSRA",
-            "description": "Binding facility agreements, equity injection and DSRA funding.",
+            "title": _t(
+                "Fecho Financeiro, Term Sheet & Escrow/DSRA",
+                "Financial Close & Debt Escrow",
+                "Clôture Financière, Term Sheet & Escrow/DSRA",
+            ),
+            "description": _t(
+                "Contratos de financiamento vinculativos, aporte de capital próprio e conta reserva DSRA.",
+                "Binding facility agreements, equity injection and DSRA funding.",
+                "Contrats de financement fermes, injection de fonds propres et provisionnement DSRA.",
+            ),
             "optimistic_days": 30.0,
             "most_likely_days": 45.0,
             "pessimistic_days": 75.0,
             "phase_gate": "detailed_pip",
             "budget_allocation": round(inv * 0.02, 2),
-            "raci_responsible": "CFO / Consultor Financeiro",
-            "raci_accountable": "Promotor / CEO",
-            "raci_consulted": "Banco / DFI (BAI/BFA/BDA/AfDB)",
-            "raci_informed": "Conselho de Administração",
+            "raci_responsible": _t("CFO / Consultor Financeiro", "CFO / Financial Advisor", "Directeur Financier / Conseiller"),
+            "raci_accountable": _t("Promotor / CEO", "Sponsor / CEO", "Promoteur / PDG"),
+            "raci_consulted": _t("Banco / DFI (BAI/BFA/BDA/AfDB)", "Bank / DFI (Commercial / AfDB)", "Banque / IFD (Banque Commerciale / BAD)"),
+            "raci_informed": _t("Conselho de Administração", "Board of Directors", "Conseil d'Administration"),
         },
         {
             "wbs_code": "2.2",
-            "title": "Civil Works & Site Utilities" if is_en else "Obras Civis, Terraplanagem & Infraestrutura",
-            "description": "Site preparation, foundations, industrial warehouse and utility hookups.",
+            "title": _t(
+                "Obras Civis, Terraplanagem & Infraestrutura",
+                "Civil Works & Site Utilities",
+                "Génie Civil, Terrassement & VRD",
+            ),
+            "description": _t(
+                "Preparação do terreno, fundações, nave industrial e ligação às redes de utilidades.",
+                "Site preparation, foundations, industrial warehouse and utility hookups.",
+                "Préparation du terrain, fondations, hangar industriel et raccordements aux réseaux.",
+            ),
             "optimistic_days": 45.0,
             "most_likely_days": 65.0,
             "pessimistic_days": 100.0,
             "phase_gate": "execution",
             "budget_allocation": round(inv * 0.34, 2),
-            "raci_responsible": "Empreiteiro EPC Civil",
-            "raci_accountable": "Director Técnico",
-            "raci_consulted": "Fiscalização de Obra",
-            "raci_informed": "Financiador / Banco",
+            "raci_responsible": _t("Empreiteiro EPC Civil", "Civil EPC Contractor", "Entreprise EPC Génie Civil"),
+            "raci_accountable": _t("Director Técnico", "Technical Director", "Directeur Technique"),
+            "raci_consulted": _t("Fiscalização de Obra", "Owner's Engineer / Supervision", "Maîtrise d'Œuvre / Contrôle"),
+            "raci_informed": _t("Financiador / Banco", "Lender / Bank", "Bailleur / Banque"),
         },
         {
             "wbs_code": "2.3",
-            "title": "Equipment Procurement & Importation" if is_en else "Procurement & Importação de Equipamentos",
-            "description": "Machinery OEM contracting, letters of credit, freight and customs.",
+            "title": _t(
+                "Procurement & Importação de Equipamentos",
+                "Equipment Procurement & Importation",
+                "Achats & Importation des Équipements",
+            ),
+            "description": _t(
+                "Contratação OEM de maquinaria, cartas de crédito, frete marítimo e desalfandegamento.",
+                "Machinery OEM contracting, letters of credit, freight and customs.",
+                "Contrats OEM d'équipements, crédits documentaires, fret et dédouanement.",
+            ),
             "optimistic_days": 40.0,
             "most_likely_days": 60.0,
             "pessimistic_days": 95.0,
             "phase_gate": "execution",
             "budget_allocation": round(inv * 0.42, 2),
-            "raci_responsible": "Gestor Procurement / Logística",
-            "raci_accountable": "CFO / Director Operações",
-            "raci_consulted": "Fornecedor OEM & Despachante",
-            "raci_informed": "Banco / Seguradora",
+            "raci_responsible": _t("Gestor Procurement / Logística", "Procurement / Logistics Manager", "Responsable Achats / Logistique"),
+            "raci_accountable": _t("CFO / Director Operações", "CFO / COO", "DAF / Directeur des Opérations"),
+            "raci_consulted": _t("Fornecedor OEM & Despachante", "OEM Supplier & Customs Broker", "Fournisseur OEM & Transitaire"),
+            "raci_informed": _t("Banco / Seguradora", "Bank / Insurer", "Banque / Assureur"),
         },
         {
             "wbs_code": "2.4",
-            "title": "Installation & Electromechanical Assembly" if is_en else "Montagem Electromecânica & Utilidades",
-            "description": "Machinery installation, transformers, solar/power backup and automation.",
+            "title": _t(
+                "Montagem Electromecânica & Utilidades",
+                "Installation & Electromechanical Assembly",
+                "Montage Électromécanique & Utilités",
+            ),
+            "description": _t(
+                "Instalação de linhas industriais, postos de transformação, solar/energia de reserva e automação.",
+                "Machinery installation, transformers, solar/power backup and automation.",
+                "Installation des équipements, transformateurs, énergie solaire/secours et automatisation.",
+            ),
             "optimistic_days": 20.0,
             "most_likely_days": 30.0,
             "pessimistic_days": 50.0,
             "phase_gate": "execution",
             "budget_allocation": round(inv * 0.10, 2),
-            "raci_responsible": "Equipa Engenharia OEM",
-            "raci_accountable": "Director Técnico",
-            "raci_consulted": "Engenheiro Segurança HSE",
-            "raci_informed": "Promotor / CEO",
+            "raci_responsible": _t("Equipa Engenharia OEM", "OEM Engineering Team", "Équipe Ingénierie OEM"),
+            "raci_accountable": _t("Director Técnico", "Technical Director", "Directeur Technique"),
+            "raci_consulted": _t("Engenheiro Segurança HSE", "HSE Safety Engineer", "Ingénieur Sécurité HSE"),
+            "raci_informed": _t("Promotor / CEO", "Sponsor / CEO", "Promoteur / PDG"),
         },
         {
             "wbs_code": "3.1",
-            "title": "Staff Recruitment & Technical Training" if is_en else "Recrutamento, Formação & SOPs Operacionais",
-            "description": "Hiring plant operators, safety protocols and ERP/SOP onboarding.",
+            "title": _t(
+                "Recrutamento, Formação & SOPs Operacionais",
+                "Staff Recruitment & Technical Training",
+                "Recrutement, Formation & Procédures SOP",
+            ),
+            "description": _t(
+                "Contratação de operadores, protocolos de segurança HSE e formação ERP/SOP.",
+                "Hiring plant operators, safety protocols and ERP/SOP onboarding.",
+                "Recrutement des opérateurs, protocoles HSE et prise en main ERP/SOP.",
+            ),
             "optimistic_days": 20.0,
             "most_likely_days": 30.0,
             "pessimistic_days": 45.0,
             "phase_gate": "commissioning",
             "budget_allocation": round(inv * 0.02, 2),
-            "raci_responsible": "Director Recursos Humanos",
-            "raci_accountable": "Director Operações",
-            "raci_consulted": "Equipa Técnica OEM",
-            "raci_informed": "Promotor / CEO",
+            "raci_responsible": _t("Director Recursos Humanos", "HR Director", "Directeur des Ressources Humaines"),
+            "raci_accountable": _t("Director Operações", "Operations Director (COO)", "Directeur des Opérations"),
+            "raci_consulted": _t("Equipa Técnica OEM", "OEM Technical Team", "Équipe Technique OEM"),
+            "raci_informed": _t("Promotor / CEO", "Sponsor / CEO", "Promoteur / PDG"),
         },
         {
             "wbs_code": "3.2",
-            "title": "Commissioning & Commercial Start-Up (COD)" if is_en else "Comissionamento, Testes & Arranque Comercial (COD)",
-            "description": "Performance tests, trial production batches and commercial operation date.",
+            "title": _t(
+                "Comissionamento, Testes & Arranque Comercial (COD)",
+                "Commissioning & Commercial Start-Up (COD)",
+                "Mise en Service, Tests & Démarrage Commercial (COD)",
+            ),
+            "description": _t(
+                "Testes de desempenho, lotes-piloto de produção e data de entrada em operação comercial.",
+                "Performance tests, trial production batches and commercial operation date.",
+                "Tests de performance, lots pilotes et date de mise en exploitation commerciale.",
+            ),
             "optimistic_days": 14.0,
             "most_likely_days": 21.0,
             "pessimistic_days": 35.0,
             "phase_gate": "commissioning",
             "budget_allocation": round(inv * 0.03, 2),
-            "raci_responsible": "Director Operações",
-            "raci_accountable": "Promotor / CEO",
-            "raci_consulted": "Auditor Independente / DFI",
-            "raci_informed": "Comité de Crédito & Clientes",
+            "raci_responsible": _t("Director Operações", "Operations Director", "Directeur des Opérations"),
+            "raci_accountable": _t("Promotor / CEO", "Sponsor / CEO", "Promoteur / PDG"),
+            "raci_consulted": _t("Auditor Independente / DFI", "Independent Engineer / DFI", "Auditeur Indépendant / IFD"),
+            "raci_informed": _t("Comité de Crédito & Clientes", "Credit Committee & Off-takers", "Comité de Crédit & Clients"),
         },
     ]
     for pkg in packages:

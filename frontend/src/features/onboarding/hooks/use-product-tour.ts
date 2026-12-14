@@ -10,8 +10,10 @@ export type TourStep = {
   target: string;
   titlePt: string;
   titleEn: string;
+  titleFr: string;
   bodyPt: string;
   bodyEn: string;
+  bodyFr: string;
   route?: string;
   tab?: string;
 };
@@ -22,8 +24,10 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     target: '[data-tour="dashboard-hero"]',
     titlePt: "Bem-vindo ao ViabilizA+",
     titleEn: "Welcome to ViabilizA+",
+    titleFr: "Bienvenue sur ViabilizA+",
     bodyPt: "O seu painel centraliza projectos, alertas de plano e actividade recente.",
     bodyEn: "Your dashboard centralizes projects, plan alerts and recent activity.",
+    bodyFr: "Votre tableau de bord centralise projets, alertes et activité récente.",
     route: "/dashboard",
   },
   {
@@ -31,8 +35,10 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     target: '[data-tour="nav-projects"]',
     titlePt: "Projectos de viabilidade",
     titleEn: "Feasibility projects",
+    titleFr: "Projets de faisabilité",
     bodyPt: "Crie estudos estruturados por sector, país e moeda.",
     bodyEn: "Create structured studies by sector, country and currency.",
+    bodyFr: "Créez des études structurées par secteur, pays et devise.",
     route: "/projects",
   },
   {
@@ -40,8 +46,10 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     target: '[data-tour="tab-ingestion"]',
     titlePt: "Ingestão rastreável",
     titleEn: "Traceable ingestion",
+    titleFr: "Ingestion traçable",
     bodyPt: "Importe Excel, faça scraping ou ingestão automática com hash SHA-256.",
     bodyEn: "Import Excel, scrape prices or run auto-ingestion with SHA-256 hashes.",
+    bodyFr: "Importez Excel ou lancez l'auto-ingestion traçable par SHA-256.",
     route: "/projects",
     tab: "ingestion",
   },
@@ -50,8 +58,10 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     target: '[data-tour="tab-analysis"]',
     titlePt: "Análise financeira",
     titleEn: "Financial analysis",
+    titleFr: "Analyse financière",
     bodyPt: "Calcule 60+ indicadores, Monte Carlo e cenários comparáveis.",
     bodyEn: "Calculate 60+ indicators, Monte Carlo and comparable scenarios.",
+    bodyFr: "Calculez 60+ indicateurs, Monte Carlo et scénarios comparables.",
     route: "/projects",
     tab: "analysis",
   },
@@ -60,8 +70,10 @@ export const PRODUCT_TOUR_STEPS: TourStep[] = [
     target: '[data-tour="tab-reports"]',
     titlePt: "Relatórios institucionais",
     titleEn: "Institutional reports",
+    titleFr: "Rapports institutionnels",
     bodyPt: "Gere PDF Internacional, BFA ou BDA com QR de verificação.",
     bodyEn: "Generate International, BFA or BDA PDFs with verification QR.",
+    bodyFr: "Générez des rapports PDF vérifiés par QR code.",
     route: "/projects",
     tab: "reports",
   },

@@ -8,128 +8,152 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
+
 # Base legal principal: Decreto Presidencial n.º 207/15 (Angola) e equivalentes fiscais SADC
 LEGAL_ASSET_CLASSES: list[dict[str, Any]] = [
     {
         "code": "land",
         "label_pt": "Terrenos, Solos e Recursos Naturais",
         "label_en": "Land & Natural Resource Sites",
+        "label_fr": "Terrains, Sols & Ressources Naturelles",
         "rate_pct": 0.0,
         "useful_life_years": 0,
         "depreciable": False,
         "pgc_account": "11.1",
         "legal_note_pt": "Não amortizável (Art. 5.º DP 207/15 / IAS 16)",
         "legal_note_en": "Non-depreciable asset (DP 207/15 / IAS 16)",
+        "legal_note_fr": "Actif non amortissable (Art. 5 DP 207/15 / IAS 16)",
     },
     {
         "code": "buildings_commercial",
         "label_pt": "Edifícios Comerciais, Escritórios & Habitação",
         "label_en": "Commercial, Office & Residential Buildings",
+        "label_fr": "Bâtiments Commerciaux, Bureaux & Logements",
         "rate_pct": 2.0,
         "useful_life_years": 50,
         "depreciable": True,
         "pgc_account": "11.2.1",
         "legal_note_pt": "Taxa anual de 2% (50 anos — Anexo DP 207/15)",
         "legal_note_en": "2.0% annual straight-line (50 yrs — Statutory Table)",
+        "legal_note_fr": "Taux annuel de 2,0% (50 ans — Tableau Légal)",
     },
     {
         "code": "buildings_industrial",
         "label_pt": "Edifícios Industriais, Armazéns & Agrícolas",
         "label_en": "Industrial Buildings, Warehouses & Agro-Structures",
+        "label_fr": "Bâtiments Industriels, Entrepôts & Agricoles",
         "rate_pct": 4.0,
         "useful_life_years": 25,
         "depreciable": True,
         "pgc_account": "11.2.2",
         "legal_note_pt": "Taxa anual de 4% (25 anos — Anexo DP 207/15)",
         "legal_note_en": "4.0% annual straight-line (25 yrs — Statutory Table)",
+        "legal_note_fr": "Taux annuel de 4,0% (25 ans — Tableau Légal)",
     },
     {
         "code": "heavy_infrastructure",
         "label_pt": "Obras Civis, Redes, Energia, Estradas & Regadio",
         "label_en": "Civil Works, Power/Water Networks & Roads",
+        "label_fr": "Génie Civil, Réseaux, Énergie, Routes & Irrigation",
         "rate_pct": 5.0,
         "useful_life_years": 20,
         "depreciable": True,
         "pgc_account": "11.2.5",
         "legal_note_pt": "Taxa anual de 5% (20 anos — Infraestruturas Permanentes)",
         "legal_note_en": "5.0% annual straight-line (20 yrs — Heavy Infrastructure)",
+        "legal_note_fr": "Taux annuel de 5,0% (20 ans — Infrastructures Lourdes)",
     },
     {
         "code": "machinery_industrial",
         "label_pt": "Máquinas, Aparelhos & Instalações Industriais",
         "label_en": "Industrial Machinery & Manufacturing Plant",
+        "label_fr": "Machines, Appareils & Installations Industrielles",
         "rate_pct": 12.5,
         "useful_life_years": 8,
         "depreciable": True,
         "pgc_account": "11.3.1",
         "legal_note_pt": "Taxa anual de 12,5% (8 anos — Grupo I Máquinas DP 207/15)",
         "legal_note_en": "12.5% annual straight-line (8 yrs — Industrial Plant)",
+        "legal_note_fr": "Taux annuel de 12,5% (8 ans — Équipements Industriels)",
     },
     {
         "code": "equipment_general",
         "label_pt": "Equipamentos Operacionais, Frio, Geradores & Clínicos",
         "label_en": "Operating Equipment, Cold-Chain & Generators",
+        "label_fr": "Équipements Opérationnels, Froid, Groupes & Cliniques",
         "rate_pct": 20.0,
         "useful_life_years": 5,
         "depreciable": True,
         "pgc_account": "11.3.4",
         "legal_note_pt": "Taxa anual de 20% (5 anos — Equipamento Diverso DP 207/15)",
         "legal_note_en": "20.0% annual straight-line (5 yrs — General Equipment)",
+        "legal_note_fr": "Taux annuel de 20,0% (5 ans — Équipements Généraux)",
     },
     {
         "code": "vehicles_heavy",
         "label_pt": "Viaturas Pesadas, Camiões, Tractores & Máquinas de Obra",
         "label_en": "Heavy Vehicles, Trucks, Tractors & Earthmoving",
+        "label_fr": "Véhicules Lourds, Camions, Tracteurs & Engins",
         "rate_pct": 20.0,
         "useful_life_years": 5,
         "depreciable": True,
         "pgc_account": "11.4.1",
         "legal_note_pt": "Taxa anual de 20% (5 anos — Transporte de Carga DP 207/15)",
         "legal_note_en": "20.0% annual straight-line (5 yrs — Heavy Transport)",
+        "legal_note_fr": "Taux annuel de 20,0% (5 ans — Transport Lourd)",
     },
     {
         "code": "vehicles_light",
         "label_pt": "Viaturas Ligeiras de Serviço & Passageiros",
         "label_en": "Light Commercial & Passenger Vehicles",
+        "label_fr": "Véhicules Utilitaires Légers & de Tourisme",
         "rate_pct": 25.0,
         "useful_life_years": 4,
         "depreciable": True,
         "pgc_account": "11.4.2",
         "legal_note_pt": "Taxa anual de 25% (4 anos — Viaturas Ligeiras DP 207/15)",
         "legal_note_en": "25.0% annual straight-line (4 yrs — Light Vehicles)",
+        "legal_note_fr": "Taux annuel de 25,0% (4 ans — Véhicules Légers)",
     },
     {
         "code": "furniture",
         "label_pt": "Mobiliário & Equipamento Administrativo",
         "label_en": "Office Furniture & Administrative Fixtures",
+        "label_fr": "Mobilier & Équipement Administratif",
         "rate_pct": 10.0,
         "useful_life_years": 10,
         "depreciable": True,
         "pgc_account": "11.5.1",
         "legal_note_pt": "Taxa anual de 10% (10 anos — Mobiliário DP 207/15)",
         "legal_note_en": "10.0% annual straight-line (10 yrs — Furniture & Fixtures)",
+        "legal_note_fr": "Taux annuel de 10,0% (10 ans — Mobilier & Agencements)",
     },
     {
         "code": "it_software",
         "label_pt": "Equipamento Informático, POS, Telecom & Software",
         "label_en": "IT Hardware, POS, Telecom & Software",
+        "label_fr": "Matériel Informatique, TPV, Télécoms & Logiciels",
         "rate_pct": 33.33,
         "useful_life_years": 3,
         "depreciable": True,
         "pgc_account": "11.5.3 / 12.2",
         "legal_note_pt": "Taxa anual de 33,33% (3 anos — Informática & Software DP 207/15)",
         "legal_note_en": "33.33% annual straight-line (3 yrs — IT & Software)",
+        "legal_note_fr": "Taux annuel de 33,33% (3 ans — Informatique & Logiciels)",
     },
     {
         "code": "intangibles",
         "label_pt": "Despesas de Instalação, Licenças & Activos Intangíveis",
         "label_en": "Pre-Operating Costs, Licenses & Intangibles",
+        "label_fr": "Frais d'Établissement, Licences & Actifs Incorporels",
         "rate_pct": 20.0,
         "useful_life_years": 5,
         "depreciable": True,
         "pgc_account": "12.1",
         "legal_note_pt": "Taxa anual de 20% (5 anos — Activos Intangíveis DP 207/15)",
         "legal_note_en": "20.0% annual straight-line (5 yrs — Intangibles & Licenses)",
+        "legal_note_fr": "Taux annuel de 20,0% (5 ans — Incorporels & Licences)",
     },
 ]
 
@@ -139,18 +163,22 @@ _COUNTRY_DEP_REGIME: dict[str, dict[str, str]] = {
     "AO": {
         "statute_pt": "Decreto Presidencial n.º 207/15 (Regime Jurídico das Reintegrações e Amortizações — AGT)",
         "statute_en": "Presidential Decree No. 207/15 (Angola Statutory Depreciation & Amortization Regime — AGT)",
+        "statute_fr": "Décret Présidentiel n° 207/15 (Régime Légal des Amortissements — AGT Angola)",
     },
     "MZ": {
         "statute_pt": "Decreto n.º 72/2013 (Regime das Amortizações do IRPC/IRPS — Autoridade Tributária MZ)",
         "statute_en": "Decree No. 72/2013 (Mozambique Corporate Tax Depreciation Schedule — AT)",
+        "statute_fr": "Décret n° 72/2013 (Régime des Amortissements IRPC/IRPS — AT Mozambique)",
     },
     "ZA": {
         "statute_pt": "Income Tax Act No. 58 of 1962 (SARS Section 11(e), 12C & 13 — Wear & Tear Allowances)",
         "statute_en": "Income Tax Act No. 58 of 1962 (SARS Section 11(e), 12C & 13 Allowances)",
+        "statute_fr": "Income Tax Act n° 58 de 1962 (SARS Sec. 11(e), 12C & 13 — Dotations fiscales)",
     },
     "NA": {
         "statute_pt": "Income Tax Act 24 of 1981 (NamRA Section 17 — Capital & Wear-and-Tear Allowances)",
         "statute_en": "Income Tax Act 24 of 1981 (NamRA Section 17 — Capital & Wear-and-Tear Allowances)",
+        "statute_fr": "Income Tax Act 24 de 1981 (NamRA Sec. 17 — Dotations aux amortissements)",
     },
 }
 
@@ -174,31 +202,45 @@ _ALIASES = {
 def get_country_depreciation_regime(country_code: str | None, language: str = "pt") -> dict[str, str]:
     raw = (country_code or "AO").strip().upper()
     code = _ALIASES.get(raw, raw)
-    is_en = (language or "pt").lower().startswith("en")
+    lang = normalize_report_lang(language)
     entry = _COUNTRY_DEP_REGIME.get(code)
     if entry:
         return {
             "country": code,
-            "statute": entry["statute_en"] if is_en else entry["statute_pt"],
+            "statute": trilingue(lang, entry["statute_pt"], entry["statute_en"], entry["statute_fr"]),
             "statute_pt": entry["statute_pt"],
             "statute_en": entry["statute_en"],
+            "statute_fr": entry["statute_fr"],
         }
     s_pt = f"IAS 16 / IFRS Activos Tangíveis & Regime Fiscal Nacional ({code})"
     s_en = f"IAS 16 / IFRS Property, Plant & Equipment & {code} National Tax Allowances"
+    s_fr = f"IAS 16 / IFRS Immobilisations Corporelles & Régime Fiscal National ({code})"
     return {
         "country": code,
-        "statute": s_en if is_en else s_pt,
+        "statute": trilingue(lang, s_pt, s_en, s_fr),
         "statute_pt": s_pt,
         "statute_en": s_en,
+        "statute_fr": s_fr,
     }
 
 
-def _accelerated_weights(country_code: str, class_code: str, default_life: int, *, solar_ratio: float = 0.0) -> tuple[list[float] | None, str | None, str | None]:
+def _accelerated_weights(
+    country_code: str,
+    class_code: str,
+    default_life: int,
+    *,
+    solar_ratio: float = 0.0,
+) -> tuple[list[float] | None, str | None, str | None, str | None]:
     """Retorna pesos anuais estatutários (somando 1.0) para regimes SADC com depreciação acelerada."""
     if country_code == "ZA":
         if class_code == "machinery_industrial":
             if solar_ratio >= 0.999:
-                return ([1.0], "100% Ano 1 (SARS Sec. 12B Energia Renovável/Solar)", "100% Year 1 (SARS Sec. 12B Renewable/Solar)")
+                return (
+                    [1.0],
+                    "100% Ano 1 (SARS Sec. 12B Energia Renovável/Solar)",
+                    "100% Year 1 (SARS Sec. 12B Renewable/Solar)",
+                    "100% Année 1 (SARS Sec. 12B Énergie Renouvelable/Solaire)",
+                )
             if solar_ratio > 0.0:
                 std_w = [0.40, 0.20, 0.20, 0.20]
                 mix = [
@@ -207,61 +249,104 @@ def _accelerated_weights(country_code: str, class_code: str, default_life: int, 
                     round((1.0 - solar_ratio) * std_w[2], 6),
                     round((1.0 - solar_ratio) * std_w[3], 6),
                 ]
-                return (mix, "Mix SARS Sec. 12B (100% Solar) + Sec. 12C (40/20/20/20 Maquinaria)", "Blend SARS Sec. 12B (100% Solar) + Sec. 12C (40/20/20/20 Machinery)")
-            return ([0.40, 0.20, 0.20, 0.20], "40% Ano 1, 20% Anos 2–4 (SARS Sec. 12C)", "40% Year 1, 20% Years 2–4 (SARS Sec. 12C)")
+                return (
+                    mix,
+                    "Mix SARS Sec. 12B (100% Solar) + Sec. 12C (40/20/20/20 Maquinaria)",
+                    "Blend SARS Sec. 12B (100% Solar) + Sec. 12C (40/20/20/20 Machinery)",
+                    "Mix SARS Sec. 12B (100% Solaire) + Sec. 12C (40/20/20/20 Machines)",
+                )
+            return (
+                [0.40, 0.20, 0.20, 0.20],
+                "40% Ano 1, 20% Anos 2–4 (SARS Sec. 12C)",
+                "40% Year 1, 20% Years 2–4 (SARS Sec. 12C)",
+                "40% Année 1, 20% Années 2–4 (SARS Sec. 12C)",
+            )
         if class_code == "equipment_general":
-            return ([0.40, 0.20, 0.20, 0.20], "40% Ano 1, 20% Anos 2–4 (SARS Sec. 12C)", "40% Year 1, 20% Years 2–4 (SARS Sec. 12C)")
+            return (
+                [0.40, 0.20, 0.20, 0.20],
+                "40% Ano 1, 20% Anos 2–4 (SARS Sec. 12C)",
+                "40% Year 1, 20% Years 2–4 (SARS Sec. 12C)",
+                "40% Année 1, 20% Années 2–4 (SARS Sec. 12C)",
+            )
         if class_code in ("buildings_industrial", "buildings_commercial"):
-            return ([0.05] * 20, "5% ao ano — 20 anos (SARS Sec. 13 / Sec. 13quin)", "5% p.a. — 20 yrs (SARS Sec. 13 / Sec. 13quin)")
+            return (
+                [0.05] * 20,
+                "5% ao ano — 20 anos (SARS Sec. 13 / Sec. 13quin)",
+                "5% p.a. — 20 yrs (SARS Sec. 13 / Sec. 13quin)",
+                "5% par an — 20 ans (SARS Sec. 13 / Sec. 13quin)",
+            )
     elif country_code == "NA":
         if class_code in ("machinery_industrial", "equipment_general", "vehicles_heavy", "vehicles_light", "it_software"):
-            return ([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], "33,33% ao ano — 3 anos (NamRA Sec. 17)", "33.33% p.a. — 3 yrs (NamRA Sec. 17)")
+            return (
+                [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0],
+                "33,33% ao ano — 3 anos (NamRA Sec. 17)",
+                "33.33% p.a. — 3 yrs (NamRA Sec. 17)",
+                "33,33% par an — 3 ans (NamRA Sec. 17)",
+            )
     elif country_code == "MZ":
         if class_code == "machinery_industrial":
-            return ([0.20] * 5, "20% ao ano — 5 anos (Dec. 72/2013 AT)", "20% p.a. — 5 yrs (Decree 72/2013 AT)")
+            return (
+                [0.20] * 5,
+                "20% ao ano — 5 anos (Dec. 72/2013 AT)",
+                "20% p.a. — 5 yrs (Decree 72/2013 AT)",
+                "20% par an — 5 ans (Décret 72/2013 AT)",
+            )
         if class_code == "it_software":
-            return ([1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0], "33,33% ao ano — 3 anos (Dec. 72/2013 AT)", "33.33% p.a. — 3 yrs (Decree 72/2013 AT)")
-    return (None, None, None)
+            return (
+                [1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0],
+                "33,33% ao ano — 3 anos (Dec. 72/2013 AT)",
+                "33.33% p.a. — 3 yrs (Decree 72/2013 AT)",
+                "33,33% par an — 3 ans (Décret 72/2013 AT)",
+            )
+    return (None, None, None, None)
 
 
-def _country_legal_note(c_spec: dict[str, Any], country_code: str, is_en: bool) -> tuple[str, str]:
+def _country_legal_note(c_spec: dict[str, Any], country_code: str) -> tuple[str, str, str]:
     """Parametriza nota legal da classe de ativo por regime país (evita 'DP 207/15' fora de Angola)."""
     note_pt = c_spec["legal_note_pt"]
     note_en = c_spec["legal_note_en"]
+    note_fr = c_spec["legal_note_fr"]
     if country_code != "AO":
         tag_pt = "Regime Fiscal Local / IAS 16" if country_code != "MZ" else "Dec. 72/2013"
         tag_en = "Local Tax Table / IAS 16"
+        tag_fr = "Tableau Fiscal Local / IAS 16"
         if country_code == "MZ":
             tag_en = "Decree 72/2013 (AT)"
+            tag_fr = "Décret 72/2013 (AT)"
         elif country_code == "ZA":
             tag_pt = "SARS Sec. 11(e)/12C"
             tag_en = "SARS Sec. 11(e)/12C"
+            tag_fr = "SARS Sec. 11(e)/12C"
         elif country_code == "NA":
             tag_pt = "NamRA Sec. 17"
             tag_en = "NamRA Sec. 17"
+            tag_fr = "NamRA Sec. 17"
         note_pt = note_pt.replace("Art. 5.º DP 207/15 / IAS 16", tag_pt).replace("DP 207/15", tag_pt)
         note_en = note_en.replace("DP 207/15 / IAS 16", tag_en).replace("Statutory Table", tag_en)
-    return note_pt, note_en
+        note_fr = note_fr.replace("Art. 5 DP 207/15 / IAS 16", tag_fr).replace("Tableau Légal", tag_fr)
+    return note_pt, note_en, note_fr
 
 
 def list_legal_asset_classes(language: str = "pt", country: str | None = "AO") -> list[dict[str, Any]]:
-    is_en = (language or "pt").lower().startswith("en")
+    lang = normalize_report_lang(language)
     c_code = _ALIASES.get((country or "AO").strip().upper(), (country or "AO").strip().upper())
     out: list[dict[str, Any]] = []
     for c in LEGAL_ASSET_CLASSES:
-        note_pt, note_en = _country_legal_note(c, c_code, is_en)
+        note_pt, note_en, note_fr = _country_legal_note(c, c_code)
         out.append({
             "code": c["code"],
             "label_pt": c["label_pt"],
             "label_en": c["label_en"],
-            "label": c["label_en"] if is_en else c["label_pt"],
+            "label_fr": c["label_fr"],
+            "label": trilingue(lang, c["label_pt"], c["label_en"], c["label_fr"]),
             "rate_pct": c["rate_pct"],
             "useful_life_years": c["useful_life_years"],
             "depreciable": c["depreciable"],
             "pgc_account": c["pgc_account"] if c_code == "AO" else f"IAS 16 ({c['pgc_account']})",
-            "legal_note": note_en if is_en else note_pt,
+            "legal_note": trilingue(lang, note_pt, note_en, note_fr),
             "legal_note_pt": note_pt,
             "legal_note_en": note_en,
+            "legal_note_fr": note_fr,
         })
     return out
 
@@ -314,7 +399,7 @@ def compute_legal_depreciation_schedule(
     language: str = "pt",
 ) -> dict[str, Any]:
     """Calcula o Mapa Legal de Reintegrações e Amortizações por classe de activo (DP 207/15 + SADC)."""
-    is_en = (language or "pt").lower().startswith("en")
+    lang = normalize_report_lang(language)
     horizon = max(1, int(horizon_years or 5))
     constr = max(0, min(max(0, horizon - 1), int(construction_years or 0)))
     salv_pct = max(0.0, float(salvage_value_pct or 0.0)) / 100.0
@@ -375,10 +460,10 @@ def compute_legal_depreciation_schedule(
         life = int(c_spec["useful_life_years"])
         rate_pct = float(c_spec["rate_pct"])
         solar_ratio = (solar_grouped.get(code, 0.0) / gross_base) if gross_base > 0 else 0.0
-        acc_weights, acc_note_pt, acc_note_en = (
+        acc_weights, acc_note_pt, acc_note_en, acc_note_fr = (
             _accelerated_weights(regime["country"], code, life, solar_ratio=solar_ratio)
             if depreciable
-            else (None, None, None)
+            else (None, None, None, None)
         )
         if acc_weights:
             life = len(acc_weights)
@@ -427,17 +512,18 @@ def compute_legal_depreciation_schedule(
             cumulative_horizon_base = cum_c
 
         share_pct = round((gross_base / total_capex_base * 100.0), 1) if total_capex_base > 0 else 0.0
-        note_pt, note_en = (
-            (acc_note_pt, acc_note_en)
-            if (acc_note_pt and acc_note_en)
-            else _country_legal_note(c_spec, regime["country"], is_en)
+        note_pt, note_en, note_fr = (
+            (acc_note_pt, acc_note_en, acc_note_fr)
+            if (acc_note_pt and acc_note_en and acc_note_fr)
+            else _country_legal_note(c_spec, regime["country"])
         )
         classes_out.append({
             "code": code,
             "pgc_account": c_spec["pgc_account"] if regime["country"] == "AO" else f"IAS 16 ({c_spec['pgc_account']})",
-            "label": c_spec["label_en"] if is_en else c_spec["label_pt"],
+            "label": trilingue(lang, c_spec["label_pt"], c_spec["label_en"], c_spec["label_fr"]),
             "label_pt": c_spec["label_pt"],
             "label_en": c_spec["label_en"],
+            "label_fr": c_spec["label_fr"],
             "items_count": items_count.get(code, 0),
             "gross_value_base": gross_base,
             "gross_value": round(gross_base * fx, 2),
@@ -455,9 +541,10 @@ def compute_legal_depreciation_schedule(
             "cumulative_horizon": round(cumulative_horizon_base * fx, 2),
             "net_book_value_end_base": round(gross_base - cumulative_horizon_base, 2),
             "net_book_value_end": round((gross_base - cumulative_horizon_base) * fx, 2),
-            "legal_note": note_en if is_en else note_pt,
+            "legal_note": trilingue(lang, note_pt, note_en, note_fr),
             "legal_note_pt": note_pt,
             "legal_note_en": note_en,
+            "legal_note_fr": note_fr,
         })
 
     total_depreciable_base = round(sum(c["depreciable_base_aoa"] for c in classes_out), 2)
@@ -471,6 +558,7 @@ def compute_legal_depreciation_schedule(
         "statute": regime["statute"],
         "statute_pt": regime["statute_pt"],
         "statute_en": regime["statute_en"],
+        "statute_fr": regime["statute_fr"],
         "total_capex_base": total_capex_base,
         "total_capex": round(total_capex_base * fx, 2),
         "total_depreciable_base": total_depreciable_base,

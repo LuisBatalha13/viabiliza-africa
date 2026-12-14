@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { reportsApi } from "@/lib/api/reports-api";
 import { formatDateTime } from "@/lib/utils/format";
@@ -154,7 +155,12 @@ export function SendReportEmailModal({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-semibold uppercase tracking-wider text-teal-700">
-                {locale === "en" ? "Email service · PDF attached" : "Serviço de e-mail · PDF em anexo"}
+                {tri(
+                  locale,
+                  "Serviço de e-mail · PDF em anexo",
+                  "Email service · PDF attached",
+                  "Service e-mail · PDF en pièce jointe",
+                )}
               </p>
               <p className="mt-1 truncate text-base font-semibold text-zinc-900">
                 {report?.title || report?.report_type_label || t("common.report")}
@@ -207,7 +213,7 @@ export function SendReportEmailModal({
                     if (report) resetForm(report);
                   }}
                 >
-                  {locale === "en" ? "Send another" : "Enviar outro"}
+                  {tri(locale, "Enviar outro", "Send another", "Envoyer un autre")}
                 </Button>
                 <Button onClick={handleClose}>{t("common.close")}</Button>
               </div>

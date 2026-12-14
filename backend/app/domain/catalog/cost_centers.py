@@ -8,70 +8,88 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
+
 STANDARD_COST_CENTERS: list[dict[str, Any]] = [
     {
         "code": "CC-01",
         "label_pt": "CC-01 · Produção & Operações Directas",
         "label_en": "CC-01 · Production & Direct Operations",
+        "label_fr": "CC-01 · Production & Opérations Directes",
         "nature": "direct",
         "nature_pt": "Custo Directo Produtivo",
         "nature_en": "Direct Operating Cost",
+        "nature_fr": "Coût Direct de Production",
     },
     {
         "code": "CC-02",
         "label_pt": "CC-02 · Logística, Frota & Abastecimento",
         "label_en": "CC-02 · Logistics, Fleet & Supply Chain",
+        "label_fr": "CC-02 · Logistique, Flotte & Approvisionnement",
         "nature": "direct",
         "nature_pt": "Custo Directo Logístico",
         "nature_en": "Direct Logistics Cost",
+        "nature_fr": "Coût Direct Logistique",
     },
     {
         "code": "CC-03",
         "label_pt": "CC-03 · Comercial, Vendas & Marketing",
         "label_en": "CC-03 · Commercial, Sales & Marketing",
+        "label_fr": "CC-03 · Commercial, Ventes & Marketing",
         "nature": "semi_direct",
         "nature_pt": "Estrutura Comercial",
         "nature_en": "Commercial Overhead",
+        "nature_fr": "Structure Commerciale",
     },
     {
         "code": "CC-04",
         "label_pt": "CC-04 · Administração, Finanças & Estrutura Geral",
         "label_en": "CC-04 · Administration, Finance & General Overhead",
+        "label_fr": "CC-04 · Administration, Finance & Frais Généraux",
         "nature": "overhead",
         "nature_pt": "Custo Fixo de Estrutura (G & A)",
         "nature_en": "General & Admin Overhead (G & A)",
+        "nature_fr": "Frais Généraux & Administratifs (G & A)",
     },
     {
         "code": "CC-05",
         "label_pt": "CC-05 · Manutenção, Engenharia, Qualidade & HSE",
         "label_en": "CC-05 · Maintenance, Engineering, QA & HSE",
+        "label_fr": "CC-05 · Maintenance, Ingénierie, Qualité & HSE",
         "nature": "semi_direct",
         "nature_pt": "Suporte Técnico & HSE",
         "nature_en": "Technical Support & HSE",
+        "nature_fr": "Support Technique & HSE",
     },
     {
         "code": "CC-06",
         "label_pt": "CC-06 · Infraestrutura, Obras Civis & Expansão",
         "label_en": "CC-06 · Infrastructure, Civil Works & Expansion",
+        "label_fr": "CC-06 · Infrastructure, Génie Civil & Expansion",
         "nature": "capex_infra",
         "nature_pt": "Implantação & Infraestrutura",
         "nature_en": "Infrastructure & Civil Capex",
+        "nature_fr": "Implantation & Infrastructure",
     },
     {
         "code": "CC-07",
         "label_pt": "CC-07 · Tecnologia, Cloud, Segurança & Telecom",
         "label_en": "CC-07 · Technology, Cloud, Cybersecurity & Telecom",
+        "label_fr": "CC-07 · Technologie, Cloud, Cybersécurité & Télécoms",
         "nature": "direct",
         "nature_pt": "Tecnologia & Plataformas",
         "nature_en": "Technology & Digital Platforms",
+        "nature_fr": "Technologie & Plateformes Numériques",
     },
     {
         "code": "CC-08",
         "label_pt": "CC-08 · Regulatório, Licenciamento, Auditoria & Compliance",
         "label_en": "CC-08 · Regulatory, Licensing, Audit & Compliance",
+        "label_fr": "CC-08 · Réglementaire, Licences, Audit & Conformité",
         "nature": "overhead",
         "nature_pt": "Conformidade & Regulatório",
         "nature_en": "Regulatory & Compliance Overhead",
+        "nature_fr": "Conformité & Réglementation",
     },
 ]
 
@@ -79,15 +97,16 @@ _CC_MAP: dict[str, dict[str, Any]] = {c["code"]: c for c in STANDARD_COST_CENTER
 
 
 def list_cost_centers(language: str = "pt") -> list[dict[str, Any]]:
-    is_en = (language or "pt").lower().startswith("en")
+    lang = normalize_report_lang(language)
     return [
         {
             "code": c["code"],
             "label_pt": c["label_pt"],
             "label_en": c["label_en"],
-            "label": c["label_en"] if is_en else c["label_pt"],
+            "label_fr": c["label_fr"],
+            "label": trilingue(lang, c["label_pt"], c["label_en"], c["label_fr"]),
             "nature": c["nature"],
-            "nature_label": c["nature_en"] if is_en else c["nature_pt"],
+            "nature_label": trilingue(lang, c["nature_pt"], c["nature_en"], c["nature_fr"]),
         }
         for c in STANDARD_COST_CENTERS
     ]
@@ -127,7 +146,7 @@ def compute_cost_center_analytics(
     language: str = "pt",
 ) -> dict[str, Any]:
     """Calcula a matriz de Contabilidade Analítica por Centros de Custos e DRE Analítica."""
-    is_en = (language or "pt").lower().startswith("en")
+    lang = normalize_report_lang(language)
     fx = float(exchange_rate or 1.0)
 
     buckets: dict[str, dict[str, Any]] = {}
@@ -140,13 +159,15 @@ def compute_cost_center_analytics(
         if std:
             buckets[key] = {
                 "code": std["code"],
-                "label": std["label_en"] if is_en else std["label_pt"],
+                "label": trilingue(lang, std["label_pt"], std["label_en"], std["label_fr"]),
                 "label_pt": std["label_pt"],
                 "label_en": std["label_en"],
+                "label_fr": std["label_fr"],
                 "nature": std["nature"],
-                "nature_label": std["nature_en"] if is_en else std["nature_pt"],
+                "nature_label": trilingue(lang, std["nature_pt"], std["nature_en"], std["nature_fr"]),
                 "nature_label_pt": std["nature_pt"],
                 "nature_label_en": std["nature_en"],
+                "nature_label_fr": std["nature_fr"],
                 "capex_base": 0.0,
                 "opex_base": 0.0,
                 "items_count": 0,
@@ -157,10 +178,12 @@ def compute_cost_center_analytics(
                 "label": key,
                 "label_pt": key,
                 "label_en": key,
+                "label_fr": key,
                 "nature": "direct" if "prod" in key.lower() or "oper" in key.lower() else "overhead",
-                "nature_label": ("Custom Cost Center" if is_en else "Centro Personalizado"),
+                "nature_label": trilingue(lang, "Centro Personalizado", "Custom Cost Center", "Centre Personnalisé"),
                 "nature_label_pt": "Centro Personalizado",
                 "nature_label_en": "Custom Cost Center",
+                "nature_label_fr": "Centre Personnalisé",
                 "capex_base": 0.0,
                 "opex_base": 0.0,
                 "items_count": 0,
@@ -227,10 +250,12 @@ def compute_cost_center_analytics(
             "label": b["label"],
             "label_pt": b["label_pt"],
             "label_en": b["label_en"],
+            "label_fr": b["label_fr"],
             "nature": b["nature"],
             "nature_label": b["nature_label"],
             "nature_label_pt": b["nature_label_pt"],
             "nature_label_en": b["nature_label_en"],
+            "nature_label_fr": b["nature_label_fr"],
             "items_count": b["items_count"],
             "capex_base": c_val,
             "capex": round(c_val * fx, 2),

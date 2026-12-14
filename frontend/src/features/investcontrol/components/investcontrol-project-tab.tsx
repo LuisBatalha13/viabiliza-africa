@@ -25,6 +25,7 @@ import { Modal } from "@/components/ui/modal";
 import { Select } from "@/components/ui/select";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { investControlApi } from "@/lib/api/investcontrol-api";
 import type {
@@ -38,12 +39,20 @@ type SubView = "evm" | "variance" | "changes" | "covenants";
 
 function SCurveSvg({
   points,
-  en,
+  locale,
+  intlLocale,
 }: {
   points: { period: string; pv: number; ev: number; ac: number }[];
-  en: boolean;
+  locale: string;
+  intlLocale: string;
 }) {
-  const safe = points.length >= 2 ? points : [{ period: "T0", pv: 0, ev: 0, ac: 0 }, ...(points.length ? points : [{ period: "Atual", pv: 0, ev: 0, ac: 0 }])];
+  const safe =
+    points.length >= 2
+      ? points
+      : [
+          { period: "T0", pv: 0, ev: 0, ac: 0 },
+          ...(points.length ? points : [{ period: tri(locale, "Actual", "Current", "Actuel"), pv: 0, ev: 0, ac: 0 }]),
+        ];
   const W = 680;
   const H = 220;
   const padL = 56;
@@ -68,7 +77,7 @@ function SCurveSvg({
             <g key={t}>
               <line x1={padL} x2={W - padR} y1={y} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
               <text x={padL - 6} y={y + 3} textAnchor="end" fontSize="10" fill="#64748b">
-                {Math.round(maxVal * t).toLocaleString("pt-PT")}
+                {Math.round(maxVal * t).toLocaleString(intlLocale)}
               </text>
             </g>
           );
@@ -89,15 +98,15 @@ function SCurveSvg({
       <div className="mt-1 flex flex-wrap gap-5 px-2 text-xs text-slate-600">
         <span className="flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-slate-500" />
-          {en ? "PV (Planned Value)" : "PV (Valor Planeado)"}
+          {tri(locale, "PV (Valor Planeado)", "PV (Planned Value)", "VP (Valeur Planifiée)")}
         </span>
         <span className="flex items-center gap-1.5 font-semibold text-[#0B2265]">
           <span className="inline-block h-1 w-4 bg-[#0B2265]" />
-          {en ? "EV (Earned Value)" : "EV (Valor Agregado)"}
+          {tri(locale, "EV (Valor Agregado)", "EV (Earned Value)", "VA (Valeur Acquise)")}
         </span>
         <span className="flex items-center gap-1.5 font-semibold text-amber-700">
           <span className="inline-block h-1 w-4 bg-amber-600" />
-          {en ? "AC (Actual Cost)" : "AC (Custo Real)"}
+          {tri(locale, "AC (Custo Real)", "AC (Actual Cost)", "CR (Coût Réel)")}
         </span>
       </div>
     </div>
@@ -111,8 +120,7 @@ export function InvestControlProjectTab({
   project: Project;
   onProjectUpdated?: () => void;
 }) {
-  const { locale, formatMoney } = useI18n();
-  const en = locale === "en";
+  const { locale, intlLocale, formatMoney } = useI18n();
   const [data, setData] = useState<InvestControlDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activating, setActivating] = useState(false);
@@ -150,7 +158,11 @@ export function InvestControlProjectTab({
     try {
       setData(await investControlApi.getDashboard(project.id, locale));
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Erro ao carregar InvestControl 360");
+      toast.error(
+        e instanceof ApiError
+          ? e.message
+          : tri(locale, "Erro ao carregar InvestControl 360", "Error loading InvestControl 360", "Erreur lors du chargement d'InvestControl 360"),
+      );
     } finally {
       setLoading(false);
     }
@@ -169,14 +181,21 @@ export function InvestControlProjectTab({
         locale,
       );
       toast.success(
-        en
-          ? "Study approved! Baseline frozen & InvestControl 360 Terminal activated."
-          : "Estudo aprovado! Linha de base congelada e Terminal InvestControl 360 activado.",
+        tri(
+          locale,
+          "Estudo aprovado! Linha de base congelada e Terminal InvestControl 360 activado.",
+          "Study approved! Baseline frozen & InvestControl 360 Terminal activated.",
+          "Étude approuvée ! Référentiel figé et Terminal InvestControl 360 activé.",
+        ),
       );
       await load();
       onProjectUpdated?.();
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Erro ao activar InvestControl 360");
+      toast.error(
+        e instanceof ApiError
+          ? e.message
+          : tri(locale, "Erro ao activar InvestControl 360", "Error activating InvestControl 360", "Erreur lors de l'activation d'InvestControl 360"),
+      );
     } finally {
       setActivating(false);
     }
@@ -198,11 +217,22 @@ export function InvestControlProjectTab({
         revenue_actual: measGroup === "REVENUE" ? Number(measRev || measActual || 0) : 0,
         evidence_ref: measRef || undefined,
       });
-      toast.success(en ? "Execution measurement logged" : "Medição física/financeira registada com sucesso");
+      toast.success(
+        tri(
+          locale,
+          "Medição física/financeira registada com sucesso",
+          "Execution measurement logged",
+          "Mesure physique/financière enregistrée avec succès",
+        ),
+      );
       setMeasOpen(false);
       await load();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao registar medição");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao registar medição", "Error logging measurement", "Erreur lors de l'enregistrement de la mesure"),
+      );
     } finally {
       setSavingMeas(false);
     }
@@ -217,7 +247,7 @@ export function InvestControlProjectTab({
       });
       setChgSim(sim);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro na simulação");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro na simulação", "Simulation error", "Erreur de simulation"));
     }
   }
 
@@ -234,13 +264,20 @@ export function InvestControlProjectTab({
         delta_days: Number(chgDeltaDays || 0),
         justification: chgJust || undefined,
       });
-      toast.success(en ? "Change Request submitted" : "Pedido de Alteração submetido com impacto simulado");
+      toast.success(
+        tri(
+          locale,
+          "Pedido de Alteração submetido com impacto simulado",
+          "Change Request submitted",
+          "Demande de modification soumise avec impact simulé",
+        ),
+      );
       setChgOpen(false);
       setChgTitle("");
       setChgSim(null);
       await load();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao submeter pedido");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao submeter pedido", "Error submitting request", "Erreur lors de la soumission"));
     } finally {
       setSavingChg(false);
     }
@@ -249,10 +286,19 @@ export function InvestControlProjectTab({
   async function handleDecideChange(id: string, status: "approved" | "rejected") {
     try {
       await investControlApi.decideChangeRequest(project.id, id, { status });
-      toast.success(status === "approved" ? "Change Order aprovado e reflectido na baseline" : "Change Order rejeitado");
+      toast.success(
+        status === "approved"
+          ? tri(
+              locale,
+              "Change Order aprovado e reflectido na baseline",
+              "Change Order approved and applied to baseline",
+              "Avenant approuvé et appliqué au référentiel",
+            )
+          : tri(locale, "Change Order rejeitado", "Change Order rejected", "Avenant rejeté"),
+      );
       await load();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao decidir Change Order");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao decidir Change Order", "Error deciding Change Order", "Erreur lors de la décision sur l'avenant"));
     }
   }
 
@@ -267,7 +313,7 @@ export function InvestControlProjectTab({
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao gerar PDF");
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Erro ao gerar PDF", "Error generating PDF", "Erreur lors de la génération du PDF"));
     } finally {
       setExporting(false);
     }
@@ -281,11 +327,23 @@ export function InvestControlProjectTab({
       value: w.wbs_code,
       label: `${w.wbs_code} — ${w.title}`,
     }));
-    return list.length ? list : [{ value: "WBS.1", label: "WBS.1 — Implantação Geral" }];
-  }, [data?.wbs_packages]);
+    return list.length
+      ? list
+      : [{ value: "WBS.1", label: tri(locale, "WBS.1 — Implantação Geral", "WBS.1 — General Implementation", "WBS.1 — Implantation Générale") }];
+  }, [data?.wbs_packages, locale]);
 
   if (loading && !data) {
-    return <PageLoader layout="embedded" message="A carregar Terminal InvestControl 360..." />;
+    return (
+      <PageLoader
+        layout="embedded"
+        message={tri(
+          locale,
+          "A carregar Terminal InvestControl 360...",
+          "Loading InvestControl 360 Terminal...",
+          "Chargement du Terminal InvestControl 360...",
+        )}
+      />
+    );
   }
 
   if (!data?.activated || !data.baseline || !data.evm) {
@@ -298,30 +356,48 @@ export function InvestControlProjectTab({
                 TERMINAL VIABILIZA+ INVESTCONTROL 360 · PIPM / EXECUTE
               </p>
               <h2 className="mt-1 text-xl font-bold sm:text-2xl">
-                {en
-                  ? "Post-Approval Execution & Performance Management"
-                  : "Controlo de Execução & Performance Pós-Aprovação"}
+                {tri(
+                  locale,
+                  "Controlo de Execução & Performance Pós-Aprovação",
+                  "Post-Approval Execution & Performance Management",
+                  "Pilotage d'Exécution & Performance Post-Approbation",
+                )}
               </h2>
               <p className="mt-1.5 max-w-2xl text-sm text-slate-200">
-                {en
-                  ? "Freeze the approved study baseline (CAPEX WBS, OPEX, Revenue & Target IRR/DSCR), generate the 8-package UNIDO PIP schedule, and track live S-Curve EVM, change orders and covenants."
-                  : "Ao aprovar o estudo de viabilidade, o sistema congela a Linha de Base imutável (CAPEX WBS CAP-*, OPEX, Receitas e TIR/VAL/DSCR alvo), activa o cronograma PIP e abre o cockpit EVM com Curva S, Change Orders e Covenants."}
+                {tri(
+                  locale,
+                  "Ao aprovar o estudo de viabilidade, o sistema congela a Linha de Base imutável (CAPEX WBS CAP-*, OPEX, Receitas e TIR/VAL/DSCR alvo), activa o cronograma PIP e abre o cockpit EVM com Curva S, Change Orders e Covenants.",
+                  "Freeze the approved study baseline (CAPEX WBS, OPEX, Revenue & Target IRR/DSCR), generate the 8-package UNIDO PIP schedule, and track live S-Curve EVM, change orders and covenants.",
+                  "À l'approbation de l'étude, le système fige le référentiel immuable (CAPEX WBS CAP-*, OPEX, Revenus et TRI/VAN/DSCR cibles), active le planning PIP et ouvre le cockpit EVM avec Courbe en S, avenants et covenants.",
+                )}
               </p>
             </div>
             <Link
               href="/investcontrol"
               className="rounded-lg border border-white/25 bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20"
             >
-              {en ? "Open Terminal 360 Portfolio" : "Abrir Terminal InvestControl 360"}
+              {tri(locale, "Abrir Terminal InvestControl 360", "Open Terminal 360 Portfolio", "Ouvrir le Portefeuille Terminal 360")}
             </Link>
           </div>
 
           <div className="grid gap-3 pt-2 sm:grid-cols-4">
             {[
-              { t: "1. Baseline Freeze", d: "Snapshot SHA-256 CAP-*/OPE-*/PRD-*" },
-              { t: "2. Motor EVM", d: "PV, EV, AC, CPI, SPI & Curva S" },
-              { t: "3. Change Orders", d: "Simulação de impacto na TIR/VAL" },
-              { t: "4. ERP & Covenants", d: "DSCR real e bloqueio de tranches" },
+              {
+                t: tri(locale, "1. Congelamento da Baseline", "1. Baseline Freeze", "1. Gel du Référentiel"),
+                d: tri(locale, "Snapshot SHA-256 CAP-*/OPE-*/PRD-*", "SHA-256 Snapshot CAP-*/OPE-*/PRD-*", "Instantané SHA-256 CAP-*/OPE-*/PRD-*"),
+              },
+              {
+                t: tri(locale, "2. Motor EVM", "2. EVM Engine", "2. Moteur EVM"),
+                d: tri(locale, "PV, EV, AC, CPI, SPI & Curva S", "PV, EV, AC, CPI, SPI & S-Curve", "VP, VA, CR, CPI, SPI & Courbe en S"),
+              },
+              {
+                t: tri(locale, "3. Change Orders", "3. Change Orders", "3. Avenants"),
+                d: tri(locale, "Simulação de impacto na TIR/VAL", "IRR/NPV impact simulation", "Simulation d'impact sur TRI/VAN"),
+              },
+              {
+                t: tri(locale, "4. ERP & Covenants", "4. ERP & Covenants", "4. ERP & Covenants"),
+                d: tri(locale, "DSCR real e bloqueio de tranches", "Live DSCR and tranche locks", "DSCR réel et blocage des tranches"),
+              },
             ].map((b) => (
               <div key={b.t} className="rounded-xl border border-white/15 bg-white/5 p-3">
                 <p className="text-xs font-bold text-amber-300">{b.t}</p>
@@ -337,9 +413,12 @@ export function InvestControlProjectTab({
               className="bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold"
             >
               <Rocket className="h-4 w-4" />
-              {en
-                ? "Approve Study & Activate InvestControl 360"
-                : "Aprovar Estudo & Activar Terminal InvestControl 360"}
+              {tri(
+                locale,
+                "Aprovar Estudo & Activar Terminal InvestControl 360",
+                "Approve Study & Activate InvestControl 360",
+                "Approuver l'Étude & Activer InvestControl 360",
+              )}
             </Button>
           </div>
         </div>
@@ -358,14 +437,14 @@ export function InvestControlProjectTab({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
-              Baseline v{baseline.version} Congelada
+              {tri(locale, `Baseline v${baseline.version} Congelada`, `Baseline v${baseline.version} Frozen`, `Référentiel v${baseline.version} Figé`)}
             </span>
             <span className="text-[11px] text-slate-300">
               SHA-256 · {baseline.baseline_hash.slice(0, 12)}…
             </span>
             {data.disbursement_blocked_by_covenants ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                <Lock className="h-3 w-3" /> Desembolso Bloqueado por Covenant
+                <Lock className="h-3 w-3" /> {tri(locale, "Desembolso Bloqueado por Covenant", "Disbursement Blocked by Covenant", "Décaissement Bloqué par Covenant")}
               </span>
             ) : null}
           </div>
@@ -373,12 +452,12 @@ export function InvestControlProjectTab({
             Terminal ViabilizA+ InvestControl 360 — {project.name}
           </h2>
           <p className="text-xs text-slate-200">
-            Alvo Estudo: VAL {fmt(baseline.target_npv)} · TIR {baseline.target_irr_pct.toFixed(1)}% · DSCR {baseline.target_dscr.toFixed(2)}x
+            {tri(locale, "Alvo Estudo", "Study Target", "Cible Étude")}: {tri(locale, "VAL", "NPV", "VAN")} {fmt(baseline.target_npv)} · {tri(locale, "TIR", "IRR", "TRI")} {baseline.target_irr_pct.toFixed(1)}% · DSCR {baseline.target_dscr.toFixed(2)}x
             {data.live_impact ? (
               <>
                 {"  "}|{"  "}
                 <span className="font-semibold text-amber-200">
-                  Pós-Desvios: TIR {data.live_impact.simulated_irr_pct.toFixed(1)}% · DSCR {data.live_impact.live_dscr.toFixed(2)}x
+                  {tri(locale, "Pós-Desvios", "Post-Variance", "Post-Écarts")}: {tri(locale, "TIR", "IRR", "TRI")} {data.live_impact.simulated_irr_pct.toFixed(1)}% · DSCR {data.live_impact.live_dscr.toFixed(2)}x
                 </span>
               </>
             ) : null}
@@ -388,11 +467,11 @@ export function InvestControlProjectTab({
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="secondary" onClick={() => setMeasOpen(true)}>
             <Plus className="h-4 w-4" />
-            {en ? "Log Measurement" : "Registar Medição"}
+            {tri(locale, "Registar Medição", "Log Measurement", "Saisir une Mesure")}
           </Button>
           <Button size="sm" variant="secondary" onClick={() => setChgOpen(true)}>
             <GitPullRequest className="h-4 w-4" />
-            Change Order
+            {tri(locale, "Change Order", "Change Order", "Avenant")}
           </Button>
           <Button
             size="sm"
@@ -409,29 +488,29 @@ export function InvestControlProjectTab({
       {/* Cartões KPI EVM */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold uppercase text-slate-500">BAC (CAPEX Aprovado)</p>
+          <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "BAC (CAPEX Aprovado)", "BAC (Approved CAPEX)", "BAC (CAPEX Approuvé)")}</p>
           <p className="mt-1 text-lg font-bold tabular-nums text-[#0B2265]">{fmt(evm.bac)}</p>
-          <p className="text-[11px] text-slate-500">Comprometido: {fmt(evm.committed)}</p>
+          <p className="text-[11px] text-slate-500">{tri(locale, "Comprometido", "Committed", "Engagé")}: {fmt(evm.committed)}</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold uppercase text-slate-500">AC (Realizado)</p>
+          <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "AC (Realizado)", "AC (Actual Cost)", "AC (Coût Réel)")}</p>
           <p className="mt-1 text-lg font-bold tabular-nums text-amber-700">{fmt(evm.ac)}</p>
-          <p className="text-[11px] text-slate-500">Queima CAPEX: {evm.capex_burn_pct.toFixed(1)}%</p>
+          <p className="text-[11px] text-slate-500">{tri(locale, "Queima CAPEX", "CAPEX Burn", "Consommation CAPEX")}: {evm.capex_burn_pct.toFixed(1)}%</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <p className="text-[11px] font-semibold uppercase text-slate-500">Avanço Físico (EV)</p>
+          <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Avanço Físico (EV)", "Physical Progress (EV)", "Avancement Physique (VA)")}</p>
           <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">{evm.weighted_physical_pct.toFixed(1)}%</p>
           <p className="text-[11px] text-slate-500">EV: {fmt(evm.ev)}</p>
         </div>
         <div className={cn("rounded-xl border p-3.5", cpiHealthy ? "border-emerald-200 bg-emerald-50/40" : "border-rose-200 bg-rose-50/50")}>
-          <p className="text-[11px] font-semibold uppercase text-slate-600">CPI (Custo)</p>
+          <p className="text-[11px] font-semibold uppercase text-slate-600">{tri(locale, "CPI (Custo)", "CPI (Cost)", "CPI (Coût)")}</p>
           <p className={cn("mt-1 text-lg font-bold tabular-nums", cpiHealthy ? "text-emerald-800" : "text-rose-800")}>
             {evm.cpi.toFixed(2)}x
           </p>
           <p className="text-[11px] text-slate-600">EAC: {fmt(evm.eac)}</p>
         </div>
         <div className={cn("rounded-xl border p-3.5", spiHealthy ? "border-emerald-200 bg-emerald-50/40" : "border-amber-200 bg-amber-50/50")}>
-          <p className="text-[11px] font-semibold uppercase text-slate-600">SPI (Prazo)</p>
+          <p className="text-[11px] font-semibold uppercase text-slate-600">{tri(locale, "SPI (Prazo)", "SPI (Schedule)", "SPI (Délai)")}</p>
           <p className={cn("mt-1 text-lg font-bold tabular-nums", spiHealthy ? "text-emerald-800" : "text-amber-800")}>
             {evm.spi.toFixed(2)}x
           </p>
@@ -445,13 +524,18 @@ export function InvestControlProjectTab({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 font-bold text-amber-950">
               <AlertTriangle className="h-4 w-4 text-amber-700" />
-              Observatório V-MICO: {data.vmico_market_alerts.alerts_count} variação(ões) de preço com impacto potencial no EAC/CPI
+              {tri(
+                locale,
+                `Observatório V-MICO: ${data.vmico_market_alerts.alerts_count} variação(ões) de preço com impacto potencial no EAC/CPI`,
+                `V-MICO Observatory: ${data.vmico_market_alerts.alerts_count} price drift alert(s) impacting EAC/CPI`,
+                `Observatoire V-MICO : ${data.vmico_market_alerts.alerts_count} variation(s) de prix impactant EAC/CPI`,
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-amber-900">
-              <span>Exposição EAC: +{fmt(data.vmico_market_alerts.estimated_eac_exposure_delta)}</span>
-              <span>CPI Projectado: {data.vmico_market_alerts.projected_cpi_with_market_drift.toFixed(2)}x</span>
+              <span>{tri(locale, "Exposição EAC", "EAC Exposure", "Exposition EAC")}: +{fmt(data.vmico_market_alerts.estimated_eac_exposure_delta)}</span>
+              <span>{tri(locale, "CPI Projectado", "Projected CPI", "CPI Projeté")}: {data.vmico_market_alerts.projected_cpi_with_market_drift.toFixed(2)}x</span>
               <Link href="/connect" className="underline hover:text-[#0B2265]">
-                Abrir V-MICO →
+                {tri(locale, "Abrir V-MICO →", "Open V-MICO →", "Ouvrir V-MICO →")}
               </Link>
             </div>
           </div>
@@ -475,10 +559,10 @@ export function InvestControlProjectTab({
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-2">
         {(
           [
-            { id: "evm", label: en ? "S-Curve & WBS" : "Curva S & Pacotes WBS", icon: TrendingUp },
-            { id: "variance", label: en ? "CAPEX/OPEX Variance" : "Variância CAP-* / OPE-* / PRD-*", icon: ClipboardCheck },
-            { id: "changes", label: `Change Orders (${data.change_requests?.length ?? 0})`, icon: GitPullRequest },
-            { id: "covenants", label: en ? "Covenants & ERP" : "Covenants & Terminal ERP", icon: ShieldAlert },
+            { id: "evm", label: tri(locale, "Curva S & Pacotes WBS", "S-Curve & WBS", "Courbe en S & Lots WBS"), icon: TrendingUp },
+            { id: "variance", label: tri(locale, "Variância CAP-* / OPE-* / PRD-*", "CAPEX/OPEX Variance", "Écarts CAP-* / OPE-* / PRD-*"), icon: ClipboardCheck },
+            { id: "changes", label: `${tri(locale, "Change Orders", "Change Orders", "Avenants")} (${data.change_requests?.length ?? 0})`, icon: GitPullRequest },
+            { id: "covenants", label: tri(locale, "Covenants & Terminal ERP", "Covenants & ERP", "Covenants & Terminal ERP"), icon: ShieldAlert },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -505,14 +589,14 @@ export function InvestControlProjectTab({
           <Card variant="panel" className="lg:col-span-7">
             <CardHeader
               eyebrow="EVM TELEMETRY"
-              title={en ? "Cumulative S-Curve (PV vs EV vs AC)" : "Curva S Acumulada (PV vs EV vs AC)"}
+              title={tri(locale, "Curva S Acumulada (PV vs EV vs AC)", "Cumulative S-Curve (PV vs EV vs AC)", "Courbe en S Cumulée (VP vs VA vs CR)")}
             />
-            <SCurveSvg points={data.s_curve ?? []} en={en} />
+            <SCurveSvg points={data.s_curve ?? []} locale={locale} intlLocale={intlLocale} />
           </Card>
           <Card variant="panel" className="lg:col-span-5">
             <CardHeader
               eyebrow="UNIDO IPPA PIP"
-              title={en ? "WBS Physical Progress" : "Avanço por Pacote WBS"}
+              title={tri(locale, "Avanço por Pacote WBS", "WBS Physical Progress", "Avancement par Lot WBS")}
             />
             <div className="space-y-3">
               {(data.wbs_packages ?? []).map((w) => (
@@ -540,19 +624,19 @@ export function InvestControlProjectTab({
         <Card variant="panel">
           <CardHeader
             eyebrow="ANALYTICAL WBS LEDGER"
-            title={en ? "Approved Baseline vs Committed vs Actual" : "Orçamento Aprovado vs Comprometido vs Realizado"}
+            title={tri(locale, "Orçamento Aprovado vs Comprometido vs Realizado", "Approved Baseline vs Committed vs Actual", "Budget Approuvé vs Engagé vs Réalisé")}
           />
           <div className="overflow-x-auto">
             <table className="min-w-full text-left text-xs">
               <thead className="bg-slate-900 text-[11px] uppercase text-white">
                 <tr>
-                  <th className="px-3 py-2.5">Grupo</th>
-                  <th className="px-3 py-2.5">Código</th>
-                  <th className="px-3 py-2.5">Descrição</th>
-                  <th className="px-3 py-2.5 text-right">Orçado Revisto</th>
-                  <th className="px-3 py-2.5 text-right">Comprometido</th>
-                  <th className="px-3 py-2.5 text-right">Realizado</th>
-                  <th className="px-3 py-2.5 text-right">Desvio %</th>
+                  <th className="px-3 py-2.5">{tri(locale, "Grupo", "Group", "Groupe")}</th>
+                  <th className="px-3 py-2.5">{tri(locale, "Código", "Code", "Code")}</th>
+                  <th className="px-3 py-2.5">{tri(locale, "Descrição", "Description", "Description")}</th>
+                  <th className="px-3 py-2.5 text-right">{tri(locale, "Orçado Revisto", "Revised Budget", "Budget Révisé")}</th>
+                  <th className="px-3 py-2.5 text-right">{tri(locale, "Comprometido", "Committed", "Engagé")}</th>
+                  <th className="px-3 py-2.5 text-right">{tri(locale, "Realizado", "Actual", "Réalisé")}</th>
+                  <th className="px-3 py-2.5 text-right">{tri(locale, "Desvio %", "Variance %", "Écart %")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -585,11 +669,13 @@ export function InvestControlProjectTab({
         <Card variant="panel">
           <CardHeader
             eyebrow="SCOPE & CAPEX GOVERNANCE"
-            title={en ? "Change Requests & Viability Re-simulation" : "Pedidos de Alteração (Change Orders) & Impacto"}
+            title={tri(locale, "Pedidos de Alteração (Change Orders) & Impacto", "Change Requests & Viability Re-simulation", "Demandes de Modification (Avenants) & Impact")}
           />
           <div className="space-y-3">
             {(data.change_requests ?? []).length === 0 ? (
-              <p className="text-sm text-slate-500">Nenhum pedido de alteração registado até ao momento.</p>
+              <p className="text-sm text-slate-500">
+                {tri(locale, "Nenhum pedido de alteração registado até ao momento.", "No change requests logged yet.", "Aucune demande de modification enregistrée pour le moment.")}
+              </p>
             ) : (
               (data.change_requests ?? []).map((cr) => (
                 <div key={cr.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5">
@@ -602,17 +688,17 @@ export function InvestControlProjectTab({
                       {cr.cost_code ? <span className="font-mono text-xs text-slate-500">{cr.cost_code}</span> : null}
                     </div>
                     <p className="mt-1 text-xs text-slate-600">
-                      Δ CAPEX: {fmt(cr.delta_capex)} · Δ OPEX/ano: {fmt(cr.delta_opex_annual)} · Δ Prazo: {cr.delta_days} dias
-                      {cr.simulated_irr_pct != null ? ` · TIR Simulada: ${cr.simulated_irr_pct.toFixed(1)}% · DSCR: ${cr.simulated_dscr?.toFixed(2) ?? "—"}x` : ""}
+                      Δ CAPEX: {fmt(cr.delta_capex)} · Δ {tri(locale, "OPEX/ano", "OPEX/yr", "OPEX/an")}: {fmt(cr.delta_opex_annual)} · Δ {tri(locale, "Prazo", "Schedule", "Délai")}: {cr.delta_days} {tri(locale, "dias", "days", "jours")}
+                      {cr.simulated_irr_pct != null ? ` · ${tri(locale, "TIR Simulada", "Simulated IRR", "TRI Simulé")}: ${cr.simulated_irr_pct.toFixed(1)}% · DSCR: ${cr.simulated_dscr?.toFixed(2) ?? "—"}x` : ""}
                     </p>
                   </div>
                   {cr.status === "pending" ? (
                     <div className="flex gap-2">
                       <Button size="sm" onClick={() => void handleDecideChange(cr.id, "approved")}>
-                        Aprovar
+                        {tri(locale, "Aprovar", "Approve", "Approuver")}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => void handleDecideChange(cr.id, "rejected")}>
-                        Rejeitar
+                        {tri(locale, "Rejeitar", "Reject", "Rejeter")}
                       </Button>
                     </div>
                   ) : null}
@@ -626,7 +712,10 @@ export function InvestControlProjectTab({
       {subView === "covenants" ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <Card variant="panel">
-            <CardHeader eyebrow="COVENANTS ENGINE" title="Regras Contratuais & Desembolso" />
+            <CardHeader
+              eyebrow="COVENANTS ENGINE"
+              title={tri(locale, "Regras Contratuais & Desembolso", "Contractual Covenants & Disbursement", "Clauses Contractuelles & Décaissement")}
+            />
             <div className="space-y-2.5">
               {(data.covenants ?? []).map((cov) => (
                 <div
@@ -649,8 +738,8 @@ export function InvestControlProjectTab({
                     <div>
                       <p className="font-bold text-slate-900">{cov.title}</p>
                       <p className="text-slate-600">
-                        Actual: <b>{cov.evaluated_value ?? "—"}</b> · Limite: {cov.operator} {cov.threshold_value}
-                        {cov.blocks_disbursement ? " · Bloqueia tranche" : ""}
+                        {tri(locale, "Actual", "Actual", "Actuel")}: <b>{cov.evaluated_value ?? "—"}</b> · {tri(locale, "Limite", "Threshold", "Seuil")}: {cov.operator} {cov.threshold_value}
+                        {cov.blocks_disbursement ? ` · ${tri(locale, "Bloqueia tranche", "Blocks tranche", "Bloque la tranche")}` : ""}
                       </p>
                     </div>
                   </div>
@@ -663,23 +752,26 @@ export function InvestControlProjectTab({
           </Card>
 
           <Card variant="panel">
-            <CardHeader eyebrow="ERP LIVE SYNC" title="Integração ERP / Facturação (X-Terminal-Api-Key)" />
+            <CardHeader
+              eyebrow="ERP LIVE SYNC"
+              title={tri(locale, "Integração ERP / Facturação (X-Terminal-Api-Key)", "ERP / Billing Integration (X-Terminal-Api-Key)", "Intégration ERP / Facturation (X-Terminal-Api-Key)")}
+            />
             <div className="space-y-2 text-xs text-slate-700">
               <p>
-                Receita Real Sincronizada: <b className="text-[#0B2265]">{fmt(data.erp_actuals?.revenue_actual ?? 0)}</b>
+                {tri(locale, "Receita Real Sincronizada", "Synced Actual Revenue", "Revenu Réel Synchronisé")}: <b className="text-[#0B2265]">{fmt(data.erp_actuals?.revenue_actual ?? 0)}</b>
               </p>
               <p>
-                OPEX Real Sincronizado: <b className="text-[#0B2265]">{fmt(data.erp_actuals?.opex_actual ?? 0)}</b>
+                {tri(locale, "OPEX Real Sincronizado", "Synced Actual OPEX", "OPEX Réel Synchronisé")}: <b className="text-[#0B2265]">{fmt(data.erp_actuals?.opex_actual ?? 0)}</b>
               </p>
               <p>
-                EBITDA Real: <b className="text-emerald-700">{fmt(data.erp_actuals?.ebitda_actual ?? 0)}</b>
+                {tri(locale, "EBITDA Real", "Actual EBITDA", "EBITDA Réel")}: <b className="text-emerald-700">{fmt(data.erp_actuals?.ebitda_actual ?? 0)}</b>
               </p>
               <div className="pt-2">
                 <Link
                   href={`/projects/${project.id}?tab=financing`}
                   className="inline-flex items-center gap-1.5 font-semibold text-teal-700 hover:underline"
                 >
-                  <Activity className="h-3.5 w-3.5" /> Configurar chave API ERP na aba Financiamento &rarr;
+                  <Activity className="h-3.5 w-3.5" /> {tri(locale, "Configurar chave API ERP na aba Financiamento", "Configure ERP API key in Financing tab", "Configurer la clé API ERP dans l'onglet Financement")} &rarr;
                 </Link>
               </div>
             </div>
@@ -691,12 +783,12 @@ export function InvestControlProjectTab({
       <Modal
         open={measOpen}
         onClose={() => setMeasOpen(false)}
-        title="Registar Medição Física / Custo Real (InvestControl 360)"
+        title={tri(locale, "Registar Medição Física / Custo Real (InvestControl 360)", "Log Physical Progress / Actual Cost (InvestControl 360)", "Saisir l'Avancement Physique / Coût Réel (InvestControl 360)")}
       >
         <form onSubmit={handleLogMeasurement} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
-              label="Pacote WBS"
+              label={tri(locale, "Pacote WBS", "WBS Package", "Lot WBS")}
               value={measWbs}
               onChange={(e) => setMeasWbs(e.target.value)}
             >
@@ -707,33 +799,33 @@ export function InvestControlProjectTab({
               ))}
             </Select>
             <Select
-              label="Grupo Analítico"
+              label={tri(locale, "Grupo Analítico", "Analytical Group", "Groupe Analytique")}
               value={measGroup}
               onChange={(e) => setMeasGroup(e.target.value as "CAPEX" | "OPEX" | "REVENUE")}
             >
               <option value="CAPEX">CAPEX (CAP-*)</option>
               <option value="OPEX">OPEX (OPE-*)</option>
-              <option value="REVENUE">Receita (PRD-*)</option>
+              <option value="REVENUE">{tri(locale, "Receita (PRD-*)", "Revenue (PRD-*)", "Revenus (PRD-*)")}</option>
             </Select>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="Código EAC (ex: CAP-1001)" value={measCode} onChange={(e) => setMeasCode(e.target.value)} />
-            <Input label="Período (ex: 2026-12)" value={measPeriod} onChange={(e) => setMeasPeriod(e.target.value)} required />
-            <Input label="% Avanço Físico (0-100)" type="number" min="0" max="100" value={measPct} onChange={(e) => setMeasPct(e.target.value)} />
+            <Input label={tri(locale, "Código EAC (ex: CAP-1001)", "EAC Code (e.g. CAP-1001)", "Code EAC (ex: CAP-1001)")} value={measCode} onChange={(e) => setMeasCode(e.target.value)} />
+            <Input label={tri(locale, "Período (ex: 2026-12)", "Period (e.g. 2026-12)", "Période (ex: 2026-12)")} value={measPeriod} onChange={(e) => setMeasPeriod(e.target.value)} required />
+            <Input label={tri(locale, "% Avanço Físico (0-100)", "% Physical Progress (0-100)", "% Avancement Physique (0-100)")} type="number" min="0" max="100" value={measPct} onChange={(e) => setMeasPct(e.target.value)} />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            <Input label="PV (Planeado)" type="number" value={measPv} onChange={(e) => setMeasPv(e.target.value)} />
-            <Input label="Comprometido (PO)" type="number" value={measComm} onChange={(e) => setMeasComm(e.target.value)} />
+            <Input label={tri(locale, "PV (Planeado)", "PV (Planned)", "VP (Planifié)")} type="number" value={measPv} onChange={(e) => setMeasPv(e.target.value)} />
+            <Input label={tri(locale, "Comprometido (PO)", "Committed (PO)", "Engagé (BC)")} type="number" value={measComm} onChange={(e) => setMeasComm(e.target.value)} />
             {measGroup === "REVENUE" ? (
-              <Input label="Receita Real" type="number" value={measRev} onChange={(e) => setMeasRev(e.target.value)} />
+              <Input label={tri(locale, "Receita Real", "Actual Revenue", "Revenu Réel")} type="number" value={measRev} onChange={(e) => setMeasRev(e.target.value)} />
             ) : (
-              <Input label="AC (Custo Real)" type="number" value={measActual} onChange={(e) => setMeasActual(e.target.value)} />
+              <Input label={tri(locale, "AC (Custo Real)", "AC (Actual Cost)", "CR (Coût Réel)")} type="number" value={measActual} onChange={(e) => setMeasActual(e.target.value)} />
             )}
           </div>
-          <Input label="Ref. Auto / Factura" value={measRef} onChange={(e) => setMeasRef(e.target.value)} placeholder="AUTO-2026-01 / FT-445" />
+          <Input label={tri(locale, "Ref. Auto / Factura", "Certificate / Invoice Ref.", "Réf. Attachement / Facture")} value={measRef} onChange={(e) => setMeasRef(e.target.value)} placeholder="AUTO-2026-01 / FT-445" />
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setMeasOpen(false)}>Cancelar</Button>
-            <Button type="submit" loading={savingMeas}>Guardar Medição</Button>
+            <Button type="button" variant="outline" onClick={() => setMeasOpen(false)}>{tri(locale, "Cancelar", "Cancel", "Annuler")}</Button>
+            <Button type="submit" loading={savingMeas}>{tri(locale, "Guardar Medição", "Save Measurement", "Enregistrer la Mesure")}</Button>
           </div>
         </form>
       </Modal>
@@ -742,48 +834,61 @@ export function InvestControlProjectTab({
       <Modal
         open={chgOpen}
         onClose={() => setChgOpen(false)}
-        title="Novo Change Order + Simulação de Impacto na Viabilidade"
+        title={tri(locale, "Novo Change Order + Simulação de Impacto na Viabilidade", "New Change Order + Viability Impact Simulation", "Nouvel Avenant + Simulation d'Impact sur la Viabilité")}
       >
         <form onSubmit={handleCreateChange} className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
             <Select
-              label="Tipo de Alteração"
+              label={tri(locale, "Tipo de Alteração", "Change Type", "Type de Modification")}
               value={chgType}
               onChange={(e) => setChgType(e.target.value as typeof chgType)}
             >
-              <option value="capex_adjustment">Aditamento CAPEX</option>
-              <option value="opex_adjustment">Ajuste OPEX Anual</option>
-              <option value="schedule_extension">Extensão de Prazo</option>
-              <option value="scope_change">Alteração de Âmbito</option>
+              <option value="capex_adjustment">{tri(locale, "Aditamento CAPEX", "CAPEX Adjustment", "Ajustement CAPEX")}</option>
+              <option value="opex_adjustment">{tri(locale, "Ajuste OPEX Anual", "Annual OPEX Adjustment", "Ajustement OPEX Annuel")}</option>
+              <option value="schedule_extension">{tri(locale, "Extensão de Prazo", "Schedule Extension", "Prolongation de Délai")}</option>
+              <option value="scope_change">{tri(locale, "Alteração de Âmbito", "Scope Change", "Modification de Périmètre")}</option>
             </Select>
-            <Input label="Código WBS / Rubrica" value={chgCode} onChange={(e) => setChgCode(e.target.value)} placeholder="CAP-2001" />
+            <Input label={tri(locale, "Código WBS / Rubrica", "WBS / Line Code", "Code WBS / Rubrique")} value={chgCode} onChange={(e) => setChgCode(e.target.value)} placeholder="CAP-2001" />
           </div>
-          <Input label="Título do Aditamento" value={chgTitle} onChange={(e) => setChgTitle(e.target.value)} required placeholder="Ex: Reforço fundações linha industrial" />
+          <Input
+            label={tri(locale, "Título do Aditamento", "Change Order Title", "Titre de l'Avenant")}
+            value={chgTitle}
+            onChange={(e) => setChgTitle(e.target.value)}
+            required
+            placeholder={tri(locale, "Ex: Reforço fundações linha industrial", "E.g. Industrial line foundation reinforcement", "Ex : Renforcement des fondations de la ligne industrielle")}
+          />
           <div className="grid gap-3 sm:grid-cols-3">
             <Input label="Δ CAPEX" type="number" value={chgDeltaCapex} onChange={(e) => setChgDeltaCapex(e.target.value)} />
-            <Input label="Δ OPEX / ano" type="number" value={chgDeltaOpex} onChange={(e) => setChgDeltaOpex(e.target.value)} />
-            <Input label="Δ Prazo (dias)" type="number" value={chgDeltaDays} onChange={(e) => setChgDeltaDays(e.target.value)} />
+            <Input label={tri(locale, "Δ OPEX / ano", "Δ OPEX / year", "Δ OPEX / an")} type="number" value={chgDeltaOpex} onChange={(e) => setChgDeltaOpex(e.target.value)} />
+            <Input label={tri(locale, "Δ Prazo (dias)", "Δ Schedule (days)", "Δ Délai (jours)")} type="number" value={chgDeltaDays} onChange={(e) => setChgDeltaDays(e.target.value)} />
           </div>
-          <Input label="Justificação Técnica" value={chgJust} onChange={(e) => setChgJust(e.target.value)} />
+          <Input label={tri(locale, "Justificação Técnica", "Technical Justification", "Justification Technique")} value={chgJust} onChange={(e) => setChgJust(e.target.value)} />
 
           <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3">
             <div className="text-xs text-slate-700">
               {chgSim ? (
                 <span>
-                  VAL Simulado: <b>{fmt(chgSim.simulated_npv)}</b> · TIR: <b>{chgSim.simulated_irr_pct.toFixed(1)}%</b> ({chgSim.delta_irr_pp >= 0 ? "+" : ""}{chgSim.delta_irr_pp.toFixed(2)} pp) · DSCR: <b>{chgSim.simulated_dscr.toFixed(2)}x</b>
+                  {tri(locale, "VAL Simulado", "Simulated NPV", "VAN Simulée")}: <b>{fmt(chgSim.simulated_npv)}</b> · {tri(locale, "TIR", "IRR", "TRI")}: <b>{chgSim.simulated_irr_pct.toFixed(1)}%</b> ({chgSim.delta_irr_pp >= 0 ? "+" : ""}{chgSim.delta_irr_pp.toFixed(2)} pp) · DSCR: <b>{chgSim.simulated_dscr.toFixed(2)}x</b>
                 </span>
               ) : (
-                <span>Clique em &laquo;Simular Impacto&raquo; para calcular nova VAL/TIR/DSCR.</span>
+                <span>
+                  {tri(
+                    locale,
+                    "Clique em «Simular Impacto» para calcular nova VAL/TIR/DSCR.",
+                    "Click «Simulate Impact» to recalculate NPV/IRR/DSCR.",
+                    "Cliquez sur «Simuler l'Impact» pour recalculer VAN/TRI/DSCR.",
+                  )}
+                </span>
               )}
             </div>
             <Button type="button" size="sm" variant="outline" onClick={() => void handleSimulateChange()}>
-              Simular Impacto
+              {tri(locale, "Simular Impacto", "Simulate Impact", "Simuler l'Impact")}
             </Button>
           </div>
 
           <div className="flex justify-end gap-2 pt-1">
-            <Button type="button" variant="outline" onClick={() => setChgOpen(false)}>Cancelar</Button>
-            <Button type="submit" loading={savingChg}>Submeter Change Order</Button>
+            <Button type="button" variant="outline" onClick={() => setChgOpen(false)}>{tri(locale, "Cancelar", "Cancel", "Annuler")}</Button>
+            <Button type="submit" loading={savingChg}>{tri(locale, "Submeter Change Order", "Submit Change Order", "Soumettre l'Avenant")}</Button>
           </div>
         </form>
       </Modal>

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Layers } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { AfricaCorridor, AfricaPort, GeoPortfolioProject } from "@/lib/types/geo";
 
 interface LeafletMapLike {
@@ -108,6 +110,8 @@ export function AfricaInteractiveMap({
   onSelectPoint,
   onSelectProject,
 }: AfricaInteractiveMapProps) {
+  const { locale, intlLocale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMapLike | null>(null);
   const overlayRef = useRef<LeafletLayerGroupLike | null>(null);
@@ -209,7 +213,7 @@ export function AfricaInteractiveMap({
         fillOpacity: 0.9,
         weight: 1.5,
       })
-        .bindPopup(`<b>Porto: ${port.name}</b><br/>País: ${port.country}`)
+        .bindPopup(`<b>${t3("Porto", "Port", "Port")}: ${port.name}</b><br/>${t3("País", "Country", "Pays")}: ${port.country}`)
         .addTo(group);
     }
 
@@ -223,7 +227,7 @@ export function AfricaInteractiveMap({
         weight: 2,
       });
       marker.bindPopup(
-        `<div style="font-size:12px;"><b>${proj.name}</b><br/>${proj.company_name}<br/>Sector: ${proj.sector} · ${proj.country}<br/>Invest.: USD ${proj.investment_usd.toLocaleString("pt-PT")}</div>`,
+        `<div style="font-size:12px;"><b>${proj.name}</b><br/>${proj.company_name}<br/>${t3("Sector", "Sector", "Secteur")}: ${proj.sector} · ${proj.country}<br/>Invest.: USD ${proj.investment_usd.toLocaleString(intlLocale)}</div>`,
       );
       marker.on("click", () => {
         onSelectProjectRef.current?.(proj);
@@ -249,7 +253,7 @@ export function AfricaInteractiveMap({
         fillOpacity: 1,
         weight: 2.5,
       })
-        .bindPopup(selectedPoint.label || `Ponto: ${selectedPoint.lat}, ${selectedPoint.lng}`)
+        .bindPopup(selectedPoint.label || `${t3("Ponto", "Point", "Point")}: ${selectedPoint.lat}, ${selectedPoint.lng}`)
         .addTo(group);
     }
   }, [ready, corridors, ports, projects, selectedPoint, radiusKm]);
@@ -263,13 +267,19 @@ export function AfricaInteractiveMap({
           className="inline-flex items-center gap-1 rounded px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
         >
           <Layers className="h-3.5 w-3.5 text-[#0B2265]" />
-          {tileMode === "osm" ? "Vista Satélite" : "Mapa Estradas"}
+          {tileMode === "osm"
+            ? t3("Vista Satélite", "Satellite View", "Vue Satellite")
+            : t3("Mapa Estradas", "Street Map", "Carte Routière")}
         </button>
       </div>
 
       {loadFailed ? (
         <div className={`flex ${heightClassName} items-center justify-center p-4 text-center text-xs text-slate-600`}>
-          Mapa interactivo indisponível offline; a telemetria espacial e os cálculos geodésicos continuam activos.
+          {t3(
+            "Mapa interactivo indisponível offline; a telemetria espacial e os cálculos geodésicos continuam activos.",
+            "Interactive map unavailable offline; spatial telemetry and geodesic calculations remain active.",
+            "Carte interactive indisponible hors ligne ; la télémétrie spatiale et les calculs géodésiques restent actifs.",
+          )}
         </div>
       ) : (
         <div ref={containerRef} className={`w-full ${heightClassName}`} />

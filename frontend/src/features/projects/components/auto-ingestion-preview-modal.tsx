@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import type { AutoIngestionPreview } from "@/lib/types/ingestion";
 import { cn } from "@/lib/utils/cn";
 
@@ -40,7 +41,6 @@ export function AutoIngestionPreviewModal({
   locale,
   t,
 }: AutoIngestionPreviewModalProps) {
-  const isEn = locale === "en";
   const [sourcesOpen, setSourcesOpen] = useState(false);
 
   const includedCount = useMemo(
@@ -52,21 +52,25 @@ export function AutoIngestionPreviewModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={
-        isEn ? "Sector catalogue — automatic ingestion" : "Catálogo setorial — ingestão automática"
-      }
-      description={
-        isEn
-          ? "Adjust quantities and uncheck items before running. The project balance updates automatically."
-          : "Ajuste quantidades e desmarque itens antes de executar. O saldo do projecto actualiza automaticamente."
-      }
+      title={tri(
+        locale,
+        "Catálogo setorial — ingestão automática",
+        "Sector catalogue — automatic ingestion",
+        "Catalogue sectoriel — ingestion automatique",
+      )}
+      description={tri(
+        locale,
+        "Ajuste quantidades e desmarque itens antes de executar. O saldo do projecto actualiza automaticamente.",
+        "Adjust quantities and uncheck items before running. The project balance updates automatically.",
+        "Ajustez les quantités et décochez des éléments avant l'exécution. Le solde du projet est mis à jour automatiquement.",
+      )}
       size="lg"
       bodyClassName="space-y-4"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-xs text-zinc-500">
             {includedCount} / {preview?.total_items ?? 0}{" "}
-            {isEn ? "items selected" : "itens seleccionados"}
+            {tri(locale, "itens seleccionados", "items selected", "éléments sélectionnés")}
           </p>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={onClose}>
@@ -74,7 +78,12 @@ export function AutoIngestionPreviewModal({
             </Button>
             <Button loading={running} disabled={!preview || includedCount === 0} onClick={onRun}>
               <Sparkles className="h-4 w-4" />{" "}
-              {isEn ? "Run automatic ingestion" : "Executar ingestão automática"}
+              {tri(
+                locale,
+                "Executar ingestão automática",
+                "Run automatic ingestion",
+                "Lancer l'ingestion automatique",
+              )}
             </Button>
           </div>
         </div>
@@ -85,7 +94,7 @@ export function AutoIngestionPreviewModal({
           <div className="grid gap-2 sm:grid-cols-3">
             <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                {isEn ? "Sector" : "Sector"}
+                {tri(locale, "Sector", "Sector", "Secteur")}
               </p>
               <p className="mt-0.5 text-sm font-semibold text-zinc-900">
                 {formatSectorLabel(preview.sector)}
@@ -93,7 +102,7 @@ export function AutoIngestionPreviewModal({
             </div>
             <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                {isEn ? "Catalogue items" : "Itens do catálogo"}
+                {tri(locale, "Itens do catálogo", "Catalogue items", "Articles du catalogue")}
               </p>
               <p className="mt-0.5 text-sm font-semibold tabular-nums text-zinc-900">
                 {preview.total_items}
@@ -101,7 +110,7 @@ export function AutoIngestionPreviewModal({
             </div>
             <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/70 px-3 py-2.5">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-                {isEn ? "Currency" : "Moeda"}
+                {tri(locale, "Moeda", "Currency", "Devise")}
               </p>
               <p className="mt-0.5 text-sm font-semibold text-zinc-900">{preview.currency}</p>
             </div>
@@ -116,17 +125,20 @@ export function AutoIngestionPreviewModal({
               >
                 <div className="min-w-0">
                   <p className="text-xs font-semibold text-teal-900">
-                    {isEn ? "Data sources" : "Fontes de dados"}
+                    {tri(locale, "Fontes de dados", "Data sources", "Sources de données")}
                   </p>
                   <p className="mt-0.5 truncate text-[11px] text-teal-800/80">
                     {preview.retail_suppliers_count
-                      ? isEn
-                        ? `${preview.retail_suppliers_count} Angolan retail suppliers`
-                        : `${preview.retail_suppliers_count} fornecedores de retalho angolanos`
+                      ? tri(
+                          locale,
+                          `${preview.retail_suppliers_count} fornecedores de retalho angolanos`,
+                          `${preview.retail_suppliers_count} Angolan retail suppliers`,
+                          `${preview.retail_suppliers_count} fournisseurs de détail angolais`,
+                        )
                       : null}
                     {preview.retail_suppliers_count && preview.sources_hint.length ? " · " : null}
                     {preview.sources_hint.length}{" "}
-                    {isEn ? "online channels" : "canais online"}
+                    {tri(locale, "canais online", "online channels", "canaux en ligne")}
                   </p>
                 </div>
                 <ChevronDown
@@ -141,7 +153,7 @@ export function AutoIngestionPreviewModal({
                   {preview.retail_suppliers_sample?.length ? (
                     <p className="mb-2 text-[11px] text-zinc-600">
                       <span className="font-medium text-zinc-700">
-                        {isEn ? "Retail network" : "Rede de retalho"}:
+                        {tri(locale, "Rede de retalho", "Retail network", "Réseau de détail")}:
                       </span>{" "}
                       {(preview.retail_suppliers_sample ?? []).join(", ")}
                     </p>
@@ -163,7 +175,7 @@ export function AutoIngestionPreviewModal({
 
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-              {isEn ? "Products to include" : "Produtos a incluir"}
+              {tri(locale, "Produtos a incluir", "Products to include", "Produits à inclure")}
             </p>
             <div className="flex gap-1">
               <Button
@@ -182,7 +194,7 @@ export function AutoIngestionPreviewModal({
                   })
                 }
               >
-                {isEn ? "Select all" : "Seleccionar todos"}
+                {tri(locale, "Seleccionar todos", "Select all", "Tout sélectionner")}
               </Button>
               <Button
                 type="button"
@@ -200,7 +212,7 @@ export function AutoIngestionPreviewModal({
                   })
                 }
               >
-                {isEn ? "Clear all" : "Limpar"}
+                {tri(locale, "Limpar", "Clear all", "Tout effacer")}
               </Button>
             </div>
           </div>

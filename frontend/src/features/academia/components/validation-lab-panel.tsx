@@ -23,6 +23,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
 import { projectsApi } from "@/lib/api/projects-api";
@@ -43,15 +45,20 @@ interface ValidationLabPanelProps {
 const LAB1_MODULES = ["DCF", "MULTIPLES", "NAV", "VENTURE_CAPITAL"] as const;
 const LAB2_MODULES = ["NPV", "IRR", "MIRR", "PI", "DSCR", "PAYBACK", "MONTE_CARLO"] as const;
 
-function fmtVal(val: number | null | undefined, metric: string): string {
+function fmtVal(
+  val: number | null | undefined,
+  metric: string,
+  intlLocale: string,
+  locale: string,
+): string {
   if (val === null || val === undefined || Number.isNaN(val)) return "—";
   if (metric.endsWith("_pct")) return `${val.toFixed(2)}%`;
-  if (metric.endsWith("_years")) return `${val.toFixed(2)} yrs`;
+  if (metric.endsWith("_years")) return `${val.toFixed(2)} ${tri(locale, "anos", "yrs", "ans")}`;
   if (metric.includes("dscr") || metric.includes("index")) return `${val.toFixed(3)}x`;
   if (Math.abs(val) >= 1_000_000) {
-    return val.toLocaleString("pt-PT", { maximumFractionDigits: 0 });
+    return val.toLocaleString(intlLocale, { maximumFractionDigits: 0 });
   }
-  return val.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
+  return val.toLocaleString(intlLocale, { maximumFractionDigits: 2 });
 }
 
 function downloadBlob(blob: Blob, filename: string) {
@@ -70,7 +77,7 @@ export function ValidationLabPanel({
   initialSourceType,
   initialSourceId,
 }: ValidationLabPanelProps) {
-  const isEn = language === "en";
+  const { locale, intlLocale } = useI18n();
   const csvInputRef = useRef<HTMLInputElement | null>(null);
 
   const [labScope, setLabScope] = useState<LabScope>("CONSOLIDATED");
@@ -159,9 +166,12 @@ export function ValidationLabPanel({
   const handleRunValidation = async () => {
     if (sourceType !== "manual" && !sourceId) {
       toast.error(
-        isEn
-          ? "Please select a record before running validation."
-          : "Selecione um mandato IPO ou projeto antes de executar.",
+        tri(
+          locale,
+          "Selecione um mandato IPO ou projeto antes de executar.",
+          "Please select a record before running validation.",
+          "Veuillez sélectionner un mandat IPO ou un projet avant de lancer.",
+        ),
       );
       return;
     }
@@ -199,17 +209,23 @@ export function ValidationLabPanel({
       setTableFilter("ALL");
       setRuns((prev) => [res, ...prev.filter((r) => r.validation_id !== res.validation_id)]);
       toast.success(
-        isEn
-          ? `Validation complete: ${res.overall_accuracy.toFixed(2)}% (${res.certification_status})`
-          : `Relatório Consolidado concluído: ${res.overall_accuracy.toFixed(2)}% (${res.certification_status})`,
+        tri(
+          locale,
+          `Relatório Consolidado concluído: ${res.overall_accuracy.toFixed(2)}% (${res.certification_status})`,
+          `Validation complete: ${res.overall_accuracy.toFixed(2)}% (${res.certification_status})`,
+          `Validation consolidée terminée : ${res.overall_accuracy.toFixed(2)}% (${res.certification_status})`,
+        ),
       );
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
-          : isEn
-            ? "Failed to run Validation Lab."
-            : "Erro ao executar o Validation Lab.",
+          : tri(
+              locale,
+              "Erro ao executar o Validation Lab.",
+              "Failed to run Validation Lab.",
+              "Échec de l'exécution du Validation Lab.",
+            ),
       );
     } finally {
       setRunning(false);
@@ -222,7 +238,14 @@ export function ValidationLabPanel({
       setActiveRun(full);
       setTableFilter("ALL");
     } catch {
-      toast.error(isEn ? "Could not load validation run." : "Falha ao carregar registo de auditoria.");
+      toast.error(
+        tri(
+          locale,
+          "Falha ao carregar registo de auditoria.",
+          "Could not load validation run.",
+          "Impossible de charger l'enregistrement d'audit.",
+        ),
+      );
     }
   };
 
@@ -234,12 +257,22 @@ export function ValidationLabPanel({
       const slug = (activeRun.company_name || "empresa").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
       downloadBlob(blob, filename || `${slug}_validation_lab_scripts.zip`);
       toast.success(
-        isEn
-          ? "Consolidated Stata (.do), R (.R), EViews (.prg) & Gretl (.inp) bundle downloaded."
-          : "Pacote .zip consolidado (Lab I + Lab II: Stata, R, EViews, Gretl) descarregado.",
+        tri(
+          locale,
+          "Pacote .zip consolidado (Lab I + Lab II: Stata, R, EViews, Gretl) descarregado.",
+          "Consolidated Stata (.do), R (.R), EViews (.prg) & Gretl (.inp) bundle downloaded.",
+          "Pack .zip consolidé (Lab I + Lab II : Stata, R, EViews, Gretl) téléchargé.",
+        ),
       );
     } catch {
-      toast.error(isEn ? "Failed to export scripts bundle." : "Erro ao exportar pacote de scripts.");
+      toast.error(
+        tri(
+          locale,
+          "Erro ao exportar pacote de scripts.",
+          "Failed to export scripts bundle.",
+          "Erreur lors de l'exportation des scripts.",
+        ),
+      );
     } finally {
       setExportingKey(null);
     }
@@ -252,9 +285,23 @@ export function ValidationLabPanel({
       const { blob, filename } = await validationApi.downloadPdf(activeRun.validation_id, language);
       const slug = (activeRun.company_name || "empresa").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
       downloadBlob(blob, filename || `Viabiliza_Validation_Report_${slug}.pdf`);
-      toast.success(isEn ? "Validation PDF exported." : "Relatório Consolidado PDF exportado.");
+      toast.success(
+        tri(
+          locale,
+          "Relatório Consolidado PDF exportado.",
+          "Validation PDF exported.",
+          "Rapport de validation PDF exporté.",
+        ),
+      );
     } catch {
-      toast.error(isEn ? "Failed to export validation PDF." : "Erro ao gerar relatório PDF.");
+      toast.error(
+        tri(
+          locale,
+          "Erro ao gerar relatório PDF.",
+          "Failed to export validation PDF.",
+          "Échec de la génération du PDF de validation.",
+        ),
+      );
     } finally {
       setExportingKey(null);
     }
@@ -268,12 +315,22 @@ export function ValidationLabPanel({
       const slug = (activeRun.company_name || "empresa").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
       downloadBlob(blob, filename || `Viabiliza_Audit_Workbook_${slug}.xlsx`);
       toast.success(
-        isEn
-          ? "Excel Audit Workbook (.xlsx) with live NPV/IRR/MIRR/DCF formulas downloaded."
-          : "Livro de Auditoria Excel (.xlsx) com fórmulas nativas NPV/IRR/MIRR/DCF descarregado.",
+        tri(
+          locale,
+          "Livro de Auditoria Excel (.xlsx) com fórmulas nativas NPV/IRR/MIRR/DCF descarregado.",
+          "Excel Audit Workbook (.xlsx) with live NPV/IRR/MIRR/DCF formulas downloaded.",
+          "Classeur d'audit Excel (.xlsx) avec formules natives VAN/TRI/TRIM/DCF téléchargé.",
+        ),
       );
     } catch {
-      toast.error(isEn ? "Failed to export Excel Audit Workbook." : "Erro ao exportar Livro Excel.");
+      toast.error(
+        tri(
+          locale,
+          "Erro ao exportar Livro Excel.",
+          "Failed to export Excel Audit Workbook.",
+          "Erreur lors de l'exportation du classeur Excel.",
+        ),
+      );
     } finally {
       setExportingKey(null);
     }
@@ -291,17 +348,23 @@ export function ValidationLabPanel({
       setActiveRun(updated);
       setRuns((prev) => prev.map((r) => (r.validation_id === updated.validation_id ? updated : r)));
       toast.success(
-        isEn
-          ? `Triple validation reconciled (${updated.overall_accuracy.toFixed(2)}%).`
-          : `Validação Tripla reconciliada (${updated.overall_accuracy.toFixed(2)}%).`,
+        tri(
+          locale,
+          `Validação Tripla reconciliada (${updated.overall_accuracy.toFixed(2)}%).`,
+          `Triple validation reconciled (${updated.overall_accuracy.toFixed(2)}%).`,
+          `Triple validation réconciliée (${updated.overall_accuracy.toFixed(2)}%).`,
+        ),
       );
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
-          : isEn
-            ? "Invalid external CSV format. Expected columns: metric,value."
-            : "Formato CSV inválido. Esperado cabeçalho: metric,value.",
+          : tri(
+              locale,
+              "Formato CSV inválido. Esperado cabeçalho: metric,value.",
+              "Invalid external CSV format. Expected columns: metric,value.",
+              "Format CSV externe invalide. Colonnes attendues : metric,value.",
+            ),
       );
     } finally {
       setReconciling(false);
@@ -336,25 +399,38 @@ export function ValidationLabPanel({
               <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
                 ViabilizA+ Dual Model Validation Lab
               </span>
-              <Badge variant="warning">Lab I: Valuation · Lab II: Feasibility · Stata / R / EViews</Badge>
+              <Badge variant="warning">
+                {tri(locale, "Lab I: Valuation · Lab II: Viabilidade · Stata / R / EViews", "Lab I: Valuation · Lab II: Feasibility · Stata / R / EViews", "Lab I : Valorisation · Lab II : Faisabilité · Stata / R / EViews")}
+              </Badge>
             </div>
             <h2 className="text-lg font-bold">
-              {isEn
-                ? "Viabiliza Financial Model Validation Report (Section A & Section B)"
-                : "Auditoria Econométrica Consolidada: Lab I (Valuation) & Lab II (Viabilidade)"}
+              {tri(
+                locale,
+                "Auditoria Econométrica Consolidada: Lab I (Valuation) & Lab II (Viabilidade)",
+                "Viabiliza Financial Model Validation Report (Section A & Section B)",
+                "Audit Économétrique Consolidé : Lab I (Valorisation) & Lab II (Faisabilité)",
+              )}
             </h2>
             <p className="max-w-3xl text-xs text-slate-200">
-              {isEn
-                ? "Audit Valuation models (DCF, Multiples, NAV, Venture Capital) and Investment Feasibility indicators (NPV, IRR, MIRR, PI, DSCR, Payback, Monte Carlo) side-by-side against Clean-Room & Stata/R/EViews reference models."
-                : "Comprova perante universidades, bancos, BODIVA e auditoras Big Four que tanto a avaliação corporativa (Lab I) como a viabilidade de projectos (Lab II) são reprodutíveis e consistentes com modelos independentes em Stata, R e EViews."}
+              {tri(
+                locale,
+                "Comprova perante universidades, bancos, BODIVA e auditoras Big Four que tanto a avaliação corporativa (Lab I) como a viabilidade de projectos (Lab II) são reprodutíveis e consistentes com modelos independentes em Stata, R e EViews.",
+                "Audit Valuation models (DCF, Multiples, NAV, Venture Capital) and Investment Feasibility indicators (NPV, IRR, MIRR, PI, DSCR, Payback, Monte Carlo) side-by-side against Clean-Room & Stata/R/EViews reference models.",
+                "Auditez les modèles de valorisation (DCF, Multiples, ANR, Venture Capital) et les indicateurs de faisabilité (VAN, TRI, TRIM, IP, DSCR, Payback, Monte Carlo) face aux modèles de référence Clean-Room et Stata/R/EViews.",
+              )}
             </p>
           </div>
           <div className="rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-right">
             <div className="text-[10px] font-semibold uppercase tracking-wider text-amber-200">
-              {isEn ? "Dual Audit Benchmark" : "Estrutura Consolidada"}
+              {tri(locale, "Estrutura Consolidada", "Dual Audit Benchmark", "Structure Consolidée")}
             </div>
             <div className="text-xs font-bold text-white">
-              Secção A (Valuation) + Secção B (Feasibility) &rarr; Overall Platform
+              {tri(
+                locale,
+                "Secção A (Valuation) + Secção B (Viabilidade) → Plataforma Global",
+                "Section A (Valuation) + Section B (Feasibility) → Overall Platform",
+                "Section A (Valorisation) + Section B (Faisabilité) → Plateforme Globale",
+              )}
             </div>
           </div>
         </div>
@@ -365,21 +441,22 @@ export function ValidationLabPanel({
         <div className="space-y-4 lg:col-span-4">
           <Card variant="panel" className="p-4 space-y-4">
             <CardHeader
-              title={isEn ? "1. Validation Scope & Source" : "1. Âmbito & Origem dos Dados"}
-              description={
-                isEn
-                  ? "Run Consolidated Report or focus on Lab I / Lab II individually."
-                  : "Execute o Relatório Consolidado ou isole um dos laboratórios."
-              }
+              title={tri(locale, "1. Âmbito & Origem dos Dados", "1. Validation Scope & Source", "1. Périmètre & Source des Données")}
+              description={tri(
+                locale,
+                "Execute o Relatório Consolidado ou isole um dos laboratórios.",
+                "Run Consolidated Report or focus on Lab I / Lab II individually.",
+                "Exécutez le rapport consolidé ou isolez un des laboratoires.",
+              )}
             />
 
             {/* Lab Scope Toggle */}
             <div className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1 text-[10px] font-bold">
               {(
                 [
-                  ["CONSOLIDATED", isEn ? "Consolidated" : "Consolidado"],
-                  ["LAB1_VALUATION", "Lab I · Valuation"],
-                  ["LAB2_FEASIBILITY", "Lab II · Feasibility"],
+                  ["CONSOLIDATED", tri(locale, "Consolidado", "Consolidated", "Consolidé")],
+                  ["LAB1_VALUATION", tri(locale, "Lab I · Valuation", "Lab I · Valuation", "Lab I · Valorisation")],
+                  ["LAB2_FEASIBILITY", tri(locale, "Lab II · Viabilidade", "Lab II · Feasibility", "Lab II · Faisabilité")],
                 ] as const
               ).map(([scopeKey, label]) => (
                 <button
@@ -401,9 +478,9 @@ export function ValidationLabPanel({
             <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-slate-100 p-1 text-[11px] font-semibold">
               {(
                 [
-                  ["manual", isEn ? "Manual" : "Manual"],
-                  ["ipo_mandate", isEn ? "IPO Mandate" : "Mandato IPO"],
-                  ["project", isEn ? "Project" : "Projeto"],
+                  ["manual", tri(locale, "Manual", "Manual", "Manuel")],
+                  ["ipo_mandate", tri(locale, "Mandato IPO", "IPO Mandate", "Mandat IPO")],
+                  ["project", tri(locale, "Projeto", "Project", "Projet")],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -427,14 +504,14 @@ export function ValidationLabPanel({
             {sourceType === "ipo_mandate" ? (
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700">
-                  {isEn ? "Select IPO Mandate" : "Selecionar Mandato IPO"}
+                  {tri(locale, "Selecionar Mandato IPO", "Select IPO Mandate", "Sélectionner un Mandat IPO")}
                 </label>
                 <select
                   value={sourceId}
                   onChange={(e) => setSourceId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-800"
                 >
-                  <option value="">{isEn ? "-- Choose Mandate --" : "-- Escolher Mandato --"}</option>
+                  <option value="">{tri(locale, "-- Escolher Mandato --", "-- Choose Mandate --", "-- Choisir un Mandat --")}</option>
                   {mandates.map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.company_name} ({m.exchange_code} · {m.currency})
@@ -447,14 +524,14 @@ export function ValidationLabPanel({
             {sourceType === "project" ? (
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-slate-700">
-                  {isEn ? "Select Viability Project" : "Selecionar Projeto de Viabilidade"}
+                  {tri(locale, "Selecionar Projeto de Viabilidade", "Select Viability Project", "Sélectionner un Projet de Faisabilité")}
                 </label>
                 <select
                   value={sourceId}
                   onChange={(e) => setSourceId(e.target.value)}
                   className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs text-slate-800"
                 >
-                  <option value="">{isEn ? "-- Choose Project --" : "-- Escolher Projeto --"}</option>
+                  <option value="">{tri(locale, "-- Escolher Projeto --", "-- Choose Project --", "-- Choisir un Projet --")}</option>
                   {projects.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.company_name || p.name} ({p.currency})
@@ -468,13 +545,13 @@ export function ValidationLabPanel({
               <div className="grid grid-cols-2 gap-2">
                 <div className="col-span-2">
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Company / Project" : "Empresa / Projeto"}
+                    {tri(locale, "Empresa / Projeto", "Company / Project", "Entreprise / Projet")}
                   </label>
                   <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)} />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Currency" : "Moeda"}
+                    {tri(locale, "Moeda", "Currency", "Devise")}
                   </label>
                   <select
                     value={currency}
@@ -489,7 +566,7 @@ export function ValidationLabPanel({
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Horizon (Yrs)" : "Horizonte (Anos)"}
+                    {tri(locale, "Horizonte (Anos)", "Horizon (Yrs)", "Horizon (Ans)")}
                   </label>
                   <Input
                     type="number"
@@ -501,7 +578,7 @@ export function ValidationLabPanel({
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Revenue (Y1)" : "Receita Base"}
+                    {tri(locale, "Receita Base", "Revenue (Y1)", "Revenu de Base")}
                   </label>
                   <Input type="number" value={revenue} onChange={(e) => setRevenue(e.target.value)} />
                 </div>
@@ -511,7 +588,7 @@ export function ValidationLabPanel({
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Initial CAPEX (I0)" : "Investimento (I0)"}
+                    {tri(locale, "Investimento (I0)", "Initial CAPEX (I0)", "CAPEX Initial (I0)")}
                   </label>
                   <Input
                     type="number"
@@ -521,7 +598,7 @@ export function ValidationLabPanel({
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Discount Rate (%)" : "Taxa Desconto (%)"}
+                    {tri(locale, "Taxa Desconto (%)", "Discount Rate (%)", "Taux d'Actualisation (%)")}
                   </label>
                   <Input
                     type="number"
@@ -531,25 +608,25 @@ export function ValidationLabPanel({
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Total Assets" : "Ativo Total"}
+                    {tri(locale, "Ativo Total", "Total Assets", "Actif Total")}
                   </label>
                   <Input type="number" value={assets} onChange={(e) => setAssets(e.target.value)} />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Total Debt" : "Dívida Bruta"}
+                    {tri(locale, "Dívida Bruta", "Total Debt", "Dette Brute")}
                   </label>
                   <Input type="number" value={debt} onChange={(e) => setDebt(e.target.value)} />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "Growth (%)" : "Cresc. (%)"}
+                    {tri(locale, "Cresc. (%)", "Growth (%)", "Croiss. (%)")}
                   </label>
                   <Input type="number" value={revGrowthPct} onChange={(e) => setRevGrowthPct(e.target.value)} />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-slate-600">
-                    {isEn ? "VC Target IRR (%)" : "VC IRR Alvo (%)"}
+                    {tri(locale, "VC IRR Alvo (%)", "VC Target IRR (%)", "TRI Cible VC (%)")}
                   </label>
                   <Input type="number" value={vcTargetIrrPct} onChange={(e) => setVcTargetIrrPct(e.target.value)} />
                 </div>
@@ -560,7 +637,7 @@ export function ValidationLabPanel({
             <div className="space-y-2.5 border-t border-slate-100 pt-3">
               <div>
                 <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-800">
-                  Validation Lab I · Valuation
+                  {tri(locale, "Validation Lab I · Valuation", "Validation Lab I · Valuation", "Validation Lab I · Valorisation")}
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {LAB1_MODULES.map((m) => {
@@ -585,7 +662,7 @@ export function ValidationLabPanel({
 
               <div>
                 <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                  Validation Lab II · Investment Feasibility
+                  {tri(locale, "Validation Lab II · Viabilidade de Investimento", "Validation Lab II · Investment Feasibility", "Validation Lab II · Faisabilité d'Investissement")}
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {LAB2_MODULES.map((m) => {
@@ -611,7 +688,7 @@ export function ValidationLabPanel({
 
             <Button className="w-full" loading={running} onClick={() => void handleRunValidation()}>
               <Play className="h-4 w-4" />
-              {isEn ? "Generate Consolidated Validation" : "Executar Auditoria (Lab I + Lab II)"}
+              {tri(locale, "Executar Auditoria (Lab I + Lab II)", "Generate Consolidated Validation", "Lancer l'Audit Consolidé (Lab I + Lab II)")}
             </Button>
           </Card>
 
@@ -620,17 +697,20 @@ export function ValidationLabPanel({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2265]">
                 <History className="h-4 w-4 text-amber-500" />
-                {isEn ? "Audit Trail History" : "Histórico de Auditorias"}
+                {tri(locale, "Histórico de Auditorias", "Audit Trail History", "Historique des Audits")}
               </div>
               <Badge variant="default">{runs.length}</Badge>
             </div>
             {loadingRuns ? (
-              <p className="text-xs text-slate-500">{isEn ? "Loading..." : "A carregar..."}</p>
+              <p className="text-xs text-slate-500">{tri(locale, "A carregar...", "Loading...", "Chargement...")}</p>
             ) : runs.length === 0 ? (
               <p className="text-xs text-slate-500">
-                {isEn
-                  ? "No validation runs yet. Run your first audit benchmark above."
-                  : "Ainda sem auditorias gravadas. Execute a primeira acima."}
+                {tri(
+                  locale,
+                  "Ainda sem auditorias gravadas. Execute a primeira acima.",
+                  "No validation runs yet. Run your first audit benchmark above.",
+                  "Aucun audit enregistré pour le moment. Lancez le premier ci-dessus.",
+                )}
               </p>
             ) : (
               <div className="max-h-[260px] space-y-1.5 overflow-y-auto pr-1">
@@ -679,12 +759,15 @@ export function ValidationLabPanel({
             <Card variant="panel" className="flex min-h-[420px] flex-col items-center justify-center p-8 text-center">
               <Award className="h-12 w-12 text-[#0B2265]/30" />
               <h3 className="mt-3 text-base font-bold text-[#0B2265]">
-                {isEn ? "Dual Validation Labs Ready" : "Lab I (Valuation) & Lab II (Viabilidade) Prontos"}
+                {tri(locale, "Lab I (Valuation) & Lab II (Viabilidade) Prontos", "Dual Validation Labs Ready", "Lab I (Valorisation) & Lab II (Faisabilité) Prêts")}
               </h3>
               <p className="mt-1 max-w-md text-xs text-slate-500">
-                {isEn
-                  ? "Click 'Generate Consolidated Validation' to verify DCF, Multiples, NAV, Venture Capital, NPV, IRR, MIRR, PI, DSCR, Payback & Monte Carlo."
-                  : "Clique no botão ao lado para validar DCF, Múltiplos, NAV, Venture Capital, VPL, TIR, TIRM, PI, DSCR, Payback e Monte Carlo no relatório consolidado."}
+                {tri(
+                  locale,
+                  "Clique no botão ao lado para validar DCF, Múltiplos, NAV, Venture Capital, VPL, TIR, TIRM, PI, DSCR, Payback e Monte Carlo no relatório consolidado.",
+                  "Click 'Generate Consolidated Validation' to verify DCF, Multiples, NAV, Venture Capital, NPV, IRR, MIRR, PI, DSCR, Payback & Monte Carlo.",
+                  "Cliquez sur le bouton ci-contre pour valider DCF, Multiples, ANR, Venture Capital, VAN, TRI, TRIM, IP, DSCR, Payback et Monte Carlo dans le rapport consolidé.",
+                )}
               </p>
             </Card>
           ) : (
@@ -693,33 +776,33 @@ export function ValidationLabPanel({
               <div className="grid gap-3 md:grid-cols-3">
                 <Card variant="panel" className="border-indigo-200 bg-indigo-50/40 p-4">
                   <div className="flex items-center justify-between text-[11px] font-bold uppercase text-indigo-900">
-                    <span>Section A · Valuation</span>
+                    <span>{tri(locale, "Secção A · Valuation", "Section A · Valuation", "Section A · Valorisation")}</span>
                     <TrendingUp className="h-4 w-4 text-indigo-700" />
                   </div>
                   <div className="mt-1.5 text-2xl font-extrabold text-[#0B2265]">
                     {secA ? `${secA.accuracy_pct.toFixed(2)}%` : "—"}
                   </div>
                   <div className="mt-0.5 text-[10px] text-slate-600">
-                    Validation Lab I · DCF, Multiples, NAV, VC
+                    {tri(locale, "Validation Lab I · DCF, Múltiplos, NAV, VC", "Validation Lab I · DCF, Multiples, NAV, VC", "Validation Lab I · DCF, Multiples, ANR, VC")}
                   </div>
                 </Card>
 
                 <Card variant="panel" className="border-emerald-200 bg-emerald-50/40 p-4">
                   <div className="flex items-center justify-between text-[11px] font-bold uppercase text-emerald-900">
-                    <span>Section B · Feasibility</span>
+                    <span>{tri(locale, "Secção B · Viabilidade", "Section B · Feasibility", "Section B · Faisabilité")}</span>
                     <BarChart3 className="h-4 w-4 text-emerald-700" />
                   </div>
                   <div className="mt-1.5 text-2xl font-extrabold text-emerald-800">
                     {secB ? `${secB.accuracy_pct.toFixed(2)}%` : "—"}
                   </div>
                   <div className="mt-0.5 text-[10px] text-slate-600">
-                    Validation Lab II · NPV, IRR, MIRR, PI, DSCR, PB, MC
+                    {tri(locale, "Validation Lab II · VPL, TIR, TIRM, PI, DSCR, PB, MC", "Validation Lab II · NPV, IRR, MIRR, PI, DSCR, PB, MC", "Validation Lab II · VAN, TRI, TRIM, IP, DSCR, PB, MC")}
                   </div>
                 </Card>
 
                 <Card variant="panel" className={`border p-4 ${statusColors}`}>
                   <div className="flex items-center justify-between text-[11px] font-bold uppercase">
-                    <span>Overall Platform Accuracy</span>
+                    <span>{tri(locale, "Precisão Global da Plataforma", "Overall Platform Accuracy", "Précision Globale de la Plateforme")}</span>
                     {activeRun.certification_status === "REVIEW_MODEL" ? (
                       <AlertTriangle className="h-4 w-4" />
                     ) : (
@@ -732,7 +815,7 @@ export function ValidationLabPanel({
                   <div className="mt-0.5 flex items-center justify-between text-[10px] font-bold">
                     <span>
                       {activeRun.certification_status === "CERTIFIED"
-                        ? `TIER ${activeRun.certification_tier || "BRONZE"} · CERTIFIED`
+                        ? `${tri(locale, "NÍVEL", "TIER", "NIVEAU")} ${activeRun.certification_tier || "BRONZE"} · ${tri(locale, "CERTIFICADO", "CERTIFIED", "CERTIFIÉ")}`
                         : `${activeRun.certification_tier || "BRONZE"} · ${activeRun.certification_status}`}
                     </span>
                     <span>{activeRun.grade_label}</span>
@@ -745,7 +828,12 @@ export function ValidationLabPanel({
                 <Card variant="panel" className="border-amber-200 bg-amber-50/40 p-3.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#0B2265]">
-                      Model Verification · Validated Against (Nivel {activeRun.certification_tier || "BRONZE"})
+                      {tri(
+                        locale,
+                        `Verificação do Modelo · Validado Contra (Nível ${activeRun.certification_tier || "BRONZE"})`,
+                        `Model Verification · Validated Against (Tier ${activeRun.certification_tier || "BRONZE"})`,
+                        `Vérification du Modèle · Validé Contre (Niveau ${activeRun.certification_tier || "BRONZE"})`,
+                      )}
                     </div>
                     <div className="text-[10px] font-medium text-slate-600">
                       Bronze (Excel+Python) &rarr; Silver (+STATA) &rarr; Gold (+R/EViews) &rarr; Platinum (+@RISK)
@@ -773,10 +861,15 @@ export function ValidationLabPanel({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-extrabold text-[#0B2265]">
-                      Viabiliza Financial Model Validation Report — {activeRun.company_name}
+                      {tri(
+                        locale,
+                        `Relatório de Validação Financeira ViabilizA+ — ${activeRun.company_name}`,
+                        `Viabiliza Financial Model Validation Report — ${activeRun.company_name}`,
+                        `Rapport de Validation Financière ViabilizA+ — ${activeRun.company_name}`,
+                      )}
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Ref: <span className="font-semibold">{activeRun.reference_engine}</span> · ID:{" "}
+                      {tri(locale, "Ref:", "Ref:", "Réf :")} <span className="font-semibold">{activeRun.reference_engine}</span> · ID:{" "}
                       <span className="font-mono">{activeRun.validation_id.slice(0, 8)}</span>
                     </p>
                   </div>
@@ -788,7 +881,7 @@ export function ValidationLabPanel({
                       onClick={() => void handleDownloadExcel()}
                     >
                       <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
-                      Audit Excel (.xlsx)
+                      {tri(locale, "Auditoria Excel (.xlsx)", "Audit Excel (.xlsx)", "Audit Excel (.xlsx)")}
                     </Button>
                     <Button
                       size="sm"
@@ -805,7 +898,7 @@ export function ValidationLabPanel({
                       onClick={() => void handleDownloadPdf()}
                     >
                       <Download className="h-3.5 w-3.5" />
-                      {isEn ? "Consolidated PDF" : "Relatório Consolidado (PDF)"}
+                      {tri(locale, "Relatório Consolidado (PDF)", "Consolidated PDF", "Rapport Consolidé (PDF)")}
                     </Button>
                   </div>
                 </div>
@@ -834,7 +927,7 @@ export function ValidationLabPanel({
                               info.passed ? "text-emerald-700" : "text-rose-700"
                             }`}
                           >
-                            {info.passed ? "PASS" : "REVIEW"}
+                            {info.passed ? "PASS" : tri(locale, "REVER", "REVIEW", "À REVOIR")}
                           </span>
                         </div>
                         <div className="mt-0.5 text-lg font-extrabold text-[#0B2265]">
@@ -850,23 +943,25 @@ export function ValidationLabPanel({
               <Card variant="panel" className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardHeader
-                    title={
-                      isEn
-                        ? "Metric-by-Metric Econometric Reconciliation"
-                        : "Reconciliação Econométrica (Métrica a Métrica)"
-                    }
-                    description={
-                      isEn
-                        ? "Side-by-side comparison across Lab I (Valuation) and Lab II (Feasibility)."
-                        : "Comparação transparente entre ViabilizA+, Clean-Room e CSV externo (Stata / R)."
-                    }
+                    title={tri(
+                      locale,
+                      "Reconciliação Econométrica (Métrica a Métrica)",
+                      "Metric-by-Metric Econometric Reconciliation",
+                      "Réconciliation Économétrique (Indicateur par Indicateur)",
+                    )}
+                    description={tri(
+                      locale,
+                      "Comparação transparente entre ViabilizA+, Clean-Room e CSV externo (Stata / R).",
+                      "Side-by-side comparison across Lab I (Valuation) and Lab II (Feasibility).",
+                      "Comparaison transparente entre ViabilizA+, Clean-Room et CSV externe (Stata / R).",
+                    )}
                   />
                   <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px] font-semibold">
                     {(
                       [
-                        ["ALL", isEn ? "All" : "Todos"],
-                        ["VALUATION", "Lab I · Valuation"],
-                        ["FEASIBILITY", "Lab II · Feasibility"],
+                        ["ALL", tri(locale, "Todos", "All", "Tous")],
+                        ["VALUATION", tri(locale, "Lab I · Valuation", "Lab I · Valuation", "Lab I · Valorisation")],
+                        ["FEASIBILITY", tri(locale, "Lab II · Viabilidade", "Lab II · Feasibility", "Lab II · Faisabilité")],
                       ] as const
                     ).map(([fk, fl]) => (
                       <button
@@ -890,13 +985,13 @@ export function ValidationLabPanel({
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
                         <th className="p-2 text-left">Lab</th>
-                        <th className="p-2 text-left">{isEn ? "Module" : "Módulo"}</th>
-                        <th className="p-2 text-left">{isEn ? "Metric" : "Métrica"}</th>
+                        <th className="p-2 text-left">{tri(locale, "Módulo", "Module", "Module")}</th>
+                        <th className="p-2 text-left">{tri(locale, "Métrica", "Metric", "Indicateur")}</th>
                         <th className="p-2 text-right">ViabilizA+</th>
-                        <th className="p-2 text-right">{isEn ? "Clean-Room Ref" : "Ref. Independente"}</th>
-                        <th className="p-2 text-right">{isEn ? "External CSV" : "CSV Externo"}</th>
-                        <th className="p-2 text-right">{isEn ? "Var (%)" : "Desvio"}</th>
-                        <th className="p-2 text-center">{isEn ? "Status" : "Estado"}</th>
+                        <th className="p-2 text-right">{tri(locale, "Ref. Independente", "Clean-Room Ref", "Réf. Indépendante")}</th>
+                        <th className="p-2 text-right">{tri(locale, "CSV Externo", "External CSV", "CSV Externe")}</th>
+                        <th className="p-2 text-right">{tri(locale, "Desvio (%)", "Var (%)", "Écart (%)")}</th>
+                        <th className="p-2 text-center">{tri(locale, "Estado", "Status", "Statut")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -922,13 +1017,13 @@ export function ValidationLabPanel({
                             <td className="p-2 font-bold text-[#0B2265]">{row.model_type.replace("_", " ")}</td>
                             <td className="p-2 font-mono text-[11px] text-slate-700">{row.metric_name}</td>
                             <td className="p-2 text-right font-semibold text-slate-900">
-                              {fmtVal(row.viabiliza_value, row.metric_name)}
+                              {fmtVal(row.viabiliza_value, row.metric_name, intlLocale, locale)}
                             </td>
                             <td className="p-2 text-right text-slate-700">
-                              {fmtVal(row.reference_value, row.metric_name)}
+                              {fmtVal(row.reference_value, row.metric_name, intlLocale, locale)}
                             </td>
                             <td className="p-2 text-right font-semibold text-indigo-700">
-                              {fmtVal(row.external_value, row.metric_name)}
+                              {fmtVal(row.external_value, row.metric_name, intlLocale, locale)}
                             </td>
                             <td className="p-2 text-right text-slate-600">{row.variance_pct.toFixed(2)}%</td>
                             <td className="p-2 text-center">
@@ -939,7 +1034,7 @@ export function ValidationLabPanel({
                                     : "bg-rose-100 text-rose-800"
                                 }`}
                               >
-                                {row.passed ? "PASS" : "REVIEW"}
+                                {row.passed ? "PASS" : tri(locale, "REVER", "REVIEW", "À REVOIR")}
                               </span>
                             </td>
                           </tr>
@@ -956,14 +1051,20 @@ export function ValidationLabPanel({
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2265]">
                       <Code2 className="h-4 w-4 text-indigo-600" />
-                      {isEn
-                        ? "Triple Validation: Import External Stata / R / EViews CSV Output"
-                        : "Validação Tripla: Reconciliar com CSV Gerado no Stata / R / EViews / Gretl"}
+                      {tri(
+                        locale,
+                        "Validação Tripla: Reconciliar com CSV Gerado no Stata / R / EViews / Gretl",
+                        "Triple Validation: Import External Stata / R / EViews CSV Output",
+                        "Triple Validation : Importer un CSV externe Stata / R / EViews / Gretl",
+                      )}
                     </div>
                     <p className="text-[11px] text-slate-600">
-                      {isEn
-                        ? "Execute the exported .do or .R script on input_financials.csv & input_cashflows.csv, then upload results_stata.csv / results_r.csv (columns: metric,value)."
-                        : "Execute o pacote .zip no Stata (do dcf_validation.do) ou R (inclui Lab I e Lab II via input_cashflows.csv) e carregue o CSV resultante (metric,value)."}
+                      {tri(
+                        locale,
+                        "Execute o pacote .zip no Stata (do dcf_validation.do) ou R (inclui Lab I e Lab II via input_cashflows.csv) e carregue o CSV resultante (metric,value).",
+                        "Execute the exported .do or .R script on input_financials.csv & input_cashflows.csv, then upload results_stata.csv / results_r.csv (columns: metric,value).",
+                        "Exécutez le script .do ou .R exporté sur input_financials.csv & input_cashflows.csv, puis importez results_stata.csv / results_r.csv (colonnes : metric,value).",
+                      )}
                     </p>
                   </div>
 
@@ -974,7 +1075,7 @@ export function ValidationLabPanel({
                       className="h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700"
                     >
                       <option value="stata_csv">Stata (.do CSV → Silver)</option>
-                      <option value="excel_csv">Excel Externo CSV (→ Silver)</option>
+                      <option value="excel_csv">{tri(locale, "Excel Externo CSV (→ Silver)", "External Excel CSV (→ Silver)", "Excel Externe CSV (→ Silver)")}</option>
                       <option value="r_csv">R Project CSV (→ Gold)</option>
                       <option value="eviews_csv">EViews CSV (→ Gold)</option>
                       <option value="atrisk_csv">@RISK / Crystal Ball CSV (→ Platinum)</option>
@@ -994,7 +1095,7 @@ export function ValidationLabPanel({
                       onClick={() => csvInputRef.current?.click()}
                     >
                       <Upload className="h-3.5 w-3.5" />
-                      {isEn ? "Upload Results CSV" : "Importar CSV Externo"}
+                      {tri(locale, "Importar CSV Externo", "Upload Results CSV", "Importer CSV Externe")}
                     </Button>
                   </div>
                 </div>
@@ -1004,25 +1105,27 @@ export function ValidationLabPanel({
               {activeRun.software_matrix && activeRun.software_matrix.length > 0 ? (
                 <Card variant="panel" className="p-4 space-y-2.5">
                   <CardHeader
-                    title={
-                      isEn
-                        ? "Multi-Software Authority Matrix by Indicator"
-                        : "Matriz Oficial de Referência Multi-Software por Indicador"
-                    }
-                    description={
-                      isEn
-                        ? "Benchmark hierarchy used by auditors, banks, universities, and Big Four."
-                        : "Padrão internacional de validação cruzada entre Excel, Stata, R, EViews, Python e @RISK."
-                    }
+                    title={tri(
+                      locale,
+                      "Matriz Oficial de Referência Multi-Software por Indicador",
+                      "Multi-Software Authority Matrix by Indicator",
+                      "Matrice Officielle de Référence Multi-Logiciels par Indicateur",
+                    )}
+                    description={tri(
+                      locale,
+                      "Padrão internacional de validação cruzada entre Excel, Stata, R, EViews, Python e @RISK.",
+                      "Benchmark hierarchy used by auditors, banks, universities, and Big Four.",
+                      "Standard international de validation croisée entre Excel, Stata, R, EViews, Python et @RISK.",
+                    )}
                   />
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-[11px]">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-100 text-[10px] font-semibold uppercase text-slate-600">
-                          <th className="p-2 text-left">{isEn ? "Domain" : "Domínio"}</th>
-                          <th className="p-2 text-left">{isEn ? "Indicators" : "Indicadores"}</th>
+                          <th className="p-2 text-left">{tri(locale, "Domínio", "Domain", "Domaine")}</th>
+                          <th className="p-2 text-left">{tri(locale, "Indicadores", "Indicators", "Indicateurs")}</th>
                           <th className="p-2 text-left">Gold Standard</th>
-                          <th className="p-2 text-left">{isEn ? "Validators" : "Validadores"}</th>
+                          <th className="p-2 text-left">{tri(locale, "Validadores", "Validators", "Validateurs")}</th>
                         </tr>
                       </thead>
                       <tbody>

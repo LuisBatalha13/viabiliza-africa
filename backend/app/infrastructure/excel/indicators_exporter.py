@@ -10,6 +10,11 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 from app.application.interfaces.financial_calculator import FinancialAnalysisResult
+from app.domain.catalog.report_i18n_fr import (
+    normalize_report_lang,
+    translate_en_to_fr_report_text,
+    trilingue,
+)
 
 
 class IndicatorsExcelExporter:
@@ -161,7 +166,7 @@ class IndicatorsExcelExporter:
         analysis, eff_items, eff_sens, eff_assump, eff_inv = self._scale_analysis_for_fx(
             analysis, fx, cost_items or [], sensitivity or {}, assumptions or {}, investment_amount
         )
-        self.lang = "en" if language == "en" else "pt"
+        self.lang = normalize_report_lang(language)
         self.currency = currency or "AOA"
         self.exchange_rate = fx
         self.assumptions = eff_assump
@@ -207,15 +212,15 @@ class IndicatorsExcelExporter:
         idx_ws = wb.active
         capex_ws = wb.create_sheet("CAPEX")
         opex_ws = wb.create_sheet("OPEX")
-        dre_ws = wb.create_sheet("DRE")
-        cf_ws = wb.create_sheet("Cash Flow")
-        bal_ws = wb.create_sheet("Balanço" if self.lang == "pt" else "Balance")
+        dre_ws = wb.create_sheet(self._t("DRE", "DRE", "Compte de Résultat"))
+        cf_ws = wb.create_sheet(self._t("Cash Flow", "Cash Flow", "Flux de Trésorerie"))
+        bal_ws = wb.create_sheet(self._t("Balanço", "Balance", "Bilan"))
         kpi_ws = wb.create_sheet("KPIs")
-        viab_ws = wb.create_sheet("Viabilidade" if self.lang == "pt" else "Feasibility")
-        sens_ws = wb.create_sheet("Sensibilidade" if self.lang == "pt" else "Sensitivity")
-        fin_ws = wb.create_sheet("Financiamento" if self.lang == "pt" else "Financing")
-        assump_ws = wb.create_sheet("Premissas" if self.lang == "pt" else "Assumptions")
-        rec_ws = wb.create_sheet("Reconciliação" if self.lang == "pt" else "Reconciliation")
+        viab_ws = wb.create_sheet(self._t("Viabilidade", "Feasibility", "Faisabilité"))
+        sens_ws = wb.create_sheet(self._t("Sensibilidade", "Sensitivity", "Sensibilité"))
+        fin_ws = wb.create_sheet(self._t("Financiamento", "Financing", "Financement"))
+        assump_ws = wb.create_sheet(self._t("Premissas", "Assumptions", "Hypothèses"))
+        rec_ws = wb.create_sheet(self._t("Reconciliação", "Reconciliation", "Réconciliation"))
 
         # Populate Premissas/Assumptions first so DRE, Cash Flow and Viabilidade can reference live parameter cells
         self._sheet_assumptions(assump_ws)
@@ -268,8 +273,8 @@ class IndicatorsExcelExporter:
             "right": Alignment(horizontal="right", vertical="center"),
         }
 
-    def _t(self, pt: str, en: str) -> str:
-        return en if self.lang == "en" else pt
+    def _t(self, pt: str, en: str, fr: str | None = None) -> str:
+        return trilingue(self.lang, pt, en, fr)
 
     def _opt_num(self, value: Any) -> float | None:
         if value is None or value == "":
@@ -309,6 +314,7 @@ class IndicatorsExcelExporter:
         meta = self._t(
             f"Modelo Excel · {self.project_name} · {date_str}",
             f"Excel Model · {self.project_name} · {date_str}",
+            f"Modèle Excel · {self.project_name} · {date_str}",
         )
         ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last_col)
         meta_cell = ws.cell(row=2, column=1, value=meta)
@@ -324,6 +330,7 @@ class IndicatorsExcelExporter:
         promo = self._t(
             f"Projecto: {self.project_name}  |  Promotor: {self.company_name}  |  Moeda: {self.currency}",
             f"Project: {self.project_name}  |  Promoter: {self.company_name}  |  Currency: {self.currency}",
+            f"Projet : {self.project_name}  |  Promoteur : {self.company_name}  |  Devise : {self.currency}",
         )
         ws.merge_cells(start_row=4, start_column=1, end_row=4, end_column=last_col)
         p = ws.cell(row=4, column=1, value=promo)
@@ -377,13 +384,13 @@ class IndicatorsExcelExporter:
                 cell.font = s["body"]
 
     def _year_headers(self, include_year0: bool = False, *, with_desc: bool = True) -> list[str]:
-        label = self._t("Rubrica", "Item")
+        label = self._t("Rubrica", "Item", "Poste")
         years = []
         start = 0 if include_year0 else 1
         for y in range(start, self.horizon + 1):
-            years.append(self._t(f"Ano {y}", f"Year {y}"))
+            years.append(self._t(f"Ano {y}", f"Year {y}", f"Année {y}"))
         if with_desc:
-            return [label, self._t("Descrição / Significado", "Description / Meaning"), *years]
+            return [label, self._t("Descrição / Significado", "Description / Meaning", "Description / Signification"), *years]
         return [label, *years]
 
     def _year_value_col(self, year_index: int, *, with_desc: bool = True) -> int:
@@ -392,14 +399,14 @@ class IndicatorsExcelExporter:
 
     def _item_label(self, item: dict) -> tuple[str, str, str]:
         """Return (category, description, meaning) for a cost item."""
-        category = (item.get("category") or "").strip() or self._t("Sem categoria", "Uncategorised")
+        category = (item.get("category") or "").strip() or self._t("Sem categoria", "Uncategorised", "Sans catégorie")
         description = (item.get("description") or "").strip()
         if not description:
             description = category
         unit = (item.get("unit") or "").strip()
         meaning = self._capex_opex_meaning(category, description, item.get("item_type"))
         if unit:
-            meaning = f"{meaning} · {self._t('Unidade', 'Unit')}: {unit}"
+            meaning = f"{meaning} · {self._t('Unidade', 'Unit', 'Unité')}: {unit}"
         return category, description, meaning
 
     def _capex_opex_meaning(self, category: str, description: str, item_type: Any) -> str:
@@ -438,7 +445,28 @@ class IndicatorsExcelExporter:
             (("it", "software", "system", "tech"), "Investment in technology and systems."),
             (("licen", "study", "permit"), "Licences, studies or pre-operating services."),
         ]
-        rules = rules_en if self.lang == "en" else rules_pt
+        rules_fr = [
+            (("vente", "recette", "chiffre", "sale", "revenue"), "Chiffre d’affaires / vente liée à l’exploitation du projet."),
+            (("matière", "matiere", "intrant", "raw", "material"), "Coût des matières premières ou intrants de production."),
+            (("personnel", "salaire", "main", "payroll", "salary"), "Charges de personnel / main-d’œuvre."),
+            (("énergie", "energie", "eau", "carbur", "energy", "water"), "Coût des fluides et utilités (énergie, eau, carburant)."),
+            (("mainten", "entret", "répar", "repair"), "Coût de maintenance et de réparation des actifs."),
+            (("transport", "logist", "fret", "freight"), "Coût de transport et de logistique."),
+            (("market", "publicit", "promo"), "Dépenses de marketing et promotion commerciale."),
+            (("assur", "insur"), "Prime d’assurance du projet et des actifs."),
+            (("admin", "bureau", "office"), "Frais administratifs et de support."),
+            (("terrain", "bâtiment", "batiment", "travaux", "construc", "land", "build"), "Investissement en terrains, génie civil ou bâtiments."),
+            (("équip", "equip", "machine", "tracteur", "tractor"), "Investissement en équipements productifs."),
+            (("véhicule", "vehicule", "flotte", "vehicle", "fleet"), "Investissement en véhicules / transport."),
+            (("it", "logiciel", "système", "system", "tech"), "Investissement en technologies et systèmes."),
+            (("licen", "étude", "etude", "permis", "study"), "Licences, études ou frais pré-opérationnels."),
+        ]
+        if self.lang == "en":
+            rules = rules_en
+        elif self.lang == "fr":
+            rules = rules_fr
+        else:
+            rules = rules_pt
         for keys, meaning in rules:
             if any(k in text for k in keys):
                 return meaning
@@ -447,10 +475,12 @@ class IndicatorsExcelExporter:
             return self._t(
                 f"Investimento CAPEX na rubrica «{category}»: {description}.",
                 f"CAPEX investment under «{category}»: {description}.",
+                f"Investissement CAPEX sous «{category}» : {description}.",
             )
         return self._t(
             f"Custo operacional OPEX na rubrica «{category}»: {description}.",
             f"Operating OPEX cost under «{category}»: {description}.",
+            f"Coût opérationnel OPEX sous «{category}» : {description}.",
         )
 
     def _financial_meaning(self, key: str) -> str:
@@ -458,174 +488,217 @@ class IndicatorsExcelExporter:
             "receita": self._t(
                 "Vendas / receitas operacionais do projecto (preço × volume projetado).",
                 "Project operating sales / revenue (price × projected volume).",
+                "Ventes / chiffre d’affaires d’exploitation du projet (prix × volume projeté).",
             ),
             "custos_var": self._t(
                 "Custos que variam com a produção/vendas (ex.: matérias-primas, comissões).",
                 "Costs that vary with production/sales (e.g. raw materials, commissions).",
+                "Coûts variant avec la production/les ventes (ex. : matières premières, commissions).",
             ),
             "margem_bruta": self._t(
                 "Receita menos custos variáveis — capacidade de cobrir custos fixos.",
                 "Revenue minus variable costs — ability to cover fixed costs.",
+                "Chiffre d’affaires moins coûts variables — capacité à couvrir les coûts fixes.",
             ),
             "custos_fixos": self._t(
                 "Custos estáveis no curto prazo (pessoal base, rendas, seguros fixos).",
                 "Short-term stable costs (base payroll, rents, fixed insurance).",
+                "Coûts stables à court terme (salaires de base, loyers, assurances fixes).",
             ),
             "desp_op": self._t(
                 "Despesas de suporte à operação (admin, marketing, serviços gerais).",
                 "Operating support expenses (admin, marketing, general services).",
+                "Dépenses de support à l’exploitation (administration, marketing, services généraux).",
             ),
             "ebitda": self._t(
                 "Resultado operacional antes de juros, impostos, depreciação e amortização.",
                 "Operating result before interest, tax, depreciation and amortisation.",
+                "Résultat d’exploitation avant intérêts, impôts, dépréciations et amortissements.",
             ),
             "amort": self._t(
                 "Depreciação/amortização dos activos CAPEX ao longo da vida útil.",
                 "Depreciation/amortisation of CAPEX assets over useful life.",
+                "Dotations aux amortissements des actifs CAPEX sur leur durée de vie utile.",
             ),
             "ebit": self._t(
                 "Resultado operacional após depreciação (antes de juros e impostos).",
                 "Operating result after depreciation (before interest and tax).",
+                "Résultat d’exploitation après amortissements (avant intérêts et impôts).",
             ),
             "juros": self._t(
                 "Encargos financeiros da dívida / financiamento bancário.",
                 "Financial charges from debt / bank financing.",
+                "Charges financières de la dette / du financement bancaire.",
             ),
             "ebt": self._t(
                 "Resultado antes de impostos.",
                 "Earnings before tax.",
+                "Résultat avant impôts.",
             ),
             "impostos": self._t(
                 "Imposto industrial / IRC estimado sobre o resultado tributável.",
                 "Estimated corporate tax on taxable income.",
+                "Impôt sur les sociétés estimé sur le résultat imposable.",
             ),
             "liquido": self._t(
                 "Lucro (ou prejuízo) líquido do exercício após impostos.",
                 "Net profit (or loss) for the period after tax.",
+                "Bénéfice (ou perte) net de l’exercice après impôts.",
             ),
             "fco": self._t(
                 "Caixa gerado pela operação corrente.",
                 "Cash generated by ongoing operations.",
+                "Trésorerie générée par l’exploitation courante.",
             ),
             "capex_cf": self._t(
                 "Saída de caixa para investimento em activos fixos (CAPEX).",
                 "Cash outflow for fixed-asset investment (CAPEX).",
+                "Sortie de trésorerie pour l’investissement en immobilisations (CAPEX).",
             ),
             "wc": self._t(
                 "Variação do fundo de maneio (clientes, stocks, fornecedores).",
                 "Working-capital change (receivables, inventory, payables).",
+                "Variation du besoin en fonds de roulement (clients, stocks, fournisseurs).",
             ),
             "equity": self._t(
                 "Entrada de capital próprio dos promotores/accionistas.",
                 "Equity injection from promoters/shareholders.",
+                "Apport en capitaux propres des promoteurs/actionnaires.",
             ),
             "divida": self._t(
                 "Entrada de financiamento bancário ou de terceiros.",
                 "Inflow from bank or third-party financing.",
+                "Entrée de financement bancaire ou de tiers.",
             ),
             "amort_divida": self._t(
                 "Reembolso do capital da dívida (não inclui juros).",
                 "Debt principal repayment (excludes interest).",
+                "Remboursement du principal de la dette (hors intérêts).",
             ),
             "fcf": self._t(
                 "Fluxo de caixa livre disponível após investimentos e financiamento.",
                 "Free cash flow available after investing and financing.",
+                "Flux de trésorerie disponible après investissements et financement.",
             ),
             "ativo_fixo": self._t(
                 "Valor bruto dos activos de investimento (CAPEX).",
                 "Gross value of investment assets (CAPEX).",
+                "Valeur brute des actifs d’investissement (CAPEX).",
             ),
             "amort_acum": self._t(
                 "Depreciação acumulada dos activos fixos.",
                 "Accumulated depreciation of fixed assets.",
+                "Amortissements cumulés des immobilisations.",
             ),
             "caixa": self._t(
                 "Disponibilidades de caixa e equivalentes.",
                 "Cash and cash equivalents.",
+                "Disponibilités de trésorerie et équivalents.",
             ),
             "passivo": self._t(
                 "Obrigações financeiras de médio/longo prazo (dívida).",
                 "Medium/long-term financial obligations (debt).",
+                "Obligations financières à moyen/long terme (dette).",
             ),
             "pl": self._t(
                 "Capital próprio + resultados acumulados.",
                 "Equity capital + retained earnings.",
+                "Capital social + résultats cumulés.",
             ),
             "wacc": self._t(
                 "Custo médio ponderado de capital usado para descontar fluxos futuros.",
                 "Weighted average cost of capital used to discount future cash flows.",
+                "Coût moyen pondéré du capital utilisé pour actualiser les flux futurs.",
             ),
             "vpl": self._t(
                 "Valor presente líquido dos fluxos de caixa menos o investimento inicial. >0 cria valor.",
                 "Net present value of cash flows minus initial investment. >0 creates value.",
+                "Valeur actuelle nette des flux de trésorerie moins l’investissement initial. >0 crée de la valeur.",
             ),
             "tir": self._t(
                 "Taxa interna de retorno do projecto; deve superar o WACC.",
                 "Internal rate of return; should exceed WACC.",
+                "Taux de rentabilité interne du projet ; doit dépasser le WACC.",
             ),
             "payback": self._t(
                 "Anos necessários para recuperar o investimento inicial.",
                 "Years needed to recover the initial investment.",
+                "Années nécessaires pour récupérer l’investissement initial.",
             ),
             "roi": self._t(
                 "Retorno sobre o investimento (lucro relativo ao capital aplicado).",
                 "Return on investment (profit relative to capital employed).",
+                "Retour sur investissement (bénéfice par rapport aux capitaux investis).",
             ),
             "pi": self._t(
                 "Índice de lucratividade: valor criado por unidade investida (>1 é favorável).",
                 "Profitability index: value created per unit invested (>1 is favourable).",
+                "Indice de profitabilité : valeur créée par unité investie (>1 est favorable).",
             ),
             "veredicto": self._t(
                 "Conclusão automática com base em VPL, TIR e coerência com o WACC.",
                 "Automatic conclusion based on NPV, IRR and consistency with WACC.",
+                "Conclusion automatique basée sur la VAN, le TRI et la cohérence avec le WACC.",
             ),
             "margem_bruta_pct": self._t(
                 "Percentagem da receita que resta após custos variáveis (ex.: matérias-primas).",
                 "Share of revenue left after variable costs (e.g. raw materials).",
+                "Pourcentage du chiffre d’affaires restant après coûts variables (ex. : matières premières).",
             ),
             "margem_ebitda_pct": self._t(
                 "Percentagem da receita convertida em EBITDA — eficiência operacional.",
                 "Share of revenue converted into EBITDA — operating efficiency.",
+                "Part du chiffre d’affaires convertie en EBITDA — efficacité opérationnelle.",
             ),
             "margem_liq_pct": self._t(
                 "Percentagem da receita que se transforma em lucro líquido.",
                 "Share of revenue that becomes net profit.",
+                "Part du chiffre d’affaires transformée en bénéfice net.",
             ),
             "roe": self._t(
                 "Retorno sobre o capital próprio (lucro / património líquido).",
                 "Return on equity (profit / shareholders' equity).",
+                "Rentabilité des capitaux propres (bénéfice / capitaux propres).",
             ),
             "ativo_circ": self._t(
                 "Activos de curto prazo (caixa, clientes, stocks).",
                 "Short-term assets (cash, receivables, inventory).",
+                "Actifs à court terme (trésorerie, créances, stocks).",
             ),
             "sens_vpl": self._t(
                 "Como o VPL reage a variações percentuais nas premissas (receita/custos).",
                 "How NPV reacts to percentage shocks in assumptions (revenue/costs).",
+                "Réaction de la VAN aux variations en pourcentage des hypothèses (revenus/coûts).",
             ),
             "sens_tir": self._t(
                 "Como a TIR reage às mesmas variações — mede robustez do retorno.",
                 "How IRR reacts to the same shocks — measures return robustness.",
+                "Réaction du TRI aux mêmes variations — mesure la robustesse du rendement.",
             ),
             "cenario": self._t(
                 "Simulação optimista/base/pessimista sobre receita e custos.",
                 "Optimistic/base/pessimistic simulation on revenue and costs.",
+                "Simulation optimiste/de base/pessimiste sur les revenus et les coûts.",
             ),
             "fonte_equity": self._t(
                 "Capital dos promotores — não gera juros, mas exige retorno adequado.",
                 "Promoters' capital — no interest, but requires adequate return.",
+                "Capital des promoteurs — sans intérêts, mais exige un rendement adéquat.",
             ),
             "fonte_divida": self._t(
                 "Empréstimo bancário — gera juros e amortização do capital.",
                 "Bank loan — generates interest and principal repayment.",
+                "Emprunt bancaire — génère des intérêts et un remboursement du principal.",
             ),
             "fonte_invest": self._t(
                 "Capital de investidores estratégicos (quando aplicável).",
                 "Strategic investor capital (when applicable).",
+                "Capitaux d’investisseurs stratégiques (le cas échéant).",
             ),
             "fonte_incentivo": self._t(
                 "Benefícios fiscais ou apoios públicos que reduzem o esforço de capital.",
                 "Tax benefits or public support that reduce capital effort.",
+                "Avantages fiscaux ou aides publiques réduisant l’effort en capital.",
             ),
         }
         return meanings.get(key, "")
@@ -751,17 +824,17 @@ class IndicatorsExcelExporter:
             return f"DRE!Ano_{k.split('_')[-1]}_EBITDA"
         if k.startswith("fcf_year_"):
             return f"CashFlow!Ano_{k.split('_')[-1]}_FCFF"
-        return self._t("Motor SSoT (ViabilizA+)", "SSoT Engine (ViabilizA+)")
+        return self._t("Motor SSoT (ViabilizA+)", "SSoT Engine (ViabilizA+)", "Moteur SSoT (ViabilizA+)")
 
     # ── 1. Índice ───────────────────────────────────────────────────────
 
     def _sheet_index(self, ws) -> None:
-        ws.title = self._t("Índice", "Index")
+        ws.title = self._t("Índice", "Index", "Sommaire")
         self._set_widths(ws, {"A": 8, "B": 22, "C": 62, "D": 14, "E": 14, "F": 14})
         self._paint_header(ws, 6)
         row = self._sheet_title(
             ws,
-            self._t("ÍNDICE – PLANILHAS EXCEL", "INDEX – EXCEL SHEETS"),
+            self._t("ÍNDICE – PLANILHAS EXCEL", "INDEX – EXCEL SHEETS", "SOMMAIRE – FEUILLES EXCEL"),
         )
         ws.cell(
             row=row,
@@ -769,6 +842,7 @@ class IndicatorsExcelExporter:
             value=self._t(
                 "Este documento contém 12 planilhas para o Estudo de Viabilidade Económico-Financeira (SSOT).",
                 "This workbook contains 12 sheets for the Economic-Financial Feasibility Study (SSOT).",
+                "Ce classeur contient 12 feuilles pour l’Étude de Faisabilité Économico-Financière (SSOT).",
             ),
         ).font = self._styles["subtitle"]
         row += 2
@@ -777,52 +851,63 @@ class IndicatorsExcelExporter:
             ("1", "CAPEX", self._t(
                 "Investimentos em ativos fixos (equipamentos, obras, viaturas)",
                 "Fixed asset investments (equipment, works, vehicles)",
+                "Investissements en immobilisations (équipements, travaux, véhicules)",
             )),
             ("2", "OPEX", self._t(
                 "Custos operacionais (matéria-prima, pessoal, despesas gerais)",
                 "Operating costs (raw materials, payroll, overhead)",
+                "Coûts d’exploitation (matières premières, personnel, frais généraux)",
             )),
-            ("3", "DRE", self._t(
+            ("3", self._t("DRE", "DRE", "Compte de Résultat"), self._t(
                 "Demonstração do Resultado do Exercício",
                 "Income Statement (P&L)",
+                "Compte de Résultat Prévisionnel (P&L)",
             )),
-            ("4", "Cash Flow", self._t(
+            ("4", self._t("Cash Flow", "Cash Flow", "Flux de Trésorerie"), self._t(
                 "Fluxo de Caixa Projetado (FCFF, FCFE, CFADS e DSCR)",
                 "Projected Cash Flow (FCFF, FCFE, CFADS and DSCR)",
+                "Flux de Trésorerie Projetés (FCFF, FCFE, CFADS et DSCR)",
             )),
-            ("5", self._t("Balanço", "Balance"), self._t(
+            ("5", self._t("Balanço", "Balance", "Bilan"), self._t(
                 "Balanço Patrimonial Previsional (IFRS / PGC)",
                 "Projected Balance Sheet (IFRS / Local GAAP)",
+                "Bilan Prévisionnel (IFRS / Plan Comptable)",
             )),
             ("6", "KPIs", self._t(
                 "Indicadores de Desempenho (Financeiros, Operacionais, ESG)",
                 "Performance Indicators (Financial, Operational, ESG)",
+                "Indicateurs de Performance (Financiers, Opérationnels, ESG)",
             )),
-            ("7", self._t("Viabilidade", "Feasibility"), self._t(
+            ("7", self._t("Viabilidade", "Feasibility", "Faisabilité"), self._t(
                 "VPL, TIR, Payback, ROI, DSCR, Investimento Global (I0)",
                 "NPV, IRR, Payback, ROI, DSCR, Global Investment (I0)",
+                "VAN, TRI, Payback, ROI, DSCR, Investissement Global (I0)",
             )),
-            ("8", self._t("Sensibilidade", "Sensitivity"), self._t(
+            ("8", self._t("Sensibilidade", "Sensitivity", "Sensibilité"), self._t(
                 "Análise de Sensibilidade Tornado",
                 "Tornado Sensitivity Analysis",
+                "Analyse de Sensibilité Tornado",
             )),
-            ("9", self._t("Financiamento", "Financing"), self._t(
+            ("9", self._t("Financiamento", "Financing", "Financement"), self._t(
                 "Estrutura de Capital, Amortização Bancária (Price/SAC)",
                 "Capital Structure, Bank Amortization Schedule (Price/SAC)",
+                "Structure du Capital, Tableau d’Amortissement (Price/SAC)",
             )),
-            ("10", self._t("Premissas", "Assumptions"), self._t(
+            ("10", self._t("Premissas", "Assumptions", "Hypothèses"), self._t(
                 "Premissas macroeconómicas, fiscais, NFM e metodologia",
                 "Macroeconomic, tax, NFM assumptions and methodology",
+                "Hypothèses macroéconomiques, fiscales, BFR et méthodologie",
             )),
-            ("11", self._t("Reconciliação", "Reconciliation"), self._t(
+            ("11", self._t("Reconciliação", "Reconciliation", "Réconciliation"), self._t(
                 "20 Controlos Automáticos de Reconciliação e Auditoria SSOT",
                 "20 Automated Reconciliation Controls & SSOT Audit",
+                "20 Contrôles Automatiques de Réconciliation et Audit SSOT",
             )),
         ]
         self._write_headers(
             ws,
             row,
-            ["#", self._t("Planilha", "Sheet"), self._t("Descrição", "Description"), "Status"],
+            ["#", self._t("Planilha", "Sheet", "Feuille"), self._t("Descrição", "Description", "Description"), self._t("Status", "Status", "Statut")],
         )
         row += 1
         for num, name, desc in sheets:
@@ -840,24 +925,24 @@ class IndicatorsExcelExporter:
         ws.cell(
             row=row,
             column=1,
-            value=self._t("PAINEL EXECUTIVO DE KPIs & VEREDICTO (SSOT)", "EXECUTIVE KPI SCORECARD & VERDICT (SSOT)"),
+            value=self._t("PAINEL EXECUTIVO DE KPIs & VEREDICTO (SSOT)", "EXECUTIVE KPI SCORECARD & VERDICT (SSOT)", "TABLEAU DE BORD EXÉCUTIF DES KPI & VERDICT (SSOT)"),
         ).font = self._styles["section"]
         row += 1
         self._write_headers(
             ws,
             row,
             [
-                self._t("Dimensão", "Dimension"),
-                self._t("KPI Principal", "Key KPI"),
-                self._t("Valor / Fórmula", "Value / Formula"),
-                self._t("Meta / Critério", "Target / Criterion"),
+                self._t("Dimensão", "Dimension", "Dimension"),
+                self._t("KPI Principal", "Key KPI", "KPI Principal"),
+                self._t("Valor / Fórmula", "Value / Formula", "Valeur / Formule"),
+                self._t("Meta / Critério", "Target / Criterion", "Cible / Critère"),
             ],
         )
         row += 1
 
-        dre_t = self._dre_coords.get("ws_title", "DRE")
-        cf_t = self._cf_coords.get("ws_title", "Cash Flow")
-        viab_t = self._t("Viabilidade", "Feasibility")
+        dre_t = self._dre_coords.get("ws_title", self._t("DRE", "DRE", "Compte de Résultat"))
+        cf_t = self._cf_coords.get("ws_title", self._t("Cash Flow", "Cash Flow", "Flux de Trésorerie"))
+        viab_t = self._t("Viabilidade", "Feasibility", "Faisabilité")
         wacc_v = self._opt_num(self.assumptions.get("discount_rate"))
         if wacc_v is None:
             wacc_v = self._opt_num(self.summary.get("discount_rate"))
@@ -873,12 +958,12 @@ class IndicatorsExcelExporter:
         is_viable = bool(self.summary.get("is_viable"))
 
         exec_cards = [
-            (self._t("Viabilidade", "Feasibility"), f"VPL ({self.currency})" if self.lang == "pt" else f"NPV ({self.currency})", f"='{viab_t}'!C{getattr(self, '_viab_vpl_row', 9)}" if hasattr(self, "_viab_vpl_row") else vpl_val, "> 0", "money"),
-            (self._t("Viabilidade", "Feasibility"), "TIR vs WACC" if self.lang == "pt" else "IRR vs WACC", f"{tir_val:.2f}% / {wacc_val:.2f}%" if tir_val is not None else self._t(f"Inviável vs {wacc_val:.2f}%", f"Unviable vs {wacc_val:.2f}%"), f"> {wacc_val:.2f}%", "text"),
-            (self._t("Valor / EVA", "Value / EVA"), self._t("Índice de Rentabilidade (IL)", "Profitability Index (PI)"), f"='{viab_t}'!C{getattr(self, '_viab_pi_row', 14)}" if hasattr(self, "_viab_pi_row") else round(pi_val, 2), "> 1.00x", "ratio"),
-            (self._t("Rentabilidade", "Profitability"), self._t("Receita Total / EBITDA Acum.", "Total Revenue / Cum. EBITDA"), f"='{dre_t}'!{get_column_letter(3 + self.horizon)}{self._dre_coords['rev']}" if self._dre_coords.get("rev") else rev_sum, f"EBITDA: {ebt_sum:,.0f}", "money"),
-            (self._t("Liquidez & Dívida", "Liquidity & Debt"), self._t("DSCR Mínimo", "Minimum DSCR"), round(float(dscr_min), 2) if dscr_min is not None else "—", ">= 1.20x", "ratio"),
-            (self._t("Decisão SSOT", "SSOT Verdict"), self._t("Veredicto do Projecto", "Project Verdict"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), self._t("Critérios Banco / UNIDO", "Bank / UNIDO Criteria"), "text"),
+            (self._t("Viabilidade", "Feasibility", "Faisabilité"), self._t(f"VPL ({self.currency})", f"NPV ({self.currency})", f"VAN ({self.currency})"), f"='{viab_t}'!C{getattr(self, '_viab_vpl_row', 9)}" if hasattr(self, "_viab_vpl_row") else vpl_val, "> 0", "money"),
+            (self._t("Viabilidade", "Feasibility", "Faisabilité"), self._t("TIR vs WACC", "IRR vs WACC", "TRI vs WACC"), f"{tir_val:.2f}% / {wacc_val:.2f}%" if tir_val is not None else self._t(f"Inviável vs {wacc_val:.2f}%", f"Unviable vs {wacc_val:.2f}%", f"Non viable vs {wacc_val:.2f}%"), f"> {wacc_val:.2f}%", "text"),
+            (self._t("Valor / EVA", "Value / EVA", "Valeur / EVA"), self._t("Índice de Rentabilidade (IL)", "Profitability Index (PI)", "Indice de Profitabilité (IP)"), f"='{viab_t}'!C{getattr(self, '_viab_pi_row', 14)}" if hasattr(self, "_viab_pi_row") else round(pi_val, 2), "> 1.00x", "ratio"),
+            (self._t("Rentabilidade", "Profitability", "Rentabilité"), self._t("Receita Total / EBITDA Acum.", "Total Revenue / Cum. EBITDA", "Chiffre d’Affaires / EBITDA Cum."), f"='{dre_t}'!{get_column_letter(3 + self.horizon)}{self._dre_coords['rev']}" if self._dre_coords.get("rev") else rev_sum, f"EBITDA: {ebt_sum:,.0f}", "money"),
+            (self._t("Liquidez & Dívida", "Liquidity & Debt", "Liquidité & Dette"), self._t("DSCR Mínimo", "Minimum DSCR", "DSCR Minimum"), round(float(dscr_min), 2) if dscr_min is not None else "—", ">= 1.20x", "ratio"),
+            (self._t("Decisão SSOT", "SSOT Verdict", "Verdict SSOT"), self._t("Veredicto do Projecto", "Project Verdict", "Verdict du Projet"), self._t("VIÁVEL", "VIABLE", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE", "NON VIABLE"), self._t("Critérios Banco / UNIDO", "Bank / UNIDO Criteria", "Critères Banque / ONUDI"), "text"),
         ]
         for dim_name, kpi_lbl, val, target_lbl, kind in exec_cards:
             ws.cell(row=row, column=1, value=dim_name)
@@ -912,7 +997,7 @@ class IndicatorsExcelExporter:
             idx_bar.set_categories(Reference(dre_ws, min_col=3, max_col=2 + self.horizon, min_row=self._dre_coords["hdr_row"], max_row=self._dre_coords["hdr_row"]))
             self._style_chart(
                 idx_bar,
-                title=self._t("1. Evolução Financeira Anual: Receita, EBITDA & Resultado", "1. Annual Financial Evolution: Revenue, EBITDA & Net Income"),
+                title=self._t("1. Evolução Financeira Anual: Receita, EBITDA & Resultado", "1. Annual Financial Evolution: Revenue, EBITDA & Net Income", "1. Évolution Financière Annuelle : CA, EBITDA & Résultat Net"),
                 width=16.5,
                 height=9.2,
             )
@@ -934,7 +1019,7 @@ class IndicatorsExcelExporter:
             )
             self._style_chart(
                 idx_line,
-                title=self._t("2. Tendência de Liquidez & Valor: FCFF vs FCFF Acumulado", "2. Liquidity & Value Trend: FCFF vs Cumulative FCFF"),
+                title=self._t("2. Tendência de Liquidez & Valor: FCFF vs FCFF Acumulado", "2. Liquidity & Value Trend: FCFF vs Cumulative FCFF", "2. Tendance de Liquidité & Valeur : FCFF vs FCFF Cumulé"),
                 width=16.5,
                 height=9.2,
                 is_line=True,
@@ -948,6 +1033,7 @@ class IndicatorsExcelExporter:
             value=self._t(
                 "CONFIDENCIAL — Uso interno e apresentação a investidores/bancos.",
                 "CONFIDENTIAL — Internal use and presentation to investors/banks.",
+                "CONFIDENTIEL — Usage interne et présentation aux investisseurs/banques.",
             ),
         )
         conf.font = Font(name="Calibri", size=10, bold=True, color=self.DANGER)
@@ -962,7 +1048,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, 9)
         row = self._sheet_title(
             ws,
-            self._t("PLANO DE INVESTIMENTO (CAPEX)", "INVESTMENT PLAN (CAPEX)"),
+            self._t("PLANO DE INVESTIMENTO (CAPEX)", "INVESTMENT PLAN (CAPEX)", "PLAN D’INVESTISSEMENT (CAPEX)"),
             cols=9,
         )
         row = self._intro(
@@ -973,19 +1059,21 @@ class IndicatorsExcelExporter:
                 "«O que representa» explica o papel económico do valor (equipamento, obra, viatura, etc.).",
                 "Each row is a fixed-asset investment. «Description» identifies the asset; "
                 "«What it means» explains the economic role of the amount (equipment, works, vehicle, etc.).",
+                "Chaque ligne correspond à un investissement en immobilisation. «Description» identifie le bien ; "
+                "«Signification» explique le rôle économique du montant (équipement, travaux, véhicule, etc.).",
             ),
             cols=9,
         )
         headers = [
-            self._t("Categoria", "Category"),
-            self._t("Descrição do item", "Item description"),
-            self._t("Unidade", "Unit"),
-            self._t("Qtd", "Qty"),
-            self._t("Preço Unitário", "Unit Price"),
-            self._t("Valor Total", "Total Value"),
-            self._t("Vida Útil (anos)", "Useful Life (years)"),
-            self._t("Amortização Anual", "Annual Depreciation"),
-            self._t("O que representa", "What it means"),
+            self._t("Categoria", "Category", "Catégorie"),
+            self._t("Descrição do item", "Item description", "Description du poste"),
+            self._t("Unidade", "Unit", "Unité"),
+            self._t("Qtd", "Qty", "Qté"),
+            self._t("Preço Unitário", "Unit Price", "Prix Unitaire"),
+            self._t("Valor Total", "Total Value", "Valeur Totale"),
+            self._t("Vida Útil (anos)", "Useful Life (years)", "Durée de Vie (ans)"),
+            self._t("Amortização Anual", "Annual Depreciation", "Amortissement Annuel"),
+            self._t("O que representa", "What it means", "Signification"),
         ]
         self._write_headers(ws, row, headers)
         row += 1
@@ -1005,10 +1093,11 @@ class IndicatorsExcelExporter:
             amort_total = amort
             amort_formula = f"=IF(G{row}>0,F{row}*(1-{salvage_pct:.4f})/G{row},0)"
             vals = [
-                self._t("Investimento Global CAPEX", "Global CAPEX Investment"),
+                self._t("Investimento Global CAPEX", "Global CAPEX Investment", "Investissement Global CAPEX"),
                 self._t(
                     "CAPEX consolidado do estudo (sem itens detalhados na tabela de custos)",
                     "Consolidated study CAPEX (no itemized cost lines provided)",
+                    "CAPEX consolidé de l’étude (aucune ligne de coût détaillée fournie)",
                 ),
                 "un",
                 1 if cap_base else 0,
@@ -1016,7 +1105,7 @@ class IndicatorsExcelExporter:
                 cap_base,
                 dep_years,
                 amort_formula if cap_base else amort,
-                self._t("Base imobilizada oficial do motor financeiro (SSOT)", "Authoritative fixed-asset base (SSOT)"),
+                self._t("Base imobilizada oficial do motor financeiro (SSOT)", "Authoritative fixed-asset base (SSOT)", "Base d’immobilisations officielle du moteur financier (SSOT)"),
             ]
             for c, v in enumerate(vals, 1):
                 cell = ws.cell(row=row, column=c, value=v)
@@ -1055,13 +1144,14 @@ class IndicatorsExcelExporter:
                 row += 1
 
         data_end_row = max(data_start_row, row - 1)
-        ws.cell(row=row, column=1, value=self._t("TOTAL CAPEX", "TOTAL CAPEX"))
+        ws.cell(row=row, column=1, value="TOTAL CAPEX")
         ws.cell(
             row=row,
             column=2,
             value=self._t(
                 "Soma de todos os investimentos em activos fixos do projecto",
                 "Sum of all fixed-asset investments of the project",
+                "Somme de tous les investissements en immobilisations du projet",
             ),
         )
         ws.cell(row=row, column=6, value=f"=SUM(F{data_start_row}:F{data_end_row})").number_format = self._money_fmt()
@@ -1091,6 +1181,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     f"TABELA LEGAL DE REINTEGRAÇÕES E AMORTIZAÇÕES ({dep_sched['statute']})",
                     f"STATUTORY DEPRECIATION SCHEDULE ({dep_sched['statute']})",
+                    f"TABLEAU LÉGAL DES AMORTISSEMENTS ({dep_sched['statute']})",
                 ),
             ).font = Font(name="Calibri", size=11, bold=True, color=self.NAVY)
             row += 1
@@ -1098,15 +1189,15 @@ class IndicatorsExcelExporter:
                 ws,
                 row,
                 [
-                    self._t("Conta / Classe Legal", "Account / Asset Class"),
-                    self._t("Itens", "Items"),
-                    self._t("Taxa Legal (%)", "Legal Rate (%)"),
-                    self._t("Vida Útil (Anos)", "Useful Life (Yrs)"),
-                    self._t("Valor Bruto CAPEX", "Gross CAPEX"),
-                    self._t("Valor Residual", "Residual Value"),
-                    self._t("Base Depreciável", "Depreciable Basis"),
-                    self._t("Quota Anual Legal", "Annual Legal Dep."),
-                    self._t("Enquadramento Legal", "Statutory Note"),
+                    self._t("Conta / Classe Legal", "Account / Asset Class", "Compte / Classe d’Actifs"),
+                    self._t("Itens", "Items", "Éléments"),
+                    self._t("Taxa Legal (%)", "Legal Rate (%)", "Taux Légal (%)"),
+                    self._t("Vida Útil (Anos)", "Useful Life (Yrs)", "Durée de Vie (Ans)"),
+                    self._t("Valor Bruto CAPEX", "Gross CAPEX", "CAPEX Brut"),
+                    self._t("Valor Residual", "Residual Value", "Valeur Résiduelle"),
+                    self._t("Base Depreciável", "Depreciable Basis", "Base Amortissable"),
+                    self._t("Quota Anual Legal", "Annual Legal Dep.", "Dotation Annuelle Légale"),
+                    self._t("Enquadramento Legal", "Statutory Note", "Cadre Légal"),
                 ],
             )
             row += 1
@@ -1131,14 +1222,22 @@ class IndicatorsExcelExporter:
                 self._style_body_row(ws, row, 9)
                 row += 1
             dep_end = row - 1
-            ws.cell(row=row, column=1, value=self._t("TOTAL DEPRECIAÇÃO LEGAL", "TOTAL STATUTORY DEPRECIATION"))
+            ws.cell(row=row, column=1, value=self._t("TOTAL DEPRECIAÇÃO LEGAL", "TOTAL STATUTORY DEPRECIATION", "TOTAL AMORTISSEMENT LÉGAL"))
             ws.cell(row=row, column=2, value=f"=SUM(B{dep_start}:B{dep_end})")
             for col_i in (5, 6, 7, 8):
                 c_ltr = get_column_letter(col_i)
                 cell = ws.cell(row=row, column=col_i, value=f"=SUM({c_ltr}{dep_start}:{c_ltr}{dep_end})")
                 cell.number_format = self._money_fmt()
                 cell.alignment = self._styles["right"]
-            ws.cell(row=row, column=9, value=self._t("Fórmula: Quota Anual = (Bruto − Residual) / Vida Útil", "Formula: Annual Quota = (Gross − Residual) / Useful Life"))
+            ws.cell(
+                row=row,
+                column=9,
+                value=self._t(
+                    "Fórmula: Quota Anual = (Bruto − Residual) / Vida Útil",
+                    "Formula: Annual Quota = (Gross − Residual) / Useful Life",
+                    "Formule : Dotation Annuelle = (Brut − Résiduelle) / Durée de Vie",
+                ),
+            )
             self._style_body_row(ws, row, 9, total=True)
             self._capex_chart_coords = (dep_start, dep_end)
 
@@ -1147,7 +1246,7 @@ class IndicatorsExcelExporter:
             chart_cap.set_categories(Reference(ws, min_col=1, min_row=dep_start, max_row=dep_end))
             self._style_chart(
                 chart_cap,
-                title=self._t("Estrutura Sectorial do CAPEX por Classe Legal", "CAPEX Breakdown by Statutory Asset Class"),
+                title=self._t("Estrutura Sectorial do CAPEX por Classe Legal", "CAPEX Breakdown by Statutory Asset Class", "Répartition du CAPEX par Classe d’Actifs Légale"),
                 width=16.0,
                 height=9.0,
                 legend_pos="r",
@@ -1168,7 +1267,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, max(cols, 6))
         row = self._sheet_title(
             ws,
-            self._t("CUSTOS OPERACIONAIS (OPEX)", "OPERATING COSTS (OPEX)"),
+            self._t("CUSTOS OPERACIONAIS (OPEX)", "OPERATING COSTS (OPEX)", "COÛTS D’EXPLOITATION (OPEX)"),
             cols=cols,
         )
         row = self._intro(
@@ -1179,14 +1278,16 @@ class IndicatorsExcelExporter:
                 "(ex.: matéria-prima, salários, energia). Os anos seguintes aplicam a taxa de crescimento do OPEX.",
                 "Recurring operating costs. «Item description» identifies the concrete expense "
                 "(e.g. raw materials, wages, energy). Later years apply the OPEX growth rate.",
+                "Coûts récurrents d’exploitation. «Description du poste» identifie la dépense concrète "
+                "(ex. : matières premières, salaires, énergie). Les années suivantes appliquent le taux de croissance de l’OPEX.",
             ),
             cols=cols,
         )
         headers = [
-            self._t("Categoria", "Category"),
-            self._t("Descrição do item", "Item description"),
-            self._t("O que representa", "What it means"),
-            *[self._t(f"Ano {y}", f"Year {y}") for y in range(1, n_years + 1)],
+            self._t("Categoria", "Category", "Catégorie"),
+            self._t("Descrição do item", "Item description", "Description du poste"),
+            self._t("O que representa", "What it means", "Signification"),
+            *[self._t(f"Ano {y}", f"Year {y}", f"Année {y}") for y in range(1, n_years + 1)],
         ]
         self._write_headers(ws, row, headers)
         opex_hdr_row = row
@@ -1223,7 +1324,7 @@ class IndicatorsExcelExporter:
                 ws.cell(
                     row=row,
                     column=1,
-                    value=self._t("Reconciliação OPEX (Drivers DRE)", "OPEX Reconciliation (P&L Drivers)"),
+                    value=self._t("Reconciliação OPEX (Drivers DRE)", "OPEX Reconciliation (P&L Drivers)", "Réconciliation OPEX (Inducteurs Compte de Résultat)"),
                 )
                 ws.cell(
                     row=row,
@@ -1231,6 +1332,7 @@ class IndicatorsExcelExporter:
                     value=self._t(
                         "Ajuste operacional face ao inventário detalhado de itens",
                         "Operational adjustment vs detailed item inventory",
+                        "Ajustement opérationnel par rapport à l’inventaire détaillé des postes",
                     ),
                 )
                 ws.cell(
@@ -1239,6 +1341,7 @@ class IndicatorsExcelExporter:
                     value=self._t(
                         "Alinha TOTAL OPEX ao fluxo operacional oficial da DRE",
                         "Aligns TOTAL OPEX with official P&L operating cost base",
+                        "Aligne le TOTAL OPEX sur la base officielle des coûts d’exploitation",
                     ),
                 )
                 for y in range(n_years):
@@ -1257,40 +1360,40 @@ class IndicatorsExcelExporter:
             )
             defaults = [
                 (
-                    self._t("Matéria-Prima e Insumos", "Raw Materials"),
-                    self._t("Compra de matérias-primas para produção/venda", "Purchase of raw materials for production/sales"),
+                    self._t("Matéria-Prima e Insumos", "Raw Materials", "Matières Premières & Intrants"),
+                    self._t("Compra de matérias-primas para produção/venda", "Purchase of raw materials for production/sales", "Achat de matières premières pour la production/vente"),
                 ),
                 (
-                    self._t("Custos com Pessoal", "Payroll"),
-                    self._t("Salários, encargos e benefícios da equipa", "Salaries, charges and staff benefits"),
+                    self._t("Custos com Pessoal", "Payroll", "Charges de Personnel"),
+                    self._t("Salários, encargos e benefícios da equipa", "Salaries, charges and staff benefits", "Salaires, charges sociales et avantages de l’équipe"),
                 ),
                 (
-                    self._t("Energia e Água", "Energy & Water"),
-                    self._t("Consumo de electricidade, água e combustíveis", "Electricity, water and fuel consumption"),
+                    self._t("Energia e Água", "Energy & Water", "Énergie & Eau"),
+                    self._t("Consumo de electricidade, água e combustíveis", "Electricity, water and fuel consumption", "Consommation d’électricité, d’eau et de carburants"),
                 ),
                 (
-                    self._t("Manutenção e Reparação", "Maintenance"),
-                    self._t("Manutenção preventiva e corretiva de activos", "Preventive and corrective asset maintenance"),
+                    self._t("Manutenção e Reparação", "Maintenance", "Maintenance & Réparations"),
+                    self._t("Manutenção preventiva e corretiva de activos", "Preventive and corrective asset maintenance", "Maintenance préventive et corrective des actifs"),
                 ),
                 (
-                    self._t("Transporte e Logística", "Transport & Logistics"),
-                    self._t("Distribuição, fretes e logística operacional", "Distribution, freight and operating logistics"),
+                    self._t("Transporte e Logística", "Transport & Logistics", "Transport & Logistique"),
+                    self._t("Distribuição, fretes e logística operacional", "Distribution, freight and operating logistics", "Distribution, fret et logistique opérationnelle"),
                 ),
                 (
-                    self._t("Marketing e Publicidade", "Marketing"),
-                    self._t("Promoção comercial e aquisição de clientes", "Commercial promotion and customer acquisition"),
+                    self._t("Marketing e Publicidade", "Marketing", "Marketing & Publicité"),
+                    self._t("Promoção comercial e aquisição de clientes", "Commercial promotion and customer acquisition", "Promotion commerciale et acquisition de clients"),
                 ),
                 (
-                    self._t("Seguros", "Insurance"),
-                    self._t("Prémios de seguro de activos e actividade", "Asset and activity insurance premiums"),
+                    self._t("Seguros", "Insurance", "Assurances"),
+                    self._t("Prémios de seguro de activos e actividade", "Asset and activity insurance premiums", "Primes d’assurance des actifs et de l’activité"),
                 ),
                 (
-                    self._t("Despesas Administrativas", "Admin Expenses"),
-                    self._t("Despesas gerais de gestão e escritório", "General management and office expenses"),
+                    self._t("Despesas Administrativas", "Admin Expenses", "Frais Administratifs"),
+                    self._t("Despesas gerais de gestão e escritório", "General management and office expenses", "Frais généraux de gestion et de bureau"),
                 ),
                 (
-                    self._t("Outros Custos", "Other Costs"),
-                    self._t("Demais custos operacionais não classificados", "Other unclassified operating costs"),
+                    self._t("Outros Custos", "Other Costs", "Autres Coûts"),
+                    self._t("Demais custos operacionais não classificados", "Other unclassified operating costs", "Autres coûts d’exploitation non classés"),
                 ),
             ]
             share = base / len(defaults) if defaults else 0
@@ -1309,13 +1412,14 @@ class IndicatorsExcelExporter:
                 row += 1
 
         opex_end = max(opex_start, row - 1)
-        ws.cell(row=row, column=1, value=self._t("TOTAL OPEX", "TOTAL OPEX"))
+        ws.cell(row=row, column=1, value="TOTAL OPEX")
         ws.cell(
             row=row,
             column=2,
             value=self._t(
                 "Soma de todos os custos operacionais do ano",
                 "Sum of all operating costs for the year",
+                "Somme de tous les coûts d’exploitation de l’année",
             ),
         )
         ws.cell(
@@ -1324,6 +1428,7 @@ class IndicatorsExcelExporter:
             value=self._t(
                 "Base de custos da DRE e do fluxo de caixa operacional",
                 "Cost base for P&L and operating cash flow",
+                "Base de coûts du compte de résultat et des flux d’exploitation",
             ),
         )
         for y in range(len(totals)):
@@ -1359,6 +1464,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     "CONTABILIDADE ANALÍTICA — CENTROS DE CUSTOS & MARGEM DE CONTRIBUIÇÃO",
                     "ANALYTICAL ACCOUNTING — COST CENTERS & CONTRIBUTION MARGIN",
+                    "COMPTABILITÉ ANALYTIQUE — CENTRES DE COÛTS & MARGE SUR COÛTS",
                 ),
             ).font = Font(name="Calibri", size=11, bold=True, color=self.NAVY)
             row += 1
@@ -1366,12 +1472,12 @@ class IndicatorsExcelExporter:
                 ws,
                 row,
                 [
-                    self._t("Centro de Custos", "Cost Center"),
-                    self._t("Natureza Analítica", "Analytical Nature"),
-                    self._t("Nº Itens", "Items"),
+                    self._t("Centro de Custos", "Cost Center", "Centre de Coûts"),
+                    self._t("Natureza Analítica", "Analytical Nature", "Nature Analytique"),
+                    self._t("Nº Itens", "Items", "Nb Postes"),
                     "CAPEX",
                     "CAPEX (%)",
-                    self._t("OPEX Ano 1", "Year-1 OPEX"),
+                    self._t("OPEX Ano 1", "Year-1 OPEX", "OPEX Année 1"),
                     "OPEX (%)",
                 ],
             )
@@ -1399,8 +1505,8 @@ class IndicatorsExcelExporter:
                 self._style_body_row(ws, row, 7)
                 row += 1
             cc_end = row - 1
-            ws.cell(row=row, column=1, value=self._t("TOTAL CENTROS DE CUSTOS", "TOTAL COST CENTERS"))
-            ws.cell(row=row, column=2, value=self._t("Contabilidade Analítica SSoT", "Analytical Accounting SSoT"))
+            ws.cell(row=row, column=1, value=self._t("TOTAL CENTROS DE CUSTOS", "TOTAL COST CENTERS", "TOTAL CENTRES DE COÛTS"))
+            ws.cell(row=row, column=2, value=self._t("Contabilidade Analítica SSoT", "Analytical Accounting SSoT", "Comptabilité Analytique SSoT"))
             ws.cell(row=row, column=3, value=f"=SUM(C{cc_start}:C{cc_end})")
             ws.cell(row=row, column=4, value=f"=SUM(D{cc_start}:D{cc_end})").number_format = self._money_fmt()
             ws.cell(row=row, column=5, value=f"=SUM(E{cc_start}:E{cc_end})").number_format = "0.0%"
@@ -1417,7 +1523,7 @@ class IndicatorsExcelExporter:
             cc_chart.set_categories(Reference(ws, min_col=1, min_row=cc_start, max_row=cc_end))
             self._style_chart(
                 cc_chart,
-                title=self._t("CAPEX vs OPEX Ano 1 por Centro de Custos", "CAPEX vs Year-1 OPEX by Cost Center"),
+                title=self._t("CAPEX vs OPEX Ano 1 por Centro de Custos", "CAPEX vs Year-1 OPEX by Cost Center", "CAPEX vs OPEX Année 1 par Centre de Coûts"),
                 width=16.5,
                 height=9.0,
             )
@@ -1430,7 +1536,7 @@ class IndicatorsExcelExporter:
                 opex_trend.series[0].name = "TOTAL OPEX"
             self._style_chart(
                 opex_trend,
-                title=self._t("Tendência Anual do OPEX Total", "Annual Total OPEX Trend"),
+                title=self._t("Tendência Anual do OPEX Total", "Annual Total OPEX Trend", "Tendance Annuelle de l’OPEX Total"),
                 width=15.5,
                 height=9.0,
                 is_line=True,
@@ -1448,7 +1554,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, max(cols, 7))
         row = self._sheet_title(
             ws,
-            self._t("DEMONSTRAÇÃO DE RESULTADOS (DRE)", "INCOME STATEMENT (P&L)"),
+            self._t("DEMONSTRAÇÃO DE RESULTADOS (DRE)", "INCOME STATEMENT (P&L)", "COMPTE DE RÉSULTAT PRÉVISIONNEL (P&L)"),
             cols=cols,
         )
         row = self._intro(
@@ -1458,11 +1564,12 @@ class IndicatorsExcelExporter:
                 "A DRE mostra como a receita (vendas) se transforma em resultado líquido. "
                 "Cada linha apresenta fórmulas dinâmicas e totalização no horizonte.",
                 "The P&L shows how revenue (sales) turns into net income with live Excel formulas and horizon totals.",
+                "Le compte de résultat montre comment le chiffre d’affaires se transforme en résultat net avec des formules Excel dynamiques et des totaux sur l’horizon.",
             ),
             cols=cols,
         )
         dre_hdr_row = row
-        self._write_headers(ws, row, self._year_headers(False, with_desc=True) + [self._t("Total Horizonte", "Horizon Total")])
+        self._write_headers(ws, row, self._year_headers(False, with_desc=True) + [self._t("Total Horizonte", "Horizon Total", "Total Horizon")])
         row += 1
 
         revenue = self._cf_series("revenue")
@@ -1556,15 +1663,15 @@ class IndicatorsExcelExporter:
                 return f"={prev_col}{_r}*(1+'{_aws}'!$D${_ar})"
 
         lines = [
-            (self._t("Receita Total (Vendas)", "Total Revenue (Sales)"), self._financial_meaning("receita"), rev, False, rev_link_fn),
-            (self._t("(-) Custos Operacionais (OPEX)", "(-) Operating Costs (OPEX)"), self._financial_meaning("custos_fixos"), opx, False, opex_link_fn),
+            (self._t("Receita Total (Vendas)", "Total Revenue (Sales)", "Chiffre d’Affaires Total (Ventes)"), self._financial_meaning("receita"), rev, False, rev_link_fn),
+            (self._t("(-) Custos Operacionais (OPEX)", "(-) Operating Costs (OPEX)", "(-) Coûts d’Exploitation (OPEX)"), self._financial_meaning("custos_fixos"), opx, False, opex_link_fn),
             ("EBITDA", self._financial_meaning("ebitda"), ebitda_s, True, lambda col: f"={col}{rev_r}-{col}{opx_r}"),
-            (self._t("(-) Amortizações", "(-) Depreciation"), self._financial_meaning("amort"), dep_s, False, None),
+            (self._t("(-) Amortizações", "(-) Depreciation", "(-) Dotations aux Amortissements"), self._financial_meaning("amort"), dep_s, False, None),
             ("EBIT", self._financial_meaning("ebit"), ebit_s, True, lambda col: f"={col}{ebitda_r}-{col}{dep_r}"),
-            (self._t("(-) Juros (Financiamento)", "(-) Interest (Financing)"), self._financial_meaning("juros"), int_s, False, None),
+            (self._t("(-) Juros (Financiamento)", "(-) Interest (Financing)", "(-) Charges d’Intérêts"), self._financial_meaning("juros"), int_s, False, None),
             ("EBT", self._financial_meaning("ebt"), ebt_s, True, lambda col: f"={col}{ebit_r}-{col}{int_r}"),
-            (self._t(f"(-) Impostos ({tax_rate:g}%)", f"(-) Taxes ({tax_rate:g}%)"), self._financial_meaning("impostos"), tax_s, False, tax_link_fn),
-            (self._t("Resultado Líquido", "Net Income"), self._financial_meaning("liquido"), net_s, True, lambda col: f"={col}{ebt_r}-{col}{tax_r}"),
+            (self._t(f"(-) Impostos ({tax_rate:g}%)", f"(-) Taxes ({tax_rate:g}%)", f"(-) Impôts ({tax_rate:g}%)"), self._financial_meaning("impostos"), tax_s, False, tax_link_fn),
+            (self._t("Resultado Líquido", "Net Income", "Résultat Net"), self._financial_meaning("liquido"), net_s, True, lambda col: f"={col}{ebt_r}-{col}{tax_r}"),
         ]
         last_yr_ltr = get_column_letter(2 + self.horizon)
         for label, meaning, series, is_total, formula_fn in lines:
@@ -1618,7 +1725,7 @@ class IndicatorsExcelExporter:
         dre_chart.set_categories(Reference(ws, min_col=3, max_col=2 + self.horizon, min_row=dre_hdr_row, max_row=dre_hdr_row))
         self._style_chart(
             dre_chart,
-            title=self._t("Evolução Anual DRE: Receita, EBITDA & Resultado Líquido", "Annual P&L Trend: Revenue, EBITDA & Net Income"),
+            title=self._t("Evolução Anual DRE: Receita, EBITDA & Resultado Líquido", "Annual P&L Trend: Revenue, EBITDA & Net Income", "Évolution Annuelle : Chiffre d’Affaires, EBITDA & Résultat Net"),
             width=18.0,
             height=9.5,
         )
@@ -1644,6 +1751,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     "MODELO FINANCEIRO OPERACIONAL — FONTES DE RECEITA & OPEX ESTRUTURADO",
                     "OPERATIONAL FINANCIAL MODEL — REVENUE STREAMS & STRUCTURED OPEX",
+                    "MODÈLE FINANCIER OPÉRATIONNEL — SOURCES DE REVENUS & OPEX STRUCTURÉ",
                 ),
             ).font = Font(name="Calibri", size=11, bold=True, color=self.NAVY)
             mr += 1
@@ -1651,10 +1759,10 @@ class IndicatorsExcelExporter:
                 ws,
                 mr,
                 [
-                    self._t("Fonte de Receita", "Revenue Stream"),
-                    self._t("Modelo / Enquadramento", "Billing / Compliance"),
-                    *[self._t(f"Ano {y}", f"Year {y}") for y in range(1, self.horizon + 1)],
-                    self._t("Total Horizonte", "Horizon Total"),
+                    self._t("Fonte de Receita", "Revenue Stream", "Source de Revenus"),
+                    self._t("Modelo / Enquadramento", "Billing / Compliance", "Modèle / Conformité"),
+                    *[self._t(f"Ano {y}", f"Year {y}", f"Année {y}") for y in range(1, self.horizon + 1)],
+                    self._t("Total Horizonte", "Horizon Total", "Total Horizon"),
                 ],
             )
             mr += 1
@@ -1662,9 +1770,9 @@ class IndicatorsExcelExporter:
             cf_streams = getattr(self.analysis.cash_flows, "revenue_by_stream", None) or []
             if cf_streams:
                 for st_cf in cf_streams:
-                    ws.cell(row=mr, column=1, value=st_cf.get("name") or "Receita")
+                    ws.cell(row=mr, column=1, value=st_cf.get("name") or self._t("Receita", "Revenue", "Revenu"))
                     g_lbl = st_cf.get("growth_rate_pct")
-                    bm_lbl = str(st_cf.get("billing_model") or "Recorrente")
+                    bm_lbl = str(st_cf.get("billing_model") or self._t("Recorrente", "Recurring", "Récurrent"))
                     ws.cell(row=mr, column=2, value=f"{bm_lbl} (CAGR {g_lbl:.1f}%)" if g_lbl is not None else bm_lbl)
                     s_arr = st_cf.get("series") or []
                     for y in range(self.horizon):
@@ -1683,7 +1791,7 @@ class IndicatorsExcelExporter:
                     ws.cell(
                         row=mr,
                         column=2,
-                        value=st["billing_model"] if st["enabled"] else self._t("EXCLUÍDA POR NORMA", "EXCLUDED BY REGULATION"),
+                        value=st["billing_model"] if st["enabled"] else self._t("EXCLUÍDA POR NORMA", "EXCLUDED BY REGULATION", "EXCLUE PAR LA RÉGLEMENTATION"),
                     )
                     base_st = float(st["annual_amount_base"] or 0.0)
                     for y in range(self.horizon):
@@ -1697,7 +1805,7 @@ class IndicatorsExcelExporter:
                     self._style_body_row(ws, mr, cols)
                     mr += 1
             for note in op_mod.get("regulatory_notes") or []:
-                ws.cell(row=mr, column=1, value=self._t("Nota Regulatória", "Regulatory Note")).font = Font(name="Calibri", size=9, bold=True, color=self.DANGER)
+                ws.cell(row=mr, column=1, value=self._t("Nota Regulatória", "Regulatory Note", "Note Réglementaire")).font = Font(name="Calibri", size=9, bold=True, color=self.DANGER)
                 ws.cell(row=mr, column=2, value=note)
                 mr += 1
 
@@ -1706,10 +1814,10 @@ class IndicatorsExcelExporter:
                 ws,
                 mr,
                 [
-                    self._t("Bloco Funcional OPEX", "OPEX Functional Group"),
-                    self._t("Sub-rubrica / Natureza", "Operating Sub-item / Nature"),
-                    *[self._t(f"Ano {y}", f"Year {y}") for y in range(1, self.horizon + 1)],
-                    self._t("Total Horizonte", "Horizon Total"),
+                    self._t("Bloco Funcional OPEX", "OPEX Functional Group", "Bloc Fonctionnel OPEX"),
+                    self._t("Sub-rubrica / Natureza", "Operating Sub-item / Nature", "Sous-poste / Nature"),
+                    *[self._t(f"Ano {y}", f"Year {y}", f"Année {y}") for y in range(1, self.horizon + 1)],
+                    self._t("Total Horizonte", "Horizon Total", "Total Horizon"),
                 ],
             )
             mr += 1
@@ -1717,7 +1825,7 @@ class IndicatorsExcelExporter:
             cf_opex_grps = getattr(self.analysis.cash_flows, "opex_by_group", None) or []
             for grp in op_mod.get("opex_groups") or []:
                 ws.cell(row=mr, column=1, value=grp["label"])
-                ws.cell(row=mr, column=2, value=self._t("Subtotal do bloco", "Group subtotal"))
+                ws.cell(row=mr, column=2, value=self._t("Subtotal do bloco", "Group subtotal", "Sous-total du bloc"))
                 matched_grps = [cg for cg in cf_opex_grps if cg.get("group_code") == grp.get("code")]
                 for y in range(self.horizon):
                     if matched_grps:
@@ -1769,7 +1877,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, max(cols, 7))
         row = self._sheet_title(
             ws,
-            self._t("FLUXO DE CAIXA PROJETADO (SSOT)", "PROJECTED CASH FLOW (SSOT)"),
+            self._t("FLUXO DE CAIXA PROJETADO (SSOT)", "PROJECTED CASH FLOW (SSOT)", "FLUX DE TRÉSORERIE PROJETÉS (SSOT)"),
             cols=cols,
         )
         row = self._intro(
@@ -1778,11 +1886,12 @@ class IndicatorsExcelExporter:
             self._t(
                 "Consome directamente o motor financeiro oficial com fórmulas dinâmicas Excel (FCFF, FCFE, CFADS, Serviço da Dívida, DSCR e Saldo de Caixa).",
                 "Consumes directly from the authoritative financial engine with live Excel formulas (FCFF, FCFE, CFADS, Debt Service, DSCR, Closing Cash).",
+                "Alimenté directement par le moteur financier officiel avec formules Excel dynamiques (FCFF, FCFE, CFADS, Service de la Dette, DSCR et Trésorerie de Clôture).",
             ),
             cols=cols,
         )
         cf_hdr_row = row
-        self._write_headers(ws, row, self._year_headers(True, with_desc=True) + [self._t("Total / Média", "Total / Avg")])
+        self._write_headers(ws, row, self._year_headers(True, with_desc=True) + [self._t("Total / Média", "Total / Avg", "Total / Moy.")])
         row += 1
 
         def pad0(attr: str) -> list[float]:
@@ -1829,12 +1938,12 @@ class IndicatorsExcelExporter:
         prin_out_series = [0.0] + [-v for v in prin[1:]]
 
         sections = [
-            ("sec_op", self._t("FLUXO OPERACIONAL & CFADS", "OPERATING FLOW & CFADS"), "", True, None, "money"),
+            ("sec_op", self._t("FLUXO OPERACIONAL & CFADS", "OPERATING FLOW & CFADS", "FLUX OPÉRATIONNEL & CFADS"), "", True, None, "money"),
             ("ebitda", "EBITDA", self._financial_meaning("ebitda"), False, ebitda, "money"),
-            ("tax", self._t("(-) Impostos", "(-) Taxes"), self._financial_meaning("impostos"), False, [-v for v in tax], "money"),
+            ("tax", self._t("(-) Impostos", "(-) Taxes", "(-) Impôts"), self._financial_meaning("impostos"), False, [-v for v in tax], "money"),
             (
                 "dwc",
-                self._t("(-) Variação de Fundo de Maneio (ΔNFM)", "(-) Working Capital Change (ΔNFM)"),
+                self._t("(-) Variação de Fundo de Maneio (ΔNFM)", "(-) Working Capital Change (ΔNFM)", "(-) Variation du BFR (ΔBFR)"),
                 self._financial_meaning("wc"),
                 False,
                 [0.0] + [-v for v in delta_wc[1:]],
@@ -1842,27 +1951,27 @@ class IndicatorsExcelExporter:
             ),
             (
                 "cfads",
-                self._t("CFADS (Disponível p/ Serviço da Dívida)", "CFADS (Cash Available for Debt Service)"),
-                self._t("EBITDA - Impostos - ΔNFM (Ano 1..N)", "EBITDA - Taxes - ΔNFM (Year 1..N)"),
+                self._t("CFADS (Disponível p/ Serviço da Dívida)", "CFADS (Cash Available for Debt Service)", "CFADS (Disponible p/ Service de la Dette)"),
+                self._t("EBITDA - Impostos - ΔNFM (Ano 1..N)", "EBITDA - Taxes - ΔNFM (Year 1..N)", "EBITDA - Impôts - ΔBFR (Année 1..N)"),
                 True,
                 cfads,
                 "money",
             ),
-            ("sec_inv", self._t("INVESTIMENTO INICIAL (I₀ = CAPEX + NFM₀)", "INITIAL INVESTMENT (I₀ = CAPEX + NFM₀)"), "", True, None, "money"),
-            ("capex0", self._t("(-) CAPEX Imobilizado", "(-) Fixed CAPEX"), self._financial_meaning("capex_cf"), False, capex_series, "money"),
-            ("nfm0", self._t("(-) NFM Inicial (NFM₀)", "(-) Initial Working Capital (NFM₀)"), self._t("Fundo de maneio + reserva inicial de tesouraria", "Initial working capital + cash reserve"), False, nfm_inv_series, "money"),
-            ("sec_fin", self._t("FINANCIAMENTO & SERVIÇO DA DÍVIDA", "FINANCING & DEBT SERVICE"), "", True, None, "money"),
-            ("eq_in", self._t("Entrada Capital Próprio", "Equity Inflow"), self._financial_meaning("equity"), False, eq_in_series, "money"),
-            ("debt_in", self._t("Desembolso Dívida Bancária", "Debt Drawdown"), self._financial_meaning("divida"), False, debt_in_series, "money"),
-            ("prin", self._t("(-) Amortização Capital", "(-) Principal Repayment"), self._financial_meaning("amort_divida"), False, prin_out_series, "money"),
-            ("intr", self._t("(-) Juros Bancários", "(-) Debt Interest"), self._financial_meaning("juros"), False, [-v for v in intr], "money"),
-            ("ds", self._t("Serviço Total da Dívida", "Total Debt Service"), self._t("Amortização + Juros", "Principal + Interest"), True, ds_ssot, "money"),
-            ("dscr", self._t("DSCR Anual (x)", "Annual DSCR (x)"), self._t("Rácio de cobertura: CFADS / Serviço da Dívida", "Coverage ratio: CFADS / Debt Service"), False, dscr, "ratio"),
-            ("sec_fcf", self._t("FLUXOS LIVRES & TESOURARIA", "FREE CASH FLOWS & CLOSING CASH"), "", True, None, "money"),
-            ("fcff", self._t("FCFF (Fluxo Livre do Projecto)", "FCFF (Unlevered Project FCF)"), self._financial_meaning("fcf"), True, fcf_ssot, "money"),
-            ("cum_fcf", self._t("FCFF Acumulado", "Cumulative FCFF"), self._t("Evolução acumulada desde -I₀", "Cumulative cash balance from -I₀"), False, cum_fcf, "money"),
-            ("fcfe", self._t("FCFE (Fluxo do Accionista)", "FCFE (Free Cash Flow to Equity)"), self._financial_meaning("fcfe") or self._t("Fluxo após imposto, ΔNFM e serviço da dívida", "Cash flow after tax, ΔNFM and debt service"), True, fcfe_ssot, "money"),
-            ("closing", self._t("Saldo de Caixa de Fecho (Tesouraria)", "Closing Cash Balance (Treasury)"), self._t("Reconcilia com Caixa líquido do Balanço", "Reconciles with Balance Sheet net cash"), True, closing_cash, "money"),
+            ("sec_inv", self._t("INVESTIMENTO INICIAL (I₀ = CAPEX + NFM₀)", "INITIAL INVESTMENT (I₀ = CAPEX + NFM₀)", "INVESTISSEMENT INITIAL (I₀ = CAPEX + BFR₀)"), "", True, None, "money"),
+            ("capex0", self._t("(-) CAPEX Imobilizado", "(-) Fixed CAPEX", "(-) CAPEX Immobilisé"), self._financial_meaning("capex_cf"), False, capex_series, "money"),
+            ("nfm0", self._t("(-) NFM Inicial (NFM₀)", "(-) Initial Working Capital (NFM₀)", "(-) BFR Initial (BFR₀)"), self._t("Fundo de maneio + reserva inicial de tesouraria", "Initial working capital + cash reserve", "Besoin en fonds de roulement + réserve initiale de trésorerie"), False, nfm_inv_series, "money"),
+            ("sec_fin", self._t("FINANCIAMENTO & SERVIÇO DA DÍVIDA", "FINANCING & DEBT SERVICE", "FINANCEMENT & SERVICE DE LA DETTE"), "", True, None, "money"),
+            ("eq_in", self._t("Entrada Capital Próprio", "Equity Inflow", "Apport en Fonds Propres"), self._financial_meaning("equity"), False, eq_in_series, "money"),
+            ("debt_in", self._t("Desembolso Dívida Bancária", "Debt Drawdown", "Tirage Dette Bancaire"), self._financial_meaning("divida"), False, debt_in_series, "money"),
+            ("prin", self._t("(-) Amortização Capital", "(-) Principal Repayment", "(-) Remboursement du Principal"), self._financial_meaning("amort_divida"), False, prin_out_series, "money"),
+            ("intr", self._t("(-) Juros Bancários", "(-) Debt Interest", "(-) Intérêts Bancaires"), self._financial_meaning("juros"), False, [-v for v in intr], "money"),
+            ("ds", self._t("Serviço Total da Dívida", "Total Debt Service", "Service Total de la Dette"), self._t("Amortização + Juros", "Principal + Interest", "Principal + Intérêts"), True, ds_ssot, "money"),
+            ("dscr", self._t("DSCR Anual (x)", "Annual DSCR (x)", "DSCR Annuel (x)"), self._t("Rácio de cobertura: CFADS / Serviço da Dívida", "Coverage ratio: CFADS / Debt Service", "Ratio de couverture : CFADS / Service de la Dette"), False, dscr, "ratio"),
+            ("sec_fcf", self._t("FLUXOS LIVRES & TESOURARIA", "FREE CASH FLOWS & CLOSING CASH", "FLUX LIBRES & TRÉSORERIE"), "", True, None, "money"),
+            ("fcff", self._t("FCFF (Fluxo Livre do Projecto)", "FCFF (Unlevered Project FCF)", "FCFF (Flux Libre du Projet)"), self._financial_meaning("fcf"), True, fcf_ssot, "money"),
+            ("cum_fcf", self._t("FCFF Acumulado", "Cumulative FCFF", "FCFF Cumulé"), self._t("Evolução acumulada desde -I₀", "Cumulative cash balance from -I₀", "Évolution cumulée depuis -I₀"), False, cum_fcf, "money"),
+            ("fcfe", self._t("FCFE (Fluxo do Accionista)", "FCFE (Free Cash Flow to Equity)", "FCFE (Flux pour l’Actionnaire)"), self._financial_meaning("fcfe") or self._t("Fluxo após imposto, ΔNFM e serviço da dívida", "Cash flow after tax, ΔNFM and debt service", "Flux après impôts, ΔBFR et service de la dette"), True, fcfe_ssot, "money"),
+            ("closing", self._t("Saldo de Caixa de Fecho (Tesouraria)", "Closing Cash Balance (Treasury)", "Solde de Trésorerie de Clôture"), self._t("Reconcilia com Caixa líquido do Balanço", "Reconciles with Balance Sheet net cash", "Réconcilié avec la trésorerie nette du Bilan"), True, closing_cash, "money"),
         ]
 
         row_map: dict[str, int] = {}
@@ -1875,7 +1984,7 @@ class IndicatorsExcelExporter:
         for key, label, meaning, is_section, series, fmt_kind in sections:
             if is_section and series is None:
                 ws.cell(row=row, column=1, value=label)
-                ws.cell(row=row, column=2, value=meaning or self._t("Secção", "Section"))
+                ws.cell(row=row, column=2, value=meaning or self._t("Secção", "Section", "Section"))
                 self._style_body_row(ws, row, cols, section=True)
                 row += 1
                 continue
@@ -1970,7 +2079,7 @@ class IndicatorsExcelExporter:
         cf_trend.set_categories(Reference(ws, min_col=3, max_col=2 + n_pts, min_row=cf_hdr_row, max_row=cf_hdr_row))
         self._style_chart(
             cf_trend,
-            title=self._t("Tendência de Fluxos: FCFF, FCFF Acumulado & FCFE", "Cash Flow Trend: FCFF, Cumulative FCFF & FCFE"),
+            title=self._t("Tendência de Fluxos: FCFF, FCFF Acumulado & FCFE", "Cash Flow Trend: FCFF, Cumulative FCFF & FCFE", "Tendance des Flux : FCFF, FCFF Cumulé & FCFE"),
             width=16.5,
             height=9.2,
             is_line=True,
@@ -1992,7 +2101,7 @@ class IndicatorsExcelExporter:
             ds_chart.set_categories(Reference(ws, min_col=4, max_col=2 + n_pts, min_row=cf_hdr_row, max_row=cf_hdr_row))
             self._style_chart(
                 ds_chart,
-                title=self._t("Cobertura da Dívida: CFADS vs Serviço da Dívida", "Debt Coverage: CFADS vs Total Debt Service"),
+                title=self._t("Cobertura da Dívida: CFADS vs Serviço da Dívida", "Debt Coverage: CFADS vs Total Debt Service", "Couverture de la Dette : CFADS vs Service de la Dette"),
                 width=15.5,
                 height=9.2,
             )
@@ -2011,6 +2120,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     "TESOURARIA MENSAL — ANO 1 (M1..M12 · RAMPA & PRM/PMP)",
                     "MONTHLY TREASURY SCHEDULE — YEAR 1 (M1..M12 · RAMP & AR/AP LAG)",
+                    "TRÉSORERIE MENSUELLE — ANNÉE 1 (M1..M12 · MONTÉE & DÉLAIS)",
                 ),
             ).font = Font(name="Calibri", size=11, bold=True, color=self.NAVY)
             mr += 1
@@ -2018,13 +2128,13 @@ class IndicatorsExcelExporter:
                 ws,
                 mr,
                 [
-                    self._t("Mês", "Month"),
-                    self._t("Receita Mensal", "Monthly Revenue"),
-                    self._t("OPEX Mensal", "Monthly OPEX"),
+                    self._t("Mês", "Month", "Mois"),
+                    self._t("Receita Mensal", "Monthly Revenue", "Revenu Mensuel"),
+                    self._t("OPEX Mensal", "Monthly OPEX", "OPEX Mensuel"),
                     "EBITDA",
-                    self._t("Serviço Dívida", "Debt Service"),
-                    self._t("Fluxo Líquido", "Net Cash Flow"),
-                    self._t("Caixa Acumulado", "Closing Cash"),
+                    self._t("Serviço Dívida", "Debt Service", "Service Dette"),
+                    self._t("Fluxo Líquido", "Net Cash Flow", "Flux Net"),
+                    self._t("Caixa Acumulado", "Closing Cash", "Trésorerie Clôture"),
                 ],
             )
             mr += 1
@@ -2048,7 +2158,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, max(cols, 6))
         row = self._sheet_title(
             ws,
-            self._t("BALANÇO PATRIMONIAL PREVISIONAL (IFRS / PGC)", "PROJECTED BALANCE SHEET (IFRS / LOCAL GAAP)"),
+            self._t("BALANÇO PATRIMONIAL PREVISIONAL (IFRS / PGC)", "PROJECTED BALANCE SHEET (IFRS / LOCAL GAAP)", "BILAN PRÉVISIONNEL (IFRS / PLAN COMPTABLE)"),
             cols=cols,
         )
         row = self._intro(
@@ -2057,6 +2167,7 @@ class IndicatorsExcelExporter:
             self._t(
                 "Balanço patrimonial ano a ano derivado directamente do motor financeiro oficial (Activo = Capital Próprio + Passivo).",
                 "Year-by-year balance sheet from the authoritative financial engine (Assets = Equity + Liabilities).",
+                "Bilan année par année issu du moteur financier officiel (Actif = Capitaux Propres + Passif).",
             ),
             cols=cols,
         )
@@ -2073,6 +2184,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     "Sem Balanço na análise armazenada — recalcule os indicadores.",
                     "No Balance Sheet in stored analysis — recalculate indicators.",
+                    "Aucun bilan dans l’analyse enregistrée — recalculez les indicateurs.",
                 ),
             )
             self._style_body_row(ws, row, cols)
@@ -2084,26 +2196,26 @@ class IndicatorsExcelExporter:
             return [round(float(r.get(key, 0.0)) * sign, 2) for r in bs_rows]
 
         blocks = [
-            (self._t("ACTIVO", "ASSETS"), self._t("Bens e direitos do projecto", "Project assets and rights"), True, None, False, None),
-            (self._t("Activo Não Corrente Bruto", "Non-Current Assets (Gross)"), self._financial_meaning("ativo_fixo"), False, series_of("non_current_gross"), False, None),
-            (self._t("(-) Amortizações Acumuladas", "(-) Accumulated Depreciation"), self._financial_meaning("amort_acum"), False, series_of("accumulated_depreciation", -1.0), False, None),
-            (self._t("Activo Não Corrente Líquido", "Non-Current Assets (Net)"), self._t("Activo bruto menos amortizações acumuladas", "Gross fixed assets net of depreciation"), True, series_of("non_current_net"), True, lambda c, r0: f"={c}{r0 - 2}+{c}{r0 - 1}"),
-            (self._t("Existências / Stocks", "Inventory"), self._t("Stocks operacionais por dias de cobertura", "Operating inventory by coverage days"), False, series_of("inventory"), False, None),
-            (self._t("Clientes / Contas a Receber", "Accounts Receivable"), self._t("Vendas a prazo (PMR)", "Receivables (DSO)"), False, series_of("receivables"), False, None),
-            (self._t("Disponibilidades / Caixa", "Cash & Equivalents"), self._financial_meaning("caixa"), False, series_of("cash"), False, None),
-            (self._t("Activo Corrente Total", "Total Current Assets"), self._financial_meaning("ativo_circ"), True, series_of("current_assets"), True, lambda c, r0: f"=SUM({c}{r0 - 3}:{c}{r0 - 1})"),
-            (self._t("TOTAL DO ACTIVO", "TOTAL ASSETS"), self._t("Activo Não Corrente Líquido + Activo Corrente", "Net Non-Current + Current Assets"), True, series_of("total_assets"), True, lambda c, r0: f"={c}{r0 - 5}+{c}{r0 - 1}"),
-            (self._t("CAPITAL PRÓPRIO & PASSIVO", "EQUITY & LIABILITIES"), self._t("Origens de financiamento e obrigações", "Funding sources and obligations"), True, None, False, None),
-            (self._t("Capital Social / Próprio Inicial", "Share Capital"), self._financial_meaning("fonte_equity"), False, series_of("share_capital"), False, None),
-            (self._t("Resultados Transitados", "Retained Earnings"), self._t("Lucros/prejuízos acumulados de anos anteriores", "Accumulated earnings from prior years"), False, series_of("retained_earnings"), False, None),
-            (self._t("Resultado Líquido do Exercício", "Current Year Net Income"), self._financial_meaning("liquido"), False, series_of("net_income_yr"), False, None),
-            (self._t("Total Capital Próprio", "Total Equity"), self._financial_meaning("pl"), True, series_of("total_equity"), True, lambda c, r0: f"=SUM({c}{r0 - 3}:{c}{r0 - 1})"),
-            (self._t("Passivo Não Corrente (Dívida L/P)", "Long-Term Debt"), self._financial_meaning("passivo"), False, series_of("debt_long_term"), False, None),
-            (self._t("Fornecedores / Contas a Pagar", "Accounts Payable"), self._t("Compras a prazo (PMP)", "Payables (DPO)"), False, series_of("payables"), False, None),
-            (self._t("Descoberto Bancário", "Bank Overdraft"), self._t("Necessidade de financiamento de tesouraria se caixa < 0", "Short-term overdraft when cash < 0"), False, series_of("bank_overdraft"), False, None),
-            (self._t("Total Passivo Corrente", "Total Current Liabilities"), self._t("Fornecedores + Descoberto", "Payables + Overdraft"), True, series_of("current_liabilities"), True, lambda c, r0: f"={c}{r0 - 2}+{c}{r0 - 1}"),
-            (self._t("TOTAL CAPITAL PRÓPRIO + PASSIVO", "TOTAL EQUITY + LIABILITIES"), self._t("Total de origens de fundos", "Total funding"), True, series_of("total_equity_and_liabilities"), True, lambda c, r0: f"={c}{r0 - 5}+{c}{r0 - 4}+{c}{r0 - 1}"),
-            (self._t("Diferença (Activo - CP+Passivo)", "Balance Check Diff"), self._t("Controlo contabilístico (deve ser 0,00)", "Accounting identity check (must equal 0.00)"), True, series_of("balance_diff"), True, lambda c, r0: f"={c}{r0 - 11}-{c}{r0 - 1}"),
+            (self._t("ACTIVO", "ASSETS", "ACTIF"), self._t("Bens e direitos do projecto", "Project assets and rights", "Biens et droits du projet"), True, None, False, None),
+            (self._t("Activo Não Corrente Bruto", "Non-Current Assets (Gross)", "Actifs Non Courants Bruts"), self._financial_meaning("ativo_fixo"), False, series_of("non_current_gross"), False, None),
+            (self._t("(-) Amortizações Acumuladas", "(-) Accumulated Depreciation", "(-) Amortissements Cumulés"), self._financial_meaning("amort_acum"), False, series_of("accumulated_depreciation", -1.0), False, None),
+            (self._t("Activo Não Corrente Líquido", "Non-Current Assets (Net)", "Actifs Non Courants Nets"), self._t("Activo bruto menos amortizações acumuladas", "Gross fixed assets net of depreciation", "Immobilisations brutes nettes d’amortissements"), True, series_of("non_current_net"), True, lambda c, r0: f"={c}{r0 - 2}+{c}{r0 - 1}"),
+            (self._t("Existências / Stocks", "Inventory", "Stocks"), self._t("Stocks operacionais por dias de cobertura", "Operating inventory by coverage days", "Stocks opérationnels selon les jours de couverture"), False, series_of("inventory"), False, None),
+            (self._t("Clientes / Contas a Receber", "Accounts Receivable", "Créances Clients"), self._t("Vendas a prazo (PMR)", "Receivables (DSO)", "Créances à terme (Délai clients)"), False, series_of("receivables"), False, None),
+            (self._t("Disponibilidades / Caixa", "Cash & Equivalents", "Trésorerie et Équivalents"), self._financial_meaning("caixa"), False, series_of("cash"), False, None),
+            (self._t("Activo Corrente Total", "Total Current Assets", "Total Actif Courant"), self._financial_meaning("ativo_circ"), True, series_of("current_assets"), True, lambda c, r0: f"=SUM({c}{r0 - 3}:{c}{r0 - 1})"),
+            (self._t("TOTAL DO ACTIVO", "TOTAL ASSETS", "TOTAL DE L’ACTIF"), self._t("Activo Não Corrente Líquido + Activo Corrente", "Net Non-Current + Current Assets", "Actifs Non Courants Nets + Actif Courant"), True, series_of("total_assets"), True, lambda c, r0: f"={c}{r0 - 5}+{c}{r0 - 1}"),
+            (self._t("CAPITAL PRÓPRIO & PASSIVO", "EQUITY & LIABILITIES", "CAPITAUX PROPRES & PASSIF"), self._t("Origens de financiamento e obrigações", "Funding sources and obligations", "Sources de financement et obligations"), True, None, False, None),
+            (self._t("Capital Social / Próprio Inicial", "Share Capital", "Capital Social"), self._financial_meaning("fonte_equity"), False, series_of("share_capital"), False, None),
+            (self._t("Resultados Transitados", "Retained Earnings", "Report à Nouveau"), self._t("Lucros/prejuízos acumulados de anos anteriores", "Accumulated earnings from prior years", "Résultats cumulés des exercices antérieurs"), False, series_of("retained_earnings"), False, None),
+            (self._t("Resultado Líquido do Exercício", "Current Year Net Income", "Résultat Net de l’Exercice"), self._financial_meaning("liquido"), False, series_of("net_income_yr"), False, None),
+            (self._t("Total Capital Próprio", "Total Equity", "Total Capitaux Propres"), self._financial_meaning("pl"), True, series_of("total_equity"), True, lambda c, r0: f"=SUM({c}{r0 - 3}:{c}{r0 - 1})"),
+            (self._t("Passivo Não Corrente (Dívida L/P)", "Long-Term Debt", "Passif Non Courant (Dette L/T)"), self._financial_meaning("passivo"), False, series_of("debt_long_term"), False, None),
+            (self._t("Fornecedores / Contas a Pagar", "Accounts Payable", "Dettes Fournisseurs"), self._t("Compras a prazo (PMP)", "Payables (DPO)", "Dettes à terme (Délai fournisseurs)"), False, series_of("payables"), False, None),
+            (self._t("Descoberto Bancário", "Bank Overdraft", "Découvert Bancaire"), self._t("Necessidade de financiamento de tesouraria se caixa < 0", "Short-term overdraft when cash < 0", "Besoin de financement de trésorerie si trésorerie < 0"), False, series_of("bank_overdraft"), False, None),
+            (self._t("Total Passivo Corrente", "Total Current Liabilities", "Total Passif Courant"), self._t("Fornecedores + Descoberto", "Payables + Overdraft", "Fournisseurs + Découvert"), True, series_of("current_liabilities"), True, lambda c, r0: f"={c}{r0 - 2}+{c}{r0 - 1}"),
+            (self._t("TOTAL CAPITAL PRÓPRIO + PASSIVO", "TOTAL EQUITY + LIABILITIES", "TOTAL CAPITAUX PROPRES + PASSIF"), self._t("Total de origens de fundos", "Total funding", "Total des ressources"), True, series_of("total_equity_and_liabilities"), True, lambda c, r0: f"={c}{r0 - 5}+{c}{r0 - 4}+{c}{r0 - 1}"),
+            (self._t("Diferença (Activo - CP+Passivo)", "Balance Check Diff", "Écart Bilan (Actif - CP+Passif)"), self._t("Controlo contabilístico (deve ser 0,00)", "Accounting identity check (must equal 0.00)", "Contrôle comptable (doit être égal à 0,00)"), True, series_of("balance_diff"), True, lambda c, r0: f"={c}{r0 - 11}-{c}{r0 - 1}"),
         ]
 
         for label, meaning, is_bold, series, is_total_row, formula_fn in blocks:
@@ -2135,7 +2247,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, max(cols, 7))
         row = self._sheet_title(
             ws,
-            self._t("INDICADORES DE DESEMPENHO (KPIs)", "PERFORMANCE INDICATORS (KPIs)"),
+            self._t("INDICADORES DE DESEMPENHO (KPIs)", "PERFORMANCE INDICATORS (KPIs)", "INDICATEURS DE PERFORMANCE (KPI)"),
             cols=max(cols, 7),
         )
         row = self._intro(
@@ -2144,12 +2256,13 @@ class IndicatorsExcelExporter:
             self._t(
                 "KPIs organizados por tendência, comparação sectorial e arquitectura por dimensão, com fórmulas dinâmicas ligadas à DRE.",
                 "KPIs structured by trend, sector benchmark, and dimension architecture with live formulas linked to the P&L.",
+                "KPI structurés par tendance, référence sectorielle et architecture par dimension avec des formules dynamiques liées au compte de résultat.",
             ),
             cols=max(cols, 7),
         )
         kpi_hdr_row = row
         headers = self._year_headers(False, with_desc=True) + [
-            self._t("Média", "Average"),
+            self._t("Média", "Average", "Moyenne"),
             "Benchmark (%)",
         ]
         self._write_headers(ws, row, headers)
@@ -2173,35 +2286,35 @@ class IndicatorsExcelExporter:
         rows_data = [
             (
                 "gross_m",
-                self._t("Margem Operacional Bruta (%)", "Gross Operating Margin (%)"),
+                self._t("Margem Operacional Bruta (%)", "Gross Operating Margin (%)", "Marge Opérationnelle Brute (%)"),
                 self._financial_meaning("margem_bruta_pct"),
                 [round(((r - o) / r * 100.0) if r else 0.0, 2) for r, o in zip(rev, self._dre.get("opex", [0.0] * self.horizon))],
                 40.0,
             ),
             (
                 "ebitda_m",
-                self._t("Margem EBITDA (%)", "EBITDA Margin (%)"),
+                self._t("Margem EBITDA (%)", "EBITDA Margin (%)", "Marge EBITDA (%)"),
                 self._financial_meaning("margem_ebitda_pct"),
                 [round((e / r * 100.0) if r else 0.0, 2) for e, r in zip(ebitda, rev)] if any(rev) else [summary_ebitda or 0.0] * self.horizon,
                 25.0,
             ),
             (
                 "net_m",
-                self._t("Margem Líquida (%)", "Net Margin (%)"),
+                self._t("Margem Líquida (%)", "Net Margin (%)", "Marge Nette (%)"),
                 self._financial_meaning("margem_liq_pct"),
                 [round((n / r * 100.0) if r else 0.0, 2) for n, r in zip(net, rev)],
                 10.0,
             ),
             (
                 "roi",
-                self._t("ROI Anual s/ I₀ (%)", "Annual ROI on I₀ (%)"),
+                self._t("ROI Anual s/ I₀ (%)", "Annual ROI on I₀ (%)", "ROI Annuel s/ I₀ (%)"),
                 self._financial_meaning("roi"),
                 [round((n / inv * 100.0), 2) for n in net] if any(net) else [summary_roi or 0.0] * self.horizon,
                 20.0,
             ),
             (
                 "roe",
-                self._t("ROE Acumulado (%)", "Cumulative ROE (%)"),
+                self._t("ROE Acumulado (%)", "Cumulative ROE (%)", "ROE Cumulé (%)"),
                 self._financial_meaning("roe"),
                 [summary_roe or 0.0] * self.horizon,
                 18.0,
@@ -2243,17 +2356,17 @@ class IndicatorsExcelExporter:
 
         # Sectoral KPI Architecture Summary by Dimension (live COUNTIF over full catalog below)
         row += 2
-        ws.cell(row=row, column=1, value=self._t("Arquitectura Sectorial dos KPIs por Dimensão", "KPI Architecture by Dimension")).font = self._styles["section"]
+        ws.cell(row=row, column=1, value=self._t("Arquitectura Sectorial dos KPIs por Dimensão", "KPI Architecture by Dimension", "Architecture Sectorielle des KPI par Dimension")).font = self._styles["section"]
         row += 1
         dim_hdr = row
         self._write_headers(
             ws,
             row,
             [
-                self._t("Dimensão", "Dimension"),
-                self._t("Chave Categoria", "Category Key"),
-                self._t("Qtd KPIs", "KPI Count"),
-                self._t("Peso (%)", "Weight (%)"),
+                self._t("Dimensão", "Dimension", "Dimension"),
+                self._t("Chave Categoria", "Category Key", "Clé Catégorie"),
+                self._t("Qtd KPIs", "KPI Count", "Nb KPI"),
+                self._t("Peso (%)", "Weight (%)", "Poids (%)"),
             ],
         )
         row += 1
@@ -2267,16 +2380,16 @@ class IndicatorsExcelExporter:
             seen_cats = ["viabilidade", "rentabilidade", "eficiencia", "liquidez", "fluxo_caixa", "risco"]
 
         dim_labels = {
-            "viabilidade": self._t("Viabilidade", "Viability"),
-            "rentabilidade": self._t("Rentabilidade", "Profitability"),
-            "eficiencia": self._t("Eficiência", "Efficiency"),
-            "liquidez": self._t("Liquidez & Dívida", "Liquidity & Debt"),
-            "fluxo_caixa": self._t("Fluxo de Caixa", "Cash Flow"),
-            "risco": self._t("Risco & Sensibilidade", "Risk & Sensitivity"),
-            "valor": self._t("Valor / EVA", "Value / EVA"),
-            "operacional": self._t("Operacional", "Operational"),
+            "viabilidade": self._t("Viabilidade", "Viability", "Faisabilité"),
+            "rentabilidade": self._t("Rentabilidade", "Profitability", "Rentabilité"),
+            "eficiencia": self._t("Eficiência", "Efficiency", "Efficience"),
+            "liquidez": self._t("Liquidez & Dívida", "Liquidity & Debt", "Liquidité & Dette"),
+            "fluxo_caixa": self._t("Fluxo de Caixa", "Cash Flow", "Flux de Trésorerie"),
+            "risco": self._t("Risco & Sensibilidade", "Risk & Sensitivity", "Risque & Sensibilité"),
+            "valor": self._t("Valor / EVA", "Value / EVA", "Valeur / EVA"),
+            "operacional": self._t("Operacional", "Operational", "Opérationnel"),
             "esg": "ESG",
-            "outros": self._t("Outros", "Others"),
+            "outros": self._t("Outros", "Others", "Autres"),
         }
         dim_start = row
         dim_tot_row = dim_start + len(seen_cats)
@@ -2298,8 +2411,8 @@ class IndicatorsExcelExporter:
             self._style_body_row(ws, row, 4)
             row += 1
         dim_end = row - 1
-        ws.cell(row=row, column=1, value=self._t("TOTAL KPIs", "TOTAL KPIs"))
-        ws.cell(row=row, column=2, value=self._t(f"{len(seen_cats)} Dimensões", f"{len(seen_cats)} Dimensions"))
+        ws.cell(row=row, column=1, value="TOTAL KPIs")
+        ws.cell(row=row, column=2, value=self._t(f"{len(seen_cats)} Dimensões", f"{len(seen_cats)} Dimensions", f"{len(seen_cats)} Dimensions"))
         ws.cell(row=row, column=3, value=f"=SUM(C{dim_start}:C{dim_end})").alignment = self._styles["right"]
         tot_pct = ws.cell(row=row, column=4, value=f"=SUM(D{dim_start}:D{dim_end})")
         tot_pct.number_format = "0.0%"
@@ -2320,7 +2433,7 @@ class IndicatorsExcelExporter:
         bench_bar.set_categories(Reference(ws, min_col=1, max_col=1, min_row=kpi_start, max_row=kpi_row_map["roi"]))
         self._style_chart(
             bench_bar,
-            title=self._t(f"Margens & Retorno (%): Ano 1 vs Ano {self.horizon} vs Benchmark", f"Margins & Return (%): Year 1 vs Year {self.horizon} vs Benchmark"),
+            title=self._t(f"Margens & Retorno (%): Ano 1 vs Ano {self.horizon} vs Benchmark", f"Margins & Return (%): Year 1 vs Year {self.horizon} vs Benchmark", f"Marges & Rendement (%) : Année 1 vs Année {self.horizon} vs Référence"),
             width=16.5,
             height=8.8,
         )
@@ -2333,7 +2446,7 @@ class IndicatorsExcelExporter:
         dim_donut.set_categories(Reference(ws, min_col=1, min_row=dim_start, max_row=dim_end))
         self._style_chart(
             dim_donut,
-            title=self._t("Arquitectura dos KPIs por Dimensão", "KPI Architecture by Dimension"),
+            title=self._t("Arquitectura dos KPIs por Dimensão", "KPI Architecture by Dimension", "Architecture des KPI par Dimension"),
             width=13.5,
             height=9.2,
             is_pie=True,
@@ -2353,7 +2466,7 @@ class IndicatorsExcelExporter:
             kpi_line.set_categories(Reference(ws, min_col=3, max_col=2 + self.horizon, min_row=kpi_hdr_row, max_row=kpi_hdr_row))
             self._style_chart(
                 kpi_line,
-                title=self._t("Tendência Anual de Margens & ROI (%)", "Annual Margin & ROI Trend (%)"),
+                title=self._t("Tendência Anual de Margens & ROI (%)", "Annual Margin & ROI Trend (%)", "Tendance Annuelle des Marges & ROI (%)"),
                 width=16.5,
                 height=9.2,
                 is_line=True,
@@ -2362,19 +2475,19 @@ class IndicatorsExcelExporter:
 
         # Indicator catalog from analysis (ALL indicators, no truncation + Formula column)
         row = chart_bottom_row
-        ws.cell(row=row, column=1, value=self._t("Catálogo Completo de Indicadores Calculados (SSOT)", "Full Calculated Indicators Catalog (SSOT)")).font = self._styles["section"]
+        ws.cell(row=row, column=1, value=self._t("Catálogo Completo de Indicadores Calculados (SSOT)", "Full Calculated Indicators Catalog (SSOT)", "Catalogue Complet des Indicateurs Calculés (SSOT)")).font = self._styles["section"]
         row = cat_hdr_row
         self._write_headers(
             ws,
             row,
             [
-                self._t("Código", "Code"),
-                self._t("Indicador", "Indicator"),
-                self._t("Descrição / Significado", "Description / Meaning"),
-                self._t("Valor", "Value"),
-                self._t("Unidade", "Unit"),
-                self._t("Categoria", "Category"),
-                self._t("Fórmula / Base de Cálculo", "Formula / Calculation Basis"),
+                self._t("Código", "Code", "Code"),
+                self._t("Indicador", "Indicator", "Indicateur"),
+                self._t("Descrição / Significado", "Description / Meaning", "Description / Signification"),
+                self._t("Valor", "Value", "Valeur"),
+                self._t("Unidade", "Unit", "Unité"),
+                self._t("Categoria", "Category", "Catégorie"),
+                self._t("Fórmula / Base de Cálculo", "Formula / Calculation Basis", "Formule / Base de Calcul"),
             ],
         )
         row += 1
@@ -2383,6 +2496,7 @@ class IndicatorsExcelExporter:
             meaning = self._financial_meaning(str(ind.key or "").lower()) or self._t(
                 f"Indicador «{label}» da análise do projecto.",
                 f"Project analysis indicator «{label}».",
+                f"Indicateur «{label}» de l’analyse du projet.",
             )
             ws.cell(row=row, column=1, value=ind.key)
             ws.cell(row=row, column=2, value=label)
@@ -2412,7 +2526,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, 6)
         row = self._sheet_title(
             ws,
-            self._t("ANÁLISE DE VIABILIDADE ECONÓMICA", "ECONOMIC FEASIBILITY ANALYSIS"),
+            self._t("ANÁLISE DE VIABILIDADE ECONÓMICA", "ECONOMIC FEASIBILITY ANALYSIS", "ANALYSE DE VIABILITÉ ÉCONOMIQUE"),
             cols=6,
         )
         row = self._intro(
@@ -2421,6 +2535,7 @@ class IndicatorsExcelExporter:
             self._t(
                 "Indicadores-chave oficiais (SSOT) com fórmulas dinâmicas ligadas ao Fluxo de Caixa. Valores não convergentes (TIR/Payback) são sinalizados claramente sem mascarar como 0.",
                 "Official SSOT decision metrics with live Excel formulas linked to Cash Flow. Non-convergent values (IRR/Payback) are flagged explicitly without masking as 0.",
+                "Indicateurs décisionnels officiels (SSOT) avec formules Excel dynamiques liées aux flux de trésorerie. Les valeurs non convergentes (TRI/Payback) sont signalées explicitement sans être masquées par 0.",
             ),
             cols=6,
         )
@@ -2428,12 +2543,12 @@ class IndicatorsExcelExporter:
             ws,
             row,
             [
-                self._t("Indicador", "Indicator"),
-                self._t("Descrição / Significado", "Description / Meaning"),
-                self._t("Valor", "Value"),
+                self._t("Indicador", "Indicator", "Indicateur"),
+                self._t("Descrição / Significado", "Description / Meaning", "Description / Signification"),
+                self._t("Valor", "Value", "Valeur"),
                 "Benchmark",
-                "Status",
-                self._t("Fórmula Excel / Regra", "Excel Formula / Rule"),
+                self._t("Status", "Status", "Statut"),
+                self._t("Fórmula Excel / Regra", "Excel Formula / Rule", "Formule Excel / Règle"),
             ],
         )
         row += 1
@@ -2455,22 +2570,23 @@ class IndicatorsExcelExporter:
         pi_val = pi_opt if pi_opt is not None else ((1.0 + vpl / i0_val) if i0_val else 0.0)
 
         def status_ok(cond: bool) -> str:
-            return "OK" if cond else self._t("Rever", "Review")
+            return "OK" if cond else self._t("Rever", "Review", "À revoir")
 
         tir_disp = (
             round(float(tir), 2)
             if tir is not None
-            else self._t("Inviável (< 0% / n.c.)", "Unviable (< 0% / n.c.)")
+            else self._t("Inviável (< 0% / n.c.)", "Unviable (< 0% / n.c.)", "Non viable (< 0% / n.c.)")
         )
+        yr_unit = self._t("anos", "years", "ans")
         pb_disp = (
-            f"{payback:.2f} {self._t('anos', 'years')}"
+            f"{payback:.2f} {yr_unit}"
             if payback is not None
-            else f"> {self.horizon} {self._t('anos', 'years')}"
+            else f"> {self.horizon} {yr_unit}"
         )
         dpb_disp = (
-            f"{dpayback:.2f} {self._t('anos', 'years')}"
+            f"{dpayback:.2f} {yr_unit}"
             if dpayback is not None
-            else f"> {self.horizon} {self._t('anos', 'years')}"
+            else f"> {self.horizon} {yr_unit}"
         )
 
         capex_r = row
@@ -2506,25 +2622,25 @@ class IndicatorsExcelExporter:
         y1_trough_m = self.summary.get("year1_trough_month") or "M1"
 
         rows = [
-            (self._t("CAPEX Inicial (4.1)", "Initial CAPEX"), self._t("Soma dos activos fixos", "Sum of fixed assets"), capex_link, "money", "—", "OK", self._t("Ligado a Cash Flow (CAPEX)", "Linked to Cash Flow (CAPEX)")),
-            (self._t("NFM Inicial (NFM₀)", "Initial Working Capital (NFM₀)"), self._t("Fundo de maneio + reserva tesouraria", "Working capital + reserve"), nfm_link, "money", "—", "OK", self._t("Ligado a Cash Flow (NFM₀)", "Linked to Cash Flow (NFM₀)")),
-            (self._t("Investimento Global (I₀ = CAPEX + NFM₀)", "Global Investment (I₀)"), self._t("Base descontada no Ano 0 (FCFF[0])", "Discounted Year-0 capital outflow"), f"=C{capex_r}+C{nfm_r}", "money", "—", "OK", f"C{capex_r} + C{nfm_r}"),
-            (self._t("WACC (Custo de Capital)", "WACC (Cost of Capital)"), self._financial_meaning("wacc"), wacc_link, "pct", f"{wacc:.2f}%", "OK", self._kpi_formula_hint("wacc")),
-            ("VPL" if self.lang == "pt" else "NPV", self._financial_meaning("vpl"), vpl_formula, "money", "> 0", status_ok(vpl > 0), self._kpi_formula_hint("vpl")),
-            ("TIR" if self.lang == "pt" else "IRR", self._financial_meaning("tir"), tir_disp, "pct" if tir is not None else "text", f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc), self._kpi_formula_hint("tir")),
-            (self._t("Payback Simples", "Simple Payback"), self._financial_meaning("payback"), pb_disp, "text", f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(payback is not None and payback <= self.horizon), self._kpi_formula_hint("payback")),
-            (self._t("Payback Descontado", "Discounted Payback"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery"), dpb_disp, "text", f"<= {self.horizon} {self._t('anos', 'years')}", status_ok(dpayback is not None and dpayback <= self.horizon), self._kpi_formula_hint("payback_discounted")),
-            (self._t("ROI Acumulado", "Cumulative ROI"), self._financial_meaning("roi"), round(float(roi), 2), "pct", "> 0%", status_ok(roi > 0), self._kpi_formula_hint("roi")),
-            (self._t("Índice de Lucratividade (IL/PI)", "Profitability Index (PI)"), self._financial_meaning("pi"), f"=IF(C{i0_r}>0,1+C{vpl_r}/C{i0_r},0)" if i0_val > 0 else round(float(pi_val), 2), "ratio", "> 1.00x", status_ok(pi_val > 1.0), f"1 + C{vpl_r} / C{i0_r}"),
-            (self._t("DSCR Mínimo / Médio", "Min / Avg DSCR"), self._t("Cobertura mínima do serviço da dívida", "Minimum debt service coverage ratio"), f"{dscr_min:.2f}x / {dscr_avg:.2f}x" if dscr_min is not None and dscr_avg is not None else "—", "text", ">= 1.20x", status_ok(dscr_min is None or dscr_min >= 1.20), self._kpi_formula_hint("dscr")),
-            (self._t("Veredicto", "Verdict"), self._financial_meaning("veredicto"), self._t("VIÁVEL", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE"), "text", self._t("VPL>0, TIR>WACC, DSCR>=1.2", "NPV>0, IRR>WACC, DSCR>=1.2"), status_ok(is_viable), self._t("VPL>0 AND TIR>WACC AND DSCR>=1.2", "NPV>0 AND IRR>WACC AND DSCR>=1.2")),
+            (self._t("CAPEX Inicial (4.1)", "Initial CAPEX", "CAPEX Initial (4.1)"), self._t("Soma dos activos fixos", "Sum of fixed assets", "Somme des immobilisations"), capex_link, "money", "—", "OK", self._t("Ligado a Cash Flow (CAPEX)", "Linked to Cash Flow (CAPEX)", "Lié aux Flux de Trésorerie (CAPEX)")),
+            (self._t("NFM Inicial (NFM₀)", "Initial Working Capital (NFM₀)", "BFR Initial (BFR₀)"), self._t("Fundo de maneio + reserva tesouraria", "Working capital + reserve", "Fonds de roulement + réserve de trésorerie"), nfm_link, "money", "—", "OK", self._t("Ligado a Cash Flow (NFM₀)", "Linked to Cash Flow (NFM₀)", "Lié aux Flux de Trésorerie (BFR₀)")),
+            (self._t("Investimento Global (I₀ = CAPEX + NFM₀)", "Global Investment (I₀)", "Investissement Global (I₀ = CAPEX + BFR₀)"), self._t("Base descontada no Ano 0 (FCFF[0])", "Discounted Year-0 capital outflow", "Sortie de capital actualisée à l’Année 0 (FCFF[0])"), f"=C{capex_r}+C{nfm_r}", "money", "—", "OK", f"C{capex_r} + C{nfm_r}"),
+            (self._t("WACC (Custo de Capital)", "WACC (Cost of Capital)", "WACC (Coût du Capital)"), self._financial_meaning("wacc"), wacc_link, "pct", f"{wacc:.2f}%", "OK", self._kpi_formula_hint("wacc")),
+            (self._t("VPL", "NPV", "VAN"), self._financial_meaning("vpl"), vpl_formula, "money", "> 0", status_ok(vpl > 0), self._kpi_formula_hint("vpl")),
+            (self._t("TIR", "IRR", "TRI"), self._financial_meaning("tir"), tir_disp, "pct" if tir is not None else "text", f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc), self._kpi_formula_hint("tir")),
+            (self._t("Payback Simples", "Simple Payback", "Délai de Récupération Simple"), self._financial_meaning("payback"), pb_disp, "text", f"<= {self.horizon} {yr_unit}", status_ok(payback is not None and payback <= self.horizon), self._kpi_formula_hint("payback")),
+            (self._t("Payback Descontado", "Discounted Payback", "Délai de Récupération Actualisé"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery", "Récupération de l’investissement en valeur actuelle (WACC)"), dpb_disp, "text", f"<= {self.horizon} {yr_unit}", status_ok(dpayback is not None and dpayback <= self.horizon), self._kpi_formula_hint("payback_discounted")),
+            (self._t("ROI Acumulado", "Cumulative ROI", "ROI Cumulé"), self._financial_meaning("roi"), round(float(roi), 2), "pct", "> 0%", status_ok(roi > 0), self._kpi_formula_hint("roi")),
+            (self._t("Índice de Lucratividade (IL/PI)", "Profitability Index (PI)", "Indice de Profitabilité (IP)"), self._financial_meaning("pi"), f"=IF(C{i0_r}>0,1+C{vpl_r}/C{i0_r},0)" if i0_val > 0 else round(float(pi_val), 2), "ratio", "> 1.00x", status_ok(pi_val > 1.0), f"1 + C{vpl_r} / C{i0_r}"),
+            (self._t("DSCR Mínimo / Médio", "Min / Avg DSCR", "DSCR Minimum / Moyen"), self._t("Cobertura mínima do serviço da dívida", "Minimum debt service coverage ratio", "Ratio minimal de couverture du service de la dette"), f"{dscr_min:.2f}x / {dscr_avg:.2f}x" if dscr_min is not None and dscr_avg is not None else "—", "text", ">= 1.20x", status_ok(dscr_min is None or dscr_min >= 1.20), self._kpi_formula_hint("dscr")),
+            (self._t("Veredicto", "Verdict", "Verdict"), self._financial_meaning("veredicto"), self._t("VIÁVEL", "VIABLE", "VIABLE") if is_viable else self._t("NÃO VIÁVEL", "NOT VIABLE", "NON VIABLE"), "text", self._t("VPL>0, TIR>WACC, DSCR>=1.2", "NPV>0, IRR>WACC, DSCR>=1.2", "VAN>0, TRI>WACC, DSCR>=1.2"), status_ok(is_viable), self._t("VPL>0 AND TIR>WACC AND DSCR>=1.2", "NPV>0 AND IRR>WACC AND DSCR>=1.2", "VAN>0 ET TRI>WACC ET DSCR>=1.2")),
         ]
         if ke_pct_val is not None:
-            rows.append((self._t("Custo Capital Próprio (Ke CAPM)", "Cost of Equity (Ke CAPM)"), self._t("Taxa de desconto própria aplicável ao FCFE", "Equity discount rate applied to FCFE"), round(float(ke_pct_val), 2), "pct", f">= {wacc:.2f}%", "OK", "CAPM: Rf + βL·ERP + CRP"))
+            rows.append((self._t("Custo Capital Próprio (Ke CAPM)", "Cost of Equity (Ke CAPM)", "Coût des Fonds Propres (Ke MEDAF)"), self._t("Taxa de desconto própria aplicável ao FCFE", "Equity discount rate applied to FCFE", "Taux d’actualisation des fonds propres appliqué au FCFE"), round(float(ke_pct_val), 2), "pct", f">= {wacc:.2f}%", "OK", "CAPM: Rf + βL·ERP + CRP"))
         if vpl_eq_val is not None:
-            rows.append((self._t("VPL do Accionista (FCFE @ Ke)", "Equity NPV (FCFE @ Ke)"), self._t("Valor actual líquido dos fluxos dos accionistas", "Net present value of shareholder cash flows"), float(vpl_eq_val), "money", "> 0", status_ok(vpl_eq_val > 0), "NPV(Ke, FCFE)"))
+            rows.append((self._t("VPL do Accionista (FCFE @ Ke)", "Equity NPV (FCFE @ Ke)", "VAN Actionnaire (FCFE @ Ke)"), self._t("Valor actual líquido dos fluxos dos accionistas", "Net present value of shareholder cash flows", "Valeur actuelle nette des flux pour les actionnaires"), float(vpl_eq_val), "money", "> 0", status_ok(vpl_eq_val > 0), "NPV(Ke, FCFE)"))
         if y1_trough_val is not None:
-            rows.append((self._t(f"Vale de Tesouraria Ano 1 ({y1_trough_m})", f"Year-1 Cash Trough ({y1_trough_m})"), self._t("Saldo mensal mais baixo nos primeiros 12 meses", "Lowest monthly cash balance in Year 1"), float(y1_trough_val), "money", ">= 0", status_ok(y1_trough_val >= 0), "MIN(M1..M12 Cash)"))
+            rows.append((self._t(f"Vale de Tesouraria Ano 1 ({y1_trough_m})", f"Year-1 Cash Trough ({y1_trough_m})", f"Point Bas de Trésorerie Année 1 ({y1_trough_m})"), self._t("Saldo mensal mais baixo nos primeiros 12 meses", "Lowest monthly cash balance in Year 1", "Solde mensuel le plus bas au cours des 12 premiers mois"), float(y1_trough_val), "money", ">= 0", status_ok(y1_trough_val >= 0), "MIN(M1..M12 Cash)"))
         viab_start = row
         for label, meaning, value, fmt_kind, bench, st, f_hint in rows:
             ws.cell(row=row, column=1, value=label)
@@ -2554,7 +2670,7 @@ class IndicatorsExcelExporter:
         viab_chart.set_categories(Reference(ws, min_col=1, min_row=viab_start, max_row=viab_start + 2))
         self._style_chart(
             viab_chart,
-            title=self._t("Composição do Investimento Global (I₀)", "Global Investment Composition (I₀)"),
+            title=self._t("Composição do Investimento Global (I₀)", "Global Investment Composition (I₀)", "Composition de l’Investissement Global (I₀)"),
             width=15.0,
             height=8.6,
         )
@@ -2592,7 +2708,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, 6)
         row = self._sheet_title(
             ws,
-            self._t("ANÁLISE DE SENSIBILIDADE TORNADO (SSOT)", "TORNADO SENSITIVITY ANALYSIS (SSOT)"),
+            self._t("ANÁLISE DE SENSIBILIDADE TORNADO (SSOT)", "TORNADO SENSITIVITY ANALYSIS (SSOT)", "ANALYSE DE SENSIBILITÉ TORNADO (SSOT)"),
             cols=6,
         )
         row = self._intro(
@@ -2601,6 +2717,7 @@ class IndicatorsExcelExporter:
             self._t(
                 "Resultados reais recalculados pelo motor Tornado sobre as premissas do projecto (sem multiplicadores fictícios).",
                 "Real Tornado sensitivity results recalculated from project assumptions (no synthetic multipliers).",
+                "Résultats réels de sensibilité Tornado recalculés à partir des hypothèses du projet (sans multiplicateurs fictifs).",
             ),
             cols=6,
         )
@@ -2614,12 +2731,12 @@ class IndicatorsExcelExporter:
                 ws,
                 row,
                 [
-                    self._t("Variável", "Variable"),
-                    self._t("Descrição / Significado", "Description / Meaning"),
-                    self._t(f"VPL Choque Baixo ({self.currency})", f"Low Shock NPV ({self.currency})"),
-                    self._t(f"VPL Base ({self.currency})", f"Base NPV ({self.currency})"),
-                    self._t(f"VPL Choque Alto ({self.currency})", f"High Shock NPV ({self.currency})"),
-                    self._t(f"Impacto VPL ({self.currency})", f"NPV Impact ({self.currency})"),
+                    self._t("Variável", "Variable", "Variable"),
+                    self._t("Descrição / Significado", "Description / Meaning", "Description / Signification"),
+                    self._t(f"VPL Choque Baixo ({self.currency})", f"Low Shock NPV ({self.currency})", f"VAN Choc Bas ({self.currency})"),
+                    self._t(f"VPL Base ({self.currency})", f"Base NPV ({self.currency})", f"VAN Base ({self.currency})"),
+                    self._t(f"VPL Choque Alto ({self.currency})", f"High Shock NPV ({self.currency})", f"VAN Choc Haut ({self.currency})"),
+                    self._t(f"Impacto VPL ({self.currency})", f"NPV Impact ({self.currency})", f"Impact VAN ({self.currency})"),
                 ],
             )
             row += 1
@@ -2628,7 +2745,7 @@ class IndicatorsExcelExporter:
             for item in tornado_npv:
                 label = item.get("label") or item.get("key") or "—"
                 ws.cell(row=row, column=1, value=label)
-                ws.cell(row=row, column=2, value=self._t(f"Sensibilidade recalculada do VPL face a variação em {label}.", f"Recalculated NPV sensitivity to {label}."))
+                ws.cell(row=row, column=2, value=self._t(f"Sensibilidade recalculada do VPL face a variação em {label}.", f"Recalculated NPV sensitivity to {label}.", f"Sensibilité recalculée de la VAN à une variation de {label}."))
                 for c_idx, k in enumerate(("low_npv", "base_npv", "high_npv", "impact"), 3):
                     val = item.get(k)
                     if k == "impact" and item.get("low_npv") is not None and item.get("high_npv") is not None:
@@ -2652,7 +2769,7 @@ class IndicatorsExcelExporter:
                 torn_chart.set_categories(Reference(ws, min_col=1, min_row=t_npv_start, max_row=t_npv_end))
                 self._style_chart(
                     torn_chart,
-                    title=self._t("Gráfico Tornado: Impacto no VPL (Choque Baixo vs Alto)", "Tornado Chart: NPV Impact (Low vs High Shock)"),
+                    title=self._t("Gráfico Tornado: Impacto no VPL (Choque Baixo vs Alto)", "Tornado Chart: NPV Impact (Low vs High Shock)", "Graphique Tornado : Impact sur la VAN (Choc Bas vs Haut)"),
                     width=16.5,
                     height=8.8,
                 )
@@ -2661,25 +2778,25 @@ class IndicatorsExcelExporter:
 
         if tornado_irr:
             row += 1
-            ws.cell(row=row, column=1, value=self._t("Impacto na TIR (%)", "IRR Impact (%)")).font = self._styles["section"]
+            ws.cell(row=row, column=1, value=self._t("Impacto na TIR (%)", "IRR Impact (%)", "Impact sur le TRI (%)")).font = self._styles["section"]
             row += 1
             self._write_headers(
                 ws,
                 row,
                 [
-                    self._t("Variável", "Variable"),
-                    self._t("Descrição", "Description"),
-                    self._t("TIR Choque Baixo (%)", "Low Shock IRR (%)"),
-                    self._t("TIR Base (%)", "Base IRR (%)"),
-                    self._t("TIR Choque Alto (%)", "High Shock IRR (%)"),
-                    self._t("Impacto TIR (pp)", "IRR Impact (pp)"),
+                    self._t("Variável", "Variable", "Variable"),
+                    self._t("Descrição", "Description", "Description"),
+                    self._t("TIR Choque Baixo (%)", "Low Shock IRR (%)", "TRI Choc Bas (%)"),
+                    self._t("TIR Base (%)", "Base IRR (%)", "TRI Base (%)"),
+                    self._t("TIR Choque Alto (%)", "High Shock IRR (%)", "TRI Choc Haut (%)"),
+                    self._t("Impacto TIR (pp)", "IRR Impact (pp)", "Impact TRI (pp)"),
                 ],
             )
             row += 1
             for item in tornado_irr:
                 label = item.get("label") or item.get("key") or "—"
                 ws.cell(row=row, column=1, value=label)
-                ws.cell(row=row, column=2, value=self._t(f"Sensibilidade da TIR a variação em {label}.", f"IRR sensitivity to {label}."))
+                ws.cell(row=row, column=2, value=self._t(f"Sensibilidade da TIR a variação em {label}.", f"IRR sensitivity to {label}.", f"Sensibilité du TRI à une variation de {label}."))
                 for c_idx, k in enumerate(("low_irr", "base_irr", "high_irr", "impact"), 3):
                     val = item.get(k)
                     cell = ws.cell(row=row, column=c_idx, value=float(val) if val is not None else "—")
@@ -2696,6 +2813,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     "Nenhuma análise de sensibilidade Tornado registada para esta versão do estudo — execute Sensibilidade na plataforma.",
                     "No Tornado sensitivity analysis recorded for this study version — run Sensitivity in the platform.",
+                    "Aucune analyse de sensibilité Tornado enregistrée pour cette version de l’étude — lancez la Sensibilité sur la plateforme.",
                 ),
             )
             self._style_body_row(ws, row, 6)
@@ -2703,16 +2821,16 @@ class IndicatorsExcelExporter:
 
         if sens_items:
             row += 2
-            ws.cell(row=row, column=1, value=self._t("Variáveis analisadas", "Analysed variables")).font = self._styles["section"]
+            ws.cell(row=row, column=1, value=self._t("Variáveis analisadas", "Analysed variables", "Variables analysées")).font = self._styles["section"]
             row += 1
             self._write_headers(
                 ws,
                 row,
                 [
-                    self._t("Variável", "Variable"),
-                    self._t("Descrição / Significado", "Description / Meaning"),
-                    self._t("Choque baixo", "Low shock"),
-                    self._t("Choque alto", "High shock"),
+                    self._t("Variável", "Variable", "Variable"),
+                    self._t("Descrição / Significado", "Description / Meaning", "Description / Signification"),
+                    self._t("Choque baixo", "Low shock", "Choc bas"),
+                    self._t("Choque alto", "High shock", "Choc haut"),
                 ],
             )
             row += 1
@@ -2722,6 +2840,7 @@ class IndicatorsExcelExporter:
                     meaning = item.get("description") or self._financial_meaning("cenario") or self._t(
                         f"Variável de sensibilidade: {name}.",
                         f"Sensitivity variable: {name}.",
+                        f"Variable de sensibilité : {name}.",
                     )
                     ws.cell(row=row, column=1, value=name)
                     ws.cell(row=row, column=2, value=meaning)
@@ -2737,7 +2856,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, 6)
         row = self._sheet_title(
             ws,
-            self._t("ESTRUTURA DE FINANCIAMENTO E DÍVIDA (SSOT)", "FINANCING STRUCTURE & DEBT (SSOT)"),
+            self._t("ESTRUTURA DE FINANCIAMENTO E DÍVIDA (SSOT)", "FINANCING STRUCTURE & DEBT (SSOT)", "STRUCTURE DE FINANCEMENT & DETTE (SSOT)"),
             cols=6,
         )
         row = self._intro(
@@ -2746,6 +2865,7 @@ class IndicatorsExcelExporter:
             self._t(
                 "Origem dos fundos sobre o Investimento Global (I₀) e tabela oficial de serviço da dívida (Price/SAC).",
                 "Capital structure over Global Investment (I₀) and authoritative debt service schedule (Price/SAC).",
+                "Structure des capitaux sur l’Investissement Global (I₀) et échéancier officiel de la dette (Price/SAC).",
             ),
             cols=6,
         )
@@ -2753,11 +2873,11 @@ class IndicatorsExcelExporter:
             ws,
             row,
             [
-                self._t("Fonte", "Source"),
-                self._t("Descrição / Significado", "Description / Meaning"),
-                self._t(f"Valor ({self.currency})", f"Amount ({self.currency})"),
+                self._t("Fonte", "Source", "Source"),
+                self._t("Descrição / Significado", "Description / Meaning", "Description / Signification"),
+                self._t(f"Valor ({self.currency})", f"Amount ({self.currency})", f"Montant ({self.currency})"),
                 "%",
-                self._t("Custo (%)", "Cost (%)"),
+                self._t("Custo (%)", "Cost (%)", "Coût (%)"),
             ],
         )
         row += 1
@@ -2782,8 +2902,8 @@ class IndicatorsExcelExporter:
         amort_sys = str(self.assumptions.get("amortization_system") or self.summary.get("amortization_system") or "price").upper()
 
         sources = [
-            (self._t("Capital Próprio", "Equity"), self._financial_meaning("fonte_equity"), equity_amt, wacc),
-            (self._t(f"Dívida Bancária ({amort_sys})", f"Bank Debt ({amort_sys})"), self._financial_meaning("fonte_divida"), debt_amt, interest),
+            (self._t("Capital Próprio", "Equity", "Fonds Propres"), self._financial_meaning("fonte_equity"), equity_amt, wacc),
+            (self._t(f"Dívida Bancária ({amort_sys})", f"Bank Debt ({amort_sys})", f"Dette Bancaire ({amort_sys})"), self._financial_meaning("fonte_divida"), debt_amt, interest),
         ]
         src_hdr = row - 1
         src_start = row
@@ -2799,8 +2919,8 @@ class IndicatorsExcelExporter:
             self._style_body_row(ws, row, 5)
             row += 1
         src_end = row - 1
-        ws.cell(row=row, column=1, value=self._t("TOTAL FINANCIAMENTO (I₀)", "TOTAL FINANCING (I₀)"))
-        ws.cell(row=row, column=2, value=self._t("Igual ao Investimento Global (CAPEX + NFM₀)", "Equals Global Investment (CAPEX + NFM₀)"))
+        ws.cell(row=row, column=1, value=self._t("TOTAL FINANCIAMENTO (I₀)", "TOTAL FINANCING (I₀)", "TOTAL FINANCEMENT (I₀)"))
+        ws.cell(row=row, column=2, value=self._t("Igual ao Investimento Global (CAPEX + NFM₀)", "Equals Global Investment (CAPEX + NFM₀)", "Égal à l’Investissement Global (CAPEX + BFR₀)"))
         c_tot = ws.cell(row=row, column=3, value=f"=SUM(C{src_start}:C{src_end})")
         c_tot.number_format = self._money_fmt()
         c_pct = ws.cell(row=row, column=4, value=f"=SUM(D{src_start}:D{src_end})")
@@ -2815,7 +2935,7 @@ class IndicatorsExcelExporter:
         cap_donut.set_categories(Reference(ws, min_col=1, min_row=src_start, max_row=src_end))
         self._style_chart(
             cap_donut,
-            title=self._t("Estrutura de Capital (Capital Próprio vs Dívida)", "Capital Structure (Equity vs Bank Debt)"),
+            title=self._t("Estrutura de Capital (Capital Próprio vs Dívida)", "Capital Structure (Equity vs Bank Debt)", "Structure du Capital (Fonds Propres vs Dette Bancaire)"),
             width=13.5,
             height=8.4,
             is_pie=True,
@@ -2823,7 +2943,7 @@ class IndicatorsExcelExporter:
         ws.add_chart(cap_donut, f"A{row + 1}")
         row += 18
 
-        ws.cell(row=row, column=1, value=self._t(f"Tabela de Amortização Bancária ({amort_sys})", f"Debt Amortization Schedule ({amort_sys})")).font = self._styles["section"]
+        ws.cell(row=row, column=1, value=self._t(f"Tabela de Amortização Bancária ({amort_sys})", f"Debt Amortization Schedule ({amort_sys})", f"Tableau d’Amortissement Bancaire ({amort_sys})")).font = self._styles["section"]
         row += 1
         row = self._intro(
             ws,
@@ -2831,6 +2951,7 @@ class IndicatorsExcelExporter:
             self._t(
                 "Valores exactos do motor financeiro oficial: Saldo Inicial − Amortização = Saldo Final; Prestação = Amortização + Juros.",
                 "Exact authoritative engine schedule: Opening − Principal = Closing; Payment = Principal + Interest.",
+                "Valeurs exactes du moteur financier officiel : Solde Initial − Amortissement = Solde Final ; Échéance = Capital + Intérêts.",
             ),
             cols=6,
         )
@@ -2839,12 +2960,12 @@ class IndicatorsExcelExporter:
             ws,
             row,
             [
-                self._t("Ano", "Year"),
-                self._t("Saldo Inicial", "Opening Balance"),
-                self._t("Amortização (capital)", "Principal repayment"),
-                self._t("Juros", "Interest"),
-                self._t("Prestação", "Payment"),
-                self._t("Saldo Final", "Closing Balance"),
+                self._t("Ano", "Year", "Année"),
+                self._t("Saldo Inicial", "Opening Balance", "Solde Initial"),
+                self._t("Amortização (capital)", "Principal repayment", "Amortissement (capital)"),
+                self._t("Juros", "Interest", "Intérêts"),
+                self._t("Prestação", "Payment", "Échéance"),
+                self._t("Saldo Final", "Closing Balance", "Solde Final"),
             ],
         )
         row += 1
@@ -2859,7 +2980,7 @@ class IndicatorsExcelExporter:
             prin_y = float(cf_prin[y]) if y < len(cf_prin) else 0.0
             int_y = float(cf_int[y]) if y < len(cf_int) else 0.0
             close_y = float(cf_bal[y]) if y < len(cf_bal) else max(0.0, round(open_bal - prin_y, 2))
-            ws.cell(row=row, column=1, value=self._t(f"Ano {y}", f"Year {y}"))
+            ws.cell(row=row, column=1, value=self._t(f"Ano {y}", f"Year {y}", f"Année {y}"))
             c_open = ws.cell(row=row, column=2, value=round(open_bal, 2) if y == 1 else f"=F{row - 1}")
             c_prin = ws.cell(row=row, column=3, value=round(prin_y, 2))
             c_int = ws.cell(row=row, column=4, value=round(int_y, 2))
@@ -2871,7 +2992,7 @@ class IndicatorsExcelExporter:
             open_bal = close_y
             row += 1
         am_end = row - 1
-        ws.cell(row=row, column=1, value=self._t("TOTAL SERVIÇO DA DÍVIDA", "TOTAL DEBT SERVICE"))
+        ws.cell(row=row, column=1, value=self._t("TOTAL SERVIÇO DA DÍVIDA", "TOTAL DEBT SERVICE", "TOTAL SERVICE DE LA DETTE"))
         ws.cell(row=row, column=2, value="—").alignment = self._styles["center"]
         for c_i in (3, 4, 5):
             col_l = get_column_letter(c_i)
@@ -2888,7 +3009,7 @@ class IndicatorsExcelExporter:
             ds_bar.set_categories(Reference(ws, min_col=1, min_row=am_start, max_row=am_end))
             self._style_chart(
                 ds_bar,
-                title=self._t("Serviço Anual da Dívida: Amortização + Juros", "Annual Debt Service: Principal + Interest"),
+                title=self._t("Serviço Anual da Dívida: Amortização + Juros", "Annual Debt Service: Principal + Interest", "Service Annuel de la Dette : Capital + Intérêts"),
                 width=15.5,
                 height=8.8,
             )
@@ -2899,7 +3020,7 @@ class IndicatorsExcelExporter:
             bal_line.set_categories(Reference(ws, min_col=1, min_row=am_start, max_row=am_end))
             self._style_chart(
                 bal_line,
-                title=self._t("Evolução do Saldo Devedor Bancário", "Bank Debt Closing Balance Trend"),
+                title=self._t("Evolução do Saldo Devedor Bancário", "Bank Debt Closing Balance Trend", "Évolution du Solde Restant Dû"),
                 width=15.5,
                 height=8.8,
                 is_line=True,
@@ -2913,7 +3034,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, 6)
         row = self._sheet_title(
             ws,
-            self._t("PREMISSAS E METODOLOGIA", "ASSUMPTIONS AND METHODOLOGY"),
+            self._t("PREMISSAS E METODOLOGIA", "ASSUMPTIONS AND METHODOLOGY", "HYPOTHÈSES ET MÉTHODOLOGIE"),
             cols=4,
         )
         row = self._intro(
@@ -2922,6 +3043,7 @@ class IndicatorsExcelExporter:
             self._t(
                 "Parâmetros exactos utilizados pelo motor financeiro oficial (sem coerção de valores 0%). A Coluna D fornece células numéricas dinâmicas ligadas à DRE, Cash Flow e Viabilidade.",
                 "Exact parameters consumed by the authoritative financial engine (no 0% coercion). Column D exposes live numeric cells referenced by DRE, Cash Flow and Feasibility.",
+                "Paramètres exacts utilisés par le moteur financier officiel (sans coercition à 0%). La Colonne D expose des cellules numériques dynamiques liées au Compte de Résultat, aux Flux et à la Faisabilité.",
             ),
             cols=4,
         )
@@ -2929,10 +3051,10 @@ class IndicatorsExcelExporter:
             ws,
             row,
             [
-                self._t("Premissa", "Assumption"),
-                self._t("Valor", "Value"),
-                self._t("Fonte / Metodologia", "Source / Methodology"),
-                self._t("Input Numérico (Link)", "Numeric Input (Link)"),
+                self._t("Premissa", "Assumption", "Hypothèse"),
+                self._t("Valor", "Value", "Valeur"),
+                self._t("Fonte / Metodologia", "Source / Methodology", "Source / Méthodologie"),
+                self._t("Input Numérico (Link)", "Numeric Input (Link)", "Entrée Numérique (Lien)"),
             ],
         )
         row += 1
@@ -2963,21 +3085,23 @@ class IndicatorsExcelExporter:
         from app.domain.catalog.country_packs import get_country_pack
 
         c_pack = get_country_pack(self.country)
+        yr_short = self._t("anos", "yrs", "ans")
+        yr_long = self._t("anos", "years", "ans")
         rows = [
-            (self._t("Inflação Anual", "Annual Inflation"), pct_disp("inflation_rate", c_pack["inflation_ref_pct"]), self._t("Pressuposto macroeconómico", "Macroeconomic assumption"), ("inflation", pct_val("inflation_rate", c_pack["inflation_ref_pct"]))),
-            (self._t("Taxa de Juro (Financiamento)", "Interest Rate (Financing)"), pct_disp("interest_rate", c_pack["prime_rate_pct"]), self._t("Taxa contratual anual da dívida", "Contractual annual debt interest rate"), ("interest", pct_val("interest_rate", c_pack["prime_rate_pct"]))),
-            (self._t(f"Taxa de {c_pack['corporate_tax_name_pt']}", c_pack["corporate_tax_name_en"]), pct_disp("tax_rate", c_pack["corporate_tax_rate_pct"]), f"{c_pack['tax_authority']} · " + self._t("Imposto sobre lucros tributáveis", "Tax on EBT"), ("tax", pct_val("tax_rate", c_pack["corporate_tax_rate_pct"]))),
-            (self._t("Taxa de Desconto (WACC)", "Discount Rate (WACC)"), f"{wacc_eff:g}%", self._t("Custo médio ponderado de capital", "Weighted average cost of capital"), ("wacc", wacc_eff / 100.0)),
-            (self._t("Crescimento da Receita", "Revenue Growth"), pct_disp("revenue_growth_rate", 8.0), self._t("Taxa de crescimento anual das vendas", "Annual revenue growth rate"), ("rev_g", pct_val("revenue_growth_rate", 8.0))),
-            (self._t("Crescimento do OPEX", "OPEX Growth"), pct_disp("opex_growth_rate", 5.0), self._t("Taxa de crescimento anual dos custos", "Annual OPEX growth rate"), ("opex_g", pct_val("opex_growth_rate", 5.0))),
-            (self._t("Peso da Dívida", "Debt Weight"), pct_disp("debt_ratio", 40.0), self._t("Estrutura de capital alvo", "Target capital structure"), ("debt_ratio", pct_val("debt_ratio", 40.0))),
-            (self._t("Sistema de Amortização Bancária", "Debt Amortization System"), str(a.get("amortization_system") or "price").upper(), self._t("Sistema Price (prestações constantes) ou SAC", "Price or Constant Amortization (SAC)"), None),
-            (self._t("Prazo / Carência do Empréstimo", "Loan Term / Grace Period"), f"{int_disp('loan_term_years', self.horizon, self._t('anos', 'yrs'))} / {int_disp('grace_period_years', 0, self._t('anos', 'yrs'))}", self._t("Condições contratuais do financiamento", "Debt contract terms"), None),
-            (self._t("Vida Útil / Valor Residual", "Useful Life / Salvage Value"), f"{int_disp('depreciation_years', 5, self._t('anos', 'yrs'))} / {pct_disp('salvage_value_pct', 10.0)}", self._t("Depreciação linear sobre base depreciável", "Straight-line over depreciable basis"), None),
-            (self._t("Dias NFM (Stock / PMR / PMP)", "WC Days (Inv / AR / AP)"), f"{int(stock_d if stock_d is not None else 30)} / {int(pmr_d if pmr_d is not None else 15)} / {int(pmp_d if pmp_d is not None else 30)}", self._t("Parametrização de Fundo de Maneio", "Working capital cycle parameters"), None),
-            (self._t("Reserva de Tesouraria", "Treasury Reserve"), f"{(res_m if res_m is not None else 1.5):g} {self._t('meses OPEX', 'months OPEX')}", self._t("Reserva mínima integrada na NFM₀", "Minimum cash reserve in initial WC"), None),
-            (self._t("Horizonte de Projecção", "Projection Horizon"), f"{self.horizon} {self._t('anos', 'years')}", self._t("Período de avaliação do projecto", "Project evaluation period"), None),
-            (self._t("Moeda / Sector / País", "Currency / Sector / Country"), f"{self.currency} · {self.sector} · {self.country}", self._t("Identificação do projecto", "Project metadata"), None),
+            (self._t("Inflação Anual", "Annual Inflation", "Inflation Annuelle"), pct_disp("inflation_rate", c_pack["inflation_ref_pct"]), self._t("Pressuposto macroeconómico", "Macroeconomic assumption", "Hypothèse macroéconomique"), ("inflation", pct_val("inflation_rate", c_pack["inflation_ref_pct"]))),
+            (self._t("Taxa de Juro (Financiamento)", "Interest Rate (Financing)", "Taux d’Intérêt (Financement)"), pct_disp("interest_rate", c_pack["prime_rate_pct"]), self._t("Taxa contratual anual da dívida", "Contractual annual debt interest rate", "Taux d’intérêt contractuel annuel de la dette"), ("interest", pct_val("interest_rate", c_pack["prime_rate_pct"]))),
+            (self._t(f"Taxa de {c_pack['corporate_tax_name_pt']}", c_pack["corporate_tax_name_en"], f"Taux : {translate_en_to_fr_report_text(c_pack['corporate_tax_name_en'])}"), pct_disp("tax_rate", c_pack["corporate_tax_rate_pct"]), f"{c_pack['tax_authority']} · " + self._t("Imposto sobre lucros tributáveis", "Tax on EBT", "Impôt sur le résultat imposable"), ("tax", pct_val("tax_rate", c_pack["corporate_tax_rate_pct"]))),
+            (self._t("Taxa de Desconto (WACC)", "Discount Rate (WACC)", "Taux d’Actualisation (WACC)"), f"{wacc_eff:g}%", self._t("Custo médio ponderado de capital", "Weighted average cost of capital", "Coût moyen pondéré du capital"), ("wacc", wacc_eff / 100.0)),
+            (self._t("Crescimento da Receita", "Revenue Growth", "Croissance du Chiffre d’Affaires"), pct_disp("revenue_growth_rate", 8.0), self._t("Taxa de crescimento anual das vendas", "Annual revenue growth rate", "Taux de croissance annuel des ventes"), ("rev_g", pct_val("revenue_growth_rate", 8.0))),
+            (self._t("Crescimento do OPEX", "OPEX Growth", "Croissance de l’OPEX"), pct_disp("opex_growth_rate", 5.0), self._t("Taxa de crescimento anual dos custos", "Annual OPEX growth rate", "Taux de croissance annuel des coûts"), ("opex_g", pct_val("opex_growth_rate", 5.0))),
+            (self._t("Peso da Dívida", "Debt Weight", "Poids de la Dette"), pct_disp("debt_ratio", 40.0), self._t("Estrutura de capital alvo", "Target capital structure", "Structure de capital cible"), ("debt_ratio", pct_val("debt_ratio", 40.0))),
+            (self._t("Sistema de Amortização Bancária", "Debt Amortization System", "Système d’Amortissement Bancaire"), str(a.get("amortization_system") or "price").upper(), self._t("Sistema Price (prestações constantes) ou SAC", "Price or Constant Amortization (SAC)", "Système Price (annuités constantes) ou SAC"), None),
+            (self._t("Prazo / Carência do Empréstimo", "Loan Term / Grace Period", "Durée / Différé du Prêt"), f"{int_disp('loan_term_years', self.horizon, yr_short)} / {int_disp('grace_period_years', 0, yr_short)}", self._t("Condições contratuais do financiamento", "Debt contract terms", "Conditions contractuelles du financement"), None),
+            (self._t("Vida Útil / Valor Residual", "Useful Life / Salvage Value", "Durée de Vie / Valeur Résiduelle"), f"{int_disp('depreciation_years', 5, yr_short)} / {pct_disp('salvage_value_pct', 10.0)}", self._t("Depreciação linear sobre base depreciável", "Straight-line over depreciable basis", "Amortissement linéaire sur la base amortissable"), None),
+            (self._t("Dias NFM (Stock / PMR / PMP)", "WC Days (Inv / AR / AP)", "Jours BFR (Stocks / Clients / Fourn.)"), f"{int(stock_d if stock_d is not None else 30)} / {int(pmr_d if pmr_d is not None else 15)} / {int(pmp_d if pmp_d is not None else 30)}", self._t("Parametrização de Fundo de Maneio", "Working capital cycle parameters", "Paramétrage du cycle de besoin en fonds de roulement"), None),
+            (self._t("Reserva de Tesouraria", "Treasury Reserve", "Réserve de Trésorerie"), f"{(res_m if res_m is not None else 1.5):g} {self._t('meses OPEX', 'months OPEX', 'mois d’OPEX')}", self._t("Reserva mínima integrada na NFM₀", "Minimum cash reserve in initial WC", "Réserve minimale de trésorerie intégrée dans le BFR₀"), None),
+            (self._t("Horizonte de Projecção", "Projection Horizon", "Horizon de Prévision"), f"{self.horizon} {yr_long}", self._t("Período de avaliação do projecto", "Project evaluation period", "Période d’évaluation du projet"), None),
+            (self._t("Moeda / Sector / País", "Currency / Sector / Country", "Devise / Secteur / Pays"), f"{self.currency} · {self.sector} · {self.country}", self._t("Identificação do projecto", "Project metadata", "Métadonnées du projet"), None),
         ]
         assump_coords: dict[str, Any] = {"ws_title": ws.title}
         for label, value, source, num_meta in rows:
@@ -3007,6 +3131,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     f"Modelo Operacional Sectorial ({spec.template_id} · {spec.label_pt})",
                     f"Sector Operational Model ({spec.template_id} · {spec.label_en})",
+                    f"Modèle Opérationnel Sectoriel ({spec.template_id} · {translate_en_to_fr_report_text(spec.label_en)})",
                 ),
             ).font = self._styles["section"]
             row += 1
@@ -3015,12 +3140,12 @@ class IndicatorsExcelExporter:
                 if raw_v is None:
                     continue
                 fspec_unit = str(fspec.unit or "").replace("AOA", self.currency) if self.currency != "AOA" else fspec.unit
-                ws.cell(row=row, column=1, value=fspec.label_en if self.lang == "en" else fspec.label_pt)
+                ws.cell(row=row, column=1, value=self._t(fspec.label_pt, fspec.label_en, translate_en_to_fr_report_text(fspec.label_en)))
                 ws.cell(row=row, column=2, value=f"{raw_v} {fspec_unit}")
                 ws.cell(
                     row=row,
                     column=3,
-                    value=spec.revenue_formula_en if self.lang == "en" else spec.revenue_formula_pt,
+                    value=self._t(spec.revenue_formula_pt, spec.revenue_formula_en, translate_en_to_fr_report_text(spec.revenue_formula_en)),
                 )
                 self._style_body_row(ws, row, 3)
                 row += 1
@@ -3043,15 +3168,23 @@ class IndicatorsExcelExporter:
         ) or self.summary.get("sector_kpis") or []
         if sec_kpis:
             row += 1
-            ws.cell(row=row, column=1, value=self._t("KPIs ESPECÍFICOS DO SECTOR (MANUAL BANCÁVEL)", "SECTOR-SPECIFIC KPIs")).font = self._styles["section"]
+            ws.cell(row=row, column=1, value=self._t("KPIs ESPECÍFICOS DO SECTOR (MANUAL BANCÁVEL)", "SECTOR-SPECIFIC KPIs", "KPI SECTORIELS SPÉCIFIQUES (MANUEL BANCABLE)")).font = self._styles["section"]
             row += 1
-            self._write_headers(ws, row, [self._t("KPI Sectorial", "Sector KPI"), self._t("Valor Apurado", "Value"), self._t("Fórmula", "Formula")])
+            self._write_headers(ws, row, [self._t("KPI Sectorial", "Sector KPI", "KPI Sectoriel"), self._t("Valor Apurado", "Value", "Valeur"), self._t("Fórmula", "Formula", "Formule")])
             row += 1
             for sk in sec_kpis:
                 val = sk.get("value")
                 unit = str(sk.get("unit") or "")
                 val_txt = f"{val:,.2f} {unit}".strip() if isinstance(val, (int, float)) else str(val or "—")
-                ws.cell(row=row, column=1, value=sk.get("label_en") if self.lang == "en" else sk.get("label_pt"))
+                ws.cell(
+                    row=row,
+                    column=1,
+                    value=self._t(
+                        sk.get("label_pt") or "",
+                        sk.get("label_en") or "",
+                        sk.get("label_fr") or translate_en_to_fr_report_text(sk.get("label_en") or ""),
+                    ),
+                )
                 ws.cell(row=row, column=2, value=val_txt)
                 ws.cell(row=row, column=3, value=sk.get("formula") or "")
                 self._style_body_row(ws, row, 3)
@@ -3063,6 +3196,8 @@ class IndicatorsExcelExporter:
             "Confidencial — uso interno e apresentação a investidores/bancos.",
             "Document automatically generated by ViabilizA+ África. "
             "Confidential — internal use and presentation to investors/banks.",
+            "Document généré automatiquement par la plateforme ViabilizA+ África. "
+            "Confidentiel — usage interne et présentation aux investisseurs/banques.",
         )
         ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=3)
         ws.cell(row=row, column=1, value=note).font = self._styles["muted"]
@@ -3074,7 +3209,7 @@ class IndicatorsExcelExporter:
         self._paint_header(ws, 7)
         row = self._sheet_title(
             ws,
-            self._t("CONTROLOS DE RECONCILIAÇÃO E AUDITORIA (SSOT)", "RECONCILIATION & AUDIT CONTROLS (SSOT)"),
+            self._t("CONTROLOS DE RECONCILIAÇÃO E AUDITORIA (SSOT)", "RECONCILIATION & AUDIT CONTROLS (SSOT)", "CONTRÔLES DE RÉCONCILIATION ET D’AUDIT (SSOT)"),
             cols=7,
         )
         row = self._intro(
@@ -3083,6 +3218,7 @@ class IndicatorsExcelExporter:
             self._t(
                 "Verifica automaticamente a coerência matemática e contabilística entre CAPEX, OPEX, CAPM/WACC, DRE, Fluxos de Caixa e Balanço.",
                 "Automatically verifies mathematical and accounting consistency across CAPEX, OPEX, CAPM/WACC, P&L, Cash Flow and Balance Sheet.",
+                "Vérifie automatiquement la cohérence mathématique et comptable entre CAPEX, OPEX, MEDAF/WACC, Compte de Résultat, Flux de Trésorerie et Bilan.",
             ),
             cols=7,
         )
@@ -3091,12 +3227,12 @@ class IndicatorsExcelExporter:
             row,
             [
                 "#",
-                self._t("Controlo de Reconciliação", "Reconciliation Control"),
-                self._t("Esperado", "Expected"),
-                self._t("Obtido", "Actual"),
-                "Status",
-                self._t("Detalhe", "Detail"),
-                self._t("Fórmula Excel", "Excel Check"),
+                self._t("Controlo de Reconciliação", "Reconciliation Control", "Contrôle de Réconciliation"),
+                self._t("Esperado", "Expected", "Attendu"),
+                self._t("Obtido", "Actual", "Obtenu"),
+                self._t("Status", "Status", "Statut"),
+                self._t("Detalhe", "Detail", "Détail"),
+                self._t("Fórmula Excel", "Excel Check", "Contrôle Excel"),
             ],
         )
         row += 1
@@ -3111,6 +3247,7 @@ class IndicatorsExcelExporter:
                 value=self._t(
                     "Sem matriz de reconciliação armazenada (análise anterior à auditoria).",
                     "No stored reconciliation matrix (legacy analysis).",
+                    "Aucune matrice de réconciliation enregistrée (analyse antérieure à l’audit).",
                 ),
             )
             self._style_body_row(ws, row, 7)
@@ -3157,7 +3294,7 @@ class IndicatorsExcelExporter:
             ws.cell(
                 row=row,
                 column=1,
-                value=self._t("AUDITORIA DE CALIBRAÇÃO & COERÊNCIA ECONÓMICA", "CALIBRATION & COHERENCE AUDIT"),
+                value=self._t("AUDITORIA DE CALIBRAÇÃO & COERÊNCIA ECONÓMICA", "CALIBRATION & COHERENCE AUDIT", "AUDIT DE CALIBRAGE & COHÉRENCE ÉCONOMIQUE"),
             ).font = self._styles["section"]
             row += 1
             for chk in adv_checks:
@@ -3172,6 +3309,7 @@ class IndicatorsExcelExporter:
             value=self._t(
                 "AVALIAÇÃO INCREMENTAL DE EXPANSÃO EMPRESARIAL (BROWNFIELD)",
                 "BROWNFIELD CORPORATE EXPANSION & INCREMENTAL VIABILITY",
+                "ÉVALUATION INCRÉMENTALE D’EXTENSION D’ENTREPRISE (BROWNFIELD)",
             ),
         ).font = self._styles["section"]
         row += 1
@@ -3179,10 +3317,10 @@ class IndicatorsExcelExporter:
             ws,
             row,
             [
-                self._t("Parâmetro Brownfield", "Brownfield Metric"),
-                f"{self._t('Valor', 'Value')} ({self.currency})",
-                self._t("Unidade", "Unit"),
-                self._t("Critério UNIDO Módulo 6", "UNIDO Module 6 Note"),
+                self._t("Parâmetro Brownfield", "Brownfield Metric", "Indicateur Brownfield"),
+                f"{self._t('Valor', 'Value', 'Valeur')} ({self.currency})",
+                self._t("Unidade", "Unit", "Unité"),
+                self._t("Critério UNIDO Módulo 6", "UNIDO Module 6 Note", "Critère ONUDI Module 6"),
             ],
         )
         row += 1
@@ -3195,45 +3333,45 @@ class IndicatorsExcelExporter:
             self._style_body_row(ws, row, 4)
             row += 1
         if exp.get("incremental_npv") is not None:
-            ws.cell(row=row, column=1, value=self._t("VAL / NPV Incremental (Standalone)", "Incremental NPV (Standalone)"))
+            ws.cell(row=row, column=1, value=self._t("VAL / NPV Incremental (Standalone)", "Incremental NPV (Standalone)", "VAN Incrémentale (Standalone)"))
             c2 = ws.cell(row=row, column=2, value=float(exp["incremental_npv"]))
             c2.number_format = self._money_fmt()
             ws.cell(row=row, column=3, value=self.currency)
-            ws.cell(row=row, column=4, value=self._t("Criação de valor acima do cenário base", "Net incremental value"))
+            ws.cell(row=row, column=4, value=self._t("Criação de valor acima do cenário base", "Net incremental value", "Création de valeur au-dessus du scénario de base"))
             self._style_body_row(ws, row, 4)
             row += 1
         if exp.get("incremental_irr") is not None:
-            ws.cell(row=row, column=1, value=self._t("TIR / IRR Incremental", "Incremental IRR"))
+            ws.cell(row=row, column=1, value=self._t("TIR / IRR Incremental", "Incremental IRR", "TRI Incrémental"))
             c2 = ws.cell(row=row, column=2, value=float(exp["incremental_irr"]) / 100.0)
             c2.number_format = self._pct_fmt()
             ws.cell(row=row, column=3, value="%")
-            ws.cell(row=row, column=4, value=self._t("Rentabilidade sobre investimento adicional", "Return on expansion CAPEX"))
+            ws.cell(row=row, column=4, value=self._t("Rentabilidade sobre investimento adicional", "Return on expansion CAPEX", "Rentabilité sur l’investissement additionnel"))
             self._style_body_row(ws, row, 4)
             row += 1
         if exp.get("consolidated_min_dscr") is not None:
-            ws.cell(row=row, column=1, value=self._t("DSCR Consolidado Mínimo (Dívida Antiga + Nova)", "Consolidated Min. DSCR (Existing + New)"))
+            ws.cell(row=row, column=1, value=self._t("DSCR Consolidado Mínimo (Dívida Antiga + Nova)", "Consolidated Min. DSCR (Existing + New)", "DSCR Consolidé Minimum (Dette Existante + Nouvelle)"))
             c2 = ws.cell(row=row, column=2, value=float(exp["consolidated_min_dscr"]))
             c2.number_format = "0.00"
             ws.cell(row=row, column=3, value="x")
-            ws.cell(row=row, column=4, value=self._t("Cobertura conjunta", "Joint debt coverage"))
+            ws.cell(row=row, column=4, value=self._t("Cobertura conjunta", "Joint debt coverage", "Couverture conjointe de la dette"))
             self._style_body_row(ws, row, 4)
             row += 1
 
         hist = exp.get("historical_years") or []
         if hist:
             row += 1
-            ws.cell(row=row, column=1, value=self._t("SÉRIE HISTÓRICA AUDITADA DA EMPRESA", "AUDITED HISTORICAL FINANCIAL SERIES")).font = self._styles["section"]
+            ws.cell(row=row, column=1, value=self._t("SÉRIE HISTÓRICA AUDITADA DA EMPRESA", "AUDITED HISTORICAL FINANCIAL SERIES", "SÉRIE HISTORIQUE AUDITÉE DE L’ENTREPRISE")).font = self._styles["section"]
             row += 1
             self._write_headers(
                 ws,
                 row,
                 [
-                    self._t("Exercício", "FY"),
-                    self._t("Receitas", "Revenue"),
+                    self._t("Exercício", "FY", "Exercice"),
+                    self._t("Receitas", "Revenue", "Chiffre d’Affaires"),
                     "EBITDA",
-                    self._t("Resultado Líquido", "Net Income"),
-                    self._t("Activo Total", "Total Assets"),
-                    self._t("Dívida Total", "Total Debt"),
+                    self._t("Resultado Líquido", "Net Income", "Résultat Net"),
+                    self._t("Activo Total", "Total Assets", "Total Actif"),
+                    self._t("Dívida Total", "Total Debt", "Dette Totale"),
                 ],
             )
             row += 1

@@ -4,6 +4,7 @@ import { Building2, Coins, Globe2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type {
   DualCurrencySummary,
   EcbaSummary,
@@ -23,8 +24,7 @@ export function VimDepthSummary({
   dualCurrency,
   ecba,
 }: VimDepthSummaryProps) {
-  const { locale, formatMoney } = useI18n();
-  const isEn = locale === "en";
+  const { locale, intlLocale, formatMoney } = useI18n();
 
   if (!expansion && !dualCurrency && !ecba) return null;
 
@@ -35,36 +35,36 @@ export function VimDepthSummary({
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
               <Building2 className="h-3.5 w-3.5" />
-              VIM-EXP · {isEn ? "Incremental (IPPA Mod. 6)" : "Expansão Incremental"}
+              VIM-EXP · {tri(locale, "Expansão Incremental", "Incremental (IPPA Mod. 6)", "Expansion Incrémentale (IPPA Mod. 6)")}
             </span>
             <Badge variant={expansion.incremental_npv >= 0 ? "success" : "danger"}>
-              {isEn ? "Brownfield" : "Expansão"}
+              {tri(locale, "Expansão", "Brownfield", "Brownfield")}
             </Badge>
           </div>
           <dl className="space-y-1.5 text-xs">
             <div className="flex justify-between gap-2">
-              <dt className="text-zinc-500">{isEn ? "Incremental NPV" : "VPL Incremental"}</dt>
+              <dt className="text-zinc-500">{tri(locale, "VPL Incremental", "Incremental NPV", "VAN Incrémentale")}</dt>
               <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                 {formatMoney(expansion.incremental_npv, currency)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-zinc-500">{isEn ? "Incremental IRR" : "TIR Incremental"}</dt>
+              <dt className="text-zinc-500">{tri(locale, "TIR Incremental", "Incremental IRR", "TRI Incrémental")}</dt>
               <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                 {expansion.incremental_irr !== null ? `${expansion.incremental_irr.toFixed(1)}%` : "—"}
               </dd>
             </div>
             {expansion.incremental_payback_years !== undefined && expansion.incremental_payback_years !== null ? (
               <div className="flex justify-between gap-2">
-                <dt className="text-zinc-500">{isEn ? "Incremental Payback" : "Payback Incremental"}</dt>
+                <dt className="text-zinc-500">{tri(locale, "Payback Incremental", "Incremental Payback", "Payback Incrémental")}</dt>
                 <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
-                  {expansion.incremental_payback_years.toFixed(1)} {isEn ? "yrs" : "anos"}
+                  {expansion.incremental_payback_years.toFixed(1)} {tri(locale, "anos", "yrs", "ans")}
                 </dd>
               </div>
             ) : null}
             {expansion.consolidated_min_dscr !== undefined && expansion.consolidated_min_dscr !== null ? (
               <div className="flex justify-between gap-2">
-                <dt className="text-zinc-500">{isEn ? "Consolidated DSCR (Min)" : "DSCR Consolidado (Mín.)"}</dt>
+                <dt className="text-zinc-500">{tri(locale, "DSCR Consolidado (Mín.)", "Consolidated DSCR (Min)", "DSCR Consolidé (Min)")}</dt>
                 <dd className="font-mono font-semibold text-teal-700">
                   {expansion.consolidated_min_dscr.toFixed(2)}x
                 </dd>
@@ -73,7 +73,12 @@ export function VimDepthSummary({
             {expansion.historical_summary ? (
               <div className="flex justify-between gap-2">
                 <dt className="text-zinc-500">
-                  {isEn ? `Hist. CAGR (${expansion.historical_summary.years_count}y)` : `CAGR Hist. (${expansion.historical_summary.years_count}a)`}
+                  {tri(
+                    locale,
+                    `CAGR Hist. (${expansion.historical_summary.years_count}a)`,
+                    `Hist. CAGR (${expansion.historical_summary.years_count}y)`,
+                    `TCAC Hist. (${expansion.historical_summary.years_count}a)`,
+                  )}
                 </dt>
                 <dd className="font-mono text-zinc-700 dark:text-zinc-300">
                   {expansion.historical_summary.historical_revenue_cagr_pct.toFixed(1)}%
@@ -83,13 +88,13 @@ export function VimDepthSummary({
             {expansion.starting_balance_sheet ? (
               <>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-zinc-500">{isEn ? "Existing Assets" : "Activos Existentes"}</dt>
+                  <dt className="text-zinc-500">{tri(locale, "Activos Existentes", "Existing Assets", "Actifs Existants")}</dt>
                   <dd className="font-mono text-zinc-700 dark:text-zinc-300">
                     {formatMoney(expansion.starting_balance_sheet.existing_assets_value, currency)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-2">
-                  <dt className="text-zinc-500">{isEn ? "Post-Expansion Assets" : "Activos Pós-Expansão"}</dt>
+                  <dt className="text-zinc-500">{tri(locale, "Activos Pós-Expansão", "Post-Expansion Assets", "Actifs Post-Expansion")}</dt>
                   <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                     {formatMoney(expansion.starting_balance_sheet.total_post_expansion_assets, currency)}
                   </dd>
@@ -97,7 +102,7 @@ export function VimDepthSummary({
                 {expansion.starting_balance_sheet.post_expansion_debt_to_equity !== undefined &&
                 expansion.starting_balance_sheet.post_expansion_debt_to_equity !== null ? (
                   <div className="flex justify-between gap-2">
-                    <dt className="text-zinc-500">{isEn ? "Post-Exp. Debt/Equity" : "Dívida/CP Pós-Expansão"}</dt>
+                    <dt className="text-zinc-500">{tri(locale, "Dívida/CP Pós-Expansão", "Post-Exp. Debt/Equity", "Dette/FP Post-Expansion")}</dt>
                     <dd className="font-mono text-zinc-700 dark:text-zinc-300">
                       {expansion.starting_balance_sheet.post_expansion_debt_to_equity.toFixed(2)}x
                     </dd>
@@ -114,7 +119,7 @@ export function VimDepthSummary({
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
               <Coins className="h-3.5 w-3.5" />
-              COMFAR FX · {isEn ? "Local vs USD Split" : "Split Cambial"}
+              COMFAR FX · {tri(locale, "Split Cambial", "Local vs USD Split", "Répartition Devises")}
             </span>
             <Badge variant={dualCurrency.fx_coverage_ratio >= 1 ? "success" : "warning"}>
               FX {dualCurrency.fx_coverage_ratio.toFixed(2)}x
@@ -122,19 +127,19 @@ export function VimDepthSummary({
           </div>
           <dl className="space-y-1.5 text-xs">
             <div className="flex justify-between gap-2">
-              <dt className="text-zinc-500">{isEn ? "Imported CAPEX (USD)" : "CAPEX Importado (USD)"}</dt>
+              <dt className="text-zinc-500">{tri(locale, "CAPEX Importado (USD)", "Imported CAPEX (USD)", "CAPEX Importé (USD)")}</dt>
               <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
-                ${dualCurrency.capex_fx_usd.toLocaleString()}
+                ${dualCurrency.capex_fx_usd.toLocaleString(intlLocale)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-zinc-500">{isEn ? "Net FX / Year (USD)" : "Saldo FX / Ano (USD)"}</dt>
+              <dt className="text-zinc-500">{tri(locale, "Saldo FX / Ano (USD)", "Net FX / Year (USD)", "Solde FX / An (USD)")}</dt>
               <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
-                ${dualCurrency.net_fx_position_annual_usd.toLocaleString()}
+                ${dualCurrency.net_fx_position_annual_usd.toLocaleString(intlLocale)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-zinc-500">{isEn ? "FX Rate Used" : "Câmbio Base"}</dt>
+              <dt className="text-zinc-500">{tri(locale, "Câmbio Base", "FX Rate Used", "Taux de Change")}</dt>
               <dd className="font-mono text-zinc-700 dark:text-zinc-300">
                 {dualCurrency.exchange_rate_local_per_usd} {dualCurrency.local_currency}/USD
               </dd>
@@ -148,7 +153,7 @@ export function VimDepthSummary({
           <div className="mb-2 flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
               <Globe2 className="h-3.5 w-3.5" />
-              VIM-ECO · {isEn ? "ECBA Shadow Prices" : "Preços-Sombra ECBA"}
+              VIM-ECO · {tri(locale, "Preços-Sombra ECBA", "ECBA Shadow Prices", "Prix de Référence ECBA")}
             </span>
             <Badge variant={ecba.bcr >= 1 ? "success" : "default"}>
               BCR {ecba.bcr.toFixed(2)}x
@@ -162,13 +167,13 @@ export function VimDepthSummary({
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-zinc-500">{isEn ? "Economic NPV (ENPV)" : "VAL Económico (ENPV)"}</dt>
+              <dt className="text-zinc-500">{tri(locale, "VAL Económico (ENPV)", "Economic NPV (ENPV)", "VAN Économique (VANE)")}</dt>
               <dd className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
                 {formatMoney(ecba.enpv, currency)}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-zinc-500">{isEn ? "Avg Value Added (GVA)" : "VAB Médio / Ano"}</dt>
+              <dt className="text-zinc-500">{tri(locale, "VAB Médio / Ano", "Avg Value Added (GVA)", "Valeur Ajoutée Moy. / An")}</dt>
               <dd className="font-mono text-zinc-700 dark:text-zinc-300">
                 {formatMoney(ecba.value_added_annual_avg, currency)}
               </dd>

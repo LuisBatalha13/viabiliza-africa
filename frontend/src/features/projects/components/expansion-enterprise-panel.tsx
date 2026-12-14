@@ -7,6 +7,8 @@ import { Building2, Copy, FileUp, Play, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { projectsApi } from "@/lib/api/projects-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { HistoricalFinancialYear } from "@/lib/types/analysis";
@@ -49,7 +51,7 @@ export function ExpansionEnterprisePanel({
   onChange,
   onCalculate,
 }: ExpansionEnterprisePanelProps) {
-  const isEn = locale === "en";
+  const { intlLocale } = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
 
@@ -112,9 +114,12 @@ export function ExpansionEnterprisePanel({
       existing_cash_balance: String(latest.cash || 0),
     });
     toast.success(
-      isEn
-        ? `Baseline copied from ${latest.year} audited figures.`
-        : `Linha de base preenchida a partir de ${latest.year}.`,
+      tri(
+        locale,
+        `Linha de base preenchida a partir de ${latest.year}.`,
+        `Baseline copied from ${latest.year} audited figures.`,
+        `Ligne de base renseignée à partir des données ${latest.year}.`,
+      ),
     );
   }
 
@@ -128,7 +133,11 @@ export function ExpansionEnterprisePanel({
       a.click();
       URL.revokeObjectURL(url);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : isEn ? "Template error" : "Erro ao baixar modelo");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(locale, "Erro ao baixar modelo", "Template error", "Erreur lors du téléchargement du modèle"),
+      );
     }
   }
 
@@ -160,9 +169,12 @@ export function ExpansionEnterprisePanel({
           historical_financials: mappedHist.length > 0 ? mappedHist.sort((a, b) => a.year - b.year) : values.historical_financials,
         });
         toast.success(
-          isEn
-            ? `Imported ${mappedHist.length} audited historical year(s) into Brownfield baseline!`
-            : `${mappedHist.length} exercício(s) histórico(s) importado(s) com sucesso!`,
+          tri(
+            locale,
+            `${mappedHist.length} exercício(s) histórico(s) importado(s) com sucesso!`,
+            `Imported ${mappedHist.length} audited historical year(s) into Brownfield baseline!`,
+            `${mappedHist.length} exercice(s) historique(s) importé(s) dans la base Brownfield !`,
+          ),
         );
         return;
       }
@@ -191,9 +203,12 @@ export function ExpansionEnterprisePanel({
           historical_financials: mappedMulti,
         });
         toast.success(
-          isEn
-            ? `Extracted ${mappedMulti.length} historical year(s) from ${file.name}!`
-            : `${mappedMulti.length} exercício(s) histórico(s) extraído(s) de ${file.name}!`,
+          tri(
+            locale,
+            `${mappedMulti.length} exercício(s) histórico(s) extraído(s) de ${file.name}!`,
+            `Extracted ${mappedMulti.length} historical year(s) from ${file.name}!`,
+            `${mappedMulti.length} exercice(s) historique(s) extrait(s) de ${file.name} !`,
+          ),
         );
         return;
       }
@@ -201,9 +216,12 @@ export function ExpansionEnterprisePanel({
       const num = res.extracted?.financial_metrics?.numeric;
       if (!num || Object.keys(num).length === 0) {
         toast.info(
-          isEn
-            ? "Document read, but numeric Balance Sheet / Income Statement totals were not recognized."
-            : "Documento lido, mas não foram detectados totais numéricos de Balanço/DRE.",
+          tri(
+            locale,
+            "Documento lido, mas não foram detectados totais numéricos de Balanço/DRE.",
+            "Document read, but numeric Balance Sheet / Income Statement totals were not recognized.",
+            "Document lu, mais les totaux numériques du Bilan / Compte de résultat n'ont pas été détectés.",
+          ),
         );
         return;
       }
@@ -245,12 +263,19 @@ export function ExpansionEnterprisePanel({
         historical_financials: nextHist,
       });
       toast.success(
-        isEn
-          ? "Balance Sheet / Income Statement numbers imported into Expansion baseline!"
-          : "Dados do Balanço/DRE importados para a Linha de Base da Expansão!",
+        tri(
+          locale,
+          "Dados do Balanço/DRE importados para a Linha de Base da Expansão!",
+          "Balance Sheet / Income Statement numbers imported into Expansion baseline!",
+          "Données du Bilan / Compte de résultat importées dans la base d'Expansion !",
+        ),
       );
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : isEn ? "Import failed" : "Erro ao importar Balanço");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(locale, "Erro ao importar Balanço", "Import failed", "Échec de l'importation du bilan"),
+      );
     } finally {
       setImporting(false);
     }
@@ -263,16 +288,22 @@ export function ExpansionEnterprisePanel({
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-amber-700" />
             <h3 className="text-sm font-bold text-[#011636]">
-              {isEn
-                ? "Operating Company Baseline & Historicals (Expansion / Brownfield)"
-                : "Dados da Empresa em Operação & Histórico (Expansão / Brownfield)"}
+              {tri(
+                locale,
+                "Dados da Empresa em Operação & Histórico (Expansão / Brownfield)",
+                "Operating Company Baseline & Historicals (Expansion / Brownfield)",
+                "Base de l'Entreprise en Activité & Historique (Expansion / Brownfield)",
+              )}
             </h3>
-            <Badge variant="warning">UNIDO Mód. 6</Badge>
+            <Badge variant="warning">{tri(locale, "UNIDO Mód. 6", "UNIDO Mod. 6", "ONUDI Mod. 6")}</Badge>
           </div>
           <p className="mt-0.5 text-xs text-zinc-600">
-            {isEn
-              ? "Import your Balance Sheet / Income Statement or enter audited history, existing debt service and transition downtime to compute true Incremental NPV, IRR & Consolidated DSCR."
-              : "Importe o Balanço/DRE ou preencha o histórico auditado, dívida pré-existente e paragem técnica para apurar VPL Incremental, TIR Incremental e DSCR Consolidado."}
+            {tri(
+              locale,
+              "Importe o Balanço/DRE ou preencha o histórico auditado, dívida pré-existente e paragem técnica para apurar VPL Incremental, TIR Incremental e DSCR Consolidado.",
+              "Import your Balance Sheet / Income Statement or enter audited history, existing debt service and transition downtime to compute true Incremental NPV, IRR & Consolidated DSCR.",
+              "Importez votre Bilan / Compte de résultat ou saisissez l'historique audité, le service de la dette existante et l'arrêt technique pour calculer VAN Incrémentale, TRI et DSCR Consolidé.",
+            )}
           </p>
         </div>
 
@@ -294,7 +325,7 @@ export function ExpansionEnterprisePanel({
             variant="ghost"
             onClick={() => void handleDownloadTemplate()}
           >
-            {isEn ? "5-Yr Excel Template" : "Modelo Excel 5 Anos"}
+            {tri(locale, "Modelo Excel 5 Anos", "5-Yr Excel Template", "Modèle Excel 5 Ans")}
           </Button>
           <Button
             type="button"
@@ -304,12 +335,12 @@ export function ExpansionEnterprisePanel({
             onClick={() => fileRef.current?.click()}
           >
             <FileUp className="h-3.5 w-3.5 text-sky-700" />
-            {isEn ? "Import History (XLSX/PDF/DOCX)" : "Importar Balanço / Excel Multi-Ano"}
+            {tri(locale, "Importar Balanço / Excel Multi-Ano", "Import History (XLSX/PDF/DOCX)", "Importer Historique (XLSX/PDF/DOCX)")}
           </Button>
           {canRun ? (
             <Button type="button" size="sm" loading={calculating} onClick={() => void onCalculate()}>
               <Play className="h-3.5 w-3.5" />
-              {isEn ? "Recalculate Incremental" : "Calcular Viabilidade Incremental"}
+              {tri(locale, "Calcular Viabilidade Incremental", "Recalculate Incremental", "Recalculer l'Incrémental")}
             </Button>
           ) : null}
         </div>
@@ -318,27 +349,30 @@ export function ExpansionEnterprisePanel({
       {/* Block 1: Baseline Without-Project + Existing Balance Sheet */}
       <div className="rounded-xl border border-zinc-200/80 bg-white p-3.5 space-y-3">
         <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-          {isEn
-            ? `1. Current Operations ("Without-Project") & Existing Debt (${currency})`
-            : `1. Operação Actual ("Sem Projecto") & Dívida Pré-Existente (${currency})`}
+          {tri(
+            locale,
+            `1. Operação Actual ("Sem Projecto") & Dívida Pré-Existente (${currency})`,
+            `1. Current Operations ("Without-Project") & Existing Debt (${currency})`,
+            `1. Exploitation Actuelle (« Sans Projet ») & Dette Existante (${currency})`,
+          )}
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Input
-            label={isEn ? "Current Revenue / Yr (Without)" : "Receita Actual / Ano (Sem Proj.)"}
+            label={tri(locale, "Receita Actual / Ano (Sem Proj.)", "Current Revenue / Yr (Without)", "Revenu Actuel / An (Sans Proj.)")}
             type="number"
             min={0}
             value={values.baseline_revenue_without_project}
             onChange={(e) => setField("baseline_revenue_without_project", e.target.value)}
           />
           <Input
-            label={isEn ? "Current OPEX / Yr (Without)" : "OPEX Actual / Ano (Sem Proj.)"}
+            label={tri(locale, "OPEX Actual / Ano (Sem Proj.)", "Current OPEX / Yr (Without)", "OPEX Actuel / An (Sans Proj.)")}
             type="number"
             min={0}
             value={values.baseline_opex_without_project}
             onChange={(e) => setField("baseline_opex_without_project", e.target.value)}
           />
           <Input
-            label={isEn ? "Inertial Baseline Growth (%/yr)" : "Crescimento Inercial Sem Proj. (%/ano)"}
+            label={tri(locale, "Crescimento Inercial Sem Proj. (%/ano)", "Inertial Baseline Growth (%/yr)", "Croissance Inertielle (%/an)")}
             type="number"
             step="0.5"
             min={-25}
@@ -347,28 +381,28 @@ export function ExpansionEnterprisePanel({
             onChange={(e) => setField("baseline_revenue_growth_pct", e.target.value)}
           />
           <Input
-            label={isEn ? "Existing Net Assets Value" : "Activos Existentes (Valor Actual)"}
+            label={tri(locale, "Activos Existentes (Valor Actual)", "Existing Net Assets Value", "Actifs Existants (Valeur Nette)")}
             type="number"
             min={0}
             value={values.existing_assets_value}
             onChange={(e) => setField("existing_assets_value", e.target.value)}
           />
           <Input
-            label={isEn ? "Existing Bank Debt Balance" : "Dívida Bancária Existente (Saldo)"}
+            label={tri(locale, "Dívida Bancária Existente (Saldo)", "Existing Bank Debt Balance", "Dette Bancaire Existante (Solde)")}
             type="number"
             min={0}
             value={values.existing_debt_balance}
             onChange={(e) => setField("existing_debt_balance", e.target.value)}
           />
           <Input
-            label={isEn ? "Annual Service of Existing Debt" : "Prestação Anual Dívida Antiga"}
+            label={tri(locale, "Prestação Anual Dívida Antiga", "Annual Service of Existing Debt", "Service Annuel Dette Existante")}
             type="number"
             min={0}
             value={values.existing_debt_annual_service}
             onChange={(e) => setField("existing_debt_annual_service", e.target.value)}
           />
           <Input
-            label={isEn ? "Remaining Debt Years" : "Anos Remanescentes Dívida Antiga"}
+            label={tri(locale, "Anos Remanescentes Dívida Antiga", "Remaining Debt Years", "Années Restantes de Dette")}
             type="number"
             min={0}
             max={50}
@@ -376,7 +410,7 @@ export function ExpansionEnterprisePanel({
             onChange={(e) => setField("existing_debt_remaining_years", e.target.value)}
           />
           <Input
-            label={isEn ? "Existing Cash Balance" : "Caixa / Disponibilidades Actuais"}
+            label={tri(locale, "Caixa / Disponibilidades Actuais", "Existing Cash Balance", "Trésorerie Existante")}
             type="number"
             min={0}
             value={values.existing_cash_balance}
@@ -388,13 +422,16 @@ export function ExpansionEnterprisePanel({
       {/* Block 2: Operational Capacity, Transition Downtime & Internal Funding */}
       <div className="rounded-xl border border-zinc-200/80 bg-white p-3.5 space-y-3">
         <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-          {isEn
-            ? "2. Capacity Utilization, Transition Downtime & Internal Funding"
-            : "2. Capacidade Instalada, Transição & Autofinanciamento"}
+          {tri(
+            locale,
+            "2. Capacidade Instalada, Transição & Autofinanciamento",
+            "2. Capacity Utilization, Transition Downtime & Internal Funding",
+            "2. Capacité Installée, Transition & Autofinancement",
+          )}
         </p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <Input
-            label={isEn ? "Current Capacity Used (%)" : "Uso Capacidade Actual (%)"}
+            label={tri(locale, "Uso Capacidade Actual (%)", "Current Capacity Used (%)", "Utilisation Capacité (%)")}
             type="number"
             min={0}
             max={100}
@@ -402,7 +439,7 @@ export function ExpansionEnterprisePanel({
             onChange={(e) => setField("current_capacity_utilization_pct", e.target.value)}
           />
           <Input
-            label={isEn ? "Retrofit Downtime (Months Y1)" : "Meses Paragem / Obras (Ano 1)"}
+            label={tri(locale, "Meses Paragem / Obras (Ano 1)", "Retrofit Downtime (Months Y1)", "Arrêt Travaux (Mois An 1)")}
             type="number"
             min={0}
             max={12}
@@ -410,21 +447,21 @@ export function ExpansionEnterprisePanel({
             onChange={(e) => setField("expansion_downtime_months", e.target.value)}
           />
           <Input
-            label={isEn ? "Old Equipment Disposal" : "Venda / Abate Activos Antigos"}
+            label={tri(locale, "Venda / Abate Activos Antigos", "Old Equipment Disposal", "Cession Anciens Équipements")}
             type="number"
             min={0}
             value={values.asset_disposal_proceeds}
             onChange={(e) => setField("asset_disposal_proceeds", e.target.value)}
           />
           <Input
-            label={isEn ? "Retained Earnings Contrib." : "Autofinanciamento (Lucros Ret.)"}
+            label={tri(locale, "Autofinanciamento (Lucros Ret.)", "Retained Earnings Contrib.", "Autofinancement (Bénéfices)")}
             type="number"
             min={0}
             value={values.retained_earnings_contribution}
             onChange={(e) => setField("retained_earnings_contribution", e.target.value)}
           />
           <Input
-            label={isEn ? "Existing Working Capital" : "Fundo de Maneio Actual"}
+            label={tri(locale, "Fundo de Maneio Actual", "Existing Working Capital", "Fonds de Roulement Actuel")}
             type="number"
             value={values.existing_working_capital}
             onChange={(e) => setField("existing_working_capital", e.target.value)}
@@ -437,50 +474,59 @@ export function ExpansionEnterprisePanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-              {isEn
-                ? "3. Historical Financial Statements (Last 2–3 Audited Years)"
-                : "3. Histórico Auditado (Últimos 2–3 Exercícios da Empresa)"}
+              {tri(
+                locale,
+                "3. Histórico Auditado (Últimos 2–3 Exercícios da Empresa)",
+                "3. Historical Financial Statements (Last 2–3 Audited Years)",
+                "3. Historique Audité (2–3 Derniers Exercices)",
+              )}
             </p>
             <p className="text-[11px] text-zinc-500">
-              {isEn
-                ? "Automatically computes Historical Revenue/EBITDA CAGR, Leverage (D/E) and seeds baseline if empty."
-                : "Calcula CAGR Histórico de Receita/EBITDA, alavancagem actual (Dívida/CP) e alimenta a linha de base."}
+              {tri(
+                locale,
+                "Calcula CAGR Histórico de Receita/EBITDA, alavancagem actual (Dívida/CP) e alimenta a linha de base.",
+                "Automatically computes Historical Revenue/EBITDA CAGR, Leverage (D/E) and seeds baseline if empty.",
+                "Calcule le TCAC historique Revenu/EBITDA, le levier (Dette/FP) et pré-remplit la base.",
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             {values.historical_financials.length > 0 ? (
               <Button type="button" size="sm" variant="outline" onClick={syncBaselineFromLatestHistory}>
                 <Copy className="h-3.5 w-3.5" />
-                {isEn ? "Copy Last Year → Baseline" : "Copiar Último Ano → Linha Base"}
+                {tri(locale, "Copiar Último Ano → Linha Base", "Copy Last Year → Baseline", "Copier Dernier An → Base")}
               </Button>
             ) : null}
             <Button type="button" size="sm" variant="outline" onClick={addHistYear}>
               <Plus className="h-3.5 w-3.5" />
-              {isEn ? "Add Fiscal Year" : "Adicionar Exercício"}
+              {tri(locale, "Adicionar Exercício", "Add Fiscal Year", "Ajouter Exercice")}
             </Button>
           </div>
         </div>
 
         {values.historical_financials.length === 0 ? (
           <div className="rounded-lg border border-dashed border-zinc-200 bg-zinc-50/70 px-4 py-5 text-center text-xs text-zinc-500">
-            {isEn
-              ? "No historical years registered yet. Click «Add Fiscal Year» or import a Balance Sheet PDF above."
-              : "Sem exercícios históricos registados. Clique em «Adicionar Exercício» ou importe um Balanço PDF acima."}
+            {tri(
+              locale,
+              "Sem exercícios históricos registados. Clique em «Adicionar Exercício» ou importe um Balanço PDF acima.",
+              "No historical years registered yet. Click «Add Fiscal Year» or import a Balance Sheet PDF above.",
+              "Aucun exercice historique enregistré. Cliquez sur « Ajouter Exercice » ou importez un Bilan PDF ci-dessus.",
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-[780px] w-full text-xs">
               <thead>
                 <tr className="border-b border-zinc-200 text-left text-[10px] font-bold uppercase text-zinc-500">
-                  <th className="py-2 pr-2">{isEn ? "Year" : "Ano"}</th>
-                  <th className="py-2 pr-2">{isEn ? "Revenue" : "Receita"}</th>
+                  <th className="py-2 pr-2">{tri(locale, "Ano", "Year", "Année")}</th>
+                  <th className="py-2 pr-2">{tri(locale, "Receita", "Revenue", "Revenu")}</th>
                   <th className="py-2 pr-2">OPEX</th>
                   <th className="py-2 pr-2">EBITDA</th>
-                  <th className="py-2 pr-2">{isEn ? "Net Inc." : "Res. Líq."}</th>
-                  <th className="py-2 pr-2">{isEn ? "Total Assets" : "Activo Total"}</th>
-                  <th className="py-2 pr-2">{isEn ? "Debt" : "Dívida"}</th>
-                  <th className="py-2 pr-2">{isEn ? "Equity" : "Cap. Próprio"}</th>
-                  <th className="py-2 text-right">{isEn ? "Del" : "Rem."}</th>
+                  <th className="py-2 pr-2">{tri(locale, "Res. Líq.", "Net Inc.", "Rés. Net")}</th>
+                  <th className="py-2 pr-2">{tri(locale, "Activo Total", "Total Assets", "Actif Total")}</th>
+                  <th className="py-2 pr-2">{tri(locale, "Dívida", "Debt", "Dette")}</th>
+                  <th className="py-2 pr-2">{tri(locale, "Cap. Próprio", "Equity", "Fonds Propres")}</th>
+                  <th className="py-2 text-right">{tri(locale, "Rem.", "Del", "Suppr.")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100">
@@ -511,7 +557,7 @@ export function ExpansionEnterprisePanel({
                       />
                     </td>
                     <td className="py-1.5 pr-1.5 font-mono text-zinc-700">
-                      {Math.round(row.ebitda ?? row.revenue - row.opex).toLocaleString()}
+                      {Math.round(row.ebitda ?? row.revenue - row.opex).toLocaleString(intlLocale)}
                     </td>
                     <td className="py-1.5 pr-1.5">
                       <input
@@ -550,7 +596,7 @@ export function ExpansionEnterprisePanel({
                         type="button"
                         onClick={() => removeHistYear(idx)}
                         className="rounded p-1 text-rose-500 hover:bg-rose-50"
-                        aria-label="Remover exercício"
+                        aria-label={tri(locale, "Remover exercício", "Remove fiscal year", "Supprimer l'exercice")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

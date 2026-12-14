@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ValidationLabPanel } from "@/features/academia/components/validation-lab-panel";
 import { academiaApi } from "@/lib/api/academia-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -38,7 +39,7 @@ function AcademiaManualContent() {
   const initialSourceId = searchParams.get("source_id") || undefined;
 
   const [activeTab, setActiveTab] = useState<"manual" | "validation-lab">(initialTab);
-  const [manualLang, setManualLang] = useState<"pt" | "en">(locale === "en" ? "en" : "pt");
+  const [manualLang, setManualLang] = useState<"pt" | "en">(locale === "pt" ? "pt" : "en");
   const [manual, setManual] = useState<AcademiaManualResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeChapterId, setActiveChapterId] = useState<string>(initialChapter || "cap1_viability");
@@ -51,11 +52,20 @@ function AcademiaManualContent() {
       const data = await academiaApi.getManual(lang);
       setManual(data);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar Manual ViabilizA+ Academia");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(
+              locale,
+              "Erro ao carregar Manual ViabilizA+ Academia",
+              "Error loading ViabilizA+ Academy Manual",
+              "Erreur lors du chargement du Manuel ViabilizA+ Académie",
+            ),
+      );
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     void loadManual(manualLang);
@@ -80,9 +90,20 @@ function AcademiaManualContent() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(`${filename} transferido com sucesso`);
+      toast.success(
+        tri(
+          locale,
+          `${filename} transferido com sucesso`,
+          `${filename} downloaded successfully`,
+          `${filename} téléchargé avec succès`,
+        ),
+      );
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao exportar manual");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao exportar manual", "Error exporting manual", "Erreur lors de l'exportation du manuel"),
+      );
     } finally {
       setDownloadingKey(null);
     }
@@ -112,8 +133,6 @@ function AcademiaManualContent() {
   if (loading && !manual) return <PageLoader />;
   if (!manual) return null;
 
-  const isEn = manual.language === "en";
-
   return (
     <div className="space-y-5">
       {/* Header Banner */}
@@ -125,7 +144,9 @@ function AcademiaManualContent() {
               <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
                 {manual.edition}
               </span>
-              <Badge variant="warning">Reference Manual · EViews / Stata Style</Badge>
+              <Badge variant="warning">
+                {tri(locale, "Manual de Referência · Estilo EViews / Stata", "Reference Manual · EViews / Stata Style", "Manuel de Référence · Style EViews / Stata")}
+              </Badge>
             </div>
             <h1 className="text-2xl font-bold tracking-tight">{manual.title}</h1>
             <p className="max-w-3xl text-xs text-slate-200">{manual.subtitle}</p>
@@ -167,7 +188,7 @@ function AcademiaManualContent() {
               onClick={() => void handleExport("pdf")}
             >
               <Download className="h-3.5 w-3.5" />
-              {isEn ? "Download Full Manual (PDF)" : "Descarregar Manual Completo (PDF)"}
+              {tri(locale, "Descarregar Manual Completo (PDF)", "Download Full Manual (PDF)", "Télécharger le Manuel Complet (PDF)")}
             </Button>
             <Button
               size="sm"
@@ -177,7 +198,7 @@ function AcademiaManualContent() {
               onClick={() => void handleExport("docx")}
             >
               <FileText className="h-3.5 w-3.5" />
-              {isEn ? "Instructor Word (.docx)" : "Syllabus & Guia Docente (.docx)"}
+              {tri(locale, "Syllabus & Guia Docente (.docx)", "Instructor Word (.docx)", "Syllabus & Guide Enseignant (.docx)")}
             </Button>
           </div>
         </div>
@@ -195,7 +216,7 @@ function AcademiaManualContent() {
           }`}
         >
           <BookOpen className="h-4 w-4" />
-          {isEn ? "Academic Reference Manual" : "Manual Académico Oficial"}
+          {tri(locale, "Manual Académico Oficial", "Academic Reference Manual", "Manuel Académique Officiel")}
         </button>
         <button
           type="button"
@@ -207,7 +228,7 @@ function AcademiaManualContent() {
           }`}
         >
           <ShieldCheck className="h-4 w-4 text-amber-400" />
-          {isEn ? "Validation Lab (Stata / R / EViews / Gretl)" : "Validation Lab (Auditoria Stata / R / EViews)"}
+          {tri(locale, "Validation Lab (Auditoria Stata / R / EViews)", "Validation Lab (Stata / R / EViews / Gretl)", "Validation Lab (Audit Stata / R / EViews)")}
         </button>
       </div>
 
@@ -228,11 +249,12 @@ function AcademiaManualContent() {
               type="text"
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
-              placeholder={
-                isEn
-                  ? "Search any formula, variable or exam note (e.g. WACC, Hamada, Black-Scholes, DSCR, LTV, Gordon)..."
-                  : "Pesquisar fórmula, variável ou conceito (ex.: WACC, Hamada, Black-Scholes, DSCR, LTV, Gordon, Fisher)..."
-              }
+              placeholder={tri(
+                locale,
+                "Pesquisar fórmula, variável ou conceito (ex.: WACC, Hamada, Black-Scholes, DSCR, LTV, Gordon, Fisher)...",
+                "Search any formula, variable or exam note (e.g. WACC, Hamada, Black-Scholes, DSCR, LTV, Gordon)...",
+                "Rechercher une formule, variable ou notion (ex. : WACC, Hamada, Black-Scholes, DSCR, LTV, Gordon)...",
+              )}
               className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-9 pr-3 text-xs text-slate-800"
             />
           </div>
@@ -244,7 +266,7 @@ function AcademiaManualContent() {
               onClick={() => void handleExport("pdf", activeChapter.id)}
             >
               <Download className="h-3.5 w-3.5" />
-              {isEn ? `Export ${activeChapter.code} PDF` : `Baixar ${activeChapter.code} em PDF`}
+              {tri(locale, `Baixar ${activeChapter.code} em PDF`, `Export ${activeChapter.code} PDF`, `Exporter ${activeChapter.code} en PDF`)}
             </Button>
           ) : null}
         </div>
@@ -255,7 +277,7 @@ function AcademiaManualContent() {
         <aside className="space-y-2 lg:col-span-4">
           <Card variant="panel" className="p-3">
             <p className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-              {isEn ? "Reference Manual Index" : "Índice do Manual Académico"}
+              {tri(locale, "Índice do Manual Académico", "Reference Manual Index", "Index du Manuel Académique")}
             </p>
             <div className="space-y-1.5">
               {(searchQ.trim() ? filteredChapters : manual.chapters).map((ch) => {
@@ -283,7 +305,7 @@ function AcademiaManualContent() {
                         {ch.code}
                       </span>
                       <span className={`text-[10px] ${isActive ? "text-slate-200" : "text-slate-400"}`}>
-                        {ch.topics.length} {isEn ? "topics" : "tópicos"}
+                        {ch.topics.length} {tri(locale, "tópicos", "topics", "sujets")}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs font-bold leading-snug">{ch.title}</p>
@@ -299,12 +321,15 @@ function AcademiaManualContent() {
           <Card variant="panel" className="p-3.5 text-xs">
             <p className="flex items-center gap-1.5 font-bold text-[#0B2265]">
               <BookOpen className="h-4 w-4 text-amber-500" />
-              {isEn ? "For Universities & Instructors" : "Uso em Sala de Aula & Moodle"}
+              {tri(locale, "Uso em Sala de Aula & Moodle", "For Universities & Instructors", "Usage Universitaire & Moodle")}
             </p>
             <p className="mt-1.5 leading-relaxed text-slate-600">
-              {isEn
-                ? "Professors can export the editable DOCX Syllabus or combine these formulas with the Student/Instructor Academic Reports inside any Project."
-                : "Os docentes podem exportar o Word (.docx) editável do plano de curso e combinar este manual com o Relatório Académico (Edição Docente / Estudante) dentro dos Projectos."}
+              {tri(
+                locale,
+                "Os docentes podem exportar o Word (.docx) editável do plano de curso e combinar este manual com o Relatório Académico (Edição Docente / Estudante) dentro dos Projectos.",
+                "Professors can export the editable DOCX Syllabus or combine these formulas with the Student/Instructor Academic Reports inside any Project.",
+                "Les enseignants peuvent exporter le plan de cours modifiable (.docx) et combiner ce manuel avec le Rapport Académique (Édition Enseignant / Étudiant) dans chaque Projet.",
+              )}
             </p>
           </Card>
         </aside>
@@ -312,7 +337,7 @@ function AcademiaManualContent() {
         <div className="space-y-4 lg:col-span-8">
           {!activeChapter ? (
             <Card variant="panel" className="py-10 text-center text-xs text-slate-500">
-              {isEn ? "No matching formula found." : "Nenhuma fórmula encontrada para essa pesquisa."}
+              {tri(locale, "Nenhuma fórmula encontrada para essa pesquisa.", "No matching formula found.", "Aucune formule trouvée pour cette recherche.")}
             </Card>
           ) : (
             <>
@@ -342,8 +367,8 @@ function AcademiaManualContent() {
                     <table className="w-full border-collapse text-xs">
                       <thead>
                         <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                          <th className="w-32 p-2 text-left">{isEn ? "Symbol" : "Variável"}</th>
-                          <th className="p-2 text-left">{isEn ? "Definition & Economic Meaning" : "Definição & Significado Económico"}</th>
+                          <th className="w-32 p-2 text-left">{tri(locale, "Variável", "Symbol", "Variable")}</th>
+                          <th className="p-2 text-left">{tri(locale, "Definição & Significado Económico", "Definition & Economic Meaning", "Définition & Sens Économique")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -364,7 +389,7 @@ function AcademiaManualContent() {
                       {topic.worked_example.title}
                     </p>
                     <p className="mt-1 text-slate-700">
-                      <strong>{isEn ? "Inputs:" : "Dados:"}</strong> {topic.worked_example.inputs}
+                      <strong>{tri(locale, "Dados:", "Inputs:", "Données :")}</strong> {topic.worked_example.inputs}
                     </p>
                     <ul className="mt-1.5 space-y-0.5 font-mono text-[11px] text-slate-800">
                       {topic.worked_example.steps.map((s) => (
@@ -372,7 +397,7 @@ function AcademiaManualContent() {
                       ))}
                     </ul>
                     <p className="mt-2 font-semibold text-emerald-900">
-                      {isEn ? "Result:" : "Resultado:"} {topic.worked_example.result}
+                      {tri(locale, "Resultado:", "Result:", "Résultat :")} {topic.worked_example.result}
                     </p>
                     <p className="mt-0.5 text-slate-700">{topic.worked_example.interpretation}</p>
                   </div>
@@ -382,14 +407,14 @@ function AcademiaManualContent() {
                     <div className="rounded-lg border border-slate-200 bg-white p-2.5 text-[11px]">
                       <p className="flex items-center gap-1 font-bold text-[#0B2265]">
                         <Cpu className="h-3.5 w-3.5" />
-                        {isEn ? "Where Computed in ViabilizA+" : "Onde é Calculado no Software"}
+                        {tri(locale, "Onde é Calculado no Software", "Where Computed in ViabilizA+", "Où Calculé dans le Logiciel")}
                       </p>
                       <p className="mt-1 text-slate-600">{topic.software_module}</p>
                     </div>
                     <div className="rounded-lg border border-amber-300/70 bg-amber-50/60 p-2.5 text-[11px]">
                       <p className="flex items-center gap-1 font-bold text-amber-950">
                         <AlertTriangle className="h-3.5 w-3.5 text-amber-700" />
-                        {isEn ? "Exam / Analyst Trap" : "Armadilha Clássica em Exame / Análise"}
+                        {tri(locale, "Armadilha Clássica em Exame / Análise", "Exam / Analyst Trap", "Piège Classique d'Examen / Analyse")}
                       </p>
                       <p className="mt-1 text-amber-900">{topic.exam_trap}</p>
                     </div>
@@ -402,17 +427,27 @@ function AcademiaManualContent() {
           {/* Syllabus & Bibliography */}
           <Card variant="panel">
             <CardHeader
-              eyebrow={isEn ? "Faculty Teaching Plan" : "Plano Lectivo Universitário"}
-              title={isEn ? "12-Week University Course Syllabus & Computer Labs" : "Mapa Semanal de Disciplina (12 Semanas) & Laboratórios"}
-              description={isEn ? "Ready to import into MIT/SADC/PALOP Corporate Finance & Project Appraisal courses." : "Pronto para adopção em cursos de Finanças Corporativas, Econometria Aplicada e Avaliação de Projectos."}
+              eyebrow={tri(locale, "Plano Lectivo Universitário", "Faculty Teaching Plan", "Plan de Cours Universitaire")}
+              title={tri(
+                locale,
+                "Mapa Semanal de Disciplina (12 Semanas) & Laboratórios",
+                "12-Week University Course Syllabus & Computer Labs",
+                "Programme Hebdomadaire de Cours (12 Semaines) & TP",
+              )}
+              description={tri(
+                locale,
+                "Pronto para adopção em cursos de Finanças Corporativas, Econometria Aplicada e Avaliação de Projectos.",
+                "Ready to import into MIT/SADC/PALOP Corporate Finance & Project Appraisal courses.",
+                "Prêt pour l'intégration dans les cours de Finance d'Entreprise, Économétrie Appliquée et Évaluation de Projets.",
+              )}
             />
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                    <th className="p-2 text-left">{isEn ? "Week" : "Semana"}</th>
-                    <th className="p-2 text-left">{isEn ? "Topic & Formulas" : "Tema Lectivo & Fórmulas"}</th>
-                    <th className="p-2 text-left">{isEn ? "ViabilizA+ Computer Lab" : "Laboratório no Software"}</th>
+                    <th className="p-2 text-left">{tri(locale, "Semana", "Week", "Semaine")}</th>
+                    <th className="p-2 text-left">{tri(locale, "Tema Lectivo & Fórmulas", "Topic & Formulas", "Thème & Formules")}</th>
+                    <th className="p-2 text-left">{tri(locale, "Laboratório no Software", "ViabilizA+ Computer Lab", "Atelier sur le Logiciel")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -429,7 +464,7 @@ function AcademiaManualContent() {
 
             <div className="mt-4 border-t border-slate-200 pt-3">
               <p className="text-xs font-bold text-[#0B2265]">
-                {isEn ? "Core Academic Bibliography" : "Bibliografia Académica & Referências Institucionais"}
+                {tri(locale, "Bibliografia Académica & Referências Institucionais", "Core Academic Bibliography", "Bibliographie Académique & Références")}
               </p>
               <ul className="mt-1.5 space-y-1 text-[11px] text-slate-600">
                 {manual.bibliography.map((ref) => (

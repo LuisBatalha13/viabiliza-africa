@@ -95,8 +95,10 @@ def _is_en(language: str | None) -> bool:
     return (language or "pt").strip().lower().startswith("en")
 
 
-def _t(language: str | None, pt: str, en: str) -> str:
-    return en if _is_en(language) else pt
+def _t(language: str | None, pt: str, en: str, fr: str | None = None) -> str:
+    from app.domain.catalog.report_i18n_fr import trilingue
+
+    return trilingue(language, pt, en, fr)
 
 
 def _fmt_compact(val: float) -> str:

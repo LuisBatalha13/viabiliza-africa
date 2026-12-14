@@ -239,14 +239,14 @@ export const projectsApi = {
     }>(`/projects/${projectId}/strategic-insights`, "POST", {});
   },
 
-  getSectorProfile(projectId: string, lang: "pt" | "en" = "pt") {
+  getSectorProfile(projectId: string, lang: string = "pt") {
     return apiRequest<import("@/lib/types/sector-profile").SectorProfile>(
       `/projects/${projectId}/sector-profile${buildQuery({ lang })}`,
       "GET",
     );
   },
 
-  getSectorTemplate(sector: string, opts?: { currency?: string; lang?: "pt" | "en"; country?: string }) {
+  getSectorTemplate(sector: string, opts?: { currency?: string; lang?: string; country?: string }) {
     return apiRequest<import("@/lib/types/sector-profile").OperationalTemplateSpec>(
       `/projects/sector-templates/${encodeURIComponent(sector)}${buildQuery({
         currency: opts?.currency,

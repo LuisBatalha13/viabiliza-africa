@@ -6,11 +6,12 @@ import { ArrowRight, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/providers/locale-provider";
 import { useProductTour } from "@/features/onboarding/hooks/use-product-tour";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 export function ProductTour() {
   const { locale } = useI18n();
-  const en = locale === "en";
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const { active, step, stepIndex, total, next, skip } = useProductTour();
   const [rect, setRect] = useState<DOMRect | null>(null);
 
@@ -67,20 +68,20 @@ export function ProductTour() {
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-300">
             <Sparkles className="h-4 w-4" />
-            {en ? "Guided tour" : "Tour guiado"} · {stepIndex + 1}/{total}
+            {t3("Tour guiado", "Guided tour", "Visite guidée")} · {stepIndex + 1}/{total}
           </div>
           <button type="button" onClick={skip} className="rounded-lg p-1 text-white/60 hover:bg-white/10">
             <X className="h-4 w-4" />
           </button>
         </div>
-        <h3 className="text-lg font-bold">{en ? step.titleEn : step.titlePt}</h3>
-        <p className="mt-2 text-sm text-white/80">{en ? step.bodyEn : step.bodyPt}</p>
+        <h3 className="text-lg font-bold">{t3(step.titlePt, step.titleEn, step.titleFr)}</h3>
+        <p className="mt-2 text-sm text-white/80">{t3(step.bodyPt, step.bodyEn, step.bodyFr)}</p>
         <div className="mt-4 flex gap-2">
           <Button variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/20" onClick={skip}>
-            {en ? "Skip" : "Saltar"}
+            {t3("Saltar", "Skip", "Passer")}
           </Button>
           <Button className="flex-1 gap-1 bg-teal-500 hover:bg-teal-400" onClick={next}>
-            {stepIndex >= total - 1 ? (en ? "Finish" : "Concluir") : en ? "Next" : "Seguinte"}
+            {stepIndex >= total - 1 ? t3("Concluir", "Finish", "Terminer") : t3("Seguinte", "Next", "Suivant")}
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>

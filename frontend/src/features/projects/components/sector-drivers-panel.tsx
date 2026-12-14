@@ -6,6 +6,8 @@ import { AlertTriangle, ChevronDown, ChevronUp, Layers, Play, Plus, ShieldCheck,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { projectsApi } from "@/lib/api/projects-api";
 import type { SectorKpiItem } from "@/lib/types/project";
 import type { OperationalTemplateSpec, RevenueStreamInput, SectorFieldSpec } from "@/lib/types/sector-profile";
@@ -39,9 +41,9 @@ const SECTOR_TIER_MAP: Record<string, SectorTier> = {
 };
 
 const ANGOLA_SADC_PRESETS = [
-  { key: "conservative", label: "Conservador", rev: "5", inf: "12" },
-  { key: "base", label: "Base", rev: "10", inf: "10" },
-  { key: "optimistic", label: "Optimista", rev: "15", inf: "8" },
+  { key: "conservative", pt: "Conservador", en: "Conservative", fr: "Prudent", rev: "5", inf: "12" },
+  { key: "base", pt: "Base", en: "Base", fr: "Base", rev: "10", inf: "10" },
+  { key: "optimistic", pt: "Optimista", en: "Optimistic", fr: "Optimiste", rev: "15", inf: "8" },
 ] as const;
 
 function resolveTier(sector: string): SectorTier {
@@ -133,7 +135,7 @@ export function SectorDriversPanel({
   initialAssumptions,
   onApply,
 }: SectorDriversPanelProps) {
-  const isEn = locale === "en";
+  const { intlLocale } = useI18n();
   const isAo = (country || "AO").toUpperCase() === "AO";
   const [open, setOpen] = useState(false);
 
@@ -267,7 +269,7 @@ export function SectorDriversPanel({
     if (!projectId) return;
     let cancelled = false;
     void projectsApi
-      .getSectorProfile(projectId, isEn ? "en" : "pt")
+      .getSectorProfile(projectId, tri(locale, "pt", "en", "fr"))
       .then((profile) => {
         if (!cancelled && Array.isArray(profile?.sector_kpis)) {
           setSectorKpis(profile.sector_kpis);
@@ -279,7 +281,7 @@ export function SectorDriversPanel({
     return () => {
       cancelled = true;
     };
-  }, [projectId, isEn, initialAssumptions]);
+  }, [projectId, locale, initialAssumptions]);
 
   useEffect(() => {
     let cancelled = false;
@@ -287,7 +289,7 @@ export function SectorDriversPanel({
     setDriverValues(initDriverState(fallback.operational_fields, savedOpDrivers));
 
     void projectsApi
-      .getSectorTemplate(sector, { currency, lang: isEn ? "en" : "pt", country })
+      .getSectorTemplate(sector, { currency, lang: tri(locale, "pt", "en", "fr"), country })
       .then((remote) => {
         if (!cancelled && remote?.operational_fields?.length) {
           setTemplate(remote);
@@ -301,7 +303,7 @@ export function SectorDriversPanel({
     return () => {
       cancelled = true;
     };
-  }, [sector, fallback, savedOpDrivers]);
+  }, [sector, fallback, savedOpDrivers, currency, locale, country]);
 
   const preview = useMemo(() => {
     const n = (k: string, d = 0) => {
@@ -376,7 +378,7 @@ export function SectorDriversPanel({
     const perStream = Math.round(baseRev / templates.length);
     setRevenueStreams(
       templates.map((tpl) => ({
-        name: isEn ? tpl.name_en : tpl.name_pt,
+        name: tri(locale, tpl.name_pt, tpl.name_en, tpl.name_en),
         category: tpl.category,
         billing_model: tpl.billing_model,
         annual_amount: perStream,
@@ -435,8 +437,8 @@ export function SectorDriversPanel({
     });
   }
 
-  const tierLabel = isEn ? template.label_en : template.label_pt;
-  const formulaLabel = isEn ? template.revenue_formula_en : template.revenue_formula_pt;
+  const tierLabel = tri(locale, template.label_pt, template.label_en, template.label_en);
+  const formulaLabel = tri(locale, template.revenue_formula_pt ?? "", template.revenue_formula_en ?? "", template.revenue_formula_en ?? "");
 
   return (
     <div className="mt-3 border-t border-zinc-100 pt-3">
@@ -448,15 +450,18 @@ export function SectorDriversPanel({
         >
           <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-600" />
           <span>
-            {isEn
-              ? "Dynamic Sector Operational Template, Debt & Working Capital (V2.0)"
-              : "Template Operacional Sectorial Dinâmico, Dívida & NFM (V2.0)"}
+            {tri(
+              locale,
+              "Template Operacional Sectorial Dinâmico, Dívida & NFM (V2.0)",
+              "Dynamic Sector Operational Template, Debt & Working Capital (V2.0)",
+              "Modèle Opérationnel Sectoriel Dynamique, Dette & BFR (V2.0)",
+            )}
           </span>
           {open ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
         </button>
         <div className="flex flex-wrap items-center gap-1.5">
           {savedOpDrivers ? (
-            <Badge variant="success">{isEn ? "Drivers active" : "Drivers activos"}</Badge>
+            <Badge variant="success">{tri(locale, "Drivers activos", "Drivers active", "Facteurs actifs")}</Badge>
           ) : null}
           <Badge variant="info">{tierLabel}</Badge>
         </div>
@@ -467,9 +472,12 @@ export function SectorDriversPanel({
           <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                {isEn
-                  ? `1. Operational Drivers (${template.template_id})`
-                  : `1. Drivers Operacionais (${template.template_id})`}
+                {tri(
+                  locale,
+                  `1. Drivers Operacionais (${template.template_id})`,
+                  `1. Operational Drivers (${template.template_id})`,
+                  `1. Facteurs Opérationnels (${template.template_id})`,
+                )}
               </p>
               {formulaLabel ? (
                 <span className="text-[11px] text-zinc-500">{formulaLabel}</span>
@@ -478,7 +486,7 @@ export function SectorDriversPanel({
 
             <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
               {template.operational_fields.map((f) => {
-                const rawLbl = isEn ? f.label_en : f.label_pt;
+                const rawLbl = tri(locale, f.label_pt, f.label_en, f.label_en);
                 const unitTxt = f.field_type === "currency" ? f.unit.replace("AOA", currency) : f.unit;
                 const label = unitTxt && !rawLbl.includes(unitTxt) ? `${rawLbl} (${unitTxt})` : rawLbl;
                 return (
@@ -504,15 +512,15 @@ export function SectorDriversPanel({
             <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-200/70 bg-emerald-50/60 px-3 py-2 text-xs text-emerald-950">
               <div className="flex flex-wrap items-center gap-4">
                 <span>
-                  {isEn ? "Est. Year 1 Revenue:" : "Receita Ano 1 Estimada:"}{" "}
+                  {tri(locale, "Receita Ano 1 Estimada:", "Est. Year 1 Revenue:", "Revenu Estimé An 1 :")}{" "}
                   <strong>
-                    {preview.revenue.toLocaleString("pt-PT")} {currency}
+                    {preview.revenue.toLocaleString(intlLocale)} {currency}
                   </strong>
                 </span>
                 <span>
-                  {isEn ? "Est. Annual OPEX:" : "OPEX Anual Estimado:"}{" "}
+                  {tri(locale, "OPEX Anual Estimado:", "Est. Annual OPEX:", "OPEX Annuel Estimé :")}{" "}
                   <strong>
-                    {preview.opex.toLocaleString("pt-PT")} {currency}
+                    {preview.opex.toLocaleString(intlLocale)} {currency}
                   </strong>
                 </span>
               </div>
@@ -529,9 +537,12 @@ export function SectorDriversPanel({
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-zinc-700">
                     <Layers className="h-3.5 w-3.5 text-teal-700" />
-                    {isEn
-                      ? "1B. Structured Revenue Streams & Regulatory Exclusions"
-                      : "1B. Fontes de Receita Estruturadas & Enquadramento Normativo"}
+                    {tri(
+                      locale,
+                      "1B. Fontes de Receita Estruturadas & Enquadramento Normativo",
+                      "1B. Structured Revenue Streams & Regulatory Exclusions",
+                      "1B. Sources de Revenus Structurées & Exclusions Réglementaires",
+                    )}
                   </p>
                   {taxonomy?.macro_tier_label ? (
                     <p className="text-[11px] text-zinc-500">{taxonomy.macro_tier_label}</p>
@@ -540,7 +551,7 @@ export function SectorDriversPanel({
                 <div className="flex flex-wrap items-center gap-1.5">
                   {taxonomy?.revenue_stream_templates?.length ? (
                     <Button type="button" size="sm" variant="outline" onClick={loadRecommendedStreams}>
-                      {isEn ? "Load sector streams" : "Carregar fontes do sector"}
+                      {tri(locale, "Carregar fontes do sector", "Load sector streams", "Charger les sources du secteur")}
                     </Button>
                   ) : null}
                   <Button
@@ -552,8 +563,8 @@ export function SectorDriversPanel({
                         ...prev,
                         {
                           name: "",
-                          category: isEn ? "Operating" : "Operacional",
-                          billing_model: isEn ? "Annual fee" : "Fee / Tarifa anual",
+                          category: tri(locale, "Operacional", "Operating", "Opérationnel"),
+                          billing_model: tri(locale, "Fee / Tarifa anual", "Annual fee", "Tarif annuel"),
                           annual_amount: 0,
                           enabled: true,
                           regulatory_status: "allowed",
@@ -561,7 +572,7 @@ export function SectorDriversPanel({
                       ])
                     }
                   >
-                    <Plus className="h-3.5 w-3.5" /> {isEn ? "Add stream" : "Adicionar fonte"}
+                    <Plus className="h-3.5 w-3.5" /> {tri(locale, "Adicionar fonte", "Add stream", "Ajouter une source")}
                   </Button>
                 </div>
               </div>
@@ -599,7 +610,7 @@ export function SectorDriversPanel({
                         <input
                           type="text"
                           value={st.name}
-                          placeholder={isEn ? "Revenue stream name" : "Nome da fonte de receita"}
+                          placeholder={tri(locale, "Nome da fonte de receita", "Revenue stream name", "Nom de la source de revenu")}
                           onChange={(e) =>
                             setRevenueStreams((prev) =>
                               prev.map((row, i) => (i === idx ? { ...row, name: e.target.value } : row)),
@@ -612,7 +623,7 @@ export function SectorDriversPanel({
                         <input
                           type="text"
                           value={st.billing_model}
-                          placeholder={isEn ? "Billing model" : "Modelo de cobrança"}
+                          placeholder={tri(locale, "Modelo de cobrança", "Billing model", "Modèle de facturation")}
                           onChange={(e) =>
                             setRevenueStreams((prev) =>
                               prev.map((row, i) => (i === idx ? { ...row, billing_model: e.target.value } : row)),
@@ -656,7 +667,7 @@ export function SectorDriversPanel({
                               ),
                             );
                           }}
-                          title={isEn ? "Individual stream annual growth %" : "Crescimento anual % desta fonte"}
+                          title={tri(locale, "Crescimento anual % desta fonte", "Individual stream annual growth %", "Croissance annuelle % de cette source")}
                           className="h-8 w-full rounded border border-zinc-300 bg-white px-2 text-xs text-right tabular-nums text-zinc-900 disabled:bg-zinc-100"
                         />
                       </div>
@@ -680,8 +691,8 @@ export function SectorDriversPanel({
                           }}
                           className="h-8 w-full rounded border border-zinc-300 bg-white px-1.5 text-[11px] text-zinc-800"
                         >
-                          <option value="allowed">{isEn ? "Allowed" : "Permitida"}</option>
-                          <option value="excluded_by_regulation">{isEn ? "Excluded (Rule)" : "Vedada (Norma)"}</option>
+                          <option value="allowed">{tri(locale, "Permitida", "Allowed", "Autorisée")}</option>
+                          <option value="excluded_by_regulation">{tri(locale, "Vedada (Norma)", "Excluded (Rule)", "Exclue (Règle)")}</option>
                         </select>
                       </div>
                       <div className="sm:col-span-1 flex justify-end">
@@ -689,7 +700,7 @@ export function SectorDriversPanel({
                           type="button"
                           onClick={() => setRevenueStreams((prev) => prev.filter((_, i) => i !== idx))}
                           className="rounded p-1 text-zinc-400 hover:bg-rose-50 hover:text-rose-700"
-                          title={isEn ? "Remove" : "Remover"}
+                          title={tri(locale, "Remover", "Remove", "Supprimer")}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -699,18 +710,24 @@ export function SectorDriversPanel({
                 </div>
               ) : (
                 <p className="text-[11px] text-zinc-500">
-                  {isEn
-                    ? "Optional: load or add multiple revenue streams (summed automatically into Year-1 Revenue and detailed in PDF/Excel/Word)."
-                    : "Opcional: carregue ou adicione múltiplas fontes de receita (somadas automaticamente na Receita Ano 1 e detalhadas no PDF, Excel e Word)."}
+                  {tri(
+                    locale,
+                    "Opcional: carregue ou adicione múltiplas fontes de receita (somadas automaticamente na Receita Ano 1 e detalhadas no PDF, Excel e Word).",
+                    "Optional: load or add multiple revenue streams (summed automatically into Year-1 Revenue and detailed in PDF/Excel/Word).",
+                    "Optionnel : chargez ou ajoutez plusieurs sources de revenus (sommées automatiquement dans le Revenu An 1 et détaillées dans PDF/Excel/Word).",
+                  )}
                 </p>
               )}
 
               {taxonomy?.opex_group_templates?.length ? (
                 <div className="border-t border-zinc-100 pt-2">
                   <p className="mb-1 text-[11px] font-semibold text-zinc-600">
-                    {isEn
-                      ? "Recommended OPEX Functional Groups (for Cost Ingestion):"
-                      : "Blocos de OPEX Recomendados para este Sector (use em Ingestão de Custos):"}
+                    {tri(
+                      locale,
+                      "Blocos de OPEX Recomendados para este Sector (use em Ingestão de Custos):",
+                      "Recommended OPEX Functional Groups (for Cost Ingestion):",
+                      "Groupes OPEX Recommandés pour ce Secteur (pour l'Ingestion des Coûts) :",
+                    )}
                   </p>
                   <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
                     {taxonomy.opex_group_templates.map((grp) => (
@@ -727,19 +744,23 @@ export function SectorDriversPanel({
 
               <div>
                 <label className="block text-[11px] font-medium text-zinc-600 mb-1">
-                  {isEn
-                    ? "Operational / Regulatory Notes (shown in Report)"
-                    : "Notas Operacionais & Normativas (exibidas no Relatório)"}
+                  {tri(
+                    locale,
+                    "Notas Operacionais & Normativas (exibidas no Relatório)",
+                    "Operational / Regulatory Notes (shown in Report)",
+                    "Notes Opérationnelles & Réglementaires (affichées dans le Rapport)",
+                  )}
                 </label>
                 <textarea
                   rows={2}
                   value={operationalNotes}
                   onChange={(e) => setOperationalNotes(e.target.value)}
-                  placeholder={
-                    isEn
-                      ? "E.g. E-money account maintenance fees excluded per BNA Directive 4/25..."
-                      : "Ex.: Não deverá ser prevista receita de comissão pela gestão ou manutenção de contas de moeda electrónica (Aviso BNA n.º 4/25)..."
-                  }
+                  placeholder={tri(
+                    locale,
+                    "Ex.: Não deverá ser prevista receita de comissão pela gestão ou manutenção de contas de moeda electrónica (Aviso BNA n.º 4/25)...",
+                    "E.g. E-money account maintenance fees excluded per BNA Directive 4/25...",
+                    "Ex. : Les frais de tenue de compte de monnaie électronique sont exclus conformément à la directive...",
+                  )}
                   className="w-full rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-xs text-zinc-800 focus:border-emerald-600 focus:outline-none"
                 />
               </div>
@@ -748,24 +769,27 @@ export function SectorDriversPanel({
 
           <div className="border-t border-zinc-200/70 pt-2.5">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-              {isEn
-                ? "2. Debt Amortization & Working Capital (NFM₀)"
-                : "2. Amortização Bancária & Fundo de Maneio (NFM₀)"}
+              {tri(
+                locale,
+                "2. Amortização Bancária & Fundo de Maneio (NFM₀)",
+                "2. Debt Amortization & Working Capital (NFM₀)",
+                "2. Amortissement Bancaire & Besoin en Fonds de Roulement (BFR₀)",
+              )}
             </p>
             <div className="grid gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
               <label className="block space-y-1 text-xs font-medium text-zinc-700">
-                <span>{isEn ? "System" : "Sistema"}</span>
+                <span>{tri(locale, "Sistema", "System", "Système")}</span>
                 <select
                   value={amortizationSystem}
                   onChange={(e) => setAmortizationSystem(e.target.value as "price" | "sac")}
                   className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-xs text-zinc-900 focus:border-emerald-600 focus:outline-none"
                 >
-                  <option value="price">Price (Prestações Fixas)</option>
-                  <option value="sac">SAC (Amortização Const.)</option>
+                  <option value="price">{tri(locale, "Price (Prestações Fixas)", "Price (Fixed Installments)", "Annuités Constantes (Price)")}</option>
+                  <option value="sac">{tri(locale, "SAC (Amortização Const.)", "SAC (Constant Amort.)", "Amortissement Constant (SAC)")}</option>
                 </select>
               </label>
               <Input
-                label={isEn ? "Loan term (yrs)" : "Prazo dívida (anos)"}
+                label={tri(locale, "Prazo dívida (anos)", "Loan term (yrs)", "Durée du prêt (ans)")}
                 type="number"
                 min={1}
                 max={20}
@@ -773,7 +797,7 @@ export function SectorDriversPanel({
                 onChange={(e) => setLoanTermYears(e.target.value)}
               />
               <Input
-                label={isEn ? "Grace (yrs)" : "Carência (anos)"}
+                label={tri(locale, "Carência (anos)", "Grace (yrs)", "Différé (ans)")}
                 type="number"
                 min={0}
                 max={5}
@@ -781,28 +805,28 @@ export function SectorDriversPanel({
                 onChange={(e) => setGracePeriodYears(e.target.value)}
               />
               <Input
-                label={isEn ? "Stock (days)" : "Stocks (dias)"}
+                label={tri(locale, "Stocks (dias)", "Stock (days)", "Stocks (jours)")}
                 type="number"
                 min={0}
                 value={nfmStockDays}
                 onChange={(e) => setNfmStockDays(e.target.value)}
               />
               <Input
-                label={isEn ? "Receivables PMR (d)" : "Clientes PMR (dias)"}
+                label={tri(locale, "Clientes PMR (dias)", "Receivables PMR (d)", "Créances Clients (j)")}
                 type="number"
                 min={0}
                 value={nfmReceivableDays}
                 onChange={(e) => setNfmReceivableDays(e.target.value)}
               />
               <Input
-                label={isEn ? "Payables PMP (d)" : "Fornec. PMP (dias)"}
+                label={tri(locale, "Fornec. PMP (dias)", "Payables PMP (d)", "Dettes Fournisseurs (j)")}
                 type="number"
                 min={0}
                 value={nfmPayableDays}
                 onChange={(e) => setNfmPayableDays(e.target.value)}
               />
               <Input
-                label={isEn ? "Cash reserve (mos)" : "Reserva tesour. (meses)"}
+                label={tri(locale, "Reserva tesour. (meses)", "Cash reserve (mos)", "Réserve trésorerie (mois)")}
                 type="number"
                 min={0}
                 step="0.5"
@@ -810,7 +834,7 @@ export function SectorDriversPanel({
                 onChange={(e) => setTreasuryMonths(e.target.value)}
               />
               <Input
-                label={isEn ? "Yr-1 ramp (mos)" : "Rampa Ano 1 (meses)"}
+                label={tri(locale, "Rampa Ano 1 (meses)", "Yr-1 ramp (mos)", "Montée en charge An 1 (mois)")}
                 type="number"
                 min={0}
                 max={12}
@@ -818,7 +842,7 @@ export function SectorDriversPanel({
                 onChange={(e) => setYear1RampMonths(e.target.value)}
               />
               <Input
-                label={isEn ? "NOL carryfwd (yrs)" : "Reporte Prejuízo (anos)"}
+                label={tri(locale, "Reporte Prejuízo (anos)", "NOL carryfwd (yrs)", "Report déficitaire (ans)")}
                 type="number"
                 min={0}
                 max={20}
@@ -833,18 +857,24 @@ export function SectorDriversPanel({
                 onChange={(e) => setUseLegalDepreciationTable(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-teal-500 text-teal-700"
               />
-              {isEn
-                ? `Apply Statutory Depreciation & Amortization Table (${isAo ? "DP 207/15 Angola" : `${country || "SADC"} / IAS 16`} Rates by Asset Class)`
-                : `Aplicar Tabela Legal de Reintegrações & Amortizações (${isAo ? "Decreto Presidencial n.º 207/15" : `${country || "SADC"} / IAS 16`} por Classe de Activo)`}
+              {tri(
+                locale,
+                `Aplicar Tabela Legal de Reintegrações & Amortizações (${isAo ? "Decreto Presidencial n.º 207/15" : `${country || "SADC"} / IAS 16`} por Classe de Activo)`,
+                `Apply Statutory Depreciation & Amortization Table (${isAo ? "DP 207/15 Angola" : `${country || "SADC"} / IAS 16`} Rates by Asset Class)`,
+                `Appliquer le Barème Légal d'Amortissement (${isAo ? "Décret Prés. 207/15 Angola" : `${country || "SADC"} / IAS 16`} par Classe d'Actif)`,
+              )}
             </label>
           </div>
 
           <div className="border-t border-zinc-200/70 pt-2.5">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                {isEn
-                  ? `3. ${isAo ? "Angola / " : ""}SADC Macro Assumptions & Sector KPIs`
-                  : `3. Premissas ${isAo ? "Angola / " : ""}SADC & KPIs Específicos do Sector`}
+                {tri(
+                  locale,
+                  `3. Premissas ${isAo ? "Angola / " : ""}SADC & KPIs Específicos do Sector`,
+                  `3. ${isAo ? "Angola / " : ""}SADC Macro Assumptions & Sector KPIs`,
+                  `3. Hypothèses Macro ${isAo ? "Angola / " : ""}SADC & KPIs Sectoriels`,
+                )}
               </p>
               <div className="flex flex-wrap items-center gap-1.5">
                 {ANGOLA_SADC_PRESETS.map((preset) => {
@@ -863,7 +893,7 @@ export function SectorDriversPanel({
                           : "border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50"
                       }`}
                     >
-                      {preset.label} ({preset.rev}% / {preset.inf}%)
+                      {tri(locale, preset.pt, preset.en, preset.fr)} ({preset.rev}% / {preset.inf}%)
                     </button>
                   );
                 })}
@@ -871,14 +901,14 @@ export function SectorDriversPanel({
             </div>
             <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               <Input
-                label={isEn ? "Revenue growth (%)" : "Crescimento Receita (%)"}
+                label={tri(locale, "Crescimento Receita (%)", "Revenue growth (%)", "Croissance des revenus (%)")}
                 type="number"
                 step="0.5"
                 value={revenueGrowthRate}
                 onChange={(e) => setRevenueGrowthRate(e.target.value)}
               />
               <Input
-                label={isEn ? "Annual inflation (%)" : "Inflação Anual (%)"}
+                label={tri(locale, "Inflação Anual (%)", "Annual inflation (%)", "Inflation annuelle (%)")}
                 type="number"
                 step="0.5"
                 value={inflationRate}
@@ -889,9 +919,12 @@ export function SectorDriversPanel({
             <div className="mt-3 rounded-lg border border-indigo-200/80 bg-indigo-50/50 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-900">
-                  {isEn
-                    ? "4. Multi-Year Construction, PPP & Economic CBA (Governments & Infrastructure)"
-                    : "4. Construção Plurianual, PPP & Análise Custo-Benefício (Governos & Infraestrutura)"}
+                  {tri(
+                    locale,
+                    "4. Construção Plurianual, PPP & Análise Custo-Benefício (Governos & Infraestrutura)",
+                    "4. Multi-Year Construction, PPP & Economic CBA (Governments & Infrastructure)",
+                    "4. Construction Pluriannuelle, PPP & Analyse Coûts-Avantages (États & Infrastructures)",
+                  )}
                 </p>
                 <label className="flex items-center gap-2 text-xs font-medium text-indigo-950 cursor-pointer">
                   <input
@@ -900,12 +933,17 @@ export function SectorDriversPanel({
                     onChange={(e) => setIsPublicPpp(e.target.checked)}
                     className="h-3.5 w-3.5 rounded border-indigo-400 text-indigo-700"
                   />
-                  {isEn ? "Enable Public / PPP CBA (ENPV / EIRR / VfM)" : "Activar Modo Público / PPP (ENPV / EIRR / VfM)"}
+                  {tri(
+                    locale,
+                    "Activar Modo Público / PPP (ENPV / EIRR / VfM)",
+                    "Enable Public / PPP CBA (ENPV / EIRR / VfM)",
+                    "Activer le Mode Public / PPP (VANE / TRIE / VfM)",
+                  )}
                 </label>
               </div>
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
                 <Input
-                  label={isEn ? "Construction phase (yrs, 0–5)" : "Anos de Construção (0–5)"}
+                  label={tri(locale, "Anos de Construção (0–5)", "Construction phase (yrs, 0–5)", "Phase de construction (ans, 0–5)")}
                   type="number"
                   min={0}
                   max={5}
@@ -913,7 +951,7 @@ export function SectorDriversPanel({
                   onChange={(e) => setConstructionYears(e.target.value)}
                 />
                 <Input
-                  label={isEn ? "Sustaining CAPEX (%/yr)" : "CAPEX Manutenção (%/ano)"}
+                  label={tri(locale, "CAPEX Manutenção (%/ano)", "Sustaining CAPEX (%/yr)", "CAPEX de maintien (%/an)")}
                   type="number"
                   step="0.5"
                   min={0}
@@ -922,7 +960,7 @@ export function SectorDriversPanel({
                   onChange={(e) => setSustainingCapexPct(e.target.value)}
                 />
                 <Input
-                  label={isEn ? "VGF Public Grant (%)" : "Subvenção VGF Estado (%)"}
+                  label={tri(locale, "Subvenção VGF Estado (%)", "VGF Public Grant (%)", "Subvention publique VGF (%)")}
                   type="number"
                   step="1"
                   min={0}
@@ -931,14 +969,14 @@ export function SectorDriversPanel({
                   onChange={(e) => setVgfGrantPct(e.target.value)}
                 />
                 <Input
-                  label={isEn ? `Availability Fee (${currency}/yr)` : `Disponibilidade PPP (${currency}/ano)`}
+                  label={tri(locale, `Disponibilidade PPP (${currency}/ano)`, `Availability Fee (${currency}/yr)`, `Redevance disponibilité PPP (${currency}/an)`)}
                   type="number"
                   min={0}
                   value={availabilityPayAnnual}
                   onChange={(e) => setAvailabilityPayAnnual(e.target.value)}
                 />
                 <Input
-                  label={isEn ? "CBA Social Multiplier (x)" : "Multiplicador Social CBA (x)"}
+                  label={tri(locale, "Multiplicador Social CBA (x)", "CBA Social Multiplier (x)", "Multiplicateur social ACA (x)")}
                   type="number"
                   step="0.05"
                   min={1}
@@ -956,7 +994,7 @@ export function SectorDriversPanel({
                     className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs"
                   >
                     <p className="font-semibold text-zinc-800">
-                      {isEn ? kpi.label_en : kpi.label_pt}
+                      {tri(locale, kpi.label_pt, kpi.label_en, kpi.label_en)}
                     </p>
                     <p className="mt-0.5 text-sm font-bold text-teal-800 tabular-nums">
                       {kpi.value} <span className="text-[11px] font-normal text-zinc-500">{kpi.unit}</span>
@@ -971,7 +1009,7 @@ export function SectorDriversPanel({
           <div className="flex justify-end pt-1">
             <Button size="sm" onClick={handleSubmit} loading={calculating}>
               <Play className="h-3.5 w-3.5" />{" "}
-              {isEn ? "Recalculate with Sector Drivers" : "Recalcular com Drivers Sectoriais"}
+              {tri(locale, "Recalcular com Drivers Sectoriais", "Recalculate with Sector Drivers", "Recalculer avec Facteurs Sectoriels")}
             </Button>
           </div>
         </div>

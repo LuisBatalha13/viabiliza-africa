@@ -16,13 +16,22 @@ import {
   Wallet,
 } from "lucide-react";
 
+import { getIntlLocale, type AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import type { AuditTrailEntry } from "@/lib/types/admin";
+
+function normalizeLocale(locale: string): AppLocale {
+  if (locale.startsWith("en")) return "en";
+  if (locale.startsWith("fr")) return "fr";
+  return "pt";
+}
 
 export type AuditCategory = "all" | "reports" | "budgets" | "ingestion" | "system" | "other";
 
 export type AuditActionMeta = {
   labelPt: string;
   labelEn: string;
+  labelFr: string;
   icon: LucideIcon;
   tone: string;
   category: AuditCategory;
@@ -32,6 +41,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   report_generated: {
     labelPt: "Relatório gerado",
     labelEn: "Report generated",
+    labelFr: "Rapport généré",
     icon: FileBarChart,
     tone: "violet",
     category: "reports",
@@ -39,6 +49,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   report_sent_email: {
     labelPt: "Relatório enviado por email",
     labelEn: "Report emailed",
+    labelFr: "Rapport envoyé par e-mail",
     icon: Mail,
     tone: "blue",
     category: "reports",
@@ -46,6 +57,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   report_shared: {
     labelPt: "Relatório partilhado",
     labelEn: "Report shared",
+    labelFr: "Rapport partagé",
     icon: Share2,
     tone: "indigo",
     category: "reports",
@@ -53,6 +65,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   report_submitted_bank: {
     labelPt: "Enviado ao banco",
     labelEn: "Submitted to bank",
+    labelFr: "Soumis à la banque",
     icon: Banknote,
     tone: "emerald",
     category: "reports",
@@ -60,6 +73,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   report_printed: {
     labelPt: "Relatório impresso",
     labelEn: "Report printed",
+    labelFr: "Rapport imprimé",
     icon: Printer,
     tone: "zinc",
     category: "reports",
@@ -67,6 +81,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   budget_generated: {
     labelPt: "Orçamento gerado",
     labelEn: "Budget generated",
+    labelFr: "Budget généré",
     icon: Wallet,
     tone: "amber",
     category: "budgets",
@@ -74,6 +89,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   budget_approved: {
     labelPt: "Orçamento aprovado",
     labelEn: "Budget approved",
+    labelFr: "Budget approuvé",
     icon: Shield,
     tone: "teal",
     category: "budgets",
@@ -81,6 +97,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   proforma_generated: {
     labelPt: "Proforma gerada",
     labelEn: "Proforma generated",
+    labelFr: "Proforma générée",
     icon: FileText,
     tone: "orange",
     category: "budgets",
@@ -88,6 +105,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   scraping_completed: {
     labelPt: "Scraping concluído",
     labelEn: "Scraping completed",
+    labelFr: "Scraping terminé",
     icon: Sparkles,
     tone: "cyan",
     category: "ingestion",
@@ -95,6 +113,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   supplier_selected: {
     labelPt: "Fornecedor seleccionado",
     labelEn: "Supplier selected",
+    labelFr: "Fournisseur sélectionné",
     icon: UserCog,
     tone: "sky",
     category: "ingestion",
@@ -102,6 +121,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   imported: {
     labelPt: "Dados importados",
     labelEn: "Data imported",
+    labelFr: "Données importées",
     icon: Upload,
     tone: "lime",
     category: "ingestion",
@@ -109,6 +129,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   created: {
     labelPt: "Registo criado",
     labelEn: "Record created",
+    labelFr: "Enregistrement créé",
     icon: Sparkles,
     tone: "emerald",
     category: "other",
@@ -116,6 +137,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   updated: {
     labelPt: "Registo actualizado",
     labelEn: "Record updated",
+    labelFr: "Enregistrement mis à jour",
     icon: RefreshCw,
     tone: "blue",
     category: "other",
@@ -123,6 +145,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   deleted: {
     labelPt: "Registo removido",
     labelEn: "Record deleted",
+    labelFr: "Enregistrement supprimé",
     icon: Trash2,
     tone: "rose",
     category: "other",
@@ -130,6 +153,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   config_updated: {
     labelPt: "Configuração actualizada",
     labelEn: "Config updated",
+    labelFr: "Configuration mise à jour",
     icon: Settings,
     tone: "slate",
     category: "system",
@@ -137,6 +161,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   plan_updated: {
     labelPt: "Plano actualizado",
     labelEn: "Plan updated",
+    labelFr: "Plan mis à jour",
     icon: Settings,
     tone: "violet",
     category: "system",
@@ -144,6 +169,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
   subscription_assigned: {
     labelPt: "Subscrição atribuída",
     labelEn: "Subscription assigned",
+    labelFr: "Abonnement attribué",
     icon: UserCog,
     tone: "teal",
     category: "system",
@@ -171,6 +197,7 @@ export function getAuditActionMeta(action?: string): AuditActionMeta {
     return {
       labelPt: "Evento",
       labelEn: "Event",
+      labelFr: "Événement",
       icon: Shield,
       tone: "zinc",
       category: "other",
@@ -180,6 +207,7 @@ export function getAuditActionMeta(action?: string): AuditActionMeta {
     ACTION_MAP[action] ?? {
       labelPt: action.replace(/_/g, " "),
       labelEn: action.replace(/_/g, " "),
+      labelFr: action.replace(/_/g, " "),
       icon: Shield,
       tone: "zinc",
       category: "other",
@@ -195,35 +223,36 @@ export function formatRelativeTime(iso: string, locale: string): string {
   const date = new Date(iso);
   const diffMs = Date.now() - date.getTime();
   const diffMin = Math.floor(diffMs / 60000);
-  const en = locale === "en";
-  if (diffMin < 1) return en ? "Just now" : "Agora";
-  if (diffMin < 60) return en ? `${diffMin} min ago` : `há ${diffMin} min`;
+  const appLocale = normalizeLocale(locale);
+  if (diffMin < 1) return tri(appLocale, "Agora", "Just now", "À l'instant");
+  if (diffMin < 60) return tri(appLocale, `há ${diffMin} min`, `${diffMin} min ago`, `il y a ${diffMin} min`);
   const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24) return en ? `${diffH}h ago` : `há ${diffH}h`;
+  if (diffH < 24) return tri(appLocale, `há ${diffH}h`, `${diffH}h ago`, `il y a ${diffH} h`);
   const diffD = Math.floor(diffH / 24);
-  if (diffD < 7) return en ? `${diffD}d ago` : `há ${diffD}d`;
-  return date.toLocaleDateString(locale === "en" ? "en-GB" : "pt-AO", { day: "2-digit", month: "short" });
+  if (diffD < 7) return tri(appLocale, `há ${diffD}d`, `${diffD}d ago`, `il y a ${diffD} j`);
+  return date.toLocaleDateString(getIntlLocale(appLocale), { day: "2-digit", month: "short" });
 }
 
-export const AUDIT_CATEGORIES: { id: AuditCategory; labelPt: string; labelEn: string }[] = [
-  { id: "all", labelPt: "Todos", labelEn: "All" },
-  { id: "reports", labelPt: "Relatórios", labelEn: "Reports" },
-  { id: "budgets", labelPt: "Orçamentos", labelEn: "Budgets" },
-  { id: "ingestion", labelPt: "Ingestão", labelEn: "Ingestion" },
-  { id: "system", labelPt: "Sistema", labelEn: "System" },
-  { id: "other", labelPt: "Outros", labelEn: "Other" },
+export const AUDIT_CATEGORIES: { id: AuditCategory; labelPt: string; labelEn: string; labelFr: string }[] = [
+  { id: "all", labelPt: "Todos", labelEn: "All", labelFr: "Tous" },
+  { id: "reports", labelPt: "Relatórios", labelEn: "Reports", labelFr: "Rapports" },
+  { id: "budgets", labelPt: "Orçamentos", labelEn: "Budgets", labelFr: "Budgets" },
+  { id: "ingestion", labelPt: "Ingestão", labelEn: "Ingestion", labelFr: "Ingestion" },
+  { id: "system", labelPt: "Sistema", labelEn: "System", labelFr: "Système" },
+  { id: "other", labelPt: "Outros", labelEn: "Other", labelFr: "Autres" },
 ];
 
 export function groupAuditByDate(items: { created_at: string }[], locale: string) {
   const groups: { key: string; label: string; items: typeof items }[] = [];
   const map = new Map<string, typeof items>();
+  const intlLoc = getIntlLocale(normalizeLocale(locale));
   for (const item of items) {
     const key = new Date(item.created_at).toDateString();
     if (!map.has(key)) map.set(key, []);
     map.get(key)!.push(item);
   }
   for (const [key, groupItems] of map) {
-    const label = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "pt-AO", {
+    const label = new Intl.DateTimeFormat(intlLoc, {
       weekday: "long",
       day: "numeric",
       month: "long",
@@ -259,6 +288,7 @@ export function buildDailyActivity(
 ): DailyActivity[] {
   const result: DailyActivity[] = [];
   const map = new Map<string, number>();
+  const intlLoc = getIntlLocale(normalizeLocale(locale));
   for (const item of items) {
     const d = new Date(item.created_at);
     const key = d.toISOString().slice(0, 10);
@@ -268,7 +298,7 @@ export function buildDailyActivity(
     const d = new Date();
     d.setDate(d.getDate() - i);
     const key = d.toISOString().slice(0, 10);
-    const label = d.toLocaleDateString(locale === "en" ? "en-GB" : "pt-AO", {
+    const label = d.toLocaleDateString(intlLoc, {
       weekday: "short",
       day: "numeric",
     });
@@ -326,27 +356,36 @@ export function getSmartInsight(
   locale: string,
 ): string | null {
   if (items.length === 0) return null;
-  const en = locale === "en";
+  const appLocale = normalizeLocale(locale);
   const breakdown = buildCategoryBreakdown(items);
   const top = breakdown[0];
   if (top && top.pct >= 40) {
     const catLabel = AUDIT_CATEGORIES.find((c) => c.id === top.category);
-    const name = en ? catLabel?.labelEn : catLabel?.labelPt;
-    return en
-      ? `${name} account for ${top.pct}% of visible activity (${top.count} events).`
-      : `${name} representam ${top.pct}% da actividade visível (${top.count} eventos).`;
+    const name = catLabel ? tri(appLocale, catLabel.labelPt, catLabel.labelEn, catLabel.labelFr) : "";
+    return tri(
+      appLocale,
+      `${name} representam ${top.pct}% da actividade visível (${top.count} eventos).`,
+      `${name} account for ${top.pct}% of visible activity (${top.count} events).`,
+      `${name} représentent ${top.pct}% de l'activité visible (${top.count} événements).`,
+    );
   }
   const today = items.filter((i) => new Date(i.created_at).toDateString() === new Date().toDateString()).length;
   if (today >= 5) {
-    return en
-      ? `High activity today: ${today} events recorded so far.`
-      : `Alta actividade hoje: ${today} eventos registados até agora.`;
+    return tri(
+      appLocale,
+      `Alta actividade hoje: ${today} eventos registados até agora.`,
+      `High activity today: ${today} events recorded so far.`,
+      `Forte activité aujourd'hui : ${today} événements enregistrés jusqu'ici.`,
+    );
   }
   const peakHour = getPeakHour(items);
   if (peakHour !== null) {
-    return en
-      ? `Peak activity around ${peakHour}:00 — consider scheduling heavy jobs outside this window.`
-      : `Pico de actividade por volta das ${peakHour}:00 — considere agendar tarefas pesadas fora desta janela.`;
+    return tri(
+      appLocale,
+      `Pico de actividade por volta das ${peakHour}:00 — considere agendar tarefas pesadas fora desta janela.`,
+      `Peak activity around ${peakHour}:00 — consider scheduling heavy jobs outside this window.`,
+      `Pic d'activité vers ${peakHour}h00 — envisagez de planifier les tâches lourdes en dehors de cette plage.`,
+    );
   }
   return null;
 }

@@ -612,10 +612,9 @@ def extract_pareto_cover_context(
 ) -> dict:
     """Extrai de forma uniforme o contexto de branding, localidade e fotos para capas Pareto."""
     p = data.project
-    from app.domain.catalog.report_i18n_fr import normalize_report_lang
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 
     lang_norm = normalize_report_lang(lang or getattr(data, "report_language", "pt"))
-    en = lang_norm == "en"
     dossier = getattr(p, "bankable_dossier", None)
     bd_brand = dossier.get("branding") if isinstance(dossier, dict) else None
     data_brand = getattr(data, "branding", None)
@@ -629,7 +628,7 @@ def extract_pareto_cover_context(
         "year_label": str(datetime.now().year),
         "currency": getattr(data, "report_currency", None) or getattr(p, "currency", None) or "AOA",
         "normative_label": normative_label,
-        "brand_title": "VIABILIZA+ AFRICA" if en else "VIABILIZA+ ÁFRICA",
+        "brand_title": trilingue(lang_norm, "VIABILIZA+ ÁFRICA", "VIABILIZA+ AFRICA", "VIABILIZA+ AFRIQUE"),
         "unit_label": unit_label,
         "sector": getattr(p, "sector", None),
         "report_kind": report_kind,
@@ -822,11 +821,12 @@ def build_pareto_cover_for_bundle(
     include_page_break: bool = True,
 ) -> list:
     """Wrapper de conveniência que deriva localidade, promotor e sector directamente de ReportDataBundle."""
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+
     p = data.project
-    lang = getattr(data, "report_language", "pt") or "pt"
-    en = lang.strip().lower().startswith("en")
+    lang = normalize_report_lang(getattr(data, "report_language", "pt"))
     promoter_lbl = p.company_name or getattr(p, "owner_name", None) or p.name
-    prov = getattr(p, "company_province", None) or ("HQ" if en else "Sede")
+    prov = getattr(p, "company_province", None) or trilingue(lang, "Sede", "HQ", "Siège")
     muni = getattr(p, "company_municipality", None) or prov
     country_lbl = getattr(p, "country", None) or "AO"
     loc_lbl = f"{muni}, {prov} · {country_lbl}" if muni.lower() != prov.lower() else f"{prov} · {country_lbl}"
@@ -922,7 +922,6 @@ def draw_pareto_back_cover_background(
     W, H = A4
     margin_x = 1.65 * cm
     lang_norm = normalize_report_lang(language)
-    en = lang_norm == "en"
 
     def _paint_back() -> None:
         c.saveState()
@@ -1131,11 +1130,22 @@ def build_figure_caption_header(
     return out
 
 
-def build_source_note(source: str, note: str | None = None, *, width: float = 18.0 * cm) -> Paragraph:
+def build_source_note(
+    source: str,
+    note: str | None = None,
+    *,
+    width: float = 18.0 * cm,
+    language: str = "pt",
+) -> Paragraph:
     """Linha de fonte e nota metodológica discreta por baixo de gráficos e quadros."""
-    txt = f"<font color='{PARETO_MUTED_HEX}' size='6.6'><b>Fonte:</b> {source}"
+    from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+
+    lang_norm = normalize_report_lang(language)
+    src_lbl = trilingue(lang_norm, "Fonte:", "Source:", "Source :")
+    note_lbl = trilingue(lang_norm, "Nota:", "Note:", "Note :")
+    txt = f"<font color='{PARETO_MUTED_HEX}' size='6.6'><b>{src_lbl}</b> {source}"
     if note:
-        txt += f" · <i>Nota: {note}</i>"
+        txt += f" · <i>{note_lbl} {note}</i>"
     txt += "</font>"
     return Paragraph(txt, ParagraphStyle("SrcNote", fontName="Helvetica", fontSize=6.6, leading=8.8, spaceBefore=2, spaceAfter=4))
 

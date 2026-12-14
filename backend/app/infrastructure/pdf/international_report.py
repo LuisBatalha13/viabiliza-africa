@@ -30,6 +30,7 @@ from reportlab.platypus import (
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.domain.catalog.sadc_sector_intelligence import classify_country_sector
 from app.domain.enums.project_sector import ProjectSector
 from app.domain.enums.report_deliverable import ReportDeliverable
@@ -212,10 +213,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
         super().save()
 
     def draw_page_decorations(self, page_count: int):
-        from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
-
         lang_norm = normalize_report_lang(getattr(self, "lang", "pt"))
-        en = lang_norm == "en"
         kind = self.page_kinds.get(self._pageNumber)
         if self._pageNumber == 1 and not getattr(self, "teaser_mode", False):
             draw_pareto_cover_background(
@@ -225,7 +223,7 @@ class InternationalNumberedCanvas(canvas.Canvas):
                 year_label=str(datetime.now().year),
                 currency=self.currency,
                 normative_label=getattr(self, "normative_label", "IFC · IFRS · VUIFF v1.0"),
-                brand_title="VIABILIZA+ ÁFRICA" if lang_norm == "pt" else "VIABILIZA+ AFRICA",
+                brand_title=trilingue(lang_norm, "VIABILIZA+ ÁFRICA", "VIABILIZA+ AFRICA", "VIABILIZA+ AFRIQUE"),
                 unit_label=getattr(self, "unit_label", "ViabilizA+ Market Intelligence"),
                 sector=getattr(self, "sector", None),
                 report_kind=getattr(self, "report_kind", None),
@@ -285,10 +283,10 @@ class InternationalNumberedCanvas(canvas.Canvas):
             header_title=self.project_name
             or trilingue(lang_norm, "Estudo de Viabilidade", "Feasibility Study", "Étude de Faisabilité"),
             company_name=self.company_name or "",
-            footer_brand=f"VIABILIZA+ {'AFRICA' if en else 'ÁFRICA'} · {self.theme.key.upper()}",
+            footer_brand=f"{trilingue(lang_norm, 'VIABILIZA+ ÁFRICA', 'VIABILIZA+ AFRICA', 'VIABILIZA+ AFRIQUE')} · {self.theme.key.upper()}",
             left_doc_label=doc_lbl,
             page_footnotes=None if getattr(self, "teaser_mode", False) else self.footnotes_by_page.get(self._pageNumber),
-            language="en" if en else "pt",
+            language=lang_norm,
             page_surface_hex=self.page_surfaces.get(self._pageNumber),
         )
 
@@ -1294,7 +1292,12 @@ class InternationalReportPdf(PdfReportBuilder):
         deliv_badge = d_meta.get(f"badge_{self.lang}") or d_meta.get("badge_en") or d_meta["badge_pt"]
         deliv_label = d_meta.get(f"label_{self.lang}") or d_meta.get("label_en") or d_meta["label_pt"]
         cover_top_eye = (
-            (inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"]) if self.lang in ("en", "fr") else inst_spec["cover_badge_pt"]
+            trilingue(
+                self.lang,
+                inst_spec["cover_badge_pt"],
+                inst_spec.get("cover_badge_en") or inst_spec["cover_badge_pt"],
+                inst_spec.get("cover_badge_fr"),
+            )
         ) if inst_spec else (deliv_badge or self._t("ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA", "ECONOMIC & FINANCIAL FEASIBILITY STUDY", "ÉTUDE DE FAISABILITÉ ÉCONOMIQUE ET FINANCIÈRE"))
         promoter_lbl = p.company_name or p.owner_name or p.name
         c_name = self._country_name
@@ -1363,7 +1366,7 @@ class InternationalReportPdf(PdfReportBuilder):
 
         acc_std = (
             localize_country_pack_field(get_country_pack(getattr(p, "country", None)), "accounting_standard", self.lang)
-            or (cp["accounting_en"] if self.lang in ("en", "fr") else cp["accounting_pt"])
+            or trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
         )
 
         self.elements.append(SectionEntryAnchor("00", self._t("Ficha Técnica e Advertência", "Technical Sheet & Legal Notice", "Fiche Technique & Avertissement"), group="front"))
@@ -1512,7 +1515,7 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Spacer(1, 0.45 * cm))
 
         # Mapa Sintético dos 22 Capítulos VUIFF v1.0 em 4 Quadrantes compactos
-        chapters_list = VUIFF_22_CHAPTERS_EN if self.lang == "en" else VUIFF_22_CHAPTERS
+        chapters_list = trilingue(self.lang, VUIFF_22_CHAPTERS, VUIFF_22_CHAPTERS_EN)
         quadrants = [
             ("I", self._t("ENQUADRAMENTO & ESTRATÉGIA", "PROFILE & STRATEGY"), chapters_list[0:4]),
             ("II", self._t("GOVERNANÇA, LEGAL & PLANO", "GOVERNANCE, LEGAL & PLAN"), chapters_list[4:7]),
@@ -1802,9 +1805,9 @@ class InternationalReportPdf(PdfReportBuilder):
         p = self.data.project
         cp = self._country_profile
         c_name = self._country_name
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
-        labor_std = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
+        acc_std = trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
+        labor_std = trilingue(self.lang, cp["labor_pt"], cp["labor_en"], cp.get("labor_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -1935,7 +1938,11 @@ class InternationalReportPdf(PdfReportBuilder):
                     val_disp = f"{float(val_raw):,.2f} {unit_raw}".strip()
             else:
                 val_disp = str(val_raw or "—")
-            lbl_sk = str(sk.get("label_en") if (self.lang == "en" and sk.get("label_en")) else (sk.get("label_pt") or sk.get("key")))
+            lbl_sk = str(
+                sk.get("label_fr")
+                if (self.lang == "fr" and sk.get("label_fr"))
+                else trilingue(self.lang, sk.get("label_pt") or sk.get("key"), sk.get("label_en") or sk.get("label_pt") or sk.get("key"))
+            )
             comm_rows.append([lbl_sk, f"<b>{val_disp}</b>", str(sk.get("formula") or self._t("Indicador Sectorial SSOT", "SSOT Sector Metric"))])
         t_comm = self._exec_table(
             [self._t("DIMENSÃO / KPI DO SECTOR", "SECTOR DIMENSION / KPI"), self._t("PARÂMETRO APURADO", "MEASURED PARAMETER"), self._t("FÓRMULA / OBSERVAÇÃO BANCÁVEL", "FORMULA / BANKABLE NOTE")],
@@ -1999,8 +2006,8 @@ class InternationalReportPdf(PdfReportBuilder):
         horizon = int(eco.get("horizon_years") or 5)
         cp = self._country_profile
         c_name = self._country_name
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
-        yr_unit = self._t("Anos", "Years")
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
+        yr_unit = self._t("Anos", "Years", "Ans")
 
         self.elements.append(
             self._banner_header(
@@ -2024,25 +2031,31 @@ class InternationalReportPdf(PdfReportBuilder):
             getattr(self.data.project, "country", "AO"),
             getattr(self.data.project, "sector", "other"),
         )
+        sadc_summary = trilingue(
+            self.lang,
+            sadc_cls.get("advisory_summary_pt") or "",
+            sadc_cls.get("advisory_summary_en") or sadc_cls.get("advisory_summary_pt") or "",
+            sadc_cls.get("advisory_summary_fr"),
+        )
         nat_text = (
             str(eco["national_economy_pt"])
             if str(getattr(self.data.project, "country", "AO")).upper() == "AO"
             else (
-                f"{c_name} ({cp['investment_agency']}): {strat}. {self._t('Prioridade sectorial', 'Sector priority')}: {sadc_cls.get('advisory_summary_pt') if self.lang == 'pt' else sadc_cls.get('advisory_summary_en', sadc_cls.get('advisory_summary_pt'))}"
+                f"{c_name} ({cp['investment_agency']}): {strat}. {self._t('Prioridade sectorial', 'Sector priority', 'Priorité sectorielle')}: {sadc_summary}"
             )
         )
         _tag_lbl_map = {
-            "PROMOVIDO_COM_INCENTIVOS": self._t("Promovido c/ Incentivos", "State-Promoted Incentives"),
-            "NECESSIDADE_ESTRUTURAL": self._t("Necessidade Estrutural", "Structural Priority Need"),
+            "PROMOVIDO_COM_INCENTIVOS": self._t("Promovido c/ Incentivos", "State-Promoted Incentives", "Encouragé avec Incitations"),
+            "NECESSIDADE_ESTRUTURAL": self._t("Necessidade Estrutural", "Structural Priority Need", "Besoin Structurel Prioritaire"),
         }
         sadc_tag_lbls = [_tag_lbl_map.get(tg, tg) for tg in (sadc_cls.get("tags") or [])]
         macro_rows = [
-            [self._t("ECONOMIA INTERNACIONAL", "GLOBAL ECONOMY"), Paragraph(str(eco["international_economy_pt"]), self.styles["ExecCell"])],
-            [f"{self._t('PRODUTO MUNDIAL', 'WORLD MARKET')}\n({eco['product_focus'][:26]})", Paragraph(str(eco["world_product_pt"]), self.styles["ExecCell"])],
-            [f"{self._t('ECONOMIA NACIONAL', 'NATIONAL ECONOMY')}\n({c_name} · {cp['investment_agency']})", Paragraph(nat_text, self.styles["ExecCell"])],
+            [self._t("ECONOMIA INTERNACIONAL", "GLOBAL ECONOMY", "ÉCONOMIE INTERNATIONALE"), Paragraph(str(eco["international_economy_pt"]), self.styles["ExecCell"])],
+            [f"{self._t('PRODUTO MUNDIAL', 'WORLD MARKET', 'MARCHÉ MONDIAL')}\n({eco['product_focus'][:26]})", Paragraph(str(eco["world_product_pt"]), self.styles["ExecCell"])],
+            [f"{self._t('ECONOMIA NACIONAL', 'NATIONAL ECONOMY', 'ÉCONOMIE NATIONALE')}\n({c_name} · {cp['investment_agency']})", Paragraph(nat_text, self.styles["ExecCell"])],
             [
-                f"{self._t('PRIORIDADE SADC / IDE', 'SADC / FDI PRIORITY')}\n({', '.join(sadc_tag_lbls) or self._t('REGIME GERAL', 'GENERAL REGIME')})",
-                Paragraph(str(sadc_cls.get("advisory_summary_en") if (self.lang == "en" and sadc_cls.get("advisory_summary_en")) else sadc_cls["advisory_summary_pt"]), self.styles["ExecCell"]),
+                f"{self._t('PRIORIDADE SADC / IDE', 'SADC / FDI PRIORITY', 'PRIORITÉ SADC / IDE')}\n({', '.join(sadc_tag_lbls) or self._t('REGIME GERAL', 'GENERAL REGIME', 'RÉGIME GÉNÉRAL')})",
+                Paragraph(str(sadc_summary), self.styles["ExecCell"]),
             ],
         ]
         t_macro = self._exec_table(
@@ -2064,7 +2077,12 @@ class InternationalReportPdf(PdfReportBuilder):
         c_pack = get_country_pack(getattr(self.data.project, "country", "AO"))
         ind_mult = float(eco.get("jobs_multiplier", 1.5))
         tot_mult = 1.0 + ind_mult
-        payroll_lbl = c_pack["payroll_tax_label_en"] if self.lang == "en" else c_pack["payroll_tax_label_pt"]
+        payroll_lbl = trilingue(
+            self.lang,
+            c_pack["payroll_tax_label_pt"],
+            c_pack["payroll_tax_label_en"],
+            c_pack.get("payroll_tax_label_fr"),
+        )
         impact_rows = [
             [
                 self._t("VAB — Ano 1 / Média Anual", "GVA — Year 1 / Annual Avg."),
@@ -2123,7 +2141,11 @@ class InternationalReportPdf(PdfReportBuilder):
         ine_ctx = getattr(self.data, "ine_import_context", None) or {}
         ine_cat = ine_ctx.get("primary_category") if isinstance(ine_ctx, dict) else None
         if isinstance(ine_cat, dict):
-            ine_nm = (ine_cat.get("name_en") or ine_cat.get("name_pt") or "") if self.lang == "en" else (ine_cat.get("name_pt") or "")
+            ine_nm = (
+                ine_cat.get("name_fr")
+                if (self.lang == "fr" and ine_cat.get("name_fr"))
+                else trilingue(self.lang, ine_cat.get("name_pt") or "", ine_cat.get("name_en") or ine_cat.get("name_pt") or "")
+            )
             impact_rows.append(
                 [
                     f"Radar {cp['stats_agency']} ({ine_cat.get('latest_period', self._t('Actual', 'Latest'))}) · {ine_nm[:28]}",
@@ -2162,8 +2184,8 @@ class InternationalReportPdf(PdfReportBuilder):
             cba_rows = [
                 [
                     self._t("Tipologia Institucional do Promotor", "Sponsor Institutional Typology"),
-                    f"<b>{ppp_ctx.get('promoter_label_en') if (self.lang == 'en' and ppp_ctx.get('promoter_label_en')) else ppp_ctx['promoter_label_pt']}</b>",
-                    f"{self._t('Enquadramento legal', 'Legal framework')} ({cp['ppp_law_en'] if self.lang == 'en' else cp['ppp_law']})",
+                    f"<b>{trilingue(self.lang, ppp_ctx['promoter_label_pt'], ppp_ctx.get('promoter_label_en') or ppp_ctx['promoter_label_pt'], ppp_ctx.get('promoter_label_fr'))}</b>",
+                    f"{self._t('Enquadramento legal', 'Legal framework', 'Cadre juridique')} ({trilingue(self.lang, cp['ppp_law'], cp['ppp_law_en'], cp.get('ppp_law_fr'))})",
                 ],
                 [
                     self._t("ENPV — VAL Económico-Social (Taxa Social 10%)", "ENPV — Economic NPV (10% Social Rate)"),
@@ -2266,7 +2288,7 @@ class InternationalReportPdf(PdfReportBuilder):
         p = self.data.project
         cp = self._country_profile
         c_name = self._country_name
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -2659,8 +2681,8 @@ class InternationalReportPdf(PdfReportBuilder):
         i0_val = self._i0_val
         opex_val = self._safe_num(cf.get("opex", [0, 0])[1] if len(cf.get("opex", [])) > 1 else self.data.opex_total, capex_val * 0.25)
         cp = self._country_profile
-        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
-        nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>")
+        labor_fw = trilingue(self.lang, cp["labor_pt"], cp["labor_en"], cp.get("labor_fr"))
+        nwc_lbl = self._t("NFM<sub>0</sub>", "NWC<sub>0</sub>", "BFR<sub>0</sub>")
 
         self.elements.append(
             self._banner_header(
@@ -2985,8 +3007,8 @@ class InternationalReportPdf(PdfReportBuilder):
             op_years = list(range(1, horizon + 1))
         n_yrs = len(op_years)
         cp = self._country_profile
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
-        yr_unit = self._t("Anos", "Years")
+        acc_std = trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
+        yr_unit = self._t("Anos", "Years", "Ans")
 
         self.elements.append(
             self._banner_header(
@@ -3019,12 +3041,12 @@ class InternationalReportPdf(PdfReportBuilder):
                 rv = op_drivers_dre.get(fspec.key)
                 if rv is not None:
                     val_txt = self._safe_money(rv) if fspec.field_type == "currency" else f"{rv} {fspec.unit}"
-                    lbl_f = getattr(fspec, "label_en", None) if self.lang == "en" else fspec.label_pt
-                    drv_parts.append(f"{lbl_f or fspec.label_pt}: <b>{val_txt}</b>")
+                    lbl_f = trilingue(self.lang, fspec.label_pt, getattr(fspec, "label_en", None) or fspec.label_pt)
+                    drv_parts.append(f"{lbl_f}: <b>{val_txt}</b>")
             if drv_parts:
                 self.elements.append(Spacer(1, 0.15 * cm))
-                spec_lbl = getattr(spec, "label_en", None) if self.lang == "en" else spec.label_pt
-                rev_formula = getattr(spec, "revenue_formula_en", None) if self.lang == "en" else spec.revenue_formula_pt
+                spec_lbl = trilingue(self.lang, spec.label_pt, getattr(spec, "label_en", None) or spec.label_pt)
+                rev_formula = trilingue(self.lang, spec.revenue_formula_pt, getattr(spec, "revenue_formula_en", None) or spec.revenue_formula_pt)
                 reg_fw = acc_std if str(getattr(self.data.project, "country", "AO")).upper() not in ("AO", "ANGOLA") else ", ".join(spec.regulatory_frameworks[:2])
                 self.elements.append(
                     Paragraph(
@@ -3572,7 +3594,7 @@ class InternationalReportPdf(PdfReportBuilder):
         horizon = self._horizon
         years = cf.get("years") or list(range(horizon + 1))
         cp = self._country_profile
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        acc_std = trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -3720,7 +3742,7 @@ class InternationalReportPdf(PdfReportBuilder):
             op_years = list(range(1, self._horizon + 1))
             op_idx = list(range(1, self._horizon + 1))
         cp = self._country_profile
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        acc_std = trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
 
         self._footnote(f"[4] {acc_std} & International Accounting Standards (IAS/IFRS).")
         self._footnote(f"[2] {cp['central_bank']} — {self._t('Critérios Prudenciais de Solvabilidade & Liquidez.', 'Prudential Solvency & Liquidity Guidelines.')}")
@@ -3908,7 +3930,7 @@ class InternationalReportPdf(PdfReportBuilder):
         sens = self.data.sensitivity or {}
         cp = self._country_profile
         c_name = self._country_name
-        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
+        labor_fw = trilingue(self.lang, cp["labor_pt"], cp["labor_en"], cp.get("labor_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -3966,10 +3988,23 @@ class InternationalReportPdf(PdfReportBuilder):
             "Inflação": "Inflation Rate",
             "Taxa de Juro": "Interest Rate",
         }
+        _tornado_fr = {
+            "Receita Ano 1": "Chiffre d'affaires An 1",
+            "OPEX Anual": "OPEX Annuel",
+            "Taxa de Desconto": "Taux d'actualisation (CMPC/WACC)",
+            "CAPEX Total": "CAPEX Total",
+            "Inflação": "Taux d'inflation",
+            "Taxa de Juro": "Taux d'intérêt",
+        }
         tornado_npv = [
             {
                 **it,
-                "label": _tornado_en.get(str(it.get("label") or ""), it.get("label")) if self.lang == "en" else it.get("label"),
+                "label": trilingue(
+                    self.lang,
+                    it.get("label"),
+                    _tornado_en.get(str(it.get("label") or ""), it.get("label")),
+                    _tornado_fr.get(str(it.get("label") or "")),
+                ),
                 "low_npv": float(it.get("low_npv", 0.0)) * fx_chart,
                 "high_npv": float(it.get("high_npv", 0.0)) * fx_chart,
             }
@@ -4424,7 +4459,7 @@ class InternationalReportPdf(PdfReportBuilder):
         esg_d = diag.get("esg") or {}
         sec_label = self._sector_pt
         cp = self._country_profile
-        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
+        labor_fw = trilingue(self.lang, cp["labor_pt"], cp["labor_en"], cp.get("labor_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -4497,9 +4532,9 @@ class InternationalReportPdf(PdfReportBuilder):
         i0 = self._i0_val
         cp = self._country_profile
         c_name = self._country_name
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
-        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
+        acc_std = trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
+        labor_fw = trilingue(self.lang, cp["labor_pt"], cp["labor_en"], cp.get("labor_fr"))
 
         rev_arr = cf.get("revenue") or []
         opx_arr = cf.get("opex") or []
@@ -4649,7 +4684,7 @@ class InternationalReportPdf(PdfReportBuilder):
         items = self.data.cost_items or []
         cp = self._country_profile
         c_name = self._country_name
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -4772,7 +4807,7 @@ class InternationalReportPdf(PdfReportBuilder):
         horizon = int(eco.get("horizon_years") or self._horizon)
         cp = self._country_profile
         c_name = self._country_name
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
         yr_u = self._t("Anos", "Years")
 
         # ── PÁGINA 1 ──
@@ -4804,7 +4839,19 @@ class InternationalReportPdf(PdfReportBuilder):
                 [
                     (self._t("VALOR ACTUAL LÍQUIDO", "NET PRESENT VALUE (NPV)"), self._safe_money(vpl_val), f"WACC: {self._safe_num((self.data.assumptions or {}).get('discount_rate'), 12):.1f}%"),
                     (self._t("TIR UNLEVERED (FCFF)", "UNLEVERED IRR (FCFF)"), tir_str, f"Payback: {pb_str}"),
-                    (self._t("DSCR MÍNIMO / SCORE", "MIN. DSCR / SCORE"), f"{dscr_str} · {float(b_idx.get('overall_score_pct', 0.0)):.0f}%", (b_idx.get("tier_en") if (self.lang == "en" and b_idx.get("tier_en")) else b_idx.get("tier_pt")) or self._t("Prontidão IFC", "IFC Readiness")),
+                    (
+                        self._t("DSCR MÍNIMO / SCORE", "MIN. DSCR / SCORE", "DSCR MIN / SCORE"),
+                        f"{dscr_str} · {float(b_idx.get('overall_score_pct', 0.0)):.0f}%",
+                        (
+                            b_idx.get("tier_fr")
+                            if (self.lang == "fr" and b_idx.get("tier_fr"))
+                            else trilingue(
+                                self.lang,
+                                b_idx.get("tier_pt") or "Prontidão IFC",
+                                b_idx.get("tier_en") or b_idx.get("tier_pt") or "IFC Readiness",
+                            )
+                        ),
+                    ),
                     (self._t("PARECER EXECUTIVO", "EXECUTIVE OPINION"), verdict, f"{self._t('Investimento I0', 'Investment I0')}: {self._safe_money(self._i0_val)}"),
                 ]
             )
@@ -4933,7 +4980,7 @@ class InternationalReportPdf(PdfReportBuilder):
         mc_iters = int(mc.get("iterations") or 0) if isinstance(mc, dict) else 0
         cp = self._country_profile
         c_name = self._country_name
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        acc_std = trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -5010,14 +5057,16 @@ class InternationalReportPdf(PdfReportBuilder):
         now = datetime.now()
         cp = self._country_profile
         c_name = self._country_name
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
         months_pt = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
         months_en = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+        months_fr = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
         loc_city = p.company_province or c_name
-        date_str = (
-            f"<b>{loc_city}, {c_name}</b>, <b>{months_en[now.month - 1]} {now.day:02d}, {now.year}</b>."
-            if self.lang == "en"
-            else f"<b>{loc_city}</b>, aos <b>{now.day:02d}</b> de <b>{months_pt[now.month - 1]}</b> de <b>{now.year}</b>."
+        date_str = trilingue(
+            self.lang,
+            f"<b>{loc_city}</b>, aos <b>{now.day:02d}</b> de <b>{months_pt[now.month - 1]}</b> de <b>{now.year}</b>.",
+            f"<b>{loc_city}, {c_name}</b>, <b>{months_en[now.month - 1]} {now.day:02d}, {now.year}</b>.",
+            f"<b>{loc_city}, {c_name}</b>, le <b>{now.day:02d} {months_fr[now.month - 1]} {now.year}</b>.",
         )
 
         self.elements.append(
@@ -5481,12 +5530,12 @@ class InternationalReportPdf(PdfReportBuilder):
         if not inst:
             return
         spec = inst["spec"]
-        sp_name = spec["name_en"] if self.lang == "en" else spec["name_pt"]
-        sp_focus = (spec.get("focus_en") or spec["focus_pt"]) if self.lang == "en" else spec["focus_pt"]
-        sp_best = (spec.get("best_use_en") or spec["best_use_pt"]) if self.lang == "en" else spec["best_use_pt"]
-        sp_risk = (spec.get("risk_level_en") or spec["risk_level"]) if self.lang == "en" else spec["risk_level"]
-        sp_esg = (spec.get("esg_level_en") or spec["esg_level"]) if self.lang == "en" else spec["esg_level"]
-        sp_stk = (spec.get("stakeholder_level_en") or spec["stakeholder_level"]) if self.lang == "en" else spec["stakeholder_level"]
+        sp_name = trilingue(self.lang, spec["name_pt"], spec["name_en"], spec.get("name_fr"))
+        sp_focus = trilingue(self.lang, spec["focus_pt"], spec.get("focus_en") or spec["focus_pt"], spec.get("focus_fr"))
+        sp_best = trilingue(self.lang, spec["best_use_pt"], spec.get("best_use_en") or spec["best_use_pt"], spec.get("best_use_fr"))
+        sp_risk = trilingue(self.lang, spec["risk_level"], spec.get("risk_level_en") or spec["risk_level"], spec.get("risk_level_fr"))
+        sp_esg = trilingue(self.lang, spec["esg_level"], spec.get("esg_level_en") or spec["esg_level"], spec.get("esg_level_fr"))
+        sp_stk = trilingue(self.lang, spec["stakeholder_level"], spec.get("stakeholder_level_en") or spec["stakeholder_level"], spec.get("stakeholder_level_fr"))
 
         self.elements.append(
             self._banner_header(
@@ -5763,10 +5812,10 @@ class InternationalReportPdf(PdfReportBuilder):
     def _build_page12_references_bibliography(self) -> None:
         cp = self._country_profile
         c_name = self._country_name
-        acc_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
-        strat = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
-        labor_fw = cp["labor_en"] if self.lang == "en" else cp["labor_pt"]
-        ppp_law = cp["ppp_law_en"] if self.lang == "en" else cp["ppp_law"]
+        acc_std = trilingue(self.lang, cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
+        strat = trilingue(self.lang, cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
+        labor_fw = trilingue(self.lang, cp["labor_pt"], cp["labor_en"], cp.get("labor_fr"))
+        ppp_law = trilingue(self.lang, cp["ppp_law"], cp["ppp_law_en"], cp.get("ppp_law_fr"))
 
         self.elements.append(SectionEntryAnchor("R", self._t("Referências bibliográficas e fontes", "References & statistical sources"), group="ref"))
         self.elements.append(

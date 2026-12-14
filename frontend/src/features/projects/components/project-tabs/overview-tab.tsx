@@ -26,6 +26,7 @@ import { ViabilityBentoShowcase } from "@/features/projects/components/viability
 import { VimMethodologyPanel } from "@/features/projects/components/vim-methodology-panel";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { analysisApi } from "@/lib/api/analysis-api";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { projectsApi } from "@/lib/api/projects-api";
@@ -127,12 +128,12 @@ export function OverviewTab({
       icon: <CheckCircle2 className="h-4 w-4" />,
     },
     {
-      label: locale === "en" ? "Sector" : "Sector",
+      label: tri(locale, "Sector", "Sector", "Secteur"),
       value: project.sector_label,
       icon: <Briefcase className="h-4 w-4" />,
     },
     {
-      label: locale === "en" ? "Country" : "País",
+      label: tri(locale, "País", "Country", "Pays"),
       value: project.country_label,
       icon: <Globe2 className="h-4 w-4" />,
     },
@@ -152,14 +153,14 @@ export function OverviewTab({
       icon: <Percent className="h-4 w-4" />,
     },
     {
-      label: locale === "en" ? "Approved budget" : "Orçamento aprovado",
+      label: tri(locale, "Orçamento aprovado", "Approved budget", "Budget approuvé"),
       value: project.has_approved_budget ? t("common.yes") : t("common.no"),
       icon: <CheckCircle2 className="h-4 w-4" />,
     },
     ...(project.owner
       ? [
           {
-            label: locale === "en" ? "Owner" : "Proprietário",
+            label: tri(locale, "Proprietário", "Owner", "Propriétaire"),
             value: project.owner.full_name,
             icon: <User className="h-4 w-4" />,
           },
@@ -168,7 +169,7 @@ export function OverviewTab({
     ...(project.rep_full_name
       ? [
           {
-            label: locale === "en" ? "Representative" : "Representante",
+            label: tri(locale, "Representante", "Representative", "Représentant"),
             value: project.rep_full_name,
             icon: <User className="h-4 w-4" />,
           },
@@ -177,7 +178,7 @@ export function OverviewTab({
     ...(project.company_province_label
       ? [
           {
-            label: locale === "en" ? "Location" : "Localização",
+            label: tri(locale, "Localização", "Location", "Localisation"),
             value: `${project.company_municipality_label ?? ""}, ${project.company_province_label}`,
             icon: <MapPin className="h-4 w-4" />,
           },
@@ -186,7 +187,7 @@ export function OverviewTab({
     ...(project.company_phone
       ? [
           {
-            label: locale === "en" ? "Company phone" : "Tel. empresa",
+            label: tri(locale, "Tel. empresa", "Company phone", "Tél. entreprise"),
             value: project.company_phone,
             icon: <Phone className="h-4 w-4" />,
           },
@@ -296,7 +297,7 @@ export function OverviewTab({
         {project.description ? (
           <div className="mt-6 rounded-xl border border-zinc-100 bg-zinc-50/60 px-4 py-3.5">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
-              {locale === "en" ? "Description" : "Descrição"}
+              {tri(locale, "Descrição", "Description", "Description")}
             </p>
             <p className="mt-2 text-sm leading-relaxed text-zinc-700">{project.description}</p>
           </div>
@@ -307,16 +308,26 @@ export function OverviewTab({
 
       <Card variant="panel">
         <CardHeader
-          eyebrow="Radar INE / PRODESI"
-          title="Enquadramento de Substituição de Importações"
-          description="Classificação automática do projecto face às categorias oficiais de importação e cadeias agroindustriais."
+          eyebrow={tri(locale, "Radar INE / PRODESI", "INE / PRODESI Radar", "Radar INE / PRODESI")}
+          title={tri(
+            locale,
+            "Enquadramento de Substituição de Importações",
+            "Import Substitution Framing",
+            "Cadre de Substitution aux Importations",
+          )}
+          description={tri(
+            locale,
+            "Classificação automática do projecto face às categorias oficiais de importação e cadeias agroindustriais.",
+            "Automatic project classification against official import categories and agro-industrial value chains.",
+            "Classification automatique du projet selon les catégories officielles d'importation et chaînes agro-industrielles.",
+          )}
           action={
             <Link
               href="/importacoes"
               className="inline-flex items-center gap-1.5 rounded-xl border border-teal-200 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100 transition"
             >
               <Globe2 className="h-3.5 w-3.5" />
-              Abrir Radar de Importações
+              {tri(locale, "Abrir Radar de Importações", "Open Import Radar", "Ouvrir le Radar des Importations")}
             </Link>
           }
         />
@@ -324,15 +335,24 @@ export function OverviewTab({
           {(project.matched_import_categories ?? []).length > 0 ? (
             (project.matched_import_categories ?? []).map((cat) => (
               <Badge key={cat} variant={cat === "not_applicable" ? "default" : "info"}>
-                {cat === "not_applicable" ? "Serviços (Não aplicável a importações)" : `INE: ${cat}`}
+                {cat === "not_applicable"
+                  ? tri(locale, "Serviços (Não aplicável a importações)", "Services (Not applicable to imports)", "Services (Non applicable aux importations)")
+                  : `INE: ${cat}`}
               </Badge>
             ))
           ) : (
-            <Badge variant="default">Classificação automática pendente de atualização</Badge>
+            <Badge variant="default">
+              {tri(
+                locale,
+                "Classificação automática pendente de atualização",
+                "Automatic classification pending update",
+                "Classification automatique en attente de mise à jour",
+              )}
+            </Badge>
           )}
           {(project.commodity_tags ?? []).map((tag) => (
             <Badge key={tag} variant="success">
-              Cadeia: {tag.replace(/_/g, " ")}
+              {tri(locale, "Cadeia:", "Chain:", "Filière :")} {tag.replace(/_/g, " ")}
             </Badge>
           ))}
         </div>

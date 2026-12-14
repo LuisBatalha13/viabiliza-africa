@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { BookOpen, ChevronDown, ChevronRight, ShieldCheck } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { tri } from "@/i18n/tri";
 import { getReportChapterOutline } from "./report-chapter-outline";
 
 interface ReportOutlinePreviewProps {
@@ -22,7 +23,6 @@ export function ReportOutlinePreview({
   defaultOpen = false,
 }: ReportOutlinePreviewProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const isEn = locale === "en";
   const outline = useMemo(
     () => getReportChapterOutline(reportType, deliverableFormat, locale, sector),
     [reportType, deliverableFormat, locale, sector],
@@ -38,11 +38,16 @@ export function ReportOutlinePreview({
         <div className="flex flex-wrap items-center gap-2">
           <BookOpen className="h-4 w-4 text-teal-700" />
           <span className="text-xs font-semibold text-zinc-900">
-            {isEn
-              ? "Inline Preview: Chapters & Audit Scope"
-              : "Pré-visualização do Dossiê: Capítulos Incluídos"}
+            {tri(
+              locale,
+              "Pré-visualização do Dossiê: Capítulos Incluídos",
+              "Inline Preview: Chapters & Audit Scope",
+              "Aperçu du Dossier : Chapitres & Périmètre d'Audit",
+            )}
           </span>
-          <Badge variant="info">{outline.estimatedPages} {isEn ? "pp." : "págs."}</Badge>
+          <Badge variant="info">
+            {outline.estimatedPages} {tri(locale, "págs.", "pp.", "pages")}
+          </Badge>
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
             <ShieldCheck className="h-3 w-3" /> {outline.complianceTag}
           </span>

@@ -15,6 +15,7 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n } from "@/components/providers/locale-provider";
 import { useTheme } from "@/components/providers/theme-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
@@ -146,7 +147,7 @@ export function AppSidebar({
                 }}
                 className="va-sidebar-label mb-1 flex w-full items-center justify-between px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800 transition"
               >
-                <span>{locale === "en" ? "Ecosystem & Markets" : "Ecossistema & Dados"}</span>
+                <span>{tri(locale, "Ecossistema & Dados", "Ecosystem & Markets", "Écosystème & Marchés")}</span>
                 {ecoOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
               </button>
             ) : null}

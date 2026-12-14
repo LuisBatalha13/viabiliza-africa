@@ -15,6 +15,7 @@ from typing import Any
 
 from app.domain.catalog.cost_products_700 import build_700_cost_products
 from app.domain.catalog.economic_context import SECTOR_ECONOMIC_PROFILES
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
 from app.domain.catalog.vuiff_framework import (
     compute_vuiff_assessment,
     get_country_institutional_profile,
@@ -78,11 +79,13 @@ _SUPPORT_STUDIES_BY_TIER: dict[str, list[dict[str, str]]] = {
             "code": "SUP-MKT-LITE",
             "title_pt": "Estudo Preliminar de Procura & Preços Regionais",
             "title_en": "Preliminary Demand & Regional Pricing Scan",
+            "title_fr": "Étude Préliminaire de la Demande & Prix Régionaux",
         },
         {
             "code": "SUP-LOC-SITE",
             "title_pt": "Triagem Geográfica, Energia, Água & Acessos",
             "title_en": "Site Screening, Utilities & Logistics Access",
+            "title_fr": "Repérage Géographique, Énergie, Eau & Accès Logistiques",
         },
     ],
     StudyTier.PRE_FEASIBILITY.value: [
@@ -90,11 +93,13 @@ _SUPPORT_STUDIES_BY_TIER: dict[str, list[dict[str, str]]] = {
             "code": "SUP-INPUTS",
             "title_pt": "Insumos, Matérias-Primas & Substituição de Importações",
             "title_en": "Inputs, Raw Materials & Import Substitution",
+            "title_fr": "Intrants, Matières Premières & Substitution aux Importations",
         },
         {
             "code": "SUP-TECH-OPT",
             "title_pt": "Selecção Tecnológica & Capacidade Instalada",
             "title_en": "Technology Alternatives & Plant Capacity Sizing",
+            "title_fr": "Choix Technologiques & Dimensionnement de Capacité",
         },
     ],
     StudyTier.FULL_FEASIBILITY.value: [
@@ -102,11 +107,13 @@ _SUPPORT_STUDIES_BY_TIER: dict[str, list[dict[str, str]]] = {
             "code": "SUP-EIA-ESMS",
             "title_pt": "Avaliação de Impacto Ambiental & Social (IFC PS1–PS8)",
             "title_en": "Environmental & Social Impact Assessment (IFC PS1–PS8)",
+            "title_fr": "Étude d'Impact Environnemental & Social (SFI PS1–PS8)",
         },
         {
             "code": "SUP-ENG-PIP",
             "title_pt": "Engenharia Base & Plano de Implementação (WBS / CPM)",
             "title_en": "Basic Engineering & Project Implementation Plan (WBS / CPM)",
+            "title_fr": "Ingénierie de Base & Plan de Mise en Œuvre (WBS / CPM)",
         },
     ],
     StudyTier.BANKABLE_APPRAISAL.value: [
@@ -114,27 +121,61 @@ _SUPPORT_STUDIES_BY_TIER: dict[str, list[dict[str, str]]] = {
             "code": "SUP-DFI-ECBA",
             "title_pt": "Análise Económica de Preços-Sombra (ECBA) & Covenants",
             "title_en": "Economic Cost-Benefit Shadow Pricing (ECBA) & Covenants",
+            "title_fr": "Analyse Économique Coûts-Avantages (ECBA) & Covenants",
         },
         {
             "code": "SUP-VAL-LAB",
             "title_pt": "Reconciliação Econométrica Independente (Validation Lab)",
             "title_en": "Independent Econometric Reconciliation (Validation Lab)",
+            "title_fr": "Réconciliation Économétrique Indépendante (Validation Lab)",
         },
     ],
 }
 
-_VIM_MODULES_META: tuple[tuple[str, str, str, str], ...] = (
-    ("VIM-OPP", "Ideação & Perfil de Oportunidade (±30%)", "Opportunity Identification (±30%)", "idear"),
-    ("VIM-MKT", "Mercado, Procura & TAM/SAM/SOM", "Market & Demand Appraisal", "analisar"),
-    ("VIM-TEC", "Engenharia, Tecnologia & Operações", "Technical & Operational Feasibility", "analisar"),
-    ("VIM-FIN", "Modelagem Financeira, Fluxos & Bancabilidade", "Financial Modeling & Bankability", "validar"),
-    ("VIM-ECO", "Impacto Económico, VAB & ECBA", "Economic Impact, GVA & ECBA", "validar"),
-    ("VIM-RISK", "Riscos, Sensibilidade & Monte Carlo", "Risk, Sensitivity & Monte Carlo", "estruturar"),
-    ("VIM-ESG", "Sustentabilidade, IFC PS1–PS8 & Governança", "ESG, IFC PS1–PS8 & Governance", "estruturar"),
-    ("VIM-EXP", "Expansão & Modernização (Fluxo Incremental)", "Expansion & Modernization (Incremental)", "estruturar"),
-    ("VIM-FUND", "Funding Match (Banca, DFIs & Garantias)", "Funding Match (Banks, DFIs & Guarantees)", "financiar"),
-    ("VIM-IPO", "Prontidão IPO / Mercado de Capitais", "IPO & Capital Markets Readiness", "financiar"),
+_VIM_STAGE_FR_MAP: dict[str, str] = {
+    VIMStage.IDEAR.value: "1. Idéation (Identification)",
+    VIMStage.ANALISAR.value: "2. Analyser (Marché & Technique)",
+    VIMStage.VALIDAR.value: "3. Valider (Faisabilité & Lab)",
+    VIMStage.ESTRUTURAR.value: "4. Structurer (Capital & Risques)",
+    VIMStage.FINANCIAR.value: "5. Financer (Funding & IPO)",
+    VIMStage.IMPLEMENTAR.value: "6. Mettre en Œuvre (WBS & PIP)",
+    VIMStage.MONITORIZAR.value: "7. Suivre (KPI & Covenants)",
+}
+
+_STUDY_TIER_FR_MAP: dict[str, str] = {
+    StudyTier.OPPORTUNITY.value: "Étude d'Opportunité (±30%)",
+    StudyTier.PRE_FEASIBILITY.value: "Étude de Préfaisabilité (±20%)",
+    StudyTier.FULL_FEASIBILITY.value: "Faisabilité Complète (±10%)",
+    StudyTier.BANKABLE_APPRAISAL.value: "Évaluation Bancable / IFD (±5%)",
+}
+
+_PROJECT_MODE_FR_MAP: dict[str, str] = {
+    ProjectMode.GREENFIELD.value: "Nouveau Projet (Greenfield)",
+    ProjectMode.EXPANSION_MODERNIZATION.value: "Expansion / Modernisation (Brownfield · IPPA Mod. 6)",
+}
+
+_VIM_MODULES_META: tuple[tuple[str, str, str, str, str], ...] = (
+    ("VIM-OPP", "Ideação & Perfil de Oportunidade (±30%)", "Opportunity Identification (±30%)", "Idéation & Profil d'Opportunité (±30%)", "idear"),
+    ("VIM-MKT", "Mercado, Procura & TAM/SAM/SOM", "Market & Demand Appraisal", "Marché, Demande & TAM/SAM/SOM", "analisar"),
+    ("VIM-TEC", "Engenharia, Tecnologia & Operações", "Technical & Operational Feasibility", "Ingénierie, Technologie & Opérations", "analisar"),
+    ("VIM-FIN", "Modelagem Financeira, Fluxos & Bancabilidade", "Financial Modeling & Bankability", "Modélisation Financière, Flux & Bancabilité", "validar"),
+    ("VIM-ECO", "Impacto Económico, VAB & ECBA", "Economic Impact, GVA & ECBA", "Impact Économique, VAB & ECBA", "validar"),
+    ("VIM-RISK", "Riscos, Sensibilidade & Monte Carlo", "Risk, Sensitivity & Monte Carlo", "Risques, Sensibilité & Monte-Carlo", "estruturar"),
+    ("VIM-ESG", "Sustentabilidade, IFC PS1–PS8 & Governança", "ESG, IFC PS1–PS8 & Governance", "Durabilité, SFI PS1–PS8 & Gouvernance", "estruturar"),
+    ("VIM-EXP", "Expansão & Modernização (Fluxo Incremental)", "Expansion & Modernization (Incremental)", "Expansion & Modernisation (Flux Incrémental)", "estruturar"),
+    ("VIM-FUND", "Funding Match (Banca, DFIs & Garantias)", "Funding Match (Banks, DFIs & Guarantees)", "Appariement Financier (Banques, IFD & Garanties)", "financiar"),
+    ("VIM-IPO", "Prontidão IPO / Mercado de Capitais", "IPO & Capital Markets Readiness", "Préparation IPO / Marchés de Capitaux", "financiar"),
 )
+
+
+def _localize_support_studies(tier_val: str, lang: str) -> list[dict[str, str]]:
+    return [
+        {
+            **item,
+            "title": trilingue(lang, item["title_pt"], item["title_en"], item["title_fr"]),
+        }
+        for item in _SUPPORT_STUDIES_BY_TIER[tier_val]
+    ]
 
 
 @lru_cache(maxsize=1)
@@ -161,7 +202,7 @@ def classify_viri_score(
     language: str = "pt",
 ) -> dict[str, Any]:
     """Mapeia o score universal (0–100) para Classe VIRI® (A+ a D) e Gate Go/Recycle/Drop."""
-    is_en = (language or "pt").strip().lower().startswith("en")
+    lang = normalize_report_lang(language)
     s = round(_clamp(score), 1)
     dscr_ok = dscr_min is None or dscr_min >= 1.20
     vpl_ok = vpl is None or vpl >= 0
@@ -169,42 +210,47 @@ def classify_viri_score(
     if s >= 85.0 and dscr_ok and vpl_ok:
         viri_class = "A+"
         gate = "GO"
-        tier_label = (
-            "Elite Institutional / Bankable & IPO Ready"
-            if is_en
-            else "Elite Institucional / Bancável & Pronto para DFI/IPO"
+        tier_label = trilingue(
+            lang,
+            "Elite Institucional / Bancável & Pronto para DFI/IPO",
+            "Elite Institutional / Bankable & IPO Ready",
+            "Élite Institutionnelle / Bancable & Prêt pour IFD/IPO",
         )
     elif s >= 75.0 and dscr_ok:
         viri_class = "A"
         gate = "GO"
-        tier_label = (
-            "Strong Bankable Investment"
-            if is_en
-            else "Investimento Bancável Forte"
+        tier_label = trilingue(
+            lang,
+            "Investimento Bancável Forte",
+            "Strong Bankable Investment",
+            "Investissement Bancable Solide",
         )
     elif s >= 65.0:
         viri_class = "B"
         gate = "GO_WITH_CONDITIONS"
-        tier_label = (
-            "Conditional / Investable with Covenants"
-            if is_en
-            else "Investível Condicionado (Com Condições Precedentes)"
+        tier_label = trilingue(
+            lang,
+            "Investível Condicionado (Com Condições Precedentes)",
+            "Conditional / Investable with Covenants",
+            "Investissable sous Conditions Préalables (Covenants)",
         )
     elif s >= 50.0:
         viri_class = "C"
         gate = "RECYCLE"
-        tier_label = (
-            "Pre-Bankable / Needs Capital or CAPEX Restructuring"
-            if is_en
-            else "Pré-Bancável / Reestruturar CAPEX, Dívida ou VGF"
+        tier_label = trilingue(
+            lang,
+            "Pré-Bancável / Reestruturar CAPEX, Dívida ou VGF",
+            "Pre-Bankable / Needs Capital or CAPEX Restructuring",
+            "Pré-Bancable / Restructurer le CAPEX, la Dette ou le VGF",
         )
     else:
         viri_class = "D"
         gate = "DROP"
-        tier_label = (
-            "Not Feasible in Current Structure"
-            if is_en
-            else "Inviável no Formato Actual (Redesenhar ou Descartar)"
+        tier_label = trilingue(
+            lang,
+            "Inviável no Formato Actual (Redesenhar ou Descartar)",
+            "Not Feasible in Current Structure",
+            "Non Viable en l'État (Repenser ou Abandonner)",
         )
 
     return {
@@ -217,7 +263,7 @@ def classify_viri_score(
 
 def get_vim_metadata(language: str = "pt") -> dict[str, Any]:
     """Devolve metadados canónicos da metodologia VIM® (estágios, graus UNIDO, modos, classes VIRI)."""
-    is_en = (language or "pt").strip().lower().startswith("en")
+    lang = normalize_report_lang(language)
     return {
         "methodology": VIM_NAME,
         "version": VIM_VERSION,
@@ -226,39 +272,67 @@ def get_vim_metadata(language: str = "pt") -> dict[str, Any]:
             {
                 "value": st.value,
                 "order": st.order,
-                "label": st.label_en if is_en else st.label_pt,
+                "label": trilingue(lang, st.label_pt, st.label_en, _VIM_STAGE_FR_MAP.get(st.value, st.label_en)),
                 "label_pt": st.label_pt,
                 "label_en": st.label_en,
+                "label_fr": _VIM_STAGE_FR_MAP.get(st.value, st.label_en),
             }
             for st in VIMStage
         ],
         "study_tiers": [
             {
                 "value": tier.value,
-                "label": tier.label_en if is_en else tier.label_pt,
+                "label": trilingue(lang, tier.label_pt, tier.label_en, _STUDY_TIER_FR_MAP.get(tier.value, tier.label_en)),
                 "label_pt": tier.label_pt,
                 "label_en": tier.label_en,
+                "label_fr": _STUDY_TIER_FR_MAP.get(tier.value, tier.label_en),
                 "error_margin_pct": tier.error_margin_pct,
                 "study_cost_range_pct": tier.study_cost_range_pct,
-                "support_studies": _SUPPORT_STUDIES_BY_TIER[tier.value],
+                "support_studies": _localize_support_studies(tier.value, lang),
             }
             for tier in StudyTier
         ],
         "project_modes": [
             {
                 "value": mode.value,
-                "label": mode.label_en if is_en else mode.label_pt,
+                "label": trilingue(lang, mode.label_pt, mode.label_en, _PROJECT_MODE_FR_MAP.get(mode.value, mode.label_en)),
                 "label_pt": mode.label_pt,
                 "label_en": mode.label_en,
+                "label_fr": _PROJECT_MODE_FR_MAP.get(mode.value, mode.label_en),
             }
             for mode in ProjectMode
         ],
         "viri_classes": [
-            {"code": "A+", "min_score": 85, "gate": "GO", "desc": "Institucional / IFC / AfDB / IPO Ready"},
-            {"code": "A", "min_score": 75, "gate": "GO", "desc": "Bancável Forte / Banca Comercial & DFIs"},
-            {"code": "B", "min_score": 65, "gate": "GO_WITH_CONDITIONS", "desc": "Investível com Condições Precedentes"},
-            {"code": "C", "min_score": 50, "gate": "RECYCLE", "desc": "Reestruturar CAPEX / Financiamento / VGF"},
-            {"code": "D", "min_score": 0, "gate": "DROP", "desc": "Inviável no Formato Actual"},
+            {
+                "code": "A+",
+                "min_score": 85,
+                "gate": "GO",
+                "desc": trilingue(lang, "Institucional / IFC / AfDB / IPO Ready", "Institutional / IFC / AfDB / IPO Ready", "Institutionnel / SFI / BAD / Prêt pour IPO"),
+            },
+            {
+                "code": "A",
+                "min_score": 75,
+                "gate": "GO",
+                "desc": trilingue(lang, "Bancável Forte / Banca Comercial & DFIs", "Strong Bankable / Commercial Banks & DFIs", "Bancable Solide / Banques Commerciales & IFD"),
+            },
+            {
+                "code": "B",
+                "min_score": 65,
+                "gate": "GO_WITH_CONDITIONS",
+                "desc": trilingue(lang, "Investível com Condições Precedentes", "Investable with Conditions Precedent", "Investissable sous Conditions Préalables"),
+            },
+            {
+                "code": "C",
+                "min_score": 50,
+                "gate": "RECYCLE",
+                "desc": trilingue(lang, "Reestruturar CAPEX / Financiamento / VGF", "Restructure CAPEX / Financing / VGF", "Restructurer CAPEX / Financement / VGF"),
+            },
+            {
+                "code": "D",
+                "min_score": 0,
+                "gate": "DROP",
+                "desc": trilingue(lang, "Inviável no Formato Actual", "Not Feasible in Current Format", "Non Viable en l'État"),
+            },
         ],
     }
 
@@ -296,7 +370,7 @@ def build_opportunity_profile(
     language: str = "pt",
 ) -> dict[str, Any]:
     """Gera o Project Concept Note & Investment Opportunity Profile (VIM-OPP · UNIDO ±30%)."""
-    is_en = (language or "pt").strip().lower().startswith("en")
+    lang = normalize_report_lang(language)
     sector = str(getattr(project, "sector", "other").value if hasattr(getattr(project, "sector", None), "value") else getattr(project, "sector", "other") or "other").lower()
     country = str(getattr(project, "country", "AO").value if hasattr(getattr(project, "country", None), "value") else getattr(project, "country", "AO") or "AO").upper()
     currency = str(getattr(project, "currency", "AOA").value if hasattr(getattr(project, "currency", None), "value") else getattr(project, "currency", "AOA") or "AOA").upper()
@@ -321,25 +395,34 @@ def build_opportunity_profile(
 
     if opportunity_score >= 70.0 and inv_amt > 0:
         gate = "PROCEED_TO_PRE_FEASIBILITY"
-        gate_label = (
-            "Avançar para Pré-Viabilidade (±20%)"
-            if not is_en
-            else "Proceed to Pre-Feasibility (±20%)"
+        gate_label = trilingue(
+            lang,
+            "Avançar para Pré-Viabilidade (±20%)",
+            "Proceed to Pre-Feasibility (±20%)",
+            "Passer à Préfaisabilité (±20%)",
         )
     elif opportunity_score >= 55.0:
         gate = "REFINE_CONCEPT"
-        gate_label = (
-            "Refinar Conceito & Âmbito"
-            if not is_en
-            else "Refine Concept & Scope"
+        gate_label = trilingue(
+            lang,
+            "Refinar Conceito & Âmbito",
+            "Refine Concept & Scope",
+            "Affiner le Concept & le Périmètre",
         )
     else:
         gate = "DROP_OR_PIVOT"
-        gate_label = (
-            "Rever Tese / Descartar"
-            if not is_en
-            else "Pivot or Drop Concept"
+        gate_label = trilingue(
+            lang,
+            "Rever Tese / Descartar",
+            "Pivot or Drop Concept",
+            "Réorienter ou Abandonner le Concept",
         )
+
+    from app.domain.enums.project_sector import ProjectSector
+    try:
+        sector_lbl = ProjectSector(sector).label(lang)
+    except ValueError:
+        sector_lbl = sec_prof.get("product_name_pt", sector)
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -357,22 +440,32 @@ def build_opportunity_profile(
         "concept_note": {
             "project_name": getattr(project, "name", ""),
             "company_name": getattr(project, "company_name", ""),
-            "sector_label": sec_prof.get("product_name_pt", sector),
-            "country_name": c_prof.get("name_en" if is_en else "name", country),
+            "sector_label": sector_lbl,
+            "country_name": trilingue(lang, c_prof["name"], c_prof["name_en"], c_prof.get("name_fr", c_prof["name_en"])),
             "currency": currency,
             "indicative_investment": round(inv_amt, 2),
             "capex_low_minus_30": round(inv_amt * 0.70, 2),
             "capex_high_plus_30": round(inv_amt * 1.30, 2),
             "estimated_study_budget_range": StudyTier.OPPORTUNITY.study_cost_range_pct,
-            "macro_thesis": sec_prof.get("national_economy_pt", ""),
-            "global_context": sec_prof.get("world_product_pt", ""),
-            "national_strategy": c_prof.get("strategy_en" if is_en else "strategy", ""),
+            "macro_thesis": trilingue(
+                lang,
+                sec_prof.get("national_economy_pt", ""),
+                f"{sector_lbl} supports domestic supply resilience, import substitution and formal skilled job creation.",
+                f"Le secteur « {sector_lbl} » renforce la résilience de l'offre locale, la substitution aux importations et la création d'emplois formels qualifiés.",
+            ),
+            "global_context": trilingue(
+                lang,
+                sec_prof.get("world_product_pt", ""),
+                f"Global demand in {sector_lbl} grows steadily driven by regional value chains, efficiency and DFI climate financing.",
+                f"La demande mondiale dans le secteur « {sector_lbl} » progresse durablement, portée par les chaînes de valeur régionales et les financements IFD.",
+            ),
+            "national_strategy": trilingue(lang, c_prof["strategy"], c_prof["strategy_en"], c_prof.get("strategy_fr", c_prof["strategy_en"])),
             "regulator": c_prof.get("regulator", ""),
             "import_substitution_potential_pct": round(import_subst * 100.0, 1),
             "indirect_jobs_multiplier": jobs_mult,
         },
         "acip_reference_items": acip_refs,
-        "recommended_support_studies": _SUPPORT_STUDIES_BY_TIER[StudyTier.OPPORTUNITY.value],
+        "recommended_support_studies": _localize_support_studies(StudyTier.OPPORTUNITY.value, lang),
     }
 
 
@@ -390,7 +483,7 @@ def compute_vim_assessment(
     language: str = "pt",
 ) -> dict[str, Any]:
     """Constrói o diagnóstico unificado VIM® (7 Estágios, 10 Módulos, Stage-Gate UNIDO e VIRI®)."""
-    is_en = (language or "pt").strip().lower().startswith("en")
+    lang = normalize_report_lang(language)
     s = indicators_summary or {}
     c_items = cost_items or []
     val_runs = validation_runs or []
@@ -460,7 +553,7 @@ def compute_vim_assessment(
             {
                 "code": st.value,
                 "order": st.order,
-                "label": st.label_en if is_en else st.label_pt,
+                "label": trilingue(lang, st.label_pt, st.label_en, _VIM_STAGE_FR_MAP.get(st.value, st.label_en)),
                 "status": st_status,
             }
         )
@@ -487,11 +580,11 @@ def compute_vim_assessment(
     modules = [
         {
             "code": code,
-            "name": name_en if is_en else name_pt,
+            "name": trilingue(lang, name_pt, name_en, name_fr),
             "vim_stage": st_code,
             "status": module_status_map[code],
         }
-        for code, name_pt, name_en, st_code in _VIM_MODULES_META
+        for code, name_pt, name_en, name_fr, st_code in _VIM_MODULES_META
     ]
 
     return {
@@ -500,14 +593,14 @@ def compute_vim_assessment(
             "version": VIM_VERSION,
             "index_name": VIRI_NAME,
             "current_stage": stage_enum.value,
-            "current_stage_label": stage_enum.label_en if is_en else stage_enum.label_pt,
+            "current_stage_label": trilingue(lang, stage_enum.label_pt, stage_enum.label_en, _VIM_STAGE_FR_MAP.get(stage_enum.value, stage_enum.label_en)),
             "study_tier": tier_enum.value,
-            "study_tier_label": tier_enum.label_en if is_en else tier_enum.label_pt,
+            "study_tier_label": trilingue(lang, tier_enum.label_pt, tier_enum.label_en, _STUDY_TIER_FR_MAP.get(tier_enum.value, tier_enum.label_en)),
             "error_margin_pct": tier_enum.error_margin_pct,
             "study_cost_range_pct": tier_enum.study_cost_range_pct,
             "project_mode": mode_enum.value,
-            "project_mode_label": mode_enum.label_en if is_en else mode_enum.label_pt,
-            "support_studies": _SUPPORT_STUDIES_BY_TIER[tier_enum.value],
+            "project_mode_label": trilingue(lang, mode_enum.label_pt, mode_enum.label_en, _PROJECT_MODE_FR_MAP.get(mode_enum.value, mode_enum.label_en)),
+            "support_studies": _localize_support_studies(tier_enum.value, lang),
         },
         "viri": {
             **viri,

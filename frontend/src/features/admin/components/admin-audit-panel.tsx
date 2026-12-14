@@ -27,6 +27,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import {
   AUDIT_CATEGORIES,
   buildCategoryBreakdown,
@@ -51,11 +52,11 @@ import { formatDateTime } from "@/lib/utils/format";
 
 type ViewMode = "timeline" | "table";
 
-const DATE_RANGES: { id: AuditDateRange; labelPt: string; labelEn: string }[] = [
-  { id: "today", labelPt: "Hoje", labelEn: "Today" },
-  { id: "7d", labelPt: "7 dias", labelEn: "7 days" },
-  { id: "30d", labelPt: "30 dias", labelEn: "30 days" },
-  { id: "all", labelPt: "Tudo", labelEn: "All" },
+const DATE_RANGES: { id: AuditDateRange; labelPt: string; labelEn: string; labelFr: string }[] = [
+  { id: "today", labelPt: "Hoje", labelEn: "Today", labelFr: "Aujourd'hui" },
+  { id: "7d", labelPt: "7 dias", labelEn: "7 days", labelFr: "7 jours" },
+  { id: "30d", labelPt: "30 dias", labelEn: "30 days", labelFr: "30 jours" },
+  { id: "all", labelPt: "Tudo", labelEn: "All", labelFr: "Tout" },
 ];
 
 const CATEGORY_COLORS: Record<AuditCategory, string> = {
@@ -77,7 +78,7 @@ function actorInitials(name: string) {
 
 export function AdminAuditPanel() {
   const { locale, intlLocale } = useI18n();
-  const en = locale === "en";
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const [items, setItems] = useState<AuditTrailEntry[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -181,7 +182,7 @@ export function AdminAuditPanel() {
   const grouped = useMemo(() => groupAuditByDate(filtered, locale), [filtered, locale]);
 
   function actorLabel(actorId?: string | null) {
-    if (!actorId) return en ? "System" : "Sistema";
+    if (!actorId) return t3("Sistema", "System", "Système");
     const user = userMap.get(actorId);
     return user ? user.full_name : `${actorId.slice(0, 8)}…`;
   }
@@ -189,12 +190,12 @@ export function AdminAuditPanel() {
   function copyHash(hash?: string) {
     if (!hash) return;
     void navigator.clipboard.writeText(hash);
-    toast.success(en ? "Hash copied" : "Hash copiado");
+    toast.success(t3("Hash copiado", "Hash copied", "Empreinte copiée"));
   }
 
   function handleExport() {
     exportAuditCsv(filtered, (id) => actorLabel(id), locale);
-    toast.success(en ? "CSV exported" : "CSV exportado");
+    toast.success(t3("CSV exportado", "CSV exported", "CSV exporté"));
   }
 
   function renderEntry(entry: AuditTrailEntry, index: number) {
@@ -240,7 +241,7 @@ export function AdminAuditPanel() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-bold", tone.bg, tone.text)}>
-                    {en ? meta.labelEn : meta.labelPt}
+                    {t3(meta.labelPt, meta.labelEn, meta.labelFr)}
                   </span>
                   <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-zinc-600">
                     {entry.entity_type}
@@ -259,7 +260,7 @@ export function AdminAuditPanel() {
                       href={`/projects/${entry.project_id}`}
                       className="font-semibold text-teal-700 hover:underline"
                     >
-                      {en ? "Open project" : "Abrir projecto"} →
+                      {t3("Abrir projecto", "Open project", "Ouvrir le projet")} →
                     </Link>
                   ) : null}
                 </div>
@@ -280,13 +281,13 @@ export function AdminAuditPanel() {
               <div className="grid gap-2 sm:grid-cols-2">
                 <div>
                   <p className="font-semibold uppercase tracking-wide text-zinc-400">
-                    {en ? "Entity ID" : "ID entidade"}
+                    {t3("ID entidade", "Entity ID", "ID d'entité")}
                   </p>
                   <p className="mt-0.5 break-all font-mono text-zinc-700">{entry.entity_id ?? "—"}</p>
                 </div>
                 <div>
                   <p className="font-semibold uppercase tracking-wide text-zinc-400">
-                    {en ? "Exact time" : "Hora exacta"}
+                    {t3("Hora exacta", "Exact time", "Heure exacte")}
                   </p>
                   <p className="mt-0.5 text-zinc-700">{formatDateTime(entry.created_at, intlLocale)}</p>
                 </div>
@@ -295,7 +296,9 @@ export function AdminAuditPanel() {
                 <div className="flex items-start gap-2 rounded-xl bg-zinc-50 p-3">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal-600" />
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-zinc-700">{en ? "Integrity hash" : "Hash de integridade"}</p>
+                    <p className="font-semibold text-zinc-700">
+                      {t3("Hash de integridade", "Integrity hash", "Empreinte d'intégrité")}
+                    </p>
                     <p className="mt-1 break-all font-mono text-[10px] text-zinc-600">{entry.data_hash}</p>
                   </div>
                   <button
@@ -320,7 +323,11 @@ export function AdminAuditPanel() {
   }
 
   if (loading) {
-    return <PageLoader message={en ? "Loading audit trail..." : "A carregar auditoria..."} />;
+    return (
+      <PageLoader
+        message={t3("A carregar auditoria...", "Loading audit trail...", "Chargement du journal d'audit...")}
+      />
+    );
   }
 
   return (
@@ -338,7 +345,13 @@ export function AdminAuditPanel() {
           )}
         >
           <Stethoscope className="h-4 w-4 text-rose-400" />
-          <span>{en ? "Error Flight Deck & Fixes" : "Computador de Bordo de Erros & Correcções"}</span>
+          <span>
+            {t3(
+              "Computador de Bordo de Erros & Correcções",
+              "Error Flight Deck & Fixes",
+              "Cockpit des Erreurs & Correctifs",
+            )}
+          </span>
           {openErrorCount > 0 ? (
             <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-bold text-white">
               {openErrorCount}
@@ -356,7 +369,9 @@ export function AdminAuditPanel() {
           )}
         >
           <Activity className="h-4 w-4" />
-          <span>{en ? "Global Activity Trail" : "Trilho Global de Actividade"}</span>
+          <span>
+            {t3("Trilho Global de Actividade", "Global Activity Trail", "Journal Global d'Activité")}
+          </span>
         </button>
       </div>
 
@@ -372,7 +387,7 @@ export function AdminAuditPanel() {
           <div>
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-200">
               <Activity className="h-4 w-4" />
-              {en ? "Smart audit" : "Auditoria inteligente"}
+              {t3("Auditoria inteligente", "Smart audit", "Audit intelligent")}
               {liveMode ? (
                 <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                   <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -380,11 +395,15 @@ export function AdminAuditPanel() {
                 </span>
               ) : null}
             </p>
-            <h2 className="mt-1 text-2xl font-bold">{en ? "Global activity trail" : "Trilho global de actividade"}</h2>
+            <h2 className="mt-1 text-2xl font-bold">
+              {t3("Trilho global de actividade", "Global activity trail", "Journal global d'activité")}
+            </h2>
             <p className="mt-1 max-w-xl text-sm text-violet-100/80">
-              {en
-                ? "Every client action across projects — reports, budgets, ingestion and system events."
-                : "Todas as acções dos clientes nos projectos — relatórios, orçamentos, ingestão e sistema."}
+              {t3(
+                "Todas as acções dos clientes nos projectos — relatórios, orçamentos, ingestão e sistema.",
+                "Every client action across projects — reports, budgets, ingestion and system events.",
+                "Toutes les actions des clients sur les projets — rapports, budgets, ingestion et système.",
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -396,7 +415,7 @@ export function AdminAuditPanel() {
                 liveMode && "ring-2 ring-emerald-400/50",
               )}
               onClick={() => setLiveMode((v) => !v)}
-              title={en ? "Auto-refresh every 45s" : "Actualização automática a cada 45s"}
+              title={t3("Actualização automática a cada 45s", "Auto-refresh every 45s", "Actualisation automatique toutes les 45 s")}
             >
               <Zap className={cn("h-4 w-4", liveMode && "text-emerald-300")} />
             </Button>
@@ -428,7 +447,7 @@ export function AdminAuditPanel() {
                 )}
               >
                 <GitCommitHorizontal className="h-3.5 w-3.5" />
-                Timeline
+                {t3("Cronologia", "Timeline", "Chronologie")}
               </button>
               <button
                 type="button"
@@ -439,7 +458,7 @@ export function AdminAuditPanel() {
                 )}
               >
                 <LayoutList className="h-3.5 w-3.5" />
-                Tabela
+                {t3("Tabela", "Table", "Tableau")}
               </button>
             </div>
           </div>
@@ -447,10 +466,10 @@ export function AdminAuditPanel() {
 
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: en ? "Total records" : "Total registos", value: total, icon: Sparkles },
-            { label: en ? "Today" : "Hoje", value: stats.todayCount, icon: TrendingUp },
-            { label: en ? "Report events" : "Eventos relatório", value: stats.reports, icon: Activity },
-            { label: en ? "Active actors" : "Actores activos", value: stats.actors, icon: Users },
+            { label: t3("Total registos", "Total records", "Total enregistrements"), value: total, icon: Sparkles },
+            { label: t3("Hoje", "Today", "Aujourd'hui"), value: stats.todayCount, icon: TrendingUp },
+            { label: t3("Eventos relatório", "Report events", "Événements rapport"), value: stats.reports, icon: Activity },
+            { label: t3("Actores activos", "Active actors", "Acteurs actifs"), value: stats.actors, icon: Users },
           ].map((s) => (
             <div
               key={s.label}
@@ -476,7 +495,7 @@ export function AdminAuditPanel() {
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-amber-800">
-              {en ? "Smart insight" : "Insight inteligente"}
+              {t3("Insight inteligente", "Smart insight", "Analyse intelligente")}
             </p>
             <p className="mt-0.5 text-sm text-amber-900/90">{insight}</p>
           </div>
@@ -488,7 +507,7 @@ export function AdminAuditPanel() {
         <Card className="overflow-hidden p-0">
           <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-3">
             <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
-              {en ? "7-day activity" : "Actividade 7 dias"}
+              {t3("Actividade 7 dias", "7-day activity", "Activité sur 7 jours")}
             </p>
           </div>
           <div className="flex h-32 items-end gap-1.5 px-4 pb-4 pt-6">
@@ -512,19 +531,21 @@ export function AdminAuditPanel() {
         <Card className="overflow-hidden p-0">
           <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-3">
             <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
-              {en ? "By category" : "Por categoria"}
+              {t3("Por categoria", "By category", "Par catégorie")}
             </p>
           </div>
           <div className="space-y-3 px-4 py-4">
             {categoryBreakdown.length === 0 ? (
-              <p className="text-sm text-zinc-400">{en ? "No data" : "Sem dados"}</p>
+              <p className="text-sm text-zinc-400">{t3("Sem dados", "No data", "Aucune donnée")}</p>
             ) : (
               categoryBreakdown.map((row) => {
                 const catMeta = AUDIT_CATEGORIES.find((c) => c.id === row.category);
                 return (
                   <div key={row.category}>
                     <div className="mb-1 flex justify-between text-xs">
-                      <span className="font-semibold text-zinc-700">{en ? catMeta?.labelEn : catMeta?.labelPt}</span>
+                      <span className="font-semibold text-zinc-700">
+                        {catMeta ? t3(catMeta.labelPt, catMeta.labelEn, catMeta.labelFr) : ""}
+                      </span>
                       <span className="text-zinc-500">
                         {row.count} · {row.pct}%
                       </span>
@@ -545,12 +566,14 @@ export function AdminAuditPanel() {
         <Card className="overflow-hidden p-0">
           <div className="border-b border-zinc-100 bg-zinc-50/80 px-4 py-3">
             <p className="text-xs font-bold uppercase tracking-wide text-zinc-500">
-              {en ? "Top actors" : "Top actores"}
+              {t3("Top actores", "Top actors", "Principaux acteurs")}
             </p>
           </div>
           <div className="divide-y divide-zinc-100">
             {topActors.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-zinc-400">{en ? "No actors yet" : "Sem actores"}</p>
+              <p className="px-4 py-6 text-sm text-zinc-400">
+                {t3("Sem actores", "No actors yet", "Aucun acteur pour le moment")}
+              </p>
             ) : (
               topActors.map((actor, i) => (
                 <div key={actor.id} className="flex items-center gap-3 px-4 py-3">
@@ -587,7 +610,7 @@ export function AdminAuditPanel() {
                     : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200",
                 )}
               >
-                {en ? c.labelEn : c.labelPt}
+                {t3(c.labelPt, c.labelEn, c.labelFr)}
               </button>
             ))}
           </div>
@@ -603,7 +626,7 @@ export function AdminAuditPanel() {
                     dateRange === r.id ? "bg-white text-violet-700 shadow-sm" : "text-zinc-500 hover:text-zinc-700",
                   )}
                 >
-                  {en ? r.labelEn : r.labelPt}
+                  {t3(r.labelPt, r.labelEn, r.labelFr)}
                 </button>
               ))}
             </div>
@@ -614,14 +637,18 @@ export function AdminAuditPanel() {
             >
               {entityTypes.map((t) => (
                 <option key={t} value={t}>
-                  {t === "all" ? (en ? "All entities" : "Todas entidades") : t}
+                  {t === "all" ? t3("Todas entidades", "All entities", "Toutes les entités") : t}
                 </option>
               ))}
             </select>
             <div className="relative min-w-[14rem] flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
               <Input
-                placeholder={en ? "Search actor, action, project..." : "Pesquisar actor, acção, projecto..."}
+                placeholder={t3(
+                  "Pesquisar actor, acção, projecto...",
+                  "Search actor, action, project...",
+                  "Rechercher acteur, action, projet...",
+                )}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="pl-9"
@@ -632,11 +659,11 @@ export function AdminAuditPanel() {
       </div>
 
       <p className="text-sm text-zinc-500">
-        {filtered.length} / {total} {en ? "events shown" : "eventos visíveis"}
+        {filtered.length} / {total} {t3("eventos visíveis", "events shown", "événements affichés")}
         {dateRange !== "all" ? (
           <span className="text-zinc-400">
             {" "}
-            · {en ? "filtered by period" : "filtrado por período"}
+            · {t3("filtrado por período", "filtered by period", "filtré par période")}
           </span>
         ) : null}
       </p>
@@ -645,10 +672,18 @@ export function AdminAuditPanel() {
         <Card className="flex flex-col items-center justify-center py-16 text-center">
           <ShieldCheck className="mb-3 h-12 w-12 text-zinc-300" />
           <p className="font-semibold text-zinc-700">
-            {en ? "No events match your filters" : "Nenhum evento corresponde aos filtros"}
+            {t3(
+              "Nenhum evento corresponde aos filtros",
+              "No events match your filters",
+              "Aucun événement ne correspond aux filtres",
+            )}
           </p>
           <p className="mt-1 text-sm text-zinc-500">
-            {en ? "Try adjusting category, date range or search." : "Experimente ajustar categoria, período ou pesquisa."}
+            {t3(
+              "Experimente ajustar categoria, período ou pesquisa.",
+              "Try adjusting category, date range or search.",
+              "Essayez d'ajuster la catégorie, la période ou la recherche.",
+            )}
           </p>
         </Card>
       ) : view === "timeline" ? (
@@ -672,11 +707,11 @@ export function AdminAuditPanel() {
             <table className="min-w-full text-sm">
               <thead className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase text-zinc-500">
                 <tr>
-                  <th className="px-4 py-3">{en ? "When" : "Quando"}</th>
-                  <th className="px-4 py-3">{en ? "Action" : "Acção"}</th>
-                  <th className="px-4 py-3">{en ? "Entity" : "Entidade"}</th>
-                  <th className="px-4 py-3">{en ? "Actor" : "Actor"}</th>
-                  <th className="px-4 py-3">{en ? "Project" : "Projecto"}</th>
+                  <th className="px-4 py-3">{t3("Quando", "When", "Quand")}</th>
+                  <th className="px-4 py-3">{t3("Acção", "Action", "Action")}</th>
+                  <th className="px-4 py-3">{t3("Entidade", "Entity", "Entité")}</th>
+                  <th className="px-4 py-3">{t3("Actor", "Actor", "Acteur")}</th>
+                  <th className="px-4 py-3">{t3("Projecto", "Project", "Projet")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -698,7 +733,7 @@ export function AdminAuditPanel() {
                           )}
                         >
                           <Icon className="h-3 w-3" />
-                          {en ? meta.labelEn : meta.labelPt}
+                          {t3(meta.labelPt, meta.labelEn, meta.labelFr)}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-medium text-zinc-700">{entry.entity_type}</td>
@@ -724,7 +759,9 @@ export function AdminAuditPanel() {
       {items.length < total ? (
         <div className="flex justify-center">
           <Button variant="outline" disabled={loadingMore} onClick={() => void load(items.length, true)}>
-            {loadingMore ? (en ? "Loading..." : "A carregar...") : en ? "Load more events" : "Carregar mais eventos"}
+            {loadingMore
+              ? t3("A carregar...", "Loading...", "Chargement...")
+              : t3("Carregar mais eventos", "Load more events", "Charger plus d'événements")}
           </Button>
         </div>
       ) : null}

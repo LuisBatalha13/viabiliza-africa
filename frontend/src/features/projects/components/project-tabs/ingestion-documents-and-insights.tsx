@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
+import { tri } from "@/i18n/tri";
 import type { Budget, ProformaInvoice } from "@/lib/types/ingestion";
 import type { Project } from "@/lib/types/project";
 
@@ -94,7 +95,7 @@ export function IngestionDocumentsSection({
                       loading={approvingBudgetId === budget.id}
                       onClick={() => onApproveBudget(budget.id)}
                     >
-                      {locale === "en" ? "Approve" : "Aprovar"}
+                      {tri(locale, "Aprovar", "Approve", "Approuver")}
                     </Button>
                   ) : null}
                 </div>
@@ -108,11 +109,12 @@ export function IngestionDocumentsSection({
         <CardHeader
           compact
           title={t("ingestion.proformas")}
-          description={
-            locale === "en"
-              ? `${proformas.length} invoice(s) · UC17`
-              : `${proformas.length} fatura(s) · UC17`
-          }
+          description={tri(
+            locale,
+            `${proformas.length} fatura(s) · UC17`,
+            `${proformas.length} invoice(s) · UC17`,
+            `${proformas.length} facture(s) · UC17`,
+          )}
         />
         {proformas.length === 0 ? (
           <EmptyState compact title={t("ingestion.noProformas")} description={t("ingestion.noProformasDesc")} />
@@ -177,7 +179,7 @@ export function IngestionInsightsSection({
             {project.mission ? (
               <div className="rounded-xl border border-teal-100 bg-teal-50/40 p-4">
                 <p className="text-[10px] font-bold uppercase text-teal-800">
-                  {locale === "en" ? "Mission" : "Missão"}
+                  {tri(locale, "Missão", "Mission", "Mission")}
                 </p>
                 <p className="mt-2 text-sm leading-relaxed">{project.mission}</p>
               </div>
@@ -185,7 +187,7 @@ export function IngestionInsightsSection({
             {project.vision ? (
               <div className="rounded-xl border border-teal-100 bg-teal-50/40 p-4">
                 <p className="text-[10px] font-bold uppercase text-teal-800">
-                  {locale === "en" ? "Vision" : "Visão"}
+                  {tri(locale, "Visão", "Vision", "Vision")}
                 </p>
                 <p className="mt-2 text-sm leading-relaxed">{project.vision}</p>
               </div>
@@ -194,12 +196,13 @@ export function IngestionInsightsSection({
         ) : (
           <EmptyState
             compact
-            title={locale === "en" ? "No insights yet" : "Sem insights ainda"}
-            description={
-              locale === "en"
-                ? "Generate Mission, Vision, SWOT and risks automatically."
-                : "Gere Missão, Visão, SWOT e riscos automaticamente."
-            }
+            title={tri(locale, "Sem insights ainda", "No insights yet", "Aucun aperçu pour le moment")}
+            description={tri(
+              locale,
+              "Gere Missão, Visão, SWOT e riscos automaticamente.",
+              "Generate Mission, Vision, SWOT and risks automatically.",
+              "Générez automatiquement Mission, Vision, SWOT et risques.",
+            )}
           />
         )}
         {(project.core_values?.length ?? 0) > 0 ? (
@@ -214,20 +217,12 @@ export function IngestionInsightsSection({
         {project.swot_analysis && Object.keys(project.swot_analysis).length > 0 ? (
           <div className="grid gap-3 sm:grid-cols-2">
             {(["strengths", "weaknesses", "opportunities", "threats"] as const).map((key) => {
-              const labels =
-                locale === "en"
-                  ? {
-                      strengths: "Strengths",
-                      weaknesses: "Weaknesses",
-                      opportunities: "Opportunities",
-                      threats: "Threats",
-                    }
-                  : {
-                      strengths: "Forças",
-                      weaknesses: "Fraquezas",
-                      opportunities: "Oportunidades",
-                      threats: "Ameaças",
-                    };
+              const labels = {
+                strengths: tri(locale, "Forças", "Strengths", "Forces"),
+                weaknesses: tri(locale, "Fraquezas", "Weaknesses", "Faiblesses"),
+                opportunities: tri(locale, "Oportunidades", "Opportunities", "Opportunités"),
+                threats: tri(locale, "Ameaças", "Threats", "Menaces"),
+              };
               const swotItems = project.swot_analysis?.[key] ?? [];
               if (!swotItems.length) return null;
               return (

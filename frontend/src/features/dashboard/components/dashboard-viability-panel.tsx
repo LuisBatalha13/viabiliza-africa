@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ViabilityBentoShowcase } from "@/features/projects/components/viability-bento-showcase";
 import { analysisApi } from "@/lib/api/analysis-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -139,7 +140,6 @@ export function DashboardViabilityPanel({
   enterDelay = 0,
 }: DashboardViabilityPanelProps) {
   const { locale, intlLocale } = useI18n();
-  const isEn = locale === "en";
 
   const [selectedId, setSelectedId] = useState<string>("");
   const [analysis, setAnalysis] = useState<FinancialAnalysis | null>(null);
@@ -257,7 +257,12 @@ export function DashboardViabilityPanel({
     try {
       await analysisApi.calculateIndicators(selectedId);
       toast.success(
-        isEn ? "Viability analysis calculated!" : "Análise de viabilidade calculada!",
+        tri(
+          locale,
+          "Análise de viabilidade calculada!",
+          "Viability analysis calculated!",
+          "Analyse de viabilité calculée !",
+        ),
       );
       const target = projects.find((p) => p.id === selectedId);
       if (target) {
@@ -267,9 +272,12 @@ export function DashboardViabilityPanel({
       toast.error(
         error instanceof ApiError
           ? error.message
-          : isEn
-            ? "Could not calculate indicators."
-            : "Não foi possível calcular os indicadores.",
+          : tri(
+              locale,
+              "Não foi possível calcular os indicadores.",
+              "Could not calculate indicators.",
+              "Impossible de calculer les indicateurs.",
+            ),
       );
     } finally {
       setCalculating(false);
@@ -285,21 +293,27 @@ export function DashboardViabilityPanel({
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-base font-semibold text-zinc-900">
-                {isEn
-                  ? "Executive Viability & Cash Flow Overview"
-                  : "Painel Executivo de Viabilidade e Fluxo de Caixa"}
+                {tri(
+                  locale,
+                  "Painel Executivo de Viabilidade e Fluxo de Caixa",
+                  "Executive Viability & Cash Flow Overview",
+                  "Tableau Exécutif de Viabilité et Flux de Trésorerie",
+                )}
               </h2>
               <p className="mt-1 text-sm text-zinc-500">
-                {isEn
-                  ? "Create your first project to unlock VPL, TIR, ROI, Payback, cumulative cash flow, operational performance, CAPEX and OPEX charts here."
-                  : "Crie o seu primeiro projecto para visualizar aqui os indicadores (VPL, TIR, ROI, Payback) e os 4 gráficos completos de fluxo de caixa, desempenho operacional, CAPEX e OPEX."}
+                {tri(
+                  locale,
+                  "Crie o seu primeiro projecto para visualizar aqui os indicadores (VPL, TIR, ROI, Payback) e os 4 gráficos completos de fluxo de caixa, desempenho operacional, CAPEX e OPEX.",
+                  "Create your first project to unlock VPL, TIR, ROI, Payback, cumulative cash flow, operational performance, CAPEX and OPEX charts here.",
+                  "Créez votre premier projet pour débloquer ici les indicateurs (VAN, TRI, ROI, Payback) et les 4 graphiques de flux de trésorerie, performance opérationnelle, CAPEX et OPEX.",
+                )}
               </p>
             </div>
             {canCreate ? (
               <Link href="/projects/new">
                 <Button size="sm">
                   <Plus className="h-4 w-4" />{" "}
-                  {isEn ? "New project" : "Novo projecto"}
+                  {tri(locale, "Novo projecto", "New project", "Nouveau projet")}
                 </Button>
               </Link>
             ) : null}
@@ -318,11 +332,16 @@ export function DashboardViabilityPanel({
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500" />
           <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
-            {isEn ? "Project Viability Overview" : "Visão Financeira do Projecto"}
+            {tri(
+              locale,
+              "Visão Financeira do Projecto",
+              "Project Viability Overview",
+              "Vue Financière du Projet",
+            )}
           </h2>
           {projects.length > 0 ? (
             <select
-              aria-label={isEn ? "Select project" : "Seleccionar projecto"}
+              aria-label={tri(locale, "Seleccionar projecto", "Select project", "Sélectionner un projet")}
               value={selectedId}
               onChange={(e) => handleSelectChange(e.target.value)}
               className="h-8 max-w-[260px] rounded-lg border border-zinc-200 bg-zinc-50 px-2.5 text-xs font-semibold text-zinc-800 focus:border-emerald-600 focus:outline-none"
@@ -343,7 +362,12 @@ export function DashboardViabilityPanel({
               className="h-7 px-2.5 text-[11px]"
             >
               <Play className="h-3 w-3" />{" "}
-              {isEn ? "Save official calculation" : "Gravar cálculo oficial"}
+              {tri(
+                locale,
+                "Gravar cálculo oficial",
+                "Save official calculation",
+                "Enregistrer le calcul officiel",
+              )}
             </Button>
           ) : null}
         </div>
@@ -353,7 +377,9 @@ export function DashboardViabilityPanel({
             href={`/projects/${selectedProject.id}?tab=analysis`}
             className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:text-emerald-800"
           >
-            <span>{isEn ? "Open full analysis" : "Abrir análise completa"}</span>
+            <span>
+              {tri(locale, "Abrir análise completa", "Open full analysis", "Ouvrir l'analyse complète")}
+            </span>
             <ArrowUpRight className="h-3.5 w-3.5" />
           </Link>
         ) : null}

@@ -5,6 +5,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 const SIZE_CLASS = {
@@ -36,6 +38,7 @@ export function Modal({
   size?: keyof typeof SIZE_CLASS;
   bodyClassName?: string;
 }) {
+  const { locale } = useI18n();
   const [mounted, setMounted] = useState(open);
   const [visible, setVisible] = useState(false);
   const [portalReady, setPortalReady] = useState(false);
@@ -101,7 +104,7 @@ export function Modal({
               <p className="mt-1 text-sm leading-snug text-zinc-500">{description}</p>
             ) : null}
           </div>
-          <Button variant="ghost" size="sm" onClick={onClose} aria-label="Fechar" className="shrink-0">
+          <Button variant="ghost" size="sm" onClick={onClose} aria-label={tri(locale, "Fechar", "Close", "Fermer")} className="shrink-0">
             <X className="h-4 w-4" />
           </Button>
         </div>

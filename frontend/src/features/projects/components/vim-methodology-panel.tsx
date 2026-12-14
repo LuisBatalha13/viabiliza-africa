@@ -18,6 +18,7 @@ import { VimDepthSummary } from "@/features/projects/components/vim-depth-summar
 import { projectsApi } from "@/lib/api/projects-api";
 import { ApiError } from "@/lib/api/http-client";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { Project, VimAssessmentResponse } from "@/lib/types/project";
 
 interface VimMethodologyPanelProps {
@@ -46,8 +47,7 @@ export function VimMethodologyPanel({
   canEdit,
   onUpdate,
 }: VimMethodologyPanelProps) {
-  const { locale, formatMoney } = useI18n();
-  const isEn = locale === "en";
+  const { locale, intlLocale, formatMoney } = useI18n();
   const [assessment, setAssessment] = useState<VimAssessmentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [generatingOpp, setGeneratingOpp] = useState(false);
@@ -77,9 +77,12 @@ export function VimMethodologyPanel({
   }) {
     if (!canEdit || !project.status || project.status !== "draft") {
       toast.info(
-        isEn
-          ? "Stage-Gate configuration can be edited while project status is Draft."
-          : "A configuração VIM pode ser alterada enquanto o projecto está em Rascunho.",
+        tri(
+          locale,
+          "A configuração VIM pode ser alterada enquanto o projecto está em Rascunho.",
+          "Stage-Gate configuration can be edited while project status is Draft.",
+          "La configuration VIM peut être modifiée tant que le projet est en Brouillon.",
+        ),
       );
       return;
     }
@@ -87,15 +90,18 @@ export function VimMethodologyPanel({
     try {
       const updated = await projectsApi.update(project.id, patch);
       onUpdate(updated);
-      toast.success(isEn ? "VIM® configuration updated" : "Configuração VIM® actualizada");
+      toast.success(tri(locale, "Configuração VIM® actualizada", "VIM® configuration updated", "Configuration VIM® mise à jour"));
       await loadAssessment();
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
-          : isEn
-            ? "Could not update VIM® settings"
-            : "Falha ao actualizar configuração VIM®",
+          : tri(
+              locale,
+              "Falha ao actualizar configuração VIM®",
+              "Could not update VIM® settings",
+              "Échec de la mise à jour VIM®",
+            ),
       );
     } finally {
       setSavingConfig(false);
@@ -116,18 +122,24 @@ export function VimMethodologyPanel({
         project_mode: res.project_mode,
       });
       toast.success(
-        isEn
-          ? "Opportunity Profile (±30% · ACIP) generated"
-          : "Perfil de Oportunidade (±30% · ACIP) gerado com sucesso",
+        tri(
+          locale,
+          "Perfil de Oportunidade (±30% · ACIP) gerado com sucesso",
+          "Opportunity Profile (±30% · ACIP) generated",
+          "Profil d'Opportunité (±30% · ACIP) généré avec succès",
+        ),
       );
       await loadAssessment();
     } catch (err) {
       toast.error(
         err instanceof ApiError
           ? err.message
-          : isEn
-            ? "Could not generate Opportunity Profile"
-            : "Erro ao gerar Perfil de Oportunidade",
+          : tri(
+              locale,
+              "Erro ao gerar Perfil de Oportunidade",
+              "Could not generate Opportunity Profile",
+              "Impossible de générer le Profil d'Opportunité",
+            ),
       );
     } finally {
       setGeneratingOpp(false);
@@ -143,19 +155,26 @@ export function VimMethodologyPanel({
     <Card variant="panel" className="rounded-none border-[var(--border-subtle)]">
       <CardHeader
         eyebrow="VIM® · VIABILIZA INVESTMENT METHODOLOGY"
-        title={
-          isEn
-            ? "VIM® 7-Stage Lifecycle & VIRI® Readiness Index"
-            : "Ciclo de Vida VIM® (7 Estágios) & Índice VIRI®"
-        }
+        title={tri(
+          locale,
+          "Ciclo de Vida VIM® (7 Estágios) & Índice VIRI®",
+          "VIM® 7-Stage Lifecycle & VIRI® Readiness Index",
+          "Cycle de Vie VIM® (7 Phases) & Indice VIRI®",
+        )}
         description={
           meth
-            ? `${meth.study_tier_label} · ${meth.project_mode_label} · ${
-                isEn ? "Study cost benchmark" : "Custo estudo ref."
-              }: ${meth.study_cost_range_pct}`
-            : isEn
-              ? "Unified UNIDO IPPA Stage-Gates, VUIFF Engine & Validation Lab"
-              : "Stage-Gates UNIDO IPPA (±30% / ±20% / ±10%), Motor VUIFF & Validation Lab"
+            ? `${meth.study_tier_label} · ${meth.project_mode_label} · ${tri(
+                locale,
+                "Custo estudo ref.",
+                "Study cost benchmark",
+                "Coût d'étude réf.",
+              )}: ${meth.study_cost_range_pct}`
+            : tri(
+                locale,
+                "Stage-Gates UNIDO IPPA (±30% / ±20% / ±10%), Motor VUIFF & Validation Lab",
+                "Unified UNIDO IPPA Stage-Gates, VUIFF Engine & Validation Lab",
+                "Jalons ONUDI IPPA (±30% / ±20% / ±10%), Moteur VUIFF & Validation Lab",
+              )
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -177,12 +196,13 @@ export function VimMethodologyPanel({
               >
                 <Sparkles className="h-4 w-4" />
                 {opp?.scores
-                  ? isEn
-                    ? "Refresh VIM-OPP (±30%)"
-                    : "Actualizar VIM-OPP (±30%)"
-                  : isEn
-                    ? "Generate Opportunity Profile (±30%)"
-                    : "Gerar Perfil Oportunidade (±30%)"}
+                  ? tri(locale, "Actualizar VIM-OPP (±30%)", "Refresh VIM-OPP (±30%)", "Actualiser VIM-OPP (±30%)")
+                  : tri(
+                      locale,
+                      "Gerar Perfil Oportunidade (±30%)",
+                      "Generate Opportunity Profile (±30%)",
+                      "Générer Profil d'Opportunité (±30%)",
+                    )}
               </Button>
             ) : null}
           </div>
@@ -192,52 +212,52 @@ export function VimMethodologyPanel({
       {/* Controles Stage-Gate & Modo (Greenfield vs Expansão IPPA Mód. 6) */}
       <div className="mb-4 grid gap-3 sm:grid-cols-3">
         <Select
-          label={isEn ? "UNIDO Stage-Gate Precision" : "Grau de Estudo (UNIDO Gate)"}
+          label={tri(locale, "Grau de Estudo (UNIDO Gate)", "UNIDO Stage-Gate Precision", "Niveau d'Étude (Jalon ONUDI)")}
           value={project.study_tier || "full_feasibility"}
           disabled={!canEdit || !isDraft || savingConfig}
           onChange={(e) => void handlePatchVim({ study_tier: e.target.value })}
         >
           <option value="opportunity">
-            {isEn ? "Opportunity Study (±30%)" : "Estudo de Oportunidade (±30%)"}
+            {tri(locale, "Estudo de Oportunidade (±30%)", "Opportunity Study (±30%)", "Étude d'Opportunité (±30%)")}
           </option>
           <option value="pre_feasibility">
-            {isEn ? "Pre-Feasibility (±20%)" : "Pré-Viabilidade (±20%)"}
+            {tri(locale, "Pré-Viabilidade (±20%)", "Pre-Feasibility (±20%)", "Pré-Faisabilité (±20%)")}
           </option>
           <option value="full_feasibility">
-            {isEn ? "Full Feasibility (±10%)" : "Viabilidade Completa (±10%)"}
+            {tri(locale, "Viabilidade Completa (±10%)", "Full Feasibility (±10%)", "Faisabilité Complète (±10%)")}
           </option>
           <option value="bankable_appraisal">
-            {isEn ? "Bankable Appraisal (±5%)" : "Appraisal Bancável / DFI (±5%)"}
+            {tri(locale, "Appraisal Bancável / DFI (±5%)", "Bankable Appraisal (±5%)", "Évaluation Bancable / DFI (±5%)")}
           </option>
         </Select>
 
         <Select
-          label={isEn ? "Project Mode (IPPA Mod. 6)" : "Modo de Implantação (IPPA Mód. 6)"}
+          label={tri(locale, "Modo de Implantação (IPPA Mód. 6)", "Project Mode (IPPA Mod. 6)", "Mode d'Implantation (IPPA Mod. 6)")}
           value={project.project_mode || "greenfield"}
           disabled={!canEdit || !isDraft || savingConfig}
           onChange={(e) => void handlePatchVim({ project_mode: e.target.value })}
         >
           <option value="greenfield">
-            {isEn ? "New Venture (Greenfield)" : "Novo Projecto (Greenfield)"}
+            {tri(locale, "Novo Projecto (Greenfield)", "New Venture (Greenfield)", "Nouveau Projet (Greenfield)")}
           </option>
           <option value="expansion_modernization">
-            {isEn ? "Expansion / Modernization (Brownfield)" : "Expansão / Modernização (Brownfield)"}
+            {tri(locale, "Expansão / Modernização (Brownfield)", "Expansion / Modernization (Brownfield)", "Expansion / Modernisation (Brownfield)")}
           </option>
         </Select>
 
         <Select
-          label={isEn ? "Active VIM® Stage" : "Estágio Activo VIM®"}
+          label={tri(locale, "Estágio Activo VIM®", "Active VIM® Stage", "Phase Active VIM®")}
           value={project.vim_stage || "analisar"}
           disabled={!canEdit || !isDraft || savingConfig}
           onChange={(e) => void handlePatchVim({ vim_stage: e.target.value })}
         >
-          <option value="idear">1. IDEAR</option>
-          <option value="analisar">2. ANALISAR</option>
-          <option value="validar">3. VALIDAR</option>
-          <option value="estruturar">4. ESTRUTURAR</option>
-          <option value="financiar">5. FINANCIAR</option>
-          <option value="implementar">6. IMPLEMENTAR</option>
-          <option value="monitorizar">7. MONITORIZAR</option>
+          <option value="idear">{tri(locale, "1. IDEAR", "1. IDEATE", "1. IDÉER")}</option>
+          <option value="analisar">{tri(locale, "2. ANALISAR", "2. ANALYZE", "2. ANALYSER")}</option>
+          <option value="validar">{tri(locale, "3. VALIDAR", "3. VALIDATE", "3. VALIDER")}</option>
+          <option value="estruturar">{tri(locale, "4. ESTRUTURAR", "4. STRUCTURE", "4. STRUCTURER")}</option>
+          <option value="financiar">{tri(locale, "5. FINANCIAR", "5. FINANCE", "5. FINANCER")}</option>
+          <option value="implementar">{tri(locale, "6. IMPLEMENTAR", "6. IMPLEMENT", "6. METTRE EN ŒUVRE")}</option>
+          <option value="monitorizar">{tri(locale, "7. MONITORIZAR", "7. MONITOR", "7. SUIVRE")}</option>
         </Select>
       </div>
 
@@ -277,7 +297,7 @@ export function VimMethodologyPanel({
         </div>
       ) : loading ? (
         <p className="mb-4 text-xs text-zinc-500">
-          {isEn ? "Loading VIM® lifecycle…" : "A carregar diagnóstico VIM®…"}
+          {tri(locale, "A carregar diagnóstico VIM®…", "Loading VIM® lifecycle…", "Chargement du cycle de vie VIM®…")}
         </p>
       ) : null}
 
@@ -287,7 +307,7 @@ export function VimMethodologyPanel({
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                VIM-OPP · {isEn ? "Opportunity Study (±30%)" : "Perfil de Oportunidade & Concept Note (±30%)"}
+                VIM-OPP · {tri(locale, "Perfil de Oportunidade & Concept Note (±30%)", "Opportunity Study (±30%)", "Étude d'Opportunité & Note Conceptuelle (±30%)")}
               </p>
               <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
                 {opp.gate_label}
@@ -295,13 +315,13 @@ export function VimMethodologyPanel({
             </div>
             <div className="flex flex-wrap gap-2">
               <Badge variant="success">
-                Opportunity {opp.scores.opportunity_score.toFixed(1)}
+                {tri(locale, "Oportunidade", "Opportunity", "Opportunité")} {opp.scores.opportunity_score.toFixed(1)}
               </Badge>
               <Badge variant="info">
-                Sector {opp.scores.sector_attractiveness_score.toFixed(1)}
+                {tri(locale, "Sector", "Sector", "Secteur")} {opp.scores.sector_attractiveness_score.toFixed(1)}
               </Badge>
               <Badge variant="default">
-                Market {opp.scores.market_potential_score.toFixed(1)}
+                {tri(locale, "Mercado", "Market", "Marché")} {opp.scores.market_potential_score.toFixed(1)}
               </Badge>
             </div>
           </div>
@@ -310,7 +330,7 @@ export function VimMethodologyPanel({
             <div className="grid gap-3 md:grid-cols-2">
               <div className="border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 text-xs">
                 <p className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {isEn ? "Macro & Sector Thesis" : "Tese Macro & Sectorial"}
+                  {tri(locale, "Tese Macro & Sectorial", "Macro & Sector Thesis", "Thèse Macro & Sectorielle")}
                 </p>
                 <p className="mt-1 leading-relaxed text-zinc-600 dark:text-zinc-400">
                   {opp.concept_note.macro_thesis || opp.concept_note.global_context}
@@ -325,7 +345,7 @@ export function VimMethodologyPanel({
               </div>
               <div className="border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 text-xs">
                 <p className="font-semibold text-zinc-900 dark:text-zinc-100">
-                  {isEn ? "ACIP Sector Cost Benchmarks (Top 6)" : "Benchmarks ACIP do Sector (Top 6)"}
+                  {tri(locale, "Benchmarks ACIP do Sector (Top 6)", "ACIP Sector Cost Benchmarks (Top 6)", "Références de Coûts ACIP du Secteur (Top 6)")}
                 </p>
                 <ul className="mt-1.5 space-y-1">
                   {(opp.acip_reference_items ?? []).slice(0, 4).map((item) => (
@@ -333,9 +353,9 @@ export function VimMethodologyPanel({
                       key={item.product_code}
                       className="flex items-center justify-between gap-2 text-[11px] text-zinc-600 dark:text-zinc-400"
                     >
-                      <span className="truncate">{isEn ? item.name_en : item.name_pt}</span>
+                      <span className="truncate">{tri(locale, item.name_pt, item.name_en, item.name_en)}</span>
                       <span className="shrink-0 font-mono font-medium text-zinc-800 dark:text-zinc-200">
-                        {item.base_price_aoa.toLocaleString()} AOA/{item.unit}
+                        {item.base_price_aoa.toLocaleString(intlLocale)} AOA/{item.unit}
                       </span>
                     </li>
                   ))}
@@ -352,7 +372,7 @@ export function VimMethodologyPanel({
           <div className="border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
             <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
               <Layers className="h-3.5 w-3.5" />
-              {isEn ? "10 VIM® Modules Matrix" : "Matriz dos 10 Módulos VIM®"}
+              {tri(locale, "Matriz dos 10 Módulos VIM®", "10 VIM® Modules Matrix", "Matrice des 10 Modules VIM®")}
             </div>
             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {assessment.modules.map((mod) => (
@@ -367,14 +387,10 @@ export function VimMethodologyPanel({
                     {mod.status === "ready"
                       ? "OK"
                       : mod.status === "in_progress"
-                        ? isEn
-                          ? "Active"
-                          : "Activo"
+                        ? tri(locale, "Activo", "Active", "Actif")
                         : mod.status === "not_applicable"
                           ? "N/A"
-                          : isEn
-                            ? "Pending"
-                            : "Pendente"}
+                          : tri(locale, "Pendente", "Pending", "En attente")}
                   </Badge>
                 </div>
               ))}
@@ -384,21 +400,30 @@ export function VimMethodologyPanel({
           <div className="border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3">
             <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-500">
               <ShieldCheck className="h-3.5 w-3.5" />
-              {isEn
-                ? "Validation Lab & Support Studies (UNIDO)"
-                : "Selo Validation Lab & Estudos de Suporte (UNIDO)"}
+              {tri(
+                locale,
+                "Selo Validation Lab & Estudos de Suporte (UNIDO)",
+                "Validation Lab & Support Studies (UNIDO)",
+                "Label Validation Lab & Études d'Appui (ONUDI)",
+              )}
             </div>
             <p className="text-xs text-zinc-600 dark:text-zinc-400">
               {assessment.validation_lab.has_runs &&
               assessment.validation_lab.latest_accuracy_pct !== null
-                ? `${
-                    isEn ? "Latest Validation Accuracy:" : "Última Acurácia Independente:"
-                  } ${assessment.validation_lab.latest_accuracy_pct.toFixed(1)}% (${
+                ? `${tri(
+                    locale,
+                    "Última Acurácia Independente:",
+                    "Latest Validation Accuracy:",
+                    "Dernière Précision Indépendante :",
+                  )} ${assessment.validation_lab.latest_accuracy_pct.toFixed(1)}% (${
                     assessment.validation_lab.latest_grade ?? "OK"
                   })`
-                : isEn
-                  ? "No independent validation run linked yet — run Validation Lab I/II to certify Excel/Stata/R accuracy."
-                  : "Nenhuma execução do Validation Lab associada — execute o Lab I/II para certificar a precisão face a Excel/Stata/R."}
+                : tri(
+                    locale,
+                    "Nenhuma execução do Validation Lab associada — execute o Lab I/II para certificar a precisão face a Excel/Stata/R.",
+                    "No independent validation run linked yet — run Validation Lab I/II to certify Excel/Stata/R accuracy.",
+                    "Aucune exécution Validation Lab liée — lancez le Lab I/II pour certifier la précision par rapport à Excel/Stata/R.",
+                  )}
             </p>
             {meth?.support_studies?.length ? (
               <ul className="mt-2.5 space-y-1 text-[11px] text-zinc-600 dark:text-zinc-400">
@@ -407,7 +432,7 @@ export function VimMethodologyPanel({
                     <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">
                       [{s.code}]
                     </span>
-                    <span>{isEn ? s.title_en : s.title_pt}</span>
+                    <span>{tri(locale, s.title_pt, s.title_en, s.title_en)}</span>
                   </li>
                 ))}
               </ul>

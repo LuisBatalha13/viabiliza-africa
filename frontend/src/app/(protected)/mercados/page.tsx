@@ -26,6 +26,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
 import { marketsApi } from "@/lib/api/markets-api";
@@ -41,17 +42,17 @@ type MarketsTab = "board" | "screener" | "yields" | "tearsheet";
 
 const DISPLAY_CURRENCIES = ["AOA", "USD", "ZAR", "EUR", "MZN", "BWP", "ZMW", "NAD", "MUR"] as const;
 
-const SECTORS: Array<{ id: string; pt: string; en: string }> = [
-  { id: "all", pt: "Todos os Sectores", en: "All Sectors" },
-  { id: "banking", pt: "Banca", en: "Banking" },
-  { id: "insurance", pt: "Seguros", en: "Insurance" },
-  { id: "financial_services", pt: "Serviços Financeiros & Bolsa", en: "Financial Services" },
-  { id: "telecom", pt: "Telecomunicações & MoMo", en: "Telecom & Mobile Money" },
-  { id: "technology", pt: "Tecnologia & Digital", en: "Technology" },
-  { id: "energy", pt: "Energia & Petroquímica", en: "Energy" },
-  { id: "mining", pt: "Mineração", en: "Mining" },
-  { id: "retail", pt: "Retalho & Distribuição", en: "Retail" },
-  { id: "manufacturing", pt: "Indústria", en: "Manufacturing" },
+const SECTORS: Array<{ id: string; pt: string; en: string; fr: string }> = [
+  { id: "all", pt: "Todos os Sectores", en: "All Sectors", fr: "Tous les secteurs" },
+  { id: "banking", pt: "Banca", en: "Banking", fr: "Banque" },
+  { id: "insurance", pt: "Seguros", en: "Insurance", fr: "Assurance" },
+  { id: "financial_services", pt: "Serviços Financeiros & Bolsa", en: "Financial Services", fr: "Services financiers & Bourse" },
+  { id: "telecom", pt: "Telecomunicações & MoMo", en: "Telecom & Mobile Money", fr: "Télécoms & Mobile Money" },
+  { id: "technology", pt: "Tecnologia & Digital", en: "Technology", fr: "Technologie & Numérique" },
+  { id: "energy", pt: "Energia & Petroquímica", en: "Energy", fr: "Énergie & Pétrochimie" },
+  { id: "mining", pt: "Mineração", en: "Mining", fr: "Mines" },
+  { id: "retail", pt: "Retalho & Distribuição", en: "Retail", fr: "Commerce & Distribution" },
+  { id: "manufacturing", pt: "Indústria", en: "Manufacturing", fr: "Industrie" },
 ];
 
 function fmtCompact(val: number | null | undefined, ccy: string, intlLocale: string): string {
@@ -63,24 +64,34 @@ function fmtCompact(val: number | null | undefined, ccy: string, intlLocale: str
   return `${val.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} ${ccy}`;
 }
 
-function freshnessBadge(freshness: string) {
+function freshnessBadge(freshness: string, locale: string) {
   switch (freshness) {
     case "delayed_15m":
-      return { label: "Live Delayed 15m", variant: "success" as const };
+      return { label: tri(locale, "Live (15m)", "Live Delayed 15m", "Différé 15m"), variant: "success" as const };
     case "bulletin_official":
-      return { label: "BODIVA Boletim Oficial", variant: "info" as const };
+      return { label: tri(locale, "BODIVA Boletim Oficial", "BODIVA Official Bulletin", "BODIVA Bulletin Officiel"), variant: "info" as const };
     case "realtime":
-      return { label: "Real-Time", variant: "success" as const };
+      return { label: tri(locale, "Tempo Real", "Real-Time", "Temps Réel"), variant: "success" as const };
     default:
-      return { label: "EOD / Curadoria", variant: "default" as const };
+      return { label: tri(locale, "EOD / Curadoria", "EOD / Curated", "EOD / Consolidé"), variant: "default" as const };
   }
 }
 
-function PriceChartSvg({ points, currency }: { points: Array<{ label: string; price: number }>; currency: string }) {
+function PriceChartSvg({
+  points,
+  currency,
+  locale,
+  intlLocale,
+}: {
+  points: Array<{ label: string; price: number }>;
+  currency: string;
+  locale: string;
+  intlLocale: string;
+}) {
   if (!points || points.length < 2) {
     return (
       <div className="flex h-36 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
-        Sem série histórica suficiente
+        {tri(locale, "Sem série histórica suficiente", "Insufficient historical series", "Série historique insuffisante")}
       </div>
     );
   }
@@ -103,10 +114,10 @@ function PriceChartSvg({ points, currency }: { points: Array<{ label: string; pr
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
       <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500">
-        <span>Evolução Histórica ({currency})</span>
+        <span>{tri(locale, `Evolução Histórica (${currency})`, `Historical Price (${currency})`, `Évolution Historique (${currency})`)}</span>
         <span>
-          Mín: <strong>{minV.toLocaleString("pt-PT", { maximumFractionDigits: 2 })}</strong> · Máx:{" "}
-          <strong>{maxV.toLocaleString("pt-PT", { maximumFractionDigits: 2 })}</strong>
+          {tri(locale, "Mín", "Min", "Min")}: <strong>{minV.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</strong> · {tri(locale, "Máx", "Max", "Max")}:{" "}
+          <strong>{maxV.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</strong>
         </span>
       </div>
       <svg viewBox={`0 0 ${w} ${h}`} className="h-36 w-full overflow-visible">
@@ -133,7 +144,6 @@ function PriceChartSvg({ points, currency }: { points: Array<{ label: string; pr
 
 export default function MercadosPage() {
   const { locale, intlLocale } = useI18n();
-  const isEn = locale === "en";
 
   const [overview, setOverview] = useState<MarketsOverviewResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -170,11 +180,15 @@ export default function MercadosPage() {
       });
       setOverview(res);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ViabilizA+ Markets");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao carregar ViabilizA+ Markets", "Error loading ViabilizA+ Markets", "Erreur lors du chargement de ViabilizA+ Markets"),
+      );
     } finally {
       setLoading(false);
     }
-  }, [exchange, sector, searchQ, displayCurrency]);
+  }, [exchange, sector, searchQ, displayCurrency, locale]);
 
   useEffect(() => {
     void loadOverview();
@@ -187,7 +201,11 @@ export default function MercadosPage() {
       const det = await marketsApi.getCompanyDetail(ticker, displayCurrency);
       setSelectedDetail(det);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar ficha da cotada");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao carregar ficha da cotada", "Error loading company tearsheet", "Erreur lors du chargement de la fiche valeur"),
+      );
     } finally {
       setLoadingDetail(false);
     }
@@ -197,10 +215,16 @@ export default function MercadosPage() {
     setSyncing(true);
     try {
       const res = await marketsApi.syncLiveQuotes();
-      toast.success(res.message || `${res.synced_count} cotações actualizadas`);
+      toast.success(
+        res.message || tri(locale, `${res.synced_count} cotações actualizadas`, `${res.synced_count} quotes updated`, `${res.synced_count} cotations actualisées`),
+      );
       await loadOverview();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao sincronizar feed ao vivo");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao sincronizar feed ao vivo", "Error syncing live feed", "Erreur lors de la synchronisation du flux"),
+      );
     } finally {
       setSyncing(false);
     }
@@ -212,11 +236,20 @@ export default function MercadosPage() {
     try {
       const res = await marketsApi.importBodivaBulletin(file);
       toast.success(
-        `Boletim BODIVA importado (${res.updated_count} títulos actualizados: ${res.updated_tickers.join(", ") || "nenhum"})`,
+        tri(
+          locale,
+          `Boletim BODIVA importado (${res.updated_count} títulos actualizados: ${res.updated_tickers.join(", ") || "nenhum"})`,
+          `BODIVA bulletin imported (${res.updated_count} securities updated: ${res.updated_tickers.join(", ") || "none"})`,
+          `Bulletin BODIVA importé (${res.updated_count} titres mis à jour : ${res.updated_tickers.join(", ") || "aucun"})`,
+        ),
       );
       await loadOverview();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Falha ao importar boletim BODIVA");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Falha ao importar boletim BODIVA", "Failed to import BODIVA bulletin", "Échec de l'importation du bulletin BODIVA"),
+      );
     } finally {
       setUploadingBulletin(false);
       if (bulletinInputRef.current) bulletinInputRef.current.value = "";
@@ -232,7 +265,14 @@ export default function MercadosPage() {
 
   async function openIpoApplyModal() {
     if (selectedTickers.length === 0) {
-      toast.error("Seleccione pelo menos 1 empresa cotada para exportar comparáveis.");
+      toast.error(
+        tri(
+          locale,
+          "Seleccione pelo menos 1 empresa cotada para exportar comparáveis.",
+          "Select at least 1 listed company to export comparables.",
+          "Sélectionnez au moins 1 société cotée pour exporter les comparables.",
+        ),
+      );
       return;
     }
     try {
@@ -240,8 +280,8 @@ export default function MercadosPage() {
       if (!res.has_access || res.items.length === 0) {
         toast.info(
           res.has_access
-            ? "Crie primeiro um mandato em IPO & Valuation para importar estes comparáveis."
-            : "A injecção automática em mandatos requer o módulo IPO Advisory / Enterprise.",
+            ? tri(locale, "Crie primeiro um mandato em IPO & Valuation para importar estes comparáveis.", "Create an IPO & Valuation mandate first to import these comparables.", "Créez d'abord un mandat dans IPO & Valorisation pour importer ces comparables.")
+            : tri(locale, "A injecção automática em mandatos requer o módulo IPO Advisory / Enterprise.", "Automatic injection into mandates requires the IPO Advisory / Enterprise module.", "L'injection automatique dans les mandats requiert le module IPO Advisory / Enterprise."),
         );
         return;
       }
@@ -249,7 +289,11 @@ export default function MercadosPage() {
       setTargetMandateId(res.items[0].id);
       setShowApplyModal(true);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao carregar mandatos IPO");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao carregar mandatos IPO", "Error loading IPO mandates", "Erreur lors du chargement des mandats IPO"),
+      );
     }
   }
 
@@ -263,11 +307,20 @@ export default function MercadosPage() {
         apply_sector_beta: applyBeta,
       });
       toast.success(
-        `${res.imported_peers_count} comparáveis reais + Rf (${res.applied_risk_free_pct ?? "—"}%) injectados no mandato ${res.mandate.company_name}`,
+        tri(
+          locale,
+          `${res.imported_peers_count} comparáveis reais + Rf (${res.applied_risk_free_pct ?? "—"}%) injectados no mandato ${res.mandate.company_name}`,
+          `${res.imported_peers_count} real peers + Rf (${res.applied_risk_free_pct ?? "—"}%) injected into mandate ${res.mandate.company_name}`,
+          `${res.imported_peers_count} pairs réels + Rf (${res.applied_risk_free_pct ?? "—"}%) injectés dans le mandat ${res.mandate.company_name}`,
+        ),
       );
       setShowApplyModal(false);
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao enviar pares para IPO");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao enviar pares para IPO", "Error sending peers to IPO", "Erreur lors de l'envoi des pairs vers IPO"),
+      );
     } finally {
       setApplyingToIpo(false);
     }
@@ -313,19 +366,22 @@ export default function MercadosPage() {
               <h1 className="text-xl font-bold tracking-tight">ViabilizA+ Markets</h1>
               <Badge variant="warning">Angola BODIVA + SADC</Badge>
               <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
-                EOD · Delayed 15m · Boletins Oficiais
+                {tri(locale, "EOD · Delayed 15m · Boletins Oficiais", "EOD · Delayed 15m · Official Bulletins", "EOD · Différé 15m · Bulletins Officiels")}
               </span>
             </div>
             <p className="max-w-2xl text-xs text-slate-200">
-              {isEn
-                ? "Institutional equities, comparable valuation multiples (EV/EBITDA, P/E, P/BV), and sovereign yield curves across BODIVA, JSE, BVM, BSE, LuSE, NSX, SEM, NGX, CSE, and BVC."
-                : "Terminal institucional de cotações, múltiplos comparáveis (EV/EBITDA, P/E, P/BV) e curvas de dívida soberana para BODIVA (Angola), JSE, BVM, BSE, LuSE, NSX, SEM e bolsas pan-africanas."}
+              {tri(
+                locale,
+                "Terminal institucional de cotações, múltiplos comparáveis (EV/EBITDA, P/E, P/BV) e curvas de dívida soberana para BODIVA (Angola), JSE, BVM, BSE, LuSE, NSX, SEM e bolsas pan-africanas.",
+                "Institutional equities, comparable valuation multiples (EV/EBITDA, P/E, P/BV), and sovereign yield curves across BODIVA, JSE, BVM, BSE, LuSE, NSX, SEM, NGX, CSE, and BVC.",
+                "Terminal institutionnel de cotations, multiples comparables (EV/EBITDA, P/E, P/BV) et courbes souveraines pour BODIVA (Angola), JSE, BVM, BSE, LuSE, NSX, SEM et bourses panafricaines.",
+              )}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs">
-              <span className="text-slate-300">{isEn ? "Currency:" : "Moeda:"}</span>
+              <span className="text-slate-300">{tri(locale, "Moeda:", "Currency:", "Devise :")}</span>
               <select
                 value={displayCurrency}
                 onChange={(e) => setDisplayCurrency(e.target.value)}
@@ -346,7 +402,7 @@ export default function MercadosPage() {
               loading={syncing}
               onClick={() => void handleSyncLive()}
             >
-              <RefreshCw className="h-3.5 w-3.5" /> {isEn ? "Sync 15m Feed" : "Sincronizar Cotações"}
+              <RefreshCw className="h-3.5 w-3.5" /> {tri(locale, "Sincronizar Cotações", "Sync 15m Feed", "Synchro Cotations")}
             </Button>
 
             <input
@@ -363,14 +419,14 @@ export default function MercadosPage() {
               loading={uploadingBulletin}
               onClick={() => bulletinInputRef.current?.click()}
             >
-              <FileSpreadsheet className="h-3.5 w-3.5" /> {isEn ? "Import BODIVA CSV/XLSX" : "Importar Boletim BODIVA"}
+              <FileSpreadsheet className="h-3.5 w-3.5" /> {tri(locale, "Importar Boletim BODIVA", "Import BODIVA CSV/XLSX", "Importer Bulletin BODIVA")}
             </Button>
             <Link
               href="/academia?chapter=cap2_capm"
               className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
             >
               <GraduationCap className="h-3.5 w-3.5 text-amber-300" />
-              <span>{isEn ? "CAPM Manual" : "Manual CAPM"}</span>
+              <span>{tri(locale, "Manual CAPM", "CAPM Manual", "Manuel MEDAF")}</span>
             </Link>
           </div>
         </div>
@@ -379,25 +435,25 @@ export default function MercadosPage() {
         {summary ? (
           <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">Capitalização Filtrada</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale, "Capitalização Filtrada", "Filtered Market Cap", "Capitalisation Filtrée")}</p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-white">
                 {fmtCompact(summary.total_market_cap_display, displayCurrency, intlLocale)}
               </p>
-              <p className="text-[10px] text-slate-300">{summary.total_companies} cotadas visíveis</p>
+              <p className="text-[10px] text-slate-300">{summary.total_companies} {tri(locale, "cotadas visíveis", "listed equities", "sociétés cotées")}</p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">Mediana EV / EBITDA</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale, "Mediana EV / EBITDA", "Median EV / EBITDA", "Médiane EV / EBITDA")}</p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-amber-300">
                 {summary.median_ev_ebitda.toFixed(2)}x
               </p>
               <p className="text-[10px] text-slate-300">P/E {summary.median_pe.toFixed(1)}x · P/BV {summary.median_pbv.toFixed(2)}x</p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">Dividend Yield Mediano</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale, "Dividend Yield Mediano", "Median Dividend Yield", "Rendement Dividende Médian")}</p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-emerald-300">
                 {summary.median_dividend_yield_pct.toFixed(1)}%
               </p>
-              <p className="text-[10px] text-slate-300">Retorno anual em dividendos</p>
+              <p className="text-[10px] text-slate-300">{tri(locale, "Retorno anual em dividendos", "Annual dividend yield", "Rendement annuel en dividendes")}</p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-[10px] font-semibold uppercase text-slate-300">Angola OT-NR 5A (Rf AOA)</p>
@@ -407,11 +463,11 @@ export default function MercadosPage() {
               <p className="text-[10px] text-slate-300">OT-ME USD 5A: {summary.angola_otme_usd_pct.toFixed(2)}%</p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">Câmbio Pivot (USD)</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale, "Câmbio Pivot (USD)", "Pivot FX Rate (USD)", "Taux de Change Pivot (USD)")}</p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-white">
                 1 USD = {(overview?.fx_snapshot?.rates?.[displayCurrency] ?? 1).toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {displayCurrency}
               </p>
-              <p className="text-[10px] text-slate-300">Motor dinâmico fx_rates</p>
+              <p className="text-[10px] text-slate-300">{tri(locale, "Motor dinâmico fx_rates", "Dynamic fx_rates engine", "Moteur dynamique fx_rates")}</p>
             </div>
           </div>
         ) : null}
@@ -430,9 +486,11 @@ export default function MercadosPage() {
         >
           <div>
             <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar === "capitals" ? "text-amber-300" : "text-amber-700"}`}>
-              Pilar 1 · Mercados de Capitais
+              {tri(locale, "Pilar 1 · Mercados de Capitais", "Pillar 1 · Capital Markets", "Pilier 1 · Marchés de Capitaux")}
             </p>
-            <p className="mt-0.5 text-sm font-bold">Acções BODIVA + SADC, Comps & Renda Fixa Soberana</p>
+            <p className="mt-0.5 text-sm font-bold">
+              {tri(locale, "Acções BODIVA + SADC, Comps & Renda Fixa Soberana", "BODIVA + SADC Equities, Comps & Sovereign Debt", "Actions BODIVA + SADC, Comps & Dette Souveraine")}
+            </p>
           </div>
           <CandlestickChart className={`h-6 w-6 shrink-0 ${pillar === "capitals" ? "text-amber-300" : "text-[#0B2265]"}`} />
         </button>
@@ -448,9 +506,11 @@ export default function MercadosPage() {
         >
           <div>
             <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar === "aeo" ? "text-amber-300" : "text-amber-700"}`}>
-              Pilar 2 · Observatório Económico (AEO)
+              {tri(locale, "Pilar 2 · Observatório Económico (AEO)", "Pillar 2 · Economic Observatory (AEO)", "Pilier 2 · Observatoire Économique (AEO)")}
             </p>
-            <p className="mt-0.5 text-sm font-bold">Policy Intelligence Engine (10 Índices), Simulador & Cenários</p>
+            <p className="mt-0.5 text-sm font-bold">
+              {tri(locale, "Policy Intelligence Engine (10 Índices), Simulador & Cenários", "Policy Intelligence Engine (10 Indices), Simulator & Scenarios", "Policy Intelligence Engine (10 Indices), Simulateur & Scénarios")}
+            </p>
           </div>
           <Globe2 className={`h-6 w-6 shrink-0 ${pillar === "aeo" ? "text-amber-300" : "text-[#0B2265]"}`} />
         </button>
@@ -471,7 +531,7 @@ export default function MercadosPage() {
                 exchange === "ALL" ? "bg-[#0B2265] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
               }`}
             >
-              Todas ({overview?.summary.universe_total ?? 0})
+              {tri(locale, "Todas", "All", "Toutes")} ({overview?.summary.universe_total ?? 0})
             </button>
             {(overview?.exchanges ?? []).map((ex) => (
               <button
@@ -498,7 +558,7 @@ export default function MercadosPage() {
                 type="text"
                 value={searchQ}
                 onChange={(e) => setSearchQ(e.target.value)}
-                placeholder={isEn ? "Search ticker, ISIN or company..." : "Pesquisar ticker, ISIN ou empresa..."}
+                placeholder={tri(locale, "Pesquisar ticker, ISIN ou empresa...", "Search ticker, ISIN or company...", "Rechercher ticker, ISIN ou société...")}
                 className="h-9 w-56 rounded-lg border border-slate-300 bg-white pl-8 pr-3 text-xs text-slate-800"
               />
             </div>
@@ -511,7 +571,7 @@ export default function MercadosPage() {
               >
                 {SECTORS.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {isEn ? s.en : s.pt}
+                    {tri(locale, s.pt, s.en, s.fr)}
                   </option>
                 ))}
               </select>
@@ -525,10 +585,10 @@ export default function MercadosPage() {
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ["board", isEn ? "Angola + SADC Market Board" : "Painel Angola + SADC"],
-              ["screener", isEn ? "Comparable Multiples Screener" : "Screener de Comparáveis (Comps)"],
-              ["yields", isEn ? "Sovereign Debt & CAPM Rf" : "Renda Fixa Soberana & CAPM Rf"],
-              ["tearsheet", isEn ? "Company Tearsheet" : "Ficha da Cotada (Tearsheet)"],
+              ["board", tri(locale, "Painel Angola + SADC", "Angola + SADC Market Board", "Tableau Angola + SADC")],
+              ["screener", tri(locale, "Screener de Comparáveis (Comps)", "Comparable Multiples Screener", "Screener de Comparables (Comps)")],
+              ["yields", tri(locale, "Renda Fixa Soberana & CAPM Rf", "Sovereign Debt & CAPM Rf", "Dette Souveraine & MEDAF Rf")],
+              ["tearsheet", tri(locale, "Ficha da Cotada (Tearsheet)", "Company Tearsheet", "Fiche Valeur (Tearsheet)")],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -550,9 +610,12 @@ export default function MercadosPage() {
           onClick={() => void openIpoApplyModal()}
         >
           <Send className="h-3.5 w-3.5" />
-          {isEn
-            ? `Send ${selectedTickers.length} Peers to /ipo`
-            : `Enviar ${selectedTickers.length} Pares para Mandato /ipo`}
+          {tri(
+            locale,
+            `Enviar ${selectedTickers.length} Pares para Mandato /ipo`,
+            `Send ${selectedTickers.length} Peers to /ipo`,
+            `Envoyer ${selectedTickers.length} Pairs vers /ipo`,
+          )}
         </Button>
       </div>
 
@@ -560,19 +623,24 @@ export default function MercadosPage() {
       {tab === "board" ? (
         <Card variant="panel">
           <CardHeader
-            title={isEn ? "Listed Equities Monitor (Angola + SADC)" : "Monitor de Acções Cotadas (Angola + SADC)"}
-            description={`Valores convertidos em ${displayCurrency} · Clique numa linha para abrir o Tearsheet completo ou seleccione a caixa para comparar múltiplos.`}
+            title={tri(locale, "Monitor de Acções Cotadas (Angola + SADC)", "Listed Equities Monitor (Angola + SADC)", "Moniteur d'Actions Cotées (Angola + SADC)")}
+            description={tri(
+              locale,
+              `Valores convertidos em ${displayCurrency} · Clique numa linha para abrir o Tearsheet completo ou seleccione a caixa para comparar múltiplos.`,
+              `Values converted to ${displayCurrency} · Click a row to open full Tearsheet or check boxes to compare multiples.`,
+              `Valeurs converties en ${displayCurrency} · Cliquez sur une ligne pour ouvrir la fiche complète ou cochez pour comparer les multiples.`,
+            )}
           />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
                   <th className="p-2.5 text-center">Comp</th>
-                  <th className="p-2.5 text-left">Ticker / Empresa</th>
-                  <th className="p-2.5 text-left">Bolsa</th>
-                  <th className="p-2.5 text-right">Preço ({displayCurrency})</th>
-                  <th className="p-2.5 text-right">Var. %</th>
-                  <th className="p-2.5 text-right">Market Cap</th>
+                  <th className="p-2.5 text-left">{tri(locale, "Ticker / Empresa", "Ticker / Company", "Ticker / Société")}</th>
+                  <th className="p-2.5 text-left">{tri(locale, "Bolsa", "Exchange", "Bourse")}</th>
+                  <th className="p-2.5 text-right">{tri(locale, "Preço", "Price", "Cours")} ({displayCurrency})</th>
+                  <th className="p-2.5 text-right">{tri(locale, "Var. %", "Chg %", "Var. %")}</th>
+                  <th className="p-2.5 text-right">{tri(locale, "Market Cap", "Market Cap", "Cap. Boursière")}</th>
                   <th className="p-2.5 text-right">EV/EBITDA</th>
                   <th className="p-2.5 text-right">P/E</th>
                   <th className="p-2.5 text-right">P/BV</th>
@@ -582,7 +650,7 @@ export default function MercadosPage() {
               </thead>
               <tbody>
                 {(overview?.companies ?? []).map((c) => {
-                  const fBadge = freshnessBadge(c.data_freshness);
+                  const fBadge = freshnessBadge(c.data_freshness, locale);
                   const isPos = c.change_pct >= 0;
                   const checked = selectedTickers.includes(c.ticker);
                   return (
@@ -663,29 +731,39 @@ export default function MercadosPage() {
           <Card variant="panel">
             <CardHeader
               eyebrow="Corporate Finance & Investment Banking Comps"
-              title={`Grupo de Pares Comparáveis Seleccionados (${selectedCompanies.length} empresas)`}
-              description="As medianas abaixo são calculadas em tempo real a partir das cotadas seleccionadas na tabela e podem ser enviadas directamente para qualquer mandato no módulo /ipo."
+              title={tri(
+                locale,
+                `Grupo de Pares Comparáveis Seleccionados (${selectedCompanies.length} empresas)`,
+                `Selected Comparable Peer Group (${selectedCompanies.length} companies)`,
+                `Groupe de Pairs Comparables Sélectionnés (${selectedCompanies.length} sociétés)`,
+              )}
+              description={tri(
+                locale,
+                "As medianas abaixo são calculadas em tempo real a partir das cotadas seleccionadas na tabela e podem ser enviadas directamente para qualquer mandato no módulo /ipo.",
+                "Medians below are computed in real time from the selected listed companies and can be exported directly into any /ipo mandate.",
+                "Les médianes ci-dessous sont calculées en temps réel à partir des sociétés sélectionnées et peuvent être envoyées vers n'importe quel mandat /ipo.",
+              )}
             />
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Mediana EV / EBITDA</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Mediana EV / EBITDA", "Median EV / EBITDA", "Médiane EV / EBITDA")}</p>
                 <p className="mt-1 text-lg font-bold text-[#0B2265] tabular-nums">{screenerMedians.evEbitda.toFixed(2)}x</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Mediana P / E</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Mediana P / E", "Median P / E", "Médiane P / E")}</p>
                 <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{screenerMedians.pe.toFixed(2)}x</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Mediana P / BV</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Mediana P / BV", "Median P / BV", "Médiane P / BV")}</p>
                 <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{screenerMedians.pbv.toFixed(2)}x</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">Beta Médio Sectorial</p>
+                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Beta Médio Sectorial", "Sector Average Beta", "Bêta Moyen Sectoriel")}</p>
                 <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{screenerMedians.beta.toFixed(2)}</p>
               </div>
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3">
-                <p className="text-[11px] font-semibold uppercase text-emerald-800">Div. Yield Mediano</p>
+                <p className="text-[11px] font-semibold uppercase text-emerald-800">{tri(locale, "Div. Yield Mediano", "Median Div. Yield", "Rend. Dividende Médian")}</p>
                 <p className="mt-1 text-lg font-bold text-emerald-900 tabular-nums">{screenerMedians.divYield.toFixed(1)}%</p>
               </div>
             </div>
@@ -695,15 +773,15 @@ export default function MercadosPage() {
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
                     <th className="p-2 text-left">Ticker</th>
-                    <th className="p-2 text-left">Empresa</th>
-                    <th className="p-2 text-left">Bolsa</th>
+                    <th className="p-2 text-left">{tri(locale, "Empresa", "Company", "Société")}</th>
+                    <th className="p-2 text-left">{tri(locale, "Bolsa", "Exchange", "Bourse")}</th>
                     <th className="p-2 text-right">EV/EBITDA</th>
-                    <th className="p-2 text-right">EV/Receita</th>
+                    <th className="p-2 text-right">{tri(locale, "EV/Receita", "EV/Revenue", "EV/Revenus")}</th>
                     <th className="p-2 text-right">P/E</th>
                     <th className="p-2 text-right">P/BV</th>
                     <th className="p-2 text-right">ROE %</th>
-                    <th className="p-2 text-right">Margem EBITDA</th>
-                    <th className="p-2 text-right">Beta</th>
+                    <th className="p-2 text-right">{tri(locale, "Margem EBITDA", "EBITDA Margin", "Marge EBITDA")}</th>
+                    <th className="p-2 text-right">{tri(locale, "Beta", "Beta", "Bêta")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -732,22 +810,22 @@ export default function MercadosPage() {
       {tab === "yields" ? (
         <Card variant="panel">
           <CardHeader
-            eyebrow="BODIVA Dívida Pública & Curvas Soberanas SADC"
-            title="Obrigações do Tesouro (OT-NR, OT-ME, BT) & Referência Risk-Free (CAPM)"
-            description="Taxas de juro soberanas para calibrar o custo de capital próprio (Ke = Rf + β×ERP) e custo de dívida nos modelos DCF."
+            eyebrow={tri(locale, "BODIVA Dívida Pública & Curvas Soberanas SADC", "BODIVA Sovereign Debt & SADC Yield Curves", "BODIVA Dette Publique & Courbes Souveraines SADC")}
+            title={tri(locale, "Obrigações do Tesouro (OT-NR, OT-ME, BT) & Referência Risk-Free (CAPM)", "Treasury Bonds (OT-NR, OT-ME, BT) & Risk-Free Benchmark (CAPM)", "Obligations du Trésor (OT-NR, OT-ME, BT) & Taux Sans Risque (MEDAF)")}
+            description={tri(locale, "Taxas de juro soberanas para calibrar o custo de capital próprio (Ke = Rf + β×ERP) e custo de dívida nos modelos DCF.", "Sovereign yields to calibrate cost of equity (Ke = Rf + β×ERP) and cost of debt in DCF models.", "Taux souverains pour calibrer le coût des fonds propres (Ke = Rf + β×ERP) et le coût de la dette dans les modèles DCF.")}
           />
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                  <th className="p-2.5 text-left">Código</th>
-                  <th className="p-2.5 text-left">Emissor / Título</th>
-                  <th className="p-2.5 text-left">Bolsa / País</th>
-                  <th className="p-2.5 text-center">Moeda</th>
-                  <th className="p-2.5 text-right">Maturidade</th>
-                  <th className="p-2.5 text-right">Cupão %</th>
+                  <th className="p-2.5 text-left">{tri(locale, "Código", "Code", "Code")}</th>
+                  <th className="p-2.5 text-left">{tri(locale, "Emissor / Título", "Issuer / Instrument", "Émetteur / Titre")}</th>
+                  <th className="p-2.5 text-left">{tri(locale, "Bolsa / País", "Exchange / Country", "Bourse / Pays")}</th>
+                  <th className="p-2.5 text-center">{tri(locale, "Moeda", "Currency", "Devise")}</th>
+                  <th className="p-2.5 text-right">{tri(locale, "Maturidade", "Maturity", "Maturité")}</th>
+                  <th className="p-2.5 text-right">{tri(locale, "Cupão %", "Coupon %", "Coupon %")}</th>
                   <th className="p-2.5 text-right">Yield (Rf) %</th>
-                  <th className="p-2.5 text-left">Fonte</th>
+                  <th className="p-2.5 text-left">{tri(locale, "Fonte", "Source", "Source")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -761,9 +839,9 @@ export default function MercadosPage() {
                       </Badge>
                     </td>
                     <td className="p-2.5 text-center font-semibold">{y.currency}</td>
-                    <td className="p-2.5 text-right tabular-nums">{y.maturity_years}A</td>
+                    <td className="p-2.5 text-right tabular-nums">{y.maturity_years}{tri(locale, "A", "Y", "A")}</td>
                     <td className="p-2.5 text-right tabular-nums">
-                      {y.coupon_pct != null ? `${y.coupon_pct.toFixed(2)}%` : "Zero"}
+                      {y.coupon_pct != null ? `${y.coupon_pct.toFixed(2)}%` : tri(locale, "Zero", "Zero", "Zéro")}
                     </td>
                     <td className="p-2.5 text-right font-bold tabular-nums text-emerald-700">
                       {y.yield_pct.toFixed(2)}%
@@ -784,9 +862,16 @@ export default function MercadosPage() {
         ) : !selectedDetail ? (
           <Card variant="panel" className="py-10 text-center">
             <Building2 className="mx-auto h-10 w-10 text-[#0B2265]/40" />
-            <p className="mt-2 text-sm font-semibold text-slate-800">Seleccione uma empresa no Painel Angola + SADC</p>
+            <p className="mt-2 text-sm font-semibold text-slate-800">
+              {tri(locale, "Seleccione uma empresa no Painel Angola + SADC", "Select a company on the Angola + SADC Market Board", "Sélectionnez une société dans le Tableau Angola + SADC")}
+            </p>
             <p className="mt-1 text-xs text-slate-500">
-              Clique em qualquer ticker (ex.: BAIAAAAA, BFAAAAAA, SBK.JO, MTN.JO) para ver o gráfico, demonstrações financeiras e pares.
+              {tri(
+                locale,
+                "Clique em qualquer ticker (ex.: BAIAAAAA, BFAAAAAA, SBK.JO, MTN.JO) para ver o gráfico, demonstrações financeiras e pares.",
+                "Click any ticker (e.g. BAIAAAAA, BFAAAAAA, SBK.JO, MTN.JO) to view price chart, financials and peers.",
+                "Cliquez sur un ticker (ex. : BAIAAAAA, BFAAAAAA, SBK.JO, MTN.JO) pour voir le graphique, les états financiers et les pairs.",
+              )}
             </p>
           </Card>
         ) : (
@@ -814,7 +899,7 @@ export default function MercadosPage() {
                     }`}
                   >
                     {selectedDetail.company.change_pct >= 0 ? "+" : ""}
-                    {selectedDetail.company.change_pct.toFixed(2)}% vs. fecho anterior
+                    {selectedDetail.company.change_pct.toFixed(2)}% {tri(locale, "vs. fecho anterior", "vs. prev. close", "vs clôture préc.")}
                   </p>
                   <p className="mt-0.5 text-[10px] text-slate-400">{selectedDetail.company.source_provider}</p>
                 </div>
@@ -824,12 +909,14 @@ export default function MercadosPage() {
                 <PriceChartSvg
                   points={selectedDetail.company.price_history}
                   currency={selectedDetail.company.currency}
+                  locale={locale}
+                  intlLocale={intlLocale}
                 />
               </div>
 
               <div className="mt-4 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
                 <div className="rounded-lg border border-slate-200 p-2.5 text-xs">
-                  <p className="text-slate-500">Market Cap</p>
+                  <p className="text-slate-500">{tri(locale, "Market Cap", "Market Cap", "Cap. Boursière")}</p>
                   <p className="font-bold text-slate-900">
                     {fmtCompact(selectedDetail.company.market_cap_display, displayCurrency, intlLocale)}
                   </p>
@@ -847,13 +934,13 @@ export default function MercadosPage() {
                   <p className="font-bold text-slate-900">{selectedDetail.company.pbv_ratio?.toFixed(2) ?? "—"}x</p>
                 </div>
                 <div className="rounded-lg border border-slate-200 p-2.5 text-xs">
-                  <p className="text-slate-500">ROE / Margem EBITDA</p>
+                  <p className="text-slate-500">{tri(locale, "ROE / Margem EBITDA", "ROE / EBITDA Margin", "ROE / Marge EBITDA")}</p>
                   <p className="font-bold text-slate-900">
                     {selectedDetail.company.roe_pct?.toFixed(1)}% · {selectedDetail.company.ebitda_margin_pct?.toFixed(1)}%
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200 p-2.5 text-xs">
-                  <p className="text-slate-500">Beta (CAPM) / Div.</p>
+                  <p className="text-slate-500">{tri(locale, "Beta (CAPM) / Div.", "Beta (CAPM) / Div.", "Bêta (MEDAF) / Div.")}</p>
                   <p className="font-bold text-emerald-700">
                     β {selectedDetail.company.beta.toFixed(2)} · {selectedDetail.company.dividend_yield_pct?.toFixed(1)}%
                   </p>
@@ -862,15 +949,15 @@ export default function MercadosPage() {
             </Card>
 
             <Card variant="panel">
-              <CardHeader title={`Histórico Financeiro (${selectedDetail.company.currency})`} />
+              <CardHeader title={`${tri(locale, "Histórico Financeiro", "Financial History", "Historique Financier")} (${selectedDetail.company.currency})`} />
               <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                      <th className="p-2 text-left">Ano</th>
-                      <th className="p-2 text-right">Receita</th>
+                      <th className="p-2 text-left">{tri(locale, "Ano", "Year", "Année")}</th>
+                      <th className="p-2 text-right">{tri(locale, "Receita", "Revenue", "Revenus")}</th>
                       <th className="p-2 text-right">EBITDA</th>
-                      <th className="p-2 text-right">Lucro Líquido</th>
+                      <th className="p-2 text-right">{tri(locale, "Lucro Líquido", "Net Income", "Résultat Net")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -910,14 +997,19 @@ export default function MercadosPage() {
       <Modal
         open={showApplyModal}
         onClose={() => setShowApplyModal(false)}
-        title="Injectar Comparáveis & Taxa Soberana no Módulo /ipo"
+        title={tri(locale, "Injectar Comparáveis & Taxa Soberana no Módulo /ipo", "Inject Comparables & Sovereign Rate into /ipo", "Injecter Comparables & Taux Souverain dans /ipo")}
       >
         <div className="space-y-4 text-xs">
           <p className="text-slate-600">
-            Serão importadas <strong>{selectedTickers.length} empresas cotadas</strong> ({selectedTickers.join(", ")}) como pares comparáveis reais, recalculando de imediato o DCF, Múltiplos e Football Field.
+            {tri(
+              locale,
+              `Serão importadas ${selectedTickers.length} empresas cotadas (${selectedTickers.join(", ")}) como pares comparáveis reais, recalculando de imediato o DCF, Múltiplos e Football Field.`,
+              `${selectedTickers.length} listed companies (${selectedTickers.join(", ")}) will be imported as real comparable peers, immediately recalculating DCF, Multiples, and the Football Field.`,
+              `${selectedTickers.length} sociétés cotées (${selectedTickers.join(", ")}) seront importées comme pairs comparables réels, recalculant aussitôt DCF, Multiples et Football Field.`,
+            )}
           </p>
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">Mandato IPO de Destino</label>
+            <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Mandato IPO de Destino", "Target IPO Mandate", "Mandat IPO Cible")}</label>
             <select
               value={targetMandateId}
               onChange={(e) => setTargetMandateId(e.target.value)}
@@ -931,13 +1023,13 @@ export default function MercadosPage() {
             </select>
           </div>
           <div>
-            <label className="mb-1 block font-semibold text-slate-700">Taxa Livre de Risco Soberana (CAPM Rf)</label>
+            <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Taxa Livre de Risco Soberana (CAPM Rf)", "Sovereign Risk-Free Rate (CAPM Rf)", "Taux Sans Risque Souverain (MEDAF Rf)")}</label>
             <select
               value={targetSovereignCode}
               onChange={(e) => setTargetSovereignCode(e.target.value)}
               className="h-9 w-full rounded-lg border border-slate-300 bg-white px-3 text-xs"
             >
-              <option value="">Manter Rf actual do mandato</option>
+              <option value="">{tri(locale, "Manter Rf actual do mandato", "Keep current mandate Rf", "Conserver le Rf actuel du mandat")}</option>
               {(overview?.sovereign_yields ?? []).map((y) => (
                 <option key={y.instrument_code} value={y.instrument_code}>
                   {y.instrument_code} — {y.issuer} ({y.yield_pct.toFixed(2)}% {y.currency})
@@ -952,14 +1044,19 @@ export default function MercadosPage() {
               onChange={(e) => setApplyBeta(e.target.checked)}
               className="h-4 w-4 rounded border-slate-300"
             />
-            Aplicar Beta médio dos pares seleccionados ao CAPM ({screenerMedians.beta.toFixed(2)})
+            {tri(
+              locale,
+              `Aplicar Beta médio dos pares seleccionados ao CAPM (${screenerMedians.beta.toFixed(2)})`,
+              `Apply average peer Beta to CAPM (${screenerMedians.beta.toFixed(2)})`,
+              `Appliquer le bêta moyen des pairs au MEDAF (${screenerMedians.beta.toFixed(2)})`,
+            )}
           </label>
           <div className="flex justify-end gap-2 border-t pt-3">
             <Button size="sm" variant="outline" onClick={() => setShowApplyModal(false)}>
-              Cancelar
+              {tri(locale, "Cancelar", "Cancel", "Annuler")}
             </Button>
             <Button size="sm" loading={applyingToIpo} onClick={() => void handleApplyToIpo()}>
-              Aplicar & Recalcular Valuation
+              {tri(locale, "Aplicar & Recalcular Valuation", "Apply & Recalculate Valuation", "Appliquer & Recalculer la Valorisation")}
             </Button>
           </div>
         </div>

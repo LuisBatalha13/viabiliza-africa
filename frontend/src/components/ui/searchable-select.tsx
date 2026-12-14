@@ -3,6 +3,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 export interface SearchableSelectOption {
@@ -26,16 +28,20 @@ interface SearchableSelectProps {
 
 export function SearchableSelect({
   label,
-  placeholder = "Seleccionar...",
-  searchPlaceholder = "Pesquisar...",
+  placeholder,
+  searchPlaceholder,
   value,
   onChange,
   options,
   error,
   disabled = false,
-  emptyMessage = "Nenhuma opção encontrada",
+  emptyMessage,
   className,
 }: SearchableSelectProps) {
+  const { locale } = useI18n();
+  const effectivePlaceholder = placeholder ?? tri(locale, "Seleccionar...", "Select...", "Sélectionner...");
+  const effectiveSearchPlaceholder = searchPlaceholder ?? tri(locale, "Pesquisar...", "Search...", "Rechercher...");
+  const effectiveEmptyMessage = emptyMessage ?? tri(locale, "Nenhuma opção encontrada", "No options found", "Aucune option trouvée");
   const listId = useId();
   const containerRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -94,7 +100,7 @@ export function SearchableSelect({
         )}
       >
         <span className={cn("truncate", !selected && "text-zinc-400")}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.label : effectivePlaceholder}
         </span>
         <ChevronDown
           className={cn("h-4 w-4 shrink-0 text-zinc-400 transition", open && "rotate-180")}
@@ -114,7 +120,7 @@ export function SearchableSelect({
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={searchPlaceholder}
+                placeholder={effectiveSearchPlaceholder}
                 className="w-full rounded-lg border border-zinc-200 bg-zinc-50 py-2 pl-9 pr-8 text-sm outline-none focus:border-emerald-400 focus:bg-white focus:ring-2 focus:ring-emerald-100"
               />
               {query ? (
@@ -130,7 +136,7 @@ export function SearchableSelect({
           </div>
           <ul id={listId} role="listbox" className="max-h-56 overflow-y-auto py-1">
             {filtered.length === 0 ? (
-              <li className="px-3 py-6 text-center text-sm text-zinc-400">{emptyMessage}</li>
+              <li className="px-3 py-6 text-center text-sm text-zinc-400">{effectiveEmptyMessage}</li>
             ) : (
               filtered.map((option) => {
                 const isSelected = option.value === value;

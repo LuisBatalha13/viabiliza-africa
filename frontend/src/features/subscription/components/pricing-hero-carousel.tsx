@@ -19,81 +19,102 @@ import {
   MARKETING_HERO_TRACEABILITY,
   MARKETING_HERO_VIABILITY,
 } from "@/lib/constants/brand-assets";
+import { useI18n } from "@/components/providers/locale-provider";
+import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
+
+type TriText = { pt: string; en: string; fr: string };
 
 type Slide = {
   id: string;
-  badge: string;
-  title: string;
-  highlight: string;
-  description: string;
+  badge: TriText;
+  title: TriText;
+  highlight: TriText;
+  description: TriText;
   icon: typeof TrendingUp;
   image: string;
-  stats: { label: string; value: string }[];
+  stats: { label: TriText; value: TriText | string }[];
   theme: "navy" | "emerald" | "ocean" | "gold";
 };
+
+function pick(val: TriText | string, locale: AppLocale): string {
+  return typeof val === "string" ? val : tri(locale, val.pt, val.en, val.fr);
+}
 
 const SLIDES: Slide[] = [
   {
     id: "viability",
-    badge: "Análise de Viabilidade",
-    title: "Transforme dados em",
-    highlight: "decisões de investimento",
-    description:
-      "Modelação financeira rigorosa, cenários Monte Carlo e indicadores de retorno — tudo numa plataforma pensada para o mercado africano.",
+    badge: { pt: "Análise de Viabilidade", en: "Feasibility Analysis", fr: "Analyse de Faisabilité" },
+    title: { pt: "Transforme dados em", en: "Turn data into", fr: "Transformez vos données en" },
+    highlight: { pt: "decisões de investimento", en: "investment decisions", fr: "décisions d'investissement" },
+    description: {
+      pt: "Modelação financeira rigorosa, cenários Monte Carlo e indicadores de retorno — tudo numa plataforma pensada para o mercado africano.",
+      en: "Rigorous financial modeling, Monte Carlo scenarios and return metrics — engineered in a single platform for African markets.",
+      fr: "Modélisation financière rigoureuse, scénarios Monte Carlo et indicateurs de rentabilité — sur une plateforme conçue pour les marchés africains.",
+    },
     icon: TrendingUp,
     image: MARKETING_HERO_VIABILITY,
     stats: [
-      { label: "Sectores", value: "6+" },
-      { label: "Relatórios", value: "BFA · BDA · AIPEX" },
-      { label: "Desde", value: "$15/mês" },
+      { label: { pt: "Sectores", en: "Sectors", fr: "Secteurs" }, value: "6+" },
+      { label: { pt: "Relatórios", en: "Reports", fr: "Rapports" }, value: "BFA · BDA · AIPEX" },
+      { label: { pt: "Desde", en: "From", fr: "À partir de" }, value: { pt: "$15/mês", en: "$15/mo", fr: "15 $/mois" } },
     ],
     theme: "navy",
   },
   {
     id: "traceability",
-    badge: "Rastreabilidade Total",
-    title: "Cada premissa com",
-    highlight: "hash SHA-256 verificável",
-    description:
-      "Transparência absoluta em orçamentos, custos e relatórios. QR Code e trilha de auditoria para conformidade institucional.",
+    badge: { pt: "Rastreabilidade Total", en: "Full Traceability", fr: "Traçabilité Totale" },
+    title: { pt: "Cada premissa com", en: "Every assumption with", fr: "Chaque hypothèse avec" },
+    highlight: { pt: "hash SHA-256 verificável", en: "verifiable SHA-256 hash", fr: "empreinte SHA-256 vérifiable" },
+    description: {
+      pt: "Transparência absoluta em orçamentos, custos e relatórios. QR Code e trilha de auditoria para conformidade institucional.",
+      en: "Complete transparency across budgets, costs and reports. QR Code verification and full audit trail for institutional compliance.",
+      fr: "Transparence absolue sur les budgets, coûts et rapports. Vérification par QR Code et piste d'audit institutionnelle.",
+    },
     icon: ShieldCheck,
     image: MARKETING_HERO_TRACEABILITY,
     stats: [
-      { label: "Integridade", value: "100%" },
-      { label: "Auditoria", value: "Completa" },
-      { label: "Conformidade", value: "BNA · AIPEX" },
+      { label: { pt: "Integridade", en: "Integrity", fr: "Intégrité" }, value: "100%" },
+      { label: { pt: "Auditoria", en: "Audit Trail", fr: "Audit" }, value: { pt: "Completa", en: "Complete", fr: "Complet" } },
+      { label: { pt: "Conformidade", en: "Compliance", fr: "Conformité" }, value: "BNA · AIPEX" },
     ],
     theme: "emerald",
   },
   {
     id: "multisector",
-    badge: "Multi-setorial",
-    title: "Agricultura, Indústria,",
-    highlight: "Infraestruturas e ESG",
-    description:
-      "DSSAT para 42+ culturas, Digital Twin industrial, análise de sensibilidade e relatórios ESG integrados num só ecossistema.",
+    badge: { pt: "Multi-setorial", en: "Multi-sector", fr: "Multi-sectoriel" },
+    title: { pt: "Agricultura, Indústria,", en: "Agriculture, Industry,", fr: "Agriculture, Industrie," },
+    highlight: { pt: "Infraestruturas e ESG", en: "Infrastructure & ESG", fr: "Infrastructures et ESG" },
+    description: {
+      pt: "DSSAT para 42+ culturas, Digital Twin industrial, análise de sensibilidade e relatórios ESG integrados num só ecossistema.",
+      en: "DSSAT crop modeling (42+ crops), industrial Digital Twin, sensitivity analysis and integrated ESG reports in one ecosystem.",
+      fr: "Modélisation DSSAT (42+ cultures), Digital Twin industriel, analyse de sensibilité et rapports ESG intégrés dans un même écosystème.",
+    },
     icon: Leaf,
     image: MARKETING_HERO_MULTISECTOR,
     stats: [
-      { label: "Culturas DSSAT", value: "42+" },
-      { label: "Digital Twin", value: "✓" },
-      { label: "ESG / SROI", value: "Avançado" },
+      { label: { pt: "Culturas DSSAT", en: "DSSAT Crops", fr: "Cultures DSSAT" }, value: "42+" },
+      { label: { pt: "Digital Twin", en: "Digital Twin", fr: "Digital Twin" }, value: "✓" },
+      { label: { pt: "ESG / SROI", en: "ESG / SROI", fr: "ESG / SROI" }, value: { pt: "Avançado", en: "Advanced", fr: "Avancé" } },
     ],
     theme: "ocean",
   },
   {
     id: "africa",
-    badge: "Angola · África · SADC",
-    title: "Software SaaS feito para",
-    highlight: "a realidade africana",
-    description:
-      "Preços acessíveis, faturação em AOA, suporte em português e integração com bancos e instituições angolanas.",
+    badge: { pt: "Angola · África · SADC", en: "Angola · Africa · SADC", fr: "Angola · Afrique · SADC" },
+    title: { pt: "Software SaaS feito para", en: "SaaS built for", fr: "SaaS conçu pour" },
+    highlight: { pt: "a realidade africana", en: "African realities", fr: "les réalités africaines" },
+    description: {
+      pt: "Preços acessíveis, faturação em AOA e USD/ZAR/XOF, suporte multilíngue (PT/EN/FR) e integração com bancos e DFI africanas.",
+      en: "Transparent pricing, AOA/USD/ZAR billing, PT/EN/FR support and native integration with African commercial banks & DFIs.",
+      fr: "Tarification adaptée, facturation multi-devises, support PT/EN/FR et intégration avec les banques et institutions africaines.",
+    },
     icon: Globe2,
     image: MARKETING_HERO_AFRICA,
     stats: [
-      { label: "Moedas", value: "USD · AOA" },
-      { label: "Desconto anual", value: "17%" },
-      { label: "Suporte", value: "PT · 24–72h" },
+      { label: { pt: "Moedas", en: "Currencies", fr: "Devises" }, value: "USD · AOA · ZAR" },
+      { label: { pt: "Desconto anual", en: "Annual discount", fr: "Remise annuelle" }, value: "17%" },
+      { label: { pt: "Suporte", en: "Support", fr: "Support" }, value: "PT · EN · FR" },
     ],
     theme: "gold",
   },
@@ -132,6 +153,7 @@ const THEME_STYLES: Record<
 const INTERVAL_MS = 6000;
 
 export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?: ReactNode }) {
+  const { locale } = useI18n();
   const [active, setActive] = useState(0);
   const [direction, setDirection] = useState<"next" | "prev">("next");
   const [paused, setPaused] = useState(false);
@@ -162,7 +184,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       aria-roledescription="carousel"
-      aria-label="Destaques ViabilizA+ África"
+      aria-label={tri(locale, "Destaques ViabilizA+ África", "ViabilizA+ Africa Highlights", "Points forts ViabilizA+ Afrique")}
     >
       <div className="pricing-hero-slide relative w-full overflow-hidden rounded-2xl shadow-[0_32px_80px_-24px_rgba(10,26,46,0.45)] sm:rounded-3xl">
         {/* Background image full bleed */}
@@ -194,11 +216,11 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
                 className={`pricing-slide-badge inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.2em] backdrop-blur-sm ${theme.badge}`}
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                {slide.badge}
+                {pick(slide.badge, locale)}
               </span>
               <span className="hidden items-center gap-1.5 rounded-full border border-white/10 bg-black/30 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-white/70 backdrop-blur-sm sm:inline-flex">
                 <BarChart3 className="h-3 w-3" />
-                Plano de Preços v1.0
+                {tri(locale, "Plano de Preços v1.0", "Pricing Catalog v1.0", "Grille Tarifaire v1.0")}
               </span>
             </div>
 
@@ -207,39 +229,42 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
                 <Icon className={`h-7 w-7 ${theme.accent}`} />
               </div>
               <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
-                <span className="pricing-slide-line block">{slide.title}</span>
+                <span className="pricing-slide-line block">{pick(slide.title, locale)}</span>
                 <span className={`pricing-slide-line pricing-slide-highlight mt-1 block ${theme.accent}`}>
-                  {slide.highlight}
+                  {pick(slide.highlight, locale)}
                 </span>
               </h1>
               <p className="pricing-slide-desc mt-4 max-w-xl text-base leading-relaxed text-white/80 sm:text-lg">
-                {slide.description}
+                {pick(slide.description, locale)}
               </p>
             </div>
 
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div className="flex flex-wrap gap-3">
-                {slide.stats.map((stat, i) => (
-                  <div
-                    key={stat.label}
-                    className="pricing-slide-stat rounded-2xl border border-white/15 bg-black/30 px-4 py-3 backdrop-blur-md"
-                    style={{ animationDelay: `${200 + i * 80}ms` }}
-                  >
-                    <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
-                      {stat.label}
-                    </p>
-                    <p className="mt-0.5 font-[family-name:var(--font-poppins)] text-base font-bold text-white sm:text-lg">
-                      {stat.value}
-                    </p>
-                  </div>
-                ))}
+                {slide.stats.map((stat, i) => {
+                  const statLabel = pick(stat.label, locale);
+                  return (
+                    <div
+                      key={statLabel}
+                      className="pricing-slide-stat rounded-2xl border border-white/15 bg-black/30 px-4 py-3 backdrop-blur-md"
+                      style={{ animationDelay: `${200 + i * 80}ms` }}
+                    >
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                        {statLabel}
+                      </p>
+                      <p className="mt-0.5 font-[family-name:var(--font-poppins)] text-base font-bold text-white sm:text-lg">
+                        {pick(stat.value, locale)}
+                      </p>
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={prev}
-                  aria-label="Slide anterior"
+                  aria-label={tri(locale, "Slide anterior", "Previous slide", "Diapositive précédente")}
                   className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/30 text-white backdrop-blur-sm transition hover:bg-white/20"
                 >
                   <ChevronLeft className="h-5 w-5" />
@@ -247,7 +272,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
                 <button
                   type="button"
                   onClick={next}
-                  aria-label="Próximo slide"
+                  aria-label={tri(locale, "Próximo slide", "Next slide", "Diapositive suivante")}
                   className="flex h-11 w-11 items-center justify-center rounded-full border border-white/25 bg-black/30 text-white backdrop-blur-sm transition hover:bg-white/20"
                 >
                   <ChevronRight className="h-5 w-5" />
@@ -262,7 +287,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
             <div className="absolute inset-4 overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
               <Image
                 src={slide.image}
-                alt={slide.badge}
+                alt={pick(slide.badge, locale)}
                 fill
                 className="object-cover object-center"
                 sizes="560px"
@@ -288,7 +313,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
               type="button"
               role="tab"
               aria-selected={i === active}
-              aria-label={`Slide ${i + 1}: ${s.badge}`}
+              aria-label={`${tri(locale, "Slide", "Slide", "Diapo")} ${i + 1}: ${pick(s.badge, locale)}`}
               onClick={() => goTo(i, i > active ? "next" : "prev")}
               className={`rounded-full transition-all duration-500 ${
                 i === active ? "h-2.5 w-8 bg-[#0a1a2e]" : "h-2.5 w-2.5 bg-zinc-300 hover:bg-zinc-400"

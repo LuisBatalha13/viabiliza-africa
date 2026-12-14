@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { BarChart2, ChevronDown, ChevronUp } from "lucide-react";
 import { toast } from "sonner";
 
@@ -15,6 +14,7 @@ import {
 } from "@/features/dashboard/lib/dashboard-analytics";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { projectsApi } from "@/lib/api/projects-api";
 import { subscriptionApi } from "@/lib/api/subscription-api";
@@ -32,8 +32,6 @@ export default function DashboardPage() {
 function DashboardContent() {
   const { user, logout } = useAuth();
   const { t, intlLocale, currency, locale } = useI18n();
-  const searchParams = useSearchParams();
-  const isWelcome = searchParams.get("welcome") === "1";
 
   const [allProjects, setAllProjects] = useState<Project[]>([]);
   const [recentProjects, setRecentProjects] = useState<Project[]>([]);
@@ -86,9 +84,7 @@ function DashboardContent() {
 
   const isAdmin = user?.role === "admin";
   const planName = isAdmin
-    ? intlLocale.startsWith("en")
-      ? "Administrator"
-      : "Administrador"
+    ? tri(locale, "Administrador", "Administrator", "Administrateur")
     : subscription?.plan.name ?? t("onboarding.freePlan");
 
   if (loading) {
@@ -121,9 +117,12 @@ function DashboardContent() {
         >
           <span className="inline-flex items-center gap-2">
             <BarChart2 className="h-4 w-4 text-teal-600" />
-            {locale === "en" || isWelcome
-              ? "Executive Viability Charts (NPV, IRR & Portfolio Cash Flow)"
-              : "Gráficos Executivos de Viabilidade (VPL, TIR & Fluxo do Portfólio)"}
+            {tri(
+              locale,
+              "Gráficos Executivos de Viabilidade (VPL, TIR & Fluxo do Portfólio)",
+              "Executive Viability Charts (NPV, IRR & Portfolio Cash Flow)",
+              "Graphiques Exécutifs de Viabilité (VAN, TRI & Flux du Portefeuille)",
+            )}
           </span>
           {showAnalytics ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>

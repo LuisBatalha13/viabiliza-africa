@@ -18,6 +18,7 @@ import { AuthTermsCheckbox, useRegistrationConfig } from "@/features/auth/compon
 import { ApiError } from "@/lib/api/http-client";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 type SignupFormValues = {
   email: string;
@@ -31,6 +32,7 @@ type OtpFormValues = { code: string };
 export function SignupForm() {
   const { requestSignupOtp, verifySignupOtp, resendSignupOtp } = useAuth();
   const { t, locale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const searchParams = useSearchParams();
   const redirectTo = searchParams.get("redirect") ?? undefined;
 
@@ -160,7 +162,7 @@ export function SignupForm() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
-                  Código de Verificação Gerado
+                  {t3("Código de Verificação Gerado", "Verification Code Generated", "Code de vérification généré")}
                 </p>
                 <div className="mt-1 flex items-center gap-2">
                   <span className="font-mono text-2xl font-black tracking-widest text-emerald-950 bg-white/95 px-3 py-1 rounded-md border border-emerald-200 shadow-xs inline-block">
@@ -168,7 +170,11 @@ export function SignupForm() {
                   </span>
                 </div>
                 <p className="mt-2 text-xs text-emerald-700 leading-relaxed">
-                  Servidor SMTP não configurado. O código foi gerado e pré-preenchido automaticamente para acesso imediato.
+                  {t3(
+                    "Servidor SMTP não configurado. O código foi gerado e pré-preenchido automaticamente para acesso imediato.",
+                    "SMTP server not configured. The code was automatically generated and pre-filled for immediate access.",
+                    "Serveur SMTP non configuré. Le code a été généré automatiquement pour un accès immédiat.",
+                  )}
                 </p>
               </div>
               <button
@@ -176,7 +182,7 @@ export function SignupForm() {
                 onClick={() => otpForm.setValue("code", devOtp)}
                 className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 transition"
               >
-                Preencher
+                {t3("Preencher", "Fill in", "Remplir")}
               </button>
             </div>
           </div>
@@ -239,10 +245,10 @@ export function SignupForm() {
 
       <form onSubmit={onRequestOtp} className="space-y-4">
       <AuthField
-        label={locale === "en" ? "Name" : "Nome"}
+        label={t3("Nome", "Name", "Nom complet")}
         type="text"
         autoComplete="name"
-        placeholder={locale === "en" ? "Enter your name" : "Insira seu nome"}
+        placeholder={t3("Insira seu nome", "Enter your name", "Saisissez votre nom")}
         icon={<UserRound className="h-5 w-5" strokeWidth={1.75} />}
         error={detailsForm.formState.errors.full_name?.message}
         {...detailsForm.register("full_name")}
@@ -252,17 +258,17 @@ export function SignupForm() {
         label={t("common.email")}
         type="email"
         autoComplete="email"
-        placeholder={locale === "en" ? "Enter your email" : "seu@email.com"}
+        placeholder={t3("seu@email.com", "Enter your email", "votre@email.com")}
         icon={<Mail className="h-5 w-5" strokeWidth={1.75} />}
         error={detailsForm.formState.errors.email?.message}
         {...detailsForm.register("email")}
       />
 
       <AuthField
-        label={locale === "en" ? "Password" : "Senha"}
+        label={t3("Senha", "Password", "Mot de passe")}
         type={showPassword ? "text" : "password"}
         autoComplete="new-password"
-        placeholder={locale === "en" ? "Enter your password" : "Insira sua senha"}
+        placeholder={t3("Insira sua senha", "Enter your password", "Saisissez votre mot de passe")}
         icon={<LockKeyhole className="h-5 w-5" strokeWidth={1.75} />}
         error={detailsForm.formState.errors.password?.message}
         rightElement={
@@ -270,7 +276,7 @@ export function SignupForm() {
             type="button"
             onClick={() => setShowPassword((v) => !v)}
             className="text-zinc-400 transition hover:text-zinc-600"
-            aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+            aria-label={showPassword ? t3("Ocultar senha", "Hide password", "Masquer le mot de passe") : t3("Mostrar senha", "Show password", "Afficher le mot de passe")}
           >
             {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
@@ -279,10 +285,10 @@ export function SignupForm() {
       />
 
       <AuthField
-        label={locale === "en" ? "Confirm password" : "Confirmar Senha"}
+        label={t3("Confirmar Senha", "Confirm password", "Confirmer le mot de passe")}
         type={showConfirm ? "text" : "password"}
         autoComplete="new-password"
-        placeholder={locale === "en" ? "Repeat your password" : "Confirme sua senha"}
+        placeholder={t3("Confirme sua senha", "Repeat your password", "Confirmez votre mot de passe")}
         icon={<LockKeyhole className="h-5 w-5" strokeWidth={1.75} />}
         error={detailsForm.formState.errors.confirm_password?.message}
         rightElement={
@@ -290,7 +296,7 @@ export function SignupForm() {
             type="button"
             onClick={() => setShowConfirm((v) => !v)}
             className="text-zinc-400 transition hover:text-zinc-600"
-            aria-label={showConfirm ? "Ocultar senha" : "Mostrar senha"}
+            aria-label={showConfirm ? t3("Ocultar senha", "Hide password", "Masquer le mot de passe") : t3("Mostrar senha", "Show password", "Afficher le mot de passe")}
           >
             {showConfirm ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
           </button>
@@ -299,13 +305,13 @@ export function SignupForm() {
       />
 
       <AuthSubmitButton loading={submitting}>
-        {locale === "en" ? "Create account" : "Criar Conta"}
+        {t3("Criar Conta", "Create account", "Créer un compte")}
       </AuthSubmitButton>
 
       <AuthFormFooter
-        prompt={locale === "en" ? "Already have an account?" : "Já tem uma conta?"}
+        prompt={t3("Já tem uma conta?", "Already have an account?", "Vous avez déjà un compte ?")}
         linkHref={loginHref}
-        linkLabel={locale === "en" ? "Sign in" : "Entrar"}
+        linkLabel={t3("Entrar", "Sign in", "Se connecter")}
       />
       </form>
     </div>

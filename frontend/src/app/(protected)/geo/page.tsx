@@ -79,7 +79,11 @@ export default function GeoIntelligencePage() {
       const data = await geoApi.getPortfolio();
       setPortfolio(data);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao carregar Geo-Intelligence");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : tri(locale, "Erro ao carregar Geo-Intelligence", "Failed to load Geo-Intelligence", "Échec du chargement de Geo-Intelligence"),
+      );
     } finally {
       setLoading(false);
     }
@@ -247,7 +251,9 @@ export default function GeoIntelligencePage() {
               / 29 {tri(locale, "mercados", "markets", "marchés")}
             </span>
           </p>
-          <p className="mt-1 text-xs text-zinc-500">Angola, SADC, ECOWAS, EAC & North Africa</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {tri(locale, "Angola, SADC, CEDEAO, EAC & Norte de África", "Angola, SADC, ECOWAS, EAC & North Africa", "Angola, SADC, CEDEAO, EAC & Afrique du Nord")}
+          </p>
         </Card>
 
         <Card className="p-4">

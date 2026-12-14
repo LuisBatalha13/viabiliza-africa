@@ -6,6 +6,7 @@ import { ArrowRight, Download, GitCompare } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { tri } from "@/i18n/tri";
 import type { FinancialAnalysis } from "@/lib/types/analysis";
 import { formatDateTime, formatIndicatorValue, formatNumber } from "@/lib/utils/format";
 import { computeAnalysisDiff, type AnalysisDiffMetric } from "./analysis-diff";
@@ -28,7 +29,7 @@ function formatMetricCell(
   if (value === null) return "—";
   if (kind === "currency") return formatIndicatorValue(value, currency, intlLocale);
   if (kind === "pct") return formatIndicatorValue(value, "%", intlLocale);
-  if (kind === "years") return formatIndicatorValue(value, locale === "en" ? "years" : "anos", intlLocale);
+  if (kind === "years") return formatIndicatorValue(value, tri(locale, "anos", "years", "ans"), intlLocale);
   if (kind === "ratio") return formatNumber(value, "x", intlLocale);
   return `${value.toFixed(1)}/100`;
 }
@@ -40,7 +41,6 @@ export function AnalysisComparisonPanel({
   intlLocale,
   onExportRun,
 }: AnalysisComparisonPanelProps) {
-  const isEn = locale === "en";
   const [baseId, setBaseId] = useState<string>(analyses[1]?.id ?? analyses[0]?.id ?? "");
   const [currId, setCurrId] = useState<string>(analyses[0]?.id ?? "");
 
@@ -62,12 +62,13 @@ export function AnalysisComparisonPanel({
     return (
       <Card variant="panel">
         <CardHeader
-          title={isEn ? "Version Comparator" : "Comparador de Versões & Simulações"}
-          description={
-            isEn
-              ? "Run at least two financial calculations with different assumptions to compare NPV, IRR, DSCR and VUIFF side-by-side."
-              : "Execute pelo menos duas simulações com premissas distintas para comparar VPL, TIR, DSCR e VUIFF lado a lado."
-          }
+          title={tri(locale, "Comparador de Versões & Simulações", "Version Comparator", "Comparateur de Versions & Simulations")}
+          description={tri(
+            locale,
+            "Execute pelo menos duas simulações com premissas distintas para comparar VPL, TIR, DSCR e VUIFF lado a lado.",
+            "Run at least two financial calculations with different assumptions to compare NPV, IRR, DSCR and VUIFF side-by-side.",
+            "Exécutez au moins deux calculs financiers avec des hypothèses distinctes pour comparer VAN, TRI, DSCR et VUIFF côte à côte.",
+          )}
         />
       </Card>
     );
@@ -82,18 +83,21 @@ export function AnalysisComparisonPanel({
           </div>
           <div>
             <h3 className="text-sm font-bold text-zinc-900">
-              {isEn ? "Side-by-Side Run Comparator" : "Comparador Lado-a-Lado de Versões"}
+              {tri(locale, "Comparador Lado-a-Lado de Versões", "Side-by-Side Run Comparator", "Comparateur Côte à Côte des Versions")}
             </h3>
             <p className="text-xs text-zinc-500">
-              {isEn
-                ? `${analyses.length} historical runs saved · ${diff.changedAssumptionsCount} assumption(s) changed between selected versions.`
-                : `${analyses.length} execuções históricas guardadas · ${diff.changedAssumptionsCount} premissa(s) alterada(s) entre as versões.`}
+              {tri(
+                locale,
+                `${analyses.length} execuções históricas guardadas · ${diff.changedAssumptionsCount} premissa(s) alterada(s) entre as versões.`,
+                `${analyses.length} historical runs saved · ${diff.changedAssumptionsCount} assumption(s) changed between selected versions.`,
+                `${analyses.length} exécutions enregistrées · ${diff.changedAssumptionsCount} hypothèse(s) modifiée(s) entre les versions.`,
+              )}
             </p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <select
-            aria-label={isEn ? "Baseline version" : "Versão base"}
+            aria-label={tri(locale, "Versão base", "Baseline version", "Version de référence")}
             value={baselineRun.id}
             onChange={(e) => setBaseId(e.target.value)}
             className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800"
@@ -106,7 +110,7 @@ export function AnalysisComparisonPanel({
           </select>
           <ArrowRight className="h-3.5 w-3.5 text-zinc-400" />
           <select
-            aria-label={isEn ? "Current version" : "Versão comparada"}
+            aria-label={tri(locale, "Versão comparada", "Current version", "Version comparée")}
             value={currentRun.id}
             onChange={(e) => setCurrId(e.target.value)}
             className="h-8 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-800"
@@ -120,7 +124,7 @@ export function AnalysisComparisonPanel({
           {onExportRun ? (
             <Button variant="outline" size="sm" onClick={() => onExportRun(currentRun.id)}>
               <Download className="h-3.5 w-3.5" />
-              {isEn ? "Export Excel" : "Excel v2"}
+              {tri(locale, "Excel v2", "Export Excel", "Exporter Excel")}
             </Button>
           ) : null}
         </div>
@@ -130,17 +134,17 @@ export function AnalysisComparisonPanel({
         <table className="w-full text-xs">
           <thead className="bg-zinc-50 text-left text-[10px] uppercase tracking-wide text-zinc-500">
             <tr>
-              <th className="p-2.5">{isEn ? "Indicator" : "Indicador"}</th>
-              <th className="p-2.5 text-right">{isEn ? "Version A (Base)" : "Versão A (Base)"}</th>
-              <th className="p-2.5 text-right">{isEn ? "Version B (Target)" : "Versão B (Alvo)"}</th>
-              <th className="p-2.5 text-right">{isEn ? "Variation (B − A)" : "Variação (B − A)"}</th>
+              <th className="p-2.5">{tri(locale, "Indicador", "Indicator", "Indicateur")}</th>
+              <th className="p-2.5 text-right">{tri(locale, "Versão A (Base)", "Version A (Base)", "Version A (Base)")}</th>
+              <th className="p-2.5 text-right">{tri(locale, "Versão B (Alvo)", "Version B (Target)", "Version B (Cible)")}</th>
+              <th className="p-2.5 text-right">{tri(locale, "Variação (B − A)", "Variation (B − A)", "Variation (B − A)")}</th>
             </tr>
           </thead>
           <tbody>
             {diff.metrics.map((m) => (
               <tr key={m.key} className="border-t border-zinc-100">
                 <td className="p-2.5 font-medium text-zinc-800">
-                  {isEn ? m.label_en : m.label_pt}
+                  {tri(locale, m.label_pt, m.label_en, m.label_fr)}
                 </td>
                 <td className="p-2.5 text-right tabular-nums text-zinc-600">
                   {formatMetricCell(m.baseline, m.kind, currency, locale, intlLocale)}
@@ -172,7 +176,7 @@ export function AnalysisComparisonPanel({
       {diff.assumptions.some((a) => a.changed) ? (
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
           <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-700">
-            {isEn ? "Changed Assumptions Between Runs" : "Premissas Alteradas Entre Versões"}
+            {tri(locale, "Premissas Alteradas Entre Versões", "Changed Assumptions Between Runs", "Hypothèses Modifiées Entre Versions")}
           </p>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {diff.assumptions
@@ -180,7 +184,7 @@ export function AnalysisComparisonPanel({
               .map((a) => (
                 <div key={a.key} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs">
                   <p className="text-[10px] font-semibold uppercase text-slate-500">
-                    {isEn ? a.label_en : a.label_pt}
+                    {tri(locale, a.label_pt, a.label_en, a.label_fr)}
                   </p>
                   <p className="mt-0.5 font-medium text-slate-900">
                     <span className="text-slate-400 line-through">{a.baseline}</span>{" "}

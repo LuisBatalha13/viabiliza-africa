@@ -11,12 +11,212 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, translate_en_to_fr_report_text, trilingue
 
-MACRO_TIER_LABELS: dict[str, tuple[str, str]] = {
-    "primary": ("Primário (Extracção & Produção Biológica)", "Primary (Extraction & Biological Production)"),
-    "secondary": ("Secundário (Indústria, Agroindústria, Energia & Obras)", "Secondary (Manufacturing, Agro-Industry, Energy & Civil Works)"),
-    "tertiary": ("Terciário (Comércio, Saúde, Educação, Serviços & Turismo)", "Tertiary (Retail, Healthcare, Education, Services & Hospitality)"),
-    "quaternary": ("Quaternário (Fintech, Tecnologia, Software, Telecom & I&D)", "Quaternary (Fintech, Technology, Software, Telecom & R&D)"),
+
+MACRO_TIER_LABELS: dict[str, tuple[str, str, str]] = {
+    "primary": (
+        "Primário (Extracção & Produção Biológica)",
+        "Primary (Extraction & Biological Production)",
+        "Primaire (Extraction & Production Biologique)",
+    ),
+    "secondary": (
+        "Secundário (Indústria, Agroindústria, Energia & Obras)",
+        "Secondary (Manufacturing, Agro-Industry, Energy & Civil Works)",
+        "Secondaire (Industrie, Agro-industrie, Énergie & BTP)",
+    ),
+    "tertiary": (
+        "Terciário (Comércio, Saúde, Educação, Serviços & Turismo)",
+        "Tertiary (Retail, Healthcare, Education, Services & Hospitality)",
+        "Tertiaire (Commerce, Santé, Éducation, Services & Tourisme)",
+    ),
+    "quaternary": (
+        "Quaternário (Fintech, Tecnologia, Software, Telecom & I&D)",
+        "Quaternary (Fintech, Technology, Software, Telecom & R&D)",
+        "Quaternaire (Fintech, Technologie, Logiciels, Télécoms & R&D)",
+    ),
+}
+
+_FR_STREAM_MAP: dict[str, tuple[str, str, str]] = {
+    # Fintech / Tech
+    "payment_acceptance": ("Services d'acceptation des paiements", "% du volume traité / MDR", "Paiements & Acquisition"),
+    "merchant_services": ("Services aux commerçants", "Abonnement mensuel / intégration commerçant", "Commerçants"),
+    "bill_payments": ("Paiement de factures et services", "Commission par facture réglée", "Factures & Utilités"),
+    "enterprise_services": ("Services aux entreprises & trésorerie B2B", "Abonnement B2B / packs paie", "Entreprises B2B"),
+    "apis": ("APIs ouvertes & points de terminaison paiement", "Tarif par appel API / palier", "Plateforme & APIs"),
+    "integration_services": ("Services d'intégration et de mise en service", "Frais uniques d'installation et d'intégration", "Services Techniques"),
+    "institutional_contracts": ("Contrats institutionnels et publics", "Contrat annuel / SLA dédié", "Institutionnel"),
+    "legal_vas": ("Services à valeur ajoutée autorisés (VAS)", "Recharges, micro-services & données autorisés", "Valeur Ajoutée"),
+    # Agriculture
+    "main_crop": ("Vente de la culture principale", "Tonnes nettes × Prix/tonne", "Revenus d'Exploitation"),
+    "secondary_crop": ("Cultures de rotation / secondaires", "Surface secondaire × Rendement × Prix", "Revenus d'Exploitation"),
+    "byproducts": ("Sous-produits agricoles & biomasse", "Volume résiduel × Prix unitaire", "Revenus d'Exploitation"),
+    # Livestock
+    "meat_animals": ("Vente d'animaux vivants / viande", "Têtes × Prix moyen", "Revenus d'Exploitation"),
+    "milk_eggs": ("Lait, œufs ou produits dérivés", "Volume annuel × Prix unitaire", "Revenus d'Exploitation"),
+    "manure_byprod": ("Fumier organique & compost", "Volume annuel × Prix unitaire", "Revenus d'Exploitation"),
+    # Fisheries
+    "fresh_catch": ("Poisson frais / récolte aquacole", "Tonnes × Prix débarqué", "Revenus d'Exploitation"),
+    "processed_fish": ("Poisson congelé / filets transformés", "Tonnes transformées × Prix", "Revenus d'Exploitation"),
+    # Mining
+    "primary_ore": ("Vente de minerai / concentré principal", "Tonnes marchandes × Prix/tonne", "Revenus d'Exploitation"),
+    "aggregates": ("Granulats / pierre concassée / sous-produits", "Tonnes × Prix régional", "Revenus d'Exploitation"),
+    # Agroindustry
+    "main_output": ("Vente du produit alimentaire transformé principal", "Unités vendues × Prix départ usine", "Revenus d'Exploitation"),
+    "coproducts": ("Coproduits industriels / alimentation animale", "Volume résiduel × Prix", "Revenus d'Exploitation"),
+    "tolling": ("Prestations à façon & conditionnement (tolling)", "Contrat / tarif par lot", "Revenus d'Exploitation"),
+    # Manufacturing
+    "core_sku": ("Vente de la gamme industrielle principale", "Capacité × Utilisation × Prix départ usine", "Revenus d'Exploitation"),
+    "secondary_sku": ("Gammes complémentaires & pièces de rechange", "Volume × Prix moyen", "Revenus d'Exploitation"),
+    # Health
+    "consultations": ("Consultations & soins ambulatoires", "Visites/mois × 12 × Tarif consultation", "Revenus d'Exploitation"),
+    "diagnostics": ("Examens, imagerie & laboratoire", "Examens/mois × 12 × Tarif examen", "Revenus d'Exploitation"),
+    "procedures": ("Hospitalisation, chirurgie & actes médicaux", "Actes cliniques × Tarif moyen", "Revenus d'Exploitation"),
+    "pharmacy": ("Pharmacie clinique & consommables facturés", "Ordonnances × Panier moyen", "Revenus d'Exploitation"),
+    # Energy
+    "ppa_tariff": ("Vente d'électricité PPA / tarif réglementé", "kWh/MWh injectés × Tarif/kWh", "Revenus d'Exploitation"),
+    "ci_offtake": ("Contrats industriels C&I / mini-réseaux B2B", "Capacité contractée + consommation MWh", "Revenus d'Exploitation"),
+    "carbon_ancillary": ("Crédits carbone & services auxiliaires réseau", "tCO2 évitées × Prix + services réseau", "Revenus d'Exploitation"),
+    # Construction
+    "building_works": ("Entreprise générale & travaux de bâtiment", "m² exécutés × Prix/m² / situations", "Revenus d'Exploitation"),
+    "public_works": ("Travaux publics, terrassement & VRD", "Marchés publics / contrats d'infrastructure", "Revenus d'Exploitation"),
+    "eng_supervision": ("Maîtrise d'œuvre, études & ingénierie", "% du montant des travaux / honoraires", "Revenus d'Exploitation"),
+    # Roads & Bridges
+    "toll_revenues": ("Recettes de péage routier", "TMJA × 365 × Tarif moyen pondéré", "Revenus d'Exploitation"),
+    "availability_ppp": ("Loyers de disponibilité PPP", "Annuité contractuelle du concédant", "Revenus d'Exploitation"),
+    "corridor_ancillary": ("Aires de service, fibre optique & signalétique", "Concessions commerciales de corridor", "Revenus d'Exploitation"),
+    # Ports
+    "container_teu": ("Manutention de conteneurs (EVP / TEU)", "EVP annuels × Tarif de manutention", "Revenus d'Exploitation"),
+    "bulk_cargo": ("Fret général, vrac solide & liquide", "Tonnes métriques × Tarif par tonne", "Revenus d'Exploitation"),
+    "storage_reefer": ("Stockage terminal, prises reefer & services navires", "Jours de séjour / prises / lamanage", "Revenus d'Exploitation"),
+    # Water & Sanitation
+    "billed_water": ("Facturation d'eau potable (m³)", "m³ facturés (nets de NRW) × Tarif/m³", "Revenus d'Exploitation"),
+    "sanitation_fees": ("Redevances d'assainissement & eaux usées", "Branchements × Tarif assainissement", "Revenus d'Exploitation"),
+    "new_connections": ("Nouveaux branchements & frais de raccordement", "Nouveaux branchements/an × Frais d'installation", "Revenus d'Exploitation"),
+    # Retail
+    "store_b2c": ("Ventes en magasin / détail B2C", "Clients/mois × 12 × Panier moyen", "Revenus d'Exploitation"),
+    "wholesale_b2b": ("Distribution de gros & clients B2B", "Commandes B2B × Prix de gros", "Revenus d'Exploitation"),
+    "ecommerce_delivery": ("E-commerce & livraison à domicile", "Commandes en ligne × Panier + livraison", "Revenus d'Exploitation"),
+    "promo_slotting": ("Campagnes fournisseurs & référencement", "Contrats annuels promotionnels fournisseurs", "Revenus d'Exploitation"),
+    # Tourism
+    "rooms_adr": ("Hébergement (Nuitées × ADR)", "Chambres × Occupation × 365 × ADR", "Revenus d'Exploitation"),
+    "fb_restaurant": ("Restauration & bars (F&B)", "Clients + passants × Dépense F&B moyenne", "Revenus d'Exploitation"),
+    "events_mice": ("Conférences, séminaires & banquets (MICE)", "Événements/an × Valeur moyenne", "Revenus d'Exploitation"),
+    "wellness_tours": ("Spa, transferts, blanchisserie & excursions", "Dépenses annexes par séjour", "Revenus d'Exploitation"),
+    # Education
+    "tuition_fees": ("Frais de scolarité & mensualités", "Étudiants inscrits × Mois académiques × Scolarité", "Revenus d'Exploitation"),
+    "enrollment_exams": ("Frais d'inscription, examens & diplômes", "Étudiants × Frais académiques annuels", "Revenus d'Exploitation"),
+    "exec_training": ("Formation continue, executive & certifiante", "Cohortes/an × Apprenants × Tarif", "Revenus d'Exploitation"),
+    "grants_research": ("Bourses institutionnelles, subventions & R&D", "Protocoles & financements de recherche", "Revenus d'Exploitation"),
+    # Transport
+    "cargo_freight": ("Transport de fret & affrètement dédié", "Trajets/tonnes-km × Tarif par axe", "Revenus d'Exploitation"),
+    "passenger_routes": ("Transport de passagers / lignes régulières", "Passagers/sièges × RPK × Tarif", "Revenus d'Exploitation"),
+    "warehouse_3pl": ("Contrats logistiques 3PL & entreposage", "Forfaits mensuels logistiques 3PL", "Revenus d'Exploitation"),
+    "express_ancillary": ("Messagerie express & services annexes", "Colis express × Tarif unitaire", "Revenus d'Exploitation"),
+    # Airports
+    "aero_fees": ("Redevances aéronautiques (PAX, atterrissage & stationnement)", "PAX/an × Redevance aéro + mouvements ATM", "Revenus d'Exploitation"),
+    "non_aero_comm": ("Revenus commerciaux (Duty-Free, boutiques & parking)", "PAX/an × Dépense commerciale + loyers", "Revenus d'Exploitation"),
+    "air_cargo": ("Terminal de fret aérien & chaîne du froid", "Tonnes aériennes × Tarif de manutention", "Revenus d'Exploitation"),
+    # Services
+    "project_fees": ("Honoraires de conseil & missions par projet", "Missions/an × Honoraire moyen", "Revenus d'Exploitation"),
+    "monthly_retainers": ("Contrats mensuels récurrents B2B (Retainers)", "Contrats actifs × 12 × Forfait mensuel", "Revenus d'Exploitation"),
+    "specialized_bpo": ("Externalisation technique & BPO spécialisé", "Heures / livrables facturés", "Revenus d'Exploitation"),
+    "workshops_training": ("Formations corporate & ateliers certifiants", "Sessions/an × Tarif entreprise", "Revenus d'Exploitation"),
+    # Real Estate
+    "leasing_rent": ("Loyers locatifs (résidentiel / commercial)", "Lots occupés × Mois × Loyer mensuel", "Revenus d'Exploitation"),
+    "unit_sales": ("Vente de lots / parcelles achevés", "Unités vendues × Prix moyen de cession", "Revenus d'Exploitation"),
+    "condo_mgmt": ("Charges de copropriété & gestion immobilière", "Lots × Redevance mensuelle de gestion", "Revenus d'Exploitation"),
+    "parking_tech": ("Parkings, réserves & surfaces techniques", "Emplacements / m² loués × Tarif mensuel", "Revenus d'Exploitation"),
+    # Other
+    "core_product_service": ("Chiffre d'affaires principal biens ou services", "Volume / unités × Prix / panier moyen", "Revenus d'Exploitation"),
+    "recurring_b2b": ("Contrats récurrents & abonnements", "Contrats actifs × Mensualité", "Revenus d'Exploitation"),
+    "ancillary_vas": ("Services complémentaires & valeur ajoutée", "Opérations additionnelles × Tarif unitaire", "Revenus d'Exploitation"),
+}
+
+_FR_OPEX_MAP: dict[str, tuple[str, tuple[str, ...]]] = {
+    "tech_costs": ("Coûts technologiques", ("Développement logiciel", "Infrastructure cloud & serveurs", "Cybersécurité & lutte anti-fraude", "Licences logicielles", "Télécommunications & passerelles", "Supervision & observabilité")),
+    "regulatory_costs": ("Coûts réglementaires", ("Constitution & formalités", "Licences réglementaires", "Audit externe & légal", "Conformité, KYC & LAB", "Conseil juridique", "Certifications (PCI-DSS / ISO)")),
+    "commercial_costs": ("Coûts commerciaux", ("Commissions réseau d'agents", "Acquisition & incitations commerçants", "Marketing & croissance", "Distribution par canaux", "Formation agents & commerçants")),
+    "operational_costs": ("Coûts d'exploitation", ("Support client & centre d'appels", "Trésorerie & gestion de liquidité", "Compensation & réconciliation", "Opérations quotidiennes & back-office", "Gestion des incidents & SLA")),
+    "agri_inputs": ("Intrants agronomiques", ("Semences & plants", "Engrais & fertilisants", "Protection phytosanitaire")),
+    "agri_field": ("Mécanisation, eau & énergie", ("Carburants & lubrifiants", "Énergie / pompage solaire", "Maintenance des tracteurs")),
+    "agri_labor": ("Main-d'œuvre agricole & agronomie", ("Personnel agricole permanent", "Main-d'œuvre saisonnière de récolte", "Assistance agronomique")),
+    "agri_reg": ("Post-récolte, logistique & conformité", ("Stockage & conditionnement", "Transport & évacuation", "Certification phytosanitaire & assurance récolte")),
+    "liv_feed": ("Alimentation & nutrition animale", ("Aliments concentrés & fourrage", "Compléments minéraux", "Eau d'abreuvement")),
+    "liv_vet": ("Santé vétérinaire & génétique", ("Vaccins & déparasitage", "Services vétérinaires", "Reproduction & renouvellement du cheptel")),
+    "liv_ops": ("Conduite d'élevage & utilités", ("Soigneurs & personnel de ferme", "Énergie traite & chaîne du froid", "Entretien des étables & clôtures")),
+    "liv_reg": ("Logistique, abattage & inspection", ("Transport du bétail", "Inspection sanitaire & certificats", "Assurances & administration")),
+    "fish_fleet": ("Exploitation flotte & bassins", ("Carburant maritime & glace", "Alevins & aliments aquacoles", "Appâts & engins de pêche")),
+    "fish_crew": ("Équipage, techniciens & chaîne du froid", ("Salaires & parts d'équipage", "Énergie chambres froides", "Entretien navires & bassins")),
+    "fish_reg": ("Licences, quotas & HACCP", ("Quotas & redevances de pêche", "Certification sanitaire HACCP", "Assurances maritimes")),
+    "mine_ext": ("Extraction & traitement (Cash Cost C1)", ("Explosifs & forage", "Concassage & traitement", "Consommables d'usine")),
+    "mine_fleet": ("Énergie, engins lourds & maintenance", ("Gazole & groupes électrogènes", "Maintenance engins lourds", "Roulage & logistique")),
+    "mine_hr": ("Géologie, opérateurs & HSE", ("Géologues & ingénieurs miniers", "Opérateurs d'engins", "Sécurité minière & HSE")),
+    "mine_reg": ("Redevances, permis & réhabilitation", ("Redevances minières", "Audit environnemental & EIES", "Permis & provision de fermeture")),
+    "agro_bom": ("Matières premières & emballages", ("Matières premières agricoles", "Emballages & étiquettes", "Additifs & ingrédients")),
+    "agro_util": ("Énergie, vapeur & chaîne du froid", ("Électricité / solaire", "Eau & traitement des effluents", "Chaudière / chambre froide")),
+    "agro_hr": ("Opérations d'usine & maintenance", ("Opérateurs de ligne", "Maintenance préventive", "Laboratoire & contrôle qualité")),
+    "agro_comm": ("Commercial, logistique & HACCP", ("Distribution & flotte", "Marketing & réseaux de détail", "Conformité ISO 22000 / HACCP")),
+    "mfg_bom": ("Matières premières & nomenclature (BOM)", ("Matières premières directes", "Emballages industriels", "Consommables de ligne")),
+    "mfg_ops": ("Énergie, maintenance & TRS/OEE", ("Énergie industrielle", "Maintenance & pièces d'usure", "Contrôle qualité & HSE")),
+    "mfg_hr": ("Personnel d'usine & ingénierie", ("Opérateurs & chefs d'équipe", "Ingénierie de production", "Logistique d'entrepôt")),
+    "mfg_ga": ("Commercial, administration & conformité", ("Ventes B2B & marketing", "Administration & audit légal", "Assurances & permis industriels")),
+    "hlth_med": ("Consommables médicaux & réactifs", ("Médicaments & matériel clinique", "Réactifs de laboratoire", "Gaz médicaux")),
+    "hlth_staff": ("Corps médical & personnel soignant", ("Honoraires médecins / rétrocession", "Infirmiers & techniciens labo", "Accueil & triage")),
+    "hlth_infra": ("Utilités, biomédical & déchets", ("Énergie & groupe de secours", "Maintenance équipements médicaux", "Collecte déchets hospitaliers")),
+    "hlth_reg": ("Agrément sanitaire, assurances & gestion", ("Agrément sanitaire MINSA", "Assurance responsabilité clinique", "Administration, SIH & facturation")),
+    "eng_om": ("Exploitation & maintenance (O&M)", ("Nettoyage & inspection panneaux/turbines", "Maintenance onduleurs & BESS", "Supervision SCADA & télémétrie")),
+    "eng_backup": ("Secours, réseau & remplacements", ("Carburant groupes de secours", "Réserve remplacement batteries/onduleurs", "Sous-station & pertes techniques")),
+    "eng_hr": ("Équipe technique & sécurité HSE", ("Ingénieurs électriciens", "Techniciens O&M terrain", "Gardiennage & HSE")),
+    "eng_reg": ("Régulation IRSEA, assurances & ESG", ("Redevances réglementaires & concession", "Assurances centrale & perte d'exploitation", "Audit environnemental SFI PS3")),
+    "cst_mat": ("Matériaux de construction & granulats", ("Ciment, acier & béton prêt", "Granulats, gravier, sable & parpaings", "Second œuvre, menuiserie & MEP")),
+    "cst_sub": ("Sous-traitance & engins de chantier", ("Sous-traitants spécialisés", "Location & entretien grues/engins", "Carburant & logistique chantier")),
+    "cst_hr": ("Encadrement chantier & main-d'œuvre", ("Ingénieurs génie civil & chefs de chantier", "Chefs d'équipe, maçons & ouvriers", "Sécurité & santé au travail HSE")),
+    "cst_reg": ("Agréments, cautions & gestion", ("Agréments & licences municipales", "Assurances TRC & cautions de bonne exécution", "Comptabilité de chantier & juridique")),
+    "rd_maint": ("Entretien routier & chaussées", ("Entretien courant par km", "Reprofilage périodique & drainage", "Inspection structurelle des ouvrages d'art")),
+    "rd_toll": ("Exploitation péages & systèmes STI", ("Agents de péage & supervision", "Portiques STI & télécoms", "Éclairage autoroutier & signalisation")),
+    "rd_sos": ("Patrouille SOS, sécurité & HSE", ("Patrouille routière, dépannage & secours", "Gestion environnementale du corridor", "Flotte de patrouille et soutien")),
+    "rd_reg": ("Concession, assurances & audit PPP", ("Frais de contrôle du concédant", "Assurances infrastructures & RC tiers", "Audit indépendant & juridique PPP")),
+    "prt_ops": ("Opérations de quai, manutention & énergie", ("Dockers & équipes de terminal", "Opération portiques STS & RTG", "Énergie terminal & prises reefer")),
+    "prt_maint": ("Dragage d'entretien, grues & TOS", ("Dragage chenal & bassin", "Maintenance portiques, défenses & terre-plein", "Logiciel TOS & automatisation")),
+    "prt_royalty": ("Redevances & droits portuaires", ("Redevance variable autorité portuaire", "Droits maritimes, pilotage & capitainerie")),
+    "prt_isps": ("Sûreté ISPS, douanes & assurances", ("Sûreté portuaire Code ISPS", "Contrôles environnementaux marins & HSE", "Assurances terminal, audit & juridique")),
+    "wtr_chem": ("Traitement de l'eau, réactifs & labo OMS", ("Réactifs chimiques (chlore/floculants)", "Analyses qualité eau normes OMS", "Traitement & évacuation des boues STEP")),
+    "wtr_power": ("Énergie de pompage & secours", ("Électricité captage & pompage", "Carburant groupes électrogènes de secours")),
+    "wtr_nrw": ("Maintenance réseau & réduction NRW", ("Équipes réparation fuites & conduites", "Remplacement compteurs & branchements", "Opérateurs stations ETA / STEP")),
+    "wtr_reg": ("Régulation, relevés & facturation", ("Droits de prélèvement & régulateur", "Relevé compteurs, facturation & service client", "Assurances, audit & administration")),
+    "rtl_cmv": ("Coût des marchandises vendues (CMV)", ("Achat & réapprovisionnement stocks", "Démarque, casse & péremption", "Sacs, emballages & bobines TPV")),
+    "rtl_store": ("Exploitation magasin, loyer & froid", ("Caissiers & vendeurs en magasin", "Loyer magasin & entrepôt", "Électricité, froid & livraison dernier km")),
+    "rtl_mkt": ("Marketing, TPV & fidélisation", ("Promotions, prospectus & campagnes", "Frais TPE / acquisition cartes", "Formation vente & service client")),
+    "rtl_reg": ("ERP, fiscalité & conformité", ("Logiciel ERP, stocks & facturation certifiée", "Comptabilité, audit & conformité fiscale", "Licence commerciale, hygiène & assurance")),
+    "trm_fb": ("Coûts directs F&B & accueil", ("Matières premières cuisine & boissons", "Produits d'accueil, linge & blanchisserie", "Traiteur & mise en place événements")),
+    "trm_staff": ("Personnel hôtelier & hospitalité", ("Réception, gouvernance & conciergerie", "Chefs, cuisine & service en salle", "Maintenance bâtiment & espaces verts")),
+    "trm_util": ("Énergie, climatisation & Wi-Fi", ("Électricité, groupe & CVC", "Eau, piscine & traitement", "Wi-Fi hôtel, TV & logiciel PMS")),
+    "trm_comm": ("OTA, marketing & licences hôtelières", ("Commissions OTA & agences de voyage", "Marketing digital & ventes corporate", "Licence hôtelière, sécurité & assurance")),
+    "edu_fac": ("Corps enseignant & direction pédagogique", ("Salaires & vacations des enseignants", "Coordination pédagogique & recherche", "Formation continue des professeurs")),
+    "edu_mat": ("Supports pédagogiques, LMS & laboratoires", ("Manuels, supports & licences LMS", "Maintenance laboratoires IT & sciences", "Ressources bibliothèque & examens")),
+    "edu_cmp": ("Campus, utilités & sécurité", ("Entretien, nettoyage & sécurité campus", "Électricité, fibre optique & eau", "Loyer campus & installations annexes")),
+    "edu_reg": ("Administration, accréditation & admissions", ("Scolarité & comptabilité", "Accréditation ministérielle & audit", "Marketing admissions & bourses sociales")),
+    "trn_fuel": ("Carburant, péages & frais de route", ("Gazole / Jet-A1 carburant de flotte", "Péages, frais de terminal & parking", "Indemnités de route & découchés")),
+    "trn_fleet": ("Maintenance flotte, pneus & GPS", ("Entretien préventif en atelier", "Pneumatiques, lubrifiants & pièces d'usure", "Télématique GPS, tachygraphes & dispatch")),
+    "trn_crew": ("Chauffeurs, équipage & manutention", ("Salaires & primes chauffeurs/équipage", "Manutentionnaires & magasiniers", "Formation sécurité & conduite défensive")),
+    "trn_reg": ("Assurances flotte, licences & gestion", ("Assurances flotte, corps & marchandises", "Licences transport & visites techniques", "Ventes B2B, audit & administration")),
+    "air_ops": ("Opérations piste, contrôle & assistance", ("Maintenance piste, taxiways & balisage", "Systèmes de navigation ILS & tour", "Assistance en escale, bagages & fret")),
+    "air_avsec": ("Sûreté AVSEC & pompiers ARFF", ("Sûreté aéroportuaire AVSEC & contrôle rayons X", "Pompiers aéronautiques (ARFF) & secours", "Contrôle d'accès & périmètre")),
+    "air_term": ("Aérogare, CVC & informatique", ("Énergie terminal, CVC & passerelles", "Nettoyage & entretien aérogare", "Systèmes FIDS, CUTE & IT aéroportuaire")),
+    "air_reg": ("Conformité OACI / régulateur, assurances & commerce", ("Conformité OACI Annexe 14 & autorité civile", "Assurances aviation & responsabilité civile", "Gestion commerciale des espaces & audit")),
+    "srv_team": ("Équipe technique & sous-traitance B2B", ("Consultants & analystes seniors", "Sous-traitants spécialisés B2B", "Logiciels & outils professionnels")),
+    "srv_office": ("Frais de bureau & déplacements", ("Loyer bureaux & charges locatives", "Énergie, fibre & télécommunications", "Déplacements clients & représentation")),
+    "srv_comm": ("Développement commercial & B2B", ("Prospection commerciale & appels d'offres", "Marketing institutionnel & événements")),
+    "srv_reg": ("Fiscalité, comptabilité & conformité", ("Comptabilité, audit & conseil juridique", "Assurance responsabilité professionnelle", "Licences & conformité retenues fiscales")),
+    "re_maint": ("Maintenance immobilière & MEP", ("Maintenance préventive MEP, ascenseurs & CVC", "Réparations, peinture & espaces verts", "Fonds de réserve travaux & structure")),
+    "re_common": ("Services communs, gardiennage & énergie", ("Sécurité 24/7 & conciergerie", "Énergie & eau des parties communes", "Nettoyage & gestion des déchets")),
+    "re_comm": ("Courtage, commercialisation & baux", ("Commissions d'agence & location", "Marketing immobilier & showroom", "Gestion des baux & recouvrement loyers")),
+    "re_reg": ("Taxe foncière, assurances & juridique", ("Taxe foncière & redevances municipales", "Assurance multirisques immeuble", "Conservation foncière, notariat & audit")),
+    "oth_direct": ("Coûts directs opérationnels / intrants", ("Intrants directs / marchandises", "Sous-traitance opérationnelle", "Logistique & livraison")),
+    "oth_hr": ("Personnel & infrastructure d'exploitation", ("Personnel technique & opérationnel", "Loyer & entretien des locaux", "Énergie, eau & télécommunications")),
+    "oth_comm": ("Coûts commerciaux & distribution", ("Marketing & acquisition clients", "Équipe commerciale & commissions")),
+    "oth_reg": ("Administration, IT & conformité", ("Logiciels & licences d'exploitation", "Permis sectoriels & assurances", "Comptabilité, audit & juridique")),
 }
 
 
@@ -29,14 +229,25 @@ def _stream(
     group_pt: str = "Receita Operacional",
     group_en: str = "Operating Revenue",
 ) -> dict[str, str]:
+    fr_name, fr_billing, fr_group = _FR_STREAM_MAP.get(
+        key,
+        (
+            translate_en_to_fr_report_text(en),
+            translate_en_to_fr_report_text(billing_en),
+            translate_en_to_fr_report_text(group_en),
+        ),
+    )
     return {
         "key": key,
         "name_pt": pt,
         "name_en": en,
+        "name_fr": fr_name,
         "billing_model_pt": billing_pt,
         "billing_model_en": billing_en,
+        "billing_model_fr": fr_billing,
         "category_pt": group_pt,
         "category_en": group_en,
+        "category_fr": fr_group,
     }
 
 
@@ -49,14 +260,22 @@ def _opex_group(
     items_en: tuple[str, ...],
     keywords: tuple[str, ...],
 ) -> dict[str, Any]:
+    fr_label, fr_items = _FR_OPEX_MAP.get(
+        key,
+        (
+            translate_en_to_fr_report_text(en),
+            tuple(translate_en_to_fr_report_text(x) for x in items_en),
+        ),
+    )
     return {
         "key": key,
         "label_pt": pt,
         "label_en": en,
+        "label_fr": fr_label,
         "cost_center": cost_center,
         "sub_items": [
-            {"key": f"{key}_{idx + 1}", "label_pt": l_pt, "label_en": l_en}
-            for idx, (l_pt, l_en) in enumerate(zip(items_pt, items_en))
+            {"key": f"{key}_{idx + 1}", "label_pt": l_pt, "label_en": l_en, "label_fr": l_fr}
+            for idx, (l_pt, l_en, l_fr) in enumerate(zip(items_pt, items_en, fr_items))
         ],
         "keywords": keywords,
     }
@@ -122,8 +341,10 @@ _FINTECH_REGULATORY_RULES_AO: tuple[dict[str, str], ...] = (
         "country": "AO",
         "title_pt": "Enquadramento Aviso n.º 4/25 (Moeda Electrónica & Serviços de Pagamento)",
         "title_en": "BNA Directive (Aviso) No. 4/25 Compliance (E-Money & Payment Services)",
+        "title_fr": "Conformité Avis BNA n° 4/25 (Monnaie Électronique & Services de Paiement)",
         "rule_pt": "Não deverá ser prevista receita de comissão pela gestão ou manutenção de contas de moeda electrónica, dado o enquadramento do Aviso n.º 4/25.",
         "rule_en": "No fee or commission revenue shall be projected for managing or maintaining electronic money accounts under BNA Directive No. 4/25.",
+        "rule_fr": "Aucun revenu de commission ne doit être projeté pour la gestion ou la tenue de comptes de monnaie électronique, conformément à l'Avis BNA n° 4/25.",
         "forbidden_pattern": r"(gest[aã]o|manuten[cç][aã]o|mensalidade).{0,32}(conta|moeda\s*electr[oó]nica|e-?money)|moeda\s*electr[oó]nica.{0,28}(manuten|gest[aã]o)",
     },
 )
@@ -471,11 +692,11 @@ def get_operational_taxonomy(
 ) -> dict[str, Any]:
     """Devolve a taxonomia operacional completa (Receitas, OPEX em 2 níveis e Regras Regulatórias)."""
     sec = (sector or "other").lower().strip()
-    is_en = (language or "pt").lower().startswith("en")
+    lang = normalize_report_lang(language)
     ctry = (country or "AO").upper().strip()
     macro_tier = _resolve_macro_tier(sec)
     bp = _TAXONOMY_BY_TIER_OR_SECTOR.get(sec) or _default_tier_blueprint(macro_tier)
-    tier_pt, tier_en = MACRO_TIER_LABELS[macro_tier]
+    tier_pt, tier_en, tier_fr = MACRO_TIER_LABELS[macro_tier]
 
     rules_out = []
     for r in bp.get("regulatory_rules") or ():
@@ -484,8 +705,8 @@ def get_operational_taxonomy(
             rules_out.append({
                 "code": r["code"],
                 "country": r_ctry or ctry,
-                "title": r["title_en"] if is_en else r["title_pt"],
-                "rule": r["rule_en"] if is_en else r["rule_pt"],
+                "title": trilingue(lang, r["title_pt"], r["title_en"], r.get("title_fr", r["title_en"])),
+                "rule": trilingue(lang, r["rule_pt"], r["rule_en"], r.get("rule_fr", r["rule_en"])),
                 "forbidden_pattern": r.get("forbidden_pattern", ""),
             })
 
@@ -494,33 +715,37 @@ def get_operational_taxonomy(
         "country": ctry,
         "currency": currency,
         "macro_tier": macro_tier,
-        "macro_tier_label": tier_en if is_en else tier_pt,
+        "macro_tier_label": trilingue(lang, tier_pt, tier_en, tier_fr),
         "macro_tier_label_pt": tier_pt,
         "macro_tier_label_en": tier_en,
+        "macro_tier_label_fr": tier_fr,
         "revenue_stream_templates": [
             {
                 "key": s["key"],
-                "name": s["name_en"] if is_en else s["name_pt"],
+                "name": trilingue(lang, s["name_pt"], s["name_en"], s["name_fr"]),
                 "name_pt": s["name_pt"],
                 "name_en": s["name_en"],
-                "category": s["category_en"] if is_en else s["category_pt"],
-                "billing_model": s["billing_model_en"] if is_en else s["billing_model_pt"],
+                "name_fr": s["name_fr"],
+                "category": trilingue(lang, s["category_pt"], s["category_en"], s["category_fr"]),
+                "billing_model": trilingue(lang, s["billing_model_pt"], s["billing_model_en"], s["billing_model_fr"]),
             }
             for s in bp["revenues"]
         ],
         "opex_group_templates": [
             {
                 "key": g["key"],
-                "label": g["label_en"] if is_en else g["label_pt"],
+                "label": trilingue(lang, g["label_pt"], g["label_en"], g["label_fr"]),
                 "label_pt": g["label_pt"],
                 "label_en": g["label_en"],
+                "label_fr": g["label_fr"],
                 "cost_center": g["cost_center"],
                 "sub_items": [
                     {
                         "key": si["key"],
-                        "label": si["label_en"] if is_en else si["label_pt"],
+                        "label": trilingue(lang, si["label_pt"], si["label_en"], si["label_fr"]),
                         "label_pt": si["label_pt"],
                         "label_en": si["label_en"],
+                        "label_fr": si["label_fr"],
                     }
                     for si in g["sub_items"]
                 ],
@@ -578,7 +803,13 @@ def _infer_opex_group(
     if explicit_group and explicit_group.strip():
         eg = explicit_group.strip()
         for g in opex_groups:
-            if eg.lower() in (g["key"].lower(), g["label_pt"].lower(), g["label_en"].lower(), g["label"].lower()):
+            if eg.lower() in (
+                g["key"].lower(),
+                g["label_pt"].lower(),
+                g["label_en"].lower(),
+                g.get("label_fr", "").lower(),
+                g["label"].lower(),
+            ):
                 return g["key"], g["label"]
         return f"custom_{eg.lower().replace(' ', '_')[:24]}", eg
 
@@ -586,7 +817,12 @@ def _infer_opex_group(
     desc_clean = (description or "").strip()
     # Match exact group name in category first
     for g in opex_groups:
-        if cat_clean.lower() in (g["label_pt"].lower(), g["label_en"].lower(), g["label"].lower()):
+        if cat_clean.lower() in (
+            g["label_pt"].lower(),
+            g["label_en"].lower(),
+            g.get("label_fr", "").lower(),
+            g["label"].lower(),
+        ):
             return g["key"], g["label"]
 
     blob = f"{cat_clean} {desc_clean}".lower()
@@ -596,7 +832,11 @@ def _infer_opex_group(
             return g["key"], g["label"]
     for g in opex_groups:
         for si in g.get("sub_items") or ():
-            if si["label_pt"].lower() == desc_clean.lower() or si["label_en"].lower() == desc_clean.lower():
+            if (
+                si["label_pt"].lower() == desc_clean.lower()
+                or si["label_en"].lower() == desc_clean.lower()
+                or si.get("label_fr", "").lower() == desc_clean.lower()
+            ):
                 return g["key"], g["label"]
     for g in opex_groups:
         if any(kw in blob for kw in (g.get("keywords") or ())):
@@ -619,9 +859,9 @@ def build_operational_model_summary(
     cash_flows: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Constrói o resumo SSoT do Modelo Financeiro Operacional (Receitas, Normas e OPEX Agrupado)."""
-    is_en = (language or "pt").lower().startswith("en")
+    lang = normalize_report_lang(language)
     assump = assumptions if isinstance(assumptions, dict) else {}
-    tax = get_operational_taxonomy(sector, country=country, currency=currency, language=language)
+    tax = get_operational_taxonomy(sector, country=country, currency=currency, language=lang)
     cf = cash_flows if isinstance(cash_flows, dict) else {}
 
     # 1. Fontes de Receita
@@ -642,9 +882,15 @@ def build_operational_model_summary(
         for idx, rs in enumerate(raw_streams, start=1):
             if not isinstance(rs, dict):
                 continue
-            name = str(rs.get("name") or rs.get("label") or f"Fonte {idx}").strip()
-            cat = str(rs.get("category") or (tax["revenue_stream_templates"][0]["category"] if tax["revenue_stream_templates"] else "Operacional")).strip()
-            billing = str(rs.get("billing_model") or ("Recorrente / Transaccional" if not is_en else "Recurring / Transactional")).strip()
+            name = str(rs.get("name") or rs.get("label") or f"{trilingue(lang, 'Fonte', 'Stream', 'Source')} {idx}").strip()
+            cat = str(
+                rs.get("category")
+                or (tax["revenue_stream_templates"][0]["category"] if tax["revenue_stream_templates"] else trilingue(lang, "Operacional", "Operating", "Opérationnel"))
+            ).strip()
+            billing = str(
+                rs.get("billing_model")
+                or trilingue(lang, "Recorrente / Transaccional", "Recurring / Transactional", "Récurrent / Transactionnel")
+            ).strip()
             vol = float(rs.get("volume") or 0.0)
             up = float(rs.get("unit_price") or 0.0)
             amt = rs.get("annual_amount")
@@ -676,13 +922,14 @@ def build_operational_model_summary(
     if not streams_out:
         # Deriva estrutura compatível para projectos legados sem lista explícita
         streams_out.append({
-            "name": (
-                "Receita operacional principal (modelo agregado)"
-                if not is_en
-                else "Core operating revenue (aggregated model)"
+            "name": trilingue(
+                lang,
+                "Receita operacional principal (modelo agregado)",
+                "Core operating revenue (aggregated model)",
+                "Chiffre d'affaires opérationnel principal (modèle agrégé)",
             ),
             "category": tax["macro_tier_label"],
-            "billing_model": f"+{rev_growth:.1f}%/ano" if not is_en else f"+{rev_growth:.1f}%/yr",
+            "billing_model": trilingue(lang, f"+{rev_growth:.1f}%/ano", f"+{rev_growth:.1f}%/yr", f"+{rev_growth:.1f}%/an"),
             "volume": 1.0,
             "unit_price": rev_y1_cf,
             "annual_amount_base": round(rev_y1_cf, 2),
@@ -738,7 +985,7 @@ def build_operational_model_summary(
     ]
     for it in opex_items_src:
         cat = str(it.get("category") or "")
-        desc = str(it.get("description") or it.get("name") or cat or "Item OPEX").strip()
+        desc = str(it.get("description") or it.get("name") or cat or trilingue(lang, "Item OPEX", "OPEX Item", "Poste OPEX")).strip()
         meta = it.get("metadata") if isinstance(it.get("metadata"), dict) else {}
         explicit_grp = it.get("cost_group") or meta.get("cost_group")
         cc = str(it.get("cost_center") or meta.get("cost_center") or "")
@@ -752,7 +999,7 @@ def build_operational_model_summary(
             if not isinstance(row, dict):
                 continue
             grp_lbl = str(row.get("group") or row.get("category") or "")
-            sub_lbl = str(row.get("name") or row.get("description") or row.get("sub_item") or "Item OPEX").strip()
+            sub_lbl = str(row.get("name") or row.get("description") or row.get("sub_item") or trilingue(lang, "Item OPEX", "OPEX Item", "Poste OPEX")).strip()
             amt = float(row.get("annual_amount") or 0.0)
             gk, gl = _infer_opex_group(grp_lbl, sub_lbl, grp_lbl, opex_groups_tpl)
             _add_opex_entry(gk, gl, sub_lbl, amt, str(row.get("cost_center") or ""))

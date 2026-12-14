@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/ui/spinner";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import {
   erpBillingApi,
   type ErpBillingConnection,
@@ -18,6 +20,8 @@ import { tokenStore } from "@/lib/auth/token-store";
 import type { PlanCapabilities } from "@/lib/types/subscription";
 
 export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabilities | null }) {
+  const { locale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const enabled = Boolean(capabilities?.erp_billing_integration);
   const autoAllowed = Boolean(capabilities?.erp_auto_fiscal_invoice);
 
@@ -56,11 +60,11 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
       }
     } catch (e) {
       if (e instanceof ApiError && e.status === 403) return;
-      toast.error(e instanceof ApiError ? e.message : "Erro ao carregar ERP");
+      toast.error(e instanceof ApiError ? e.message : t3("Erro ao carregar ERP", "Failed to load ERP", "Échec du chargement ERP"));
     } finally {
       setLoading(false);
     }
-  }, [enabled]);
+  }, [enabled, locale]);
 
   useEffect(() => {
     void load();
@@ -75,9 +79,9 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
         auto_fiscal_on_payment: autoAllowed ? autoFiscal : false,
       });
       setConnection(res.connection);
-      toast.success("Configuração ERP guardada");
+      toast.success(t3("Configuração ERP guardada", "ERP configuration saved", "Configuration ERP enregistrée"));
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Erro ao guardar");
+      toast.error(e instanceof ApiError ? e.message : t3("Erro ao guardar", "Failed to save", "Échec d'enregistrement"));
     } finally {
       setBusy(false);
     }
@@ -88,9 +92,9 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
     try {
       const res = await erpBillingApi.test({ provider_code: providerCode, config });
       setConnection(res.connection);
-      toast.success("Ligação ERP validada");
+      toast.success(t3("Ligação ERP validada", "ERP connection verified", "Connexion ERP validée"));
     } catch (e) {
-      toast.error(e instanceof ApiError ? e.message : "Teste falhou");
+      toast.error(e instanceof ApiError ? e.message : t3("Teste falhou", "Connection test failed", "Échec du test"));
     } finally {
       setBusy(false);
     }
@@ -104,7 +108,7 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
       credentials: "include",
     });
     if (!res.ok) {
-      toast.error("Download indisponível");
+      toast.error(t3("Download indisponível", "Download unavailable", "Téléchargement indisponible"));
       return;
     }
     const blob = await res.blob();
@@ -119,11 +123,14 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
     return (
       <section className="rounded-2xl border border-zinc-200 bg-white p-6">
         <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold text-zinc-900">
-          ERP de facturação
+          {t3("ERP de facturação", "Billing ERP", "ERP de facturation")}
         </h2>
         <p className="mt-2 text-sm text-zinc-600">
-          Disponível em planos pagos (Starter e superiores), após confirmação de pagamento AppyPay.
-          Actualize em{" "}
+          {t3(
+            "Disponível em planos pagos (Starter e superiores), após confirmação de pagamento AppyPay. Actualize em ",
+            "Available on paid plans (Starter and above), after confirmed AppyPay payment. Upgrade at ",
+            "Disponible sur les offres payantes (Starter et plus) après confirmation du paiement. Passez à niveau sur ",
+          )}
           <a href="/planos" className="font-semibold text-emerald-700 hover:underline">
             /planos
           </a>
@@ -141,22 +148,25 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
         <div>
           <h2 className="flex items-center gap-2 font-[family-name:var(--font-poppins)] text-lg font-bold text-zinc-900">
             <Link2 className="h-5 w-5 text-emerald-700" />
-            ERP de facturação (Angola & África)
+            {t3("ERP de facturação (Angola & África)", "Billing ERP (Angola & Africa)", "ERP de facturation (Angola & Afrique)")}
           </h2>
           <p className="mt-1 text-sm text-zinc-600">
-            APIs abertas: Odoo, Zoho Books, export AGT, webhook genérico. Factura automática de
-            assinatura no Business+ após pagamento confirmado.
+            {t3(
+              "APIs abertas: Odoo, Zoho Books, export AGT, webhook genérico. Factura automática de assinatura no Business+ após pagamento confirmado.",
+              "Open APIs: Odoo, Zoho Books, AGT export, generic webhook. Automatic subscription invoice on Business+ after confirmed payment.",
+              "API ouvertes : Odoo, Zoho Books, export AGT, webhook générique. Facturation automatique sur Business+ après paiement confirmé.",
+            )}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void load()} disabled={busy}>
           <RefreshCw className="mr-1.5 h-4 w-4" />
-          Actualizar
+          {t3("Actualizar", "Refresh", "Actualiser")}
         </Button>
       </div>
 
       {connection ? (
         <p className="mt-3 text-xs text-zinc-500">
-          Estado:{" "}
+          {t3("Estado:", "Status:", "Statut :")}{" "}
           <span className="font-semibold text-zinc-800">{connection.connection_status}</span>
           {connection.last_error ? (
             <span className="text-red-600"> — {connection.last_error}</span>
@@ -167,7 +177,7 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div>
           <label className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
-            Fornecedor
+            {t3("Fornecedor", "Provider", "Fournisseur")}
           </label>
           <select
             className="mt-1 w-full rounded-xl border border-zinc-200 px-3 py-2.5 text-sm"
@@ -197,11 +207,19 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
               checked={autoFiscal}
               onChange={(e) => setAutoFiscal(e.target.checked)}
             />
-            Emitir factura automaticamente após pagamento AppyPay
+            {t3(
+              "Emitir factura automaticamente após pagamento AppyPay",
+              "Issue fiscal invoice automatically after AppyPay payment",
+              "Émettre la facture automatiquement après paiement",
+            )}
           </label>
         ) : (
           <p className="self-end text-xs text-amber-800">
-            Plano Starter: use export AGT manual ou actualize para Business para emissão automática.
+            {t3(
+              "Plano Starter: use export AGT manual ou actualize para Business para emissão automática.",
+              "Starter plan: use manual AGT export or upgrade to Business for automatic invoicing.",
+              "Offre Starter : utilisez l'export AGT manuel ou passez à Business pour l'émission automatique.",
+            )}
           </p>
         )}
       </div>
@@ -223,10 +241,10 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
 
       <div className="mt-4 flex flex-wrap gap-2">
         <Button onClick={() => void save()} disabled={busy}>
-          Guardar
+          {t3("Guardar", "Save", "Enregistrer")}
         </Button>
         <Button variant="outline" onClick={() => void testConn()} disabled={busy}>
-          Testar ligação
+          {t3("Testar ligação", "Test connection", "Tester la connexion")}
         </Button>
       </div>
 
@@ -234,7 +252,7 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
         <div className="mt-6 border-t border-zinc-100 pt-4">
           <h3 className="flex items-center gap-1.5 text-sm font-bold text-zinc-800">
             <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            Documentos fiscais (assinatura)
+            {t3("Documentos fiscais (assinatura)", "Fiscal documents (subscription)", "Documents fiscaux (abonnement)")}
           </h3>
           <ul className="mt-2 space-y-2">
             {documents.map((d) => (

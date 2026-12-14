@@ -13,6 +13,7 @@ from docx.oxml.ns import nsdecls, qn
 from docx.shared import Cm, Pt, RGBColor
 
 from app.application.dto.report_data import ReportDataBundle
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.domain.enums.report_type import ReportType
 from app.infrastructure.pdf.report_themes import get_report_theme
 
@@ -81,6 +82,26 @@ class ReportDocxGenerator:
         "other": "Other Sectors",
     }
 
+    SECTOR_FR = {
+        "agriculture": "Agriculture & Agroalimentaire",
+        "livestock": "Élevage & Aviculture",
+        "fisheries": "Pêche & Aquaculture",
+        "mining": "Mines & Ressources Naturelles",
+        "agroindustry": "Agro-industrie & Transformation Alimentaire",
+        "manufacturing": "Industrie Manufacturière",
+        "services": "Services aux Entreprises",
+        "energy": "Énergie & Renouvelables",
+        "construction": "BTP & Infrastructures",
+        "tourism": "Tourisme & Hôtellerie",
+        "technology": "Technologie, Fintech & SaaS",
+        "health": "Santé & Cliniques",
+        "education": "Éducation & Formation",
+        "retail": "Commerce & Distribution",
+        "transport": "Aviation, Transports & Logistique",
+        "real_estate": "Immobilier",
+        "other": "Autres Secteurs",
+    }
+
     def generate(
         self,
         report_type: ReportType,
@@ -117,7 +138,6 @@ class _InstitutionalDocxBuilder:
         self.verification_url = verification_url
         self.qr_image_b64 = qr_image_b64
         self.currency = data.report_currency or data.project.currency or "AOA"
-        from app.domain.catalog.report_i18n_fr import normalize_report_lang
         from app.domain.catalog.country_packs import get_country_pack, localize_country_pack_field
 
         self.lang = normalize_report_lang(data.report_language)
@@ -162,8 +182,6 @@ class _InstitutionalDocxBuilder:
             return default
 
     def _t(self, pt: str, en: str, fr: str | None = None) -> str:
-        from app.domain.catalog.report_i18n_fr import trilingue
-
         return trilingue(self.lang, pt, en, fr)
 
     def _sector_label(self) -> str:
@@ -173,7 +191,10 @@ class _InstitutionalDocxBuilder:
         try:
             return ProjectSector(code).label(self.lang)
         except ValueError:
-            mapping = ReportDocxGenerator.SECTOR_EN if self.lang == "en" else ReportDocxGenerator.SECTOR_PT
+            mapping = {
+                "en": ReportDocxGenerator.SECTOR_EN,
+                "fr": ReportDocxGenerator.SECTOR_FR,
+            }.get(self.lang, ReportDocxGenerator.SECTOR_PT)
             return mapping.get(code, code.title())
 
     def _configure_page(self) -> None:
@@ -207,6 +228,7 @@ class _InstitutionalDocxBuilder:
             self._t(
                 f"Documento Confidencial · Gerado em {datetime.now().strftime('%d/%m/%Y')} · Verificação: {self.verification_url}",
                 f"Confidential Document · Generated on {datetime.now().strftime('%Y-%m-%d')} · Verification: {self.verification_url}",
+                f"Document Confidentiel · Généré le {datetime.now().strftime('%d/%m/%Y')} · Vérification : {self.verification_url}",
             )
         )
         fr.font.size = Pt(8)
@@ -547,10 +569,10 @@ class _InstitutionalDocxBuilder:
 
     def _build_cover(self) -> None:
         p = self.data.project
-        rep_name = p.rep_full_name or p.owner_name or self._t("Promotor Responsável", "Project Sponsor")
-        rep_role = p.rep_role or self._t("Sócio-Gerente / Director Geral", "Managing Partner / CEO")
+        rep_name = p.rep_full_name or p.owner_name or self._t("Promotor Responsável", "Project Sponsor", "Promoteur Responsable")
+        rep_role = p.rep_role or self._t("Sócio-Gerente / Director Geral", "Managing Partner / CEO", "Gérant / Directeur Général")
         cp = self._country_profile
-        accounting_std = cp["accounting_en"] if self.lang == "en" else cp["accounting_pt"]
+        accounting_std = self._t(cp["accounting_pt"], cp["accounting_en"], cp.get("accounting_fr"))
 
         # Top institutional bar
         bar = self.doc.add_table(rows=1, cols=1)
@@ -561,12 +583,12 @@ class _InstitutionalDocxBuilder:
         self._set_cell_bg(bc, self.primary_hex)
         self._set_cell_margins(bc, top=140, bottom=140, left=180, right=180)
         bp = bc.paragraphs[0]
-        r_brand = bp.add_run("VIABILIZA+ ÁFRICA\n")
+        r_brand = bp.add_run(f"{self._t('VIABILIZA+ ÁFRICA', 'VIABILIZA+ AFRICA', 'VIABILIZA+ AFRIQUE')}\n")
         r_brand.bold = True
         r_brand.font.size = Pt(18)
         r_brand.font.color.rgb = self.white_rgb
         r_tag = bp.add_run(
-            f"{self._t('ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA', 'ECONOMIC & FINANCIAL FEASIBILITY STUDY')} · {self.report_type.label(self.lang).upper()}"
+            f"{self._t('ESTUDO DE VIABILIDADE ECONÓMICO-FINANCEIRA', 'ECONOMIC & FINANCIAL FEASIBILITY STUDY', 'ÉTUDE DE FAISABILITÉ ÉCONOMIQUE ET FINANCIÈRE')} · {self.report_type.label(self.lang).upper()}"
         )
         r_tag.bold = True
         r_tag.font.size = Pt(9.5)
@@ -587,6 +609,7 @@ class _InstitutionalDocxBuilder:
             self._t(
                 f"Entidade Promotora: {p.company_name or p.name}\nSector: {self._sector_label()} · País: {self._country_name} · Horizonte: {p.horizon_years} Anos",
                 f"Sponsoring Entity: {p.company_name or p.name}\nSector: {self._sector_label()} · Country: {self._country_name} · Horizon: {p.horizon_years} Years",
+                f"Entité Promotrice : {p.company_name or p.name}\nSecteur : {self._sector_label()} · Pays : {self._country_name} · Horizon : {p.horizon_years} Ans",
             )
         )
         rs.font.size = Pt(11.5)
@@ -597,21 +620,22 @@ class _InstitutionalDocxBuilder:
         capex_amt = self._num(cf.get("capex_initial") or self.data.capex_total or p.investment_amount, 0.0)
         nfm0_amt = self._num(cf.get("nfm_initial") or s.get("nfm_initial"), 0.0)
         inv_total = self._num(cf.get("global_investment_i0") or s.get("initial_investment"), capex_amt + nfm0_amt)
-        inv_desc = f"{self._money(inv_total)} (CAPEX {self._money(capex_amt)} + NFM₀ {self._money(nfm0_amt)})" if nfm0_amt > 0 else self._money(inv_total)
+        nwc_lbl = self._t("NFM₀", "NWC₀", "BFR₀")
+        inv_desc = f"{self._money(inv_total)} (CAPEX {self._money(capex_amt)} + {nwc_lbl} {self._money(nfm0_amt)})" if nfm0_amt > 0 else self._money(inv_total)
         loc_parts = [x for x in (p.company_province, p.company_municipality) if x]
         loc_str = f"{', '.join(loc_parts)} ({self._country_name})" if loc_parts else self._country_name
         cover_rows = [
-            [(self._t("Entidade Promotora", "Sponsoring Entity"), True), p.company_name or p.name],
-            [(self._t("NIF / Registo Fiscal", "Tax ID / Fiscal Registration"), True), p.company_tax_id or self._t("Em tramitação", "In registration")],
-            [(self._t("Localização / Jurisdição", "Location / Jurisdiction"), True), loc_str],
-            [(self._t("Representante Legal", "Legal Representative"), True), f"{rep_name} ({rep_role})"],
-            [(self._t("Investimento Global (I₀)", "Total Initial Investment (I₀)"), True), (inv_desc, True)],
-            [(self._t("Moeda / Horizonte Previsional", "Currency / Forecast Horizon"), True), f"{self.currency} · {p.horizon_years} {self._t('Anos', 'Years')}"],
-            [(self._t("Conformidade Normativa", "Regulatory Compliance"), True), f"IFC / World Bank Standards · {accounting_std} · {cp['central_bank']}"],
-            [(self._t("Data de Emissão", "Issue Date"), True), datetime.now().strftime("%Y-%m-%d %H:%M" if self.lang == "en" else "%d/%m/%Y %H:%M")],
+            [(self._t("Entidade Promotora", "Sponsoring Entity", "Entité Promotrice"), True), p.company_name or p.name],
+            [(self._t("NIF / Registo Fiscal", "Tax ID / Fiscal Registration", "NIF / Immatriculation Fiscale"), True), p.company_tax_id or self._t("Em tramitação", "In registration", "En cours d'enregistrement")],
+            [(self._t("Localização / Jurisdição", "Location / Jurisdiction", "Localisation / Juridiction"), True), loc_str],
+            [(self._t("Representante Legal", "Legal Representative", "Représentant Légal"), True), f"{rep_name} ({rep_role})"],
+            [(self._t("Investimento Global (I₀)", "Total Initial Investment (I₀)", "Investissement Initial Global (I₀)"), True), (inv_desc, True)],
+            [(self._t("Moeda / Horizonte Previsional", "Currency / Forecast Horizon", "Devise / Horizon Prévisionnel"), True), f"{self.currency} · {p.horizon_years} {self._t('Anos', 'Years', 'Ans')}"],
+            [(self._t("Conformidade Normativa", "Regulatory Compliance", "Conformité Réglementaire"), True), f"IFC / World Bank Standards · {accounting_std} · {cp['central_bank']}"],
+            [(self._t("Data de Emissão", "Issue Date", "Date d'Émission"), True), datetime.now().strftime("%Y-%m-%d %H:%M" if self.lang == "en" else "%d/%m/%Y %H:%M")],
         ]
         self._add_styled_table(
-            [self._t("ELEMENTO DE IDENTIFICAÇÃO", "IDENTIFICATION ITEM"), self._t("DADOS OFICIAIS DO PROJECTO", "OFFICIAL PROJECT DATA")],
+            [self._t("ELEMENTO DE IDENTIFICAÇÃO", "IDENTIFICATION ITEM", "ÉLÉMENT D'IDENTIFICATION"), self._t("DADOS OFICIAIS DO PROJECTO", "OFFICIAL PROJECT DATA", "DONNÉES OFFICIELLES DU PROJET")],
             cover_rows,
             col_widths_cm=[6.5, 11.5],
             font_pt=9.5,
@@ -718,7 +742,7 @@ class _InstitutionalDocxBuilder:
     def _build_business_and_strategy(self) -> None:
         p = self.data.project
         cp = self._country_profile
-        strat_ref = cp["strategy_en"] if self.lang == "en" else cp["strategy"]
+        strat_ref = self._t(cp["strategy"], cp["strategy_en"], cp.get("strategy_fr"))
         self._add_chapter_banner(
             "II",
             self._t("Caracterização, Análise Estratégica & Fomento", "Business Profile, Strategic Analysis & Development Policy"),
@@ -853,15 +877,16 @@ class _InstitutionalDocxBuilder:
             from app.domain.catalog.sector_templates import SectorTemplateRegistry
 
             spec = SectorTemplateRegistry.resolve(str(assump.get("sector") or p.sector or "other"))
-            spec_label = spec.label_en if self.lang == "en" else spec.label_pt
-            rev_formula = spec.revenue_formula_en if self.lang == "en" else spec.revenue_formula_pt
-            acc_fw = self._country_profile["accounting_en"] if self.lang == "en" else self._country_profile["accounting_pt"]
+            spec_label = self._t(spec.label_pt, spec.label_en, getattr(spec, "label_fr", None))
+            rev_formula = self._t(spec.revenue_formula_pt, spec.revenue_formula_en, getattr(spec, "revenue_formula_fr", None))
+            acc_fw = self._t(self._country_profile["accounting_pt"], self._country_profile["accounting_en"], self._country_profile.get("accounting_fr"))
             fw_str = ", ".join(spec.regulatory_frameworks[:3]) if str(getattr(p, "country", "AO") or "AO").upper() in ("AO", "ANGOLA") else acc_fw
-            self._add_subhead(self._t(f"Modelo Operacional Sectorial ({spec_label})", f"Sector Operational Model ({spec_label})"))
+            self._add_subhead(self._t(f"Modelo Operacional Sectorial ({spec_label})", f"Sector Operational Model ({spec_label})", f"Modèle Opérationnel Sectoriel ({spec_label})"))
             self._add_body(
                 self._t(
                     f"Fórmula de Proveitos: {rev_formula}. Enquadramento: {fw_str}.",
                     f"Revenue Formula: {rev_formula}. Framework: {fw_str}.",
+                    f"Formule de Revenus : {rev_formula}. Référentiel : {fw_str}.",
                 )
             )
             drv_rows = []
@@ -870,7 +895,7 @@ class _InstitutionalDocxBuilder:
                 if raw_v is None:
                     continue
                 val_str = self._money(raw_v) if fspec.field_type == "currency" else f"{raw_v} {fspec.unit}"
-                drv_rows.append([fspec.label_en if self.lang == "en" else fspec.label_pt, val_str, fspec.unit])
+                drv_rows.append([self._t(fspec.label_pt, fspec.label_en, getattr(fspec, "label_fr", None)), val_str, fspec.unit])
             if drv_rows:
                 self._add_styled_table(
                     [self._t("PARÂMETRO OPERACIONAL", "OPERATIONAL DRIVER"), self._t("VALOR BASE", "BASE VALUE"), self._t("UNIDADE", "UNIT")],
@@ -1124,7 +1149,7 @@ class _InstitutionalDocxBuilder:
         cf = self.data.cash_flows or {}
         years = cf.get("years") or list(range(0, (self.data.project.horizon_years or 5) + 1))
         n_cols = len(years)
-        accounting_std = self._country_profile["accounting_en"] if self.lang == "en" else self._country_profile["accounting_pt"]
+        accounting_std = self._t(self._country_profile["accounting_pt"], self._country_profile["accounting_en"], self._country_profile.get("accounting_fr"))
 
         def _series(key: str) -> list[float]:
             raw = cf.get(key, [])
@@ -1310,8 +1335,8 @@ class _InstitutionalDocxBuilder:
             currency=self.currency,
             language=self.lang,
         ) or self.data.sector_kpis or []
-        deliv = ReportDeliverable.resolve(getattr(self.data, "deliverable_format", None)).meta()
-        deliv_lbl = deliv["label_en"] if self.lang == "en" else deliv["label_pt"]
+        deliv = ReportDeliverable.resolve(getattr(self.data, "deliverable_format", None)).meta(self.lang)
+        deliv_lbl = deliv.get(f"label_{self.lang}") or self._t(deliv["label_pt"], deliv["label_en"], deliv.get("label_fr"))
 
         self._add_chapter_banner(
             "VIII",
@@ -1376,17 +1401,17 @@ class _InstitutionalDocxBuilder:
         )
 
         if skpis:
-            self._add_subhead(self._t("KPIs Específicos do Sector (Manual Profissional)", "Sector-Specific KPIs (Professional Standard)"))
+            self._add_subhead(self._t("KPIs Específicos do Sector (Manual Profissional)", "Sector-Specific KPIs (Professional Standard)", "KPI Sectoriels Spécifiques (Standard Professionnel)"))
             sk_rows = [
                 [
-                    str(item.get("label_en") if self.lang == "en" else item.get("label_pt") or item.get("key")),
+                    str(item.get("label_fr") if (self.lang == "fr" and item.get("label_fr")) else self._t(item.get("label_pt") or item.get("key"), item.get("label_en") or item.get("label_pt") or item.get("key"))),
                     f"{item.get('value'):,.2f} {item.get('unit')}" if isinstance(item.get("value"), (int, float)) else str(item.get("value") or "—"),
                     str(item.get("formula") or ""),
                 ]
                 for item in skpis
             ]
             self._add_styled_table(
-                [self._t("KPI SECTORIAL", "SECTOR KPI"), self._t("VALOR", "VALUE"), self._t("FÓRMULA / CRITÉRIO", "FORMULA / CRITERION")],
+                [self._t("KPI SECTORIAL", "SECTOR KPI", "KPI SECTORIEL"), self._t("VALOR", "VALUE", "VALEUR"), self._t("FÓRMULA / CRITÉRIO", "FORMULA / CRITERION", "FORMULE / CRITÈRE")],
                 sk_rows,
                 col_widths_cm=[5.5, 5.0, 7.5],
             )
@@ -1399,14 +1424,14 @@ class _InstitutionalDocxBuilder:
             promoter_type=getattr(self.data.project, "promoter_type", None),
         )
         if ppp_ctx:
-            self._add_subhead(self._t("Análise Custo-Benefício Económico-Social (CBA) & Estrutura PPP", "Economic & Social Cost-Benefit Analysis (CBA) & PPP Structure"))
+            self._add_subhead(self._t("Análise Custo-Benefício Económico-Social (CBA) & Estrutura PPP", "Economic & Social Cost-Benefit Analysis (CBA) & PPP Structure", "Analyse Coûts-Avantages Économique et Sociale (ACA) & Structure PPP"))
             eirr_txt = f"{ppp_ctx['eirr']:.2f}%" if ppp_ctx.get("eirr") is not None else "N/A"
             vfm_txt = (
                 f"{ppp_ctx['vfm_savings_pct']:+.2f}% vs PSC"
                 if ppp_ctx.get("vfm_savings_pct") is not None
-                else self._t("N/A (Não PPP)", "N/A (Non-PPP)")
+                else self._t("N/A (Não PPP)", "N/A (Non-PPP)", "N/A (Hors PPP)")
             )
-            prom_lbl = ppp_ctx["promoter_label_en"] if self.lang == "en" else ppp_ctx["promoter_label_pt"]
+            prom_lbl = self._t(ppp_ctx["promoter_label_pt"], ppp_ctx["promoter_label_en"], ppp_ctx.get("promoter_label_fr"))
             cba_rows = [
                 [self._t("Tipologia do Promotor", "Sponsor Type"), prom_lbl, self._t("Enquadramento Institucional", "Institutional Classification")],
                 [self._t("ENPV (VAL Social 10%)", "ENPV (Social NPV @ 10%)"), self._money(ppp_ctx.get("enpv") or 0.0), "AfDB / World Bank: > 0"],
@@ -1735,15 +1760,24 @@ class _InstitutionalDocxBuilder:
 
         include_guide = bool(getattr(self.data, "include_teacher_guide", True))
         pack = build_academic_pedagogical_pack(self.data, include_teacher_guide=include_guide)
-        is_en = pack.get("language") == "en"
+        plang = normalize_report_lang(pack.get("language") or self.lang)
+        ke_val = pack["capm_breakdown"]["ke_usd_pct"]
 
         # PED-I: Memória de Cálculo & Tabela de Actualização
         self._add_chapter_banner(
             "PED-I",
-            "Step-by-Step Calculation Proof, CAPM & Discounting Table" if is_en else "Memória de Cálculo Passo-a-Passo, CAPM & Actualização",
-            f"Open-Box Valuation · WACC {pack['wacc_pct']:.2f}% · Sovereign CAPM Ke={pack['capm_breakdown']['ke_usd_pct']:.2f}%"
-            if is_en
-            else f"Caixa Aberta Académica · WACC {pack['wacc_pct']:.2f}% · CAPM Soberano Ke={pack['capm_breakdown']['ke_usd_pct']:.2f}%",
+            trilingue(
+                plang,
+                "Memória de Cálculo Passo-a-Passo, CAPM & Actualização",
+                "Step-by-Step Calculation Proof, CAPM & Discounting Table",
+                "Note de Calcul Détaillée, MEDAF/CAPM & Tableau d'Actualisation",
+            ),
+            trilingue(
+                plang,
+                f"Caixa Aberta Académica · WACC {pack['wacc_pct']:.2f}% · CAPM Soberano Ke={ke_val:.2f}%",
+                f"Open-Box Valuation · WACC {pack['wacc_pct']:.2f}% · Sovereign CAPM Ke={ke_val:.2f}%",
+                f"Évaluation Transparente · CMPC {pack['wacc_pct']:.2f}% · MEDAF Souverain Ke={ke_val:.2f}%",
+            ),
         )
         formula_rows = [
             [
@@ -1755,21 +1789,27 @@ class _InstitutionalDocxBuilder:
             for f in pack["formulas_walkthrough"]
         ]
         self._add_styled_table(
-            ["METRIC", "FORMULA", "REAL CASE SUBSTITUTION", "PEDAGOGICAL NOTE"]
-            if is_en
-            else ["INDICADOR", "FÓRMULA GERAL", "SUBSTITUIÇÃO REAL DO CASO", "ALERTA PEDAGÓGICO"],
+            trilingue(
+                plang,
+                ["INDICADOR", "FÓRMULA GERAL", "SUBSTITUIÇÃO REAL DO CASO", "ALERTA PEDAGÓGICO"],
+                ["METRIC", "FORMULA", "REAL CASE SUBSTITUTION", "PEDAGOGICAL NOTE"],
+                ["INDICATEUR", "FORMULE GÉNÉRALE", "APPLICATION AU CAS RÉEL", "NOTE PÉDAGOGIQUE"],
+            ),
             formula_rows,
             col_widths_cm=[3.5, 4.0, 5.2, 5.3],
             font_pt=8.0,
         )
 
         self._add_subhead(
-            "Annual Proof — Free Cash Flow (FCFF) & Discount Factor (1 + WACC)^-t"
-            if is_en
-            else "Prova Matemática Anual — Fluxo Livre (FCFF) e Factor de Actualização (1 + WACC)^-t"
+            trilingue(
+                plang,
+                "Prova Matemática Anual — Fluxo Livre (FCFF) e Factor de Actualização (1 + WACC)^-t",
+                "Annual Proof — Free Cash Flow (FCFF) & Discount Factor (1 + WACC)^-t",
+                "Preuve Mathématique Annuelle — Flux Disponible (FCFF) & Facteur d'Actualisation (1 + CMPC)^-t",
+            )
         )
         sched_rows = []
-        yr_lbl = "Year" if is_en else "Ano"
+        yr_lbl = trilingue(plang, "Ano", "Year", "An")
         for row in pack["discounting_schedule"]:
             sched_rows.append(
                 [
@@ -1782,31 +1822,54 @@ class _InstitutionalDocxBuilder:
                 ]
             )
         self._add_styled_table(
-            ["YEAR", "FCFF", "FACTOR (1+r)^-t", "PV", "CUMULATIVE PV", "CALCULATION"]
-            if is_en
-            else ["EXERCÍCIO", "FCFF", "FACTOR (1+r)^-t", "VA", "VA ACUMULADO", "MEMÓRIA DE CÁLCULO"],
+            trilingue(
+                plang,
+                ["EXERCÍCIO", "FCFF", "FACTOR (1+r)^-t", "VA", "VA ACUMULADO", "MEMÓRIA DE CÁLCULO"],
+                ["YEAR", "FCFF", "FACTOR (1+r)^-t", "PV", "CUMULATIVE PV", "CALCULATION"],
+                ["EXERCICE", "FCFF", "FACTEUR (1+r)^-t", "VA", "VA CUMULÉE", "MÉTHODE DE CALCUL"],
+            ),
             sched_rows,
             col_widths_cm=[2.0, 3.3, 2.5, 3.3, 3.4, 3.5],
             right_align_cols={1, 2, 3, 4},
             font_pt=8.0,
         )
 
-        # PED-II: Conceitos-Chave & Glossário Bilingue
+        # PED-II: Conceitos-Chave & Glossário
         self._add_chapter_banner(
             "PED-II",
-            "Classroom Concepts & Bilingual Technical Glossary (EN / PT)" if is_en else "Conceitos-Chave de Aula & Glossário Técnico Bilingue (PT / EN)",
-            "Methodological Foundations for University Seminars" if is_en else "Fundamentação Metodológica para Discussão em Seminário Universitário",
+            trilingue(
+                plang,
+                "Conceitos-Chave de Aula & Glossário Técnico Bilingue (PT / EN)",
+                "Classroom Concepts & Bilingual Technical Glossary (EN / PT)",
+                "Concepts Clés de Cours & Glossaire Technique (FR / EN)",
+            ),
+            trilingue(
+                plang,
+                "Fundamentação Metodológica para Discussão em Seminário Universitário",
+                "Methodological Foundations for University Seminars",
+                "Fondements Méthodologiques pour Séminaires Universitaires",
+            ),
         )
         for callout in pack["didactic_callouts"]:
             self._add_subhead(callout["title"])
             self._add_body(callout["body"])
 
-        self._add_subhead("Bilingual Technical Glossary (EN / PT)" if is_en else "Glossário Técnico Bilingue (Português / Inglês)")
+        self._add_subhead(
+            trilingue(
+                plang,
+                "Glossário Técnico Bilingue (Português / Inglês)",
+                "Bilingual Technical Glossary (EN / PT)",
+                "Glossaire Technique Financier (FR / EN)",
+            )
+        )
         gloss_rows = [[(g[0], True), g[1], g[2]] for g in pack["glossary"]]
         self._add_styled_table(
-            ["TERM / ACRONYM", "ENGLISH TERMINOLOGY", "DIDACTIC DEFINITION"]
-            if is_en
-            else ["SIGLA / TERMO", "TERMINOLOGIA INGLESA", "DEFINIÇÃO DIDÁCTICA"],
+            trilingue(
+                plang,
+                ["SIGLA / TERMO", "TERMINOLOGIA INGLESA", "DEFINIÇÃO DIDÁCTICA"],
+                ["TERM / ACRONYM", "ENGLISH TERMINOLOGY", "DIDACTIC DEFINITION"],
+                ["SIGLE / TERME", "TERMINOLOGIE ANGLAISE", "DÉFINITION PÉDAGOGIQUE"],
+            ),
             gloss_rows,
             col_widths_cm=[3.4, 4.8, 9.8],
             font_pt=8.0,
@@ -1815,11 +1878,17 @@ class _InstitutionalDocxBuilder:
         # PED-III: Guião de Caso de Estudo & Gabarito
         self._add_chapter_banner(
             "PED-III",
-            "University Case Study & Seminar / Exam Questions (6 Questions)" if is_en else "Caso de Estudo Universitário & Questões de Seminário / Exame",
-            (
-                "6 Practical Questions Derived from Real Project Numbers" + (" · Includes Instructor Key" if include_guide else " · Student Edition (No Key)")
-                if is_en
-                else "6 Questões Práticas Baseadas nos Números Reais do Projecto" + (" · Inclui Gabarito do Docente" if include_guide else " · Edição do Estudante (Sem Gabarito)")
+            trilingue(
+                plang,
+                "Caso de Estudo Universitário & Questões de Seminário / Exame",
+                "University Case Study & Seminar / Exam Questions (6 Questions)",
+                "Étude de Cas Universitaire & Questions de Séminaire / Examen (6 Questions)",
+            ),
+            trilingue(
+                plang,
+                "6 Questões Práticas Baseadas nos Números Reais do Projecto" + (" · Inclui Gabarito do Docente" if include_guide else " · Edição do Estudante (Sem Gabarito)"),
+                "6 Practical Questions Derived from Real Project Numbers" + (" · Includes Instructor Key" if include_guide else " · Student Edition (No Key)"),
+                "6 Questions Pratiques Basées sur les Chiffres Réels du Projet" + (" · Corrigé Enseignant Inclus" if include_guide else " · Édition Étudiant (Sans Corrigé)"),
             ),
         )
         q_rows = [
@@ -1827,9 +1896,12 @@ class _InstitutionalDocxBuilder:
             for q in pack["case_study_questions"]
         ]
         self._add_styled_table(
-            ["#", "QUESTION PROMPT", "LEARNING OBJECTIVE"]
-            if is_en
-            else ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO DE APRENDIZAGEM"],
+            trilingue(
+                plang,
+                ["#", "ENUNCIADO DA QUESTÃO", "OBJECTIVO DE APRENDIZAGEM"],
+                ["#", "QUESTION PROMPT", "LEARNING OBJECTIVE"],
+                ["#", "ÉNONCÉ DE LA QUESTION", "OBJECTIF PÉDAGOGIQUE"],
+            ),
             q_rows,
             col_widths_cm=[1.1, 11.4, 5.5],
             center_align_cols={0},
@@ -1838,18 +1910,24 @@ class _InstitutionalDocxBuilder:
 
         if include_guide:
             self._add_subhead(
-                "INSTRUCTOR GUIDE — Annotated Solution Key & Grading Notes"
-                if is_en
-                else "MÓDULO DO DOCENTE — Gabarito Comentado & Notas de Correcção"
+                trilingue(
+                    plang,
+                    "MÓDULO DO DOCENTE — Gabarito Comentado & Notas de Correcção",
+                    "INSTRUCTOR GUIDE — Annotated Solution Key & Grading Notes",
+                    "MODULE ENSEIGNANT — Corrigé Commenté & Barème d'Évaluation",
+                )
             )
             g_rows = [
                 [(f"Q{q['num']}", True), q["teacher_answer"]]
                 for q in pack["case_study_questions"]
             ]
             self._add_styled_table(
-                ["#", "MODEL SOLUTION & GRADING PARAMETERS"]
-                if is_en
-                else ["#", "SOLUÇÃO REFERÊNCIA & PARÂMETROS DE AVALIAÇÃO"],
+                trilingue(
+                    plang,
+                    ["#", "SOLUÇÃO REFERÊNCIA & PARÂMETROS DE AVALIAÇÃO"],
+                    ["#", "MODEL SOLUTION & GRADING PARAMETERS"],
+                    ["#", "SOLUTION DE RÉFÉRENCE & CRITÈRES DE NOTATION"],
+                ),
                 g_rows,
                 col_widths_cm=[1.2, 16.8],
                 center_align_cols={0},
@@ -1859,18 +1937,27 @@ class _InstitutionalDocxBuilder:
         # REF: Bibliografia Académica & Normativa
         self._add_chapter_banner(
             "REF",
-            "Academic Bibliography & Regulatory Standards (IFRS / AfDB / Host Country)"
-            if is_en
-            else "Bibliografia Académica & Referencial Normativo (África / IFRS / BNA)",
-            "Core Corporate Finance Textbooks & Applied Continental Standards"
-            if is_en
-            else "Fontes Clássicas de Finanças Corporativas e Regulamentação Bancária Aplicada",
+            trilingue(
+                plang,
+                "Bibliografia Académica & Referencial Normativo (África / IFRS / BNA)",
+                "Academic Bibliography & Regulatory Standards (IFRS / AfDB / Host Country)",
+                "Bibliographie Académique & Référentiel Normatif (Afrique / IFRS / BAD)",
+            ),
+            trilingue(
+                plang,
+                "Fontes Clássicas de Finanças Corporativas e Regulamentação Bancária Aplicada",
+                "Core Corporate Finance Textbooks & Applied Continental Standards",
+                "Ouvrages de Référence en Finance d'Entreprise et Normes Bancaires Appliquées",
+            ),
         )
         bib_rows = [[(b[0], True), b[1], b[2], b[3]] for b in pack["bibliography"]]
         self._add_styled_table(
-            ["REF", "AUTHOR / INSTITUTION", "WORK / STANDARD", "CASE APPLICATION"]
-            if is_en
-            else ["REF", "AUTOR(ES) / INSTITUIÇÃO", "OBRA / DIPLOMA LEGAL", "APLICAÇÃO NO CASO"],
+            trilingue(
+                plang,
+                ["REF", "AUTOR(ES) / INSTITUIÇÃO", "OBRA / DIPLOMA LEGAL", "APLICAÇÃO NO CASO"],
+                ["REF", "AUTHOR / INSTITUTION", "WORK / STANDARD", "CASE APPLICATION"],
+                ["RÉF", "AUTEUR(S) / INSTITUTION", "OUVRAGE / NORME", "APPLICATION AU CAS"],
+            ),
             bib_rows,
             col_widths_cm=[1.1, 4.6, 5.8, 6.5],
             center_align_cols={0},

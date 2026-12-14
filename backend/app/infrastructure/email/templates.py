@@ -5,6 +5,7 @@ from __future__ import annotations
 import html
 import base64
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.infrastructure.email.brand_assets import (
     BRAND_NAME,
     BRAND_TAGLINE,
@@ -97,10 +98,10 @@ def render_signup_otp_email(
     lang: str = "pt",
 ) -> tuple[str, str]:
     """Retorna (text/plain, text/html) para email OTP de registo em PT, EN ou FR."""
-    lcode = (lang or "pt").strip().lower()
-    is_en = lcode.startswith("en")
-    is_fr = lcode.startswith("fr")
-    default_user = "User" if is_en else ("Utilisateur" if is_fr else "Utilizador")
+    norm_lang = normalize_report_lang(lang)
+    is_en = norm_lang == "en"
+    is_fr = norm_lang == "fr"
+    default_user = trilingue(norm_lang, "Utilizador", "User", "Utilisateur")
     safe_name = _esc(full_name.strip() or default_user)
     safe_otp = _esc(otp_code)
     digits = " ".join(safe_otp)
@@ -116,6 +117,7 @@ def render_signup_otp_email(
         code_title = f"Verification code — {BRAND_NAME}"
         code_badge = "Verification code"
         expires_lbl = f"Expires in <strong style='color:#059669;'>{expires_minutes} minutes</strong>"
+        footer_note = "If you did not request this registration, please ignore this email. Your account will not be created without the code."
     elif is_fr:
         greeting = "Bonjour"
         thank_you = f"Merci d'avoir choisi {BRAND_NAME}."
@@ -127,6 +129,7 @@ def render_signup_otp_email(
         code_title = f"Code de vérification — {BRAND_NAME}"
         code_badge = "Code de vérification"
         expires_lbl = f"Expire dans <strong style='color:#059669;'>{expires_minutes} minutes</strong>"
+        footer_note = "Si vous n'êtes pas à l'origine de cette inscription, ignorez cet e-mail. Votre compte ne sera pas créé sans ce code."
     else:
         greeting = "Olá"
         thank_you = f"Obrigado por escolher {BRAND_NAME}."
@@ -138,8 +141,9 @@ def render_signup_otp_email(
         code_title = f"Código de verificação — {BRAND_NAME}"
         code_badge = "Código de verificação"
         expires_lbl = f"Expira em <strong style='color:#059669;'>{expires_minutes} minutos</strong>"
+        footer_note = "Se não solicitou este registo, ignore este email. A sua conta não será criada sem o código."
 
-    html_lang = "fr" if is_fr else ("en" if is_en else "pt")
+    html_lang = norm_lang
     text_body = (
         f"{greeting} {full_name.strip() or default_user},\n\n"
         f"{thank_you}\n"
@@ -255,7 +259,7 @@ def render_signup_otp_email(
           </tr>
         </table>
         <p style="margin:18px 0 0 0;font-size:11px;color:#9ca3af;text-align:center;max-width:520px;">
-          Se não solicitou este registo, ignore este email. A sua conta não será criada sem o código.
+          {_esc(footer_note)}
         </p>
       </td>
     </tr>
@@ -274,9 +278,7 @@ def render_password_reset_email(
     lang: str = "pt",
 ) -> tuple[str, str]:
     """Retorna (text/plain, text/html) para email de recuperação de palavra-passe (PT/EN/FR)."""
-    norm_lang = (lang or "pt").strip().lower()[:2]
-    if norm_lang not in {"pt", "en", "fr"}:
-        norm_lang = "pt"
+    norm_lang = normalize_report_lang(lang)
 
     default_name = {"pt": "Utilizador", "en": "User", "fr": "Utilisateur"}[norm_lang]
     raw_name = full_name.strip() or default_name
@@ -513,9 +515,7 @@ def render_marketing_campaign_email(
     lang: str = "pt",
 ) -> tuple[str, str]:
     """Retorna (text/plain, text/html) para campanhas de Marketing & Relações Institucionais / Summit 2028."""
-    norm_lang = (lang or "pt").strip().lower()[:2]
-    if norm_lang not in {"pt", "en", "fr"}:
-        norm_lang = "pt"
+    norm_lang = normalize_report_lang(lang)
 
     default_name = {"pt": "Parceiro(a)", "en": "Partner", "fr": "Partenaire"}[norm_lang]
     raw_name = (full_name or "").strip() or default_name

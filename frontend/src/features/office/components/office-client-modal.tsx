@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { projectsApi } from "@/lib/api/projects-api";
 import type { OfficeClientPayload } from "@/lib/api/office-api";
 import type { OfficeClientCompany } from "@/lib/types/office";
@@ -51,15 +52,14 @@ export function ClientCompanyFormModal({
   submitting,
 }: ClientCompanyFormModalProps) {
   const { t, locale } = useI18n();
-  const isEn = locale === "en";
   const [metadata, setMetadata] = useState<ProjectMetadata | null>(null);
   const [lookingUpNif, setLookingUpNif] = useState(false);
   const [form, setForm] = useState<OfficeClientPayload>(EMPTY_CLIENT);
 
   useEffect(() => {
     if (!open) return;
-    void projectsApi.metadata().then(setMetadata).catch(() => {});
-  }, [open]);
+    void projectsApi.metadata(locale).then(setMetadata).catch(() => {});
+  }, [open, locale]);
 
   useEffect(() => {
     if (editing) {
@@ -105,9 +105,23 @@ export function ClientCompanyFormModal({
         company_phone: res.phone || prev.company_phone,
         company_email: res.email || prev.company_email,
       }));
-      toast.success(isEn ? "AGT company details loaded" : "Dados AGT preenchidos com sucesso");
+      toast.success(
+        tri(
+          locale,
+          "Dados AGT preenchidos com sucesso",
+          "AGT company details loaded",
+          "Données AGT chargées avec succès",
+        ),
+      );
     } catch {
-      toast.error(isEn ? "Tax ID lookup unavailable" : "Consulta automática AGT indisponível para este NIF");
+      toast.error(
+        tri(
+          locale,
+          "Consulta automática AGT indisponível para este NIF",
+          "Tax ID lookup unavailable",
+          "Recherche automatique AGT indisponible pour ce NIF",
+        ),
+      );
     } finally {
       setLookingUpNif(false);
     }
@@ -136,19 +150,31 @@ export function ClientCompanyFormModal({
       <div className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
         <div className="rounded-lg border border-zinc-200 bg-zinc-50/70 p-3 space-y-3">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
-            {isEn ? "1. Promoter Entity Details" : "1. Dados da Empresa Promotora / Cliente"}
+            {tri(
+              locale,
+              "1. Dados da Empresa Promotora / Cliente",
+              "1. Promoter Entity Details",
+              "1. Données de l'Entreprise Promotrice / Client",
+            )}
           </p>
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="sm:col-span-2">
               <Input
-                label={isEn ? "Legal / Trade Name *" : "Nome / Razão Social *"}
-                placeholder="Ex: Fazenda Sul Agropecuária, Lda"
+                label={tri(locale, "Nome / Razão Social *", "Legal / Trade Name *", "Raison Sociale / Nom *")}
+                placeholder={tri(
+                  locale,
+                  "Ex: Fazenda Sul Agropecuária, Lda",
+                  "e.g. Southern Agro-Industries Ltd",
+                  "Ex : Ferme du Sud SARL",
+                )}
                 value={form.company_name}
                 onChange={(e) => setForm({ ...form, company_name: e.target.value })}
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700">NIF / Tax ID</label>
+              <label className="mb-1 block text-xs font-medium text-zinc-700">
+                {tri(locale, "NIF / Identificador Fiscal", "NIF / Tax ID", "NIF / Identifiant Fiscal")}
+              </label>
               <div className="flex gap-1.5">
                 <input
                   type="text"
@@ -164,7 +190,7 @@ export function ClientCompanyFormModal({
                     size="sm"
                     onClick={() => void handleLookupNif()}
                     loading={lookingUpNif}
-                    title="Consultar NIF AGT"
+                    title={tri(locale, "Consultar NIF AGT", "Lookup AGT Tax ID", "Consulter NIF AGT")}
                   >
                     <Search className="h-3.5 w-3.5" />
                   </Button>
@@ -176,7 +202,7 @@ export function ClientCompanyFormModal({
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700">
-                {isEn ? "Promoter Type" : "Perfil Institucional"}
+                {tri(locale, "Perfil Institucional", "Promoter Type", "Profil Institutionnel")}
               </label>
               <select
                 value={form.promoter_type || "private_corporate"}
@@ -184,21 +210,36 @@ export function ClientCompanyFormModal({
                 className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900"
               >
                 {(metadata?.promoter_types ?? [
-                  { value: "private_corporate", label: "Empresa Privada" },
-                  { value: "government_public", label: "Governo / Público" },
-                  { value: "ppp_concession", label: "PPP / Concessão" },
-                  { value: "university_academic", label: "Universidade / Ensino" },
-                  { value: "ngo_dfi", label: "ONG / Cooperativa / DFI" },
+                  {
+                    value: "private_corporate",
+                    label: tri(locale, "Empresa Privada", "Private Company", "Entreprise Privée"),
+                  },
+                  {
+                    value: "government_public",
+                    label: tri(locale, "Governo / Público", "Government / Public", "Gouvernement / Public"),
+                  },
+                  {
+                    value: "ppp_concession",
+                    label: tri(locale, "PPP / Concessão", "PPP / Concession", "PPP / Concession"),
+                  },
+                  {
+                    value: "university_academic",
+                    label: tri(locale, "Universidade / Ensino", "University / Academic", "Université / Enseignement"),
+                  },
+                  {
+                    value: "ngo_dfi",
+                    label: tri(locale, "ONG / Cooperativa / DFI", "NGO / Cooperative / DFI", "ONG / Coopérative / IFD"),
+                  },
                 ]).map((pt) => (
                   <option key={pt.value} value={pt.value}>
-                    {(isEn ? pt.label_en : undefined) || pt.label}
+                    {tri(locale, pt.label, pt.label_en || pt.label, pt.label_en || pt.label)}
                   </option>
                 ))}
               </select>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-zinc-700">
-                {isEn ? "Primary Sector" : "Sector Principal"}
+                {tri(locale, "Sector Principal", "Primary Sector", "Secteur Principal")}
               </label>
               <select
                 value={form.sector || "industry"}
@@ -206,12 +247,12 @@ export function ClientCompanyFormModal({
                 className="h-9 w-full rounded-lg border border-zinc-200 bg-white px-2.5 text-xs text-zinc-900"
               >
                 {(metadata?.sectors ?? [
-                  { value: "agriculture", label: "Agricultura & Agroindústria" },
-                  { value: "industry", label: "Indústria & Transformação" },
-                  { value: "commerce", label: "Comércio & Serviços" },
-                  { value: "energy", label: "Energia & Renováveis" },
-                  { value: "transport_logistics", label: "Transportes & Logística" },
-                  { value: "tourism", label: "Turismo & Hotelaria" },
+                  { value: "agriculture", label: tri(locale, "Agricultura & Agroindústria", "Agriculture & Agro-industry", "Agriculture & Agro-industrie") },
+                  { value: "industry", label: tri(locale, "Indústria & Transformação", "Industry & Manufacturing", "Industrie & Transformation") },
+                  { value: "commerce", label: tri(locale, "Comércio & Serviços", "Commerce & Services", "Commerce & Services") },
+                  { value: "energy", label: tri(locale, "Energia & Renováveis", "Energy & Renewables", "Énergie & Renouvelables") },
+                  { value: "transport_logistics", label: tri(locale, "Transportes & Logística", "Transport & Logistics", "Transports & Logistique") },
+                  { value: "tourism", label: tri(locale, "Turismo & Hotelaria", "Tourism & Hospitality", "Tourisme & Hôtellerie") },
                 ]).map((sec) => (
                   <option key={sec.value} value={sec.value}>
                     {sec.label}
@@ -222,7 +263,7 @@ export function ClientCompanyFormModal({
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  {isEn ? "Country" : "País"}
+                  {tri(locale, "País", "Country", "Pays")}
                 </label>
                 <select
                   value={form.country || "AO"}
@@ -231,9 +272,9 @@ export function ClientCompanyFormModal({
                 >
                   {(metadata?.countries ?? [
                     { value: "AO", label: "Angola (AO)" },
-                    { value: "MZ", label: "Moçambique (MZ)" },
-                    { value: "ZA", label: "África do Sul (ZA)" },
-                    { value: "NA", label: "Namíbia (NA)" },
+                    { value: "MZ", label: tri(locale, "Moçambique (MZ)", "Mozambique (MZ)", "Mozambique (MZ)") },
+                    { value: "ZA", label: tri(locale, "África do Sul (ZA)", "South Africa (ZA)", "Afrique du Sud (ZA)") },
+                    { value: "NA", label: tri(locale, "Namíbia (NA)", "Namibia (NA)", "Namibie (NA)") },
                   ]).map((c) => (
                     <option key={c.value} value={c.value}>
                       {c.value}
@@ -243,7 +284,7 @@ export function ClientCompanyFormModal({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700">
-                  {isEn ? "Currency" : "Moeda"}
+                  {tri(locale, "Moeda", "Currency", "Devise")}
                 </label>
                 <select
                   value={form.currency || "AOA"}
@@ -269,13 +310,13 @@ export function ClientCompanyFormModal({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
-              label={isEn ? "Province / State" : "Província / Estado"}
+              label={tri(locale, "Província / Estado", "Province / State", "Province / État")}
               placeholder="Ex: Luanda"
               value={form.company_province ?? ""}
               onChange={(e) => setForm({ ...form, company_province: e.target.value })}
             />
             <Input
-              label={isEn ? "Municipality / City" : "Município / Cidade"}
+              label={tri(locale, "Município / Cidade", "Municipality / City", "Municipalité / Ville")}
               placeholder="Ex: Viana"
               value={form.company_municipality ?? ""}
               onChange={(e) => setForm({ ...form, company_municipality: e.target.value })}
@@ -284,19 +325,19 @@ export function ClientCompanyFormModal({
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
-              label={isEn ? "Company Email" : "Email da Empresa"}
+              label={tri(locale, "Email da Empresa", "Company Email", "E-mail de l'Entreprise")}
               value={form.company_email ?? ""}
               onChange={(e) => setForm({ ...form, company_email: e.target.value })}
             />
             <Input
-              label={isEn ? "Company Phone" : "Telefone da Empresa"}
+              label={tri(locale, "Telefone da Empresa", "Company Phone", "Téléphone de l'Entreprise")}
               placeholder="923..."
               value={form.company_phone ?? ""}
               onChange={(e) => setForm({ ...form, company_phone: e.target.value })}
             />
           </div>
           <Input
-            label={isEn ? "Headquarters Address" : "Morada da Sede"}
+            label={tri(locale, "Morada da Sede", "Headquarters Address", "Adresse du Siège")}
             value={form.company_address ?? ""}
             onChange={(e) => setForm({ ...form, company_address: e.target.value })}
           />
@@ -304,33 +345,38 @@ export function ClientCompanyFormModal({
 
         <div className="rounded-lg border border-zinc-200 bg-white p-3 space-y-3">
           <p className="text-[11px] font-bold uppercase tracking-wider text-[#0B1F3A]">
-            {isEn ? "2. Legal Representative (Pre-fills New Studies)" : "2. Representante Legal (Pré-preenche Estudos)"}
+            {tri(
+              locale,
+              "2. Representante Legal (Pré-preenche Estudos)",
+              "2. Legal Representative (Pre-fills New Studies)",
+              "2. Représentant Légal (Pré-remplit les Études)",
+            )}
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
-              label={isEn ? "Representative Name" : "Nome do Representante"}
+              label={tri(locale, "Nome do Representante", "Representative Name", "Nom du Représentant")}
               value={form.rep_full_name ?? ""}
               onChange={(e) => setForm({ ...form, rep_full_name: e.target.value })}
             />
             <Input
-              label={isEn ? "Role / Title" : "Cargo"}
-              placeholder="Ex: Sócio-Gerente"
+              label={tri(locale, "Cargo", "Role / Title", "Poste / Fonction")}
+              placeholder={tri(locale, "Ex: Sócio-Gerente", "e.g. Managing Partner", "Ex : Associé-Gérant")}
               value={form.rep_role ?? ""}
               onChange={(e) => setForm({ ...form, rep_role: e.target.value })}
             />
             <Input
-              label={isEn ? "Representative Email" : "Email do Representante"}
+              label={tri(locale, "Email do Representante", "Representative Email", "E-mail du Représentant")}
               value={form.rep_email ?? ""}
               onChange={(e) => setForm({ ...form, rep_email: e.target.value })}
             />
             <Input
-              label={isEn ? "ID / BI Document" : "BI / Documento"}
+              label={tri(locale, "BI / Documento", "ID / BI Document", "Pièce d'Identité / BI")}
               placeholder="Ex: 006151112LA041"
               value={form.rep_id_number ?? ""}
               onChange={(e) => setForm({ ...form, rep_id_number: e.target.value })}
             />
             <Input
-              label={isEn ? "Representative Phone" : "Contacto"}
+              label={tri(locale, "Contacto", "Representative Phone", "Téléphone")}
               value={form.rep_phone ?? ""}
               onChange={(e) => setForm({ ...form, rep_phone: e.target.value })}
             />

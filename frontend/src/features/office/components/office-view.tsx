@@ -24,6 +24,7 @@ import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { useInView } from "@/hooks/use-in-view";
 import { ClientCompanyFormModal } from "@/features/office/components/office-client-modal";
 import { SadcBenchmarksStrip } from "@/features/markets/components/sadc-benchmarks-strip";
@@ -53,12 +54,12 @@ function initials(name: string) {
     .join("");
 }
 
-const PROMOTER_BADGE: Record<string, { pt: string; en: string }> = {
-  private_corporate: { pt: "Privada", en: "Private" },
-  government_public: { pt: "Pública", en: "Public" },
-  ppp_concession: { pt: "PPP / SPV", en: "PPP / SPV" },
-  university_academic: { pt: "Ensino / I&D", en: "Academic" },
-  ngo_dfi: { pt: "ONG / DFI", en: "NGO / DFI" },
+const PROMOTER_BADGE: Record<string, { pt: string; en: string; fr: string }> = {
+  private_corporate: { pt: "Privada", en: "Private", fr: "Privée" },
+  government_public: { pt: "Pública", en: "Public", fr: "Publique" },
+  ppp_concession: { pt: "PPP / SPV", en: "PPP / SPV", fr: "PPP / SPV" },
+  university_academic: { pt: "Ensino / I&D", en: "Academic", fr: "Académique" },
+  ngo_dfi: { pt: "ONG / DFI", en: "NGO / DFI", fr: "ONG / IFD" },
 };
 
 export function OfficeView({
@@ -70,8 +71,8 @@ export function OfficeView({
 }) {
   const { user } = useAuth();
   const { t, locale, intlLocale } = useI18n();
-  const isEn = locale === "en";
   const { ref: shellRef, inView } = useInView(0.06);
+  const defaultJobTitle = tri(locale, "Colaborador", "Team Member", "Collaborateur");
 
   const [dashboard, setDashboard] = useState<OfficeDashboard | null>(null);
   const [members, setMembers] = useState<OfficeMember[]>([]);
@@ -96,7 +97,7 @@ export function OfficeView({
   const [form, setForm] = useState({
     email: "",
     full_name: "",
-    job_title: "Colaborador",
+    job_title: defaultJobTitle,
     notes: "",
   });
 
@@ -224,7 +225,7 @@ export function OfficeView({
       const created = await officeApi.createMember(form, ownerId);
       toast.success(t("office.memberCreated"));
       setMemberModal(false);
-      setForm({ email: "", full_name: "", job_title: "Colaborador", notes: "" });
+      setForm({ email: "", full_name: "", job_title: defaultJobTitle, notes: "" });
       await load();
       openAssign(created, []);
       toast.message(t("office.wizardAfterCreate"));
@@ -289,9 +290,12 @@ export function OfficeView({
         <div className="office-hero-inner">
           <div className="min-w-0">
             <p className="text-[10px] font-bold uppercase tracking-widest text-[#C6973F]">
-              {isEn
-                ? "VIABILIZA+ OFFICE · CONTROL TOWER & CLIENTS"
-                : "ESCRITÓRIO VIABILIZA+ · TORRE DE CONTROLO & CLIENTES"}
+              {tri(
+                locale,
+                "ESCRITÓRIO VIABILIZA+ · TORRE DE CONTROLO & CLIENTES",
+                "VIABILIZA+ OFFICE · CONTROL TOWER & CLIENTS",
+                "CABINET VIABILIZA+ · TOUR DE CONTRÔLE & CLIENTS",
+              )}
             </p>
             <h1 className="font-[family-name:var(--font-poppins)] text-lg font-bold tracking-tight text-white sm:text-xl">
               {t("office.title")}
@@ -299,7 +303,7 @@ export function OfficeView({
             </h1>
             {stats ? (
               <p className="mt-0.5 text-xs text-white/75">
-                {clientsCount} {isEn ? "promoter companies" : "empresas promotoras"} ·{" "}
+                {clientsCount} {tri(locale, "empresas promotoras", "promoter companies", "entreprises promotrices")} ·{" "}
                 {t("office.statsBrief", {
                   projects: stats.projects_count,
                   members: stats.members_count,
@@ -356,11 +360,11 @@ export function OfficeView({
             className="rounded-xl border border-zinc-200 border-t-2 border-t-[#0B1F3A] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {isEn ? "PROMOTER COMPANIES" : "EMPRESAS PROMOTORAS"}
+              {tri(locale, "EMPRESAS PROMOTORAS", "PROMOTER COMPANIES", "ENTREPRISES PROMOTRICES")}
             </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">{clientsCount}</p>
             <p className="mt-0.5 text-[11px] text-zinc-500">
-              {isEn ? "Registered office clients" : "Clientes cadastrados no escritório"}
+              {tri(locale, "Clientes cadastrados no escritório", "Registered office clients", "Clients enregistrés au cabinet")}
             </p>
           </button>
           <button
@@ -369,13 +373,13 @@ export function OfficeView({
             className="rounded-xl border border-zinc-200 border-t-2 border-t-[#C6973F] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {isEn ? "PORTFOLIO STUDIES" : "PROJECTOS NA CARTEIRA"}
+              {tri(locale, "PROJECTOS NA CARTEIRA", "PORTFOLIO STUDIES", "ÉTUDES EN PORTEFEUILLE")}
             </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">
               {stats.projects_count}
             </p>
             <p className="mt-0.5 text-[11px] text-zinc-500">
-              {isEn ? "Managed under this office" : "Estudos geridos no escritório"}
+              {tri(locale, "Estudos geridos no escritório", "Managed under this office", "Études gérées par ce cabinet")}
             </p>
           </button>
           <button
@@ -384,13 +388,13 @@ export function OfficeView({
             className="rounded-xl border border-zinc-200 border-t-2 border-t-[#2E75D3] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {isEn ? "ACTIVE / ANALYZED" : "ACTIVOS / ANALISADOS"}
+              {tri(locale, "ACTIVOS / ANALISADOS", "ACTIVE / ANALYZED", "ACTIFS / ANALYSÉS")}
             </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-[#2E75D3]">
               {stats.active_projects_count ?? 0}
             </p>
             <p className="mt-0.5 text-[11px] text-zinc-500">
-              {isEn ? "Ready or in bank review" : "Em análise ou aprovação bancária"}
+              {tri(locale, "Em análise ou aprovação bancária", "Ready or in bank review", "En analyse ou validation bancaire")}
             </p>
           </button>
           <button
@@ -399,13 +403,13 @@ export function OfficeView({
             className="rounded-xl border border-zinc-200 border-t-2 border-t-teal-600 bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {isEn ? "TEAM & SHARES" : "EQUIPA & PARTILHAS"}
+              {tri(locale, "EQUIPA & PARTILHAS", "TEAM & SHARES", "ÉQUIPE & PARTAGES")}
             </p>
             <p className="mt-1 text-2xl font-bold tabular-nums text-teal-800">
               {stats.members_count} <span className="text-sm font-medium text-zinc-400">/ {stats.shared_slots}</span>
             </p>
             <p className="mt-0.5 text-[11px] text-zinc-500">
-              {isEn ? "Consultants & shared slots" : "Analistas e acessos activos"}
+              {tri(locale, "Analistas e acessos activos", "Consultants & shared slots", "Analystes et accès actifs")}
             </p>
           </button>
         </section>
@@ -460,7 +464,7 @@ export function OfficeView({
                 type="button"
                 onClick={() => {
                   setTab("team");
-                  setForm({ email: "", full_name: "", job_title: "Colaborador", notes: "" });
+                  setForm({ email: "", full_name: "", job_title: defaultJobTitle, notes: "" });
                   setMemberModal(true);
                 }}
                 className="flex w-full items-center gap-2 rounded-lg bg-[#0B1F3A] px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
@@ -559,7 +563,7 @@ export function OfficeView({
                 <div className="grid gap-4 md:grid-cols-2">
                   {filteredClients.map((client) => {
                     const ptMeta = PROMOTER_BADGE[client.promoter_type] ?? PROMOTER_BADGE.private_corporate!;
-                    const promoterLbl = isEn ? ptMeta.en : ptMeta.pt;
+                    const promoterLbl = tri(locale, ptMeta.pt, ptMeta.en, ptMeta.fr);
                     return (
                       <article
                         key={client.id}
@@ -615,14 +619,14 @@ export function OfficeView({
                               .filter(Boolean)
                               .join(" · ") || client.country}
                             {client.rep_full_name
-                              ? ` · ${isEn ? "Rep.:" : "Resp.:"} ${client.rep_full_name}`
+                              ? ` · ${tri(locale, "Resp.:", "Rep.:", "Réf. :")} ${client.rep_full_name}`
                               : ""}
                           </p>
 
                           <div className="mt-3 grid grid-cols-2 gap-2 rounded-lg border border-zinc-100 bg-slate-50/80 p-2.5">
                             <div>
                               <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                                {isEn ? "Studies" : "Estudos"}
+                                {tri(locale, "Estudos", "Studies", "Études")}
                               </p>
                               <p className="text-sm font-bold tabular-nums text-[#0B1F3A]">
                                 {client.projects_count}
@@ -630,7 +634,7 @@ export function OfficeView({
                             </div>
                             <div>
                               <p className="text-[10px] font-semibold uppercase text-zinc-500">
-                                {isEn ? "Total Investment" : "Investimento Total"}
+                                {tri(locale, "Investimento Total", "Total Investment", "Investissement Total")}
                               </p>
                               <p className="text-sm font-bold tabular-nums text-teal-800">
                                 {formatNumber(client.total_investment, undefined, intlLocale)}{" "}
@@ -664,9 +668,12 @@ export function OfficeView({
                             }}
                             className="text-xs font-semibold text-teal-800 hover:underline"
                           >
-                            {isEn
-                              ? `View Projects (${client.projects_count})`
-                              : `Ver Projectos (${client.projects_count})`}
+                            {tri(
+                              locale,
+                              `Ver Projectos (${client.projects_count})`,
+                              `View Projects (${client.projects_count})`,
+                              `Voir les Projets (${client.projects_count})`,
+                            )}
                           </button>
                           <Link
                             href={`/projects/new?client_id=${client.id}`}
@@ -674,7 +681,7 @@ export function OfficeView({
                           >
                             <Plus className="h-3 w-3 text-[#C6973F]" />
                             <span>
-                              {isEn ? "New Project" : "Novo Projecto desta Empresa"}
+                              {tri(locale, "Novo Projecto desta Empresa", "New Project", "Nouveau Projet")}
                             </span>
                           </Link>
                         </div>
@@ -700,7 +707,7 @@ export function OfficeView({
                     className="h-9 rounded-lg border border-zinc-200 bg-white px-2.5 text-xs font-medium text-zinc-800"
                   >
                     <option value="all">
-                      {isEn ? "All promoter companies" : "Todas as empresas promotoras"}
+                      {tri(locale, "Todas as empresas promotoras", "All promoter companies", "Toutes les entreprises promotrices")}
                     </option>
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -708,7 +715,7 @@ export function OfficeView({
                       </option>
                     ))}
                     <option value="unlinked">
-                      {isEn ? "Unlinked projects" : "Sem empresa cadastrada"}
+                      {tri(locale, "Sem empresa cadastrada", "Unlinked projects", "Projets non liés")}
                     </option>
                   </select>
                   <div className="office-search-wrap">
@@ -761,7 +768,7 @@ export function OfficeView({
                       <tr>
                         <th>{t("office.colProject")}</th>
                         <th>{t("office.colCompany")}</th>
-                        <th>{isEn ? "Sector / Investment" : "Sector / Investimento"}</th>
+                        <th>{tri(locale, "Sector / Investimento", "Sector / Investment", "Secteur / Investissement")}</th>
                         <th>{t("office.colStatus")}</th>
                         <th>{t("office.collaborators")}</th>
                         <th className="text-right">{t("office.colActions")}</th>
@@ -796,7 +803,7 @@ export function OfficeView({
                   <Button
                     size="sm"
                     onClick={() => {
-                      setForm({ email: "", full_name: "", job_title: "Colaborador", notes: "" });
+                      setForm({ email: "", full_name: "", job_title: defaultJobTitle, notes: "" });
                       setMemberModal(true);
                     }}
                   >

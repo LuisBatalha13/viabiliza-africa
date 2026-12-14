@@ -27,6 +27,7 @@ import { PageLoader } from "@/components/ui/spinner";
 import { Select } from "@/components/ui/select";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { ipoApi } from "@/lib/api/ipo-api";
@@ -59,6 +60,7 @@ import {
 import {
   DEFAULT_TEMPLATE_OPTIONS,
   ReportTemplateSelector,
+  TEMPLATE_FR_MAP,
 } from "./report-template-selector";
 
 type ActionModal = "whatsapp" | "bank" | null;
@@ -69,88 +71,162 @@ const INSTITUTIONAL_META: Partial<
     {
       focus_pt: string;
       focus_en: string;
+      focus_fr: string;
       risk: string;
       risk_en: string;
+      risk_fr: string;
       esg: string;
       esg_en: string;
+      esg_fr: string;
       stakeholder: string;
       stakeholder_en: string;
+      stakeholder_fr: string;
       use_pt: string;
       use_en: string;
+      use_fr: string;
     }
   >
 > = {
   world_bank: {
     focus_pt: "PPP e infraestruturas (VfM, VGF, Riscos PPP & ESF)",
     focus_en: "PPP & infrastructure (VfM, VGF, PPP Risk & ESF)",
+    focus_fr: "PPP et infrastructures (VfM, VGF, Risques PPP & ESF)",
     risk: "Alto",
     risk_en: "High",
+    risk_fr: "Élevé",
     esg: "Alto",
     esg_en: "High",
+    esg_fr: "Élevé",
     stakeholder: "Alto",
     stakeholder_en: "High",
+    stakeholder_fr: "Élevé",
     use_pt: "Projectos públicos e concessões",
     use_en: "Public projects & concessions",
+    use_fr: "Projets publics et concessions",
   },
   ifc: {
     focus_pt: "Private Equity / Project Finance (PS1–PS8, DSCR/LLCR & MOIC)",
     focus_en: "Private Equity / Project Finance (PS1–PS8, DSCR/LLCR & MOIC)",
+    focus_fr: "Private Equity / Financement de Projet (PS1–PS8, DSCR/LLCR & MOIC)",
     risk: "Alto",
     risk_en: "High",
+    risk_fr: "Élevé",
     esg: "Muito Alto",
     esg_en: "Very High",
+    esg_fr: "Très élevé",
     stakeholder: "Médio",
     stakeholder_en: "Medium",
+    stakeholder_fr: "Moyen",
     use_pt: "Projectos privados e banca DFI",
     use_en: "Private projects & DFI debt",
+    use_fr: "Projets privés et dette DFI",
   },
   afdb: {
     focus_pt: "Desenvolvimento África (High 5s, ADOA, Agenda 2063 & SADC)",
     focus_en: "Africa Development (High 5s, ADOA, Agenda 2063 & SADC)",
+    focus_fr: "Développement Afrique (High 5s, ADOA, Agenda 2063 & SADC)",
     risk: "Alto",
     risk_en: "High",
+    risk_fr: "Élevé",
     esg: "Médio",
     esg_en: "Medium",
+    esg_fr: "Moyen",
     stakeholder: "Alto",
     stakeholder_en: "High",
+    stakeholder_fr: "Élevé",
     use_pt: "Projectos públicos África & corredores",
     use_en: "African public projects & corridors",
+    use_fr: "Projets publics africains et corridors",
   },
   adb: {
     focus_pt: "Análise Económica (Shadow Pricing SCF/SWRF, ENPV/EIRR & O&M)",
     focus_en: "Economic Analysis (Shadow Pricing SCF/SWRF, ENPV/EIRR & O&M)",
+    focus_fr: "Analyse Économique (Prix fictifs SCF/SWRF, VANE/TRIE & O&M)",
     risk: "Alto",
     risk_en: "High",
+    risk_fr: "Élevé",
     esg: "Médio",
     esg_en: "Medium",
+    esg_fr: "Moyen",
     stakeholder: "Médio",
     stakeholder_en: "Medium",
+    stakeholder_fr: "Moyen",
     use_pt: "Infraestruturas económicas",
     use_en: "Economic infrastructure",
+    use_fr: "Infrastructures économiques",
   },
   unido: {
     focus_pt: "Projectos industriais (COMFAR, Ramp-up, OEE & Break-Even)",
     focus_en: "Industrial projects (COMFAR, Ramp-up, OEE & Break-Even)",
+    focus_fr: "Projets industriels (COMFAR, Montée en charge, TRS & Seuil)",
     risk: "Médio",
     risk_en: "Medium",
+    risk_fr: "Moyen",
     esg: "Médio",
     esg_en: "Medium",
+    esg_fr: "Moyen",
     stakeholder: "Baixo",
     stakeholder_en: "Low",
+    stakeholder_fr: "Faible",
     use_pt: "Indústria e PMEs",
     use_en: "Industry & SMEs",
+    use_fr: "Industrie et PME",
   },
   mit: {
     focus_pt: "Avaliação académica (Opções Reais, CAPM, MIRR & Monte Carlo)",
     focus_en: "Academic appraisal (Real Options, CAPM, MIRR & Monte Carlo)",
+    focus_fr: "Évaluation académique (Options Réelles, MEDAF, TRIM & Monte Carlo)",
     risk: "Alto",
     risk_en: "High",
+    risk_fr: "Élevé",
     esg: "Médio",
     esg_en: "Medium",
+    esg_fr: "Moyen",
     stakeholder: "Médio",
     stakeholder_en: "Medium",
+    stakeholder_fr: "Moyen",
     use_pt: "Ensino, MBA e modelagem avançada",
     use_en: "University teaching & modelling",
+    use_fr: "Enseignement, MBA et modélisation avancée",
+  },
+};
+
+const DELIVERABLE_FR_MAP: Record<string, { label: string; audience: string }> = {
+  feasibility_study: {
+    label: "Étude de Faisabilité",
+    audience: "Analyse VUIFF complète en 22 chapitres",
+  },
+  investment_memo: {
+    label: "Mémorandum d'Investissement",
+    audience: "Fonds de capital-investissement et investisseurs institutionnels",
+  },
+  equity_valuation: {
+    label: "Rapport de Valorisation Internationale",
+    audience: "Actionnaires, Private Equity & M&A",
+  },
+  business_case: {
+    label: "Business Case Exécutif",
+    audience: "Comités de direction et associés",
+  },
+  bank_financing: {
+    label: "Demande de Financement Bancaire",
+    audience: "Banques commerciales et comités de crédit",
+  },
+  ppp_project: {
+    label: "Dossier Projet PPP",
+    audience: "Concessions publiques et autorités d'infrastructure",
+  },
+  project_finance: {
+    label: "Dossier Project Finance",
+    audience: "SPV dédiés et prêteurs sans recours",
+  },
+  ifc_afdb_bda_dossier: {
+    label: "Dossier IFC / BAD / BDA",
+    audience: "Banques multilatérales et régionales de développement",
+  },
+  executive_summary_2p: {
+    label: "Résumé Exécutif (Teaser 2 Pages)",
+    audience: "Présélection rapide pour banques et investisseurs",
   },
 };
 
@@ -408,7 +484,14 @@ export function ReportsTab({ project }: { project: Project }) {
       const encoded = await compressImageFile(file, maxWidth, isLogo);
       setBranding((prev) => ({ ...prev, [field]: encoded }));
     } catch {
-      toast.error(locale === "en" ? "Could not read selected image." : "Não foi possível processar a imagem seleccionada.");
+      toast.error(
+        tri(
+          locale,
+          "Não foi possível processar a imagem seleccionada.",
+          "Could not read selected image.",
+          "Impossible de lire l'image sélectionnée.",
+        ),
+      );
     }
   }
 
@@ -418,9 +501,12 @@ export function ReportsTab({ project }: { project: Project }) {
       const res = await reportsApi.updateBranding(project.id, branding);
       setBranding((prev) => ({ ...prev, ...(res.branding ?? {}) }));
       toast.success(
-        locale === "en"
-          ? "Cover & consultancy branding saved for next reports!"
-          : "Identidade de capa, consultoria e imagens guardada com sucesso!",
+        tri(
+          locale,
+          "Identidade de capa, consultoria e imagens guardada com sucesso!",
+          "Cover & consultancy branding saved for next reports!",
+          "Identité de couverture, cabinet et illustrations enregistrée !",
+        ),
       );
       setBrandingModal(false);
     } catch (error) {
@@ -702,7 +788,14 @@ export function ReportsTab({ project }: { project: Project }) {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(`${filename} transferido`);
+      toast.success(
+        tri(
+          locale,
+          `${filename} transferido`,
+          `${filename} downloaded`,
+          `${filename} téléchargé`,
+        ),
+      );
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t("reports.downloadError"));
     } finally {
@@ -753,14 +846,22 @@ export function ReportsTab({ project }: { project: Project }) {
               className="shrink-0 border-teal-300 bg-white/95 text-teal-900 hover:bg-teal-50"
             >
               <ImageIcon className="h-4 w-4 text-teal-700" />{" "}
-              {locale === "en"
-                ? "Choose Covers & Chapter Dividers"
-                : "Escolher Capas & Páginas Intercalares"}
+              {tri(
+                locale,
+                "Escolher Capas & Páginas Intercalares",
+                "Choose Covers & Chapter Dividers",
+                "Choisir Couvertures & Intercalaires",
+              )}
             </Button>
             {activeSection === "viability" ? (
               <Button onClick={() => openViabilityModal()} className="shrink-0 shadow-sm">
                 <Plus className="h-4 w-4" />{" "}
-                {locale === "en" ? "Generate Viability Report" : "Gerar Relatório de Viabilidade"}
+                {tri(
+                  locale,
+                  "Gerar Relatório de Viabilidade",
+                  "Generate Viability Report",
+                  "Générer Rapport de Faisabilité",
+                )}
               </Button>
             ) : (
               <Button
@@ -768,7 +869,12 @@ export function ReportsTab({ project }: { project: Project }) {
                 className="shrink-0 bg-[#0B2265] text-white shadow-sm hover:bg-[#132F7A]"
               >
                 <TrendingUp className="h-4 w-4" />{" "}
-                {locale === "en" ? "Generate Valuation Report" : "Gerar Relatório de Valuation"}
+                {tri(
+                  locale,
+                  "Gerar Relatório de Valuation",
+                  "Generate Valuation Report",
+                  "Générer Rapport de Valorisation",
+                )}
               </Button>
             )}
           </div>
@@ -787,7 +893,12 @@ export function ReportsTab({ project }: { project: Project }) {
           >
             <FileText className="h-4 w-4" />
             <span>
-              {locale === "en" ? "Feasibility Studies (Banks & DFIs)" : "Relatórios de Viabilidade (Banca & DFIs)"}
+              {tri(
+                locale,
+                "Relatórios de Viabilidade (Banca & DFIs)",
+                "Feasibility Studies (Banks & DFIs)",
+                "Études de Faisabilité (Banques & DFI)",
+              )}
             </span>
             <Badge variant={activeSection === "viability" ? "info" : "default"}>
               {viabilityReports.length}
@@ -804,9 +915,12 @@ export function ReportsTab({ project }: { project: Project }) {
           >
             <TrendingUp className="h-4 w-4" />
             <span>
-              {locale === "en"
-                ? "Valuation & Stock Exchanges (IPO)"
-                : "Relatórios de Valuation & Bolsas (IPO)"}
+              {tri(
+                locale,
+                "Relatórios de Valuation & Bolsas (IPO)",
+                "Valuation & Stock Exchanges (IPO)",
+                "Valorisation & Bourses (IPO)",
+              )}
             </span>
             <Badge variant={activeSection === "valuation" ? "warning" : "default"}>
               {valuationReports.length}
@@ -817,19 +931,19 @@ export function ReportsTab({ project }: { project: Project }) {
         {activeSection === "viability" ? (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-              {locale === "en" ? "Versions:" : "Versões:"}
+              {tri(locale, "Versões:", "Versions:", "Versions :")}
             </span>
             {(
               [
-                ["international", "ViabilizA+ VUIFF (Geral)"],
+                ["international", tri(locale, "ViabilizA+ VUIFF (Geral)", "ViabilizA+ VUIFF (General)", "ViabilizA+ VUIFF (Général)")],
                 ["bda", "BDA (EVTEF)"],
                 ["bfa", "BFA (BNA 10/2020)"],
-                ["fada", "FADA (Agrário)"],
+                ["fada", tri(locale, "FADA (Agrário)", "FADA (Agri)", "FADA (Agricole)")],
                 ["ifc", "IFC (DFI)"],
                 ["afdb", "AfDB / BAD"],
                 ["world_bank", "World Bank (PPP)"],
-                ["unido", "UNIDO"],
-                ["academic", "Académico"],
+                ["unido", tri(locale, "UNIDO", "UNIDO", "ONUDI")],
+                ["academic", tri(locale, "Académico", "Academic", "Académique")],
               ] as const
             )
               .filter(([code]) => reportTypes.some((rt) => rt.value === code))
@@ -847,21 +961,33 @@ export function ReportsTab({ project }: { project: Project }) {
         ) : (
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <span className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-              {locale === "en" ? "Standard Versions:" : "Versões Gerais:"}
+              {tri(locale, "Versões Gerais:", "Standard Versions:", "Versions Standard :")}
             </span>
             <button
               type="button"
               onClick={() => openValuationModal("international", "equity_valuation")}
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0B2265] transition hover:border-[#0B2265] hover:bg-blue-50"
             >
-              + Valuation Geral / Internacional (DCF & Múltiplos)
+              +{" "}
+              {tri(
+                locale,
+                "Valuation Geral / Internacional (DCF & Múltiplos)",
+                "International Equity Valuation (DCF & Multiples)",
+                "Valorisation Internationale (DCF & Multiples)",
+              )}
             </button>
             <button
               type="button"
               onClick={() => openValuationModal("ifc", "investment_memo")}
               className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0B2265] transition hover:border-[#0B2265] hover:bg-blue-50"
             >
-              + Investment Memorandum (Private Equity / IFC)
+              +{" "}
+              {tri(
+                locale,
+                "Investment Memorandum (Private Equity / IFC)",
+                "Investment Memorandum (Private Equity / IFC)",
+                "Mémorandum d'Investissement (Private Equity / IFC)",
+              )}
             </button>
             {reportTypes.some((rt) => rt.value === "mit") ? (
               <button
@@ -869,7 +995,13 @@ export function ReportsTab({ project }: { project: Project }) {
                 onClick={() => openValuationModal("mit", "equity_valuation")}
                 className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-medium text-[#0B2265] transition hover:border-[#0B2265] hover:bg-blue-50"
               >
-                + Valuation MIT (Opções Reais Black-Scholes)
+                +{" "}
+                {tri(
+                  locale,
+                  "Valuation MIT (Opções Reais Black-Scholes)",
+                  "MIT Valuation (Black-Scholes Real Options)",
+                  "Valorisation MIT (Options Réelles Black-Scholes)",
+                )}
               </button>
             ) : null}
           </div>
@@ -877,9 +1009,12 @@ export function ReportsTab({ project }: { project: Project }) {
 
         {!isAdmin && reportTypes.length < 3 ? (
           <p className="mt-3 text-xs text-amber-700">
-            {locale === "en"
-              ? "BFA and BDA reports require Starter or higher."
-              : "Relatórios BFA e BDA exigem plano Starter ou superior."}{" "}
+            {tri(
+              locale,
+              "Relatórios BFA e BDA exigem plano Starter ou superior.",
+              "BFA and BDA reports require Starter or higher.",
+              "Les rapports BFA et BDA nécessitent le forfait Starter ou supérieur.",
+            )}{" "}
             <a href="/planos" className="underline">
               /planos
             </a>
@@ -912,16 +1047,12 @@ export function ReportsTab({ project }: { project: Project }) {
           <CardHeader
             eyebrow={
               activeSection === "valuation"
-                ? locale === "en"
-                  ? "Valuation & Investment Memos"
-                  : "Valuation & Memorandos"
+                ? tri(locale, "Valuation & Memorandos", "Valuation & Investment Memos", "Valorisation & Mémorandums")
                 : t("projectTabs.reports")
             }
             title={
               activeSection === "valuation"
-                ? locale === "en"
-                  ? "Generated Valuation Reports"
-                  : "Relatórios de Valuation Gerados"
+                ? tri(locale, "Relatórios de Valuation Gerados", "Generated Valuation Reports", "Rapports de Valorisation Générés")
                 : t("reports.generated")
             }
             description={t("reports.documentsAvailable", { count: displayedReports.length })}
@@ -942,9 +1073,7 @@ export function ReportsTab({ project }: { project: Project }) {
                 >
                   <Plus className="h-4 w-4" />{" "}
                   {activeSection === "valuation"
-                    ? locale === "en"
-                      ? "Generate Valuation Report"
-                      : "Gerar Relatório de Valuation"
+                    ? tri(locale, "Gerar Relatório de Valuation", "Generate Valuation Report", "Générer Rapport de Valorisation")
                     : t("reports.generate")}
                 </Button>
               }
@@ -969,12 +1098,22 @@ export function ReportsTab({ project }: { project: Project }) {
                           {report.report_type_label} · {report.language.toUpperCase()} ·{" "}
                           {report.currency}
                           {report.metadata?.template_style
-                            ? ` · ${(
-                                templateOptions.find((o) => o.id === report.metadata?.template_style)
-                                  ?.[locale === "en" ? "label_en" : "label_pt"] ??
-                                report.metadata.template_label ??
-                                report.metadata.template_style
-                              )}`
+                            ? ` · ${(() => {
+                                const tpl = templateOptions.find(
+                                  (o) => o.id === report.metadata?.template_style,
+                                );
+                                if (tpl) {
+                                  return tri(
+                                    locale,
+                                    tpl.label_pt,
+                                    tpl.label_en,
+                                    TEMPLATE_FR_MAP[tpl.id]?.label ?? tpl.label_en,
+                                  );
+                                }
+                                return (
+                                  report.metadata?.template_label ?? report.metadata?.template_style
+                                );
+                              })()}`
                             : ""}{" "}
                           · {formatDateTime(report.created_at, intlLocale)}
                         </p>
@@ -999,11 +1138,16 @@ export function ReportsTab({ project }: { project: Project }) {
                         size="sm"
                         loading={downloadingKey === `${report.id}:teaser_pdf`}
                         onClick={() => void handleDownload(report.id, "teaser_pdf")}
-                        title={locale === "en" ? "2-Page Executive Summary PDF" : "Resumo Executivo (2 Páginas PDF)"}
+                        title={tri(
+                          locale,
+                          "Resumo Executivo (2 Páginas PDF)",
+                          "2-Page Executive Summary PDF",
+                          "Résumé Exécutif (PDF 2 Pages)",
+                        )}
                       >
                         <FileText className="h-4 w-4 text-emerald-700" />
                         <span className="ml-1 text-[11px] font-semibold text-emerald-800">
-                          {locale === "en" ? "2 Pages" : "2 Págs"}
+                          {tri(locale, "2 Págs", "2 Pages", "2 Pages")}
                         </span>
                       </Button>
                       <Button
@@ -1023,20 +1167,24 @@ export function ReportsTab({ project }: { project: Project }) {
                         onClick={() => void handleDownload(report.id, "pptx")}
                         title={
                           report.report_type === "academic"
-                            ? locale === "en"
-                              ? "University Lecture Slides (.pptx)"
-                              : "Slides Didácticos de Aula (.pptx)"
-                            : locale === "en"
-                              ? "Investor Pitch Deck (.pptx)"
-                              : "PowerPoint Investidores (.pptx)"
+                            ? tri(
+                                locale,
+                                "Slides Didácticos de Aula (.pptx)",
+                                "University Lecture Slides (.pptx)",
+                                "Diapositives de Cours Universitaire (.pptx)",
+                              )
+                            : tri(
+                                locale,
+                                "PowerPoint Investidores (.pptx)",
+                                "Investor Pitch Deck (.pptx)",
+                                "Présentation Investisseurs (.pptx)",
+                              )
                         }
                       >
                         <Presentation className="h-4 w-4 text-orange-600" />
                         <span className="ml-1 text-[11px] font-semibold text-orange-700">
                           {report.report_type === "academic"
-                            ? locale === "en"
-                              ? "Lecture"
-                              : "Slides Aula"
+                            ? tri(locale, "Slides Aula", "Lecture", "Cours")
                             : "PPTX"}
                         </span>
                       </Button>
@@ -1047,24 +1195,31 @@ export function ReportsTab({ project }: { project: Project }) {
                         onClick={() => void handleDownload(report.id, "xlsx")}
                         title={
                           report.report_type === "academic"
-                            ? locale === "en"
-                              ? "Download Teaching Spreadsheet (.xlsx with live Excel formulas)"
-                              : "Descarregar Caderno Excel Didáctico (.xlsx com fórmulas vivas)"
+                            ? tri(
+                                locale,
+                                "Descarregar Caderno Excel Didáctico (.xlsx com fórmulas vivas)",
+                                "Download Teaching Spreadsheet (.xlsx with live Excel formulas)",
+                                "Télécharger le Classeur Pédagogique (.xlsx avec formules actives)",
+                              )
                             : report.report_type === "bda"
-                              ? locale === "en"
-                                ? "Download Official BDA Excel (.xlsx)"
-                                : "Descarregar Formulário Excel BDA (.xlsx)"
-                              : locale === "en"
-                                ? "Download 12-Sheet Financial Model (.xlsx SSoT)"
-                                : "Descarregar Modelo Financeiro Excel (12 Folhas SSoT)"
+                              ? tri(
+                                  locale,
+                                  "Descarregar Formulário Excel BDA (.xlsx)",
+                                  "Download Official BDA Excel (.xlsx)",
+                                  "Télécharger le Formulaire Excel BDA (.xlsx)",
+                                )
+                              : tri(
+                                  locale,
+                                  "Descarregar Modelo Financeiro Excel (12 Folhas SSoT)",
+                                  "Download 12-Sheet Financial Model (.xlsx SSoT)",
+                                  "Télécharger le Modèle Financier Excel (12 Onglets SSoT)",
+                                )
                         }
                       >
                         <FileSpreadsheet className="h-4 w-4 text-amber-600" />
                         <span className="ml-1 text-[11px] font-semibold text-amber-700">
                           {report.report_type === "academic"
-                            ? locale === "en"
-                              ? "Teaching .xlsx"
-                              : "Excel Aula"
+                            ? tri(locale, "Excel Aula", "Teaching .xlsx", "Excel Cours")
                             : report.report_type === "bda"
                               ? "Excel BDA"
                               : "Excel SSoT"}
@@ -1194,7 +1349,12 @@ export function ReportsTab({ project }: { project: Project }) {
           {generateError && (
             <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 whitespace-pre-line sm:col-span-2">
               <p className="font-semibold text-amber-800 mb-1">
-                {locale === "en" ? "Missing prerequisites:" : "Pré-requisitos em falta:"}
+                {tri(
+                  locale,
+                  "Pré-requisitos em falta:",
+                  "Missing prerequisites:",
+                  "Prérequis manquants :",
+                )}
               </p>
               {generateError}
             </div>
@@ -1203,7 +1363,12 @@ export function ReportsTab({ project }: { project: Project }) {
           {prereqCheck && !prereqCheck.ready && prereqCheck.pending.length > 0 && (
             <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900 sm:col-span-2">
               <p className="font-semibold text-rose-950 mb-1">
-                {locale === "en" ? "Action required before generating:" : "Itens pendentes para este formato:"}
+                {tri(
+                  locale,
+                  "Itens pendentes para este formato:",
+                  "Action required before generating:",
+                  "Éléments requis avant la génération :",
+                )}
               </p>
               <ul className="list-disc pl-4 space-y-0.5">
                 {prereqCheck.pending.map((item) => (
@@ -1233,9 +1398,12 @@ export function ReportsTab({ project }: { project: Project }) {
 
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs sm:col-span-2">
             <span className="text-zinc-600">
-              {locale === "en"
-                ? "Part I–IV Section Dividers configured:"
-                : "Páginas Intercalares (Parte I–IV) configuradas:"}{" "}
+              {tri(
+                locale,
+                "Páginas Intercalares (Parte I–IV) configuradas:",
+                "Part I–IV Section Dividers configured:",
+                "Pages intercalaires (Parties I–IV) configurées :",
+              )}{" "}
               <b className="text-zinc-900">
                 {branding.divider_i_preset || "thinker_angola"} /{" "}
                 {branding.divider_ii_preset || "africa_skyline"} /{" "}
@@ -1251,7 +1419,12 @@ export function ReportsTab({ project }: { project: Project }) {
               }}
               className="font-semibold text-teal-700 underline hover:text-teal-900"
             >
-              {locale === "en" ? "Customize Part Dividers" : "Alterar Páginas Intercalares"}
+              {tri(
+                locale,
+                "Alterar Páginas Intercalares",
+                "Customize Part Dividers",
+                "Modifier les Pages Intercalaires",
+              )}
             </button>
           </div>
 
@@ -1267,84 +1440,121 @@ export function ReportsTab({ project }: { project: Project }) {
 
           <div className="rounded-lg border border-teal-100 bg-teal-50/70 p-3 text-xs text-teal-900 sm:col-span-2">
             <p className="font-semibold text-teal-950 mb-1">
-              {locale === "en" ? "Requirements for this format:" : "Requisitos para este relatório:"}
+              {tri(
+                locale,
+                "Requisitos para este relatório:",
+                "Requirements for this format:",
+                "Exigences pour ce format :",
+              )}
             </p>
             {reportType === "international" && (
               <p className="leading-relaxed">
-                {locale === "en"
-                  ? "Viabiliza+Africa Universal Investment Feasibility Framework (VUIFF v1.0 — 22 Chapters, Score 0–100, IFC/BM/AfDB/UNIDO/ADB). Requires: Cost items (Ingestion), Indicators & Monte Carlo (Analysis), and Traceable Budget."
-                  : "Modelo Universal Viabiliza+Africa (VUIFF v1.0 — 22 Capítulos, Score 0–100, IFC/BM/AfDB/UNIDO/ADB). Requer: Itens de custo (tab Ingestão), Indicadores & Monte Carlo (tab Análise) e Orçamento rastreável com QR Code."}
+                {tri(
+                  locale,
+                  "Modelo Universal Viabiliza+Africa (VUIFF v1.0 — 22 Capítulos, Score 0–100, IFC/BM/AfDB/UNIDO/ADB). Requer: Itens de custo (tab Ingestão), Indicadores & Monte Carlo (tab Análise) e Orçamento rastreável com QR Code.",
+                  "Viabiliza+Africa Universal Investment Feasibility Framework (VUIFF v1.0 — 22 Chapters, Score 0–100, IFC/BM/AfDB/UNIDO/ADB). Requires: Cost items (Ingestion), Indicators & Monte Carlo (Analysis), and Traceable Budget.",
+                  "Modèle Universel Viabiliza+Africa (VUIFF v1.0 — 22 Chapitres, Score 0–100, IFC/BM/BAD/ONUDI/ADB). Requis : Postes de coûts (Ingérer), Indicateurs & Monte Carlo (Analyse) et Budget traçable avec QR Code.",
+                )}
               </p>
             )}
             {reportType === "academic" && (
               <p className="leading-relaxed">
-                {locale === "en"
-                  ? "Requires: Cost items (Ingestion tab) and Financial indicators calculated (Analysis tab). Generates Didactic PDF, editable Word (.docx) with worked formulas, and 12-slide Lecture Deck (.pptx)."
-                  : "Requer: Itens de custo (tab Ingestão) e Indicadores financeiros calculados (tab Análise). Gera PDF Didáctico, Word (.docx) com memória de cálculo passo-a-passo e Slides de Aula (.pptx)."}
+                {tri(
+                  locale,
+                  "Requer: Itens de custo (tab Ingestão) e Indicadores financeiros calculados (tab Análise). Gera PDF Didáctico, Word (.docx) com memória de cálculo passo-a-passo e Slides de Aula (.pptx).",
+                  "Requires: Cost items (Ingestion tab) and Financial indicators calculated (Analysis tab). Generates Didactic PDF, editable Word (.docx) with worked formulas, and 12-slide Lecture Deck (.pptx).",
+                  "Requis : Postes de coûts (Ingérer) et Indicateurs financiers calculés (Analyse). Génère un PDF Pédagogique, un Word (.docx) avec notes de calcul et des Diapositives de Cours (.pptx).",
+                )}
               </p>
             )}
             {reportType === "bfa" && (
               <p className="leading-relaxed">
-                {locale === "en"
-                  ? "Requires: Company NIF and legal representative ID (Project settings), Currency in AOA, Financial indicators calculated, and an Approved Budget."
-                  : "Requer: NIF e Nome da empresa, BI do representante legal (Definições do projecto), Moeda em Kwanza (AOA), Indicadores calculados e Orçamento aprovado."}
+                {tri(
+                  locale,
+                  "Requer: NIF e Nome da empresa, BI do representante legal (Definições do projecto), Moeda em Kwanza (AOA), Indicadores calculados e Orçamento aprovado.",
+                  "Requires: Company NIF and legal representative ID (Project settings), Currency in AOA, Financial indicators calculated, and an Approved Budget.",
+                  "Requis : NIF et Raison sociale, pièce d'identité du représentant légal (Paramètres du projet), Devise en Kwanza (AOA), Indicateurs calculés et Budget approuvé.",
+                )}
               </p>
             )}
             {reportType === "bda" && (
               <p className="leading-relaxed">
-                {locale === "en"
-                  ? "Requires: Currency in USD (Business Plan) or AOA (BDA Loan), Investment amount, Project horizon (min. 1 year), Cost items, and Calculated financial indicators (includes official EVTEF PDF, Word & BDA Excel Form)."
-                  : "Requer: Moeda em USD (Plano de Negócios) ou AOA (Financiamento BDA), Montante de investimento, Horizonte (mín. 1 ano), Itens de custo e Indicadores calculados (inclui EVTEF PDF oficial, Word e Formulário Excel BDA)."}
+                {tri(
+                  locale,
+                  "Requer: Moeda em USD (Plano de Negócios) ou AOA (Financiamento BDA), Montante de investimento, Horizonte (mín. 1 ano), Itens de custo e Indicadores calculados (inclui EVTEF PDF oficial, Word e Formulário Excel BDA).",
+                  "Requires: Currency in USD (Business Plan) or AOA (BDA Loan), Investment amount, Project horizon (min. 1 year), Cost items, and Calculated financial indicators (includes official EVTEF PDF, Word & BDA Excel Form).",
+                  "Requis : Devise en USD (Business Plan) ou AOA (Crédit BDA), Montant d'investissement, Horizon (min. 1 an), Postes de coûts et Indicateurs calculés (inclut EVTEF PDF officiel, Word et Formulaire Excel BDA).",
+                )}
               </p>
             )}
             {INSTITUTIONAL_META[reportType] ? (
               <div className="space-y-1 leading-relaxed">
                 <p>
-                  <strong>{locale === "en" ? "Focus:" : "Foco Institucional:"}</strong>{" "}
-                  {locale === "en"
-                    ? INSTITUTIONAL_META[reportType]!.focus_en
-                    : INSTITUTIONAL_META[reportType]!.focus_pt}
+                  <strong>{tri(locale, "Foco Institucional:", "Focus:", "Axe Institutionnel :")}</strong>{" "}
+                  {tri(
+                    locale,
+                    INSTITUTIONAL_META[reportType]!.focus_pt,
+                    INSTITUTIONAL_META[reportType]!.focus_en,
+                    INSTITUTIONAL_META[reportType]!.focus_fr,
+                  )}
                 </p>
                 <p>
-                  <strong>{locale === "en" ? "Profile:" : "Perfil:"}</strong>{" "}
-                  {locale === "en" ? "Risk" : "Risco"}:{" "}
+                  <strong>{tri(locale, "Perfil:", "Profile:", "Profil :")}</strong>{" "}
+                  {tri(locale, "Risco", "Risk", "Risque")}:{" "}
                   <b>
-                    {locale === "en"
-                      ? INSTITUTIONAL_META[reportType]!.risk_en
-                      : INSTITUTIONAL_META[reportType]!.risk}
+                    {tri(
+                      locale,
+                      INSTITUTIONAL_META[reportType]!.risk,
+                      INSTITUTIONAL_META[reportType]!.risk_en,
+                      INSTITUTIONAL_META[reportType]!.risk_fr,
+                    )}
                   </b>{" "}
                   · ESG:{" "}
                   <b>
-                    {locale === "en"
-                      ? INSTITUTIONAL_META[reportType]!.esg_en
-                      : INSTITUTIONAL_META[reportType]!.esg}
+                    {tri(
+                      locale,
+                      INSTITUTIONAL_META[reportType]!.esg,
+                      INSTITUTIONAL_META[reportType]!.esg_en,
+                      INSTITUTIONAL_META[reportType]!.esg_fr,
+                    )}
                   </b>{" "}
                   · Stakeholder:{" "}
                   <b>
-                    {locale === "en"
-                      ? INSTITUTIONAL_META[reportType]!.stakeholder_en
-                      : INSTITUTIONAL_META[reportType]!.stakeholder}
+                    {tri(
+                      locale,
+                      INSTITUTIONAL_META[reportType]!.stakeholder,
+                      INSTITUTIONAL_META[reportType]!.stakeholder_en,
+                      INSTITUTIONAL_META[reportType]!.stakeholder_fr,
+                    )}
                   </b>{" "}
-                  ·{" "}
-                  {locale === "en" ? "Best for:" : "Melhor Uso:"}{" "}
+                  · {tri(locale, "Melhor Uso:", "Best for:", "Usage Optimal :")}{" "}
                   <b>
-                    {locale === "en"
-                      ? INSTITUTIONAL_META[reportType]!.use_en
-                      : INSTITUTIONAL_META[reportType]!.use_pt}
+                    {tri(
+                      locale,
+                      INSTITUTIONAL_META[reportType]!.use_pt,
+                      INSTITUTIONAL_META[reportType]!.use_en,
+                      INSTITUTIONAL_META[reportType]!.use_fr,
+                    )}
                   </b>
                 </p>
                 <p className="text-[11px] text-teal-800">
-                  {locale === "en"
-                    ? "Requires: Cost items (Ingestion) and Financial indicators (Analysis). Exports PDF, editable Word (.docx) & 12-slide Deck (.pptx)."
-                    : "Requer: Itens de custo (tab Ingestão) e Indicadores financeiros calculados (tab Análise). Gera PDF especializado, Word (.docx) e Slides (.pptx)."}
+                  {tri(
+                    locale,
+                    "Requer: Itens de custo (tab Ingestão) e Indicadores financeiros calculados (tab Análise). Gera PDF especializado, Word (.docx) e Slides (.pptx).",
+                    "Requires: Cost items (Ingestion) and Financial indicators (Analysis). Exports PDF, editable Word (.docx) & 12-slide Deck (.pptx).",
+                    "Requis : Postes de coûts (Ingérer) et Indicateurs financiers (Analyse). Exporte PDF spécialisé, Word (.docx) et Slides (.pptx).",
+                  )}
                 </p>
               </div>
             ) : null}
             {reportType === "fada" && (
               <p className="leading-relaxed">
-                {locale === "en"
-                  ? "Requires: Promoter identification, Currency in AOA, Investment budget, Cost items, and Calculated financial indicators (11 official pages)."
-                  : "Requer: Identificação da entidade promotora, Moeda em Kwanza (AOA), Montante de investimento, Itens de custo e Indicadores financeiros calculados (11 páginas oficiais)."}
+                {tri(
+                  locale,
+                  "Requer: Identificação da entidade promotora, Moeda em Kwanza (AOA), Montante de investimento, Itens de custo e Indicadores financeiros calculados (11 páginas oficiais).",
+                  "Requires: Promoter identification, Currency in AOA, Investment budget, Cost items, and Calculated financial indicators (11 official pages).",
+                  "Requis : Identification du promoteur, Devise en Kwanza (AOA), Budget d'investissement, Postes de coûts et Indicateurs financiers calculés (11 pages officielles).",
+                )}
               </p>
             )}
           </div>
@@ -1364,7 +1574,12 @@ export function ReportsTab({ project }: { project: Project }) {
             ))}
           </Select>
           <Select
-            label={locale === "en" ? "Bankable Deliverable Format" : "Finalidade Bancável (Manual)"}
+            label={tri(
+              locale,
+              "Finalidade Bancável (Manual)",
+              "Bankable Deliverable Format",
+              "Format Livrable Bancable",
+            )}
             value={deliverableFormat}
             onChange={(e) =>
               setDeliverableFormat(
@@ -1372,21 +1587,28 @@ export function ReportsTab({ project }: { project: Project }) {
               )
             }
           >
-            {deliverableOptions.map((item) => (
-              <option key={item.id} value={item.id}>
-                {locale === "en" ? item.label_en : item.label_pt} —{" "}
-                {locale === "en" ? (item.audience_en ?? item.audience_pt) : item.audience_pt}
-              </option>
-            ))}
+            {deliverableOptions.map((item) => {
+              const frDeliv = DELIVERABLE_FR_MAP[item.id];
+              return (
+                <option key={item.id} value={item.id}>
+                  {tri(locale, item.label_pt, item.label_en, frDeliv?.label ?? item.label_en)} —{" "}
+                  {tri(
+                    locale,
+                    item.audience_pt,
+                    item.audience_en ?? item.audience_pt,
+                    frDeliv?.audience ?? item.audience_en ?? item.audience_pt,
+                  )}
+                </option>
+              );
+            })}
           </Select>
           <Select
-            label={`${t("common.language")} (${
-              locale === "en"
-                ? `Official Country Language: ${officialCountryLang.toUpperCase()}`
-                : locale === "fr"
-                  ? `Langue Officielle du Pays : ${officialCountryLang.toUpperCase()}`
-                  : `Língua Oficial do País: ${officialCountryLang.toUpperCase()}`
-            })`}
+            label={`${t("common.language")} (${tri(
+              locale,
+              `Língua Oficial do País: ${officialCountryLang.toUpperCase()}`,
+              `Official Country Language: ${officialCountryLang.toUpperCase()}`,
+              `Langue Officielle du Pays : ${officialCountryLang.toUpperCase()}`,
+            )})`}
             value={language}
             onChange={(e) => setLanguage(e.target.value as "pt" | "en" | "fr")}
           >
@@ -1402,21 +1624,21 @@ export function ReportsTab({ project }: { project: Project }) {
             <option value="USD">USD</option>
             <option value="EUR">EUR</option>
             <option value="AOA">AOA</option>
-            <option value="ZAR">ZAR (South Africa)</option>
-            <option value="NGN">NGN (Nigeria)</option>
-            <option value="KES">KES (Kenya)</option>
-            <option value="RWF">RWF (Rwanda)</option>
-            <option value="EGP">EGP (Egypt)</option>
+            <option value="ZAR">ZAR ({tri(locale, "África do Sul", "South Africa", "Afrique du Sud")})</option>
+            <option value="NGN">NGN ({tri(locale, "Nigéria", "Nigeria", "Nigéria")})</option>
+            <option value="KES">KES ({tri(locale, "Quénia", "Kenya", "Kenya")})</option>
+            <option value="RWF">RWF ({tri(locale, "Ruanda", "Rwanda", "Rwanda")})</option>
+            <option value="EGP">EGP ({tri(locale, "Egipto", "Egypt", "Égypte")})</option>
             <option value="XOF">XOF (UEMOA / Sénégal)</option>
             <option value="XAF">XAF (CEMAC)</option>
-            <option value="MZN">MZN (Mozambique)</option>
+            <option value="MZN">MZN ({tri(locale, "Moçambique", "Mozambique", "Mozambique")})</option>
             <option value="BWP">BWP (Botswana)</option>
-            <option value="NAD">NAD (Namibia)</option>
-            <option value="ZMW">ZMW (Zambia)</option>
-            <option value="TZS">TZS (Tanzania)</option>
+            <option value="NAD">NAD ({tri(locale, "Namíbia", "Namibia", "Namibie")})</option>
+            <option value="ZMW">ZMW ({tri(locale, "Zâmbia", "Zambia", "Zambie")})</option>
+            <option value="TZS">TZS ({tri(locale, "Tanzânia", "Tanzania", "Tanzanie")})</option>
             <option value="CDF">CDF (RD Congo)</option>
             <option value="GHS">GHS (Ghana)</option>
-            <option value="MAD">MAD (Maroc)</option>
+            <option value="MAD">MAD ({tri(locale, "Marrocos", "Morocco", "Maroc")})</option>
             {project.currency &&
             ![
               "USD", "EUR", "AOA", "ZAR", "NGN", "KES", "RWF", "EGP",
@@ -1435,14 +1657,20 @@ export function ReportsTab({ project }: { project: Project }) {
               />
               <span>
                 <span className="block font-semibold">
-                  {locale === "en"
-                    ? "Include Teacher Solution Key & Pedagogical Notes"
-                    : "Incluir Gabarito & Guia Pedagógico do Docente (Módulo Docente)"}
+                  {tri(
+                    locale,
+                    "Incluir Gabarito & Guia Pedagógico do Docente (Módulo Docente)",
+                    "Include Teacher Solution Key & Pedagogical Notes",
+                    "Inclure le Corrigé & Guide Pédagogique Enseignant",
+                  )}
                 </span>
                 <span className="mt-0.5 block text-[11px] text-indigo-800">
-                  {locale === "en"
-                    ? "When unchecked, generates the Student Case Study Edition (PDF, Word & Lecture Slides) without revealing exam solutions."
-                    : "Desmarque para distribuir a Edição do Estudante (PDF, Word e Slides de Aula) sem revelar as respostas comentadas das 6 questões."}
+                  {tri(
+                    locale,
+                    "Desmarque para distribuir a Edição do Estudante (PDF, Word e Slides de Aula) sem revelar as respostas comentadas das 6 questões.",
+                    "When unchecked, generates the Student Case Study Edition (PDF, Word & Lecture Slides) without revealing exam solutions.",
+                    "Décochez pour générer l'Édition Étudiant (PDF, Word et Diapositives de Cours) sans révéler les corrigés.",
+                  )}
                 </span>
               </span>
             </label>
@@ -1516,12 +1744,18 @@ export function ReportsTab({ project }: { project: Project }) {
       <Modal
         open={brandingModal}
         onClose={() => setBrandingModal(false)}
-        title={locale === "en" ? "Report Cover, Consultancy & Chapter Art" : "Identidade da Capa, Consultoria & Imagens"}
-        description={
-          locale === "en"
-            ? "Customize consultancy license footer, promoter/consultancy logo priority and cover/chapter illustrations."
-            : "Personalize a licença da consultoria no rodapé, o logótipo prioritário (Promotora > Consultoria) e imagens de capa/capítulos."
-        }
+        title={tri(
+          locale,
+          "Identidade da Capa, Consultoria & Imagens",
+          "Report Cover, Consultancy & Chapter Art",
+          "Identité de Couverture, Cabinet & Illustrations",
+        )}
+        description={tri(
+          locale,
+          "Personalize a licença da consultoria no rodapé, o logótipo prioritário (Promotora > Consultoria) e imagens de capa/capítulos.",
+          "Customize consultancy license footer, promoter/consultancy logo priority and cover/chapter illustrations.",
+          "Personnalisez la licence du cabinet en pied de page, le logo prioritaire (Promoteur > Cabinet) et les visuels de couverture/chapitres.",
+        )}
         size="lg"
         footer={
           <div className="flex justify-end gap-2">
@@ -1529,7 +1763,7 @@ export function ReportsTab({ project }: { project: Project }) {
               {t("common.cancel")}
             </Button>
             <Button onClick={() => void handleSaveBranding()} loading={savingBranding}>
-              {locale === "en" ? "Save Branding" : "Guardar Identidade"}
+              {tri(locale, "Guardar Identidade", "Save Branding", "Enregistrer l'Identité")}
             </Button>
           </div>
         }
@@ -1563,25 +1797,25 @@ export function ReportsTab({ project }: { project: Project }) {
 
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
-              label={locale === "en" ? "Consultancy Firm Name" : "Nome da Consultoria"}
+              label={tri(locale, "Nome da Consultoria", "Consultancy Firm Name", "Nom du Cabinet de Conseil")}
               value={branding.consultancy_name ?? ""}
               onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_name: e.target.value }))}
-              placeholder="Ex.: Horizonte Consultores, Lda"
+              placeholder={tri(locale, "Ex.: Horizonte Consultores, Lda", "e.g. Horizon Advisory Ltd.", "Ex. : Horizon Conseil SARL")}
             />
             <Input
-              label={locale === "en" ? "Consultancy License Number" : "Licença da Consultoria"}
+              label={tri(locale, "Licença da Consultoria", "Consultancy License Number", "Numéro d'Agrément du Cabinet")}
               value={branding.consultancy_license ?? ""}
               onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_license: e.target.value }))}
               placeholder="Ex.: Lic. N.º 042/MINFIN/2026"
             />
             <Input
-              label={locale === "en" ? "Contact Phone (Consultancy / Promoter)" : "Telefone (Consultoria / Promotora)"}
+              label={tri(locale, "Telefone (Consultoria / Promotora)", "Contact Phone (Consultancy / Promoter)", "Téléphone (Cabinet / Promoteur)")}
               value={branding.consultancy_phone ?? ""}
               onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_phone: e.target.value }))}
               placeholder="+244 923 000 000"
             />
             <Input
-              label={locale === "en" ? "Contact Email (Consultancy / Promoter)" : "E-mail (Consultoria / Promotora)"}
+              label={tri(locale, "E-mail (Consultoria / Promotora)", "Contact Email (Consultancy / Promoter)", "E-mail (Cabinet / Promoteur)")}
               value={branding.consultancy_email ?? ""}
               onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_email: e.target.value }))}
               placeholder="contacto@consultoria.co.ao"
@@ -1591,9 +1825,9 @@ export function ReportsTab({ project }: { project: Project }) {
           <div className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 sm:grid-cols-3">
             {(
               [
-                ["promoter_logo", locale === "en" ? "1. Promoter Logo" : "1. Logótipo Promotora", 420, true],
-                ["consultancy_logo", locale === "en" ? "2. Consultancy Logo (Fallback)" : "2. Logótipo Consultoria", 420, true],
-                ["cover_image", locale === "en" ? "HD Cover Image (Optional)" : "Imagem HD de Capa (Opcional)", 1100, false],
+                ["promoter_logo", tri(locale, "1. Logótipo Promotora", "1. Promoter Logo", "1. Logo Promoteur"), 420, true],
+                ["consultancy_logo", tri(locale, "2. Logótipo Consultoria", "2. Consultancy Logo (Fallback)", "2. Logo Cabinet (Secours)"), 420, true],
+                ["cover_image", tri(locale, "Imagem HD de Capa (Opcional)", "HD Cover Image (Optional)", "Image HD de Couverture (Optionnel)"), 1100, false],
               ] as Array<[keyof ReportBrandingPayload, string, number, boolean]>
             ).map(([field, lbl, maxW, isLogo]) => (
               <div key={field} className="space-y-1.5">
@@ -1606,24 +1840,25 @@ export function ReportsTab({ project }: { project: Project }) {
                 />
                 {branding[field] ? (
                   <div className="flex items-center justify-between gap-2 rounded border border-zinc-200 bg-white px-2 py-1 text-[11px] text-emerald-700">
-                    <span>{locale === "en" ? "Image loaded" : "Carregada"}</span>
+                    <span>{tri(locale, "Carregada", "Image loaded", "Image chargée")}</span>
                     <button
                       type="button"
                       onClick={() => setBranding((prev) => ({ ...prev, [field]: null }))}
                       className="text-red-600 hover:underline"
                     >
-                      {locale === "en" ? "Clear" : "Limpar"}
+                      {tri(locale, "Limpar", "Clear", "Effacer")}
                     </button>
                   </div>
                 ) : (
                   <p className="text-[10px] text-zinc-500">
                     {field === "cover_image"
-                      ? locale === "en"
-                        ? "Auto-uses Sector/City HD photo"
-                        : "Automática pelo Sector/Cidade"
-                      : locale === "en"
-                        ? "Optional PNG/JPG"
-                        : "Opcional (PNG/JPG)"}
+                      ? tri(
+                          locale,
+                          "Automática pelo Sector/Cidade",
+                          "Auto-uses Sector/City HD photo",
+                          "Photo HD automatique Secteur/Ville",
+                        )
+                      : tri(locale, "Opcional (PNG/JPG)", "Optional PNG/JPG", "Optionnel (PNG/JPG)")}
                   </p>
                 )}
               </div>

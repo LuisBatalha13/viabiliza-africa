@@ -122,7 +122,7 @@ export function UserMenu({ user, onLogout, className }: UserMenuProps) {
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-zinc-700 transition hover:bg-emerald-50/70"
             >
               <Users className="h-4 w-4 text-emerald-600" />
-              Grupo Oficial WhatsApp
+              {tri(locale, "Grupo Oficial WhatsApp", "Official WhatsApp Group", "Groupe WhatsApp Officiel")}
             </a>
             <a
               href={WHATSAPP_COMMERCIAL_URL}
@@ -133,7 +133,7 @@ export function UserMenu({ user, onLogout, className }: UserMenuProps) {
               className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-zinc-700 transition hover:bg-emerald-50/70"
             >
               <MessageCircle className="h-4 w-4 text-emerald-600" />
-              Suporte ({WHATSAPP_COMMERCIAL_PHONE})
+              {tri(locale, "Suporte", "Support", "Assistance")} ({WHATSAPP_COMMERCIAL_PHONE})
             </a>
             <button
               type="button"

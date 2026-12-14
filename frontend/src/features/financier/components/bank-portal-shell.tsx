@@ -3,6 +3,8 @@
 import { LogOut } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
+import { CurrencySelector } from "@/components/layout/currency-selector";
+import { LocaleSelector } from "@/components/layout/locale-selector";
 import { BankLogoBadge } from "@/features/financier/components/bank-logo-badge";
 import { BankPortalNav } from "@/features/financier/components/bank-portal-nav";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -44,7 +46,11 @@ export function BankPortalShell({
               </h1>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <div className="hidden md:flex items-center gap-1.5">
+              <CurrencySelector />
+              <LocaleSelector />
+            </div>
             <BankLogoBadge bank={bank} size="md" />
             <span className="hidden max-w-[160px] truncate text-sm font-medium text-[var(--brand-navy)] md:inline">
               {user.full_name}

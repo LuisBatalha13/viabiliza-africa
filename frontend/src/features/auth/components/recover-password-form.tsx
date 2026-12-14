@@ -16,6 +16,7 @@ import {
 import { ApiError } from "@/lib/api/http-client";
 import { authApi } from "@/lib/api/auth-api";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 const schema = z.object({
   email: z.email("Email inválido"),
@@ -25,6 +26,7 @@ type FormValues = z.infer<typeof schema>;
 
 export function RecoverPasswordForm() {
   const { locale, t } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [sentEmail, setSentEmail] = useState("");
@@ -45,9 +47,7 @@ export function RecoverPasswordForm() {
       const message =
         error instanceof ApiError
           ? error.message
-          : locale === "en"
-            ? "Recovery request failed"
-            : "Erro ao solicitar recuperação";
+          : t3("Erro ao solicitar recuperação", "Recovery request failed", "Échec de la demande");
 
       if (error instanceof ApiError && error.status === 400) {
         form.setError("email", { message });
@@ -72,7 +72,7 @@ export function RecoverPasswordForm() {
           </p>
         </div>
         <Link href="/login" className="inline-flex text-base font-semibold text-sky-600 hover:underline sm:text-[1.05rem]">
-          {locale === "en" ? "Back to sign in" : "Voltar ao login"}
+          {t3("Voltar ao login", "Back to sign in", "Retour à la connexion")}
         </Link>
       </div>
     );
@@ -81,23 +81,23 @@ export function RecoverPasswordForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <AuthField
-        label={locale === "en" ? "Account email" : "Email da conta"}
+        label={t3("Email da conta", "Account email", "E-mail du compte")}
         type="email"
         autoComplete="email"
-        placeholder={locale === "en" ? "Enter your email" : "Insira o seu email"}
+        placeholder={t3("Insira o seu email", "Enter your email", "Saisissez votre e-mail")}
         icon={<Mail className="h-5 w-5" strokeWidth={1.75} />}
         error={form.formState.errors.email?.message}
         {...form.register("email")}
       />
 
       <AuthSubmitButton loading={submitting}>
-        {locale === "en" ? "Send instructions" : "Enviar instruções"}
+        {t3("Enviar instruções", "Send instructions", "Envoyer les instructions")}
       </AuthSubmitButton>
 
       <AuthFormFooter
-        prompt={locale === "en" ? "Remember your password?" : "Lembrou-se da palavra-passe?"}
+        prompt={t3("Lembrou-se da palavra-passe?", "Remember your password?", "Vous vous souvenez du mot de passe ?")}
         linkHref="/login"
-        linkLabel={locale === "en" ? "Sign in" : "Entrar"}
+        linkLabel={t3("Entrar", "Sign in", "Se connecter")}
       />
     </form>
   );

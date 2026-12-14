@@ -13,9 +13,12 @@ import {
   X,
 } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { SearchableSelectOption } from "@/components/ui/searchable-select";
+import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import type { MetadataOption, ProjectMetadata } from "@/lib/types/project";
 import { cn } from "@/lib/utils/cn";
 
@@ -42,6 +45,7 @@ function ReviewSection({
   icon,
   accent,
   onEdit,
+  locale,
   children,
 }: {
   step: number;
@@ -50,6 +54,7 @@ function ReviewSection({
   icon: ReactNode;
   accent: string;
   onEdit: (step: number) => void;
+  locale: AppLocale;
   children: ReactNode;
 }) {
   return (
@@ -72,7 +77,7 @@ function ReviewSection({
           onClick={() => onEdit(step)}
         >
           <Pencil className="h-3.5 w-3.5" />
-          Editar
+          {tri(locale, "Editar", "Edit", "Modifier")}
         </Button>
       </div>
       <div className="grid gap-2 p-4 sm:grid-cols-2">{children}</div>
@@ -107,6 +112,8 @@ export function ProjectReviewModal({
   rateInfo,
   onEditStep,
 }: ProjectReviewModalProps) {
+  const { locale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -154,16 +161,20 @@ export function ProjectReviewModal({
             <div>
               <Badge variant="success" className="mb-2">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
-                Revisão final
+                {t3("Revisão final", "Final review", "Révision finale")}
               </Badge>
               <h2 id="review-modal-title" className="text-xl font-bold tracking-tight text-zinc-900 sm:text-2xl">
-                Resumo completo do projecto
+                {t3("Resumo completo do projecto", "Complete project summary", "Résumé complet du projet")}
               </h2>
               <p className="mt-1 max-w-xl text-sm text-zinc-600">
-                Confira todos os dados antes de criar. Pode editar qualquer secção directamente.
+                {t3(
+                  "Confira todos os dados antes de criar. Pode editar qualquer secção directamente.",
+                  "Review all fields before creating. You can jump to edit any section directly.",
+                  "Vérifiez toutes les données avant création. Chaque section reste modifiable directement.",
+                )}
               </p>
             </div>
-            <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label="Fechar">
+            <Button type="button" variant="ghost" size="sm" onClick={onClose} aria-label={t3("Fechar", "Close", "Fermer")}>
               <X className="h-5 w-5" />
             </Button>
           </div>
@@ -172,75 +183,77 @@ export function ProjectReviewModal({
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-6">
           <ReviewSection
             step={0}
-            title="Representante legal"
-            subtitle="Responsável pela submissão"
+            locale={locale}
+            title={t3("Representante legal", "Legal representative", "Représentant légal")}
+            subtitle={t3("Responsável pela submissão", "Person responsible for submission", "Responsable du dossier")}
             icon={<UserRound className="h-5 w-5" />}
             accent="bg-gradient-to-r from-sky-50 to-emerald-50/80"
             onEdit={handleEdit}
           >
-            <Field label="Nome completo" value={values.rep_full_name as string} />
+            <Field label={t3("Nome completo", "Full name", "Nom complet")} value={values.rep_full_name as string} />
             <Field label="Email" value={values.rep_email as string} />
             <Field
-              label="Bilhete de identidade"
+              label={t3("Documento de identificação", "ID document", "Pièce d'identité")}
               value={
                 <span className="inline-flex items-center gap-2">
                   {values.rep_id_number as string}
                   {biVerified ? (
                     <Badge variant="success" className="text-[10px]">
-                      Validado
+                      {t3("Validado", "Verified", "Validé")}
                     </Badge>
                   ) : null}
                 </span>
               }
             />
             <Field
-              label="Contacto"
+              label={t3("Contacto", "Phone", "Téléphone")}
               value={
                 phoneOperator
                   ? `${values.rep_phone} · ${phoneOperator}`
                   : (values.rep_phone as string)
               }
             />
-            <Field label="Função / cargo" value={values.rep_role as string} />
+            <Field label={t3("Função / cargo", "Role / title", "Fonction")} value={values.rep_role as string} />
           </ReviewSection>
 
           <ReviewSection
             step={1}
-            title="Dossier Documental"
-            subtitle="Documentos legais e cotações de suporte"
+            locale={locale}
+            title={t3("Dossier Documental", "Document Dossier", "Dossier Documentaire")}
+            subtitle={t3("Documentos legais e cotações de suporte", "Supporting legal docs & quotes", "Documents légaux et devis")}
             icon={<FileText className="h-5 w-5" />}
             accent="bg-gradient-to-r from-teal-50/90 to-emerald-50/60"
             onEdit={handleEdit}
           >
             <Field
-              label="Certidão Comercial"
+              label={t3("Certidão Comercial", "Commercial Certificate", "Extrait du Registre")}
               value={
                 values.company_tax_id ? (
                   <Badge variant="success" className="text-[10px]">
-                    Identificada (NIF {values.company_tax_id as string})
+                    {t3("Identificada", "Identified", "Identifié")} ({t3("NIF", "Tax ID", "NIF")} {values.company_tax_id as string})
                   </Badge>
                 ) : (
-                  "Não carregada (inserção manual)"
+                  t3("Não carregada (inserção manual)", "Not uploaded (manual entry)", "Non importé (saisie manuelle)")
                 )
               }
             />
             <Field
-              label="Facturas Pró-forma / CAPEX"
+              label={t3("Facturas Pró-forma / CAPEX", "Proforma Invoices / CAPEX", "Factures Proforma / CAPEX")}
               value={
                 values.investment_amount ? (
                   <Badge variant="success" className="text-[10px]">
-                    Orçamento associado
+                    {t3("Orçamento associado", "Budget linked", "Budget associé")}
                   </Badge>
                 ) : (
-                  "Pendente"
+                  t3("Pendente", "Pending", "En attente")
                 )
               }
             />
             <Field
-              label="Alinhamento Bancário"
+              label={t3("Alinhamento Bancário", "Banking Compliance", "Conformité Bancaire")}
               value={
                 <Badge variant="success" className="text-[10px]">
-                  Aviso 10 BNA & AIPEX
+                  {t3("Aviso 10 BNA & AIPEX", "BNA Notice 10 & AIPEX", "Réglementation Bancaire & DFI")}
                 </Badge>
               }
             />
@@ -248,31 +261,32 @@ export function ProjectReviewModal({
 
           <ReviewSection
             step={2}
-            title="Empresa"
-            subtitle="Localização e contactos comerciais"
+            locale={locale}
+            title={t3("Empresa", "Company", "Entreprise")}
+            subtitle={t3("Localização e contactos comerciais", "Location and business contacts", "Localisation et coordonnées")}
             icon={<Building2 className="h-5 w-5" />}
             accent="bg-gradient-to-r from-amber-50/90 to-orange-50/60"
             onEdit={handleEdit}
           >
-            <Field label="NIF" value={values.company_tax_id as string} />
-            <Field label="Denominação" value={values.company_name as string} />
+            <Field label={t3("NIF", "Tax ID", "NIF / ID Fiscal")} value={values.company_tax_id as string} />
+            <Field label={t3("Denominação", "Company name", "Raison sociale")} value={values.company_name as string} />
             <Field
-              label="Província"
+              label={t3("Província", "Province / Region", "Province / Région")}
               value={labelOf(metadata.provinces, values.company_province as string)}
             />
             <Field
-              label="Município"
+              label={t3("Município", "Municipality / City", "Ville / Municipalité")}
               value={labelOf(municipalities, values.company_municipality as string)}
             />
-            <Field label="Morada" value={values.company_address as string} />
-            <Field label="Actividade" value={values.company_activity as string} />
-            <Field label="Telefone" value={values.company_phone as string} />
+            <Field label={t3("Morada", "Address", "Adresse")} value={values.company_address as string} />
+            <Field label={t3("Actividade", "Activity", "Activité")} value={values.company_activity as string} />
+            <Field label={t3("Telefone", "Phone", "Téléphone")} value={values.company_phone as string} />
             <Field label="Email" value={values.company_email as string} />
             <Field label="Website" value={values.company_website as string} />
             {(values.geocode_verified as boolean) || geoInfo ? (
               <div className="sm:col-span-2">
                 <Field
-                  label="Geolocalização"
+                  label={t3("Geolocalização", "Geolocation", "Géolocalisation")}
                   value={
                     <span className="inline-flex items-center gap-2 text-emerald-800">
                       <MapPin className="h-3.5 w-3.5 shrink-0" />
@@ -287,35 +301,37 @@ export function ProjectReviewModal({
 
           <ReviewSection
             step={3}
-            title="Projecto de investimento"
-            subtitle="Sector, montante e horizonte"
+            locale={locale}
+            title={t3("Projecto de investimento", "Investment project", "Projet d'investissement")}
+            subtitle={t3("Sector, montante e horizonte", "Sector, capital & horizon", "Secteur, montant et horizon")}
             icon={<Sparkles className="h-5 w-5" />}
             accent="bg-gradient-to-r from-violet-50/80 to-fuchsia-50/50"
             onEdit={handleEdit}
           >
-            <Field label="Nome do projecto" value={values.name as string} />
-            <Field label="Sector" value={labelOf(metadata.sectors, values.sector as string)} />
-            <Field label="País" value={labelOf(metadata.countries, values.country as string)} />
-            <Field label="Moeda" value={labelOf(metadata.currencies, values.currency as string)} />
+            <Field label={t3("Nome do projecto", "Project name", "Nom du projet")} value={values.name as string} />
+            <Field label={t3("Sector", "Sector", "Secteur")} value={labelOf(metadata.sectors, values.sector as string)} />
+            <Field label={t3("País", "Country", "Pays")} value={labelOf(metadata.countries, values.country as string)} />
+            <Field label={t3("Moeda", "Currency", "Devise")} value={labelOf(metadata.currencies, values.currency as string)} />
             <Field
-              label="Investimento total"
+              label={t3("Investimento total", "Total investment", "Investissement total")}
               value={`${values.investment_amount} ${values.currency}`}
             />
             <Field
-              label="Horizonte"
-              value={`${values.project_horizon_years} anos`}
+              label={t3("Horizonte", "Horizon", "Horizon")}
+              value={`${values.project_horizon_years} ${t3("anos", "years", "ans")}`}
             />
             {values.description ? (
               <div className="sm:col-span-2">
-                <Field label="Descrição" value={values.description as string} />
+                <Field label={t3("Descrição", "Description", "Description")} value={values.description as string} />
               </div>
             ) : null}
           </ReviewSection>
 
           <ReviewSection
             step={4}
-            title="Dados bancários"
-            subtitle="Instituição, taxa e agência de atendimento"
+            locale={locale}
+            title={t3("Dados bancários", "Banking details", "Données bancaires")}
+            subtitle={t3("Instituição, taxa e agência de atendimento", "Institution, rate & branch", "Institution, taux et agence")}
             icon={<Landmark className="h-5 w-5" />}
             accent="bg-gradient-to-r from-emerald-50 to-teal-50/80"
             onEdit={handleEdit}
@@ -326,7 +342,7 @@ export function ProjectReviewModal({
                 <div className="relative flex flex-col items-center justify-between gap-4 sm:flex-row">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">
-                      Instituição financiadora
+                      {t3("Instituição financiadora", "Financing institution", "Institution financière")}
                     </p>
                     <p className="mt-1 text-lg font-bold text-zinc-900">{selectedBank.label}</p>
                     {selectedBank.website ? (
@@ -339,7 +355,7 @@ export function ProjectReviewModal({
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={selectedBank.logo}
-                      alt={`Logótipo ${selectedBank.label}`}
+                      alt={`${t3("Logótipo", "Logo", "Logo")} ${selectedBank.label}`}
                       className="max-h-14 max-w-full object-contain"
                       onError={(event) => {
                         event.currentTarget.style.display = "none";
@@ -349,25 +365,25 @@ export function ProjectReviewModal({
                 </div>
               </div>
             ) : null}
-            <Field label="Banco" value={labelOf(metadata.banks, values.bank_code as string)} />
+            <Field label={t3("Banco", "Bank", "Banque")} value={labelOf(metadata.banks, values.bank_code as string)} />
             <Field
-              label="Tipo de financiamento"
+              label={t3("Tipo de financiamento", "Financing type", "Type de financement")}
               value={labelOf(metadata.financing_types, values.financing_type as string)}
             />
             <Field
-              label="Taxa de desconto / juro"
+              label={t3("Taxa de desconto / juro", "Discount / interest rate", "Taux d'actualisation / intérêt")}
               value={values.discount_rate ? `${values.discount_rate}%` : "—"}
             />
             <Field
-              label="Prazo"
-              value={values.loan_term_months ? `${values.loan_term_months} meses` : "—"}
+              label={t3("Prazo", "Tenor", "Durée")}
+              value={values.loan_term_months ? `${values.loan_term_months} ${t3("meses", "months", "mois")}` : "—"}
             />
             <div className="sm:col-span-2">
-              <Field label="Agência bancária" value={branchLabel} />
+              <Field label={t3("Agência bancária", "Bank branch", "Agence bancaire")} value={branchLabel} />
             </div>
             {rateInfo ? (
               <div className="sm:col-span-2">
-                <Field label="Fonte da taxa" value={rateInfo} />
+                <Field label={t3("Fonte da taxa", "Rate source", "Source du taux")} value={rateInfo} />
               </div>
             ) : null}
           </ReviewSection>
@@ -375,15 +391,15 @@ export function ProjectReviewModal({
 
         <footer className="flex flex-col-reverse gap-3 border-t border-emerald-100/80 bg-white/80 px-4 py-4 backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p className="text-center text-xs text-zinc-500 sm:text-left">
-            Todos os campos podem ser ajustados antes de submeter.
+            {t3("Todos os campos podem ser ajustados antes de submeter.", "All fields can be adjusted before submission.", "Tous les champs restent modifiables avant validation.")}
           </p>
           <div className="flex gap-2">
             <Button type="button" variant="outline" onClick={onClose}>
-              Fechar
+              {t3("Fechar", "Close", "Fermer")}
             </Button>
             <Button type="button" onClick={() => handleEdit(3)}>
               <Pencil className="h-4 w-4" />
-              Editar banco
+              {t3("Editar banco", "Edit financing", "Modifier banque")}
             </Button>
           </div>
         </footer>

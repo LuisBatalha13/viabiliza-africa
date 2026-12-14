@@ -9,6 +9,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { AdminPayment } from "@/lib/types/admin";
@@ -19,7 +21,7 @@ const PAYMENT_FILTERS = ["all", "paid", "pending", "failed"] as const;
 
 type Props = { onChanged: () => void };
 
-function PaymentStatusBadge({ status, en }: { status: string; en: boolean }) {
+function PaymentStatusBadge({ status, locale }: { status: string; locale: AppLocale }) {
   const map: Record<string, string> = {
     paid: "bg-emerald-100 text-emerald-700",
     pending: "bg-amber-100 text-amber-800",
@@ -27,9 +29,13 @@ function PaymentStatusBadge({ status, en }: { status: string; en: boolean }) {
     cancelled: "bg-zinc-200 text-zinc-600",
     expired: "bg-zinc-200 text-zinc-600",
   };
-  const labels: Record<string, string> = en
-    ? { paid: "Paid", pending: "Pending", failed: "Failed", cancelled: "Cancelled", expired: "Expired" }
-    : { paid: "Pago", pending: "Pendente", failed: "Falhou", cancelled: "Cancelado", expired: "Expirado" };
+  const labels: Record<string, string> = {
+    paid: tri(locale, "Pago", "Paid", "Payé"),
+    pending: tri(locale, "Pendente", "Pending", "En attente"),
+    failed: tri(locale, "Falhou", "Failed", "Échoué"),
+    cancelled: tri(locale, "Cancelado", "Cancelled", "Annulé"),
+    expired: tri(locale, "Expirado", "Expired", "Expiré"),
+  };
   return (
     <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", map[status] ?? "bg-zinc-100")}>
       {labels[status] ?? status}
@@ -39,7 +45,7 @@ function PaymentStatusBadge({ status, en }: { status: string; en: boolean }) {
 
 export function AdminPaymentsPanel({ onChanged }: Props) {
   const { locale, intlLocale, formatMoney } = useI18n();
-  const en = locale === "en";
+  const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
   const [items, setItems] = useState<AdminPayment[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<(typeof PAYMENT_FILTERS)[number]>("all");
@@ -58,11 +64,15 @@ export function AdminPaymentsPanel({ onChanged }: Props) {
       }
       setItems(list);
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : en ? "Failed to load payments" : "Erro ao carregar pagamentos");
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : t3("Erro ao carregar pagamentos", "Failed to load payments", "Erreur lors du chargement des paiements"),
+      );
     } finally {
       setLoading(false);
     }
-  }, [filter, en]);
+  }, [filter, t3]);
 
   useEffect(() => {
     void load();
@@ -91,9 +101,13 @@ export function AdminPaymentsPanel({ onChanged }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{en ? "Payments" : "Pagamentos"}</h2>
+          <h2 className="text-lg font-semibold">{t3("Pagamentos", "Payments", "Paiements")}</h2>
           <p className="text-sm text-zinc-500">
-            {en ? "Track who paid, pending and failed transactions" : "Acompanhe quem pagou, pendentes e falhas"}
+            {t3(
+              "Acompanhe quem pagou, pendentes e falhas",
+              "Track who paid, pending and failed transactions",
+              "Suivez les paiements effectués, en attente et échoués",
+            )}
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => { void load(); onChanged(); }}>
@@ -103,15 +117,15 @@ export function AdminPaymentsPanel({ onChanged }: Props) {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-xs text-zinc-500">{en ? "Paid (visible)" : "Pagos (visíveis)"}</p>
+          <p className="text-xs text-zinc-500">{t3("Pagos (visíveis)", "Paid (visible)", "Payés (visibles)")}</p>
           <p className="text-xl font-bold text-emerald-700">{totals.paid}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs text-zinc-500">{en ? "Pending" : "Pendentes"}</p>
+          <p className="text-xs text-zinc-500">{t3("Pendentes", "Pending", "En attente")}</p>
           <p className="text-xl font-bold text-amber-700">{totals.pending}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-xs text-zinc-500">{en ? "Amount paid" : "Valor pago"}</p>
+          <p className="text-xs text-zinc-500">{t3("Valor pago", "Amount paid", "Montant payé")}</p>
           <p className="text-xl font-bold text-teal-700">{formatMoney(totals.sum, totals.currency)}</p>
         </Card>
       </div>
@@ -127,11 +141,17 @@ export function AdminPaymentsPanel({ onChanged }: Props) {
               filter === s ? "bg-teal-600 text-white" : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200",
             )}
           >
-            {s === "all" ? (en ? "All" : "Todos") : s === "paid" ? (en ? "Paid" : "Pagos") : s === "pending" ? (en ? "Pending" : "Pendentes") : en ? "Failed" : "Falhados"}
+            {s === "all"
+              ? t3("Todos", "All", "Tous")
+              : s === "paid"
+                ? t3("Pagos", "Paid", "Payés")
+                : s === "pending"
+                  ? t3("Pendentes", "Pending", "En attente")
+                  : t3("Falhados", "Failed", "Échoués")}
           </button>
         ))}
         <Input
-          placeholder={en ? "Search..." : "Pesquisar..."}
+          placeholder={t3("Pesquisar...", "Search...", "Rechercher...")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-xs"
@@ -139,25 +159,25 @@ export function AdminPaymentsPanel({ onChanged }: Props) {
       </div>
 
       {loading ? (
-        <PageLoader message={en ? "Loading..." : "A carregar..."} />
+        <PageLoader message={t3("A carregar...", "Loading...", "Chargement...")} />
       ) : (
         <Card className="overflow-x-auto p-0">
           <table className="min-w-[640px] w-full text-sm">
             <thead className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500">
               <tr>
-                <th className="px-4 py-3">{en ? "User" : "Utilizador"}</th>
-                <th className="px-4 py-3">{en ? "Plan" : "Plano"}</th>
-                <th className="px-4 py-3">{en ? "Amount" : "Valor"}</th>
-                <th className="px-4 py-3">{en ? "Method" : "Método"}</th>
-                <th className="px-4 py-3">{en ? "Status" : "Estado"}</th>
-                <th className="px-4 py-3">{en ? "Date" : "Data"}</th>
+                <th className="px-4 py-3">{t3("Utilizador", "User", "Utilisateur")}</th>
+                <th className="px-4 py-3">{t3("Plano", "Plan", "Plan")}</th>
+                <th className="px-4 py-3">{t3("Valor", "Amount", "Montant")}</th>
+                <th className="px-4 py-3">{t3("Método", "Method", "Méthode")}</th>
+                <th className="px-4 py-3">{t3("Estado", "Status", "Statut")}</th>
+                <th className="px-4 py-3">{t3("Data", "Date", "Date")}</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
-                    {en ? "No payments found" : "Nenhum pagamento encontrado"}
+                    {t3("Nenhum pagamento encontrado", "No payments found", "Aucun paiement trouvé")}
                   </td>
                 </tr>
               ) : (
@@ -174,7 +194,7 @@ export function AdminPaymentsPanel({ onChanged }: Props) {
                     <td className="px-4 py-3 font-semibold">{formatMoney(Number(p.amount), p.currency)}</td>
                     <td className="px-4 py-3 uppercase text-xs">{p.payment_method}</td>
                     <td className="px-4 py-3">
-                      <PaymentStatusBadge status={p.status} en={en} />
+                      <PaymentStatusBadge status={p.status} locale={locale} />
                     </td>
                     <td className="px-4 py-3 text-zinc-600">
                       {formatDateTime(p.paid_at ?? p.created_at, intlLocale)}

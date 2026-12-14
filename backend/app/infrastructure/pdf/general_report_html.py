@@ -38,8 +38,10 @@ class GeneralReportHtmlBuilder:
         self.p = data.project
         self.s = data.indicators_summary or {}
 
-    def _t(self, pt: str, en: str) -> str:
-        return pt if self.lang != "en" else en
+    def _t(self, pt: str, en: str, fr: str | None = None) -> str:
+        from app.domain.catalog.report_i18n_fr import trilingue
+
+        return str(trilingue(self.lang, pt, en, fr))
 
     def _esc(self, value) -> str:
         return html.escape("" if value is None else str(value))
@@ -103,9 +105,16 @@ class GeneralReportHtmlBuilder:
 
     def _fill_header(self, doc: str) -> str:
         now = datetime.now()
-        date_str = now.strftime("%B %Y") if self.lang == "en" else now.strftime("%B %Y")
-        # Portuguese month names
-        if self.lang != "en":
+        if self.lang == "fr":
+            fr_months = {
+                1: "Janvier", 2: "Février", 3: "Mars", 4: "Avril",
+                5: "Mai", 6: "Juin", 7: "Juillet", 8: "Août",
+                9: "Septembre", 10: "Octobre", 11: "Novembre", 12: "Décembre",
+            }
+            date_str = f"{fr_months[now.month]} {now.year}"
+        elif self.lang == "en":
+            date_str = now.strftime("%B %Y")
+        else:
             months = {
                 1: "Janeiro", 2: "Fevereiro", 3: "Março", 4: "Abril",
                 5: "Maio", 6: "Junho", 7: "Julho", 8: "Agosto",
@@ -146,9 +155,11 @@ class GeneralReportHtmlBuilder:
 
     def _replace_identity(self, doc: str) -> str:
         viable = bool(self.s.get("is_viable"))
-        verdict_pt = "VIÁVEL" if viable else "NÃO VIÁVEL / REQUER ANÁLISE"
-        verdict_en = "VIABLE" if viable else "NOT VIABLE / REQUIRES REVIEW"
-        verdict = verdict_pt if self.lang != "en" else verdict_en
+        verdict = (
+            self._t("VIÁVEL", "VIABLE", "VIABLE")
+            if viable
+            else self._t("NÃO VIÁVEL / REQUER ANÁLISE", "NOT VIABLE / REQUIRES REVIEW", "NON VIABLE / À RÉVISER")
+        )
 
         # 1. Synthesize comprehensive banking-grade narratives
         synth = ProjectNarrativeSynthesisService()

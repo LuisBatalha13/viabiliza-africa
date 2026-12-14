@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { collaborationApi } from "@/lib/api/collaboration-api";
 import { notificationsApi } from "@/lib/api/notifications-api";
 import { projectsApi } from "@/lib/api/projects-api";
@@ -154,20 +155,26 @@ export function useFloatingProjectChat() {
   }, [pageContext, t]);
 
   const quickReplies = useMemo(() => {
-    const en = locale === "en";
     if (pageContext === "project") {
-      return en
-        ? ["Budget update", "Pending review", "Report is ready", "Need team input"]
-        : ["Actualização de orçamento", "Revisão pendente", "Relatório pronto", "Preciso de input"];
+      return [
+        tri(locale, "Actualização de orçamento", "Budget update", "Mise à jour du budget"),
+        tri(locale, "Revisão pendente", "Pending review", "Révision en attente"),
+        tri(locale, "Relatório pronto", "Report is ready", "Rapport prêt"),
+        tri(locale, "Preciso de input", "Need team input", "Besoin d'avis de l'équipe"),
+      ];
     }
     if (pageContext === "dashboard") {
-      return en
-        ? ["Weekly progress", "Need support", "All on track"]
-        : ["Progresso semanal", "Preciso de apoio", "Tudo em dia"];
+      return [
+        tri(locale, "Progresso semanal", "Weekly progress", "Progrès hebdomadaire"),
+        tri(locale, "Preciso de apoio", "Need support", "Besoin d'appui"),
+        tri(locale, "Tudo em dia", "All on track", "Tout est à jour"),
+      ];
     }
-    return en
-      ? ["Hello team", "Quick update", "Can we sync?"]
-      : ["Olá equipa", "Actualização rápida", "Podemos alinhar?"];
+    return [
+      tri(locale, "Olá equipa", "Hello team", "Bonjour l'équipe"),
+      tri(locale, "Actualização rápida", "Quick update", "Mise à jour rapide"),
+      tri(locale, "Podemos alinhar?", "Can we sync?", "Pouvons-nous nous aligner ?"),
+    ];
   }, [pageContext, locale]);
 
   const lastMessage = messages.length > 0 ? messages[messages.length - 1] : null;

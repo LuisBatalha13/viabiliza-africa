@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { LOCALE_OPTIONS, getLocaleOption } from "@/components/i18n/locale-config";
 import { LocaleFlag } from "@/components/i18n/locale-flag";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 interface LocaleSelectorProps {
@@ -34,7 +35,7 @@ export function LocaleSelector({ className }: LocaleSelectorProps) {
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label="Selecionar idioma"
+        aria-label={tri(locale, "Selecionar idioma", "Select language", "Choisir la langue")}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
           "va-header-pill va-btn-interactive inline-flex min-h-11 items-center gap-2.5 rounded-full border border-zinc-200/90 bg-white px-3.5 py-2 text-base font-semibold text-zinc-700 shadow-sm sm:min-h-12 sm:gap-3 sm:px-4",
@@ -52,7 +53,7 @@ export function LocaleSelector({ className }: LocaleSelectorProps) {
 
       {open ? (
         <div className="va-light-surface va-dropdown-in absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1.5 shadow-xl shadow-zinc-200/60">
-          <ul role="listbox" aria-label="Idiomas disponíveis">
+          <ul role="listbox" aria-label={tri(locale, "Idiomas disponíveis", "Available languages", "Langues disponibles")}>
             {LOCALE_OPTIONS.map((item) => {
               const selected = item.value === locale;
               return (

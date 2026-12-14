@@ -171,7 +171,7 @@ export default function ProtectedLayout({
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
                 className="va-header-pill inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:bg-zinc-200 transition"
-                aria-label="Abrir menu"
+                aria-label={tri(locale, "Abrir menu", "Open menu", "Ouvrir le menu")}
               >
                 <Menu className="h-5 w-5" />
               </button>

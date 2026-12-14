@@ -2,6 +2,7 @@
 
 import { ArrowRight, Check, Layers, Sparkles } from "lucide-react";
 
+import { tri } from "@/i18n/tri";
 import type { Project } from "@/lib/types/project";
 import { cn } from "@/lib/utils/cn";
 
@@ -12,6 +13,7 @@ interface StepDef {
   num: number;
   labelPt: string;
   labelEn: string;
+  labelFr: string;
   done: boolean;
 }
 
@@ -30,7 +32,6 @@ export function ProjectGuidedStepper({
   onToggleMode: (mode: ProjectUiMode) => void;
   locale: string;
 }) {
-  const en = locale === "en";
   const opening = parseFloat(project.investment_amount || "0") || 0;
   const spent = parseFloat(project.spent_total || "0") || 0;
   const step1Done = Boolean(project.name && project.sector && opening > 0);
@@ -45,11 +46,11 @@ export function ProjectGuidedStepper({
   const step5Done = project.status === "approved";
 
   const steps: StepDef[] = [
-    { id: "overview", num: 1, labelPt: "Perfil & Sector", labelEn: "Profile & Sector", done: step1Done },
-    { id: "ingestion", num: 2, labelPt: "Custos & Orçamento", labelEn: "Costs & Budget", done: step2Done },
-    { id: "analysis", num: 3, labelPt: "Análise & Retorno", labelEn: "Viability & ROI", done: step3Done },
-    { id: "reports", num: 4, labelPt: "Dossier & PDF Banco", labelEn: "Bankable Dossier", done: step4Done },
-    { id: "investcontrol", num: 5, labelPt: "InvestControl 360", labelEn: "InvestControl 360", done: step5Done },
+    { id: "overview", num: 1, labelPt: "Perfil & Sector", labelEn: "Profile & Sector", labelFr: "Profil & Secteur", done: step1Done },
+    { id: "ingestion", num: 2, labelPt: "Custos & Orçamento", labelEn: "Costs & Budget", labelFr: "Coûts & Budget", done: step2Done },
+    { id: "analysis", num: 3, labelPt: "Análise & Retorno", labelEn: "Viability & ROI", labelFr: "Viabilité & ROI", done: step3Done },
+    { id: "reports", num: 4, labelPt: "Dossier & PDF Banco", labelEn: "Bankable Dossier", labelFr: "Dossier Bancable", done: step4Done },
+    { id: "investcontrol", num: 5, labelPt: "InvestControl 360", labelEn: "InvestControl 360", labelFr: "InvestControl 360", done: step5Done },
   ];
 
   const nextStep =
@@ -88,7 +89,7 @@ export function ProjectGuidedStepper({
                 >
                   {step.done && !isCurrent ? <Check className="h-2.5 w-2.5" /> : step.num}
                 </span>
-                <span>{en ? step.labelEn : step.labelPt}</span>
+                <span>{tri(locale, step.labelPt, step.labelEn, step.labelFr)}</span>
               </button>
               {idx < steps.length - 1 ? <span className="hidden text-slate-300 sm:inline">→</span> : null}
             </div>
@@ -104,9 +105,12 @@ export function ProjectGuidedStepper({
             className="inline-flex items-center gap-1.5 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition hover:bg-teal-800"
           >
             <span>
-              {en
-                ? `Next: ${nextStep.labelEn}`
-                : `Próximo passo: ${nextStep.labelPt}`}
+              {tri(
+                locale,
+                `Próximo passo: ${nextStep.labelPt}`,
+                `Next: ${nextStep.labelEn}`,
+                `Suivant : ${nextStep.labelFr}`,
+              )}
             </span>
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
@@ -115,7 +119,7 @@ export function ProjectGuidedStepper({
         <div
           className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-xs"
           role="group"
-          aria-label={en ? "Interface mode" : "Modo de visualização"}
+          aria-label={tri(locale, "Modo de visualização", "Interface mode", "Mode d'affichage")}
         >
           <button
             type="button"
@@ -126,14 +130,15 @@ export function ProjectGuidedStepper({
                 ? "bg-teal-700 text-white shadow-xs"
                 : "text-slate-600 hover:text-slate-900",
             )}
-            title={
-              en
-                ? "Simplified view with essential steps only"
-                : "Vista simplificada focada nos 4 passos principais"
-            }
+            title={tri(
+              locale,
+              "Vista simplificada focada nos 4 passos principais",
+              "Simplified view with essential steps only",
+              "Vue simplifiée centrée sur les 4 étapes essentielles",
+            )}
           >
             <Sparkles className="h-3 w-3" />
-            <span>{en ? "Essential" : "Essencial"}</span>
+            <span>{tri(locale, "Essencial", "Essential", "Essentiel")}</span>
           </button>
           <button
             type="button"
@@ -144,14 +149,15 @@ export function ProjectGuidedStepper({
                 ? "bg-[#011636] text-white shadow-xs"
                 : "text-slate-600 hover:text-slate-900",
             )}
-            title={
-              en
-                ? "Full view with Dossier, Collaboration, Monte Carlo and Financing"
-                : "Vista completa com Dossier, Colaboração, Monte Carlo e Financiamento"
-            }
+            title={tri(
+              locale,
+              "Vista completa com Dossier, Colaboração, Monte Carlo e Financiamento",
+              "Full view with Dossier, Collaboration, Monte Carlo and Financing",
+              "Vue complète avec Dossier, Collaboration, Monte Carlo et Financement",
+            )}
           >
             <Layers className="h-3 w-3" />
-            <span>{en ? "Institutional" : "Institucional"}</span>
+            <span>{tri(locale, "Institucional", "Institutional", "Institutionnel")}</span>
           </button>
         </div>
       </div>

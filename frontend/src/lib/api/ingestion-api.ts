@@ -213,7 +213,7 @@ export const ingestionApi = {
     payload: {
       message?: string;
       blueprint_key?: string | null;
-      language?: "pt" | "en";
+      language?: "pt" | "en" | "fr";
       current_items?: WbsInventoryItem[];
     },
   ) {

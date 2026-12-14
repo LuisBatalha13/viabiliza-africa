@@ -10,6 +10,7 @@ import { CurrencySelector } from "@/components/layout/currency-selector";
 import { LocaleSelector } from "@/components/layout/locale-selector";
 import { useI18n } from "@/components/providers/locale-provider";
 import { useTheme } from "@/components/providers/theme-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
@@ -45,8 +46,9 @@ export function MobileDrawer({
   onLogout,
 }: MobileDrawerProps) {
   const pathname = usePathname();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { isDark } = useTheme();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   // Previne rolagem do body quando o drawer estiver aberto
   useEffect(() => {
@@ -80,7 +82,7 @@ export function MobileDrawer({
             type="button"
             onClick={onClose}
             className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800"
-            aria-label="Fechar menu"
+            aria-label={t3("Fechar menu", "Close menu", "Fermer le menu")}
           >
             <X className="h-5 w-5" />
           </button>
@@ -102,7 +104,7 @@ export function MobileDrawer({
               {isAdmin ? (
                 <>
                   <Shield className="h-3 w-3" />
-                  Administrador
+                  {t3("Administrador", "Administrator", "Administrateur")}
                 </>
               ) : (
                 user.role.toUpperCase()
@@ -215,15 +217,15 @@ export function MobileDrawer({
           {/* Preferências (Moeda & Idioma) */}
           <div className="border-t border-zinc-100 pt-4">
             <p className="mb-2.5 px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-              Preferências
+              {t3("Preferências", "Preferences", "Préférences")}
             </p>
             <div className="space-y-2.5 px-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-zinc-600">Moeda</span>
+                <span className="text-xs font-medium text-zinc-600">{t3("Moeda", "Currency", "Devise")}</span>
                 <CurrencySelector />
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-zinc-600">Idioma</span>
+                <span className="text-xs font-medium text-zinc-600">{t3("Idioma", "Language", "Langue")}</span>
                 <LocaleSelector />
               </div>
             </div>

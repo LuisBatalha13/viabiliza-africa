@@ -17,9 +17,11 @@ import {
 import { ApiError } from "@/lib/api/http-client";
 import { authApi } from "@/lib/api/auth-api";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 
 export function ResetPasswordForm() {
   const { locale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
@@ -29,13 +31,13 @@ export function ResetPasswordForm() {
 
   const schema = z
     .object({
-      new_password: z.string().min(8, locale === "en" ? "Minimum 8 characters" : "Mínimo de 8 caracteres"),
+      new_password: z.string().min(8, t3("Mínimo de 8 caracteres", "Minimum 8 characters", "Minimum 8 caractères")),
       confirm_password: z
         .string()
-        .min(8, locale === "en" ? "Confirm your password" : "Confirme a palavra-passe"),
+        .min(8, t3("Confirme a palavra-passe", "Confirm your password", "Confirmez le mot de passe")),
     })
     .refine((data) => data.new_password === data.confirm_password, {
-      message: locale === "en" ? "Passwords do not match" : "As palavras-passe não coincidem",
+      message: t3("As palavras-passe não coincidem", "Passwords do not match", "Les mots de passe ne correspondent pas"),
       path: ["confirm_password"],
     });
 
@@ -49,9 +51,11 @@ export function ResetPasswordForm() {
   const onSubmit = form.handleSubmit(async (values) => {
     if (!token) {
       toast.error(
-        locale === "en"
-          ? "Invalid or expired link. Request a new recovery email."
-          : "Link inválido ou expirado. Solicite uma nova recuperação.",
+        t3(
+          "Link inválido ou expirado. Solicite uma nova recuperação.",
+          "Invalid or expired link. Request a new recovery email.",
+          "Lien invalide ou expiré. Demandez une nouvelle récupération.",
+        ),
       );
       return;
     }
@@ -60,16 +64,14 @@ export function ResetPasswordForm() {
     try {
       await authApi.resetPassword(token, values.new_password);
       toast.success(
-        locale === "en" ? "Password reset successfully" : "Palavra-passe redefinida com sucesso",
+        t3("Palavra-passe redefinida com sucesso", "Password reset successfully", "Mot de passe réinitialisé avec succès"),
       );
       router.push("/login");
     } catch (error) {
       toast.error(
         error instanceof ApiError
           ? error.message
-          : locale === "en"
-            ? "Failed to reset password"
-            : "Erro ao redefinir palavra-passe",
+          : t3("Erro ao redefinir palavra-passe", "Failed to reset password", "Échec de la réinitialisation"),
       );
     } finally {
       setSubmitting(false);
@@ -80,12 +82,14 @@ export function ResetPasswordForm() {
     return (
       <div className="space-y-5 text-center">
         <p className="text-base leading-relaxed text-zinc-600 sm:text-[1.05rem]">
-          {locale === "en"
-            ? "The recovery link is invalid or expired. Request a new recovery email."
-            : "O link de recuperação é inválido ou expirou. Solicite um novo email de recuperação."}
+          {t3(
+            "O link de recuperação é inválido ou expirou. Solicite um novo email de recuperação.",
+            "The recovery link is invalid or expired. Request a new recovery email.",
+            "Le lien de récupération est invalide ou expiré. Demandez un nouvel e-mail.",
+          )}
         </p>
         <Link href="/recover-password" className="inline-flex text-base font-semibold text-sky-600 hover:underline sm:text-[1.05rem]">
-          {locale === "en" ? "Request new recovery" : "Solicitar nova recuperação"}
+          {t3("Solicitar nova recuperação", "Request new recovery", "Demander un nouveau lien")}
         </Link>
       </div>
     );
@@ -94,10 +98,10 @@ export function ResetPasswordForm() {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <AuthField
-        label={locale === "en" ? "New password" : "Nova senha"}
+        label={t3("Nova senha", "New password", "Nouveau mot de passe")}
         type={showPassword ? "text" : "password"}
         autoComplete="new-password"
-        placeholder={locale === "en" ? "Minimum 8 characters" : "Mínimo 8 caracteres"}
+        placeholder={t3("Mínimo 8 caracteres", "Minimum 8 characters", "Minimum 8 caractères")}
         icon={<LockKeyhole className="h-5 w-5" strokeWidth={1.75} />}
         error={form.formState.errors.new_password?.message}
         rightElement={
@@ -113,10 +117,10 @@ export function ResetPasswordForm() {
       />
 
       <AuthField
-        label={locale === "en" ? "Confirm password" : "Confirmar Senha"}
+        label={t3("Confirmar Senha", "Confirm password", "Confirmer le mot de passe")}
         type={showConfirm ? "text" : "password"}
         autoComplete="new-password"
-        placeholder={locale === "en" ? "Repeat your password" : "Repita a palavra-passe"}
+        placeholder={t3("Repita a palavra-passe", "Repeat your password", "Répétez le mot de passe")}
         icon={<LockKeyhole className="h-5 w-5" strokeWidth={1.75} />}
         error={form.formState.errors.confirm_password?.message}
         rightElement={
@@ -132,12 +136,12 @@ export function ResetPasswordForm() {
       />
 
       <AuthSubmitButton loading={submitting}>
-        {locale === "en" ? "Reset password" : "Redefinir palavra-passe"}
+        {t3("Redefinir palavra-passe", "Reset password", "Réinitialiser le mot de passe")}
       </AuthSubmitButton>
 
       <AuthFormFooter
         linkHref="/login"
-        linkLabel={locale === "en" ? "Back to sign in" : "Voltar ao login"}
+        linkLabel={t3("Voltar ao login", "Back to sign in", "Retour à la connexion")}
       />
     </form>
   );

@@ -18,8 +18,11 @@ import { toast } from "sonner";
 
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuth } from "@/components/providers/auth-provider";
+import { useI18n } from "@/components/providers/locale-provider";
 import { GoogleAuthButton } from "@/features/auth/components/google-auth-button";
 import { PricingShell } from "@/features/subscription/components/pricing-shell";
+import type { AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import { subscriptionApi } from "@/lib/api/subscription-api";
 import { ApiError, buildQuery } from "@/lib/api/http-client";
 import { tokenStore } from "@/lib/auth/token-store";
@@ -39,10 +42,10 @@ const PAYMENT_ASSETS = {
 } as const;
 
 const SANDBOX_PHONES = [
-  { number: "244900000000", label: "Sucesso" },
-  { number: "244900000001", label: "Saldo insuficiente" },
-  { number: "244900000002", label: "Timeout" },
-  { number: "244900000003", label: "Rejeitado" },
+  { number: "244900000000", pt: "Sucesso", en: "Success", fr: "Succès" },
+  { number: "244900000001", pt: "Saldo insuficiente", en: "Insufficient balance", fr: "Solde insuffisant" },
+  { number: "244900000002", pt: "Timeout", en: "Timeout", fr: "Délai expiré" },
+  { number: "244900000003", pt: "Rejeitado", en: "Rejected", fr: "Rejeté" },
 ] as const;
 
 function normalizePhone(phone: string) {
@@ -58,20 +61,20 @@ function isSandboxGpoPhone(phone: string) {
   return SANDBOX_PHONES.some((item) => item.number === normalized);
 }
 
-function paymentStatusLabel(status: AppyPayPayment["status"]) {
+function paymentStatusLabel(status: AppyPayPayment["status"], locale: AppLocale) {
   switch (status) {
     case "paid":
-      return "Pago";
+      return tri(locale, "Pago", "Paid", "Payé");
     case "failed":
-      return "Falhou";
+      return tri(locale, "Falhou", "Failed", "Échoué");
     case "processing":
-      return "A processar";
+      return tri(locale, "A processar", "Processing", "En cours");
     case "pending":
-      return "Pendente";
+      return tri(locale, "Pendente", "Pending", "En attente");
     case "cancelled":
-      return "Cancelado";
+      return tri(locale, "Cancelado", "Cancelled", "Annulé");
     case "expired":
-      return "Expirado";
+      return tri(locale, "Expirado", "Expired", "Expiré");
     default:
       return status;
   }
@@ -152,11 +155,11 @@ function MethodCard({
   );
 }
 
-function PaymentTrustStrip() {
+function PaymentTrustStrip({ locale }: { locale: AppLocale }) {
   return (
     <div className="mt-10 rounded-2xl border border-zinc-200 bg-zinc-50/80 px-5 py-4">
       <p className="text-center text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">
-        Processado com parceiros oficiais
+        {tri(locale, "Processado com parceiros oficiais", "Processed with official partners", "Traité via nos partenaires officiels")}
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-6">
         <div className="relative h-9 w-28 opacity-90">
@@ -180,6 +183,7 @@ function PaymentStatusPanel({
   onMock,
   onRetry,
   polling,
+  locale,
 }: {
   payment: AppyPayPayment;
   instructions: AppyPayInstructions;
@@ -187,10 +191,12 @@ function PaymentStatusPanel({
   onMock: () => void;
   onRetry: () => void;
   polling: boolean;
+  locale: AppLocale;
 }) {
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const copy = (text: string) => {
     void navigator.clipboard.writeText(text);
-    toast.success("Copiado!");
+    toast.success(t3("Copiado!", "Copied!", "Copié !"));
   };
 
   const statusColor =
@@ -215,10 +221,12 @@ function PaymentStatusPanel({
           <h3 className="font-[family-name:var(--font-poppins)] text-lg font-bold text-[#0a1a2e]">
             {instructions.title}
           </h3>
-          <p className="mt-1 text-xs text-zinc-500">Via AppyPay · gateway angolano</p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {t3("Via AppyPay · gateway angolano", "Via AppyPay · Angolan payment gateway", "Via AppyPay · passerelle de paiement")}
+          </p>
         </div>
         <span className={`rounded-full border px-3 py-1 text-xs font-bold uppercase ${statusColor}`}>
-          {paymentStatusLabel(payment.status)}
+          {paymentStatusLabel(payment.status, locale)}
         </span>
       </div>
 
@@ -228,8 +236,8 @@ function PaymentStatusPanel({
         {instructions.type === "ref" && instructions.entity && instructions.reference_number ? (
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             {[
-              { label: "Entidade", value: instructions.entity },
-              { label: "Referência", value: instructions.reference_number },
+              { label: t3("Entidade", "Entity", "Entité"), value: instructions.entity },
+              { label: t3("Referência", "Reference", "Référence"), value: instructions.reference_number },
             ].map((item) => (
               <div
                 key={item.label}
@@ -257,7 +265,7 @@ function PaymentStatusPanel({
           <div className="mt-4 flex items-center gap-3 rounded-xl border border-orange-100 bg-orange-50/70 px-4 py-3">
             <PaymentLogo src={PAYMENT_ASSETS.mcxExpress} alt="Multicaixa Express" variant="square" />
             <p className="text-sm text-zinc-600">
-              Número:{" "}
+              {t3("Número:", "Number:", "Numéro :")}{" "}
               <strong className="font-mono">
                 {instructions.phone_number ?? payment.phone_number}
               </strong>
@@ -267,7 +275,7 @@ function PaymentStatusPanel({
 
         {payment.error_message ? (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <p className="font-semibold">Pagamento recusado</p>
+            <p className="font-semibold">{t3("Pagamento recusado", "Payment declined", "Paiement refusé")}</p>
             <p className="mt-1 leading-relaxed">{payment.error_message}</p>
           </div>
         ) : null}
@@ -279,7 +287,7 @@ function PaymentStatusPanel({
               onClick={onRetry}
               className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800"
             >
-              Tentar novamente
+              {t3("Tentar novamente", "Try again", "Réessayer")}
             </button>
           ) : null}
           {payment.status !== "paid" && payment.status !== "failed" ? (
@@ -294,7 +302,7 @@ function PaymentStatusPanel({
               ) : (
                 <RefreshCw className="h-4 w-4" />
               )}
-              Verificar pagamento
+              {t3("Verificar pagamento", "Check payment status", "Vérifier le paiement")}
             </button>
           ) : null}
           {instructions.type === "ref" && payment.status !== "paid" ? (
@@ -304,7 +312,7 @@ function PaymentStatusPanel({
               disabled={polling}
               className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[#00C896] px-4 py-2.5 text-sm font-semibold text-[#047857]"
             >
-              Simular pagamento (Sandbox)
+              {t3("Simular pagamento (Sandbox)", "Simulate payment (Sandbox)", "Simuler le paiement (Sandbox)")}
             </button>
           ) : null}
         </div>
@@ -317,6 +325,8 @@ function CheckoutContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { isAuthenticated, isLoading: authLoading, refreshProfile } = useAuth();
+  const { locale, intlLocale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const planCode = searchParams.get("plan") ?? "";
   const rawCycle = searchParams.get("cycle") ?? "semiannual";
@@ -343,11 +353,11 @@ function CheckoutContent() {
       .prepareCheckout(planCode, cycle, "AOA")
       .then((data) => setCheckout(data as CheckoutResponse))
       .catch((err) => {
-        toast.error(err instanceof ApiError ? err.message : "Erro ao carregar checkout");
+        toast.error(err instanceof ApiError ? err.message : t3("Erro ao carregar checkout", "Error loading checkout", "Erreur de chargement du paiement"));
         router.replace("/planos");
       })
       .finally(() => setLoading(false));
-  }, [planCode, cycle, router]);
+  }, [planCode, cycle, router, locale]);
 
   const pollPayment = async (paymentId: string, silent = false) => {
     if (!silent) setPolling(true);
@@ -356,7 +366,7 @@ function CheckoutContent() {
       setPayment(result.payment);
       setInstructions(result.instructions);
     } catch (err) {
-      if (!silent) toast.error(err instanceof ApiError ? err.message : "Erro ao verificar");
+      if (!silent) toast.error(err instanceof ApiError ? err.message : t3("Erro ao verificar", "Verification error", "Erreur de vérification"));
     } finally {
       if (!silent) setPolling(false);
     }
@@ -390,10 +400,10 @@ function CheckoutContent() {
           currency: payment.currency,
         }),
       );
-      toast.success("Pagamento confirmado!");
+      toast.success(t3("Pagamento confirmado!", "Payment confirmed!", "Paiement confirmé !"));
       router.push("/planos/sucesso");
     }
-  }, [payment, checkout, router]);
+  }, [payment, checkout, router, locale]);
 
   const handlePay = async () => {
     if (!checkout || authLoading) return;
@@ -413,13 +423,17 @@ function CheckoutContent() {
 
     if (method === "gpo" && checkout?.appypay?.sandbox && !isSandboxGpoPhone(phone)) {
       toast.error(
-        "Ambiente TST: use um número de teste AppyPay (ex.: 244900000000). Números reais não recebem notificação no sandbox.",
+        t3(
+          "Ambiente TST: use um número de teste AppyPay (ex.: 244900000000). Números reais não recebem notificação no sandbox.",
+          "Sandbox environment: use an AppyPay test phone (e.g. 244900000000). Live numbers do not receive sandbox prompts.",
+          "Environnement TST : utilisez un numéro de test AppyPay (ex. : 244900000000).",
+        ),
       );
       return;
     }
 
     if (method === "gpo" && !phone.trim()) {
-      toast.error("Indique o número Multicaixa Express");
+      toast.error(t3("Indique o número Multicaixa Express", "Enter your Multicaixa Express number", "Indiquez votre numéro Multicaixa Express"));
       return;
     }
 
@@ -438,14 +452,17 @@ function CheckoutContent() {
       setPayment(result.payment);
       setInstructions(result.instructions);
       if (result.payment.status === "paid") {
-        toast.success("Pagamento confirmado via AppyPay!");
+        toast.success(t3("Pagamento confirmado via AppyPay!", "Payment confirmed via AppyPay!", "Paiement confirmé via AppyPay !"));
       } else if (result.payment.status === "failed") {
-        toast.error(result.payment.error_message ?? "Pagamento recusado pelo Multicaixa Express");
+        toast.error(
+          result.payment.error_message ??
+            t3("Pagamento recusado pelo Multicaixa Express", "Payment declined by Multicaixa Express", "Paiement refusé par Multicaixa Express"),
+        );
       } else {
-        toast.success("Pedido de pagamento criado via AppyPay");
+        toast.success(t3("Pedido de pagamento criado via AppyPay", "Payment request created via AppyPay", "Demande de paiement créée via AppyPay"));
       }
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Falha ao iniciar pagamento AppyPay");
+      toast.error(err instanceof ApiError ? err.message : t3("Falha ao iniciar pagamento AppyPay", "Failed to start AppyPay payment", "Échec d'initialisation AppyPay"));
     } finally {
       setSubmitting(false);
     }
@@ -468,7 +485,7 @@ function CheckoutContent() {
         className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-zinc-500 hover:text-zinc-900"
       >
         <ArrowLeft className="h-4 w-4" />
-        Voltar aos planos
+        {t3("Voltar aos planos", "Back to plans", "Retour aux tarifs")}
       </Link>
 
       <div className="mb-8 overflow-hidden rounded-3xl border border-zinc-200 bg-gradient-to-br from-[#0B1F3A] via-[#123456] to-[#1a3a5c] shadow-xl">
@@ -486,18 +503,20 @@ function CheckoutContent() {
               </div>
             </div>
             <div>
-              <p className="text-xs uppercase tracking-[0.25em] text-white/50">Pagamento seguro</p>
+              <p className="text-xs uppercase tracking-[0.25em] text-white/50">
+                {t3("Pagamento seguro", "Secure checkout", "Paiement sécurisé")}
+              </p>
               <p className="font-[family-name:var(--font-poppins)] text-xl font-bold text-white md:text-2xl">
-                AppyPay · Ambiente TST
+                {t3("AppyPay · Ambiente TST", "AppyPay · TST Environment", "AppyPay · Environnement TST")}
               </p>
               <p className="mt-1 text-sm text-white/70">
-                Multicaixa Express e Referência via gateway EMIS
+                {t3("Multicaixa Express e Referência via gateway EMIS", "Multicaixa Express & Reference via EMIS gateway", "Multicaixa Express et Référence via passerelle EMIS")}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/85">
             <ShieldCheck className="h-4 w-4 text-[#00C896]" />
-            Processado em AOA
+            {t3("Processado em AOA", "Processed in AOA", "Traité en AOA")}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-6 border-t border-white/10 bg-black/10 px-6 py-4 md:px-8">
@@ -520,7 +539,7 @@ function CheckoutContent() {
 
       {!isAuthenticated && !authLoading ? (
         <div className="mb-6 space-y-4 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm">
-          <p>Inicie sessão ou crie conta para concluir o pagamento AppyPay.</p>
+          <p>{t3("Inicie sessão ou crie conta para concluir o pagamento AppyPay.", "Sign in or create an account to complete your AppyPay payment.", "Connectez-vous ou créez un compte pour finaliser le paiement AppyPay.")}</p>
           <GoogleAuthButton
             redirectTo={checkoutPath}
             compact
@@ -531,14 +550,14 @@ function CheckoutContent() {
               href={`/signup?redirect=${encodeURIComponent(checkoutPath)}`}
               className="inline-flex items-center gap-2 rounded-xl border border-[#0a1a2e]/20 bg-white px-4 py-2 text-xs font-bold text-[#0a1a2e]"
             >
-              Criar conta
+              {t3("Criar conta", "Create account", "Créer un compte")}
             </Link>
             <Link
               href={`/login?redirect=${encodeURIComponent(checkoutPath)}`}
               className="inline-flex items-center gap-2 rounded-xl bg-[#0a1a2e] px-4 py-2 text-xs font-bold text-white"
             >
               <LogIn className="h-3.5 w-3.5" />
-              Entrar
+              {t3("Entrar", "Sign in", "Connexion")}
             </Link>
           </div>
         </div>
@@ -547,10 +566,10 @@ function CheckoutContent() {
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div>
           <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold text-[#0a1a2e]">
-            Escolha o método AppyPay
+            {t3("Escolha o método AppyPay", "Choose your AppyPay method", "Choisissez votre méthode AppyPay")}
           </h1>
           <p className="mt-2 text-zinc-600">
-            Plano <strong>{plan.name}</strong> · {periodLabel(period, "pt")}
+            {t3("Plano", "Plan", "Offre")} <strong>{plan.name}</strong> · {periodLabel(period, locale)}
           </p>
 
           {!payment ? (
@@ -562,7 +581,7 @@ function CheckoutContent() {
                   logo={PAYMENT_ASSETS.mcxExpress}
                   logoVariant="square"
                   title="Multicaixa Express"
-                  subtitle="Pagamento instantâneo via número de telefone (GPO)"
+                  subtitle={t3("Pagamento instantâneo via número de telefone (GPO)", "Instant payment via mobile number (GPO)", "Paiement instantané par téléphone (GPO)")}
                   badge="GPO"
                 />
                 <MethodCard
@@ -570,8 +589,8 @@ function CheckoutContent() {
                   onSelect={() => setMethod("ref")}
                   logo={PAYMENT_ASSETS.multicaixa}
                   logoVariant="wide"
-                  title="Referência Multicaixa"
-                  subtitle="Pague em ATM, Multicaixa ou Internet Banking"
+                  title={t3("Referência Multicaixa", "Multicaixa Reference", "Référence Multicaixa")}
+                  subtitle={t3("Pague em ATM, Multicaixa ou Internet Banking", "Pay via ATM, Multicaixa or Internet Banking", "Payez sur guichet, ATM ou banque en ligne")}
                   badge="REF"
                 />
               </div>
@@ -580,10 +599,16 @@ function CheckoutContent() {
                 <div className="mt-6 space-y-4">
                   {checkout.appypay?.sandbox ? (
                     <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
-                      <p className="font-semibold">Ambiente de teste AppyPay (TST)</p>
+                      <p className="font-semibold">
+                        {t3("Ambiente de teste AppyPay (TST)", "AppyPay Test Environment (TST)", "Environnement de test AppyPay (TST)")}
+                      </p>
                       <p className="mt-1 leading-relaxed">
                         {checkout.appypay.gpo_note ??
-                          "Números reais não recebem notificação no Multicaixa Express. Use os números de teste abaixo — o 244900000000 aprova o pagamento automaticamente."}
+                          t3(
+                            "Números reais não recebem notificação no Multicaixa Express. Use os números de teste abaixo — o 244900000000 aprova o pagamento automaticamente.",
+                            "Live numbers do not receive sandbox prompts on Multicaixa Express. Use the test numbers below — 244900000000 approves automatically.",
+                            "Les numéros réels ne reçoivent pas de notification en sandbox. Utilisez les numéros ci-dessous — 244900000000 valide automatiquement.",
+                          )}
                       </p>
                     </div>
                   ) : null}
@@ -591,7 +616,7 @@ function CheckoutContent() {
                   <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50/80 to-white p-5">
                     <label className="flex items-center gap-2 text-sm font-semibold text-zinc-700">
                       <Smartphone className="h-4 w-4 text-[#E31E24]" />
-                      Número Multicaixa Express (teste)
+                      {t3("Número Multicaixa Express (teste)", "Multicaixa Express Number (test)", "Numéro Multicaixa Express (test)")}
                     </label>
                     <div className="mt-3 flex items-center gap-3">
                       <PaymentLogo
@@ -613,21 +638,29 @@ function CheckoutContent() {
                     </div>
                     {checkout.appypay?.sandbox && phone && !isSandboxGpoPhone(phone) ? (
                       <p className="mt-2 text-xs font-medium text-red-600">
-                        Este número não funciona no sandbox. Clique num número de teste abaixo.
+                        {t3(
+                          "Este número não funciona no sandbox. Clique num número de teste abaixo.",
+                          "This number is not valid in sandbox. Click a test number below.",
+                          "Ce numéro n'est pas valide en sandbox. Cliquez sur un numéro de test ci-dessous.",
+                        )}
                       </p>
                     ) : null}
                     <p className="mt-3 text-xs text-zinc-500">
-                      Números de teste AppyPay:{" "}
-                      {(checkout.appypay?.sandbox_gpo_phones ?? SANDBOX_PHONES).map((p) => (
-                        <button
-                          key={p.number}
-                          type="button"
-                          onClick={() => setPhone(p.number)}
-                          className="mr-2 mt-1 inline text-[#047857] underline"
-                        >
-                          {p.number} ({p.label})
-                        </button>
-                      ))}
+                      {t3("Números de teste AppyPay:", "AppyPay test numbers:", "Numéros de test AppyPay :")}{" "}
+                      {(checkout.appypay?.sandbox_gpo_phones ?? SANDBOX_PHONES).map((p) => {
+                        const phoneLabel =
+                          "pt" in p ? tri(locale, p.pt, p.en, p.fr) : p.label;
+                        return (
+                          <button
+                            key={p.number}
+                            type="button"
+                            onClick={() => setPhone(p.number)}
+                            className="mr-2 mt-1 inline text-[#047857] underline"
+                          >
+                            {p.number} ({phoneLabel})
+                          </button>
+                        );
+                      })}
                     </p>
                   </div>
                 </div>
@@ -640,10 +673,15 @@ function CheckoutContent() {
                       variant="wide"
                     />
                     <div>
-                      <p className="text-sm font-semibold text-zinc-800">Pagamento por referência</p>
+                      <p className="text-sm font-semibold text-zinc-800">
+                        {t3("Pagamento por referência", "Reference Payment", "Paiement par référence")}
+                      </p>
                       <p className="mt-1 text-xs leading-relaxed text-zinc-500">
-                        Após confirmar, receberá entidade e referência para pagar no Multicaixa, ATM
-                        ou homebanking. No sandbox pode simular o pagamento automaticamente.
+                        {t3(
+                          "Após confirmar, receberá entidade e referência para pagar no Multicaixa, ATM ou homebanking. No sandbox pode simular o pagamento automaticamente.",
+                          "After confirming, you will receive an entity & reference to pay via Multicaixa, ATM, or online banking. In sandbox you can simulate payment immediately.",
+                          "Après confirmation, vous recevrez l'entité et la référence pour payer sur Multicaixa, ATM ou banque en ligne.",
+                        )}
                       </p>
                     </div>
                   </div>
@@ -657,6 +695,7 @@ function CheckoutContent() {
               payment={payment}
               instructions={instructions}
               polling={polling}
+              locale={locale}
               onPoll={() => void pollPayment(payment.id)}
               onRetry={() => {
                 setPayment(null);
@@ -672,47 +711,53 @@ function CheckoutContent() {
                     setInstructions(r.instructions);
                   })
                   .catch((err) =>
-                    toast.error(err instanceof ApiError ? err.message : "Erro na simulação"),
+                    toast.error(
+                      err instanceof ApiError
+                        ? err.message
+                        : t3("Erro na simulação", "Simulation error", "Erreur de simulation"),
+                    ),
                   )
                   .finally(() => setPolling(false));
               }}
             />
           ) : null}
 
-          {!payment ? <PaymentTrustStrip /> : null}
+          {!payment ? <PaymentTrustStrip locale={locale} /> : null}
         </div>
 
         <aside className="h-fit rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg lg:sticky lg:top-24">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold">Resumo</h2>
+            <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold">
+              {t3("Resumo", "Summary", "Résumé")}
+            </h2>
             <div className="relative h-7 w-20">
               <Image src={PAYMENT_ASSETS.appyPay} alt="AppyPay" fill className="object-contain" />
             </div>
           </div>
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between">
-              <dt className="text-zinc-500">Plano</dt>
+              <dt className="text-zinc-500">{t3("Plano", "Plan", "Offre")}</dt>
               <dd className="font-semibold">{plan.name}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-zinc-500">Método</dt>
-              <dd>{method === "gpo" ? "Multicaixa Express" : "Referência"}</dd>
+              <dt className="text-zinc-500">{t3("Método", "Method", "Méthode")}</dt>
+              <dd>{method === "gpo" ? "Multicaixa Express" : t3("Referência", "Reference", "Référence")}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-zinc-500">Subtotal</dt>
-              <dd>{Number(amount.subtotal).toLocaleString("pt-AO")} AOA</dd>
+              <dt className="text-zinc-500">{t3("Subtotal", "Subtotal", "Sous-total")}</dt>
+              <dd>{Number(amount.subtotal).toLocaleString(intlLocale)} AOA</dd>
             </div>
             {Number(amount.vat) > 0 ? (
               <div className="flex justify-between">
-                <dt className="text-zinc-500">IVA ({amount.vat_rate_pct}%)</dt>
-                <dd>{Number(amount.vat).toLocaleString("pt-AO")} AOA</dd>
+                <dt className="text-zinc-500">{t3("IVA", "VAT", "TVA")} ({amount.vat_rate_pct}%)</dt>
+                <dd>{Number(amount.vat).toLocaleString(intlLocale)} AOA</dd>
               </div>
             ) : null}
             <div className="border-t border-zinc-100 pt-3">
               <div className="flex justify-between">
-                <dt className="font-bold">Total AppyPay</dt>
+                <dt className="font-bold">{t3("Total AppyPay", "AppyPay Total", "Total AppyPay")}</dt>
                 <dd className="font-[family-name:var(--font-poppins)] text-xl font-bold text-[#0B1F3A]">
-                  {Number(amount.total).toLocaleString("pt-AO")} AOA
+                  {Number(amount.total).toLocaleString(intlLocale)} AOA
                 </dd>
               </div>
             </div>
@@ -740,10 +785,10 @@ function CheckoutContent() {
                 </div>
               )}
               {authLoading
-                ? "A verificar sessão..."
+                ? t3("A verificar sessão...", "Checking session...", "Vérification de session...")
                 : isAuthenticated
-                  ? "Pagar com AppyPay"
-                  : "Entrar e pagar"}
+                  ? t3("Pagar com AppyPay", "Pay with AppyPay", "Payer avec AppyPay")
+                  : t3("Entrar e pagar", "Sign in & pay", "Se connecter et payer")}
             </button>
           ) : null}
         </aside>
