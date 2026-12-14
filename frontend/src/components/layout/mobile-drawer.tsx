@@ -9,6 +9,7 @@ import { BrandLogo } from "@/components/brand/brand-logo";
 import { CurrencySelector } from "@/components/layout/currency-selector";
 import { LocaleSelector } from "@/components/layout/locale-selector";
 import { useI18n } from "@/components/providers/locale-provider";
+import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
@@ -45,6 +46,7 @@ export function MobileDrawer({
 }: MobileDrawerProps) {
   const pathname = usePathname();
   const { t } = useI18n();
+  const { isDark } = useTheme();
 
   // Previne rolagem do body quando o drawer estiver aberto
   useEffect(() => {
@@ -73,7 +75,7 @@ export function MobileDrawer({
       <div className="va-drawer-panel fixed inset-y-0 left-0 z-[70] flex w-[min(85vw,320px)] flex-col bg-white shadow-2xl">
         {/* Topo do Drawer com Logo e Fechar */}
         <div className="flex h-14 items-center justify-between border-b border-zinc-100 px-4">
-          <BrandLogo variant="full" size="sm" theme="light" href="/dashboard" />
+          <BrandLogo variant="full" size="sm" theme={isDark ? "dark" : "light"} href="/dashboard" />
           <button
             type="button"
             onClick={onClose}

@@ -37,7 +37,7 @@ export function CurrencySelector({ className }: CurrencySelectorProps) {
         aria-label="Selecionar moeda"
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "va-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm sm:min-h-12 sm:px-3.5",
+          "va-header-pill va-btn-interactive inline-flex min-h-11 items-center gap-2 rounded-full border border-zinc-200/90 bg-white px-3 py-2 text-sm font-semibold text-zinc-700 shadow-sm sm:min-h-12 sm:px-3.5",
           "hover:border-zinc-300 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-emerald-100",
           open && "border-emerald-200 bg-emerald-50/40 ring-2 ring-emerald-100",
         )}
@@ -50,7 +50,7 @@ export function CurrencySelector({ className }: CurrencySelectorProps) {
       </button>
 
       {open ? (
-        <div className="va-dropdown-in absolute right-0 z-50 mt-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1.5 shadow-xl shadow-zinc-200/60">
+        <div className="va-light-surface va-dropdown-in absolute right-0 z-50 mt-2 max-h-72 w-60 overflow-y-auto rounded-xl border border-zinc-200 bg-white py-1.5 shadow-xl shadow-zinc-200/60">
           <ul role="listbox" aria-label="Moedas disponíveis">
             {CURRENCY_OPTIONS.map((item) => {
               const selected = item.value === currency;

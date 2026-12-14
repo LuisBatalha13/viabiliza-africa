@@ -9,6 +9,7 @@ import { LocaleSelector } from "@/components/layout/locale-selector";
 import { NotificationCenter } from "@/components/layout/notification-center";
 import { ThemeSelector } from "@/components/layout/theme-selector";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { User } from "@/lib/types/auth";
 
 interface AppHeaderActionsProps {
@@ -22,11 +23,16 @@ export function AppHeaderActions({ user, onLogout }: AppHeaderActionsProps) {
     <div className="flex items-center gap-1.5 sm:gap-2">
       <Link
         href="/academia"
-        title={locale === "en" ? "ViabilizA+ Academia Reference Manual (MIT / SADC)" : "Manual Didático ViabilizA+ Academia (MIT / SADC)"}
-        className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold text-[#0B2265] transition hover:bg-amber-100"
+        title={tri(
+          locale,
+          "Manual Didático ViabilizA+ Academia (MIT / SADC)",
+          "ViabilizA+ Academia Reference Manual (MIT / SADC)",
+          "Manuel Didactique ViabilizA+ Academia (MIT / SADC)",
+        )}
+        className="va-header-pill hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold text-[#0B2265] transition hover:bg-amber-100"
       >
-        <GraduationCap className="h-3.5 w-3.5 text-amber-600" />
-        <span className="hidden md:inline">{locale === "en" ? "Guide" : "Manual"}</span>
+        <GraduationCap className="h-3.5 w-3.5 text-amber-500" />
+        <span className="hidden md:inline">{tri(locale, "Manual", "Guide", "Manuel")}</span>
       </Link>
       <NotificationCenter />
       <div className="hidden sm:block">

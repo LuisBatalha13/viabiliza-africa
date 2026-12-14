@@ -61,7 +61,7 @@ export function NotificationCenter() {
         ref={buttonRef}
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-white text-zinc-600 transition hover:bg-zinc-50"
+        className="va-header-pill relative flex h-9 w-9 items-center justify-center rounded-xl border border-[var(--border)] bg-white text-zinc-600 transition hover:bg-zinc-50"
         aria-label={en ? "Notifications" : "Notificações"}
       >
         <Bell className="h-4 w-4" />
@@ -76,7 +76,7 @@ export function NotificationCenter() {
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        className="w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-300/40"
+        className="va-light-surface w-[min(22rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-300/40"
       >
         <div className="max-h-[min(70vh,24rem)] overflow-y-auto">
           <div className="flex items-center justify-between border-b border-zinc-100 px-4 py-3">

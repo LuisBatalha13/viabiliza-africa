@@ -53,7 +53,7 @@ export function UserMenu({ user, onLogout, className }: UserMenuProps) {
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "va-btn-interactive inline-flex h-9 w-9 items-center justify-center sm:h-10 sm:w-auto sm:max-w-[240px] sm:justify-start gap-2 rounded-full border border-zinc-200/90 bg-white p-0.5 sm:py-1.5 sm:pl-1.5 sm:pr-3 shadow-sm",
+          "va-header-pill va-btn-interactive inline-flex h-9 w-9 items-center justify-center sm:h-10 sm:w-auto sm:max-w-[240px] sm:justify-start gap-2 rounded-full border border-zinc-200/90 bg-white p-0.5 sm:py-1.5 sm:pl-1.5 sm:pr-3 shadow-sm",
           "hover:border-zinc-300 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-emerald-100",
           open && "border-emerald-200 bg-emerald-50/30 ring-2 ring-emerald-100",
         )}
@@ -71,7 +71,7 @@ export function UserMenu({ user, onLogout, className }: UserMenuProps) {
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        className="w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-300/40"
+        className="va-light-surface w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-2xl shadow-zinc-300/40"
       >
         <div role="menu" className="max-h-[min(70vh,22rem)] overflow-y-auto">
           <div className="border-b border-zinc-100 bg-gradient-to-r from-zinc-50 to-emerald-50/40 px-4 py-3">

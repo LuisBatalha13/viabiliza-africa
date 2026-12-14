@@ -211,23 +211,15 @@ export function ComfarDashboardWorkspace({
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition",
                   active
-                    ? "border-teal-600 bg-slate-900 text-white shadow-xs"
-                    : "border-slate-300/70 bg-white/80 text-slate-700 hover:bg-white",
+                    ? "border-[var(--primary)] bg-[var(--primary)] text-white shadow-xs"
+                    : "va-header-pill border-slate-300/70 bg-white/80 text-slate-700 hover:bg-white",
                 )}
               >
                 <span
                   className="h-2.5 w-2.5 rounded-xs border border-black/20"
                   style={{ backgroundColor: opt.bgSwatch }}
                 />
-                {opt.id === "comfar"
-                  ? "COMFAR 4"
-                  : opt.id === "ubuntu"
-                    ? "Ubuntu"
-                    : opt.id === "dark"
-                      ? "Dark"
-                      : isEn
-                        ? "Light"
-                        : "Claro"}
+                {opt.shortLabel}
               </button>
             );
           })}

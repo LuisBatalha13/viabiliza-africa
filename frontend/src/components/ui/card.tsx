@@ -41,7 +41,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex items-start justify-between gap-3 border-b border-zinc-100",
+        "flex items-start justify-between gap-3 border-b border-[var(--border)]",
         compact ? "mb-3 pb-2" : "mb-5 pb-4",
       )}
     >

@@ -43,7 +43,7 @@ export default function ProtectedLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   const { user, isLoading, isAuthenticated, logout } = useAuth();
   const { t, locale } = useI18n();
-  const { theme } = useTheme();
+  const { isDark } = useTheme();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -161,12 +161,12 @@ export default function ProtectedLayout({
               <button
                 type="button"
                 onClick={() => setMobileDrawerOpen(true)}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:bg-zinc-200 transition"
+                className="va-header-pill inline-flex h-9 w-9 items-center justify-center rounded-lg text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 active:bg-zinc-200 transition"
                 aria-label="Abrir menu"
               >
                 <Menu className="h-5 w-5" />
               </button>
-              <BrandLogo variant="mark" size="sm" theme={theme === "light" ? "light" : "dark"} href="/dashboard" />
+              <BrandLogo variant="mark" size="sm" theme={isDark ? "dark" : "light"} href="/dashboard" />
             </div>
             <div className="hidden flex-1 lg:block" />
             <AppHeaderActions user={user} onLogout={logout} />

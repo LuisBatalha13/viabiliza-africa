@@ -48,7 +48,7 @@ export function AppSidebar({
   isAdmin: boolean;
 }) {
   const { t, locale } = useI18n();
-  const { theme } = useTheme();
+  const { isDark } = useTheme();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -101,7 +101,7 @@ export function AppSidebar({
         <BrandLogo
           variant={collapsed ? "mark" : "full"}
           size={collapsed ? "md" : "sm"}
-          theme={theme === "light" ? "light" : "dark"}
+          theme={isDark ? "dark" : "light"}
           href="/dashboard"
           priority
         />

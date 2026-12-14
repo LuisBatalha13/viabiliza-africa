@@ -3389,8 +3389,10 @@ body {
   }
 }
 
-/* ══ Multi-Theme System: COMFAR 4, Light, Dark Mode & Ubuntu Yaru ════════════ */
+/* ══ Multi-Theme System: 8 Themes (Light, Minimal Light, Dark, Minimal Dark, System, Aurora Glass, COMFAR 4, Ubuntu Yaru) ══ */
 :root {
+  --surface-subtle: #f8fafc;
+  --surface-hover: #f1f5f9;
   --tile-bg: #0B4F6C;
   --tile-hover: #0E6387;
   --tile-border: rgba(255, 255, 255, 0.22);
@@ -3398,29 +3400,51 @@ body {
   --tile-accent-hover: #D25B22;
 }
 
-html[data-theme="comfar"] .va-themed-shell {
-  --background: #083D56;
+/* Branco Minimalista (Inter & Escala Fintech Limpa) */
+html[data-theme-resolved="minimal_light"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
+  --background: #FAFAFA;
+  --foreground: #09090B;
+  --card: #FFFFFF;
+  --surface-subtle: #F4F4F5;
+  --surface-hover: #E4E4E7;
+  --border: #E4E4E7;
+  --primary: #0D9488;
+  --primary-hover: #0F766E;
+  --muted: #52525B;
+  --muted-subtle: #71717A;
+}
+
+/* COMFAR 4 (Azul Petróleo UNIDO — Contraste AAA) */
+html[data-theme-resolved="comfar"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
+  --background: #062F44;
   --foreground: #F8FAFC;
-  --card: #0D4C6A;
+  --card: #0B425E;
+  --surface-subtle: rgba(255, 255, 255, 0.075);
+  --surface-hover: rgba(255, 255, 255, 0.12);
   --border: rgba(186, 230, 253, 0.22);
   --primary: #0EA5E9;
   --primary-hover: #0284C7;
   --muted: #BAE6FD;
+  --muted-subtle: #7DD3FC;
   --tile-bg: #135574;
   --tile-hover: #1B6B91;
-  --tile-border: rgba(255, 255, 255, 0.20);
+  --tile-border: rgba(255, 255, 255, 0.22);
   --tile-accent: #E46C32;
   --tile-accent-hover: #D25B22;
 }
 
-html[data-theme="dark"] .va-themed-shell {
+/* Modo Escuro (Slate / Esmeralda) */
+html[data-theme-resolved="dark"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
   --background: #0B1120;
-  --foreground: #F1F5F9;
+  --foreground: #F8FAFC;
   --card: #111827;
-  --border: #1E293B;
+  --surface-subtle: rgba(255, 255, 255, 0.06);
+  --surface-hover: rgba(255, 255, 255, 0.11);
+  --border: rgba(148, 163, 184, 0.22);
   --primary: #10B981;
   --primary-hover: #059669;
-  --muted: #94A3B8;
+  --muted: #CBD5E1;
+  --muted-subtle: #94A3B8;
   --tile-bg: #1E293B;
   --tile-hover: #283548;
   --tile-border: rgba(148, 163, 184, 0.22);
@@ -3428,95 +3452,256 @@ html[data-theme="dark"] .va-themed-shell {
   --tile-accent-hover: #C2410C;
 }
 
-html[data-theme="ubuntu"] .va-themed-shell {
-  --background: #2C001E;
+/* Escuro Minimalista (Carbono & Esmeralda Nítido) */
+html[data-theme-resolved="minimal_dark"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
+  --background: #0B0F14;
+  --foreground: #F8FAFC;
+  --card: #131920;
+  --surface-subtle: rgba(255, 255, 255, 0.055);
+  --surface-hover: rgba(255, 255, 255, 0.1);
+  --border: rgba(255, 255, 255, 0.13);
+  --primary: #10B981;
+  --primary-hover: #059669;
+  --muted: #B8C4D0;
+  --muted-subtle: #8B98A5;
+  --tile-bg: #18212C;
+  --tile-hover: #212C3B;
+  --tile-border: rgba(255, 255, 255, 0.14);
+  --tile-accent: #10B981;
+  --tile-accent-hover: #059669;
+}
+
+/* Aurora Glass (Vidro & Magenta — inspirado no Contabiliza) */
+html[data-theme-resolved="aurora"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
+  --background: #1B0A26;
+  --foreground: #FAF5FF;
+  --card: rgba(34, 17, 48, 0.78);
+  --surface-subtle: rgba(255, 255, 255, 0.075);
+  --surface-hover: rgba(255, 255, 255, 0.13);
+  --border: rgba(244, 114, 182, 0.24);
+  --primary: #EC4899;
+  --primary-hover: #DB2777;
+  --muted: #E9D5FF;
+  --muted-subtle: #C084FC;
+  --tile-bg: rgba(58, 22, 74, 0.78);
+  --tile-hover: rgba(78, 30, 99, 0.88);
+  --tile-border: rgba(244, 114, 182, 0.28);
+  --tile-accent: #EC4899;
+  --tile-accent-hover: #DB2777;
+}
+
+html[data-theme-resolved="aurora"] .va-themed-shell {
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(236, 72, 153, 0.22), transparent 42%),
+    radial-gradient(circle at 82% 18%, rgba(99, 102, 241, 0.22), transparent 45%),
+    radial-gradient(circle at 50% 88%, rgba(168, 85, 247, 0.16), transparent 50%);
+}
+
+/* Ubuntu (Yaru Aubergine — Contraste AAA) */
+html[data-theme-resolved="ubuntu"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
+  --background: #240018;
   --foreground: #FAF5F7;
-  --card: #3D102E;
-  --border: rgba(233, 84, 32, 0.28);
+  --card: #380D2B;
+  --surface-subtle: rgba(255, 255, 255, 0.08);
+  --surface-hover: rgba(255, 255, 255, 0.13);
+  --border: rgba(251, 146, 60, 0.28);
   --primary: #E95420;
   --primary-hover: #C74316;
-  --muted: #E9C7DB;
+  --muted: #F5D0E6;
+  --muted-subtle: #E9A8CE;
   --tile-bg: #4A173B;
   --tile-hover: #5E1E4B;
-  --tile-border: rgba(255, 255, 255, 0.16);
+  --tile-border: rgba(255, 255, 255, 0.18);
   --tile-accent: #E95420;
   --tile-accent-hover: #C74316;
 }
 
-/* Harmonização de superfícies dentro dos temas escuros / COMFAR / Ubuntu */
-html[data-theme="comfar"] .va-themed-shell .va-sidebar,
-html[data-theme="dark"] .va-themed-shell .va-sidebar,
-html[data-theme="ubuntu"] .va-themed-shell .va-sidebar {
+/* ── Harmonização Universal de Superfícies & Contraste em TODOS os Temas Escuros ── */
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar {
   background-color: var(--card);
   border-color: var(--border);
   color: var(--foreground);
+  backdrop-filter: blur(14px);
 }
 
-html[data-theme="comfar"] .va-themed-shell .va-sidebar a,
-html[data-theme="comfar"] .va-themed-shell .va-sidebar button,
-html[data-theme="dark"] .va-themed-shell .va-sidebar a,
-html[data-theme="dark"] .va-themed-shell .va-sidebar button,
-html[data-theme="ubuntu"] .va-themed-shell .va-sidebar a,
-html[data-theme="ubuntu"] .va-themed-shell .va-sidebar button {
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar a,
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar button,
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar p,
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar span {
   color: var(--foreground);
 }
 
-html[data-theme="comfar"] .va-themed-shell .va-project-panel,
-html[data-theme="dark"] .va-themed-shell .va-project-panel,
-html[data-theme="ubuntu"] .va-themed-shell .va-project-panel {
-  background-color: var(--card);
-  border-color: var(--border);
-  color: var(--foreground);
-}
-
-html[data-theme="comfar"] .va-themed-shell main .bg-white:not(.va-light-surface):not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main .bg-white:not(.va-light-surface):not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main .bg-white:not(.va-light-surface):not(.va-light-surface *) {
-  background-color: var(--card);
-  border-color: var(--border);
-  color: var(--foreground);
-}
-
-html[data-theme="comfar"] .va-themed-shell main .bg-slate-50:not(.va-light-surface *),
-html[data-theme="comfar"] .va-themed-shell main .bg-slate-100:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main .bg-slate-50:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main .bg-slate-100:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main .bg-slate-50:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main .bg-slate-100:not(.va-light-surface *) {
-  background-color: rgba(255, 255, 255, 0.06);
-}
-
-html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-9"]:not(.va-light-surface *),
-html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-8"]:not(.va-light-surface *),
-html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-7"]:not(.va-light-surface *),
-html[data-theme="comfar"] .va-themed-shell main [class*="text-zinc-9"]:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main [class*="text-slate-9"]:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main [class*="text-slate-8"]:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main [class*="text-slate-7"]:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main [class*="text-zinc-9"]:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-9"]:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-8"]:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-7"]:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main [class*="text-zinc-9"]:not(.va-light-surface *) {
-  color: var(--foreground);
-}
-
-html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-6"]:not(.va-light-surface *),
-html[data-theme="comfar"] .va-themed-shell main [class*="text-slate-5"]:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main [class*="text-slate-6"]:not(.va-light-surface *),
-html[data-theme="dark"] .va-themed-shell main [class*="text-slate-5"]:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-6"]:not(.va-light-surface *),
-html[data-theme="ubuntu"] .va-themed-shell main [class*="text-slate-5"]:not(.va-light-surface *) {
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar .va-sidebar-label {
   color: var(--muted);
 }
 
-html[data-theme="comfar"] .va-themed-shell main input:not([type="checkbox"]):not([type="radio"]),
-html[data-theme="comfar"] .va-themed-shell main select,
-html[data-theme="dark"] .va-themed-shell main input:not([type="checkbox"]):not([type="radio"]),
-html[data-theme="dark"] .va-themed-shell main select,
-html[data-theme="ubuntu"] .va-themed-shell main input:not([type="checkbox"]):not([type="radio"]),
-html[data-theme="ubuntu"] .va-themed-shell main select {
-  background-color: rgba(15, 23, 42, 0.35);
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar .va-nav-active {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar .va-nav-active .va-sidebar-label,
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar .va-nav-active svg {
+  color: #ffffff;
+}
+
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar a:hover:not(.va-nav-active),
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar button:hover {
+  background-color: var(--surface-hover);
+  color: #ffffff;
+}
+
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar [class*="bg-slate-50"],
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar [class*="bg-white"],
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar [class*="bg-teal-50"] {
+  background-color: var(--surface-subtle);
+  border-color: var(--border);
+  color: #ffffff;
+}
+
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar [class*="border-slate-"],
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar [class*="border-zinc-"],
+html[data-theme-mode="dark"] .va-themed-shell .va-sidebar [class*="border-teal-"] {
+  border-color: var(--border);
+}
+
+/* Header Superior Unificado nos Temas Escuros */
+html[data-theme-mode="dark"] .va-themed-shell header {
+  background-color: var(--card);
+  border-color: var(--border);
+  backdrop-filter: blur(14px);
+}
+
+html[data-theme-mode="dark"] .va-themed-shell header :is(button, a):not(.va-light-surface):not(.va-light-surface *) {
+  color: var(--foreground);
+}
+
+html[data-theme-mode="dark"] .va-themed-shell header .va-header-pill {
+  background-color: var(--surface-subtle);
   border-color: var(--border);
   color: var(--foreground);
+}
+
+html[data-theme-mode="dark"] .va-themed-shell header .va-header-pill:hover {
+  background-color: var(--surface-hover);
+}
+
+/* Cartões, Fundos Brancos e Superfícies Neutras dentro do Conteúdo Principal, Modais e Drawer */
+html[data-theme-mode="dark"] .va-themed-shell .va-project-panel,
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel)[class*="bg-white"]:not(.va-light-surface),
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="bg-white"]:not(.va-light-surface):not(.va-light-surface *) {
+  background-color: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-zinc-50"], [class*="bg-zinc-100"], [class*="bg-gray-50"], [class*="bg-gray-100"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: var(--surface-subtle);
+  background-image: none;
+  border-color: var(--border);
+}
+
+/* Fundos Coloridos Suaves (Alertas / Banners / Pills) -> Vidro Colorido Translúcido Nítido */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-teal-50"], [class*="bg-emerald-50"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.30);
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-amber-50"], [class*="bg-orange-50"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(245, 158, 11, 0.15);
+  border-color: rgba(251, 191, 36, 0.32);
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="bg-blue-50"]:not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(59, 130, 246, 0.16);
+  border-color: rgba(96, 165, 250, 0.32);
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-rose-50"], [class*="bg-red-50"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(244, 63, 94, 0.16);
+  border-color: rgba(251, 113, 133, 0.34);
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="bg-violet-50"]:not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(139, 92, 246, 0.16);
+  border-color: rgba(167, 139, 250, 0.34);
+}
+
+/* TODOS os Textos Escuros (slate/zinc/gray/neutral 700-950) -> Primário Brilhante */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is(
+  [class*="text-slate-9"], [class*="text-slate-8"], [class*="text-slate-7"],
+  [class*="text-zinc-9"], [class*="text-zinc-8"], [class*="text-zinc-7"],
+  [class*="text-gray-9"], [class*="text-gray-8"], [class*="text-gray-7"],
+  [class*="text-neutral-9"], [class*="text-neutral-8"], .text-black
+):not(.va-light-surface *):not(.va-preserve-ink) {
+  color: var(--foreground);
+}
+
+/* TODOS os Textos Secundários (slate/zinc/gray 400-600) -> Muted de Alto Contraste */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is(
+  [class*="text-slate-6"], [class*="text-slate-5"], [class*="text-slate-4"],
+  [class*="text-zinc-6"], [class*="text-zinc-5"], [class*="text-zinc-4"],
+  [class*="text-gray-6"], [class*="text-gray-5"], [class*="text-gray-4"]
+):not(.va-light-surface *):not(.va-preserve-ink) {
+  color: var(--muted);
+}
+
+/* Textos de Acento Escuros -> Luminosos nos Temas Escuros */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-teal-9"], [class*="text-teal-8"], [class*="text-teal-7"]):not(.va-light-surface *) {
+  color: #5eead4;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-emerald-9"], [class*="text-emerald-8"], [class*="text-emerald-7"]):not(.va-light-surface *) {
+  color: #6ee7b7;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-amber-9"], [class*="text-amber-8"], [class*="text-amber-7"]):not(.va-light-surface *) {
+  color: #fcd34d;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-blue-9"], [class*="text-blue-8"], [class*="text-blue-7"]):not(.va-light-surface *) {
+  color: #93c5fd;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-rose-9"], [class*="text-rose-8"], [class*="text-rose-7"], [class*="text-red-8"], [class*="text-red-7"]):not(.va-light-surface *) {
+  color: #fda4af;
+}
+
+/* Bordas e Divisores Universais */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is(
+  [class*="border-zinc-"], [class*="border-slate-"], [class*="border-gray-"],
+  [class*="divide-zinc-"], [class*="divide-slate-"]
+):not(.va-light-surface):not(.va-light-surface *) {
+  border-color: var(--border);
+}
+
+/* Hover States em Tabelas & Listas */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="hover:bg-zinc-"], [class*="hover:bg-slate-"], [class*="hover:bg-teal-50"]):hover:not(.va-light-surface *) {
+  background-color: var(--surface-hover);
+}
+
+/* Inputs, Selects, Textareas e Options Nativos */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) input:not([type="checkbox"]):not([type="radio"]):not(.va-light-surface *),
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) textarea:not(.va-light-surface *),
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) select:not(.va-light-surface *) {
+  background-color: rgba(15, 23, 42, 0.55);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) input::placeholder,
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) textarea::placeholder {
+  color: var(--muted-subtle);
+  opacity: 0.9;
+}
+
+html[data-theme-mode="dark"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) select option {
+  background-color: #0f172a;
+  color: #f8fafc;
+}
+
+/* Modais no Tema Escuro */
+html[data-theme-mode="dark"] .va-modal-surface,
+html[data-theme-mode="dark"] .va-drawer-panel {
+  background-color: var(--card);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+/* Aurora Glass Backdrop Blur nos Cartões */
+html[data-theme-resolved="aurora"] .va-themed-shell main :is(.rounded-2xl, .rounded-xl):not(.va-light-surface *) {
+  backdrop-filter: blur(12px);
 }
