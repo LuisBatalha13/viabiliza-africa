@@ -9,6 +9,11 @@ from flask import Blueprint, g, jsonify, request
 
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
+from app.presentation.api.v1.partnership_http_helpers import (
+    handle_add_attachment,
+    handle_create_partnership,
+    handle_download_attachment,
+)
 from app.presentation.decorators.rbac import require_roles
 
 marketing_bp = Blueprint("marketing", __name__, url_prefix="/api/v1")
@@ -372,3 +377,105 @@ def admin_send_marketing_campaign():
         ),
         201,
     )
+
+
+# ── Feed Público de Parceiros & Gestão CRM de Parcerias + Anexos ────────────
+@marketing_bp.get("/public/partners")
+def get_public_partners_feed():
+    """Feed público de publicidade contendo todas as instituições com parceria activa/publicada."""
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    sponsors_res = container.summit_repository.list_sponsors()
+    feed = container.partnerships_repository.list_public_partners_feed(
+        summit_sponsors=sponsors_res.get("items") or []
+    )
+    return jsonify(feed), 200
+
+
+@marketing_bp.get("/admin/marketing/partnerships")
+@require_roles(UserRole.ADMIN)
+def admin_list_partnerships():
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    res = container.partnerships_repository.list_partnerships(
+        status=(request.args.get("status") or "").strip() or None,
+        partner_type=(request.args.get("partner_type") or "").strip() or None,
+        search=(request.args.get("search") or "").strip() or None,
+    )
+    return jsonify(res), 200
+
+
+@marketing_bp.post("/admin/marketing/partnerships")
+@require_roles(UserRole.ADMIN)
+def admin_create_partnership():
+    body = request.get_json(silent=True) or {}
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    return handle_create_partnership(
+        container.partnerships_repository,
+        body,
+        created_by=g.current_user.id,
+        default_source="admin_marketing",
+        allow_public_status=True,
+    )
+
+
+@marketing_bp.patch("/admin/marketing/partnerships/<uuid:partnership_id>")
+@require_roles(UserRole.ADMIN)
+def admin_update_partnership(partnership_id: UUID):
+    body = request.get_json(silent=True) or {}
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    try:
+        updated = container.partnerships_repository.update_partnership(partnership_id, body)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+    if updated is None:
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+    return jsonify({"item": updated}), 200
+
+
+@marketing_bp.delete("/admin/marketing/partnerships/<uuid:partnership_id>")
+@require_roles(UserRole.ADMIN)
+def admin_delete_partnership(partnership_id: UUID):
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    if not container.partnerships_repository.delete_partnership(partnership_id):
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+    return jsonify({"deleted": True}), 200
+
+
+@marketing_bp.get("/admin/marketing/attachments")
+@require_roles(UserRole.ADMIN)
+def admin_list_partnership_attachments():
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    pid = (request.args.get("partnership_id") or "").strip() or None
+    cid = (request.args.get("marketing_contact_id") or "").strip() or None
+    res = container.partnerships_repository.list_attachments(
+        partnership_id=pid,
+        marketing_contact_id=cid,
+    )
+    return jsonify(res), 200
+
+
+@marketing_bp.post("/admin/marketing/attachments")
+@require_roles(UserRole.ADMIN)
+def admin_add_partnership_attachment():
+    body = dict(request.get_json(silent=True) or {})
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    return handle_add_attachment(
+        container.partnerships_repository,
+        body,
+        uploaded_by_label=str(getattr(g.current_user, "full_name", None) or getattr(g.current_user, "email", "Admin")),
+    )
+
+
+@marketing_bp.get("/admin/marketing/attachments/<uuid:att_id>/download")
+@require_roles(UserRole.ADMIN)
+def admin_download_partnership_attachment(att_id: UUID):
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    return handle_download_attachment(container.partnerships_repository, att_id)
+
+
+@marketing_bp.delete("/admin/marketing/attachments/<uuid:att_id>")
+@require_roles(UserRole.ADMIN)
+def admin_delete_partnership_attachment(att_id: UUID):
+    container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    if not container.partnerships_repository.delete_attachment(att_id):
+        return jsonify({"error": {"code": "not_found", "message": "Anexo não encontrado."}}), 404
+    return jsonify({"deleted": True}), 200

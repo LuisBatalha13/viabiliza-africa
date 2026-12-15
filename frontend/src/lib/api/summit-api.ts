@@ -209,12 +209,25 @@ export const summitApi = {
       candidate_hosts: string[];
       role_definitions: SummitDashboardResponse["role_definitions"];
       pilot_budget: SummitDashboardResponse["pilot_budget"];
+      partnership_programs?: Array<{
+        id: string;
+        partner_type: string;
+        acronym: string;
+        title_pt: string;
+        title_en: string;
+        title_fr: string;
+        summary_pt: string;
+        summary_en: string;
+        summary_fr: string;
+        revenue_split: string;
+      }>;
       public_kpis: {
         delegates_total: number;
         countries_represented: number;
         projects_total: number;
         pipeline_capex_usd: number;
         sponsors_count: number;
+        partners_count?: number;
       };
     }>("/summit/charter", "GET", undefined, false);
   },

@@ -14,6 +14,7 @@ import {
   ExternalLink,
   FolderKanban,
   Globe2,
+  Handshake,
   KeyRound,
   Lock,
   LogOut,
@@ -48,6 +49,14 @@ import {
   type SummitTeamMember,
 } from "@/lib/api/summit-api";
 import { ApiError } from "@/lib/api/http-client";
+import {
+  partnershipsApi,
+  readFileAsDataUri,
+  type InstitutionalPartnership,
+  type PartnerType,
+} from "@/lib/api/partnerships-api";
+import { LandingPartnersFeed } from "@/features/marketing/components/landing-partners-feed";
+import { PartnershipsManagerCard } from "@/features/partnerships/components/partnerships-manager-card";
 
 const PHASES = [
   { id: "1_identification", pt: "1. Identificação", en: "1. Identification", fr: "1. Identification" },
@@ -82,7 +91,7 @@ export function SummitPortalView() {
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const [portalMode, setPortalMode] = useState<"public" | "staff">("public");
-  const [publicTab, setPublicTab] = useState<"delegate" | "project" | "sponsor">("delegate");
+  const [publicTab, setPublicTab] = useState<"delegate" | "project" | "sponsor" | "partnerships">("delegate");
 
   // Dados públicos da Carta
   const [charter, setCharter] = useState<Awaited<ReturnType<typeof summitApi.charter>> | null>(null);
@@ -115,6 +124,21 @@ export function SummitPortalView() {
   const [spTier, setSpTier] = useState("gold");
   const [spNotes, setSpNotes] = useState("");
   const [spResult, setSpResult] = useState<SummitSponsor | null>(null);
+
+  // Formulário Público — Parcerias Institucionais (Botão 4)
+  const [ptName, setPtName] = useState("");
+  const [ptAcronym, setPtAcronym] = useState("");
+  const [ptType, setPtType] = useState<PartnerType>("professional_order");
+  const [ptProgram, setPtProgram] = useState("EAC / CCI / Selo Técnico-Económico / Academia");
+  const [ptContact, setPtContact] = useState("");
+  const [ptEmail, setPtEmail] = useState("");
+  const [ptPhone, setPtPhone] = useState("");
+  const [ptCountry, setPtCountry] = useState("AO");
+  const [ptNotes, setPtNotes] = useState("");
+  const [ptLogoUri, setPtLogoUri] = useState("");
+  const [ptDocFile, setPtDocFile] = useState<File | null>(null);
+  const [ptResult, setPtResult] = useState<InstitutionalPartnership | null>(null);
+
   const [publicBusy, setPublicBusy] = useState(false);
 
   // Área Autónoma da Equipa / Gestores
@@ -124,7 +148,7 @@ export function SummitPortalView() {
   const [loginPassword, setLoginPassword] = useState("");
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [staffTab, setStaffTab] = useState<"overview" | "delegates" | "projects" | "sponsors" | "team">("overview");
+  const [staffTab, setStaffTab] = useState<"overview" | "delegates" | "projects" | "sponsors" | "partnerships" | "team">("overview");
   const [registrations, setRegistrations] = useState<SummitRegistration[]>([]);
   const [projects, setProjects] = useState<SummitProjectSubmission[]>([]);
   const [sponsors, setSponsors] = useState<SummitSponsor[]>([]);
@@ -194,6 +218,9 @@ export function SummitPortalView() {
 
   useEffect(() => {
     void loadCharter();
+    if (typeof window !== "undefined" && window.location.hash === "#parcerias") {
+      setPublicTab("partnerships");
+    }
     if (getStoredSummitToken()) {
       void loadStaffWorkspace();
     }
@@ -293,6 +320,48 @@ export function SummitPortalView() {
       void loadCharter();
     } catch (error) {
       toast.error(error instanceof ApiError ? error.message : t3("Erro ao enviar candidatura", "Failed to apply", "Échec d'envoi"));
+    } finally {
+      setPublicBusy(false);
+    }
+  }
+
+  async function handlePublicPartnershipSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (ptDocFile && ptDocFile.size > 2 * 1024 * 1024) {
+      toast.error(t3("O anexo PDF/DOCX excede o limite de 2 MB.", "Attachment exceeds 2 MB limit.", "La pièce jointe dépasse 2 Mo."));
+      return;
+    }
+    setPublicBusy(true);
+    try {
+      const attachment = ptDocFile
+        ? {
+            document_type: "proposal" as const,
+            title: `Proposta / Ofício — ${ptName.trim()}`,
+            file_name: ptDocFile.name,
+            mime_type: ptDocFile.type || undefined,
+            file_data_b64: await readFileAsDataUri(ptDocFile),
+          }
+        : undefined;
+      const res = await partnershipsApi.summitPublicApply({
+        institution_name: ptName.trim(),
+        acronym: ptAcronym.trim() || undefined,
+        partner_type: ptType,
+        program_focus: ptProgram.trim() || undefined,
+        contact_name: ptContact.trim() || undefined,
+        contact_email: ptEmail.trim(),
+        contact_phone: ptPhone.trim() || undefined,
+        country: ptCountry.trim().toUpperCase() || "AO",
+        logo_data_uri: ptLogoUri || undefined,
+        notes: ptNotes.trim() || undefined,
+        attachment,
+      });
+      setPtResult(res.item);
+      setPtDocFile(null);
+      setPtLogoUri("");
+      toast.success(t3("Proposta de Parceria Institucional registada!", "Institutional partnership request submitted!", "Demande de partenariat enregistrée !"));
+      void loadCharter();
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao submeter parceria", "Submission failed", "Échec d'envoi"));
     } finally {
       setPublicBusy(false);
     }
@@ -515,13 +584,14 @@ export function SummitPortalView() {
                 </Card>
               </div>
 
-              <div className="lg:col-span-7">
+              <div id="parcerias" className="lg:col-span-7">
                 <Card className="space-y-5">
                   <div className="flex flex-wrap gap-2 border-b border-zinc-100 pb-3">
                     {[
                       { id: "delegate", icon: UserCheck, pt: "1. Inscrever Delegado", en: "1. Register Delegate", fr: "1. Inscription Délégué" },
                       { id: "project", icon: FolderKanban, pt: "2. Submeter Projecto", en: "2. Submit Project", fr: "2. Soumettre un Projet" },
                       { id: "sponsor", icon: Award, pt: "3. Patrocinador / Stand", en: "3. Sponsor / Stand", fr: "3. Sponsor / Stand" },
+                      { id: "partnerships", icon: Handshake, pt: "4. Parcerias Institucionais", en: "4. Institutional Partnerships", fr: "4. Partenariats Institutionnels" },
                     ].map((tb) => {
                       const Icon = tb.icon;
                       return (
@@ -682,9 +752,161 @@ export function SummitPortalView() {
                       </form>
                     )
                   ) : null}
+
+                  {publicTab === "partnerships" ? (
+                    ptResult ? (
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-2">
+                        <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-700" />
+                        <h3 className="text-base font-bold text-emerald-950">
+                          {t3("Proposta de Parceria Institucional Recebida!", "Institutional Partnership Proposal Received!", "Demande de Partenariat Reçue !")}
+                        </h3>
+                        <p className="text-xs text-emerald-800">
+                          {ptResult.institution_name} · {ptResult.program_focus || ptResult.partner_type}
+                        </p>
+                        <p className="text-[11px] text-emerald-700">
+                          {t3(
+                            "A equipa de Relações Institucionais validará o ofício/protocolo para activação no Feed Público de Parceiros.",
+                            "The Institutional Relations team will review your protocol and publish your institution to the Public Partners Feed.",
+                            "L'équipe Relations Institutionnelles examinera votre protocole pour l'activer sur la vitrine publique.",
+                          )}
+                        </p>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setPtResult(null)}>
+                          {t3("Registar Outra Instituição", "Submit Another Institution", "Autre Institution")}
+                        </Button>
+                      </div>
+                    ) : (
+                      <form onSubmit={(e) => void handlePublicPartnershipSubmit(e)} className="space-y-4">
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {(charter?.partnership_programs ?? []).map((prog) => (
+                            <button
+                              key={prog.id}
+                              type="button"
+                              onClick={() => {
+                                setPtType(prog.partner_type as PartnerType);
+                                setPtProgram(t3(prog.title_pt, prog.title_en, prog.title_fr));
+                              }}
+                              className="rounded-xl border border-teal-200/70 bg-teal-50/40 p-2.5 text-left transition hover:border-teal-600 hover:bg-teal-50"
+                            >
+                              <p className="text-xs font-bold text-teal-950">{t3(prog.title_pt, prog.title_en, prog.title_fr)}</p>
+                              <p className="mt-0.5 text-[11px] text-zinc-600">{t3(prog.summary_pt, prog.summary_en, prog.summary_fr)}</p>
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Input
+                            label={t3("Instituição / Ordem / Universidade *", "Institution / Order / University *", "Institution / Ordre / Université *")}
+                            placeholder="Ex.: Ordem dos Economistas de Angola (OEA)"
+                            value={ptName}
+                            onChange={(e) => setPtName(e.target.value)}
+                            required
+                          />
+                          <Input
+                            label={t3("Sigla", "Acronym", "Sigle")}
+                            placeholder="OEA / OCPCA / OEAng / UAN"
+                            value={ptAcronym}
+                            onChange={(e) => setPtAcronym(e.target.value)}
+                          />
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-zinc-700">
+                              {t3("Enquadramento Institucional *", "Institutional Category *", "Catégorie Institutionnelle *")}
+                            </label>
+                            <select
+                              value={ptType}
+                              onChange={(e) => setPtType(e.target.value as PartnerType)}
+                              className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                            >
+                              <option value="professional_order">{t3("Ordem Profissional (OEA, OCPCA, OEAng)", "Professional Order", "Ordre Professionnel")}</option>
+                              <option value="university">{t3("Universidade / Centro de Investigação", "University / Research Center", "Université / R&D")}</option>
+                              <option value="bank">{t3("Banco Comercial / Desenvolvimento", "Commercial / Development Bank", "Banque")}</option>
+                              <option value="dfi">{t3("Instituição Multilateral (DFI)", "Multilateral / DFI", "IFI")}</option>
+                              <option value="government">{t3("Governo / Ministério / Agência", "Government / Ministry", "Gouvernement / Ministère")}</option>
+                              <option value="association">{t3("Associação / Câmara Empresarial", "Business Association", "Association")}</option>
+                            </select>
+                          </div>
+                          <Input
+                            label={t3("Programa de Parceria", "Partnership Program", "Programme")}
+                            value={ptProgram}
+                            onChange={(e) => setPtProgram(e.target.value)}
+                          />
+                          <Input
+                            label={t3("Representante / Contacto", "Representative Name", "Représentant")}
+                            value={ptContact}
+                            onChange={(e) => setPtContact(e.target.value)}
+                          />
+                          <Input
+                            label="E-mail Institucional *"
+                            type="email"
+                            value={ptEmail}
+                            onChange={(e) => setPtEmail(e.target.value)}
+                            required
+                          />
+                          <Input
+                            label={t3("Telefone / WhatsApp", "Phone / WhatsApp", "Téléphone")}
+                            value={ptPhone}
+                            onChange={(e) => setPtPhone(e.target.value)}
+                          />
+                          <Input
+                            label={t3("País (ISO)", "Country (ISO)", "Pays (ISO)")}
+                            value={ptCountry}
+                            onChange={(e) => setPtCountry(e.target.value)}
+                          />
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-zinc-700">
+                              {t3("Anexar Ofício / Minuta de Protocolo (PDF/DOCX · opcional)", "Attach Letter / Draft Protocol (PDF/DOCX)", "Joindre Courrier / Protocole (PDF/DOCX)")}
+                            </label>
+                            <input
+                              type="file"
+                              accept=".pdf,.docx,.doc,.png,.jpg,.jpeg"
+                              onChange={(e) => setPtDocFile(e.target.files?.[0] ?? null)}
+                              className="block w-full text-xs text-zinc-700 file:mr-2 file:rounded-lg file:border-0 file:bg-teal-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                            />
+                          </div>
+                          <div>
+                            <label className="mb-1 block text-xs font-medium text-zinc-700">
+                              {t3("Logótipo Oficial (para Feed de Publicidade · opcional)", "Official Logo (for Public Feed)", "Logo Officiel (Vitrine Publique)")}
+                            </label>
+                            <input
+                              type="file"
+                              accept="image/png,image/jpeg,image/webp"
+                              onChange={async (e) => {
+                                const f = e.target.files?.[0];
+                                if (!f) {
+                                  setPtLogoUri("");
+                                  return;
+                                }
+                                if (f.size > 450 * 1024) {
+                                  toast.error(t3("Logótipo máx. 450 KB.", "Logo max 450 KB.", "Logo max 450 Ko."));
+                                  return;
+                                }
+                                setPtLogoUri(await readFileAsDataUri(f));
+                              }}
+                              className="block w-full text-xs text-zinc-700 file:mr-2 file:rounded-lg file:border-0 file:bg-zinc-200 file:px-3 file:py-1.5 file:text-xs file:font-medium"
+                            />
+                          </div>
+                        </div>
+
+                        <Textarea
+                          label={t3("Âmbito proposto / Plano Piloto 90 Dias", "Proposed scope / 90-Day Pilot notes", "Périmètre proposé / Pilote 90 Jours")}
+                          rows={2}
+                          value={ptNotes}
+                          onChange={(e) => setPtNotes(e.target.value)}
+                        />
+                        <Button type="submit" loading={publicBusy}>
+                          <Handshake className="h-4 w-4" />
+                          {t3("Submeter Parceria Institucional", "Submit Institutional Partnership", "Soumettre le Partenariat")}
+                        </Button>
+                      </form>
+                    )
+                  ) : null}
                 </Card>
               </div>
             </div>
+
+            <LandingPartnersFeed compact />
           </div>
         ) : staffLoading ? (
           <PageLoader message={t3("A autenticar ambiente Summit...", "Loading Summit workspace...", "Chargement de l'espace Sommet...")} />
@@ -796,6 +1018,12 @@ export function SummitPortalView() {
                 <Button type="button" size="sm" variant={staffTab === "sponsors" ? "primary" : "outline"} onClick={() => setStaffTab("sponsors")}>
                   <Award className="h-3.5 w-3.5" />
                   {t3("Patrocínios & Stands", "Sponsors & Stands", "Sponsors & Stands")} ({sponsors.length})
+                </Button>
+              ) : null}
+              {perms.has("manage_sponsors") || perms.has("manage_budget") || perms.has("view_analytics") ? (
+                <Button type="button" size="sm" variant={staffTab === "partnerships" ? "primary" : "outline"} onClick={() => setStaffTab("partnerships")}>
+                  <Handshake className="h-3.5 w-3.5" />
+                  {t3("Parcerias Institucionais", "Institutional Partnerships", "Partenariats")}
                 </Button>
               ) : null}
               {perms.has("manage_team") ? (
@@ -1155,6 +1383,14 @@ export function SummitPortalView() {
                   </table>
                 </div>
               </Card>
+            ) : null}
+
+            {staffTab === "partnerships" ? (
+              <PartnershipsManagerCard
+                mode="summit"
+                canEdit={perms.has("manage_sponsors") || perms.has("manage_budget")}
+                onPublicFeedUpdated={() => void loadCharter()}
+              />
             ) : null}
 
             {staffTab === "team" && perms.has("manage_team") ? (

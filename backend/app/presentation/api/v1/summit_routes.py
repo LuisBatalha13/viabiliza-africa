@@ -11,12 +11,18 @@ from flask import Blueprint, g, jsonify, request
 import jwt
 
 from app.di.container import Container
+from app.domain.catalog.partnerships_catalog import PARTNERSHIP_PROGRAM_TEMPLATES
 from app.domain.catalog.summit_2028_framework import (
     SUMMIT_ALL_PERMISSIONS,
     SUMMIT_CHARTER_PILOT_BUDGET,
     SUMMIT_ROLE_DEFINITIONS,
 )
 from app.domain.enums.user_role import UserRole
+from app.presentation.api.v1.partnership_http_helpers import (
+    handle_add_attachment,
+    handle_create_partnership,
+    handle_download_attachment,
+)
 
 summit_bp = Blueprint("summit", __name__, url_prefix="/api/v1/summit")
 
@@ -142,6 +148,13 @@ def get_summit_charter():
     """Carta Estratégica pública, funções, orçamento piloto e métricas do Summit 2028."""
     container: Container = summit_bp.container  # type: ignore[attr-defined]
     summary = container.summit_repository.get_summit_dashboard_summary()
+    sponsors_res = container.summit_repository.list_sponsors()
+    partners_repo = getattr(container, "partnerships_repository", None)
+    pub_partners = (
+        partners_repo.list_public_partners_feed(summit_sponsors=sponsors_res.get("items") or [])
+        if partners_repo is not None
+        else {"items": [], "total": 0}
+    )
     return (
         jsonify(
             {
@@ -150,12 +163,15 @@ def get_summit_charter():
                 "candidate_hosts": ["Gaborone — Botswana", "Windhoek — Namíbia", "Luanda — Angola"],
                 "role_definitions": SUMMIT_ROLE_DEFINITIONS,
                 "pilot_budget": SUMMIT_CHARTER_PILOT_BUDGET,
+                "partnership_programs": PARTNERSHIP_PROGRAM_TEMPLATES,
+                "public_partners": pub_partners.get("items") or [],
                 "public_kpis": {
                     "delegates_total": summary["kpis"]["delegates_total"],
                     "countries_represented": summary["kpis"]["countries_represented"],
                     "projects_total": summary["kpis"]["projects_total"],
                     "pipeline_capex_usd": summary["kpis"]["pipeline_capex_usd"],
                     "sponsors_count": summary["kpis"]["sponsors_count"],
+                    "partners_count": pub_partners.get("total", 0),
                 },
             }
         ),
@@ -416,3 +432,94 @@ def summit_update_team_member(member_id: UUID):
     if updated is None:
         return jsonify({"error": {"code": "not_found", "message": "Membro da equipa Summit não encontrado."}}), 404
     return jsonify({"item": updated}), 200
+
+
+# ── Parcerias Institucionais & Anexos (Portal Summit) ────────────────────────
+@summit_bp.post("/public/apply-partnership")
+def summit_public_partnership_apply():
+    """Submissão pública de Proposta de Parceria Institucional (Ordens, Universidades, Bancos, Governos)."""
+    body = request.get_json(silent=True) or {}
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    return handle_create_partnership(
+        container.partnerships_repository,
+        body,
+        default_source="summit_portal",
+        allow_public_status=False,
+    )
+
+
+@summit_bp.get("/partnerships")
+@_require_summit_permission("manage_sponsors", "manage_budget", "view_analytics")
+def summit_list_partnerships():
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    res = container.partnerships_repository.list_partnerships(
+        status=(request.args.get("status") or "").strip() or None,
+        partner_type=(request.args.get("partner_type") or "").strip() or None,
+        search=(request.args.get("search") or "").strip() or None,
+    )
+    return jsonify(res), 200
+
+
+@summit_bp.post("/partnerships")
+@_require_summit_permission("manage_sponsors", "manage_budget")
+def summit_create_partnership():
+    body = request.get_json(silent=True) or {}
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    return handle_create_partnership(
+        container.partnerships_repository,
+        body,
+        default_source="summit_portal",
+        allow_public_status=True,
+    )
+
+
+@summit_bp.patch("/partnerships/<uuid:partnership_id>")
+@_require_summit_permission("manage_sponsors", "manage_budget")
+def summit_update_partnership(partnership_id: UUID):
+    body = request.get_json(silent=True) or {}
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    try:
+        updated = container.partnerships_repository.update_partnership(partnership_id, body)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+    if updated is None:
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+    return jsonify({"item": updated}), 200
+
+
+@summit_bp.get("/partnerships/<uuid:partnership_id>/attachments")
+@_require_summit_permission("manage_sponsors", "manage_budget", "view_analytics")
+def summit_list_partnership_attachments(partnership_id: UUID):
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    return jsonify(container.partnerships_repository.list_attachments(partnership_id=partnership_id)), 200
+
+
+@summit_bp.post("/partnerships/<uuid:partnership_id>/attachments")
+@_require_summit_permission("manage_sponsors", "manage_budget")
+def summit_add_partnership_attachment(partnership_id: UUID):
+    body = dict(request.get_json(silent=True) or {})
+    body["partnership_id"] = str(partnership_id)
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    actor = g.summit_actor
+    return handle_add_attachment(
+        container.partnerships_repository,
+        body,
+        uploaded_by_label=str(actor.get("full_name") or actor.get("email") or "Summit Staff"),
+    )
+
+
+@summit_bp.get("/partnerships/attachments/<uuid:att_id>/download")
+@_require_summit_permission("manage_sponsors", "manage_budget", "view_analytics")
+def summit_download_partnership_attachment(att_id: UUID):
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    return handle_download_attachment(container.partnerships_repository, att_id)
+
+
+@summit_bp.delete("/partnerships/attachments/<uuid:att_id>")
+@_require_summit_permission("manage_sponsors", "manage_budget")
+def summit_delete_partnership_attachment(att_id: UUID):
+    container: Container = summit_bp.container  # type: ignore[attr-defined]
+    deleted = container.partnerships_repository.delete_attachment(att_id)
+    if not deleted:
+        return jsonify({"error": {"code": "not_found", "message": "Anexo não encontrado."}}), 404
+    return jsonify({"deleted": True}), 200

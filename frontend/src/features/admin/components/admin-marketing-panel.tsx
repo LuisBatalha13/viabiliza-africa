@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   Globe2,
   Mail,
+  Paperclip,
   Plus,
   RefreshCw,
   Send,
@@ -34,6 +35,8 @@ import {
   type MarketingOverview,
 } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
+import { PartnershipAttachmentsModal } from "@/features/partnerships/components/partnership-attachments-modal";
+import { PartnershipsManagerCard } from "@/features/partnerships/components/partnerships-manager-card";
 
 const CATEGORY_OPTIONS = [
   { id: "government", pt: "Governo / Ministério", en: "Government / Ministry", fr: "Gouvernement / Ministère" },
@@ -96,6 +99,7 @@ export function AdminMarketingPanel() {
   const [ctaLabel, setCtaLabel] = useState("");
   const [ctaUrl, setCtaUrl] = useState("https://www.viabiliza-africa.com");
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [contactAttTarget, setContactAttTarget] = useState<MarketingContact | null>(null);
 
   const loadAll = useCallback(async () => {
     try {
@@ -881,6 +885,15 @@ export function AdminMarketingPanel() {
                             type="button"
                             size="sm"
                             variant="outline"
+                            onClick={() => setContactAttTarget(c)}
+                            title={t3("Anexar ofícios/propostas a este contacto", "Attach letters/documents", "Joindre documents")}
+                          >
+                            <Paperclip className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
                             onClick={() => {
                               setSendMode("custom");
                               setCustomEmails(c.email);
@@ -960,6 +973,16 @@ export function AdminMarketingPanel() {
           </table>
         </div>
       </Card>
+
+      <PartnershipsManagerCard mode="admin" canEdit />
+
+      <PartnershipAttachmentsModal
+        open={Boolean(contactAttTarget)}
+        onClose={() => setContactAttTarget(null)}
+        entityLabel={contactAttTarget?.organization || contactAttTarget?.full_name || ""}
+        marketingContactId={contactAttTarget?.id}
+        mode="admin"
+      />
     </div>
   );
 }
