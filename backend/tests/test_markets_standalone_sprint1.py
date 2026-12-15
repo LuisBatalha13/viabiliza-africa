@@ -28,6 +28,13 @@ from app.domain.catalog.sadc_markets_seed import (  # noqa: E402
     get_seed_sovereign_yields,
 )
 from app.domain.exceptions.domain_exceptions import ValidationError  # noqa: E402
+from app.domain.financial.market_analytics import (  # noqa: E402
+    build_company_ohlc_series,
+    build_exchange_liquidity_and_hhi,
+    build_issuer_360_analytics,
+    build_proprietary_indices,
+)
+from app.infrastructure.supabase.market_repository import _normalize_company_row  # noqa: E402
 from app.presentation.api.v1.market_routes import public_markets_bp  # noqa: E402
 from app.presentation.schemas.subscription_schemas import (  # noqa: E402
     CheckoutQuerySchema,
@@ -165,6 +172,61 @@ class MarketsStandaloneSprint1TestCase(unittest.TestCase):
 
         missing_res = self.client.get("/api/v1/public/markets/companies/NONEXISTENT")
         self.assertEqual(missing_res.status_code, 404)
+
+    def test_sprint2_proprietary_indices_ohlc_hhi_and_issuer_360(self) -> None:
+        companies = get_seed_market_companies()
+        yields = get_seed_sovereign_yields()
+
+        # 1. Proprietary iViabilizA+ Indices (including Capped 20% and OT-NR)
+        indices = build_proprietary_indices(companies, yields)
+        codes = [ix["code"] for ix in indices]
+        self.assertEqual(codes, ["iVAB-AO", "iVAB-AO20", "iVAB-AO20-USD", "iVAB-SADC", "iVAB-OT"])
+        ao20 = next(ix for ix in indices if ix["code"] == "iVAB-AO20")
+        self.assertEqual(len(ao20["series"]), 60)
+        self.assertEqual(ao20["constituents_count"], 7)
+        for wt in ao20["weights"]:
+            self.assertLessEqual(wt["effective_weight_pct"], 20.01)
+
+        # 2. HHI Exchange Concentration
+        hhi_map = build_exchange_liquidity_and_hhi(companies, target_ccy="AOA")
+        self.assertIn("BODIVA", hhi_map)
+        self.assertGreater(hhi_map["BODIVA"]["hhi"], 1500)
+        self.assertIn(hhi_map["BODIVA"]["top1_ticker"], {"BAIAAAAA", "BFAAAAAA", "UNTLAAAA"})
+
+        # 3. 60-Session OHLC + MM20 + MM50 + 360 Analytics on Public Endpoint
+        co_res = self.client.get("/api/v1/public/markets/companies/BAIAAAAA?currency=AOA")
+        self.assertEqual(co_res.status_code, 200)
+        comp = co_res.get_json()["company"]
+        ohlc = comp["ohlc_series"]
+        self.assertEqual(len(ohlc["bars"]), 60)
+        self.assertIn("mm20", ohlc["bars"][-1])
+        self.assertIn("mm50", ohlc["bars"][-1])
+        self.assertGreaterEqual(ohlc["stats"]["high_52w"], comp["latest_price"])
+
+        a360 = comp["analytics_360"]
+        self.assertGreater(a360["liquidity"]["days_to_exit_500k_usd"], 0)
+        self.assertGreater(a360["state_exposure"]["overall_score"], 0)
+        self.assertIn(a360["financial_soundness"]["grade"], {"A", "B+", "B", "C"})
+
+        # 4. Dynamic Multiple Coherence (fixes stale DB P/E after market_cap update)
+        stale_row = {
+            "ticker": "BAIAAAAA",
+            "market_cap": 1_769_950_000_000.0,
+            "net_income_ttm": 168_000_000_000.0,
+            "ebitda_ttm": 225_000_000_000.0,
+            "total_equity": 642_000_000_000.0,
+            "net_debt": -74_525_000_000.0,
+            "pe_ratio": 6.31,
+            "ev_ebitda": 4.38,
+        }
+        norm = _normalize_company_row(stale_row)
+        self.assertAlmostEqual(norm["pe_ratio"], 10.54, places=2)
+        self.assertGreater(norm["ev_ebitda"], 7.0)
+
+        # Public snapshot exposes all 5 proprietary indices too
+        snap_res = self.client.get("/api/v1/public/markets/snapshot?currency=AOA")
+        self.assertEqual(snap_res.status_code, 200)
+        self.assertEqual(len(snap_res.get_json()["indices"]), 5)
 
 
 if __name__ == "__main__":

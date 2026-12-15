@@ -15,6 +15,12 @@ from app.domain.catalog.sadc_markets_seed import MARKET_EXCHANGES
 from app.domain.entities.user import User
 from app.domain.enums.user_role import UserRole
 from app.domain.exceptions.domain_exceptions import EntityNotFoundError, ValidationError
+from app.domain.financial.market_analytics import (
+    build_company_ohlc_series,
+    build_exchange_liquidity_and_hhi,
+    build_issuer_360_analytics,
+    build_proprietary_indices,
+)
 from app.domain.repositories.fx_rate_repository import IFxRateRepository
 from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
 from app.domain.repositories.market_repository import IMarketRepository
@@ -106,7 +112,12 @@ class GetMarketsOverviewUseCase:
                 }
             )
 
-        # Estatísticas agregadas por bolsa (sobre todo o universo)
+        # Estatísticas agregadas por bolsa + HHI concentração & liquidez (sobre todo o universo)
+        hhi_map = build_exchange_liquidity_and_hhi(
+            all_companies,
+            target_ccy=target_ccy,
+            convert_fn=fx_service.convert_amount,
+        )
         exchange_stats: list[dict[str, Any]] = []
         for ex in MARKET_EXCHANGES:
             ex_rows = [r for r in all_companies if str(r.get("exchange_code") or "").upper() == ex["code"]]
@@ -114,6 +125,7 @@ class GetMarketsOverviewUseCase:
                 fx_service.convert_amount(float(r.get("market_cap") or 0.0), str(r.get("currency") or "USD"), target_ccy)
                 for r in ex_rows
             )
+            hhi_meta = hhi_map.get(ex["code"], {})
             exchange_stats.append(
                 {
                     **ex,
@@ -121,6 +133,11 @@ class GetMarketsOverviewUseCase:
                     "total_market_cap_display": round(ex_mcap, 2),
                     "median_ev_ebitda": _median_clean([r.get("ev_ebitda") or 0.0 for r in ex_rows]),
                     "median_pe": _median_clean([r.get("pe_ratio") or 0.0 for r in ex_rows]),
+                    "hhi": hhi_meta.get("hhi", 0),
+                    "hhi_status": hhi_meta.get("hhi_status", "diversified"),
+                    "top1_ticker": hhi_meta.get("top1_ticker", "—"),
+                    "top1_weight_pct": hhi_meta.get("top1_weight_pct", 0.0),
+                    "daily_turnover_display": hhi_meta.get("daily_turnover_display", 0.0),
                 }
             )
 
@@ -149,6 +166,11 @@ class GetMarketsOverviewUseCase:
             "display_currency": target_ccy,
             "fx_snapshot": fx_service.get_fx_snapshot(),
             "exchanges": exchange_stats,
+            "indices": build_proprietary_indices(
+                all_companies,
+                yields,
+                convert_fn=fx_service.convert_amount,
+            ),
             "summary": summary,
             "companies": enriched_companies,
             "sovereign_yields": yields,
@@ -178,6 +200,17 @@ class GetMarketCompanyDetailUseCase:
             if str(c.get("ticker")).upper() != str(company.get("ticker")).upper()
         ]
         yields = self._markets.list_sovereign_yields(country=company.get("country"))
+        ohlc = build_company_ohlc_series(
+            company,
+            target_ccy=src_ccy,
+            convert_fn=fx_service.convert_amount,
+        )
+        analytics_360 = build_issuer_360_analytics(
+            company,
+            same_sector,
+            yields,
+            convert_fn=fx_service.convert_amount,
+        )
 
         return {
             "company": {
@@ -185,6 +218,8 @@ class GetMarketCompanyDetailUseCase:
                 "display_currency": target_ccy,
                 "price_display": round(fx_service.convert_amount(float(company.get("latest_price") or 0.0), src_ccy, target_ccy), 4),
                 "market_cap_display": round(fx_service.convert_amount(float(company.get("market_cap") or 0.0), src_ccy, target_ccy), 2),
+                "ohlc_series": ohlc,
+                "analytics_360": analytics_360,
             },
             "sector_peers": same_sector[:6],
             "country_sovereign_yields": yields,

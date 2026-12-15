@@ -48,6 +48,8 @@ export interface MarketCompany {
   source_provider: string;
   price_history: MarketPricePoint[];
   annual_financials: MarketAnnualFinancial[];
+  ohlc_series?: CompanyOhlcSeries;
+  analytics_360?: IssuerAnalytics360;
   description?: string | null;
   quote_updated_at?: string;
   // Campos enriquecidos pelo backend na moeda seleccionada
@@ -70,6 +72,93 @@ export interface SovereignYieldItem {
   as_of_date: string;
 }
 
+export interface OhlcBar {
+  date: string;
+  label: string;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+  volume: number;
+  mm20: number;
+  mm50: number;
+}
+
+export interface CompanyOhlcSeries {
+  currency: string;
+  bars: OhlcBar[];
+  stats: {
+    high_52w: number;
+    low_52w: number;
+    avg_daily_volume_3m: number;
+    avg_daily_amount_3m: number;
+    sessions_with_trades_3m: number;
+    latest_mm20: number;
+    latest_mm50: number;
+  };
+}
+
+export interface IssuerAnalytics360 {
+  liquidity: {
+    daily_turnover_native: number;
+    daily_turnover_usd: number;
+    days_to_exit_500k_usd: number;
+    annualized_turnover_pct: number;
+    liquidity_tier: "high" | "moderate" | "low";
+  };
+  state_exposure: {
+    sovereign_debt_share_pct: number;
+    public_sector_contracts_or_credit_pct: number;
+    state_ownership_pct: number;
+    overall_score: number;
+    sensitivity: "high" | "moderate" | "low";
+  };
+  financial_soundness: {
+    estimated_solvency_pct: number;
+    regulatory_minimum_pct: number;
+    net_debt_to_ebitda: number;
+    capm_rf_pct: number;
+    capm_ke_pct: number;
+    roe_pct: number;
+    roe_spread_over_ke_pp: number;
+    peer_median_pe: number;
+    peer_median_roe_pct: number;
+    peer_median_ebitda_margin_pct: number;
+    grade: string;
+  };
+  analytical_read: {
+    strengths: string[];
+    risks: string[];
+    opportunities: string[];
+  };
+}
+
+export interface ProprietaryMarketIndex {
+  code: string;
+  name_pt: string;
+  name_en: string;
+  name_fr: string;
+  currency: string;
+  cap_pct?: number | null;
+  base_value: number;
+  latest_value: number;
+  change_1d_pct: number;
+  change_30d_pct: number;
+  change_period_pct: number;
+  high_period: number;
+  low_period: number;
+  constituents_count: number;
+  avg_yield_pct?: number;
+  weights: Array<{
+    ticker: string;
+    company_name: string;
+    exchange_code: string;
+    raw_weight_pct: number;
+    effective_weight_pct: number;
+  }>;
+  series: Array<{ date: string; label: string; value: number }>;
+}
+
 export interface MarketExchangeStat {
   code: string;
   name: string;
@@ -80,6 +169,11 @@ export interface MarketExchangeStat {
   total_market_cap_display: number;
   median_ev_ebitda: number;
   median_pe: number;
+  hhi?: number;
+  hhi_status?: "highly_concentrated" | "moderately_concentrated" | "diversified";
+  top1_ticker?: string;
+  top1_weight_pct?: number;
+  daily_turnover_display?: number;
 }
 
 export interface MarketsOverviewResponse {
@@ -93,6 +187,7 @@ export interface MarketsOverviewResponse {
     rates: Record<string, number>;
   };
   exchanges: MarketExchangeStat[];
+  indices?: ProprietaryMarketIndex[];
   summary: {
     total_companies: number;
     universe_total: number;
@@ -307,7 +402,13 @@ export interface PublicMarketsSnapshotResponse {
     tier: string;
     listed_count: number;
     total_market_cap_display: number;
+    hhi?: number;
+    hhi_status?: string;
+    top1_ticker?: string;
+    top1_weight_pct?: number;
+    daily_turnover_display?: number;
   }>;
+  indices?: ProprietaryMarketIndex[];
   bodiva_companies: PublicMarketCompanySnapshot[];
   companies: PublicMarketCompanySnapshot[];
   sovereign_yields: SovereignYieldItem[];

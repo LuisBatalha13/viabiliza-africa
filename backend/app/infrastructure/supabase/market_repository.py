@@ -55,6 +55,19 @@ def _normalize_company_row(row: dict[str, Any]) -> dict[str, Any]:
             out[num_col] = _safe_float(out[num_col], 0.0)
     out.setdefault("price_history", [])
     out.setdefault("annual_financials", [])
+    mcap = out.get("market_cap") or 0.0
+    net_inc = out.get("net_income_ttm") or 0.0
+    ebitda = out.get("ebitda_ttm") or 0.0
+    equity = out.get("total_equity") or 0.0
+    net_debt = out.get("net_debt") or 0.0
+    if mcap > 0 and net_inc > 0:
+        out["pe_ratio"] = round(mcap / net_inc, 2)
+    if mcap > 0 and equity > 0:
+        out["pbv_ratio"] = round(mcap / equity, 2)
+    if mcap > 0 and ebitda > 0:
+        ev = max(mcap + net_debt, float(out.get("enterprise_value") or 0.0))
+        out["enterprise_value"] = round(ev, 2)
+        out["ev_ebitda"] = round(ev / ebitda, 2)
     return out
 
 

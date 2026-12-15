@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { MarketingShell } from "@/features/marketing/components/marketing-shell";
+import { PriceChartPro } from "@/features/markets/components/price-chart-pro";
 import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
 import type { PublicMarketCompanyProfileResponse } from "@/lib/types/markets";
@@ -51,17 +52,6 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
   }, [ticker]);
 
   const c = data?.company;
-  const pts = c?.price_history ?? [];
-  const vals = pts.map((p) => p.price);
-  const minV = vals.length ? Math.min(...vals) : 0;
-  const maxV = vals.length ? Math.max(...vals) : 1;
-  const span = Math.max(maxV - minV, 0.01);
-  const coords = pts.map((p, idx) => {
-    const x = 16 + (idx / Math.max(pts.length - 1, 1)) * 488;
-    const y = 122 - ((p.price - minV) / span) * 104;
-    return { x, y, ...p };
-  });
-  const pathD = coords.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
 
   return (
     <MarketingShell>
@@ -122,22 +112,13 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                 </div>
               </div>
 
-              {pts.length >= 2 ? (
-                <div className="mt-6 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
-                  <div className="mb-1 flex justify-between text-[11px] text-zinc-500">
-                    <span>{t3("Tendência Recente", "Recent Price Trend", "Tendance Récente")} ({c.currency})</span>
-                    <span>
-                      Min {minV.toLocaleString(intlLocale)} · Max {maxV.toLocaleString(intlLocale)}
-                    </span>
-                  </div>
-                  <svg viewBox="0 0 520 140" className="h-32 w-full">
-                    <path d={pathD} fill="none" stroke="#0B2265" strokeWidth="2.5" strokeLinecap="round" />
-                    {coords.map((pt) => (
-                      <circle key={pt.label} cx={pt.x} cy={pt.y} r="3.2" fill="#F5A623" stroke="#0B2265" strokeWidth="1.2" />
-                    ))}
-                  </svg>
-                </div>
-              ) : null}
+              <div className="mt-6">
+                <PriceChartPro
+                  ohlc={c.ohlc_series}
+                  fallbackPoints={c.price_history}
+                  currency={c.currency}
+                />
+              </div>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-4">
                 <div className="rounded-xl border border-zinc-200 p-3 text-xs">

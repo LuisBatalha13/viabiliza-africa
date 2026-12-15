@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 
 import { AeoObservatoryPanel } from "@/features/markets/components/aeo-observatory-panel";
+import { PriceChartPro } from "@/features/markets/components/price-chart-pro";
+import { ProprietaryIndicesExplorer } from "@/features/markets/components/proprietary-indices-explorer";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -38,7 +40,7 @@ import type {
   SovereignYieldItem,
 } from "@/lib/types/markets";
 
-type MarketsTab = "board" | "screener" | "yields" | "tearsheet";
+type MarketsTab = "board" | "indices" | "screener" | "yields" | "tearsheet";
 
 const DISPLAY_CURRENCIES = ["AOA", "USD", "ZAR", "EUR", "MZN", "BWP", "ZMW", "NAD", "MUR"] as const;
 
@@ -75,71 +77,6 @@ function freshnessBadge(freshness: string, locale: string) {
     default:
       return { label: tri(locale, "EOD / Curadoria", "EOD / Curated", "EOD / Consolidé"), variant: "default" as const };
   }
-}
-
-function PriceChartSvg({
-  points,
-  currency,
-  locale,
-  intlLocale,
-}: {
-  points: Array<{ label: string; price: number }>;
-  currency: string;
-  locale: string;
-  intlLocale: string;
-}) {
-  if (!points || points.length < 2) {
-    return (
-      <div className="flex h-36 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-500">
-        {tri(locale, "Sem série histórica suficiente", "Insufficient historical series", "Série historique insuffisante")}
-      </div>
-    );
-  }
-  const vals = points.map((p) => p.price);
-  const minV = Math.min(...vals);
-  const maxV = Math.max(...vals);
-  const span = Math.max(maxV - minV, 0.01);
-  const w = 520;
-  const h = 140;
-  const padX = 16;
-  const padY = 18;
-  const coords = points.map((p, idx) => {
-    const x = padX + (idx / (points.length - 1)) * (w - padX * 2);
-    const y = h - padY - ((p.price - minV) / span) * (h - padY * 2);
-    return { x, y, ...p };
-  });
-  const pathD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
-  const areaD = `${pathD} L${coords[coords.length - 1].x.toFixed(1)},${h - padY} L${coords[0].x.toFixed(1)},${h - padY} Z`;
-
-  return (
-    <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-      <div className="mb-1 flex items-center justify-between text-[11px] text-slate-500">
-        <span>{tri(locale, `Evolução Histórica (${currency})`, `Historical Price (${currency})`, `Évolution Historique (${currency})`)}</span>
-        <span>
-          {tri(locale, "Mín", "Min", "Min")}: <strong>{minV.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</strong> · {tri(locale, "Máx", "Max", "Max")}:{" "}
-          <strong>{maxV.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</strong>
-        </span>
-      </div>
-      <svg viewBox={`0 0 ${w} ${h}`} className="h-36 w-full overflow-visible">
-        <defs>
-          <linearGradient id="mktAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0B2265" stopOpacity="0.25" />
-            <stop offset="100%" stopColor="#0B2265" stopOpacity="0.02" />
-          </linearGradient>
-        </defs>
-        <path d={areaD} fill="url(#mktAreaGrad)" />
-        <path d={pathD} fill="none" stroke="#0B2265" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-        {coords.map((c) => (
-          <circle key={`${c.label}-${c.x}`} cx={c.x} cy={c.y} r="3.2" fill="#F5A623" stroke="#0B2265" strokeWidth="1.2" />
-        ))}
-      </svg>
-      <div className="mt-1 flex justify-between text-[10px] text-slate-400">
-        <span>{points[0]?.label}</span>
-        <span>{points[Math.floor(points.length / 2)]?.label}</span>
-        <span>{points[points.length - 1]?.label}</span>
-      </div>
-    </div>
-  );
 }
 
 export default function MercadosPage() {
@@ -586,9 +523,10 @@ export default function MercadosPage() {
           {(
             [
               ["board", tri(locale, "Painel Angola + SADC", "Angola + SADC Market Board", "Tableau Angola + SADC")],
+              ["indices", tri(locale, "Índices iViabilizA+ & Liquidez HHI", "iViabilizA+ Indices & HHI Liquidity", "Indices iViabilizA+ & Liquidité HHI")],
               ["screener", tri(locale, "Screener de Comparáveis (Comps)", "Comparable Multiples Screener", "Screener de Comparables (Comps)")],
               ["yields", tri(locale, "Renda Fixa Soberana & CAPM Rf", "Sovereign Debt & CAPM Rf", "Dette Souveraine & MEDAF Rf")],
-              ["tearsheet", tri(locale, "Ficha da Cotada (Tearsheet)", "Company Tearsheet", "Fiche Valeur (Tearsheet)")],
+              ["tearsheet", tri(locale, "Ficha da Cotada (Tearsheet 360°)", "Company Tearsheet 360°", "Fiche Valeur (Tearsheet 360°)")],
             ] as const
           ).map(([k, label]) => (
             <button
@@ -723,6 +661,72 @@ export default function MercadosPage() {
             </table>
           </div>
         </Card>
+      ) : null}
+
+      {/* TAB 1B: ÍNDICES PROPRIETÁRIOS & LIQUIDEZ / CONCENTRAÇÃO HHI */}
+      {tab === "indices" ? (
+        <div className="space-y-4">
+          {overview?.indices && overview.indices.length > 0 ? (
+            <ProprietaryIndicesExplorer indices={overview.indices} />
+          ) : null}
+
+          <Card variant="panel">
+            <CardHeader
+              eyebrow={tri(locale, "Microestrutura & Concentração por Bolsa", "Market Microstructure & Exchange Concentration", "Microstructure & Concentration Boursière")}
+              title={tri(locale, "Índice de Concentração HHI & Liquidez Diária por Praça", "HHI Concentration Index & Daily Turnover by Exchange", "Indice de Concentration HHI & Liquidité Quotidienne")}
+              description={tri(
+                locale,
+                "HHI > 2.500 indica elevada concentração no maior emitente; HHI < 1.500 indica praça diversificada.",
+                "HHI > 2,500 indicates high single-issuer concentration; HHI < 1,500 signals diversification.",
+                "HHI > 2 500 indique une forte concentration ; HHI < 1 500 une place diversifiée.",
+              )}
+            />
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                    <th className="p-2.5 text-left">{tri(locale, "Bolsa", "Exchange", "Bourse")}</th>
+                    <th className="p-2.5 text-right">{tri(locale, "Cotadas", "Listed", "Cotées")}</th>
+                    <th className="p-2.5 text-right">{tri(locale, "Market Cap Total", "Total MCap", "Cap. Totale")}</th>
+                    <th className="p-2.5 text-right">{tri(locale, "Volume Diário", "Daily Turnover", "Volume Jour")}</th>
+                    <th className="p-2.5 text-right">HHI</th>
+                    <th className="p-2.5 text-left">{tri(locale, "Maior Emitente", "Top Issuer", "1er Émetteur")}</th>
+                    <th className="p-2.5 text-left">{tri(locale, "Concentração", "Regime", "Concentration")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(overview?.exchanges ?? []).map((ex) => (
+                    <tr key={ex.code} className="border-b border-slate-100">
+                      <td className="p-2.5 font-bold text-[#0B2265]">{ex.name}</td>
+                      <td className="p-2.5 text-right font-mono">{ex.listed_count}</td>
+                      <td className="p-2.5 text-right font-mono">{fmtCompact(ex.total_market_cap_display, displayCurrency, intlLocale)}</td>
+                      <td className="p-2.5 text-right font-mono">{fmtCompact(ex.daily_turnover_display, displayCurrency, intlLocale)}</td>
+                      <td className="p-2.5 text-right font-mono font-bold">{(ex.hhi ?? 0).toLocaleString(intlLocale)}</td>
+                      <td className="p-2.5 font-mono">{ex.top1_ticker ?? "—"} ({ex.top1_weight_pct?.toFixed(1) ?? "0"}%)</td>
+                      <td className="p-2.5">
+                        <Badge
+                          variant={
+                            ex.hhi_status === "highly_concentrated"
+                              ? "warning"
+                              : ex.hhi_status === "moderately_concentrated"
+                                ? "info"
+                                : "success"
+                          }
+                        >
+                          {ex.hhi_status === "highly_concentrated"
+                            ? tri(locale, "Elevada", "High", "Élevée")
+                            : ex.hhi_status === "moderately_concentrated"
+                              ? tri(locale, "Moderada", "Moderate", "Modérée")
+                              : tri(locale, "Diversificada", "Diversified", "Diversifiée")}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
       ) : null}
 
       {/* TAB 2: SCREENER DE COMPARÁVEIS */}
@@ -906,11 +910,10 @@ export default function MercadosPage() {
               </div>
 
               <div className="mt-4">
-                <PriceChartSvg
-                  points={selectedDetail.company.price_history}
+                <PriceChartPro
+                  ohlc={selectedDetail.company.ohlc_series}
+                  fallbackPoints={selectedDetail.company.price_history}
                   currency={selectedDetail.company.currency}
-                  locale={locale}
-                  intlLocale={intlLocale}
                 />
               </div>
 
@@ -946,6 +949,115 @@ export default function MercadosPage() {
                   </p>
                 </div>
               </div>
+
+              {/* 360 Analytics Grid: Liquidity, State Exposure & Financial Soundness */}
+              {selectedDetail.company.analytics_360 ? (
+                <div className="mt-5 grid gap-4 lg:grid-cols-3">
+                  {/* Liquidez & Dias para Sair */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#0B2265]">
+                        {tri(locale, "Liquidez & Microestrutura", "Liquidity & Exit", "Liquidité & Sortie")}
+                      </span>
+                      <Badge variant={selectedDetail.company.analytics_360.liquidity.liquidity_tier === "high" ? "success" : "warning"}>
+                        {selectedDetail.company.analytics_360.liquidity.liquidity_tier.toUpperCase()}
+                      </Badge>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Giro Diário (USD):", "Daily Turnover (USD):", "Volume Jour (USD) :")}</span>
+                      <strong className="font-mono">${selectedDetail.company.analytics_360.liquidity.daily_turnover_usd.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Dias p/ Sair (USD 500k):", "Days to Exit ($500k):", "Jours Sortie (500k$) :")}</span>
+                      <strong className="font-mono">{selectedDetail.company.analytics_360.liquidity.days_to_exit_500k_usd} d</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Rotatividade Anual:", "Annualized Turnover:", "Rotation Annuelle :")}</span>
+                      <strong className="font-mono">{selectedDetail.company.analytics_360.liquidity.annualized_turnover_pct}%</strong>
+                    </div>
+                  </div>
+
+                  {/* Exposição ao Estado (3 Camadas) */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#0B2265]">
+                        {tri(locale, "Exposição ao Estado (3 Camadas)", "State Exposure (3 Layers)", "Exposition à l'État (3 Couches)")}
+                      </span>
+                      <Badge variant={selectedDetail.company.analytics_360.state_exposure.sensitivity === "high" ? "danger" : "info"}>
+                        Score {selectedDetail.company.analytics_360.state_exposure.overall_score}%
+                      </Badge>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Dívida Pública / Tesouro:", "Sovereign Debt Share:", "Dette Publique :")}</span>
+                      <strong className="font-mono">{selectedDetail.company.analytics_360.state_exposure.sovereign_debt_share_pct}%</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Crédito / Contratos Públicos:", "Public Contracts / Credit:", "Contrats Publics :")}</span>
+                      <strong className="font-mono">{selectedDetail.company.analytics_360.state_exposure.public_sector_contracts_or_credit_pct}%</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Capital Estatal Estimado:", "Est. State Ownership:", "Capital Public Est. :")}</span>
+                      <strong className="font-mono">{selectedDetail.company.analytics_360.state_exposure.state_ownership_pct}%</strong>
+                    </div>
+                  </div>
+
+                  {/* Solidez Financeira & CAPM Spread */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-[#0B2265]">
+                        {tri(locale, "Solidez vs BNA / Pares", "Soundness vs Regulatory", "Solidité vs Régulateur")}
+                      </span>
+                      <Badge variant="success">Grade {selectedDetail.company.analytics_360.financial_soundness.grade}</Badge>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Solvabilidade Est. vs Mín.:", "Est. Solvency vs Min.:", "Solvabilité vs Min. :")}</span>
+                      <strong className="font-mono">
+                        {selectedDetail.company.analytics_360.financial_soundness.estimated_solvency_pct}% vs {selectedDetail.company.analytics_360.financial_soundness.regulatory_minimum_pct}%
+                      </strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Custo Capital Próprio (Ke):", "CAPM Cost of Equity (Ke):", "Coût Fonds Propres (Ke) :")}</span>
+                      <strong className="font-mono">{selectedDetail.company.analytics_360.financial_soundness.capm_ke_pct}%</strong>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">{tri(locale, "Spread (ROE − Ke):", "Economic Spread (ROE−Ke):", "Spread (ROE − Ke) :")}</span>
+                      <strong className={`font-mono ${selectedDetail.company.analytics_360.financial_soundness.roe_spread_over_ke_pp >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
+                        {selectedDetail.company.analytics_360.financial_soundness.roe_spread_over_ke_pp >= 0 ? "+" : ""}
+                        {selectedDetail.company.analytics_360.financial_soundness.roe_spread_over_ke_pp} p.p.
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+
+              {selectedDetail.company.analytics_360?.analytical_read ? (
+                <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-xs md:grid-cols-3">
+                  <div>
+                    <p className="font-bold text-emerald-800">{tri(locale, "Pontos Fortes", "Strengths", "Points Forts")}</p>
+                    <ul className="mt-1 space-y-1 text-slate-600">
+                      {selectedDetail.company.analytics_360.analytical_read.strengths.map((s) => (
+                        <li key={s}>• {s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="font-bold text-amber-800">{tri(locale, "Riscos-Chave", "Key Risks", "Risques Clés")}</p>
+                    <ul className="mt-1 space-y-1 text-slate-600">
+                      {selectedDetail.company.analytics_360.analytical_read.risks.map((r) => (
+                        <li key={r}>• {r}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <p className="font-bold text-[#0B2265]">{tri(locale, "Oportunidades", "Opportunities", "Opportunités")}</p>
+                    <ul className="mt-1 space-y-1 text-slate-600">
+                      {selectedDetail.company.analytics_360.analytical_read.opportunities.map((o) => (
+                        <li key={o}>• {o}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              ) : null}
             </Card>
 
             <Card variant="panel">

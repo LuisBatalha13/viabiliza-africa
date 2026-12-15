@@ -13,6 +13,12 @@ from app.di.container import Container
 from app.domain.catalog.plan_commercial_pricing import MARKETS_PLAN_CODES
 from app.domain.catalog.sadc_markets_seed import MARKET_EXCHANGES
 from app.domain.exceptions.domain_exceptions import ValidationError
+from app.domain.financial.market_analytics import (
+    build_company_ohlc_series,
+    build_exchange_liquidity_and_hhi,
+    build_issuer_360_analytics,
+    build_proprietary_indices,
+)
 from app.presentation.decorators.rbac import require_auth
 
 markets_bp = Blueprint("markets", __name__, url_prefix="/api/v1/markets")
@@ -170,6 +176,28 @@ def apply_aeo_macro_to_ipo(mandate_id: UUID):
     return jsonify(res), 200
 
 
+@markets_bp.get("/indices")
+@require_auth
+def get_proprietary_indices():
+    """Retorna a família completa de índices proprietários iViabilizA+ (AOA, USD, SADC, OT-NR) & HHI."""
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
+    all_companies = container.market_repository.list_companies()
+    yields = container.market_repository.list_sovereign_yields()
+    indices = build_proprietary_indices(
+        all_companies,
+        yields,
+        convert_fn=fx_service.convert_amount,
+    )
+    hhi = build_exchange_liquidity_and_hhi(
+        all_companies,
+        target_ccy=target_ccy,
+        convert_fn=fx_service.convert_amount,
+    )
+    return jsonify({"display_currency": target_ccy, "indices": indices, "exchange_hhi": hhi}), 200
+
+
 @public_markets_bp.get("/snapshot")
 def get_public_markets_snapshot():
     """Snapshot público para a landing independente /markets e rotas SEO /bolsa (sem autenticação)."""
@@ -217,6 +245,11 @@ def get_public_markets_snapshot():
         if (not ex_filter or str(c.get("exchange_code") or "").upper() == ex_filter)
     ]
 
+    hhi_map = build_exchange_liquidity_and_hhi(
+        all_companies,
+        target_ccy=target_ccy,
+        convert_fn=fx_service.convert_amount,
+    )
     exchanges_summary = []
     for ex in MARKET_EXCHANGES:
         ex_items = [c for c in all_companies if str(c.get("exchange_code") or "").upper() == ex["code"]]
@@ -224,11 +257,17 @@ def get_public_markets_snapshot():
             fx_service.convert_amount(float(r.get("market_cap") or 0.0), str(r.get("currency") or "USD"), target_ccy)
             for r in ex_items
         )
+        hhi_meta = hhi_map.get(ex["code"], {})
         exchanges_summary.append(
             {
                 **ex,
                 "listed_count": len(ex_items),
                 "total_market_cap_display": round(ex_mcap, 2),
+                "hhi": hhi_meta.get("hhi", 0),
+                "hhi_status": hhi_meta.get("hhi_status", "diversified"),
+                "top1_ticker": hhi_meta.get("top1_ticker", "—"),
+                "top1_weight_pct": hhi_meta.get("top1_weight_pct", 0.0),
+                "daily_turnover_display": hhi_meta.get("daily_turnover_display", 0.0),
             }
         )
 
@@ -246,6 +285,11 @@ def get_public_markets_snapshot():
                 "display_currency": target_ccy,
                 "fx_snapshot": fx_service.get_fx_snapshot(),
                 "exchanges": exchanges_summary,
+                "indices": build_proprietary_indices(
+                    all_companies,
+                    yields,
+                    convert_fn=fx_service.convert_amount,
+                ),
                 "bodiva_companies": bodiva_rows,
                 "companies": filtered,
                 "sovereign_yields": yields,
@@ -276,6 +320,24 @@ def get_public_market_company(ticker: str):
     src_ccy = str(company.get("currency") or "AOA")
     px = float(company.get("latest_price") or 0.0)
     mcap = float(company.get("market_cap") or 0.0)
+    sector_peers = [
+        c
+        for c in all_companies
+        if str(c.get("sector") or "") == str(company.get("sector") or "")
+        and str(c.get("ticker") or "").upper() != norm
+    ]
+    yields = container.market_repository.list_sovereign_yields()
+    ohlc = build_company_ohlc_series(
+        company,
+        target_ccy=src_ccy,
+        convert_fn=fx_service.convert_amount,
+    )
+    analytics_360 = build_issuer_360_analytics(
+        company,
+        sector_peers,
+        yields,
+        convert_fn=fx_service.convert_amount,
+    )
     peers = [
         {
             "ticker": c.get("ticker"),
@@ -300,6 +362,8 @@ def get_public_market_company(ticker: str):
                     "price_display": round(fx_service.convert_amount(px, src_ccy, target_ccy), 4),
                     "price_usd": round(fx_service.convert_amount(px, src_ccy, "USD"), 2),
                     "market_cap_display": round(fx_service.convert_amount(mcap, src_ccy, target_ccy), 2),
+                    "ohlc_series": ohlc,
+                    "analytics_360": analytics_360,
                 },
                 "peers": peers,
                 "fx_snapshot": fx_service.get_fx_snapshot(),

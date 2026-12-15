@@ -24,6 +24,7 @@ import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { MarketingShell } from "@/features/marketing/components/marketing-shell";
+import { ProprietaryIndicesExplorer } from "@/features/markets/components/proprietary-indices-explorer";
 import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
 import { periodLabel, periodSuffix, resolveDisplayAoa } from "@/lib/pricing/plan-price";
@@ -231,7 +232,12 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
         {loading && !snapshot ? (
           <PageLoader layout="section" />
         ) : (
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="space-y-6">
+            {snapshot?.indices && snapshot.indices.length > 0 ? (
+              <ProprietaryIndicesExplorer indices={snapshot.indices} />
+            ) : null}
+
+            <div className="grid gap-6 lg:grid-cols-3">
             <Card className="overflow-hidden border-zinc-200 bg-white p-0 lg:col-span-2">
               <div className="border-b border-zinc-200 bg-zinc-50 px-4 py-3 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-zinc-700">
@@ -333,6 +339,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 ))}
               </div>
             </Card>
+          </div>
           </div>
         )}
       </section>
