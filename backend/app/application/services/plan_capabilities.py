@@ -62,7 +62,27 @@ def build_plan_capabilities(plan: SubscriptionPlan) -> dict:
             features.get("markets_terminal")
             or features.get("markets_full_access")
             or features.get("ipo_valuation_module")
-            or plan.code in ("ipo_advisory", "enterprise", "academia_institutional", "government")
+            or plan.code
+            in (
+                "markets_investor",
+                "markets_institutional",
+                "ipo_advisory",
+                "enterprise",
+                "academia_institutional",
+                "government",
+            )
+        ),
+        "markets_institutional": bool(
+            features.get("markets_institutional")
+            or features.get("ipo_valuation_module")
+            or plan.code
+            in (
+                "markets_institutional",
+                "ipo_advisory",
+                "enterprise",
+                "academia_institutional",
+                "government",
+            )
         ),
         "aeo_simulator_and_export": bool(
             features.get("aeo_simulator_and_export")

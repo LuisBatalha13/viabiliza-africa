@@ -1,16 +1,21 @@
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid5, NAMESPACE_DNS
 
 from app.application.services.commercial_pricing_service import CommercialPricingService
 from app.application.services.plan_capabilities import build_plan_capabilities
 from app.application.services.subscription_service import SubscriptionService
 from app.application.use_cases.admin.mappers import to_subscription_output
 from app.domain.catalog.plan_commercial_pricing import (
+    MARKETS_CYCLES,
+    MARKETS_PLAN_CODES,
     ONLINE_CHECKOUT_PLAN_CODES,
     PLAN_AOA_PRICING,
     PLAN_RECOMMENDATION,
     PUBLIC_PLAN_CODES,
+    cycles_for_plan,
 )
+from app.domain.catalog.subscription_plan_catalog import SUBSCRIPTION_PLAN_CATALOG
+from app.domain.entities.admin_config import SubscriptionPlan
 from app.domain.exceptions.domain_exceptions import EntityNotFoundError, ValidationError
 from app.domain.enums.subscription_status import SubscriptionStatus
 from app.domain.repositories.admin_config_repository import ISubscriptionRepository
@@ -31,13 +36,15 @@ def to_public_plan_output(plan, *, pricing: CommercialPricingService | None = No
     data["emoji"] = features.get("emoji")
     data["support_sla"] = features.get("support_sla")
     data["hidden_from_pricing"] = bool(features.get("hidden_from_pricing"))
-    data["billing_periods"] = ["semiannual", "yearly"]
     code = plan.code
+    plan_cycles = list(cycles_for_plan(code))
+    data["billing_periods"] = plan_cycles
     if code in PLAN_AOA_PRICING:
-        for period in ("semiannual", "yearly"):
-            entry = PLAN_AOA_PRICING[code][period]
-            data[f"price_{period}_aoa"] = entry["fixed"]
-            data[f"reference_{period}_aoa"] = entry["reference"]
+        for period in plan_cycles:
+            entry = PLAN_AOA_PRICING[code].get(period)
+            if entry:
+                data[f"price_{period}_aoa"] = entry["fixed"]
+                data[f"reference_{period}_aoa"] = entry["reference"]
     else:
         for key in (
             "price_semiannual_aoa",
@@ -51,25 +58,63 @@ def to_public_plan_output(plan, *, pricing: CommercialPricingService | None = No
     if rec:
         data["recommendation"] = rec
 
-    if pricing and code in PUBLIC_PLAN_CODES:
+    if pricing and (code in PUBLIC_PLAN_CODES or code in MARKETS_PLAN_CODES):
         promo = pricing.get_promotion_state()
         data["pricing_preview"] = {
             period: pricing.build_amount(code, period)
-            for period in ("semiannual", "yearly")
+            for period in plan_cycles
         }
         data["promotion"] = promo
     return data
 
 
-def _resolve_plan(pricing_repo: ISubscriptionRepository, code: str):
+def _catalog_fallback_plan(code: str) -> SubscriptionPlan | None:
+    """Sintetiza plano SSoT em memória para pré-visualização se a migração 067 ainda não correu na BD."""
+    for item in SUBSCRIPTION_PLAN_CATALOG:
+        if item["code"] == code:
+            now = datetime.now(timezone.utc)
+            return SubscriptionPlan(
+                id=uuid5(NAMESPACE_DNS, f"viabiliza.plan.{code}"),
+                code=item["code"],
+                name=item["name"],
+                description=item["description"],
+                price_monthly=item["price_monthly"],
+                price_yearly=item["price_yearly"],
+                currency=item["currency"],
+                max_projects=item["max_projects"],
+                max_users=item["max_users"],
+                max_monte_carlo_iterations=item["max_monte_carlo_iterations"],
+                features=dict(item["features"]),
+                is_active=True,
+                display_order=item["display_order"],
+                created_at=now,
+                updated_at=now,
+            )
+    return None
+
+
+def _resolve_plan(pricing_repo: ISubscriptionRepository, code: str, *, allow_catalog_fallback: bool = False):
     normalized = code.strip().lower()
     plan = pricing_repo.find_plan_by_code(normalized)
-    if plan is None or not plan.is_active:
-        raise EntityNotFoundError("Plano", normalized)
-    return plan
+    if plan is not None and plan.is_active:
+        return plan
+    if allow_catalog_fallback:
+        fallback = _catalog_fallback_plan(normalized)
+        if fallback is not None:
+            return fallback
+    raise EntityNotFoundError("Plano", normalized)
 
 
-def _validate_billing_period(billing_cycle: str) -> str:
+def _validate_billing_period(billing_cycle: str, plan_code: str = "") -> str:
+    norm_code = (plan_code or "").strip().lower()
+    if norm_code in MARKETS_PLAN_CODES:
+        if billing_cycle == "quarterly":
+            return "semiannual"
+        if billing_cycle not in MARKETS_CYCLES:
+            raise ValidationError(
+                "Ciclo inválido para Markets — use monthly, semiannual, yearly ou passes (pass_24h, pass_48h, pass_72h, pass_7d)"
+            )
+        return billing_cycle
     if billing_cycle in ("monthly", "quarterly"):
         return "semiannual"
     if billing_cycle == "yearly":
@@ -162,7 +207,7 @@ class PrepareCheckoutUseCase:
         currency: str = "AOA",
     ) -> dict:
         code = plan_code.strip().lower()
-        period = _validate_billing_period(billing_cycle)
+        period = _validate_billing_period(billing_cycle, code)
 
         if code not in ONLINE_CHECKOUT_PLAN_CODES:
             plan = self._repo.find_plan_by_code(code)
@@ -176,7 +221,7 @@ class PrepareCheckoutUseCase:
         if currency not in ("USD", "AOA"):
             raise ValidationError("Moeda inválida — pagamentos AppyPay usam AOA")
 
-        plan = _resolve_plan(self._repo, code)
+        plan = _resolve_plan(self._repo, code, allow_catalog_fallback=(code in MARKETS_PLAN_CODES))
         amount = self._pricing.build_amount(code, period)
         recommendation = PLAN_RECOMMENDATION.get(code)
 
@@ -230,7 +275,7 @@ class SubscribeToPlanUseCase:
         payment_verified: bool = False,
     ) -> dict:
         code = plan_code.strip().lower()
-        period = _validate_billing_period(billing_cycle)
+        period = _validate_billing_period(billing_cycle, code)
 
         if code == "free":
             plan = _resolve_plan(self._repo, code)

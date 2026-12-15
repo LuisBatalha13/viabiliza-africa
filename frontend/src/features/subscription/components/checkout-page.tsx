@@ -329,8 +329,17 @@ function CheckoutContent() {
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const planCode = searchParams.get("plan") ?? "";
-  const rawCycle = searchParams.get("cycle") ?? "semiannual";
-  const cycle = (rawCycle === "monthly" || rawCycle === "quarterly" ? "semiannual" : rawCycle) as BillingPeriod;
+  const isMarketsPlan = planCode.startsWith("markets_");
+  const rawCycle = searchParams.get("cycle") ?? (isMarketsPlan ? "monthly" : "semiannual");
+  const cycle = (
+    isMarketsPlan
+      ? rawCycle === "quarterly"
+        ? "semiannual"
+        : rawCycle
+      : rawCycle === "monthly" || rawCycle === "quarterly"
+        ? "semiannual"
+        : rawCycle
+  ) as BillingPeriod;
   const period = cycle;
 
   const [checkout, setCheckout] = useState<CheckoutResponse | null>(null);
@@ -481,11 +490,13 @@ function CheckoutContent() {
   return (
     <PricingShell isAuthenticated={isAuthenticated}>
       <Link
-        href="/planos"
+        href={isMarketsPlan ? "/markets#precos" : "/planos"}
         className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-zinc-500 hover:text-zinc-900"
       >
         <ArrowLeft className="h-4 w-4" />
-        {t3("Voltar aos planos", "Back to plans", "Retour aux tarifs")}
+        {isMarketsPlan
+          ? t3("Voltar ao Markets Terminal", "Back to Markets Terminal", "Retour à Markets Terminal")
+          : t3("Voltar aos planos", "Back to plans", "Retour aux tarifs")}
       </Link>
 
       <div className="mb-8 overflow-hidden rounded-3xl border border-zinc-200 bg-gradient-to-br from-[#0B1F3A] via-[#123456] to-[#1a3a5c] shadow-xl">

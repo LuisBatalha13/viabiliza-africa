@@ -6,6 +6,15 @@ from decimal import Decimal
 from typing import Literal
 
 BillingPeriod = Literal["semiannual", "yearly"]
+MarketsBillingCycle = Literal[
+    "pass_24h",
+    "pass_48h",
+    "pass_72h",
+    "pass_7d",
+    "monthly",
+    "semiannual",
+    "yearly",
+]
 
 PROMOTION_DISCOUNT_PCT = 20
 
@@ -19,13 +28,47 @@ PUBLIC_PLAN_CODES = (
     "government",
 )
 
-# Apenas planos self-service; Enterprise/Academia/Governo são contact_only.
-ONLINE_CHECKOUT_PLAN_CODES = frozenset({"starter", "business", "ipo_advisory"})
+# Planos independentes do terminal ViabilizA+ Markets (/markets)
+MARKETS_PLAN_CODES = (
+    "markets_investor",
+    "markets_institutional",
+)
+
+MARKETS_CYCLES: tuple[MarketsBillingCycle, ...] = (
+    "pass_24h",
+    "pass_48h",
+    "pass_72h",
+    "pass_7d",
+    "monthly",
+    "semiannual",
+    "yearly",
+)
+
+# Planos self-service (inclui terminais Markets mensais & passes 24h..7d)
+ONLINE_CHECKOUT_PLAN_CODES = frozenset(
+    {"starter", "business", "ipo_advisory", "markets_investor", "markets_institutional"}
+)
 
 BILLING_PERIOD_DAYS: dict[BillingPeriod, int] = {
     "semiannual": 180,
     "yearly": 365,
 }
+
+ALL_CYCLE_DAYS: dict[str, int] = {
+    "pass_24h": 1,
+    "pass_48h": 2,
+    "pass_72h": 3,
+    "pass_7d": 7,
+    "monthly": 30,
+    "semiannual": 180,
+    "yearly": 365,
+}
+
+
+def cycles_for_plan(plan_code: str) -> tuple[str, ...]:
+    if plan_code.strip().lower() in MARKETS_PLAN_CODES:
+        return MARKETS_CYCLES
+    return ("semiannual", "yearly")
 
 # fixed_aoa = preço actual; reference_aoa = preço anterior (base da campanha −20%)
 PLAN_AOA_PRICING: dict[str, dict[str, dict[str, int]]] = {
@@ -52,6 +95,25 @@ PLAN_AOA_PRICING: dict[str, dict[str, dict[str, int]]] = {
     "government": {
         "semiannual": {"fixed": 2_000_000, "reference": 2_500_000},
         "yearly": {"fixed": 3_000_000, "reference": 3_750_000},
+    },
+    # ── Planos Independentes ViabilizA+ Markets (Mensalidade + Passes 24h/48h/72h/7d) ──
+    "markets_investor": {
+        "pass_24h": {"fixed": 5_000, "reference": 6_250},
+        "pass_48h": {"fixed": 8_000, "reference": 10_000},
+        "pass_72h": {"fixed": 11_000, "reference": 13_750},
+        "pass_7d": {"fixed": 18_000, "reference": 22_500},
+        "monthly": {"fixed": 35_000, "reference": 43_750},
+        "semiannual": {"fixed": 180_000, "reference": 225_000},
+        "yearly": {"fixed": 320_000, "reference": 400_000},
+    },
+    "markets_institutional": {
+        "pass_24h": {"fixed": 65_000, "reference": 81_250},
+        "pass_48h": {"fixed": 105_000, "reference": 131_250},
+        "pass_72h": {"fixed": 140_000, "reference": 175_000},
+        "pass_7d": {"fixed": 220_000, "reference": 275_000},
+        "monthly": {"fixed": 350_000, "reference": 437_500},
+        "semiannual": {"fixed": 1_850_000, "reference": 2_312_500},
+        "yearly": {"fixed": 3_300_000, "reference": 4_125_000},
     },
 }
 
@@ -176,6 +238,46 @@ PLAN_RECOMMENDATION: dict[str, dict[str, str]] = {
         "upgrade_en": "Includes full Big Four ECM deliverables for investment banks and capital markets regulators.",
         "upgrade_fr": "Inclut tous les livrables ECM pour les banques d'investissement et les régulateurs boursiers.",
     },
+    "markets_investor": {
+        "headline_pt": "Terminal independente para investidores em BODIVA & SADC",
+        "headline_en": "Standalone terminal for BODIVA & SADC investors",
+        "headline_fr": "Terminal indépendant pour investisseurs BODIVA & SADC",
+        "reason_pt": (
+            "Acesso às 7 cotadas BODIVA + 10 bolsas africanas, curva de dívida pública OT-NR/OT-ME, "
+            "múltiplos comparáveis e cotações convertidas em AOA, USD, ZAR ou EUR."
+        ),
+        "reason_en": (
+            "Access all 7 BODIVA equities + 10 African exchanges, OT-NR/OT-ME sovereign yield curve, "
+            "comparable multiples, and live AOA/USD/ZAR/EUR conversion."
+        ),
+        "reason_fr": (
+            "Accès aux 7 actions BODIVA + 10 bourses africaines, courbe souveraine OT-NR/OT-ME, "
+            "multiples comparables et conversion AOA/USD/ZAR/EUR."
+        ),
+        "upgrade_pt": "Disponível com passe rápido (24h–7d) ou mensalidade recorrente.",
+        "upgrade_en": "Available with short passes (24h–7d) or monthly subscription.",
+        "upgrade_fr": "Disponible en pass court (24h–7j) ou abonnement mensuel.",
+    },
+    "markets_institutional": {
+        "headline_pt": "Inteligência de capitais para bancos, corretoras e fundos",
+        "headline_en": "Capital markets intelligence for banks, brokers & funds",
+        "headline_fr": "Intelligence des marchés pour banques, courtiers et fonds",
+        "reason_pt": (
+            "Até 10 utilizadores, Observatório Económico (AEO), simulador de política fiscal/BNA, "
+            "importação de boletins BODIVA (.csv/.xlsx) e relatórios PDF institucionais."
+        ),
+        "reason_en": (
+            "Up to 10 seats, Africa Economic Observatory (AEO), fiscal/monetary policy simulator, "
+            "BODIVA bulletin ingestion and institutional PDF outlooks."
+        ),
+        "reason_fr": (
+            "Jusqu'à 10 utilisateurs, Observatoire Économique (AEO), simulateur fiscal/monétaire, "
+            "importation de bulletins BODIVA et rapports PDF institutionnels."
+        ),
+        "upgrade_pt": "Para modelação de IPO e estudos completos de viabilidade, associe ao Enterprise ou IPO Advisory.",
+        "upgrade_en": "Pair with Enterprise or IPO Advisory for full IPO modelling and feasibility studies.",
+        "upgrade_fr": "Associez à Enterprise ou IPO Advisory pour la modélisation IPO et les études complètes.",
+    },
 }
 
 
@@ -184,14 +286,14 @@ def aoa_to_usd_display(aoa: int) -> Decimal:
     return (Decimal(aoa) / Decimal("1000")).quantize(Decimal("0.01"))
 
 
-def fixed_aoa(plan_code: str, period: BillingPeriod) -> int:
+def fixed_aoa(plan_code: str, period: str) -> int:
     return PLAN_AOA_PRICING[plan_code][period]["fixed"]
 
 
-def reference_aoa(plan_code: str, period: BillingPeriod) -> int:
+def reference_aoa(plan_code: str, period: str) -> int:
     return PLAN_AOA_PRICING[plan_code][period]["reference"]
 
 
-def promotional_aoa(plan_code: str, period: BillingPeriod) -> int:
+def promotional_aoa(plan_code: str, period: str) -> int:
     ref = reference_aoa(plan_code, period)
     return int((Decimal(ref) * (Decimal("100") - Decimal(PROMOTION_DISCOUNT_PCT)) / Decimal("100")).quantize(Decimal("1")))

@@ -7,11 +7,16 @@ from uuid import UUID
 
 from flask import Blueprint, g, jsonify, request, send_file
 
+from app.application.services import fx_service
+from app.application.use_cases.subscriptions.public_plans import _catalog_fallback_plan, to_public_plan_output
 from app.di.container import Container
+from app.domain.catalog.plan_commercial_pricing import MARKETS_PLAN_CODES
+from app.domain.catalog.sadc_markets_seed import MARKET_EXCHANGES
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.presentation.decorators.rbac import require_auth
 
 markets_bp = Blueprint("markets", __name__, url_prefix="/api/v1/markets")
+public_markets_bp = Blueprint("public_markets", __name__, url_prefix="/api/v1/public/markets")
 
 
 @markets_bp.get("/overview")
@@ -163,3 +168,142 @@ def apply_aeo_macro_to_ipo(mandate_id: UUID):
         country_code=str(body.get("country_code") or "AO"),
     )
     return jsonify(res), 200
+
+
+@public_markets_bp.get("/snapshot")
+def get_public_markets_snapshot():
+    """Snapshot público para a landing independente /markets e rotas SEO /bolsa (sem autenticação)."""
+    container: Container = public_markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
+    ex_filter = (request.args.get("exchange") or "").strip().upper()
+    if ex_filter in ("", "ALL"):
+        ex_filter = ""
+
+    all_companies = container.market_repository.list_companies()
+    yields = container.market_repository.list_sovereign_yields()
+
+    def _enrich(c: dict) -> dict:
+        src_ccy = str(c.get("currency") or "USD")
+        px_native = float(c.get("latest_price") or 0.0)
+        mcap_native = float(c.get("market_cap") or 0.0)
+        return {
+            "ticker": c.get("ticker"),
+            "isin": c.get("isin"),
+            "company_name": c.get("company_name"),
+            "exchange_code": c.get("exchange_code"),
+            "country": c.get("country"),
+            "currency": src_ccy,
+            "sector": c.get("sector"),
+            "latest_price": px_native,
+            "prev_close": float(c.get("prev_close") or 0.0),
+            "change_pct": float(c.get("change_pct") or 0.0),
+            "volume": float(c.get("volume") or 0.0),
+            "display_currency": target_ccy,
+            "price_display": round(fx_service.convert_amount(px_native, src_ccy, target_ccy), 4),
+            "market_cap_display": round(fx_service.convert_amount(mcap_native, src_ccy, target_ccy), 2),
+            "ev_ebitda": c.get("ev_ebitda"),
+            "pe_ratio": c.get("pe_ratio"),
+            "pbv_ratio": c.get("pbv_ratio"),
+            "dividend_yield_pct": c.get("dividend_yield_pct"),
+            "data_freshness": c.get("data_freshness"),
+            "source_provider": c.get("source_provider"),
+        }
+
+    bodiva_rows = [_enrich(c) for c in all_companies if str(c.get("exchange_code") or "").upper() == "BODIVA"]
+    filtered = [
+        _enrich(c)
+        for c in all_companies
+        if (not ex_filter or str(c.get("exchange_code") or "").upper() == ex_filter)
+    ]
+
+    exchanges_summary = []
+    for ex in MARKET_EXCHANGES:
+        ex_items = [c for c in all_companies if str(c.get("exchange_code") or "").upper() == ex["code"]]
+        ex_mcap = sum(
+            fx_service.convert_amount(float(r.get("market_cap") or 0.0), str(r.get("currency") or "USD"), target_ccy)
+            for r in ex_items
+        )
+        exchanges_summary.append(
+            {
+                **ex,
+                "listed_count": len(ex_items),
+                "total_market_cap_display": round(ex_mcap, 2),
+            }
+        )
+
+    standalone_plans = []
+    for pcode in MARKETS_PLAN_CODES:
+        plan_obj = container.subscription_repository.find_plan_by_code(pcode) or _catalog_fallback_plan(pcode)
+        if plan_obj is not None:
+            standalone_plans.append(
+                to_public_plan_output(plan_obj, pricing=container.commercial_pricing_service)
+            )
+
+    return (
+        jsonify(
+            {
+                "display_currency": target_ccy,
+                "fx_snapshot": fx_service.get_fx_snapshot(),
+                "exchanges": exchanges_summary,
+                "bodiva_companies": bodiva_rows,
+                "companies": filtered,
+                "sovereign_yields": yields,
+                "standalone_plans": standalone_plans,
+                "disclaimer": (
+                    "Dados consolidados a partir de boletins oficiais pós-fecho (BODIVA / BNA) e feeds pan-africanos "
+                    "(JSE/SADC) exclusivamente para análise quantitativa e benchmarking. Não constitui recomendação "
+                    "personalizada de investimento nem execução de ordens."
+                ),
+            }
+        ),
+        200,
+    )
+
+
+@public_markets_bp.get("/companies/<string:ticker>")
+def get_public_market_company(ticker: str):
+    """Ficha pública SEO da cotada (/bolsa/[ticker]) sem necessidade de login."""
+    container: Container = public_markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
+    norm = ticker.strip().upper()
+    all_companies = container.market_repository.list_companies()
+    company = next((c for c in all_companies if str(c.get("ticker") or "").upper() == norm), None)
+    if company is None:
+        return jsonify({"error": {"code": "not_found", "message": f"Emitente {norm} não encontrado."}}), 404
+
+    src_ccy = str(company.get("currency") or "AOA")
+    px = float(company.get("latest_price") or 0.0)
+    mcap = float(company.get("market_cap") or 0.0)
+    peers = [
+        {
+            "ticker": c.get("ticker"),
+            "company_name": c.get("company_name"),
+            "exchange_code": c.get("exchange_code"),
+            "latest_price": float(c.get("latest_price") or 0.0),
+            "currency": c.get("currency"),
+            "change_pct": float(c.get("change_pct") or 0.0),
+        }
+        for c in all_companies
+        if str(c.get("exchange_code") or "") == str(company.get("exchange_code") or "")
+        and str(c.get("ticker") or "").upper() != norm
+    ][:8]
+
+    return (
+        jsonify(
+            {
+                "display_currency": target_ccy,
+                "company": {
+                    **company,
+                    "display_currency": target_ccy,
+                    "price_display": round(fx_service.convert_amount(px, src_ccy, target_ccy), 4),
+                    "price_usd": round(fx_service.convert_amount(px, src_ccy, "USD"), 2),
+                    "market_cap_display": round(fx_service.convert_amount(mcap, src_ccy, target_ccy), 2),
+                },
+                "peers": peers,
+                "fx_snapshot": fx_service.get_fx_snapshot(),
+            }
+        ),
+        200,
+    )

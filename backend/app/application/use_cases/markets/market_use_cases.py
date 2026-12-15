@@ -41,7 +41,19 @@ def _can_access_full_terminal(user: User, subscription_service: SubscriptionServ
         return True
     plan = subscription_service.get_user_plan(user.id)
     features = plan.features or {}
-    return bool(features.get("markets_terminal") or plan.code in ("ipo_advisory", "enterprise"))
+    return bool(
+        features.get("markets_terminal")
+        or features.get("markets_full_access")
+        or plan.code
+        in (
+            "markets_investor",
+            "markets_institutional",
+            "ipo_advisory",
+            "enterprise",
+            "academia_institutional",
+            "government",
+        )
+    )
 
 
 class GetMarketsOverviewUseCase:

@@ -804,6 +804,8 @@ class Container:
     export_ipo_dataroom_zip_use_case: ExportIpoDataroomZipUseCase
 
     # ViabilizA+ Markets (Angola BODIVA + SADC & África)
+    subscription_repository: ISubscriptionRepository
+    commercial_pricing_service: CommercialPricingService
     market_repository: IMarketRepository
     get_markets_overview_use_case: GetMarketsOverviewUseCase
     get_market_company_detail_use_case: GetMarketCompanyDetailUseCase
@@ -2254,6 +2256,8 @@ def build_container(config: Config | None = None) -> Container:
             ipo_dataroom_repository,
             ipo_entitlement_service,
         ),
+        subscription_repository=subscription_repository,
+        commercial_pricing_service=commercial_pricing_service,
         market_repository=market_repository,
         get_markets_overview_use_case=GetMarketsOverviewUseCase(
             market_repository,

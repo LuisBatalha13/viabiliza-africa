@@ -2,33 +2,151 @@ import type { BillingPeriod, PricingPromotion, SubscriptionPlan } from "@/lib/ty
 import type { AppLocale } from "@/i18n";
 
 export function periodAoaKey(period: BillingPeriod): keyof SubscriptionPlan {
-  if (period === "semiannual") return "price_semiannual_aoa";
-  return "price_yearly_aoa";
+  switch (period) {
+    case "pass_24h":
+      return "price_pass_24h_aoa" as keyof SubscriptionPlan;
+    case "pass_48h":
+      return "price_pass_48h_aoa" as keyof SubscriptionPlan;
+    case "pass_72h":
+      return "price_pass_72h_aoa" as keyof SubscriptionPlan;
+    case "pass_7d":
+      return "price_pass_7d_aoa" as keyof SubscriptionPlan;
+    case "monthly":
+      return "price_monthly_aoa";
+    case "semiannual":
+      return "price_semiannual_aoa";
+    default:
+      return "price_yearly_aoa";
+  }
 }
 
 export function referenceAoaKey(period: BillingPeriod): string {
-  if (period === "semiannual") return "reference_semiannual_aoa";
-  return "reference_yearly_aoa";
+  switch (period) {
+    case "pass_24h":
+      return "reference_pass_24h_aoa";
+    case "pass_48h":
+      return "reference_pass_48h_aoa";
+    case "pass_72h":
+      return "reference_pass_72h_aoa";
+    case "pass_7d":
+      return "reference_pass_7d_aoa";
+    case "monthly":
+      return "reference_monthly_aoa";
+    case "semiannual":
+      return "reference_semiannual_aoa";
+    default:
+      return "reference_yearly_aoa";
+  }
 }
 
 export function periodSuffix(period: BillingPeriod, locale: AppLocale | string = "pt"): string {
   if (locale === "en") {
-    return period === "semiannual" ? "/ 6 months" : "/ year";
+    switch (period) {
+      case "pass_24h":
+        return "/ 24h";
+      case "pass_48h":
+        return "/ 48h";
+      case "pass_72h":
+        return "/ 72h";
+      case "pass_7d":
+        return "/ 7 days";
+      case "monthly":
+        return "/ month";
+      case "semiannual":
+        return "/ 6 months";
+      default:
+        return "/ year";
+    }
   }
   if (locale === "fr") {
-    return period === "semiannual" ? "/ 6 mois" : "/ an";
+    switch (period) {
+      case "pass_24h":
+        return "/ 24h";
+      case "pass_48h":
+        return "/ 48h";
+      case "pass_72h":
+        return "/ 72h";
+      case "pass_7d":
+        return "/ 7 jours";
+      case "monthly":
+        return "/ mois";
+      case "semiannual":
+        return "/ 6 mois";
+      default:
+        return "/ an";
+    }
   }
-  return period === "semiannual" ? " Kz/semestre" : " Kz/ano";
+  switch (period) {
+    case "pass_24h":
+      return " Kz / 24h";
+    case "pass_48h":
+      return " Kz / 48h";
+    case "pass_72h":
+      return " Kz / 72h";
+    case "pass_7d":
+      return " Kz / 7 dias";
+    case "monthly":
+      return " Kz/mês";
+    case "semiannual":
+      return " Kz/semestre";
+    default:
+      return " Kz/ano";
+  }
 }
 
 export function periodLabel(period: BillingPeriod, locale: AppLocale | string = "pt"): string {
   if (locale === "en") {
-    return period === "semiannual" ? "Semiannual" : "Annual";
+    switch (period) {
+      case "pass_24h":
+        return "24-Hour Pass";
+      case "pass_48h":
+        return "48-Hour Pass";
+      case "pass_72h":
+        return "72-Hour Pass";
+      case "pass_7d":
+        return "7-Day Pass";
+      case "monthly":
+        return "Monthly";
+      case "semiannual":
+        return "Semiannual";
+      default:
+        return "Annual";
+    }
   }
   if (locale === "fr") {
-    return period === "semiannual" ? "Semestriel" : "Annuel";
+    switch (period) {
+      case "pass_24h":
+        return "Pass 24h";
+      case "pass_48h":
+        return "Pass 48h";
+      case "pass_72h":
+        return "Pass 72h";
+      case "pass_7d":
+        return "Pass 7 jours";
+      case "monthly":
+        return "Mensuel";
+      case "semiannual":
+        return "Semestriel";
+      default:
+        return "Annuel";
+    }
   }
-  return period === "semiannual" ? "Semestral" : "Anual";
+  switch (period) {
+    case "pass_24h":
+      return "Passe 24 Horas";
+    case "pass_48h":
+      return "Passe 48 Horas";
+    case "pass_72h":
+      return "Passe 72 Horas";
+    case "pass_7d":
+      return "Passe 7 Dias";
+    case "monthly":
+      return "Mensal";
+    case "semiannual":
+      return "Semestral";
+    default:
+      return "Anual";
+  }
 }
 
 function coerceAoa(value: unknown): number | null {

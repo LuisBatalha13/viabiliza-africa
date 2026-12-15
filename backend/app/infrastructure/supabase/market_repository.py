@@ -76,17 +76,31 @@ class SupabaseMarketRepository(IMarketRepository):
     def _ensure_companies_seeded(self) -> list[dict[str, Any]]:
         res = self._client.table(self.COMPANIES_TABLE).select("*").order("exchange_code").order("market_cap", desc=True).execute()
         rows = get_rows(res)
+        seeds = get_seed_market_companies()
         if not rows:
-            seeds = get_seed_market_companies()
             rows = self.upsert_companies(seeds)
+        else:
+            existing_tickers = {str(r.get("ticker") or "").upper() for r in rows}
+            missing = [s for s in seeds if str(s.get("ticker") or "").upper() not in existing_tickers]
+            if missing:
+                self.upsert_companies(missing)
+                res2 = self._client.table(self.COMPANIES_TABLE).select("*").order("exchange_code").order("market_cap", desc=True).execute()
+                rows = get_rows(res2)
         return [_normalize_company_row(r) for r in rows]
 
     def _ensure_yields_seeded(self) -> list[dict[str, Any]]:
         res = self._client.table(self.YIELDS_TABLE).select("*").order("country").order("maturity_years").execute()
         rows = get_rows(res)
+        seeds = get_seed_sovereign_yields()
         if not rows:
-            seeds = get_seed_sovereign_yields()
             rows = self.upsert_sovereign_yields(seeds)
+        else:
+            existing_codes = {str(r.get("instrument_code") or "").upper() for r in rows}
+            missing = [s for s in seeds if str(s.get("instrument_code") or "").upper() not in existing_codes]
+            if missing:
+                self.upsert_sovereign_yields(missing)
+                res2 = self._client.table(self.YIELDS_TABLE).select("*").order("country").order("maturity_years").execute()
+                rows = get_rows(res2)
         return [_normalize_yield_row(r) for r in rows]
 
     def list_companies(

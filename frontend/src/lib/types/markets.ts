@@ -267,3 +267,69 @@ export interface AeoPolicySimulationResponse {
     equation_summary: string;
   };
 }
+
+export interface PublicMarketCompanySnapshot {
+  ticker: string;
+  isin?: string | null;
+  company_name: string;
+  exchange_code: string;
+  country: string;
+  currency: string;
+  sector: string;
+  latest_price: number;
+  prev_close: number;
+  change_pct: number;
+  volume: number;
+  display_currency: string;
+  price_display: number;
+  market_cap_display: number;
+  ev_ebitda: number | null;
+  pe_ratio: number | null;
+  pbv_ratio: number | null;
+  dividend_yield_pct: number | null;
+  data_freshness: string;
+  source_provider: string;
+}
+
+export interface PublicMarketsSnapshotResponse {
+  display_currency: string;
+  fx_snapshot: {
+    base: string;
+    source: string;
+    updated_at: string;
+    rates: Record<string, number>;
+  };
+  exchanges: Array<{
+    code: string;
+    name: string;
+    country: string;
+    currency: string;
+    tier: string;
+    listed_count: number;
+    total_market_cap_display: number;
+  }>;
+  bodiva_companies: PublicMarketCompanySnapshot[];
+  companies: PublicMarketCompanySnapshot[];
+  sovereign_yields: SovereignYieldItem[];
+  standalone_plans: import("@/lib/types/subscription").SubscriptionPlan[];
+  disclaimer: string;
+}
+
+export interface PublicMarketCompanyProfileResponse {
+  display_currency: string;
+  company: MarketCompany & { price_usd: number };
+  peers: Array<{
+    ticker: string;
+    company_name: string;
+    exchange_code: string;
+    latest_price: number;
+    currency: string;
+    change_pct: number;
+  }>;
+  fx_snapshot: {
+    base: string;
+    source: string;
+    updated_at: string;
+    rates: Record<string, number>;
+  };
+}

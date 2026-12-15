@@ -1,0 +1,233 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import {
+  ArrowDownRight,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUpRight,
+  BarChart3,
+  Building2,
+  ShieldCheck,
+} from "lucide-react";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { PageLoader } from "@/components/ui/spinner";
+import { useI18n } from "@/components/providers/locale-provider";
+import { MarketingShell } from "@/features/marketing/components/marketing-shell";
+import { tri } from "@/i18n/tri";
+import { marketsApi } from "@/lib/api/markets-api";
+import type { PublicMarketCompanyProfileResponse } from "@/lib/types/markets";
+
+export function PublicIssuerProfile({ ticker }: { ticker: string }) {
+  const { locale, intlLocale } = useI18n();
+  const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
+
+  const [data, setData] = useState<PublicMarketCompanyProfileResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setNotFound(false);
+    marketsApi
+      .getPublicCompany(ticker, "AOA")
+      .then((res) => {
+        if (active) setData(res);
+      })
+      .catch(() => {
+        if (active) setNotFound(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ticker]);
+
+  const c = data?.company;
+  const pts = c?.price_history ?? [];
+  const vals = pts.map((p) => p.price);
+  const minV = vals.length ? Math.min(...vals) : 0;
+  const maxV = vals.length ? Math.max(...vals) : 1;
+  const span = Math.max(maxV - minV, 0.01);
+  const coords = pts.map((p, idx) => {
+    const x = 16 + (idx / Math.max(pts.length - 1, 1)) * 488;
+    const y = 122 - ((p.price - minV) / span) * 104;
+    return { x, y, ...p };
+  });
+  const pathD = coords.map((p, i) => `${i === 0 ? "M" : "L"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+  return (
+    <MarketingShell>
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link href="/bolsa" className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 hover:text-[#0B2265]">
+            <ArrowLeft className="h-4 w-4" />
+            {t3("Voltar às Cotações BODIVA & SADC", "Back to BODIVA & SADC Quotes", "Retour aux Cotations")}
+          </Link>
+          <Link href="/markets#precos" className="text-xs font-bold text-[#047857] hover:underline">
+            {t3("Ver Mensalidades & Passes 24h–7d →", "View Monthly Plans & Passes →", "Voir Abonnements & Pass →")}
+          </Link>
+        </div>
+
+        {loading ? (
+          <PageLoader layout="section" />
+        ) : notFound || !c ? (
+          <Card className="py-14 text-center">
+            <Building2 className="mx-auto h-10 w-10 text-zinc-400" />
+            <h1 className="mt-3 text-xl font-bold text-zinc-900">
+              {t3("Emitente não encontrado", "Issuer not found", "Émetteur introuvable")}
+            </h1>
+            <p className="mt-1 text-sm text-zinc-500">Ticker: {ticker.toUpperCase()}</p>
+          </Card>
+        ) : (
+          <>
+            <Card className="border-zinc-200 bg-white p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="warning">{c.exchange_code}</Badge>
+                    <Badge variant="info">{c.sector}</Badge>
+                    <span className="font-mono text-xs text-zinc-500">
+                      {c.ticker} · ISIN {c.isin || "—"}
+                    </span>
+                  </div>
+                  <h1 className="mt-2 font-[family-name:var(--font-poppins)] text-2xl font-extrabold text-[#0a1a2e] sm:text-3xl">
+                    {c.company_name}
+                  </h1>
+                  <p className="mt-2 max-w-3xl text-sm text-zinc-600">{c.description}</p>
+                </div>
+
+                <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-3 text-right">
+                  <p className="text-[11px] font-semibold uppercase text-zinc-500">
+                    {t3("Último Fecho", "Last Close", "Dernière Clôture")}
+                  </p>
+                  <p className="font-[family-name:var(--font-poppins)] text-2xl font-extrabold text-[#0B2265] tabular-nums">
+                    {c.latest_price.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {c.currency}
+                  </p>
+                  <p className="font-mono text-xs text-zinc-500">
+                    ≈ {c.price_usd.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} USD
+                  </p>
+                  <p className={`mt-1 text-xs font-bold ${c.change_pct >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
+                    {c.change_pct >= 0 ? <ArrowUpRight className="mr-0.5 inline h-3.5 w-3.5" /> : <ArrowDownRight className="mr-0.5 inline h-3.5 w-3.5" />}
+                    {c.change_pct >= 0 ? "+" : ""}
+                    {c.change_pct.toFixed(2)}%
+                  </p>
+                </div>
+              </div>
+
+              {pts.length >= 2 ? (
+                <div className="mt-6 rounded-xl border border-zinc-200 bg-zinc-50/70 p-4">
+                  <div className="mb-1 flex justify-between text-[11px] text-zinc-500">
+                    <span>{t3("Tendência Recente", "Recent Price Trend", "Tendance Récente")} ({c.currency})</span>
+                    <span>
+                      Min {minV.toLocaleString(intlLocale)} · Max {maxV.toLocaleString(intlLocale)}
+                    </span>
+                  </div>
+                  <svg viewBox="0 0 520 140" className="h-32 w-full">
+                    <path d={pathD} fill="none" stroke="#0B2265" strokeWidth="2.5" strokeLinecap="round" />
+                    {coords.map((pt) => (
+                      <circle key={pt.label} cx={pt.x} cy={pt.y} r="3.2" fill="#F5A623" stroke="#0B2265" strokeWidth="1.2" />
+                    ))}
+                  </svg>
+                </div>
+              ) : null}
+
+              <div className="mt-5 grid gap-3 sm:grid-cols-4">
+                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
+                  <p className="text-zinc-500">EV / EBITDA</p>
+                  <p className="mt-0.5 font-mono text-base font-bold text-[#0B2265]">{c.ev_ebitda?.toFixed(2) ?? "—"}x</p>
+                </div>
+                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
+                  <p className="text-zinc-500">P / E Ratio</p>
+                  <p className="mt-0.5 font-mono text-base font-bold text-zinc-900">{c.pe_ratio?.toFixed(2) ?? "—"}x</p>
+                </div>
+                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
+                  <p className="text-zinc-500">Dividend Yield</p>
+                  <p className="mt-0.5 font-mono text-base font-bold text-emerald-700">{c.dividend_yield_pct?.toFixed(1) ?? "—"}%</p>
+                </div>
+                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
+                  <p className="text-zinc-500">Beta (CAPM)</p>
+                  <p className="mt-0.5 font-mono text-base font-bold text-zinc-900">{c.beta.toFixed(2)}</p>
+                </div>
+              </div>
+            </Card>
+
+            <Card className="border-[#0B2265]/20 bg-gradient-to-r from-[#07162c] to-[#0B2265] p-6 text-white">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="max-w-2xl">
+                  <h2 className="font-[family-name:var(--font-poppins)] text-xl font-bold">
+                    {t3(
+                      "Desbloqueie Demonstrações Financeiras 3 Anos, Screener de Pares & Injecção DCF",
+                      "Unlock 3-Year Financials, Peer Screener & DCF Injection",
+                      "Débloquez États Financiers 3 Ans, Screener & Injection DCF",
+                    )}
+                  </h2>
+                  <p className="mt-1 text-xs text-white/75">
+                    {t3(
+                      "Acesso desde 5.000 Kz (Passe 24h) ou 35.000 Kz/mês (Investidor) via Multicaixa Express.",
+                      "Access starting at 5,000 AOA (24h Pass) or 35,000 AOA/month via AppyPay.",
+                      "Accès dès 5 000 Kz (Pass 24h) ou 35 000 Kz/mois.",
+                    )}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link href="/planos/checkout?plan=markets_investor&cycle=pass_24h&currency=AOA">
+                    <Button variant="secondary" size="sm">
+                      Passe 24h (5.000 Kz)
+                      <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                  <Link href="/mercados">
+                    <Button variant="outline" size="sm" className="border-white/30 bg-white/10 text-white hover:bg-white/20">
+                      <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
+                      {t3("Abrir no Terminal", "Open in Terminal", "Ouvrir au Terminal")}
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </Card>
+
+            {data?.peers && data.peers.length > 0 ? (
+              <Card className="border-zinc-200 bg-white p-5">
+                <h3 className="text-sm font-bold text-[#0a1a2e]">
+                  {t3(`Outras Cotadas em ${c.exchange_code}`, `Other Listed Equities on ${c.exchange_code}`, `Autres Valeurs sur ${c.exchange_code}`)}
+                </h3>
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                  {data.peers.map((p) => (
+                    <Link
+                      key={p.ticker}
+                      href={`/bolsa/${p.ticker}`}
+                      className="rounded-xl border border-zinc-200 p-3 text-xs transition hover:border-[#0B2265]"
+                    >
+                      <p className="font-bold text-[#0B2265]">{p.ticker}</p>
+                      <p className="truncate text-[11px] text-zinc-500">{p.company_name}</p>
+                      <p className="mt-1.5 font-mono font-semibold text-zinc-900">
+                        {p.latest_price.toLocaleString(intlLocale)} {p.currency}{" "}
+                        <span className={p.change_pct >= 0 ? "text-emerald-700" : "text-rose-600"}>
+                          ({p.change_pct >= 0 ? "+" : ""}
+                          {p.change_pct.toFixed(2)}%)
+                        </span>
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </Card>
+            ) : null}
+
+            <p className="flex items-center gap-2 text-[11px] text-zinc-500">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+              {c.source_provider} · {t3("Informação consolidada pós-fecho para análise quantitativa.", "Consolidated post-close data for quantitative analysis.", "Données consolidées post-clôture.")}
+            </p>
+          </>
+        )}
+      </div>
+    </MarketingShell>
+  );
+}

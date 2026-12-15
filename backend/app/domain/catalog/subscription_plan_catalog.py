@@ -2,14 +2,19 @@
 
 from decimal import Decimal
 
-from app.domain.catalog.plan_commercial_pricing import PLAN_AOA_PRICING, aoa_to_usd_display
+from app.domain.catalog.plan_commercial_pricing import (
+    PLAN_AOA_PRICING,
+    aoa_to_usd_display,
+    cycles_for_plan,
+)
 from app.domain.catalog.plan_feature_matrix import commercial_feature_overrides
 
 
 def _aoa_features(code: str, extra: dict) -> dict:
+    cycles = list(cycles_for_plan(code))
     base = {
         **extra,
-        "billing_periods": ["semiannual", "yearly"],
+        "billing_periods": cycles,
     }
     pricing = PLAN_AOA_PRICING.get(code)
     if pricing is None:
@@ -20,13 +25,13 @@ def _aoa_features(code: str, extra: dict) -> dict:
             "reference_semiannual_aoa": 0,
             "reference_yearly_aoa": 0,
         }
-    return {
-        **base,
-        "price_semiannual_aoa": pricing["semiannual"]["fixed"],
-        "price_yearly_aoa": pricing["yearly"]["fixed"],
-        "reference_semiannual_aoa": pricing["semiannual"]["reference"],
-        "reference_yearly_aoa": pricing["yearly"]["reference"],
-    }
+    result = dict(base)
+    for cycle in cycles:
+        entry = pricing.get(cycle)
+        if entry:
+            result[f"price_{cycle}_aoa"] = entry["fixed"]
+            result[f"reference_{cycle}_aoa"] = entry["reference"]
+    return result
 
 
 def _features(code: str, *, support_sla: str) -> dict:
@@ -132,6 +137,32 @@ SUBSCRIPTION_PLAN_CATALOG: list[dict] = [
         "max_monte_carlo_iterations": 50000,
         "display_order": 6,
         "features": _features("ipo_advisory", support_sla="Dedicado (4h)"),
+    },
+    {
+        "code": "markets_investor",
+        "name": "ViabilizA+ Markets Investidor",
+        "description": "Acesso independente ao terminal BODIVA (7 acções), dívida pública OT-NR e 10 bolsas africanas com passes 24h–7d ou mensalidade.",
+        "price_monthly": aoa_to_usd_display(PLAN_AOA_PRICING["markets_investor"]["monthly"]["fixed"]),
+        "price_yearly": aoa_to_usd_display(PLAN_AOA_PRICING["markets_investor"]["yearly"]["fixed"]),
+        "currency": "AOA",
+        "max_projects": 1,
+        "max_users": 1,
+        "max_monte_carlo_iterations": 1000,
+        "display_order": 7,
+        "features": _features("markets_investor", support_sla="Email (24h)"),
+    },
+    {
+        "code": "markets_institutional",
+        "name": "ViabilizA+ Markets Institucional",
+        "description": "Terminal profissional multi-utilizador (10 lugares) com Observatório AEO, simulador macro, importação BODIVA e exportações PDF.",
+        "price_monthly": aoa_to_usd_display(PLAN_AOA_PRICING["markets_institutional"]["monthly"]["fixed"]),
+        "price_yearly": aoa_to_usd_display(PLAN_AOA_PRICING["markets_institutional"]["yearly"]["fixed"]),
+        "currency": "AOA",
+        "max_projects": 3,
+        "max_users": 10,
+        "max_monte_carlo_iterations": 10000,
+        "display_order": 8,
+        "features": _features("markets_institutional", support_sla="Dedicado (4h)"),
     },
 ]
 

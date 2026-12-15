@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from app.domain.catalog.plan_commercial_pricing import (
+    ALL_CYCLE_DAYS,
     BILLING_PERIOD_DAYS,
     PLAN_AOA_PRICING,
     PLAN_RECOMMENDATION,
@@ -23,15 +24,22 @@ PLAN_DISPLAY_NAMES: dict[str, str] = {
     "enterprise": "Enterprise",
     "academia_institutional": "Academia Institucional",
     "government": "Governo",
+    "markets_investor": "ViabilizA+ Markets Investidor",
+    "markets_institutional": "ViabilizA+ Markets Institucional",
 }
 
 PERIOD_LABELS_PT = {
+    "pass_24h": "Passe 24 Horas",
+    "pass_48h": "Passe 48 Horas",
+    "pass_72h": "Passe 72 Horas",
+    "pass_7d": "Passe 7 Dias",
+    "monthly": "Mensal",
     "semiannual": "Semestral",
     "yearly": "Anual",
 }
 
 IVA_RATE = Decimal("0.25")
-VALID_BILLING_PERIODS = frozenset(BILLING_PERIOD_DAYS.keys())
+VALID_BILLING_PERIODS = frozenset(ALL_CYCLE_DAYS.keys())
 
 
 class CommercialPricingService:
@@ -148,7 +156,7 @@ class CommercialPricingService:
         }
 
     def subscription_duration_days(self, billing_period: str) -> int:
-        return BILLING_PERIOD_DAYS[billing_period]  # type: ignore[index]
+        return ALL_CYCLE_DAYS.get(billing_period) or BILLING_PERIOD_DAYS[billing_period]  # type: ignore[index]
 
     def recommendation_for(self, plan_code: str) -> dict | None:
         return PLAN_RECOMMENDATION.get(plan_code.strip().lower())

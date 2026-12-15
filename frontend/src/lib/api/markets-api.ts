@@ -6,10 +6,25 @@ import type {
   AeoRegulatoryAlert,
   MarketCompanyDetailResponse,
   MarketsOverviewResponse,
+  PublicMarketCompanyProfileResponse,
+  PublicMarketsSnapshotResponse,
   SectorBenchmarksResponse,
 } from "@/lib/types/markets";
 
 export const marketsApi = {
+  getPublicSnapshot(currency = "AOA", exchange = "ALL") {
+    const qs = new URLSearchParams({ currency });
+    if (exchange && exchange !== "ALL") qs.set("exchange", exchange);
+    return apiRequest<PublicMarketsSnapshotResponse>(`/public/markets/snapshot?${qs.toString()}`, "GET");
+  },
+
+  getPublicCompany(ticker: string, currency = "AOA") {
+    return apiRequest<PublicMarketCompanyProfileResponse>(
+      `/public/markets/companies/${encodeURIComponent(ticker)}?currency=${encodeURIComponent(currency)}`,
+      "GET",
+    );
+  },
+
   getOverview(params?: {
     exchange?: string;
     sector?: string;
