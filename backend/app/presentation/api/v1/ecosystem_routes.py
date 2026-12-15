@@ -205,7 +205,7 @@ def admin_update_cohort(cohort_id: UUID):
 @ecosystem_bp.post("/admin/ecosystem/revenue-splits")
 @require_roles(UserRole.ADMIN)
 def admin_record_revenue_split():
-    """Regista partilha EXCLUSIVA de Formação (60/30/10) ou Certificação Conjunta (50/40/10)."""
+    """Regista partilha EXCLUSIVA de Formação ou Certificação Conjunta (80/10/10)."""
     body = request.get_json(silent=True) or {}
     desc = str(body.get("description") or "").strip()
     if len(desc) < 3:

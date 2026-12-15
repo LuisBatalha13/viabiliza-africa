@@ -72,8 +72,8 @@ CREATE TABLE IF NOT EXISTS public.academic_cohorts (
 CREATE INDEX IF NOT EXISTS idx_academic_cohorts_status
     ON public.academic_cohorts (status, country, partnership_id);
 
--- Regra de Negócio Estrita: Receita partilhada aplica-se EXCLUSIVAMENTE a Formação (60/30/10)
--- e Certificação Conjunta (50/40/10). Outras receitas da plataforma não entram neste ledger.
+-- Regra de Negócio Estrita: Receita partilhada aplica-se EXCLUSIVAMENTE a Formação
+-- e Certificação Conjunta (80/10/10). Outras receitas da plataforma não entram neste ledger.
 CREATE TABLE IF NOT EXISTS public.joint_training_revenue_ledger (
     id                      UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     partnership_id          UUID REFERENCES public.institutional_partnerships(id) ON DELETE SET NULL,

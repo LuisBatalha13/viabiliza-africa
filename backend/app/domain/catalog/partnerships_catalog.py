@@ -61,7 +61,7 @@ PARTNERSHIP_PROGRAM_TEMPLATES: list[dict[str, Any]] = [
         "summary_pt": "Certificação EAC, estudos sectoriais, observatórios económicos, mentoria e estágios · Protocolo 3 anos.",
         "summary_en": "EAC certification, sector studies, economic observatories, mentorship & internships · 3-year protocol.",
         "summary_fr": "Certification EAC, études sectorielles, observatoires, mentorat & stages · Protocole de 3 ans.",
-        "revenue_split": "60% ViabilizA+ / 30% Ordem / 10% Fundo (Formação) · 50/40/10 (Certificação)",
+        "revenue_split": "80% ViabilizA+ / 10% Ordem / 10% Fundo (Formação & Certificação Conjunta)",
     },
     {
         "id": "ocpca_cci",
@@ -73,7 +73,7 @@ PARTNERSHIP_PROGRAM_TEMPLATES: list[dict[str, Any]] = [
         "summary_pt": "Capacitação em projecções financeiras, acesso PME ao crédito, Biblioteca Nacional de Modelos e Centro de Apoio · 3 anos.",
         "summary_en": "Financial forecasting training, SME credit readiness, National Model Library & Technical Helpdesk · 3 years.",
         "summary_fr": "Formation en prévisions financières, crédit PME, Bibliothèque de Modèles & Centre d'Appui · 3 ans.",
-        "revenue_split": "60% ViabilizA+ / 30% Ordem / 10% Fundo (Formação) · 50/40/10 (Certificação)",
+        "revenue_split": "80% ViabilizA+ / 10% Ordem / 10% Fundo (Formação & Certificação Conjunta)",
     },
     {
         "id": "oeang_selo",
@@ -85,7 +85,7 @@ PARTNERSHIP_PROGRAM_TEMPLATES: list[dict[str, Any]] = [
         "summary_pt": "Integração viabilidade técnica e financeira em Construção, Energia, Águas, Agro, Minas e Indústria + revisão técnica.",
         "summary_en": "Technical & economic integration across Construction, Energy, Water, Agro, Mining & Industry + peer review.",
         "summary_fr": "Intégration technique et financière dans Construction, Énergie, Eau, Agro, Mines & Industrie.",
-        "revenue_split": "Painéis Técnicos · 30% ViabilizA+ / 10% Ordem / 10% Fundo / 50% Especialistas Executores",
+        "revenue_split": "80% ViabilizA+ / 10% Ordem / 10% Fundo (Apenas Formação & Certificação Conjunta)",
     },
     {
         "id": "academia_univ",
@@ -97,6 +97,6 @@ PARTNERSHIP_PROGRAM_TEMPLATES: list[dict[str, Any]] = [
         "summary_pt": "Licenças académicas, casos angolanos/africanos, TFC/dissertações, formação de docentes, estágios e Piloto 90 Dias.",
         "summary_en": "Academic licenses, African case studies, thesis research, faculty training, internships & 90-day pilot.",
         "summary_fr": "Licences académiques, cas africains, thèses/mémoires, formation d'enseignants, stages & Pilote 90 Jours.",
-        "revenue_split": "70% ViabilizA+ / 20% Universidade / 10% Fundo (Licenciamento Institucional)",
+        "revenue_split": "80% ViabilizA+ / 10% Universidade / 10% Fundo (Formação & Certificação Conjunta · Outras receitas excluídas)",
     },
 ]

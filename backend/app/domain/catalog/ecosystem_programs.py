@@ -2,8 +2,8 @@
 
 Regra de Receita Partilhada:
   A partilha de receitas aplica-se EXCLUSIVAMENTE a acções conjuntas de:
-    - Formação (`training`): 60% ViabilizA+ · 30% Ordem/Universidade · 10% Fundo Desenvolvimento
-    - Certificação (`certification`): 50% ViabilizA+ · 40% Ordem/Universidade · 10% Fundo Desenvolvimento
+    - Formação (`training`): 80% ViabilizA+ · 10% Ordem/Universidade · 10% Fundo Desenvolvimento
+    - Certificação (`certification`): 80% ViabilizA+ · 10% Ordem/Universidade · 10% Fundo Desenvolvimento
   Todas as outras receitas (Licenciamento SaaS, Consultoria, Subscrições, Estudos) NÃO têm
   partilha de receitas e permanecem 100% na receita própria da plataforma (são rejeitadas/ignoradas).
 """
@@ -18,16 +18,16 @@ ELIGIBLE_JOINT_REVENUE_STREAMS: dict[str, dict[str, Any]] = {
         "label_pt": "Formação Conjunta (Cursos, Workshops & Capacitação)",
         "label_en": "Joint Training & Workshops",
         "label_fr": "Formation Conjointe & Ateliers",
-        "viabiliza_pct": 60.0,
-        "partner_pct": 30.0,
+        "viabiliza_pct": 80.0,
+        "partner_pct": 10.0,
         "fund_pct": 10.0,
     },
     "certification": {
         "label_pt": "Certificação Conjunta (EAC · CCI · OEAng · Academia)",
         "label_en": "Joint Professional Certification (EAC · CCI · Engineering · Academy)",
         "label_fr": "Certification Conjointe (EAC · CCI · Ingénierie · Académie)",
-        "viabiliza_pct": 50.0,
-        "partner_pct": 40.0,
+        "viabiliza_pct": 80.0,
+        "partner_pct": 10.0,
         "fund_pct": 10.0,
     },
 }
@@ -108,11 +108,11 @@ DEFAULT_PILOT_90D_MILESTONES: list[dict[str, Any]] = [
 
 
 def compute_joint_revenue_split(revenue_stream: str, gross_amount: float) -> dict[str, Any]:
-    """Calcula a repartição estrita apenas para Formação (60/30/10) e Certificação (50/40/10)."""
+    """Calcula a repartição estrita apenas para Formação e Certificação Conjunta (80/10/10)."""
     stream = (revenue_stream or "").strip().lower()
     if stream not in ELIGIBLE_JOINT_REVENUE_STREAMS:
         raise ValueError(
-            "Receita partilhada aplica-se exclusivamente a Formação (60/30/10) ou Certificação Conjunta (50/40/10). Outras receitas ficam 100% fora da partilha."
+            "Receita partilhada aplica-se exclusivamente a Formação ou Certificação Conjunta (80/10/10). Outras receitas ficam 100% fora da partilha."
         )
     gross = round(float(gross_amount or 0.0), 2)
     if gross <= 0:

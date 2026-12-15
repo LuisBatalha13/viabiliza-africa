@@ -153,11 +153,11 @@ class EcosystemSprint3TestCase(unittest.TestCase):
         self.assertEqual(set(ELIGIBLE_JOINT_REVENUE_STREAMS.keys()), {"training", "certification"})
 
         training = compute_joint_revenue_split("training", 1000.0)
-        self.assertEqual(training["viabiliza_share_pct"], 60.0)
-        self.assertEqual(training["partner_share_pct"], 30.0)
+        self.assertEqual(training["viabiliza_share_pct"], 80.0)
+        self.assertEqual(training["partner_share_pct"], 10.0)
         self.assertEqual(training["fund_share_pct"], 10.0)
-        self.assertEqual(training["viabiliza_amount"], 600.0)
-        self.assertEqual(training["partner_amount"], 300.0)
+        self.assertEqual(training["viabiliza_amount"], 800.0)
+        self.assertEqual(training["partner_amount"], 100.0)
         self.assertEqual(training["fund_amount"], 100.0)
         self.assertAlmostEqual(
             training["viabiliza_amount"] + training["partner_amount"] + training["fund_amount"],
@@ -167,8 +167,8 @@ class EcosystemSprint3TestCase(unittest.TestCase):
 
         # Decimal rounding check (rounding residual assigned consistently)
         cert = compute_joint_revenue_split("certification", 333.33)
-        self.assertEqual(cert["viabiliza_share_pct"], 50.0)
-        self.assertEqual(cert["partner_share_pct"], 40.0)
+        self.assertEqual(cert["viabiliza_share_pct"], 80.0)
+        self.assertEqual(cert["partner_share_pct"], 10.0)
         self.assertEqual(cert["fund_share_pct"], 10.0)
         self.assertAlmostEqual(
             cert["viabiliza_amount"] + cert["partner_amount"] + cert["fund_amount"],
@@ -275,7 +275,7 @@ class EcosystemSprint3TestCase(unittest.TestCase):
         self.assertEqual(len(acad_data["cohorts"]), 1)
         self.assertEqual(acad_data["certifications_count"], 1)
 
-        # Record valid training split (60/30/10) and certification split (50/40/10)
+        # Record valid training and certification splits (both strictly 80/10/10)
         split_train = self.client.post(
             "/api/v1/admin/ecosystem/revenue-splits",
             json={
@@ -290,8 +290,8 @@ class EcosystemSprint3TestCase(unittest.TestCase):
         )
         self.assertEqual(split_train.status_code, 201)
         s_item = split_train.get_json()["item"]
-        self.assertEqual(s_item["viabiliza_amount"], 6000.0)
-        self.assertEqual(s_item["partner_amount"], 3000.0)
+        self.assertEqual(s_item["viabiliza_amount"], 8000.0)
+        self.assertEqual(s_item["partner_amount"], 1000.0)
         self.assertEqual(s_item["fund_amount"], 1000.0)
 
         split_cert = self.client.post(
@@ -307,8 +307,8 @@ class EcosystemSprint3TestCase(unittest.TestCase):
         )
         self.assertEqual(split_cert.status_code, 201)
         c_item = split_cert.get_json()["item"]
-        self.assertEqual(c_item["viabiliza_amount"], 1000.0)
-        self.assertEqual(c_item["partner_amount"], 800.0)
+        self.assertEqual(c_item["viabiliza_amount"], 1600.0)
+        self.assertEqual(c_item["partner_amount"], 200.0)
         self.assertEqual(c_item["fund_amount"], 200.0)
 
         # Excluded streams MUST return 400 validation_error
@@ -333,8 +333,8 @@ class EcosystemSprint3TestCase(unittest.TestCase):
         self.assertEqual(ov_res.status_code, 200)
         usd_totals = ov_res.get_json()["revenue_totals_by_currency"]["USD"]
         self.assertEqual(usd_totals["gross"], 12000.0)
-        self.assertEqual(usd_totals["viabiliza"], 7000.0)
-        self.assertEqual(usd_totals["partner"], 3800.0)
+        self.assertEqual(usd_totals["viabiliza"], 9600.0)
+        self.assertEqual(usd_totals["partner"], 1200.0)
         self.assertEqual(usd_totals["fund"], 1200.0)
 
         # Security: non-admin cannot call admin endpoint

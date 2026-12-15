@@ -64,7 +64,7 @@ export function EcosystemProgramsPanel() {
   const [cohSeats, setCohSeats] = useState("40");
   const [cohSaving, setCohSaving] = useState(false);
 
-  // Form Receita Partilhada (APENAS Formação 60/30/10 ou Certificação 50/40/10)
+  // Form Receita Partilhada (APENAS Formação e Certificação Conjunta 80/10/10)
   const [revStream, setRevStream] = useState<JointRevenueStream>("training");
   const [revDesc, setRevDesc] = useState("");
   const [revCurrency, setRevCurrency] = useState("AOA");
@@ -189,8 +189,8 @@ export function EcosystemProgramsPanel() {
   }
 
   const grossNum = Number(revAmount) || 0;
-  const vPct = revStream === "training" ? 60 : 50;
-  const pPct = revStream === "training" ? 30 : 40;
+  const vPct = 80;
+  const pPct = 10;
   const fPct = 10;
 
   const partnerships = data?.partnerships ?? [];
@@ -472,9 +472,9 @@ export function EcosystemProgramsPanel() {
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs text-emerald-950">
             <p className="font-bold">
               {t3(
-                "Regra Estrita: Partilha de Receitas EXCLUSIVA para Formação Conjunta (60/30/10) e Certificação Conjunta (50/40/10)",
-                "Strict Rule: Revenue sharing applies ONLY to Joint Training (60/30/10) & Joint Certification (50/40/10)",
-                "Règle Stricte : Partage EXCLUSIF pour Formation Conjointe (60/30/10) et Certification Conjointe (50/40/10)",
+                "Regra Estrita: Partilha de Receitas EXCLUSIVA para Formação Conjunta e Certificação Conjunta (80/10/10)",
+                "Strict Rule: Revenue sharing applies ONLY to Joint Training & Joint Certification (80/10/10)",
+                "Règle Stricte : Partage EXCLUSIF pour Formation Conjointe et Certification Conjointe (80/10/10)",
               )}
             </p>
             <p className="mt-0.5 text-emerald-800">
@@ -494,8 +494,8 @@ export function EcosystemProgramsPanel() {
                 onChange={(e) => setRevStream(e.target.value as JointRevenueStream)}
                 className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
               >
-                <option value="training">Formação Conjunta (60% Viab. / 30% Ordem / 10% Fundo)</option>
-                <option value="certification">Certificação Conjunta (50% Viab. / 40% Ordem / 10% Fundo)</option>
+                <option value="training">Formação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)</option>
+                <option value="certification">Certificação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)</option>
               </select>
             </div>
             <div>
@@ -572,7 +572,8 @@ export function EcosystemProgramsPanel() {
                     </td>
                     <td className="px-3 py-2">
                       <Badge variant={s.revenue_stream === "training" ? "info" : "success"}>
-                        {s.revenue_stream === "training" ? "Formação 60/30/10" : "Certificação 50/40/10"}
+                        {s.revenue_stream === "training" ? "Formação" : "Certificação"}{" "}
+                        {Math.round(Number(s.viabiliza_share_pct || 80))}/{Math.round(Number(s.partner_share_pct || 10))}/{Math.round(Number(s.fund_share_pct || 10))}
                       </Badge>
                     </td>
                     <td className="px-3 py-2 font-mono">{Number(s.gross_amount).toLocaleString()} {s.currency}</td>
