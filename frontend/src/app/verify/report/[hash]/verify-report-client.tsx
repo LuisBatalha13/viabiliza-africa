@@ -6,12 +6,13 @@ import { CheckCircle2, FileText, ShieldAlert, ShieldCheck } from "lucide-react";
 import { PageLoader } from "@/components/ui/spinner";
 import { LocaleSelector } from "@/components/layout/locale-selector";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { verifyReportPublic } from "@/lib/api/ingestion-api";
 import { formatDateTime } from "@/lib/utils/format";
 import type { ReportVerification } from "@/lib/types/ingestion";
 
 export function VerifyReportClient({ hash }: { hash: string }) {
-  const { t, intlLocale } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const [data, setData] = useState<ReportVerification | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +62,45 @@ export function VerifyReportClient({ hash }: { hash: string }) {
                       {data.language.toUpperCase()} · {data.currency}
                     </span>
                   </div>
+                  {data.metadata?.signatory &&
+                    (data.metadata.signatory.name || data.metadata.signatory.license) && (
+                      <div className="mt-3 rounded-xl border border-emerald-200 bg-white/90 px-3.5 py-2.5 text-xs text-zinc-700">
+                        <p className="font-semibold text-emerald-950">
+                          {tri(
+                            locale,
+                            "Responsável Técnico & Subscrição",
+                            "Technical Signatory & Credential",
+                            "Responsable Technique & Licence",
+                          )}
+                        </p>
+                        <p className="mt-0.5 font-medium text-zinc-900">
+                          {data.metadata.signatory.name || "—"}
+                          {data.metadata.signatory.category_label
+                            ? ` · ${data.metadata.signatory.category_label}`
+                            : ""}
+                        </p>
+                        <p className="mt-0.5 text-zinc-600">
+                          {data.metadata.signatory.order ? `${data.metadata.signatory.order} · ` : ""}
+                          {data.metadata.signatory.license
+                            ? `${tri(locale, "Cédula N.º", "License No.", "Licence N°")}: ${data.metadata.signatory.license}`
+                            : tri(locale, "Cédula não informada", "License not provided", "Licence non renseignée")}
+                        </p>
+                        {data.metadata.signatory.historical_accountant_name && (
+                          <p className="mt-1 text-zinc-500">
+                            {tri(
+                              locale,
+                              "Contabilista / Auditor Contas Históricas:",
+                              "Historical Accounts Accountant / Auditor:",
+                              "Comptable / Auditeur Comptes Historiques :",
+                            )}{" "}
+                            {data.metadata.signatory.historical_accountant_name}
+                            {data.metadata.signatory.historical_accountant_license
+                              ? ` (${data.metadata.signatory.historical_accountant_license})`
+                              : ""}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   <p className="mt-3 font-mono text-xs text-zinc-500 break-all">
                     Hash SHA-256: {data.verification_hash}
                   </p>

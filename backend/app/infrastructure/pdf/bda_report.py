@@ -15,8 +15,13 @@ from app.domain.catalog.bankable_manual import compute_bankable_diagnostic_metri
 from app.domain.catalog.operational_taxonomy import build_operational_model_summary
 from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.domain.catalog.sector_kpis import compute_sector_specific_kpis
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 from app.infrastructure.pdf.editorial_layouts import (
     build_pareto_cover_for_bundle,
+    build_pareto_signatory_box,
     extract_pareto_cover_context,
 )
 from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
@@ -68,6 +73,20 @@ class BdaReportPdf(PdfReportBuilder):
         )
         self.lang = normalize_report_lang(self.lang)
         self._setup_bda_styles()
+
+    def _sig_profile(self) -> dict:
+        p = self.data.project
+        bd = p.bankable_dossier.get("branding") if isinstance(getattr(p, "bankable_dossier", None), dict) else {}
+        db = getattr(self.data, "branding", None)
+        merged = {**(bd if isinstance(bd, dict) else {}), **(db if isinstance(db, dict) else {})}
+        return extract_signatory_profile(
+            merged,
+            country_code=getattr(p, "country", "AO"),
+            project_mode=getattr(p, "project_mode", "greenfield"),
+            fallback_rep_name=getattr(p, "rep_full_name", "") or "",
+            fallback_rep_role=getattr(p, "rep_role", "") or "",
+            lang=self.lang,
+        )
 
     def _setup_bda_styles(self) -> None:
         self.styles.add(
@@ -917,6 +936,17 @@ class BdaReportPdf(PdfReportBuilder):
                         f"6.3 Compte de Résultat Prévisionnel (Ans {start_idx + 1}–{end_idx})",
                     ),
                 )
+            self.elements.append(Spacer(1, 0.12 * cm))
+            self.elements.append(
+                build_pareto_signatory_box(
+                    self._sig_profile(),
+                    lang=self.lang,
+                    statement_kind="dre",
+                    theme=self.theme,
+                    width=17.0 * cm,
+                )
+            )
+            self.elements.append(Spacer(1, 0.18 * cm))
 
             # Mapas - CF (Fluxos de Caixa + Flags Oficiais BDA)
             for start_idx in range(0, n, 5):
@@ -1019,6 +1049,17 @@ class BdaReportPdf(PdfReportBuilder):
                 col_widths=[1.8 * cm, 3.0 * cm, 3.1 * cm, 3.1 * cm, 3.0 * cm, 3.0 * cm],
                 table_title=self._t("6.3 Mapas - BP: Balanço Previsional (PGC Angola)", "6.3 Projected Balance Sheet", "6.3 Bilan Prévisionnel (PGC Angola)"),
             )
+            self.elements.append(Spacer(1, 0.12 * cm))
+            self.elements.append(
+                build_pareto_signatory_box(
+                    self._sig_profile(),
+                    lang=self.lang,
+                    statement_kind="balanco",
+                    theme=self.theme,
+                    width=17.0 * cm,
+                )
+            )
+            self.elements.append(Spacer(1, 0.18 * cm))
 
         # 6.4 Indicadores de Rentabilidade BDA + ESG
         s = self.data.indicators_summary or {}
@@ -1227,20 +1268,31 @@ class BdaReportPdf(PdfReportBuilder):
         )
         self._body(conclusion_txt)
 
-        # Bloco de Assinatura
+        # Bloco de Assinatura (Promotor + Responsável Técnico & Cédula)
+        sig = self._sig_profile()
+        sig_rows_txt = build_statement_signatory_rows(sig, lang=self.lang, statement_kind="termo")
         sign_rows = [
             [
                 self._t("Pela Entidade Promotora", "For the Promoter", "Pour l'Entité Promotrice"),
                 f"{rep_name} · {rep_role}",
                 self._t("Data / Assinatura", "Date / Signature", "Date / Signature"),
                 datetime.now().strftime("%d/%m/%Y") + "  ___________________",
-            ]
+            ],
+            [
+                self._t("Responsável Técnico", "Technical Lead", "Responsable Technique"),
+                sig_rows_txt["tech_title"],
+                sig_rows_txt["reg_line"],
+                "___________________",
+            ],
         ]
         self.add_table(
-            [self._t("RESPONSÁVEL", "RESPONSIBLE", "RESPONSABLE"), self._t("NOME / CARGO", "NAME / ROLE", "NOM / FONCTION"), self._t("VALIDAÇÃO", "VALIDATION", "VALIDATION"), self._t("ASSINATURA", "SIGNATURE", "SIGNATURE")],
+            [self._t("RESPONSÁVEL", "RESPONSIBLE", "RESPONSABLE"), self._t("NOME / CARGO", "NAME / ROLE", "NOM / FONCTION"), self._t("VALIDAÇÃO / CÉDULA", "VALIDATION / LICENSE", "VALIDATION / LICENCE"), self._t("ASSINATURA", "SIGNATURE", "SIGNATURE")],
             sign_rows,
-            col_widths=[3.2 * cm, 5.2 * cm, 3.0 * cm, 5.6 * cm],
+            col_widths=[3.2 * cm, 4.6 * cm, 4.8 * cm, 4.4 * cm],
         )
+        if sig_rows_txt.get("hist_line"):
+            self.elements.append(Paragraph(f"<b>{_xml_esc(sig_rows_txt['hist_line'])}</b>", self.styles["BdaSmallNote"]))
+        self.elements.append(Paragraph(_xml_esc(sig_rows_txt["legal_note"]), self.styles["BdaSmallNote"]))
 
         # Capítulo 8: Checklist Oficial de Documentos BDA Modelo 501
         self._heading(
@@ -1276,4 +1328,14 @@ class BdaReportPdf(PdfReportBuilder):
             checklist_rows,
             col_widths=[4.0 * cm, 9.6 * cm, 3.4 * cm],
             table_title=self._t("Checklist de Admissibilidade e Desembolso — Modelo 501 BDA", "BDA Modelo 501 Admissibility Checklist", "Liste de Contrôle d'Admissibilité et Décaissement — Modèle 501 BDA"),
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
+        self.elements.append(
+            build_pareto_signatory_box(
+                self._sig_profile(),
+                lang=self.lang,
+                statement_kind="termo",
+                theme=self.theme,
+                width=17.0 * cm,
+            )
         )

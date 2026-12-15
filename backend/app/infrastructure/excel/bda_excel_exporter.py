@@ -10,6 +10,10 @@ from openpyxl.utils import get_column_letter
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 
 
 class BdaExcelExporter:
@@ -884,6 +888,7 @@ class BdaExcelExporter:
         for i in range(self.horizon):
             widths[2 + i] = 17
         self._apply_col_widths(ws, widths)
+        self._write_signatory_block(ws, max_col=max_c, statement_kind="dre")
 
     def _sheet_mapas_cf(self, ws) -> None:
         max_c = 1 + self.horizon
@@ -961,6 +966,7 @@ class BdaExcelExporter:
         for i in range(self.horizon):
             widths[2 + i] = 17
         self._apply_col_widths(ws, widths)
+        self._write_signatory_block(ws, max_col=max_c, statement_kind="dre")
 
     def _sheet_mapas_bp(self, ws) -> None:
         bs = self.cf.get("balance_sheet") or []
@@ -1024,6 +1030,7 @@ class BdaExcelExporter:
         for idx in range(len(bs_rows)):
             widths[2 + idx] = 17
         self._apply_col_widths(ws, widths)
+        self._write_signatory_block(ws, max_col=max_c, statement_kind="balanco")
 
     def _sheet_indicadores(self, ws) -> None:
         r = self._banner(
@@ -1163,3 +1170,45 @@ class BdaExcelExporter:
                     c.fill = self._styles["alt"]
             r += 1
         self._apply_col_widths(ws, {1: 44, 2: 24, 3: 28, 4: 30})
+        self._write_signatory_block(ws, max_col=4, statement_kind="termo")
+
+    def _write_signatory_block(self, ws, *, max_col: int = 4, statement_kind: str = "dre") -> None:
+        bd = self.p.bankable_dossier.get("branding") if isinstance(getattr(self.p, "bankable_dossier", None), dict) else {}
+        db = getattr(self.data, "branding", None)
+        merged = {**(bd if isinstance(bd, dict) else {}), **(db if isinstance(db, dict) else {})}
+        sig = extract_signatory_profile(
+            merged,
+            country_code=getattr(self.p, "country", "AO"),
+            project_mode=getattr(self.p, "project_mode", "greenfield"),
+            fallback_rep_name=getattr(self.p, "rep_full_name", "") or "",
+            fallback_rep_role=getattr(self.p, "rep_role", "") or "",
+            lang=self.lang,
+        )
+        rows = build_statement_signatory_rows(sig, lang=self.lang, statement_kind=statement_kind)
+        r = (ws.max_row or 1) + 2
+        cols = max(2, max_col)
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=cols)
+        hdr = ws.cell(r, 1, rows["scope_label"])
+        hdr.fill = self._styles["dark_hdr"]
+        hdr.font = self._styles["f_th"]
+        ws.row_dimensions[r].height = 20
+        r += 1
+        items = [
+            (self._t("Responsável Técnico", "Technical Lead", "Responsable Technique"), rows["tech_title"]),
+            (self._t("Ordem & Cédula Profissional", "Body & License No.", "Ordre & Licence N°"), rows["reg_line"]),
+        ]
+        if rows.get("hist_line"):
+            items.append((self._t("Contabilista Histórico", "Historical Accountant", "Comptable Historique"), rows["hist_line"]))
+        items.append((self._t("Enquadramento Legal", "Legal Compliance", "Conformité Légale"), rows["legal_note"]))
+        for lbl, val in items:
+            ws.cell(r, 1, lbl).font = self._styles["f_lbl"]
+            ws.cell(r, 1).border = self._styles["border"]
+            if cols > 2:
+                ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=cols)
+            vc = ws.cell(r, 2, val)
+            vc.font = self._styles["f_val"]
+            vc.alignment = Alignment(wrap_text=True, vertical="center")
+            for ci in range(2, cols + 1):
+                ws.cell(r, ci).border = self._styles["border"]
+            ws.row_dimensions[r].height = 34 if lbl == items[-1][0] else 20
+            r += 1

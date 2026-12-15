@@ -1,0 +1,364 @@
+"""Catálogo SSoT de Responsabilidade Técnica, Cédula Profissional e Enquadramento Legal (PT / EN / FR).
+
+Permite que Economistas, Contabilistas, Auditores/Revisor Oficial de Contas, Analistas
+Financeiros e Gestores Certificados subscrevam e assinem Estudos de Viabilidade,
+Demonstrações de Resultados (Previsionais), Balanços (Previsionais) e Contracapas em
+conformidade com a legislação profissional aplicável em Angola, SADC e África.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+
+SIGNATORY_CATEGORIES: dict[str, dict[str, Any]] = {
+    "economist": {
+        "pt": "Economista Certificado",
+        "en": "Certified Economist",
+        "fr": "Économiste Certifié",
+        "short_pt": "Economista",
+        "short_en": "Economist",
+        "short_fr": "Économiste",
+        "statutory_historical_audit": False,
+    },
+    "accountant": {
+        "pt": "Contabilista Certificado",
+        "en": "Certified Accountant",
+        "fr": "Comptable Certifié",
+        "short_pt": "Contabilista",
+        "short_en": "Accountant",
+        "short_fr": "Comptable",
+        "statutory_historical_audit": True,
+    },
+    "chartered_accountant": {
+        "pt": "Perito Contabilista / Revisor Oficial de Contas",
+        "en": "Chartered Accountant / Statutory Auditor",
+        "fr": "Expert-Comptable / Commissaire aux Comptes",
+        "short_pt": "Perito Contabilista",
+        "short_en": "Chartered Accountant",
+        "short_fr": "Expert-Comptable",
+        "statutory_historical_audit": True,
+    },
+    "financial_analyst": {
+        "pt": "Analista Financeiro & Avaliação Certificado",
+        "en": "Certified Financial & Valuation Analyst",
+        "fr": "Analyste Financier & Évaluateur Certifié",
+        "short_pt": "Analista Financeiro",
+        "short_en": "Financial Analyst",
+        "short_fr": "Analyste Financier",
+        "statutory_historical_audit": False,
+    },
+    "manager": {
+        "pt": "Gestor / Director Técnico de Projectos Certificado",
+        "en": "Certified Project & Finance Manager",
+        "fr": "Gestionnaire / Directeur Technique Certifié",
+        "short_pt": "Gestor Certificado",
+        "short_en": "Certified Manager",
+        "short_fr": "Gestionnaire Certifié",
+        "statutory_historical_audit": False,
+    },
+    "other": {
+        "pt": "Especialista Técnico / Consultor Responsável",
+        "en": "Technical Specialist / Lead Advisor",
+        "fr": "Spécialiste Technique / Conseiller Principal",
+        "short_pt": "Especialista Técnico",
+        "short_en": "Technical Specialist",
+        "short_fr": "Spécialiste Technique",
+        "statutory_historical_audit": False,
+    },
+}
+
+DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
+    "AO": {
+        "economist": "OEA — Ordem dos Economistas de Angola",
+        "accountant": "OCPCA — Ordem dos Contabilistas e Peritos Contabilistas de Angola",
+        "chartered_accountant": "OCPCA — Perito Contabilista Certificado",
+        "financial_analyst": "CMC / CFA / OEA — Mercado de Capitais",
+        "manager": "Ordem / Associação Profissional de Gestão",
+    },
+    "MZ": {
+        "economist": "AMECON / Ordem Económica de Moçambique",
+        "accountant": "OCAM — Ordem dos Contabilistas e Auditores de Moçambique",
+        "chartered_accountant": "OCAM — Auditor Certificado",
+        "financial_analyst": "CFA / BVM Financial Advisory",
+        "manager": "Câmara de Consultores / Gestão",
+    },
+    "ZA": {
+        "economist": "ESSA — Economic Society of South Africa",
+        "accountant": "SAIPA — South African Institute of Professional Accountants",
+        "chartered_accountant": "SAICA — CA(SA)",
+        "financial_analyst": "CFA Institute / JSE Sponsor",
+        "manager": "IoDSA / Certified Management Advisor",
+    },
+    "NG": {
+        "economist": "NES — Nigerian Economic Society",
+        "accountant": "ANAN — Association of National Accountants of Nigeria",
+        "chartered_accountant": "ICAN — Institute of Chartered Accountants of Nigeria",
+        "financial_analyst": "CFA Society Nigeria / CIS",
+        "manager": "NIM — Nigerian Institute of Management",
+    },
+    "KE": {
+        "economist": "ESK — Economists Society of Kenya",
+        "accountant": "ICPAK — Certified Public Accountant (CPA-K)",
+        "chartered_accountant": "ICPAK — Practising Auditor",
+        "financial_analyst": "ICIFA / CFA Society East Africa",
+        "manager": "KIM — Kenya Institute of Management",
+    },
+    "SN": {
+        "economist": "Ordre / Association des Économistes",
+        "accountant": "ONECCA Sénégal — Comptable Agréé",
+        "chartered_accountant": "ONECCA Sénégal — Expert-Comptable",
+        "financial_analyst": "CREPMF / CFA West Africa",
+        "manager": "Conseil Agréé en Gestion",
+    },
+    "CD": {
+        "economist": "Corps des Économistes",
+        "accountant": "ONEC-RDC — Comptable Agréé",
+        "chartered_accountant": "ONEC-RDC — Expert-Comptable",
+        "financial_analyst": "Analyste Financier Agréé",
+        "manager": "Conseil en Gestion",
+    },
+    "DEFAULT": {
+        "economist": "Ordem / Associação Nacional de Economistas",
+        "accountant": "Ordem Nacional de Contabilistas (PAO / IFAC)",
+        "chartered_accountant": "Chartered Accountant / IFAC Member Body",
+        "financial_analyst": "CFA Institute / Capital Markets Regulator",
+        "manager": "Certified Management & Advisory Body",
+    },
+}
+
+
+def _clean_text(val: Any) -> str:
+    if val is None:
+        return ""
+    return str(val).strip()
+
+
+def suggest_professional_order(country_code: str | None, category: str | None) -> str:
+    cc = (_clean_text(country_code) or "AO").upper()[:2]
+    cat = (_clean_text(category) or "economist").lower()
+    country_map = DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY.get(cc) or DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY["DEFAULT"]
+    return country_map.get(cat) or DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY["DEFAULT"].get(cat, "")
+
+
+def extract_signatory_profile(
+    branding: dict[str, Any] | None,
+    *,
+    country_code: str | None = "AO",
+    project_mode: str | None = "greenfield",
+    fallback_rep_name: str = "",
+    fallback_rep_role: str = "",
+    lang: str = "pt",
+) -> dict[str, Any]:
+    """Extrai e normaliza os dados de responsabilidade técnica e Cédula Profissional."""
+    lang_norm = normalize_report_lang(lang)
+    b = dict(branding or {})
+
+    raw_cat = _clean_text(b.get("signatory_category")).lower()
+    cat = raw_cat if raw_cat in SIGNATORY_CATEGORIES else "economist"
+    cat_meta = SIGNATORY_CATEGORIES[cat]
+
+    name = _clean_text(b.get("signatory_name")) or _clean_text(fallback_rep_name)
+    order = _clean_text(b.get("signatory_order"))
+    license_no = _clean_text(b.get("signatory_license"))
+    consultancy_name = _clean_text(b.get("consultancy_name"))
+    consultancy_license = _clean_text(b.get("consultancy_license"))
+
+    hist_name = _clean_text(b.get("historical_accountant_name"))
+    hist_order = _clean_text(b.get("historical_accountant_order"))
+    hist_license = _clean_text(b.get("historical_accountant_license"))
+
+    has_explicit_signatory = bool(
+        _clean_text(b.get("signatory_name"))
+        or raw_cat in SIGNATORY_CATEGORIES
+        or order
+        or license_no
+    )
+    has_license = bool(license_no)
+    has_historical_accountant = bool(hist_name or hist_license or hist_order)
+
+    category_label = cat_meta[lang_norm]
+    category_short = cat_meta[f"short_{lang_norm}"]
+
+    if not name:
+        name = _clean_text(fallback_rep_role) or category_label
+
+    if license_no and order:
+        credential_line = f"{order} · {trilingue(lang_norm, 'Cédula N.º', 'License No.', 'N° de Licence')}: {license_no}"
+    elif license_no:
+        default_order = suggest_professional_order(country_code, cat)
+        credential_line = (
+            f"{default_order} · {trilingue(lang_norm, 'Cédula N.º', 'License No.', 'N° de Licence')}: {license_no}"
+            if raw_cat in SIGNATORY_CATEGORIES and default_order
+            else f"{trilingue(lang_norm, 'Cédula Profissional N.º', 'Professional License No.', 'Licence Professionnelle N°')}: {license_no}"
+        )
+    elif order:
+        credential_line = f"{order} ({trilingue(lang_norm, 'Cédula pendente de registo', 'License pending entry', 'Licence à renseigner')})"
+    else:
+        credential_line = trilingue(
+            lang_norm,
+            "Cédula Profissional: Não informada na configuração do estudo",
+            "Professional License: Not provided in study branding",
+            "Licence Professionnelle : Non renseignée dans la configuration",
+        )
+
+    hist_credential_line = ""
+    if has_historical_accountant:
+        parts = []
+        if hist_name:
+            parts.append(hist_name)
+        if hist_order:
+            parts.append(hist_order)
+        if hist_license:
+            parts.append(f"{trilingue(lang_norm, 'Cédula N.º', 'License No.', 'N° Licence')}: {hist_license}")
+        hist_credential_line = " · ".join(parts)
+
+    is_expansion_like = (_clean_text(project_mode).lower() in ("expansion", "ipo", "existing_business"))
+    legal_scope = build_legal_safe_harbor_note(
+        category=cat,
+        lang=lang_norm,
+        is_expansion_like=is_expansion_like,
+        has_historical_accountant=has_historical_accountant,
+        license_no=license_no,
+        order=order,
+    )
+
+    return {
+        "has_explicit_signatory": has_explicit_signatory,
+        "has_license": has_license,
+        "name": name,
+        "category": cat,
+        "category_label": category_label,
+        "category_short": category_short,
+        "order": order,
+        "license": license_no,
+        "credential_line": credential_line,
+        "consultancy_name": consultancy_name,
+        "consultancy_license": consultancy_license,
+        "statutory_historical_audit": bool(cat_meta["statutory_historical_audit"]),
+        "has_historical_accountant": has_historical_accountant,
+        "historical_accountant_name": hist_name,
+        "historical_accountant_order": hist_order,
+        "historical_accountant_license": hist_license,
+        "historical_credential_line": hist_credential_line,
+        "legal_note": legal_scope,
+    }
+
+
+def build_legal_safe_harbor_note(
+    *,
+    category: str,
+    lang: str = "pt",
+    is_expansion_like: bool = False,
+    has_historical_accountant: bool = False,
+    license_no: str = "",
+    order: str = "",
+) -> str:
+    """Devolve a nota legal exacta cumprindo o enquadramento estatutário de Economistas, Contabilistas e Gestores."""
+    lang_norm = normalize_report_lang(lang)
+    cat = (category or "economist").lower()
+    cat_meta = SIGNATORY_CATEGORIES.get(cat, SIGNATORY_CATEGORIES["economist"])
+
+    if cat_meta["statutory_historical_audit"]:
+        return trilingue(
+            lang_norm,
+            "Enquadramento Legal: Demonstrações Financeiras Previsionais (DRE e Balanço Previsional) subscritas por Contabilista/Perito Contabilista habilitado, elaboradas a partir dos pressupostos operacionais do estudo. A certificação legal de contas históricas, quando aplicável, depende de peça própria de revisão ou auditoria estatutária.",
+            "Legal Compliance Notice: Projected Financial Statements (Income Statement & Balance Sheet) subscribed by an accredited Accountant/Chartered Accountant based on operational study assumptions. Statutory audit of historical accounts, where required by law, requires a separate audit engagement report.",
+            "Conformité Légale : États financiers prévisionnels (Compte de Résultat et Bilan) signés par un Comptable/Expert-Comptable agréé sur la base des hypothèses d'étude. L'audit légal des comptes historiques requiert, le cas échéant, un rapport de commissariat aux comptes distinct.",
+        )
+
+    if is_expansion_like or has_historical_accountant:
+        return trilingue(
+            lang_norm,
+            "Enquadramento Legal (Economista / Analista / Gestor): Subscrição técnica referente ao Estudo de Viabilidade Económica e Financeira e às Projecções Previsionais de Resultados e Balanço. As demonstrações contabilísticas históricas de empresas em operação são da responsabilidade exclusiva do Contabilista/Auditor legalmente inscrito na respectiva Ordem.",
+            "Legal Compliance Notice (Economist / Financial Analyst / Manager): Technical sign-off covers the Economic & Financial Feasibility Study and Forward-Looking Projected Statements. Historical statutory financial statements remain the exclusive legal responsibility of the registered Chartered Accountant / Statutory Auditor.",
+            "Conformité Légale (Économiste / Analyste / Gestionnaire) : La signature technique couvre l'Étude de Faisabilité Économique et Financière et les états prévisionnels. Les états financiers historiques relèvent exclusivement du Comptable / Expert-Comptable inscrit à l'Ordre compétent.",
+        )
+
+    return trilingue(
+        lang_norm,
+        "Enquadramento Legal: Subscrição técnica de Estudo de Viabilidade Económica, Modelação Financeira e Mapas Previsionais (DRE e Balanço Previsional) no âmbito das competências profissionais de Economia, Finanças e Gestão. Não substitui a escrituração oficial nem a certificação legal de contas históricas atribuída por lei aos Contabilistas/Peritos Contabilistas.",
+        "Legal Compliance Notice: Technical sign-off covers the Economic Feasibility Study, Financial Modelling, and Projected Statements (Pro-forma P&L and Balance Sheet) within Economist, Finance, and Management professional authority. It does not replace statutory bookkeeping or historical audit reserved by law for Chartered Accountants.",
+        "Conformité Légale : Signature technique portant sur l'Étude de Faisabilité, la modélisation financière et les états prévisionnels (Compte de Résultat et Bilan) dans le cadre des attributions d'Économie, Finance et Gestion. Ne remplace pas la tenue comptable officielle ni la certification légale des comptes historiques.",
+    )
+
+
+def build_statement_signatory_rows(
+    profile: dict[str, Any],
+    *,
+    lang: str = "pt",
+    statement_kind: str = "dre",
+) -> dict[str, str]:
+    """Constrói textos unificados para DRE, Balanço, Termo de Responsabilidade e Contracapa."""
+    lang_norm = normalize_report_lang(lang)
+    if statement_kind == "balanco":
+        scope_label = trilingue(
+            lang_norm,
+            "Responsabilidade Técnica — Balanço Previsional & Estrutura Patrimonial",
+            "Technical Sign-Off — Projected Balance Sheet & Capital Structure",
+            "Responsabilité Technique — Bilan Prévisionnel & Structure Patrimoniale",
+        )
+    elif statement_kind == "dre":
+        scope_label = trilingue(
+            lang_norm,
+            "Responsabilidade Técnica — Demonstração de Resultados Previsional (DRE)",
+            "Technical Sign-Off — Projected Income Statement (P&L)",
+            "Responsabilité Technique — Compte de Résultat Prévisionnel",
+        )
+    else:
+        scope_label = trilingue(
+            lang_norm,
+            "Responsabilidade Técnica & Subscrição Profissional",
+            "Technical Responsibility & Professional Sign-Off",
+            "Responsabilité Technique & Signature Professionnelle",
+        )
+
+    ced_label = trilingue(lang_norm, "Cédula N.º", "License No.", "Licence N°")
+    reg_label = trilingue(lang_norm, "Ordem / Entidade", "Professional Body", "Ordre / Organisme")
+    tech_title = (
+        f"{profile['name']} · {profile['category_label']}"
+        if profile.get("name")
+        else profile["category_label"]
+    )
+    if profile.get("license") and profile.get("order"):
+        reg_line = f"{reg_label}: {profile['order']} | {ced_label}: {profile['license']}"
+    elif profile.get("license"):
+        reg_line = f"{ced_label}: {profile['license']}"
+    elif profile.get("order"):
+        reg_line = f"{reg_label}: {profile['order']} ({trilingue(lang_norm, 'Cédula não informada', 'License not provided', 'Licence non fournie')})"
+    else:
+        reg_line = profile["credential_line"]
+
+    hist_line = ""
+    if profile.get("has_historical_accountant"):
+        hist_prefix = trilingue(
+            lang_norm,
+            "Contabilista / Auditor de Contas Históricas",
+            "Historical Accounts Accountant / Auditor",
+            "Comptable / Auditeur des Comptes Historiques",
+        )
+        hist_line = f"{hist_prefix}: {profile['historical_credential_line']}"
+
+    return {
+        "scope_label": scope_label,
+        "tech_title": tech_title,
+        "reg_line": reg_line,
+        "hist_line": hist_line,
+        "legal_note": profile["legal_note"],
+    }
+
+
+def build_signatory_audit_digest(profile: dict[str, Any]) -> dict[str, Any]:
+    """Resumo serializável para hash SHA-256 e metadados de verificação pública."""
+    return {
+        "name": profile.get("name") or "",
+        "category": profile.get("category") or "economist",
+        "category_label": profile.get("category_label") or "",
+        "order": profile.get("order") or "",
+        "license": profile.get("license") or "",
+        "statutory_historical_audit": bool(profile.get("statutory_historical_audit", False)),
+        "historical_accountant_name": profile.get("historical_accountant_name") or "",
+        "historical_accountant_order": profile.get("historical_accountant_order") or "",
+        "historical_accountant_license": profile.get("historical_accountant_license") or "",
+    }

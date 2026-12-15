@@ -14,6 +14,10 @@ from docx.shared import Cm, Pt, RGBColor
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 from app.domain.enums.report_type import ReportType
 from app.infrastructure.pdf.report_themes import get_report_theme
 
@@ -1112,6 +1116,7 @@ class _InstitutionalDocxBuilder:
                 right_align_cols=set(range(1, c_len + 1)),
                 font_pt=7.5 if c_len <= 5 else 7.0,
             )
+        self._add_signatory_compliance_box("dre")
         from app.infrastructure.docx.docx_charts import render_dre_chart_png
 
         tot_rev = sum(rev)
@@ -1265,6 +1270,7 @@ class _InstitutionalDocxBuilder:
                     right_align_cols=set(range(1, c_len + 1)),
                     font_pt=7.0 if c_len <= 6 else 6.0,
                 )
+        self._add_signatory_compliance_box("balanco")
 
     def _build_risk_analysis(self) -> None:
         mc = (self.data.monte_carlo or {}).get("results", {}) if isinstance(self.data.monte_carlo, dict) else {}
@@ -1692,6 +1698,26 @@ class _InstitutionalDocxBuilder:
                         font_pt=7.8,
                     )
 
+    def _add_signatory_compliance_box(self, statement_kind: str = "dre") -> None:
+        p = self.data.project
+        bd = p.bankable_dossier.get("branding") if isinstance(getattr(p, "bankable_dossier", None), dict) else {}
+        db = getattr(self.data, "branding", None)
+        merged = {**(bd if isinstance(bd, dict) else {}), **(db if isinstance(db, dict) else {})}
+        sig = extract_signatory_profile(
+            merged,
+            country_code=getattr(p, "country", "AO"),
+            project_mode=getattr(p, "project_mode", "greenfield"),
+            fallback_rep_name=getattr(p, "rep_full_name", "") or getattr(p, "owner_name", "") or "",
+            fallback_rep_role=getattr(p, "rep_role", "") or "",
+            lang=self.lang,
+        )
+        rows = build_statement_signatory_rows(sig, lang=self.lang, statement_kind=statement_kind)
+        body_parts = [f"{rows['tech_title']} · {rows['reg_line']}"]
+        if rows.get("hist_line"):
+            body_parts.append(rows["hist_line"])
+        body_parts.append(rows["legal_note"])
+        self._add_insight_box(rows["scope_label"], "\n".join(body_parts))
+
     def _build_budgets_and_certification(self) -> None:
         self._build_bankable_manual_summary()
         p = self.data.project
@@ -1731,6 +1757,7 @@ class _InstitutionalDocxBuilder:
                 f"System audit trail entries: {self.data.audit_trail_count}.",
             )
         )
+        self._add_signatory_compliance_box("termo")
 
         # QR Code + Verificação
         if self.qr_image_b64:

@@ -14,11 +14,27 @@ import type {
   SendReportEmailResult,
 } from "@/lib/types/reports";
 
+export type SignatoryCategory =
+  | "economist"
+  | "accountant"
+  | "chartered_accountant"
+  | "financial_analyst"
+  | "manager"
+  | "other"
+  | "";
+
 export interface ReportBrandingPayload {
   consultancy_name?: string | null;
   consultancy_license?: string | null;
   consultancy_phone?: string | null;
   consultancy_email?: string | null;
+  signatory_name?: string | null;
+  signatory_category?: SignatoryCategory | null;
+  signatory_order?: string | null;
+  signatory_license?: string | null;
+  historical_accountant_name?: string | null;
+  historical_accountant_order?: string | null;
+  historical_accountant_license?: string | null;
   cover_style?: ReportCoverModelId | null;
   divider_i_preset?: string | null;
   divider_ii_preset?: string | null;

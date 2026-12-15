@@ -51,6 +51,19 @@ class ReportBrandingSchema(Schema):
     consultancy_license = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
     consultancy_phone = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=40))
     consultancy_email = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=160))
+    signatory_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=140))
+    signatory_category = fields.String(
+        allow_none=True,
+        load_default=None,
+        validate=validate.OneOf(
+            ["", "economist", "accountant", "chartered_accountant", "financial_analyst", "manager", "other"]
+        ),
+    )
+    signatory_order = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
+    signatory_license = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
+    historical_accountant_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=140))
+    historical_accountant_order = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
+    historical_accountant_license = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
     promoter_logo = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_000_000))
     consultancy_logo = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_000_000))
     cover_image = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_500_000))

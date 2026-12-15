@@ -25,6 +25,10 @@ from reportlab.platypus import (
 from app.application.dto.report_data import ReportDataBundle
 from app.application.services.report_data_aggregator import ReportDataAggregator
 from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 from app.infrastructure.pdf.editorial_layouts import (
     build_pareto_cover_for_bundle,
     draw_pareto_cover_background,
@@ -66,6 +70,20 @@ class FadaReportPdf(PdfReportBuilder):
         self.FADA_BG = self.theme.bg_card
         self.BORDER_GREY = self.theme.border_light
         self._setup_fada_styles()
+
+    def _sig_profile(self) -> dict:
+        p = self.data.project
+        bd = p.bankable_dossier.get("branding") if isinstance(getattr(p, "bankable_dossier", None), dict) else {}
+        db = getattr(self.data, "branding", None)
+        merged = {**(bd if isinstance(bd, dict) else {}), **(db if isinstance(db, dict) else {})}
+        return extract_signatory_profile(
+            merged,
+            country_code=getattr(p, "country", "AO"),
+            project_mode=getattr(p, "project_mode", "greenfield"),
+            fallback_rep_name=getattr(p, "rep_full_name", "") or getattr(p, "owner_name", "") or "",
+            fallback_rep_role=getattr(p, "rep_role", "") or "",
+            lang=self.lang,
+        )
 
     def build_pdf(self) -> bytes:
         buffer = io.BytesIO()
@@ -1033,6 +1051,16 @@ class FadaReportPdf(PdfReportBuilder):
         ]
         t_dr = self._fada_table(["DESCRIÇÃO", "ANO 1", "ANO 2", "ANO 3"], dr_rows, col_widths=[6.5 * cm, 3.5 * cm, 3.5 * cm, 3.5 * cm])
         self.elements.append(t_dr)
+        self.elements.append(Spacer(1, 0.15 * cm))
+        sig_dr = build_statement_signatory_rows(self._sig_profile(), lang=self.lang, statement_kind="dre")
+        self.elements.append(
+            Paragraph(
+                f"<b>{_xml_esc(sig_dr['scope_label'])}</b> — {_xml_esc(sig_dr['tech_title'])} ({_xml_esc(sig_dr['reg_line'])})<br/>"
+                + (f"<b>{_xml_esc(sig_dr['hist_line'])}</b><br/>" if sig_dr.get("hist_line") else "")
+                + f"<font size=6.3 color='#475569'>{_xml_esc(sig_dr['legal_note'])}</font>",
+                ParagraphStyle("FadaDreSig", fontName="Helvetica", fontSize=7.0, leading=9.4, textColor=self.FADA_GREEN),
+            )
+        )
         self._fada_footer(9)
 
         # =========================================================================
@@ -1118,26 +1146,36 @@ class FadaReportPdf(PdfReportBuilder):
         months_pt = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"]
         date_str = f"<b>{prov_loc}</b>, aos <b>{now.day}</b> de <b>{months_pt[now.month - 1]}</b> de <b>{now.year}</b>."
         self.elements.append(Paragraph(date_str, ParagraphStyle("DateLoc", fontName="Helvetica", fontSize=10, alignment=TA_LEFT, textColor=self.FADA_DARK)))
-        self.elements.append(Spacer(1, 2.5 * cm))
+        self.elements.append(Spacer(1, 1.4 * cm))
 
+        sig_p = self._sig_profile()
+        sig_t = build_statement_signatory_rows(sig_p, lang=self.lang, statement_kind="termo")
         sign_table = Table(
             [
-                ["___________________________________________________"],
-                [f"(Assinatura: {rep_name})"],
+                ["________________________________________", "________________________________________"],
+                [
+                    Paragraph(f"<b>{_xml_esc(p.company_name or p.name)}</b><br/>({self._t('Assinatura', 'Signature')}: {_xml_esc(rep_name)})", ParagraphStyle("FadaSignL", alignment=TA_CENTER, fontName="Helvetica", fontSize=8.5, leading=11)),
+                    Paragraph(f"<b>{_xml_esc(sig_t['tech_title'])}</b><br/>{_xml_esc(sig_t['reg_line'])}", ParagraphStyle("FadaSignR", alignment=TA_CENTER, fontName="Helvetica", fontSize=8.0, leading=11)),
+                ],
             ],
-            colWidths=[17 * cm],
+            colWidths=[8.5 * cm, 8.5 * cm],
         )
         sign_table.setStyle(
             TableStyle(
                 [
                     ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
-                    ("FONTSIZE", (0, 0), (-1, -1), 10),
+                    ("FONTSIZE", (0, 0), (-1, -1), 9),
                 ]
             )
         )
         self.elements.append(sign_table)
-        self.elements.append(Spacer(1, 1 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
+        if sig_t.get("hist_line"):
+            self.elements.append(Paragraph(f"<b>{_xml_esc(sig_t['hist_line'])}</b>", ParagraphStyle("FadaHist", fontName="Helvetica", fontSize=7.2, leading=10, textColor=self.FADA_GREEN)))
+        self.elements.append(Paragraph(_xml_esc(sig_t["legal_note"]), ParagraphStyle("FadaLegal", fontName="Helvetica", fontSize=6.8, leading=9.8, alignment=TA_JUSTIFY, textColor=colors.HexColor("#475569"))))
+        self.elements.append(Spacer(1, 0.6 * cm))
 
         # QR Code e Hash Criptográfico de Rastreabilidade
         self.elements.append(HRFlowable(width="100%", thickness=0.8, color=self.BORDER_GREY, spaceAfter=8))

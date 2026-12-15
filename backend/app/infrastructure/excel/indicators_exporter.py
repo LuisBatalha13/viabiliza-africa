@@ -15,6 +15,14 @@ from app.domain.catalog.report_i18n_fr import (
     translate_en_to_fr_report_text,
     trilingue,
 )
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 
 
 class IndicatorsExcelExporter:
@@ -161,6 +169,8 @@ class IndicatorsExcelExporter:
         investment_amount: float | None = None,
         horizon_years: int | None = None,
         reconciliation: dict | None = None,
+        branding: dict | None = None,
+        project_mode: str | None = None,
     ) -> bytes:
         fx = float(exchange_rate or 1.0)
         analysis, eff_items, eff_sens, eff_assump, eff_inv = self._scale_analysis_for_fx(
@@ -173,6 +183,8 @@ class IndicatorsExcelExporter:
         self.cost_items = eff_items
         self.sensitivity = eff_sens
         self.reconciliation = reconciliation or {}
+        self.branding = dict(branding) if isinstance(branding, dict) else {}
+        self.project_mode = project_mode or "greenfield"
         self.generated_at = analysis_date or datetime.now(timezone.utc)
         self.project_name = project_name
         self.company_name = company_name or "—"
@@ -1037,6 +1049,51 @@ class IndicatorsExcelExporter:
             ),
         )
         conf.font = Font(name="Calibri", size=10, bold=True, color=self.DANGER)
+        self._write_signatory_block(ws, statement_kind="termo", max_col=4, start_row=row + 2)
+
+    def _write_signatory_block(
+        self,
+        ws,
+        *,
+        statement_kind: str = "dre",
+        max_col: int = 6,
+        start_row: int | None = None,
+    ) -> None:
+        sig = extract_signatory_profile(
+            getattr(self, "branding", None),
+            country_code=self.country if self.country and self.country != "—" else "AO",
+            project_mode=getattr(self, "project_mode", "greenfield"),
+            lang=self.lang,
+        )
+        rows = build_statement_signatory_rows(sig, lang=self.lang, statement_kind=statement_kind)
+        r = start_row if start_row is not None else ((ws.max_row or 1) + 2)
+        cols = max(2, max_col)
+        s = self._styles
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=cols)
+        hdr = ws.cell(row=r, column=1, value=rows["scope_label"])
+        hdr.fill = s["fill_blue"]
+        hdr.font = s["th"]
+        ws.row_dimensions[r].height = 20
+        r += 1
+        entries = [
+            (self._t("Responsável Técnico", "Technical Lead", "Responsable Technique"), rows["tech_title"]),
+            (self._t("Ordem & Cédula Profissional", "Body & License No.", "Ordre & Licence N°"), rows["reg_line"]),
+        ]
+        if rows.get("hist_line"):
+            entries.append((self._t("Contabilista Histórico", "Historical Accountant", "Comptable Historique"), rows["hist_line"]))
+        entries.append((self._t("Enquadramento Legal", "Legal Compliance", "Conformité Légale"), rows["legal_note"]))
+        for lbl, val in entries:
+            ws.cell(row=r, column=1, value=lbl).font = s["body_bold"]
+            ws.cell(row=r, column=1).border = s["thin"]
+            if cols > 2:
+                ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=cols)
+            c = ws.cell(row=r, column=2, value=val)
+            c.font = s["body"]
+            c.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+            for ci in range(2, cols + 1):
+                ws.cell(row=r, column=ci).border = s["thin"]
+            ws.row_dimensions[r].height = 34 if lbl == entries[-1][0] else 20
+            r += 1
 
     # ── 2. CAPEX ────────────────────────────────────────────────────────
 
@@ -1864,6 +1921,12 @@ class IndicatorsExcelExporter:
             "interest": int_s,
             "depreciation": dep_s,
         }
+        self._write_signatory_block(
+            ws,
+            statement_kind="dre",
+            max_col=cols,
+            start_row=max((ws.max_row or 1) + 2, row + 23),
+        )
 
     # ── 5. Cash Flow ────────────────────────────────────────────────────
 
@@ -2233,6 +2296,7 @@ class IndicatorsExcelExporter:
                     cell.alignment = self._styles["right"]
                 self._style_body_row(ws, row, cols, total=is_total_row)
             row += 1
+        self._write_signatory_block(ws, statement_kind="balanco", max_col=cols, start_row=row + 2)
 
     # ── 7. KPIs ─────────────────────────────────────────────────────────
 

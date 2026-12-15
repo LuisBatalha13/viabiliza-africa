@@ -31,7 +31,7 @@ import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ingestionApi } from "@/lib/api/ingestion-api";
 import { ipoApi } from "@/lib/api/ipo-api";
-import { reportsApi, type ReportBrandingPayload } from "@/lib/api/reports-api";
+import { reportsApi, type ReportBrandingPayload, type SignatoryCategory } from "@/lib/api/reports-api";
 import { formatDateTime } from "@/lib/utils/format";
 import type { AuditTrailEntry } from "@/lib/types/ingestion";
 import type {
@@ -253,6 +253,65 @@ function reportTypeAllowed(type: ReportType, cap: PlanCapabilities | null, isAdm
   return false;
 }
 
+function suggestSignatoryOrder(countryCode: string | null | undefined, category: SignatoryCategory | string | null | undefined): string {
+  const cc = (countryCode || "AO").trim().toUpperCase().slice(0, 2);
+  const cat = (category || "economist").trim().toLowerCase();
+  const byCountry: Record<string, Record<string, string>> = {
+    AO: {
+      economist: "OEA — Ordem dos Economistas de Angola",
+      accountant: "OCPCA — Ordem dos Contabilistas e Peritos Contabilistas de Angola",
+      chartered_accountant: "OCPCA — Perito Contabilista Certificado",
+      financial_analyst: "CMC / CFA / OEA — Mercado de Capitais",
+      manager: "Ordem / Associação Profissional de Gestão",
+    },
+    MZ: {
+      economist: "AMECON / Ordem Económica de Moçambique",
+      accountant: "OCAM — Ordem dos Contabilistas e Auditores de Moçambique",
+      chartered_accountant: "OCAM — Auditor Certificado",
+      financial_analyst: "CFA / BVM Financial Advisory",
+      manager: "Câmara de Consultores / Gestão",
+    },
+    ZA: {
+      economist: "ESSA — Economic Society of South Africa",
+      accountant: "SAIPA — South African Institute of Professional Accountants",
+      chartered_accountant: "SAICA — CA(SA)",
+      financial_analyst: "CFA Institute / JSE Sponsor",
+      manager: "IoDSA / Certified Management Advisor",
+    },
+    NG: {
+      economist: "NES — Nigerian Economic Society",
+      accountant: "ANAN — Association of National Accountants of Nigeria",
+      chartered_accountant: "ICAN — Institute of Chartered Accountants of Nigeria",
+      financial_analyst: "CFA Society Nigeria / CIS",
+      manager: "NIM — Nigerian Institute of Management",
+    },
+    KE: {
+      economist: "ESK — Economists Society of Kenya",
+      accountant: "ICPAK — Certified Public Accountant (CPA-K)",
+      chartered_accountant: "ICPAK — Practising Auditor",
+      financial_analyst: "ICIFA / CFA Society East Africa",
+      manager: "KIM — Kenya Institute of Management",
+    },
+    SN: {
+      economist: "Ordre / Association des Économistes",
+      accountant: "ONECCA Sénégal — Comptable Agréé",
+      chartered_accountant: "ONECCA Sénégal — Expert-Comptable",
+      financial_analyst: "CREPMF / CFA West Africa",
+      manager: "Conseil Agréé en Gestion",
+    },
+  };
+  return (
+    byCountry[cc]?.[cat] ??
+    (cat === "economist"
+      ? "Ordem / Associação Nacional de Economistas"
+      : cat === "accountant" || cat === "chartered_accountant"
+        ? "Ordem Nacional de Contabilistas / Peritos (IFAC)"
+        : cat === "financial_analyst"
+          ? "CFA Institute / Capital Markets Regulator"
+          : "Entidade Profissional Certificadora")
+  );
+}
+
 export function ReportsTab({ project }: { project: Project }) {
   const { user } = useAuth();
   const { t, locale, intlLocale, currency: displayCurrency } = useI18n();
@@ -419,6 +478,13 @@ export function ReportsTab({ project }: { project: Project }) {
       consultancy_license: raw?.consultancy_license ?? "",
       consultancy_phone: raw?.consultancy_phone ?? project.company_phone ?? "",
       consultancy_email: raw?.consultancy_email ?? project.company_email ?? "",
+      signatory_name: raw?.signatory_name ?? project.rep_full_name ?? "",
+      signatory_category: (raw?.signatory_category as SignatoryCategory | undefined) ?? "economist",
+      signatory_order: raw?.signatory_order ?? suggestSignatoryOrder(project.country, raw?.signatory_category ?? "economist"),
+      signatory_license: raw?.signatory_license ?? "",
+      historical_accountant_name: raw?.historical_accountant_name ?? "",
+      historical_accountant_order: raw?.historical_accountant_order ?? "",
+      historical_accountant_license: raw?.historical_accountant_license ?? "",
       cover_style: raw?.cover_style ?? "sector_flag_white",
       divider_i_preset: raw?.divider_i_preset ?? "thinker_angola",
       divider_ii_preset: raw?.divider_ii_preset ?? "africa_skyline",
@@ -1820,6 +1886,113 @@ export function ReportsTab({ project }: { project: Project }) {
               onChange={(e) => setBranding((prev) => ({ ...prev, consultancy_email: e.target.value }))}
               placeholder="contacto@consultoria.co.ao"
             />
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-teal-200 bg-teal-50/50 p-3.5">
+            <div>
+              <h4 className="text-xs font-bold uppercase tracking-wide text-teal-900">
+                {tri(
+                  locale,
+                  "Responsável Técnico & Cédula Profissional (Contracapa, DRE e Balanço)",
+                  "Technical Signatory & Professional License (Back Cover, P&L & Balance Sheet)",
+                  "Responsable Technique & Licence Professionnelle (4e de couverture, Compte de Résultat & Bilan)",
+                )}
+              </h4>
+              <p className="mt-1 text-[11px] leading-relaxed text-teal-800">
+                {tri(
+                  locale,
+                  "Economistas (OEA), Analistas Financeiros e Gestores Certificados assinam legalmente Estudos de Viabilidade e Demonstrações Previsionais. Contas históricas de empresas em operação são subscritas por Contabilista/Auditor (ex.: OCPCA).",
+                  "Certified Economists, Financial Analysts, and Managers legally subscribe Feasibility Studies and Projected Statements. Historical statutory accounts remain under a registered Accountant/Auditor.",
+                  "Les Économistes, Analystes et Gestionnaires certifiés signent les Études de Faisabilité et États Prévisionnels. Les comptes historiques restent sous la responsabilité d'un Comptable/Expert-Comptable inscrit.",
+                )}
+              </p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Input
+                label={tri(locale, "Nome do Profissional Assinante", "Technical Signatory Full Name", "Nom du Signataire Technique")}
+                value={branding.signatory_name ?? ""}
+                onChange={(e) => setBranding((prev) => ({ ...prev, signatory_name: e.target.value }))}
+                placeholder={tri(locale, "Ex.: Dr. Luís Batalha", "e.g. Dr. Thabo Mokoena", "Ex. : Dr. Amadou Diallo")}
+              />
+              <Select
+                label={tri(locale, "Categoria Profissional", "Professional Category", "Catégorie Professionnelle")}
+                value={branding.signatory_category ?? "economist"}
+                onChange={(e) => {
+                  const nextCat = e.target.value as SignatoryCategory;
+                  setBranding((prev) => ({
+                    ...prev,
+                    signatory_category: nextCat,
+                    signatory_order: suggestSignatoryOrder(project.country, nextCat),
+                  }));
+                }}
+              >
+                <option value="economist">
+                  {tri(locale, "Economista Certificado", "Certified Economist", "Économiste Certifié")}
+                </option>
+                <option value="accountant">
+                  {tri(locale, "Contabilista Certificado", "Certified Accountant", "Comptable Certifié")}
+                </option>
+                <option value="chartered_accountant">
+                  {tri(locale, "Perito Contabilista / Revisor de Contas", "Chartered Accountant / Auditor", "Expert-Comptable / Commissaire aux Comptes")}
+                </option>
+                <option value="financial_analyst">
+                  {tri(locale, "Analista Financeiro Certificado", "Certified Financial Analyst", "Analyste Financier Certifié")}
+                </option>
+                <option value="manager">
+                  {tri(locale, "Gestor de Projectos Certificado", "Certified Project Manager", "Gestionnaire de Projet Certifié")}
+                </option>
+                <option value="other">
+                  {tri(locale, "Outro Especialista Técnico", "Other Technical Specialist", "Autre Spécialiste Technique")}
+                </option>
+              </Select>
+              <Input
+                label={tri(locale, "Ordem / Entidade Registo", "Professional Order / Body", "Ordre / Organisme Régulateur")}
+                value={branding.signatory_order ?? ""}
+                onChange={(e) => setBranding((prev) => ({ ...prev, signatory_order: e.target.value }))}
+                placeholder="Ex.: OEA / OCPCA / SAICA / ONECCA"
+              />
+              <Input
+                label={tri(locale, "N.º da Cédula Profissional", "Professional License / Cédula No.", "Numéro de Licence / Carte Pro.")}
+                value={branding.signatory_license ?? ""}
+                onChange={(e) => setBranding((prev) => ({ ...prev, signatory_license: e.target.value }))}
+                placeholder="Ex.: Cédula N.º 1482/OEA-AO"
+              />
+            </div>
+
+            {(project.project_mode === "expansion" ||
+              Boolean(branding.historical_accountant_name) ||
+              Boolean(branding.historical_accountant_license)) && (
+              <div className="mt-2 rounded-lg border border-teal-200/80 bg-white/80 p-3">
+                <p className="mb-2 text-[11px] font-semibold text-zinc-700">
+                  {tri(
+                    locale,
+                    "Contabilista / Perito de Contas Históricas (Expansão / IPO — Opcional)",
+                    "Historical Accounts Accountant / Auditor (Expansion / IPO — Optional)",
+                    "Comptable / Auditeur des Comptes Historiques (Extension / IPO — Optionnel)",
+                  )}
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <Input
+                    label={tri(locale, "Nome do Contabilista", "Accountant Name", "Nom du Comptable")}
+                    value={branding.historical_accountant_name ?? ""}
+                    onChange={(e) => setBranding((prev) => ({ ...prev, historical_accountant_name: e.target.value }))}
+                    placeholder={tri(locale, "Ex.: Ana Paula Costa", "e.g. Jane Doe", "Ex. : Fatou Ndiaye")}
+                  />
+                  <Input
+                    label={tri(locale, "Ordem Contabilística", "Accounting Body", "Ordre Comptable")}
+                    value={branding.historical_accountant_order ?? ""}
+                    onChange={(e) => setBranding((prev) => ({ ...prev, historical_accountant_order: e.target.value }))}
+                    placeholder="OCPCA / SAICA / ONECCA"
+                  />
+                  <Input
+                    label={tri(locale, "Cédula Contabilista", "Accountant License", "Licence Comptable")}
+                    value={branding.historical_accountant_license ?? ""}
+                    onChange={(e) => setBranding((prev) => ({ ...prev, historical_accountant_license: e.target.value }))}
+                    placeholder="Ex.: OCPCA-0891"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 sm:grid-cols-3">

@@ -14,6 +14,10 @@ from pathlib import Path
 from app.application.dto.report_data import ReportDataBundle
 from app.application.services.project_narrative_synthesis_service import ProjectNarrativeSynthesisService
 from app.application.services.report_data_aggregator import ReportDataAggregator
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 from app.infrastructure.pdf.chrome_pdf import html_to_pdf
 
 
@@ -42,6 +46,29 @@ class GeneralReportHtmlBuilder:
         from app.domain.catalog.report_i18n_fr import trilingue
 
         return str(trilingue(self.lang, pt, en, fr))
+
+    def _signatory_html_card(self, statement_kind: str = "dre") -> str:
+        bd = self.p.bankable_dossier.get("branding") if isinstance(getattr(self.p, "bankable_dossier", None), dict) else {}
+        db = getattr(self.data, "branding", None)
+        merged = {**(bd if isinstance(bd, dict) else {}), **(db if isinstance(db, dict) else {})}
+        sig = extract_signatory_profile(
+            merged,
+            country_code=getattr(self.p, "country", "AO"),
+            project_mode=getattr(self.p, "project_mode", "greenfield"),
+            fallback_rep_name=getattr(self.p, "rep_full_name", "") or getattr(self.p, "owner_name", "") or "",
+            fallback_rep_role=getattr(self.p, "rep_role", "") or "",
+            lang=self.lang,
+        )
+        rows = build_statement_signatory_rows(sig, lang=self.lang, statement_kind=statement_kind)
+        hist_html = f"<p><strong>{self._esc(rows['hist_line'])}</strong></p>" if rows.get("hist_line") else ""
+        return (
+            f'<div class="highlight-card" style="border-left:4px solid #0F2B46;margin-top:10px;">'
+            f'<p style="margin-bottom:4px;"><strong>{self._esc(rows["scope_label"])}</strong></p>'
+            f'<p style="margin-bottom:4px;"><strong>{self._esc(rows["tech_title"])}</strong> · {self._esc(rows["reg_line"])}</p>'
+            f'{hist_html}'
+            f'<p class="text-muted" style="font-size:0.85em;margin-bottom:0;">{self._esc(rows["legal_note"])}</p>'
+            f'</div>'
+        )
 
     def _esc(self, value) -> str:
         return html.escape("" if value is None else str(value))
@@ -485,20 +512,48 @@ class GeneralReportHtmlBuilder:
             </tbody>
         </table></div>
 
-        <h2 class="subsection">10.4 {self._t('Demonstração de Resultados (DRE)', 'Income Statement (P&amp;L)')}</h2>
+        <h2 class="subsection">10.4 {self._t('Demonstração de Resultados (DRE)', 'Income Statement (P&amp;L)', 'Compte de Résultat Prévisionnel')}</h2>
         <div class="table-wrap"><table>
-            <thead><tr><th>{self._t('Rubrica', 'Item')}</th>{self._year_headers(h)}</tr></thead>
+            <thead><tr><th>{self._t('Rubrica', 'Item', 'Poste')}</th>{self._year_headers(h)}</tr></thead>
             <tbody>{dre_html}</tbody>
         </table></div>
-
-        <div class="highlight-card">
-            <p><strong>{self._t('Nota:', 'Note:')}</strong>
-            {self._t(
-                'Valores gerados automaticamente a partir da análise financeira do projecto na plataforma ViabilizA+.',
-                'Values automatically generated from the project financial analysis on the ViabilizA+ platform.',
-            )}</p>
-        </div>
+        {self._signatory_html_card('dre')}
+        {self._build_balance_sheet_html(h)}
         """
+
+    def _build_balance_sheet_html(self, h: int) -> str:
+        bs_list = list(getattr(self.data.cash_flows or {}, "get", lambda *_: None)("balance_sheet") or [])
+        if not bs_list:
+            return ""
+        slice_bs = bs_list[: h + 1] if len(bs_list) > h else bs_list
+        yr_hdrs = "".join(f"<th class='text-right'>{self._t('Ano', 'Yr', 'An')} {self._esc(r.get('year', idx))}</th>" for idx, r in enumerate(slice_bs))
+        def _bs_cells(key: str) -> str:
+            return "".join(f"<td class='text-right text-currency'>{self._esc(self._money(r.get(key)))}</td>" for r in slice_bs)
+        rows = [
+            (self._t("Activo Não Corrente Líquido", "Net Non-Current Assets", "Actifs Non Courants Nets"), "non_current_net", False),
+            (self._t("Activo Corrente", "Current Assets", "Actif Courant"), "current_assets", False),
+            (self._t("TOTAL DO ACTIVO", "TOTAL ASSETS", "TOTAL ACTIF"), "total_assets", True),
+            (self._t("Capital Próprio", "Total Equity", "Capitaux Propres"), "total_equity", False),
+            (self._t("Passivo Total (LP + Corrente)", "Total Liabilities", "Total Passif"), "total_liabilities", False),
+            (self._t("TOTAL CAPITAL PRÓPRIO + PASSIVO", "TOTAL EQUITY + LIABILITIES", "TOTAL CAPITAUX PROPRES + PASSIF"), "total_equity_and_liabilities", True),
+        ]
+        body = ""
+        for lbl, key, is_tot in rows:
+            cls = " class='table-total'" if is_tot else ""
+            if key == "total_liabilities":
+                cells = "".join(
+                    f"<td class='text-right text-currency'>{self._esc(self._money(self._num(r.get('debt_long_term')) + self._num(r.get('current_liabilities'))))}</td>"
+                    for r in slice_bs
+                )
+            else:
+                cells = _bs_cells(key)
+            lab = f"<strong>{self._esc(lbl)}</strong>" if is_tot else self._esc(lbl)
+            body += f"<tr{cls}><td>{lab}</td>{cells}</tr>"
+        return (
+            f"<h2 class='subsection'>10.5 {self._t('Balanço Previsional (Proforma)', 'Projected Balance Sheet (Pro-forma)', 'Bilan Prévisionnel')}</h2>"
+            f"<div class='table-wrap'><table><thead><tr><th>{self._t('Rubrica', 'Item', 'Poste')}</th>{yr_hdrs}</tr></thead><tbody>{body}</tbody></table></div>"
+            + self._signatory_html_card("balanco")
+        )
 
     def _build_viability_sheet(self) -> str:
         viable = bool(self.s.get("is_viable"))
@@ -800,6 +855,7 @@ class GeneralReportHtmlBuilder:
             {qr_block}
             <p class="text-muted" style="word-break:break-all;">{self._esc(self.verification_url)}</p>
         </div>
+        {self._signatory_html_card('termo')}
     </div>
 """
         # Insert before footer

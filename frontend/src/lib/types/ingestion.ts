@@ -251,6 +251,20 @@ export interface ReportVerification {
   file_size_bytes: number | null;
   qr_code_data: string | null;
   created_at: string;
+  metadata?: {
+    signatory?: {
+      name?: string;
+      category?: string;
+      category_label?: string;
+      order?: string;
+      license?: string;
+      statutory_historical_audit?: boolean;
+      historical_accountant_name?: string;
+      historical_accountant_order?: string;
+      historical_accountant_license?: string;
+    } | null;
+    [key: string]: unknown;
+  } | null;
 }
 
 export type WbsItemKind = "capex" | "opex" | "product";

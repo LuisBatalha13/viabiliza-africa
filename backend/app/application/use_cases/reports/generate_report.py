@@ -12,6 +12,11 @@ from app.application.services.study_integrity_validator import StudyIntegrityVal
 from app.application.use_cases.reports.mappers import to_report_output
 from app.application.use_cases.reports.report_actions import CURRENT_PDF_LAYOUT_VERSION
 from app.config import Config
+from app.domain.catalog.report_i18n_fr import trilingue
+from app.domain.catalog.signatory_compliance import (
+    build_signatory_audit_digest,
+    extract_signatory_profile,
+)
 from app.domain.enums.audit_action import AuditAction
 from app.domain.enums.audit_entity_type import AuditEntityType
 from app.domain.enums.currency import Currency
@@ -174,19 +179,39 @@ class GenerateReportUseCase:
             json.dumps(data.cash_flows or {}, sort_keys=True, default=str)
         )
 
+        p_dossier = data.project.bankable_dossier if isinstance(data.project.bankable_dossier, dict) else {}
+        eff_branding = p_dossier.get("branding") if isinstance(p_dossier.get("branding"), dict) else {}
+        if not eff_branding and isinstance(getattr(data, "branding", None), dict):
+            eff_branding = data.branding
+        signatory_profile = extract_signatory_profile(
+            eff_branding,
+            country_code=getattr(data.project, "country", "AO"),
+            project_mode=getattr(data.project, "project_mode", "greenfield"),
+            lang=language,
+        )
+        signatory_digest = (
+            build_signatory_audit_digest(signatory_profile)
+            if (signatory_profile.get("has_explicit_signatory") or signatory_profile.get("has_historical_accountant"))
+            else None
+        )
+
+        hash_payload = {
+            "project_id": str(project_id),
+            "type": report_type,
+            "language": language,
+            "currency": resolved_currency,
+            "template_style": tpl.value,
+            "deliverable_format": data.deliverable_format,
+            "assumptions_digest": assumptions_digest,
+            "cost_items_digest": cost_items_digest,
+            "cash_flows_digest": cash_flows_digest,
+            "summary": data.indicators_summary,
+        }
+        if signatory_digest:
+            hash_payload["signatory"] = signatory_digest
+
         hash_input = json.dumps(
-            {
-                "project_id": str(project_id),
-                "type": report_type,
-                "language": language,
-                "currency": resolved_currency,
-                "template_style": tpl.value,
-                "deliverable_format": data.deliverable_format,
-                "assumptions_digest": assumptions_digest,
-                "cost_items_digest": cost_items_digest,
-                "cash_flows_digest": cash_flows_digest,
-                "summary": data.indicators_summary,
-            },
+            hash_payload,
             sort_keys=True,
             default=str,
         )
@@ -230,6 +255,7 @@ class GenerateReportUseCase:
                 "divider_presets": effective_dividers,
                 "deliverable_format": data.deliverable_format,
                 "include_teacher_guide": bool(include_teacher_guide),
+                **({"signatory": signatory_digest} if signatory_digest else {}),
             },
             generated_by=actor_id,
         )

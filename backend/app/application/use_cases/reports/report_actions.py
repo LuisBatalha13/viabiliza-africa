@@ -227,7 +227,19 @@ class CheckReportPrerequisitesUseCase:
 class UpdateReportBrandingUseCase:
     """Actualiza identidade visual, licença de consultoria, modelo de capa, divisores e logótipo."""
 
-    _TEXT_KEYS = ("consultancy_name", "consultancy_license", "consultancy_phone", "consultancy_email")
+    _TEXT_KEYS = (
+        "consultancy_name",
+        "consultancy_license",
+        "consultancy_phone",
+        "consultancy_email",
+        "signatory_name",
+        "signatory_category",
+        "signatory_order",
+        "signatory_license",
+        "historical_accountant_name",
+        "historical_accountant_order",
+        "historical_accountant_license",
+    )
     _PRESET_KEYS = (
         "cover_style",
         "divider_i_preset",
@@ -463,6 +475,11 @@ class DownloadReportUseCase:
                     report_language=report.language.value,
                 )
                 analysis_res = _build_indicators_result_from_bundle(bundle)
+                bd_brand = (
+                    (bundle.project.bankable_dossier or {}).get("branding")
+                    if isinstance(getattr(bundle.project, "bankable_dossier", None), dict)
+                    else None
+                )
                 return IndicatorsExcelExporter().export(
                     analysis_res,
                     project_name=bundle.project.name,
@@ -480,6 +497,8 @@ class DownloadReportUseCase:
                     sensitivity=bundle.sensitivity,
                     investment_amount=float(bundle.project.investment_amount or 0.0),
                     horizon_years=bundle.project.horizon_years,
+                    branding=bd_brand or getattr(bundle, "branding", None),
+                    project_mode=getattr(bundle.project, "project_mode", "greenfield"),
                 )
 
             xlsx_bytes = _read_or_generate_cached_artifact(

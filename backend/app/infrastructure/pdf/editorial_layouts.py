@@ -12,6 +12,8 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
 from reportlab.platypus import Flowable, KeepTogether, PageBreak, Spacer, Table, TableStyle
 
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
+from app.domain.catalog.signatory_compliance import build_statement_signatory_rows
 from app.infrastructure.pdf.report_themes import Paragraph, ReportTheme, _prepend_canvas_ops
 
 # Paleta Editorial Pareto Consulting / Institucional ViabilizA+
@@ -1050,6 +1052,60 @@ def build_action_title_block(
         spaceAfter=5,
     )
     return [Paragraph(headline, h_style), Paragraph(lead_text, l_style)]
+
+
+def build_pareto_signatory_box(
+    profile: dict,
+    *,
+    lang: str = "pt",
+    statement_kind: str = "dre",
+    theme: ReportTheme | None = None,
+    width: float = 18.0 * cm,
+    dark: bool = False,
+) -> KeepTogether:
+    """Bloco institucional de subscrição técnica com Cédula Profissional e enquadramento legal."""
+    lang_norm = normalize_report_lang(lang)
+    rows_txt = build_statement_signatory_rows(profile or {}, lang=lang_norm, statement_kind=statement_kind)
+    navy = theme.primary if theme else PARETO_NAVY
+    accent = theme.accent if theme else PARETO_GOLD
+    bg = colors.HexColor("#0D243C") if dark else colors.HexColor("#F8FAFC")
+    border_c = colors.HexColor("#2C4A68") if dark else PARETO_LINE
+    title_hex = "#FDE68A" if dark else (theme.primary_hex if theme else PARETO_NAVY_HEX)
+    text_hex = "#F1F5F9" if dark else "#1E293B"
+    muted_hex = "#CBD5E1" if dark else "#475569"
+
+    lines = [
+        f"<font color='{title_hex}' size='7.4'><b>{_xml_esc(rows_txt['scope_label'])}</b></font>",
+        f"<font color='{text_hex}' size='8.0'><b>{_xml_esc(rows_txt['tech_title'])}</b></font>  "
+        f"<font color='{muted_hex}' size='7.5'>·  {_xml_esc(rows_txt['reg_line'])}</font>",
+    ]
+    if rows_txt.get("hist_line"):
+        lines.append(f"<font color='{muted_hex}' size='7.2'><b>{_xml_esc(rows_txt['hist_line'])}</b></font>")
+    if not dark:
+        sig_lbl = trilingue(lang_norm, "Rubrica / Assinatura:", "Signature:", "Signature :")
+        lines.append(
+            f"<font color='{muted_hex}' size='7.0'>{_xml_esc(sig_lbl)} ________________________________________</font>"
+        )
+    lines.append(f"<font color='{muted_hex}' size='6.4'>{_xml_esc(rows_txt['legal_note'])}</font>")
+
+    tbl = Table(
+        [[Paragraph("<br/>".join(lines), ParagraphStyle(f"SigBox_{statement_kind}_{'D' if dark else 'L'}", leading=9.8))]],
+        colWidths=[width],
+    )
+    tbl.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), bg),
+                ("BOX", (0, 0), (-1, -1), 0.65, border_c),
+                ("LINEABOVE", (0, 0), (-1, 0), 1.8, accent if dark else navy),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 5 if dark else 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5 if dark else 6),
+            ]
+        )
+    )
+    return KeepTogether([tbl])
 
 
 def build_pareto_kpi_hero_strip(

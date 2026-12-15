@@ -32,6 +32,11 @@ from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.ppp_cba_summary import extract_ppp_cba_context
 from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.domain.catalog.sadc_sector_intelligence import classify_country_sector
+from app.domain.catalog.report_i18n_fr import trilingue
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 from app.domain.enums.project_sector import ProjectSector
 from app.domain.enums.report_deliverable import ReportDeliverable
 from app.infrastructure.pdf.pdf_base import Paragraph, PdfReportBuilder
@@ -87,6 +92,7 @@ from app.infrastructure.pdf.editorial_layouts import (
     build_inline_sparkline,
     build_pareto_cover_flowables,
     build_pareto_kpi_hero_strip,
+    build_pareto_signatory_box,
     build_section_divider_flowables,
     build_source_note,
     build_triangle_marker,
@@ -367,6 +373,16 @@ class InternationalReportPdf(PdfReportBuilder):
         self.ROW_ALT = t.row_alt
         self.CARD_BG = t.bg_card
         self._setup_luxury_styles()
+
+    def _signatory_profile(self) -> dict:
+        return extract_signatory_profile(
+            self._branding,
+            country_code=getattr(self.data.project, "country", "AO"),
+            project_mode=getattr(self.data.project, "project_mode", "greenfield"),
+            fallback_rep_name=getattr(self, "_rep_name", "") or getattr(self.data.project, "rep_full_name", "") or "",
+            fallback_rep_role=getattr(self, "_rep_role", "") or getattr(self.data.project, "rep_role", "") or "",
+            lang=self.lang,
+        )
 
     def _safe_num(self, val, default: float = 0.0) -> float:
         if val is None:
@@ -3239,7 +3255,17 @@ class InternationalReportPdf(PdfReportBuilder):
                     )
                 )
             self.elements.append(t_dre)
-        self.elements.append(Spacer(1, 0.35 * cm))
+        self.elements.append(Spacer(1, 0.20 * cm))
+        self.elements.append(
+            build_pareto_signatory_box(
+                self._signatory_profile(),
+                lang=self.lang,
+                statement_kind="dre",
+                theme=self.theme,
+                width=18.0 * cm,
+            )
+        )
+        self.elements.append(Spacer(1, 0.25 * cm))
 
         # Síntese Analítica DRE + Gráfico Minimalista de Break-Even
         self._footnote(f"[4] {acc_std} — {self._t('Normativo Contabilístico e Fiscal Aplicável', 'Applicable Accounting & Corporate Tax Framework')} ({self._country_name}).")
@@ -3665,6 +3691,16 @@ class InternationalReportPdf(PdfReportBuilder):
                         )
                     )
                 self.elements.append(t_bs)
+            self.elements.append(Spacer(1, 0.16 * cm))
+            self.elements.append(
+                build_pareto_signatory_box(
+                    self._signatory_profile(),
+                    lang=self.lang,
+                    statement_kind="balanco",
+                    theme=self.theme,
+                    width=18.0 * cm,
+                )
+            )
             self.elements.append(Spacer(1, 0.16 * cm))
             b_y0 = bs_list[0]
             b_yn = bs_list[-1]
@@ -5099,6 +5135,8 @@ class InternationalReportPdf(PdfReportBuilder):
         self.elements.append(Paragraph(date_str, ParagraphStyle("DateLoc", fontName="Helvetica", fontSize=8.5, leading=11, textColor=self.NAVY)))
         self.elements.append(Spacer(1, 0.5 * cm))
 
+        sig = self._signatory_profile()
+        sig_rows = build_statement_signatory_rows(sig, lang=self.lang, statement_kind="termo")
         t_sign = Table(
             [
                 [
@@ -5107,15 +5145,15 @@ class InternationalReportPdf(PdfReportBuilder):
                 ],
                 [
                     Paragraph(f"<b>{p.company_name or p.name}</b>", ParagraphStyle("Sign1", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY)),
-                    Paragraph(f"<b>ViabilizA+ {self._t('África — Direcção Técnica', 'Africa — Technical Advisory')}</b>", ParagraphStyle("Sign2", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY)),
+                    Paragraph(f"<b>{sig['consultancy_name'] or 'ViabilizA+ ' + self._t('África — Direcção Técnica', 'Africa — Technical Advisory')}</b>", ParagraphStyle("Sign2", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8, textColor=self.NAVY)),
                 ],
                 [
                     Paragraph(f"{self._rep_name} ({self._rep_role})", ParagraphStyle("Sign3", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_DARK)),
-                    Paragraph(self._t("Consultoria Financeira e Modelação Certificada", "Financial Advisory & Certified Modelling"), ParagraphStyle("Sign4", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_DARK)),
+                    Paragraph(f"<b>{sig_rows['tech_title']}</b>", ParagraphStyle("Sign4", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_DARK)),
                 ],
                 [
                     Paragraph(f"{self._t('NIF', 'Tax ID')}: {p.company_tax_id or self._t('Não informado', 'Not provided')}", ParagraphStyle("Sign5", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_MUTED)),
-                    Paragraph(self._t("Selo de Conformidade Analítica e Económica", "Analytical & Economic Compliance Seal"), ParagraphStyle("Sign6", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.5, textColor=self.TEXT_MUTED)),
+                    Paragraph(sig_rows["reg_line"], ParagraphStyle("Sign6", alignment=TA_CENTER, fontName="Helvetica", fontSize=7.2, textColor=self.TEXT_MUTED)),
                 ],
             ],
             colWidths=[9.0 * cm, 9.0 * cm],
@@ -5132,7 +5170,22 @@ class InternationalReportPdf(PdfReportBuilder):
             )
         )
         self.elements.append(t_sign)
-        self.elements.append(Spacer(1, 0.8 * cm))
+        self.elements.append(Spacer(1, 0.25 * cm))
+        if sig_rows.get("hist_line"):
+            self.elements.append(
+                Paragraph(
+                    f"<b>{sig_rows['hist_line']}</b>",
+                    ParagraphStyle("SignHistNote", alignment=TA_LEFT, fontName="Helvetica", fontSize=7.2, leading=10, textColor=self.NAVY),
+                )
+            )
+            self.elements.append(Spacer(1, 0.10 * cm))
+        self.elements.append(
+            Paragraph(
+                sig_rows["legal_note"],
+                ParagraphStyle("SignLegalNote", alignment=TA_JUSTIFY, fontName="Helvetica", fontSize=6.8, leading=9.5, textColor=self.TEXT_MUTED),
+            )
+        )
+        self.elements.append(Spacer(1, 0.55 * cm))
 
         qr_flowable = None
         if self.qr_image_b64:
@@ -5966,7 +6019,7 @@ class InternationalReportPdf(PdfReportBuilder):
         """Contracapa institucional digna em Navy profundo (#0F2B46) ao estilo Pareto p. 99."""
         self.elements.append(PageBreak())
         self.elements.append(PageKindAnchor("backcover"))
-        self.elements.append(Spacer(1, 3.6 * cm))
+        self.elements.append(Spacer(1, 2.2 * cm))
 
         about_txt = self._t(
             "A <b>ViabilizA+ África</b> é uma plataforma especializada em modelação económico-financeira, análise de risco estocástico "
@@ -6014,9 +6067,20 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         t_cols.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 10)]))
         self.elements.append(t_cols)
-        self.elements.append(Spacer(1, 0.75 * cm))
+        self.elements.append(Spacer(1, 0.45 * cm))
         self.elements.append(Table([[""]], colWidths=[18.0 * cm], style=TableStyle([("LINEABOVE", (0, 0), (-1, 0), 0.65, colors.HexColor("#476582"))])))
-        self.elements.append(Spacer(1, 0.55 * cm))
+        self.elements.append(Spacer(1, 0.35 * cm))
+        self.elements.append(
+            build_pareto_signatory_box(
+                self._signatory_profile(),
+                lang=self.lang,
+                statement_kind="termo",
+                theme=self.theme,
+                width=18.0 * cm,
+                dark=True,
+            )
+        )
+        self.elements.append(Spacer(1, 0.35 * cm))
 
         # QR de Verificação SHA-256 em bloco branco discreto
         v_hash = self.data.verification_hash or (self.data.indicators_summary or {}).get("verification_hash") or "N/D"

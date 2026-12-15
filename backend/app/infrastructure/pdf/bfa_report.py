@@ -29,6 +29,10 @@ from reportlab.platypus import (
 
 from app.application.dto.report_data import ReportDataBundle
 from app.domain.catalog.operational_taxonomy import build_operational_model_summary
+from app.domain.catalog.signatory_compliance import (
+    build_statement_signatory_rows,
+    extract_signatory_profile,
+)
 from app.infrastructure.pdf.bfa_template_asset import get_bfa_template_bytes
 from app.infrastructure.pdf.editorial_layouts import (
     build_pareto_cover_for_bundle,
@@ -83,6 +87,20 @@ class BfaReportPdf(PdfReportBuilder):
         self.BORDER_GREY = self.theme.border
         self.LIGHT_GREY = self.theme.row_alt
         self._setup_bfa_styles()
+
+    def _sig_profile(self) -> dict:
+        p = self.data.project
+        bd = p.bankable_dossier.get("branding") if isinstance(getattr(p, "bankable_dossier", None), dict) else {}
+        db = getattr(self.data, "branding", None)
+        merged = {**(bd if isinstance(bd, dict) else {}), **(db if isinstance(db, dict) else {})}
+        return extract_signatory_profile(
+            merged,
+            country_code=getattr(p, "country", "AO"),
+            project_mode=getattr(p, "project_mode", "greenfield"),
+            fallback_rep_name=getattr(self, "_rep_name", "") or getattr(p, "rep_full_name", "") or "",
+            fallback_rep_role=getattr(self, "_rep_role", "") or getattr(p, "rep_role", "") or "",
+            lang=self.lang,
+        )
 
     def _safe_num(self, val, default: float = 0.0) -> float:
         if val is None:
@@ -897,6 +915,16 @@ class BfaReportPdf(PdfReportBuilder):
             col_widths=[lbl_w] + [val_w] * n_yrs,
         )
         self.elements.append(t_dre)
+        self.elements.append(Spacer(1, 0.18 * cm))
+        sig_dre = build_statement_signatory_rows(self._sig_profile(), lang=self.lang, statement_kind="dre")
+        self.elements.append(
+            Paragraph(
+                f"<b>{_xml_esc(sig_dre['scope_label'])}</b> — {_xml_esc(sig_dre['tech_title'])} ({_xml_esc(sig_dre['reg_line'])})<br/>"
+                + (f"<b>{_xml_esc(sig_dre['hist_line'])}</b><br/>" if sig_dre.get("hist_line") else "")
+                + f"<font size=6.3 color='#475569'>{_xml_esc(sig_dre['legal_note'])}</font>",
+                ParagraphStyle("BfaDreSig", fontName="Helvetica", fontSize=7.0, leading=9.5, textColor=self.BFA_NAVY),
+            )
+        )
         self._bfa_footer(5)
 
         # =========================================================================
@@ -1120,13 +1148,24 @@ class BfaReportPdf(PdfReportBuilder):
         self.elements.append(Paragraph(date_str, ParagraphStyle("DateBfa", fontName="Helvetica", fontSize=8.5, alignment=TA_LEFT, textColor=self.BFA_NAVY)))
         self.elements.append(Spacer(1, 0.4 * cm))
 
-        # Bloco de Assinaturas Formais
+        # Bloco de Assinaturas Formais (Promotor + Responsável Técnico & Cédula)
+        sig_p = self._sig_profile()
+        sig_t = build_statement_signatory_rows(sig_p, lang=self.lang, statement_kind="termo")
         t_sign = Table(
             [
                 ["___________________________________________________", "___________________________________________________"],
-                [f"<b>{p.company_name or p.name or 'Entidade Promotora'}</b>", "<b>Responsável Técnico do Projecto</b>"],
-                [f"(Assinatura: {self._rep_name})", "(Consultor / Engenheiro Certificado)"],
-                ["NIF: " + (p.company_tax_id or "Não informado"), "ViabilizA+ África — Certificação Técnica"],
+                [
+                    Paragraph(f"<b>{_xml_esc(p.company_name or p.name or 'Entidade Promotora')}</b>", self.styles["BfaCellBold"]),
+                    Paragraph(f"<b>{_xml_esc(sig_p.get('consultancy_name') or self._t('Responsável Técnico do Projecto', 'Project Technical Lead'))}</b>", self.styles["BfaCellBold"]),
+                ],
+                [
+                    Paragraph(f"({self._t('Assinatura', 'Signature')}: {_xml_esc(self._rep_name)})", self.styles["BfaCellText"]),
+                    Paragraph(f"{_xml_esc(sig_t['tech_title'])}", self.styles["BfaCellText"]),
+                ],
+                [
+                    Paragraph(f"{self._t('NIF', 'Tax ID')}: {_xml_esc(p.company_tax_id or self._t('Não informado', 'Not provided'))}", self.styles["BfaCellText"]),
+                    Paragraph(f"{_xml_esc(sig_t['reg_line'])}", self.styles["BfaCellText"]),
+                ],
             ],
             colWidths=[8.75 * cm, 8.75 * cm],
         )
@@ -1142,7 +1181,11 @@ class BfaReportPdf(PdfReportBuilder):
             )
         )
         self.elements.append(t_sign)
-        self.elements.append(Spacer(1, 0.3 * cm))
+        self.elements.append(Spacer(1, 0.15 * cm))
+        if sig_t.get("hist_line"):
+            self.elements.append(Paragraph(f"<b>{_xml_esc(sig_t['hist_line'])}</b>", ParagraphStyle("BfaHistNote", fontName="Helvetica", fontSize=6.8, leading=9.2, textColor=self.BFA_NAVY)))
+        self.elements.append(Paragraph(_xml_esc(sig_t["legal_note"]), ParagraphStyle("BfaLegalNote", fontName="Helvetica", fontSize=6.4, leading=8.8, alignment=TA_JUSTIFY, textColor=colors.HexColor("#475569"))))
+        self.elements.append(Spacer(1, 0.25 * cm))
 
         # Selo Criptográfico e QR Code
         self.elements.append(HRFlowable(width="100%", thickness=0.8, color=self.BORDER_GREY, spaceAfter=5))
