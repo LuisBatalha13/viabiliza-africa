@@ -27,6 +27,7 @@ from app.domain.enums.report_type import ReportType
 from app.domain.exceptions.domain_exceptions import AuthorizationError, ValidationError
 from app.domain.repositories.audit_trail_repository import IAuditTrailRepository
 from app.application.services.notification_service import NotificationService
+from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.repositories.project_share_repository import IProjectShareRepository
 from app.domain.repositories.report_repository import IReportRepository
 from app.infrastructure.pdf.report_generator import ReportPdfGenerator
@@ -51,6 +52,7 @@ class GenerateReportUseCase:
         notification_service: NotificationService | None = None,
         project_share_repository: IProjectShareRepository | None = None,
         integrity_validator: StudyIntegrityValidator | None = None,
+        project_repository: IProjectRepository | None = None,
     ) -> None:
         self._ctx = context_resolver
         self._policy = report_policy
@@ -66,6 +68,7 @@ class GenerateReportUseCase:
         self._notifications = notification_service
         self._shares = project_share_repository
         self._integrity = integrity_validator or StudyIntegrityValidator()
+        self._projects = project_repository
 
     def execute(
         self,
@@ -154,6 +157,14 @@ class GenerateReportUseCase:
             b_copy.update(effective_dividers)
             p_bd["branding"] = b_copy
             data.project.bankable_dossier = p_bd
+            # Persiste escolhas explícitas de capa/divisores no dossier do projecto entre recarregamentos
+            if self._projects is not None and (cover_style is not None or divider_presets):
+                persisted_bd = dict(dossier)
+                persisted_brand = dict(saved_branding)
+                persisted_brand["cover_style"] = cover_meta["id"]
+                persisted_brand.update(effective_dividers)
+                persisted_bd["branding"] = persisted_brand
+                self._projects.update(project_id, bankable_dossier=persisted_bd)
         data.deliverable_format = ReportDeliverable.resolve(deliverable_format).value
         data.include_teacher_guide = bool(include_teacher_guide)
 

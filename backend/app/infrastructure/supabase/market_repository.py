@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import unicodedata
 from typing import Any
 
 from supabase import Client
@@ -13,6 +14,11 @@ from app.domain.catalog.sadc_markets_seed import (
 )
 from app.domain.repositories.market_repository import IMarketRepository
 from app.infrastructure.supabase.response_helpers import get_rows
+
+
+def _fold_search(text: str) -> str:
+    norm = unicodedata.normalize("NFKD", (text or "").strip().lower())
+    return "".join(ch for ch in norm if not unicodedata.combining(ch))
 
 
 def _safe_float(v: Any, default: float = 0.0) -> float:
@@ -161,15 +167,17 @@ class SupabaseMarketRepository(IMarketRepository):
         rows = self._ensure_companies_seeded()
         ex_filter = (exchange_code or "").strip().upper()
         sec_filter = (sector or "").strip().lower()
-        q_filter = (query or "").strip().lower()
+        q_filter = _fold_search(query or "")
         out = []
         for r in rows:
             if ex_filter and ex_filter != "ALL" and str(r.get("exchange_code") or "").upper() != ex_filter:
                 continue
-            if sec_filter and sec_filter != "all" and str(r.get("sector") or "").lower() != sec_filter:
+            if sec_filter and sec_filter != "all" and _fold_search(str(r.get("sector") or "")) != _fold_search(sec_filter):
                 continue
             if q_filter:
-                hay = f"{r.get('ticker', '')} {r.get('company_name', '')} {r.get('isin', '')} {r.get('sector', '')}".lower()
+                hay = _fold_search(
+                    f"{r.get('ticker', '')} {r.get('company_name', '')} {r.get('isin', '')} {r.get('sector', '')}"
+                )
                 if q_filter not in hay:
                     continue
             out.append(r)

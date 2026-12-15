@@ -270,7 +270,7 @@ export function AnalysisTab({
         ...(ecbaSerPct.trim() ? { ecba_ser_premium_pct: parseFloat(ecbaSerPct) } : {}),
         ...(overrides ?? {}),
       };
-      await analysisApi.calculateIndicators(project.id, payload);
+      await analysisApi.calculateIndicators(project.id, payload, locale);
       toast.success(t("analysis.calculateSuccess"));
       void load();
     } catch (error) {

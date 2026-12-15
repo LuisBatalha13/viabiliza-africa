@@ -38,5 +38,6 @@ class IFinancialCalculator(ABC):
         initial_investment: float,
         horizon_years: int,
         currency: str = "AOA",
+        language: str = "pt",
     ) -> FinancialAnalysisResult:
         ...

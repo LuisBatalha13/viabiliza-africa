@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 import threading
 import time
+import unicodedata
 from decimal import Decimal, InvalidOperation
 from urllib.parse import quote_plus, urljoin
 
@@ -22,7 +23,7 @@ DEFAULT_HEADERS = {
         "Chrome/122.0.0.0 Safari/537.36"
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "pt-PT,pt;q=0.9,en;q=0.8",
+    "Accept-Language": "pt-PT,pt;q=0.9,en;q=0.8,fr;q=0.7",
 }
 
 
@@ -110,6 +111,24 @@ def detect_currency_from_text(raw: str, *, default: str = "AOA") -> str:
         return "KES"
     if re.search(r"(?:\bNGN\b|₦)", txt):
         return "NGN"
+    if re.search(r"(?:\bGHS\b|GH₵|GH¢|\bGHc\b)", txt, flags=re.I):
+        return "GHS"
+    if re.search(r"(?:\bMAD\b|\bDH\b)", txt, flags=re.I):
+        return "MAD"
+    if re.search(r"(?:\bEGP\b|\bLE\b|E£)", txt, flags=re.I):
+        return "EGP"
+    if re.search(r"\b(?:RWF|FRw)\b", txt, flags=re.I):
+        return "RWF"
+    if re.search(r"\b(?:TZS|TSh)\b", txt, flags=re.I):
+        return "TZS"
+    if re.search(r"\b(?:UGX|USh)\b", txt, flags=re.I):
+        return "UGX"
+    if re.search(r"\b(?:ETB|Br)\b", txt):
+        return "ETB"
+    if re.search(r"(?:\bXOF\b|\bFCFA\b|\bCFA\b)", txt, flags=re.I):
+        return "XOF"
+    if re.search(r"\bXAF\b", txt, flags=re.I):
+        return "XAF"
     return normalize_currency(default)
 
 
@@ -129,8 +148,15 @@ def convert_scraped_price(
     return Decimal(str(round(converted, 2))).quantize(Decimal("0.01"))
 
 
+def _cache_key(source: str, query: str, currency: str) -> tuple[str, str, str]:
+    norm = unicodedata.normalize("NFKD", (query or "").strip().lower())
+    ascii_q = "".join(ch for ch in norm if not unicodedata.combining(ch))
+    collapsed_q = re.sub(r"\s+", " ", ascii_q).strip()
+    return (source.lower(), collapsed_q, normalize_currency(currency))
+
+
 def ttl_cache_get(source: str, query: str, currency: str) -> list | None:
-    key = (source.lower(), query.strip().lower(), normalize_currency(currency))
+    key = _cache_key(source, query, currency)
     now = time.monotonic()
     with _CACHE_LOCK:
         entry = _SCRAPE_CACHE.get(key)
@@ -151,7 +177,7 @@ def ttl_cache_set(
     *,
     ttl_seconds: int = _DEFAULT_CACHE_TTL_SEC,
 ) -> None:
-    key = (source.lower(), query.strip().lower(), normalize_currency(currency))
+    key = _cache_key(source, query, currency)
     now = time.monotonic()
     with _CACHE_LOCK:
         if len(_SCRAPE_CACHE) >= _MAX_CACHE_ENTRIES:

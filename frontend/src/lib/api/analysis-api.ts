@@ -10,9 +10,10 @@ import type {
 } from "@/lib/types/analysis";
 
 export const analysisApi = {
-  calculateIndicators(projectId: string, assumptions?: Record<string, unknown>) {
+  calculateIndicators(projectId: string, assumptions?: Record<string, unknown>, language?: string) {
     return apiRequest<FinancialAnalysis>(`/projects/${projectId}/analysis/indicators`, "POST", {
-      assumptions,
+      ...(assumptions ? { assumptions } : {}),
+      ...(language ? { language } : {}),
     });
   },
 

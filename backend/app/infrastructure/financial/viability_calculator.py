@@ -7,9 +7,121 @@ from app.application.interfaces.financial_calculator import (
     IndicatorResult,
 )
 from app.domain.catalog.economic_context import SECTOR_ECONOMIC_PROFILES
+from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
 from app.domain.catalog.vim_methodology import get_ecba_conversion_factors
 from app.domain.value_objects.financial_assumptions import CashFlowProjection, FinancialAssumptions
 from app.infrastructure.financial import financial_math as fm
+
+
+# Dicionário SSoT trilingue (PT -> (EN, FR)) para rótulos dos 60+ indicadores sem alterar chaves ou cálculos.
+_INDICATOR_LABELS: dict[str, tuple[str, str]] = {
+    "vpl": ("NPV (Net Present Value)", "VAN (Valeur Actuelle Nette)"),
+    "tir": ("IRR (Internal Rate of Return)", "TRI (Taux de Rentabilité Interne)"),
+    "mirr": ("Modified IRR (MIRR)", "TRI Modifié (TRIM / MIRR)"),
+    "pi": ("Profitability Index (PI)", "Indice de Profitabilité (IP / PI)"),
+    "payback_simple": ("Simple Payback", "Délai de Récupération Simple"),
+    "payback_discounted": ("Discounted Payback", "Délai de Récupération Actualisé"),
+    "npv_investment_ratio": ("NPV / Investment (I0)", "VAN / Investissement (I0)"),
+    "break_even_revenue": ("Annual Break-Even Revenue", "Chiffre d'Affaires Critique Annuel"),
+    "margin_of_safety": ("Margin of Safety", "Marge de Sécurité"),
+    "viability_score": ("Viability Score", "Score de Viabilité"),
+    "roi": ("ROI (Return on Investment)", "ROI (Retour sur Investissement)"),
+    "roe": ("ROE (Return on Equity)", "ROE (Rentabilité des Capitaux Propres)"),
+    "roa": ("ROA (Return on Assets)", "ROA (Rentabilité des Actifs)"),
+    "roic": ("ROIC (Return on Invested Capital)", "ROIC (Rentabilité du Capital Investi)"),
+    "ebitda": ("Total EBITDA", "EBITDA / EBE Total"),
+    "ebitda_margin": ("EBITDA Margin", "Marge d'EBITDA"),
+    "ebitda_margin_year_n": ("EBITDA Margin (Year N)", "Marge d'EBITDA (Année N)"),
+    "net_margin": ("Net Margin", "Marge Nette"),
+    "gross_margin": ("Gross Margin", "Marge Brute"),
+    "operating_margin": ("Operating Margin", "Marge Opérationnelle"),
+    "net_income_total": ("Total Net Income", "Résultat Net Total"),
+    "avg_annual_profit": ("Average Annual Net Profit", "Résultat Net Annuel Moyen"),
+    "current_ratio": ("Current Ratio", "Ratio de Liquidité Générale"),
+    "quick_ratio": ("Quick Ratio (Acid Test)", "Ratio de Liquidité Réduite"),
+    "cash_ratio": ("Cash Ratio", "Ratio de Liquidité Immédiate"),
+    "working_capital": ("Ending Working Capital (NWC)", "BFR Final"),
+    "debt_ratio": ("Debt Ratio", "Ratio d'Endettement"),
+    "equity_ratio": ("Equity Ratio", "Ratio de Fonds Propres"),
+    "debt_to_equity": ("Debt / Equity", "Dette / Capitaux Propres"),
+    "interest_coverage": ("Interest Coverage", "Couverture des Intérêts"),
+    "asset_turnover": ("Asset Turnover", "Rotation des Actifs"),
+    "revenue_per_investment": ("Revenue per Unit Invested", "Revenu par Unité Investie"),
+    "opex_efficiency": ("OPEX Efficiency", "Efficacité OPEX"),
+    "capex_intensity": ("CAPEX Intensity", "Intensité CAPEX"),
+    "revenue_growth_cagr": ("Revenue CAGR", "TCAM du Chiffre d'Affaires"),
+    "opex_ratio": ("OPEX / Revenue Ratio", "Ratio OPEX / Revenus"),
+    "depreciation_ratio": ("Depreciation / Revenue Ratio", "Ratio Amortissements / Revenus"),
+    "tax_burden": ("Effective Tax Burden", "Charge Fiscale Effective"),
+    "fcf_total": ("Total Free Cash Flow (FCFF)", "Flux de Trésorerie Disponible Total (FCFF)"),
+    "fcf_avg": ("Average Annual FCFF", "FCFF Annuel Moyen"),
+    "fcf_year_n": ("Year N FCFF", "FCFF Année N"),
+    "operating_cash_flow": ("Operating Cash Flow (Total CFADS)", "Flux Opérationnel (CFADS Total)"),
+    "capex_total": ("Total CAPEX", "CAPEX Total"),
+    "opex_annual_avg": ("Average Annual OPEX", "OPEX Annuel Moyen"),
+    "revenue_annual_avg": ("Average Annual Revenue", "Chiffre d'Affaires Annuel Moyen"),
+    "fcf_margin": ("FCFF Margin", "Marge FCFF"),
+    "cumulative_fcf_final": ("Ending Cumulative FCFF", "FCFF Cumulé Final"),
+    "discounted_fcf_total": ("Total Discounted FCFF", "FCFF Actualisé Total"),
+    "debt_service_coverage": ("Average DSCR", "DSCR Moyen"),
+    "debt_service_coverage_min": ("Minimum DSCR", "DSCR Minimum"),
+    "financial_leverage": ("Financial Leverage", "Levier Financier"),
+    "operating_leverage": ("Operating Leverage", "Levier Opérationnel"),
+    "breakeven_units_pct": ("Break-Even (% Revenue)", "Seuil de Rentabilité (% Revenus)"),
+    "sensitivity_discount_1pct": ("Discount Rate Sensitivity (+1%)", "Sensibilité Taux (+1%)"),
+    "sensitivity_revenue_minus_10": ("Revenue Sensitivity (-10%)", "Sensibilité Revenus (-10%)"),
+    "inflation_adjusted_npv": ("Inflation-Adjusted NPV", "VAN Ajustée de l'Inflation"),
+    "eva": ("EVA (Economic Value Added)", "EVA (Valeur Économique Ajoutée)"),
+    "economic_profit": ("Economic Profit", "Profit Économique"),
+    "residual_income": ("Residual Income", "Revenu Résiduel"),
+    "capital_recovery_factor": ("Capital Recovery Factor", "Facteur de Récupération du Capital"),
+    "annuity_equivalent": ("Equivalent Annual Annuity", "Annuité Équivalente"),
+    "investment_turnover": ("Investment Turnover", "Rotation de l'Investissement"),
+    "profitability_index_adj": ("Profitability Index (PI)", "Indice de Profitabilité (IP)"),
+    "sustainable_growth": ("Sustainable Growth", "Croissance Soutenable"),
+    "enpv": ("ENPV (Economic-Social NPV)", "VAN Économique-Sociale (ENPV)"),
+    "eirr": ("EIRR (Economic IRR)", "TRI Économique-Social (EIRR)"),
+    "bcr": ("Benefit-Cost Ratio (BCR)", "Ratio Bénéfices-Coûts (BCR)"),
+    "ecba_value_added_avg": ("Average Annual Gross Value Added (GVA)", "Valeur Ajoutée Brute Annuelle Moyenne (VAB)"),
+    "fx_coverage_ratio": ("FX Coverage Ratio (FX Rev / FX Debt+OPEX)", "Couverture Change (Revenus FX / Dette+OPEX FX)"),
+    "vfm_savings_pct": ("Value for Money (VfM vs PSC)", "Rapport Qualité-Prix (VfM vs PSC)"),
+    "llcr": ("LLCR (Loan Life Coverage Ratio)", "LLCR (Couverture sur Durée du Prêt)"),
+    "icr_min": ("Minimum ICR (EBIT Interest Coverage)", "ICR Minimum (Couverture des Intérêts)"),
+    "debt_capacity": ("Max Debt Capacity (1.25x)", "Capacité d'Endettement Max. (1,25x)"),
+    "collateral_coverage": ("Collateral Coverage (Assets)", "Couverture des Garanties (Actifs)"),
+    "eva_avg": ("Average Annual EVA", "EVA Annuelle Moyenne"),
+    "year1_cash_trough": ("Year 1 Monthly Cash Trough", "Point Bas Trésorerie Mensuelle (An 1)"),
+    "cost_of_equity_ke": ("Cost of Equity (Ke)", "Coût des Capitaux Propres (Ke)"),
+}
+
+
+def _translate_indicator_label(key: str, pt_label: str, lang: str) -> str:
+    """Devolve o rótulo localizado (PT/EN/FR) preservando exactamente todas as chaves SSoT."""
+    if lang == "pt":
+        return pt_label
+    if key in _INDICATOR_LABELS:
+        en_lbl, fr_lbl = _INDICATOR_LABELS[key]
+        return fr_lbl if lang == "fr" else en_lbl
+    if key.startswith("revenue_year_"):
+        yr = key.rsplit("_", 1)[-1]
+        return f"Chiffre d'Affaires Année {yr}" if lang == "fr" else f"Revenue Year {yr}"
+    if key.startswith("ebitda_year_"):
+        yr = key.rsplit("_", 1)[-1]
+        return f"EBITDA Année {yr}" if lang == "fr" else f"EBITDA Year {yr}"
+    if key.startswith("fcf_year_"):
+        yr = key.rsplit("_", 1)[-1]
+        return f"FCFF Année {yr}" if lang == "fr" else f"FCFF Year {yr}"
+    return pt_label
+
+
+def _translate_indicator_unit(unit: str, lang: str) -> str:
+    if lang == "pt":
+        return unit
+    if unit == "anos":
+        return "ans" if lang == "fr" else "years"
+    if unit == "pontos":
+        return "pts"
+    return unit
 
 
 def _summarize_historical_financials(rows: list[dict] | None) -> dict | None:
@@ -982,7 +1094,9 @@ class ViabilityCalculator(IFinancialCalculator):
         initial_investment: float,
         horizon_years: int,
         currency: str = "AOA",
+        language: str = "pt",
     ) -> FinancialAnalysisResult:
+        lang = normalize_report_lang(language)
         ccy = (currency or "AOA").strip().upper() or "AOA"
         rate = float(assumptions.discount_rate) / 100
         tax_rate_f = float(assumptions.tax_rate) / 100
@@ -1113,9 +1227,9 @@ class ViabilityCalculator(IFinancialCalculator):
             indicators.append(
                 IndicatorResult(
                     key,
-                    label,
+                    _translate_indicator_label(key, label, lang),
                     round(value, 4) if value is not None else None,
-                    unit,
+                    _translate_indicator_unit(unit, lang),
                     category,
                 )
             )

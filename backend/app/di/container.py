@@ -1801,6 +1801,7 @@ def build_container(config: Config | None = None) -> Container:
             notification_service,
             project_share_repository,
             study_integrity_validator,
+            project_repository,
         ),
         list_reports_use_case=ListReportsUseCase(
             context_resolver, report_access_policy, report_repository

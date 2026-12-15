@@ -67,10 +67,52 @@ class AcademicReportPdf(InternationalReportPdf):
 
         def _pg(code: str, fallback: str) -> str:
             if code in reg_secs:
-                return f"P. {reg_secs[code]}" if self._is_en else f"Pág. {reg_secs[code]}"
+                return f"{self._t('Pág.', 'P.', 'P.')} {reg_secs[code]}"
             return fallback
 
-        if self._is_en:
+        if self._is_fr:
+            self.elements.append(
+                self._banner_header(
+                    "CAHIER ACADÉMIQUE",
+                    "OBJECTIFS PÉDAGOGIQUES, PLAN DU COURS & SOMMAIRE",
+                    "Guide Universitaire de Finance d'Entreprise, Évaluation de Projets & Économie du Développement [1][2]",
+                )
+            )
+            mode_lbl = (
+                "Édition Enseignant (Inclut Exercices + Corrigé Commenté)"
+                if self.include_teacher_guide
+                else "Édition Étudiant (Inclut Étude de Cas — Sans Corrigé)"
+            )
+            meta_rows = [
+                ["Cours Recommandés", "Finance d'Entreprise · Financement de Projets · Normes IFRS · Économie du Développement"],
+                ["Cas Pratique Réel", f"{p.name} — {p.company_name or p.name} ({capm['country_label']}) · Horizon {h} Ans"],
+                ["Mode de Diffusion", mode_lbl],
+                ["Compétences Acquises", "Ventilation I0, MEDAF/CAPM Souverain (Ke) & Fisher, FCFF, Actualisation (1+r)^-t, VAN, TRI, DSCR & VAB"],
+            ]
+            has_body_photos = bool(getattr(self, "include_editorial_photos", False) or getattr(self, "_project_photos", None))
+            sec_t2 = "02 · Profil Sectoriel (Photo HD), Marché & Macro VAB" if has_body_photos else "02 · Profil Sectoriel, Marché & Macro VAB"
+            sec_d2 = (
+                "Planche visuelle, TAM/SAM/SOM, statistiques et pont VAB"
+                if has_body_photos
+                else "Profil opérationnel, TAM/SAM/SOM, contexte commercial et pont VAB"
+            )
+            toc_rows = [
+                ["01 · Résumé du Cas & Indicateurs Clés", "Cadrage de l'investissement, CMPC/WACC, VAN, TRI et verdict", _pg("1", "Sec. 1")],
+                [sec_t2, sec_d2, _pg("2", "Sec. 2")],
+                ["03 · CAPEX (I0), Financement, Compte de Résultat & Seuil", "CAPEX + BFR0, masse salariale, compte de résultat et seuil de rentabilité", _pg("3", "Sec. 3")],
+                ["04 · Flux FCFF, Bilan & Ratios Financiers", "CFADS, couverture de dette DSCR, bilan et liquidité/ROE", _pg("4", "Sec. 4")],
+                ["05 · Risques (Tornado/Monte-Carlo) & Radar ESG IFC", "Simulation stochastique, normes IFC PS1–PS8 et bancabilité A–F", _pg("5", "Sec. 5")],
+                ["06 · Amortissement de la Dette & Inventaire des Coûts", "Échéancier Annuité/Linéaire, CFADS vs Dette et principaux coûts", _pg("6", "Sec. 6")],
+                ["07 · Audit Boîte Ouverte : Calculs Pas-à-Pas & CAPM/Fisher", "Formules détaillées, données réelles et preuve d'actualisation (1+r)^-t", _pg("M1", "Mod. I")],
+                ["08 · Concepts de Cours & Glossaire Multilingue (PT/EN/FR)", "Théorie vs pratique bancaire et dictionnaire des sigles financiers", _pg("M2", "Mod. II")],
+                ["09 · Cahier d'Étude de Cas (6 Exercices de Séminaire)", "Questions quantitatives et stratégiques sur les chiffres du projet", _pg("M3", "Mod. III")],
+            ]
+            if self.include_teacher_guide:
+                toc_rows.append(["10 · Corrigé Enseignant & Test de Résistance", "Solutions détaillées et choc monétaire +4,0 p.p. sur le WACC", _pg("TG", "Corrigé")])
+            toc_rows.append(["11 · Bibliographie Académique & Sceau QR SHA-256", "Ouvrages [1]–[7], normes IFRS/BAD et certification QR", _pg("BIB", "Fin")])
+            col_hdrs1 = ["FICHE PÉDAGOGIQUE UNIVERSITAIRE", "SPÉCIFICATION POUR L'ENSEIGNEMENT"]
+            col_hdrs2 = ["MODULE DIDACTIQUE", "CONTENU PÉDAGOGIQUE & OUTILS", "SECTION"]
+        elif self._is_en:
             self.elements.append(
                 self._banner_header(
                     "ACADEMIC WORKBOOK",
@@ -104,7 +146,7 @@ class AcademicReportPdf(InternationalReportPdf):
                 ["05 · Risk (Tornado/Monte Carlo) & IFC ESG Radar", "Stochastic simulation, IFC PS1–PS8 and Bankability A–F", _pg("5", "Sec. 5")],
                 ["06 · Debt Amortization & Cost Schedule", "Annuity/Linear schedule, CFADS vs Debt & top cost items", _pg("6", "Sec. 6")],
                 ["07 · Open-Box Audit: Step-by-Step Math & CAPM/Fisher", "Worked formulas, real numbers and (1+r)^-t discounting proof", _pg("M1", "Mod. I")],
-                ["08 · Classroom Concepts & Bilingual Glossary (PT/EN)", "Theory vs bank practice and finance acronym reference", _pg("M2", "Mod. II")],
+                ["08 · Classroom Concepts & Multilingual Glossary (PT/EN/FR)", "Theory vs bank practice and finance acronym reference", _pg("M2", "Mod. II")],
                 ["09 · Case Study Workbook (6 Seminar Questions)", "Quantitative & policy questions built on project actuals", _pg("M3", "Mod. III")],
             ]
             if self.include_teacher_guide:
@@ -147,7 +189,7 @@ class AcademicReportPdf(InternationalReportPdf):
                 [pt_t5, "Simulação estocástica, IFC PS1–PS8 e Radar Bancável A–F", _pg("5", "Pág. 12–14")],
                 ["06 · Amortização da Dívida & Inventário de Custos", "Tabela Price/SAC, Gráfico Capital vs CFADS e Top Custos", _pg("6", "Pág. 15–16")],
                 ["07 · Caixa Aberta: Memória de Cálculo & CAPM/Fisher", "Fórmulas, substituições reais e tabela de desconto (1+r)^-t", _pg("M1", "Mód. I")],
-                ["08 · Conceitos-Chave & Glossário Bilingue (PT/EN)", "Teoria vs prática e dicionário de siglas financeiras", _pg("M2", "Mód. II")],
+                ["08 · Conceitos-Chave & Glossário Multilingue (PT/EN/FR)", "Teoria vs prática e dicionário de siglas financeiras", _pg("M2", "Mód. II")],
                 ["09 · Roteiro de Estudo de Caso (6 Exercícios)", "Questões de seminário/exame baseadas nos números do projecto", _pg("M3", "Mód. III")],
             ]
             if self.include_teacher_guide:
@@ -166,7 +208,26 @@ class AcademicReportPdf(InternationalReportPdf):
         self._footnote("[1] Brealey, Myers & Allen — Valuation, Discount Factors, WACC & CAPM.")
         self._footnote("[3] Ross, Westerfield & Jaffe — Working Capital Cycle & Discounted Payback.")
 
-        if self._is_en:
+        if self._is_fr:
+            self.elements.append(
+                self._banner_header(
+                    "MODULE DIDACTIQUE I",
+                    "AUDIT DES CALCULS PAS-À-PAS (BOÎTE OUVERTE)",
+                    "Démonstration Mathématique Complète avec Flux Réels, MEDAF Souverain & Facteur (1 + WACC)^-t [1][3]",
+                )
+            )
+            sub_h1 = "<b>A.1. Formules Centrales d'Évaluation, MEDAF (CAPM) & Substitutions Numériques</b>"
+            tbl_hdrs1 = ["CONCEPT / INDICATEUR", "FORMULE & VARIABLES", "SUBSTITUTION RÉELLE & NOTE PÉDAGOGIQUE"]
+            note_prefix = "Note Enseignant"
+            banner_sub = f"TABLEAU D'ACTUALISATION ANNUELLE AU CMPC / WACC ({float(self._pack['wacc_pct']):.2f}%)"
+            banner_desc = "Preuve Algébrique Année par Année de la VAN et du Payback Actualisé — Vérification Manuelle [1]"
+            tbl_hdrs2 = ["ANNÉE (t)", "FCFF_t", "FACTEUR (1+r)^-t", "VALEUR ACT. VA_t", "VA CUMULÉE", "EXPRESSION DE CALCUL"]
+            callout_verify = (
+                f"<b>Vérification Académique :</b> La somme de la colonne <i>Valeur Act. (VA_t)</i> de t=0 à "
+                f"t={self._pack['horizon']} donne exactement <b>{self._safe_money(self._pack['vpl'])}</b> (VAN). "
+                f"Le passage de la <i>VA Cumulée</i> en territoire positif identifie le <b>Payback Actualisé ({self._pack['payback_str']})</b>."
+            )
+        elif self._is_en:
             self.elements.append(
                 self._banner_header(
                     "DIDACTIC MODULE I",
@@ -218,10 +279,10 @@ class AcademicReportPdf(InternationalReportPdf):
         self.elements.append(self._exec_table(tbl_hdrs1, fw_rows, col_widths=[3.6 * cm, 6.4 * cm, 8.0 * cm]))
         self.elements.append(PageBreak())
 
-        lbl_mod_ib = "DIDACTIC MODULE I-B" if self._is_en else "MÓDULO DIDÁCTICO I-B"
+        lbl_mod_ib = self._t("MÓDULO DIDÁCTICO I-B", "DIDACTIC MODULE I-B", "MODULE DIDACTIQUE I-B")
         self.elements.append(self._banner_header(lbl_mod_ib, banner_sub, banner_desc))
         self.elements.append(Spacer(1, 0.25 * cm))
-        yr_lbl = "Year" if self._is_en else "Ano"
+        yr_lbl = self._t("Ano", "Year", "An")
         disc_rows = [
             [
                 f"{yr_lbl} {row['year']}",
@@ -261,11 +322,23 @@ class AcademicReportPdf(InternationalReportPdf):
 
     def _build_academic_glossary_and_concepts(self) -> None:
         self._footnote("[2] Damodaran, A. — Investment Valuation (Cash Flows, WACC, Sovereign Risk & Multiples).")
-        if self._is_en:
+        if self._is_fr:
+            self.elements.append(
+                self._banner_header(
+                    "MODULE DIDACTIQUE II",
+                    "CONCEPTS CLÉS DE COURS & GLOSSAIRE MULTILINGUE (PT/EN/FR)",
+                    "Pièges Méthodologiques Fréquents et Terminologie Internationale de Finance d'Entreprise [2]",
+                )
+            )
+            h_concepts = "<b>B.1. Points d'Attention en Cours (Théorie vs. Pratique Bancaire)</b>"
+            c_hdrs = ["CONCEPT FONDAMENTAL", "EXPLICATION PÉDAGOGIQUE POUR L'ÉTUDIANT"]
+            h_gloss = "<b>B.2. Glossaire Académique & Sigles Essentiels (FR / EN)</b>"
+            g_hdrs = ["SIGLE", "TERME INTERNATIONAL", "DÉFINITION & APPLICATION PRATIQUE"]
+        elif self._is_en:
             self.elements.append(
                 self._banner_header(
                     "DIDACTIC MODULE II",
-                    "KEY CLASSROOM CONCEPTS & BILINGUAL GLOSSARY (PT/EN)",
+                    "KEY CLASSROOM CONCEPTS & MULTILINGUAL GLOSSARY (PT/EN/FR)",
                     "Common Conceptual Pitfalls & International Corporate Finance Terminology [2]",
                 )
             )
@@ -277,7 +350,7 @@ class AcademicReportPdf(InternationalReportPdf):
             self.elements.append(
                 self._banner_header(
                     "MÓDULO DIDÁCTICO II",
-                    "CONCEITOS-CHAVE DE AULA & GLOSSÁRIO TÉCNICO BILINGUE (PT/EN)",
+                    "CONCEITOS-CHAVE DE AULA & GLOSSÁRIO TÉCNICO MULTILINGUE (PT/EN/FR)",
                     "Armadilhas Metodológicas Frequentes e Terminologia Internacional de Finanças Corporativas [2]",
                 )
             )
@@ -306,7 +379,16 @@ class AcademicReportPdf(InternationalReportPdf):
     def _build_academic_case_study_and_teacher_guide(self) -> None:
         p = self.data.project
         self._footnote("[4] Case Teaching Method (Harvard / IFC) — Applied Finance & Development Economics.")
-        if self._is_en:
+        if self._is_fr:
+            self.elements.append(
+                self._banner_header(
+                    "MODULE DIDACTIQUE III",
+                    "CAHIER D'ÉTUDE DE CAS : EXERCICES DE SÉMINAIRE & D'EXAMEN",
+                    f"Atelier Pratique Appliqué à «{p.name}» — Cahier de l'Étudiant [4]",
+                )
+            )
+            q_hdrs = ["N°", "QUESTION ANALYTIQUE / DÉFI ÉTUDIANT", "OBJECTIF PÉDAGOGIQUE"]
+        elif self._is_en:
             self.elements.append(
                 self._banner_header(
                     "DIDACTIC MODULE III",
@@ -338,7 +420,18 @@ class AcademicReportPdf(InternationalReportPdf):
         self.elements.append(PageBreak())
 
         if self.include_teacher_guide:
-            if self._is_en:
+            if self._is_fr:
+                self._footnote("[1][2][5] Corrigé calculé dynamiquement en régime SSoT à partir des flux et sensibilités du projet.")
+                self.elements.append(
+                    self._banner_header(
+                        "GUIDE ENSEIGNANT",
+                        "CORRIGÉ TYPE & BARÈME PÉDAGOGIQUE COMMENTÉ",
+                        "Réponses Modèles Calculées Directement sur les Flux & Sensibilités du Cas [Copie Enseignant]",
+                    )
+                )
+                ans_hdrs = ["N°", "COMPÉTENCE ÉVALUÉE", "RÉPONSE MODÈLE / CORRIGÉ COMMENTÉ"]
+                topic_lbl = "Axe"
+            elif self._is_en:
                 self._footnote("[1][2][5] Solution key dynamically computed under Single Source of Truth (SSoT) cash flows.")
                 self.elements.append(
                     self._banner_header(
@@ -374,7 +467,21 @@ class AcademicReportPdf(InternationalReportPdf):
             self.elements.append(PageBreak())
 
     def _build_academic_bibliography(self) -> None:
-        if self._is_en:
+        if self._is_fr:
+            self._footnote("[1]–[7] Manuels Internationaux de Finance, Normes IFRS & Cadres Réglementaires des IFD Africaines.")
+            self.elements.append(
+                self._banner_header(
+                    "BIBLIOGRAPHIE",
+                    "RÉFÉRENCES ACADÉMIQUES, NORMES & CADRE RÉGLEMENTAIRE AFRICAIN",
+                    "Bibliographie Universitaire Recommandée & Standards Financiers Continentaux [1]–[7]",
+                )
+            )
+            bib_hdrs = ["RÉF.", "AUTEUR / INSTITUTION", "OUVRAGE / NORME", "APPLICATION DIDACTIQUE"]
+            note_txt = (
+                "<b>Note d'Intégrité Académique :</b> Ce Cahier Universitaire a été généré sous architecture Single Source of Truth "
+                "(SSoT) par ViabilizA+ Africa, garantissant une reproductibilité exacte pour l'enseignement supérieur et la recherche."
+            )
+        elif self._is_en:
             self._footnote("[1]–[7] International Finance Textbooks, IFRS Standards & African DFI Regulatory Frameworks.")
             self.elements.append(
                 self._banner_header(
@@ -414,33 +521,33 @@ class AcademicReportPdf(InternationalReportPdf):
         self._build_page1_cover()
         self._build_page1b_inner_guard()
         self._build_academic_toc_and_objectives(toc_registry=toc_registry)
-        self.elements.append(SectionEntryAnchor("1", "Executive Summary", group="sec"))
+        self.elements.append(SectionEntryAnchor("1", self._t("Sumário Executivo", "Executive Summary", "Résumé Exécutif"), group="sec"))
         self._build_page3_executive_summary_and_kpis()
         self._build_expansion_appraisal_section()
-        self.elements.append(SectionEntryAnchor("2", "Market & Economic Context", group="sec"))
+        self.elements.append(SectionEntryAnchor("2", self._t("Mercado & Contexto Económico", "Market & Economic Context", "Marché & Contexte Économique"), group="sec"))
         self._build_page4_business_and_market()
         self._build_page4b_economic_environment_and_vab()
         self._build_page5_strategic_swot_regulatory()
-        self.elements.append(SectionEntryAnchor("3", "CAPEX & DRE", group="sec"))
+        self.elements.append(SectionEntryAnchor("3", self._t("CAPEX & DRE", "CAPEX & Income Statement", "CAPEX & Compte de Résultat"), group="sec"))
         self._build_page6_capex_opex_financing()
         self._build_page7_income_statement_dre()
-        self.elements.append(SectionEntryAnchor("4", "Cash Flow & Balance", group="sec"))
+        self.elements.append(SectionEntryAnchor("4", self._t("Fluxo de Caixa & Balanço", "Cash Flow & Balance", "Flux de Trésorerie & Bilan"), group="sec"))
         self._build_page8_cash_flows_and_dscr()
         self._build_page8b_balance_sheet_and_charts()
         self._build_page8c_financial_ratios_and_liquidity()
-        self.elements.append(SectionEntryAnchor("5", "Risk & Monte Carlo", group="sec"))
+        self.elements.append(SectionEntryAnchor("5", self._t("Risco & Monte Carlo", "Risk & Monte Carlo", "Risque & Monte-Carlo"), group="sec"))
         self._build_page9_risk_sensitivity_monte_carlo()
-        self.elements.append(SectionEntryAnchor("6", "Debt & Cost Schedule", group="sec"))
+        self.elements.append(SectionEntryAnchor("6", self._t("Dívida & Custos", "Debt & Cost Schedule", "Dette & Inventaire des Coûts"), group="sec"))
         self._build_page9c_debt_amortization_schedule()
         self._build_page9f_detailed_cost_inventory()
-        self.elements.append(SectionEntryAnchor("M1", "Open-Box Math", group="sec"))
+        self.elements.append(SectionEntryAnchor("M1", self._t("Memória de Cálculo", "Open-Box Math", "Calculs Boîte Ouverte"), group="sec"))
         self._build_academic_calculation_memory()
-        self.elements.append(SectionEntryAnchor("M2", "Glossary", group="sec"))
+        self.elements.append(SectionEntryAnchor("M2", self._t("Glossário", "Glossary", "Glossaire"), group="sec"))
         self._build_academic_glossary_and_concepts()
-        self.elements.append(SectionEntryAnchor("M3", "Case Study & Key", group="sec"))
+        self.elements.append(SectionEntryAnchor("M3", self._t("Estudo de Caso & Gabarito", "Case Study & Key", "Étude de Cas & Corrigé"), group="sec"))
         self._build_academic_case_study_and_teacher_guide()
         self._build_page11_honor_declaration_and_certification()
-        self.elements.append(SectionEntryAnchor("BIB", "Bibliography", group="sec"))
+        self.elements.append(SectionEntryAnchor("BIB", self._t("Bibliografia", "Bibliography", "Bibliographie"), group="sec"))
         self._build_academic_bibliography()
         self._build_back_cover()
 

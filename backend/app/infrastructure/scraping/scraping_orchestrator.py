@@ -10,6 +10,7 @@ from app.infrastructure.scraping.http_utils import ttl_cache_get, ttl_cache_set
 logger = logging.getLogger(__name__)
 
 _COUNTRY_TO_CURRENCY: dict[str, str] = {
+    # SADC (16 estados-membros)
     "AO": "AOA",
     "ZA": "ZAR",
     "MZ": "MZN",
@@ -26,9 +27,28 @@ _COUNTRY_TO_CURRENCY: dict[str, str] = {
     "LS": "LSL",
     "SC": "SCR",
     "KM": "KMF",
+    # África Ocidental, Oriental, Central e do Norte (Expansão Pan-Africana)
     "NG": "NGN",
     "KE": "KES",
     "GH": "GHS",
+    "EG": "EGP",
+    "MA": "MAD",
+    "TN": "TND",
+    "DZ": "DZD",
+    "RW": "RWF",
+    "UG": "UGX",
+    "ET": "ETB",
+    "SN": "XOF",
+    "CI": "XOF",
+    "ML": "XOF",
+    "BF": "XOF",
+    "TG": "XOF",
+    "BJ": "XOF",
+    "CM": "XAF",
+    "GA": "XAF",
+    "CG": "XAF",
+    "CV": "CVE",
+    "ST": "STN",
 }
 
 # Marketplaces remotos frequentemente inacessíveis (DNS/timeout) nesta rede
@@ -133,6 +153,10 @@ class ScrapingOrchestrator:
         2) Jumia/Jiji (opcional, lentos)
         3) Tabela de mercado AO convertida para moeda-alvo (fallback)
         """
+        clean_query = " ".join((query or "").split())
+        if not clean_query:
+            return []
+
         active = self.prioritize_for_country(
             [s for s in sources if s in self._scrapers],
             country,
@@ -143,11 +167,11 @@ class ScrapingOrchestrator:
         local = [s for s in active if s not in SLOW_REMOTE_SOURCES]
         remote = [s for s in active if s in SLOW_REMOTE_SOURCES] if include_slow_remote else []
 
-        results = self._run_wave(query, local, currency=currency, max_workers=max_workers)
+        results = self._run_wave(clean_query, local, currency=currency, max_workers=max_workers)
         if len(results) < max(2, stop_after // 2) and remote:
             results.extend(
                 self._run_wave(
-                    query,
+                    clean_query,
                     remote,
                     currency=currency,
                     max_workers=min(3, max_workers),
@@ -157,17 +181,29 @@ class ScrapingOrchestrator:
         if use_market_board and len(results) < 2:
             from app.domain.catalog.angolan_market_price_board import lookup_market_board
 
-            board = lookup_market_board(query, currency=currency)
+            board = lookup_market_board(clean_query, currency=currency)
             if board:
                 logger.info(
                     "Fallback tabela mercado '%s' (%s): %s oferta(s)",
-                    query,
+                    clean_query,
                     currency,
                     len(board),
                 )
                 results.extend(board)
 
-        return results[: max(stop_after * 2, 12)]
+        deduped: list[ScrapedProduct] = []
+        seen: set[tuple[str, str]] = set()
+        for item in results:
+            key = (
+                (item.source or "").strip().lower(),
+                " ".join((item.product_name or "").strip().lower().split()),
+            )
+            if key in seen:
+                continue
+            seen.add(key)
+            deduped.append(item)
+
+        return deduped[: max(stop_after * 2, 12)]
 
     def _run_wave(
         self,

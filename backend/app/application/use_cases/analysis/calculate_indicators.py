@@ -48,6 +48,7 @@ class CalculateIndicatorsUseCase:
         actor_id: UUID,
         project_id: UUID,
         assumptions_overrides: dict | None = None,
+        language: str | None = None,
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_execute_analysis(ctx.actor, ctx.project):
@@ -63,10 +64,20 @@ class CalculateIndicatorsUseCase:
         )
         horizon = ctx.project.project_horizon_years
 
+        pref_lang = str(
+            language
+            or (assumptions_overrides or {}).get("language")
+            or "pt"
+        ).strip().lower()
         proj_currency = ctx.project.currency.value if hasattr(ctx.project.currency, "value") else str(ctx.project.currency or "AOA")
         cash_flows = self._calculator.build_cash_flows(assumptions, horizon, investment)
         result = self._calculator.calculate_indicators(
-            assumptions, cash_flows, investment, horizon, currency=proj_currency
+            assumptions,
+            cash_flows,
+            investment,
+            horizon,
+            currency=proj_currency,
+            language=pref_lang,
         )
 
         if len(result.indicators) < self.MIN_INDICATORS:
@@ -99,7 +110,6 @@ class CalculateIndicatorsUseCase:
         from app.domain.catalog.depreciation_schedule import compute_legal_depreciation_schedule
 
         country_code = ctx.project.country.value if hasattr(ctx.project.country, "value") else str(ctx.project.country or "AO")
-        pref_lang = str((assumptions_overrides or {}).get("language") or "pt").lower()
         legal_dep_sched = compute_legal_depreciation_schedule(
             cost_items,
             horizon_years=horizon,

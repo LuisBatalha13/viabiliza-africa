@@ -19,6 +19,7 @@ from app.infrastructure.scraping.http_utils import (
 
 _STOPWORDS = frozenset(
     {
+        # PT
         "de",
         "da",
         "do",
@@ -42,10 +43,56 @@ _STOPWORDS = frozenset(
         "unidade",
         "angola",
         "luanda",
+        # EN
+        "the",
+        "for",
+        "and",
+        "with",
+        "without",
+        "per",
+        "unit",
+        "lot",
+        "new",
+        "price",
+        # FR
+        "les",
+        "des",
+        "une",
+        "pour",
+        "avec",
+        "sans",
+        "sur",
+        "dans",
+        "par",
+        "prix",
+        "neuf",
+        "unite",
+        "afrique",
     }
 )
 _OFFTOPIC_NOISE = frozenset(
-    {"relogio", "smartwatch", "airpods", "auricular", "perfume", "tenis", "sapato", "vestido", "batom"}
+    {
+        "relogio",
+        "smartwatch",
+        "airpods",
+        "auricular",
+        "perfume",
+        "tenis",
+        "sapato",
+        "vestido",
+        "batom",
+        "watch",
+        "perfum",
+        "dress",
+        "shoes",
+        "lipstick",
+        "earphones",
+        "montre",
+        "parfum",
+        "robe",
+        "chaussures",
+        "ecouteurs",
+    }
 )
 _ACCESSORY_NOISE = frozenset(
     {
@@ -60,8 +107,24 @@ _ACCESSORY_NOISE = frozenset(
         "recondicionado",
         "teclado avulso",
         "capa protetora",
+        "charger",
+        "screen protector",
+        "backpack",
+        "adapter",
+        "scrap",
+        "used",
+        "refurbished",
+        "rental",
+        "chargeur",
+        "coque",
+        "sac a dos",
+        "adaptateur",
+        "occasion",
+        "reconditionne",
+        "location",
     }
 )
+_SHORT_TECH_TOKENS = frozenset({"tv", "pc", "pa", "dj", "ac", "hp", "kv", "kw", "mw", "gb", "kg"})
 _MIN_VALID_PRICE = Decimal("1")
 _MAX_VALID_PRICE = Decimal("500000000")
 
@@ -69,8 +132,12 @@ _MAX_VALID_PRICE = Decimal("500000000")
 def _normalize_tokens(text: str) -> list[str]:
     norm = unicodedata.normalize("NFKD", (text or "").lower())
     ascii_txt = "".join(ch for ch in norm if not unicodedata.combining(ch))
-    raw_tokens = re.findall(r"[a-z0-9]{3,}", ascii_txt)
-    return [t for t in raw_tokens if t not in _STOPWORDS]
+    raw_tokens = re.findall(r"[a-z0-9]{2,}", ascii_txt)
+    return [
+        t
+        for t in raw_tokens
+        if t not in _STOPWORDS and (len(t) >= 3 or t in _SHORT_TECH_TOKENS)
+    ]
 
 
 def relevance_score(query: str, product_name: str, price: Decimal | None) -> int:

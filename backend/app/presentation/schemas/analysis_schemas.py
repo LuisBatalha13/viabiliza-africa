@@ -74,6 +74,7 @@ class FinancialAssumptionsSchema(Schema):
 
 class CalculateIndicatorsSchema(Schema):
     assumptions = fields.Nested(FinancialAssumptionsSchema, required=False)
+    language = fields.String(required=False, allow_none=True, validate=validate.OneOf(["pt", "en", "fr"]))
 
 
 class MonteCarloSchema(Schema):

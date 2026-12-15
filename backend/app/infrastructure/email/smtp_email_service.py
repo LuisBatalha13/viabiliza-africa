@@ -66,9 +66,12 @@ def _build_from_addresses(settings: dict, fallback_from: str) -> tuple[str, str]
     difere da conta autenticada — ex.: From noreply@outro-dominio.com com login @gmail.com.
     """
     user = (settings.get("user") or "").strip()
-    from_raw = (settings.get("from") or fallback_from or "").strip()
+    from_raw = (settings.get("from") or settings.get("from_email") or fallback_from or "").strip()
     display_name, from_addr = parseaddr(from_raw)
-    if not display_name:
+    explicit_name = (settings.get("from_name") or "").strip()
+    if explicit_name:
+        display_name = explicit_name
+    elif not display_name:
         display_name = _DEFAULT_FROM_NAME
 
     host = (settings.get("host") or "").lower()

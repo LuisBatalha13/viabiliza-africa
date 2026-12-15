@@ -69,9 +69,15 @@ export function AdminIntegrationsPanel() {
   function openEdit(item: IntegrationSetting) {
     setEditing(item);
     const fields = INTEGRATION_FIELDS[item.integration_key] ?? [];
+    const s = item.settings ?? {};
     const initial: Record<string, string> = {};
     for (const f of fields) {
-      const val = item.settings?.[f.key];
+      let val = s[f.key];
+      if ((val == null || val === "") && f.key === "from_email") {
+        val = s["from"];
+      } else if ((val == null || val === "") && f.key === "token") {
+        val = s["api_token"];
+      }
       initial[f.key] = val != null ? String(val) : "";
     }
     setForm(initial);

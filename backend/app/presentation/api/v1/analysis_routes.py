@@ -47,10 +47,12 @@ def calculate_indicators(project_id: UUID):
         return _validation_error(exc)
 
     container: Container = analysis_bp.container  # type: ignore[attr-defined]
+    language = data.get("language") or request.args.get("lang")
     result = container.calculate_indicators_use_case.execute(
         actor_id=g.current_user.id,
         project_id=project_id,
         assumptions_overrides=_assumptions_dict(data),
+        language=language,
     )
     return jsonify(to_dict(result)), 201
 

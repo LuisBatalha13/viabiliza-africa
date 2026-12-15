@@ -37,12 +37,26 @@ def _compact(v: float) -> str:
     return f"{v:.0f}"
 
 
+def _lang_code(language: str | None) -> str:
+    code = (language or "pt").strip().lower()
+    if code.startswith("fr"):
+        return "fr"
+    if code.startswith("en"):
+        return "en"
+    return "pt"
+
+
 def _is_en(language: str | None) -> bool:
-    return (language or "pt").strip().lower().startswith("en")
+    return _lang_code(language) == "en"
 
 
-def _t(language: str | None, pt: str, en: str) -> str:
-    return en if _is_en(language) else pt
+def _t(language: str | None, pt: str, en: str, fr: str | None = None) -> str:
+    lang = _lang_code(language)
+    if lang == "fr":
+        return fr if fr is not None else en
+    if lang == "en":
+        return en
+    return pt
 
 
 def render_dre_chart_png(
@@ -69,13 +83,18 @@ def render_dre_chart_png(
     draw.rectangle([1, 1, W - 2, H - 2], outline=c_grid, width=2)
     draw.text(
         (28, 18),
-        _t(language, f"Evolução Operacional DRE: Receita, OPEX e EBITDA ({currency})", f"Income Statement Trend: Revenue, OPEX & EBITDA ({currency})"),
+        _t(
+            language,
+            f"Evolução Operacional DRE: Receita, OPEX e EBITDA ({currency})",
+            f"Income Statement Trend: Revenue, OPEX & EBITDA ({currency})",
+            f"Évolution Opérationnelle : Revenus, OPEX et EBITDA ({currency})",
+        ),
         fill=c_pri,
         font=_font(20),
     )
 
     # Legenda
-    for idx, (lbl, col) in enumerate([(_t(language, "Receita", "Revenue"), c_pri), ("OPEX", c_mut), ("EBITDA", c_acc)]):
+    for idx, (lbl, col) in enumerate([(_t(language, "Receita", "Revenue", "Revenus"), c_pri), ("OPEX", c_mut), ("EBITDA", c_acc)]):
         lx = W - 360 + idx * 115
         draw.rectangle([lx, 22, lx + 14, 36], fill=col)
         draw.text((lx + 20, 19), lbl, fill=c_pri, font=_font(16))
@@ -91,7 +110,7 @@ def render_dre_chart_png(
 
     slot = pw / n
     bw = max(10, int(min(30, slot * 0.24)))
-    yr_prefix = _t(language, "Ano", "Year")
+    yr_prefix = _t(language, "Ano", "Year", "An")
     for idx, yr in enumerate(years):
         cx = x0 + (idx + 0.5) * slot
         vals = [
@@ -134,7 +153,12 @@ def render_cashflow_dscr_png(
     draw.rectangle([1, 1, W - 2, H - 2], outline=c_grid, width=2)
     draw.text(
         (28, 18),
-        _t(language, f"Perfil de Fluxos FCFF & Payback Acumulado ({currency})", f"Free Cash Flow (FCFF) & Cumulative Payback ({currency})"),
+        _t(
+            language,
+            f"Perfil de Fluxos FCFF & Payback Acumulado ({currency})",
+            f"Free Cash Flow (FCFF) & Cumulative Payback ({currency})",
+            f"Profil des Flux FCFF & Payback Cumulé ({currency})",
+        ),
         fill=c_pri,
         font=_font(20),
     )
@@ -151,7 +175,7 @@ def render_cashflow_dscr_png(
     slot = pw / n
     bw = max(14, int(min(36, slot * 0.44)))
     line_pts: list[tuple[int, int]] = []
-    yr_short = _t(language, "A", "Y")
+    yr_short = _t(language, "A", "Y", "A")
     for idx, yr in enumerate(years):
         cx = int(x0 + (idx + 0.5) * slot)
         v = fcf[idx] if idx < len(fcf) else 0.0
@@ -201,6 +225,7 @@ def render_vuiff_pillars_png(
             language,
             f"Índice Universal de Viabilidade VUIFF v1.0 — Score {overall_score:.1f}/100 ({decision})",
             f"Universal Feasibility Index VUIFF v1.0 — Score {overall_score:.1f}/100 ({decision})",
+            f"Indice Universel de Viabilité VUIFF v1.0 — Score {overall_score:.1f}/100 ({decision})",
         ),
         fill=c_pri,
         font=_font(20),

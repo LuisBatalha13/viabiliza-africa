@@ -8,7 +8,7 @@ from app.infrastructure.security.secret_cipher import (
 )
 
 
-SECRET_KEYS = {"api_key", "password", "api_token"}
+SECRET_KEYS = {"api_key", "password", "api_token", "token"}
 
 
 def mask_settings(settings: dict) -> dict:
@@ -83,18 +83,27 @@ class IntegrationConfigService:
 
     def get_smtp_config(self) -> dict:
         s = self.get_settings(IntegrationKey.SMTP)
+        raw_port = s.get("port") or self._config.SMTP_PORT
+        try:
+            port = int(str(raw_port).strip())
+        except (TypeError, ValueError):
+            port = int(self._config.SMTP_PORT)
         return {
             "host": s.get("host") or self._config.SMTP_HOST,
-            "port": int(s.get("port") or self._config.SMTP_PORT),
+            "port": port,
             "user": s.get("user") or self._config.SMTP_USER,
             "password": s.get("password") or self._config.SMTP_PASSWORD,
-            "from": s.get("from") or self._config.SMTP_FROM,
+            "from": s.get("from") or s.get("from_email") or self._config.SMTP_FROM,
+            "from_email": s.get("from_email") or s.get("from") or self._config.SMTP_FROM,
+            "from_name": s.get("from_name") or "",
             "use_tls": s.get("use_tls", self._config.SMTP_USE_TLS),
         }
 
     def get_trello_config(self) -> tuple[str, str]:
         s = self.get_settings(IntegrationKey.TRELLO)
-        return s.get("api_key") or self._config.TRELLO_API_KEY, s.get("api_token") or self._config.TRELLO_API_TOKEN
+        api_key = s.get("api_key") or self._config.TRELLO_API_KEY
+        api_token = s.get("api_token") or s.get("token") or self._config.TRELLO_API_TOKEN
+        return api_key, api_token
 
     def is_active(self, key: IntegrationKey) -> bool:
         row = self._repo.find_by_key(key)
