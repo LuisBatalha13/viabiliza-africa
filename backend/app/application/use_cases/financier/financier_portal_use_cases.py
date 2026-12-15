@@ -30,6 +30,7 @@ from app.domain.repositories.financing_portal_repository import (
     IFinancingDisbursementRepository,
     IFinancingDocumentRepository,
 )
+from app.domain.repositories.investcontrol_repository import IInvestControlRepository
 from app.domain.repositories.project_financing_repository import IProjectFinancingRepository
 from app.domain.repositories.project_repository import IProjectRepository
 from app.domain.repositories.user_repository import IUserRepository
@@ -541,6 +542,46 @@ class ListFinancierDisbursementsUseCase:
         return {"items": out, "total": len(out)}
 
 
+def _ensure_disbursement_ceiling_and_covenants(
+    *,
+    financing,
+    project_id: UUID,
+    disbursements_repo: IFinancingDisbursementRepository,
+    investcontrol_repo: IInvestControlRepository | None,
+    candidate_amount: Decimal,
+    exclude_disbursement_id: UUID | None = None,
+) -> None:
+    """Impede desembolso acima do limite aprovado e respeita bloqueios por covenants contratuais."""
+    approved = financing.approved_amount
+    if approved is not None and approved > Decimal("0"):
+        existing = disbursements_repo.find_by_financing(financing.id)
+        committed = sum(
+            (
+                (d.paid_amount if d.status == "paid" and d.paid_amount > 0 else (d.approved_amount or d.requested_amount))
+                for d in existing
+                if d.status in ("pending", "under_review", "approved", "paid")
+                and (exclude_disbursement_id is None or d.id != exclude_disbursement_id)
+            ),
+            Decimal("0"),
+        )
+        if committed + candidate_amount > approved:
+            raise ValidationError(
+                "O montante do desembolso excede o limite aprovado do financiamento."
+            )
+
+    if investcontrol_repo is not None:
+        covenants = investcontrol_repo.list_covenants(project_id)
+        breached_blocking = [
+            c.code
+            for c in covenants
+            if getattr(c, "blocks_disbursement", False) and str(getattr(c, "status", "")).lower() == "breached"
+        ]
+        if breached_blocking:
+            raise ValidationError(
+                f"Desembolso bloqueado por violação de covenant contratual ({', '.join(breached_blocking)})."
+            )
+
+
 class CreateFinancingDisbursementUseCase:
     def __init__(
         self,
@@ -550,6 +591,7 @@ class CreateFinancingDisbursementUseCase:
         disbursements: IFinancingDisbursementRepository,
         activity: IFinancingActivityRepository,
         policy: FinancierAccessPolicy,
+        investcontrol: IInvestControlRepository | None = None,
     ) -> None:
         self._users = users
         self._projects = projects
@@ -557,6 +599,7 @@ class CreateFinancingDisbursementUseCase:
         self._disbursements = disbursements
         self._activity = activity
         self._policy = policy
+        self._ic = investcontrol
 
     def execute(
         self,
@@ -579,6 +622,14 @@ class CreateFinancingDisbursementUseCase:
             raise AuthorizationError("Sem permissão ou financiamento ainda não activo")
         if requested_amount <= 0:
             raise ValidationError("Montante inválido")
+
+        _ensure_disbursement_ceiling_and_covenants(
+            financing=financing,
+            project_id=project.id,
+            disbursements_repo=self._disbursements,
+            investcontrol_repo=self._ic,
+            candidate_amount=requested_amount,
+        )
 
         created = self._disbursements.create(
             financing_id=financing_id,
@@ -610,6 +661,7 @@ class UpdateFinancingDisbursementUseCase:
         disbursements: IFinancingDisbursementRepository,
         activity: IFinancingActivityRepository,
         policy: FinancierAccessPolicy,
+        investcontrol: IInvestControlRepository | None = None,
     ) -> None:
         self._users = users
         self._projects = projects
@@ -617,6 +669,7 @@ class UpdateFinancingDisbursementUseCase:
         self._disbursements = disbursements
         self._activity = activity
         self._policy = policy
+        self._ic = investcontrol
 
     def execute(
         self,
@@ -650,6 +703,16 @@ class UpdateFinancingDisbursementUseCase:
         paid = None
         if status == "paid":
             paid = approved_amount or row.approved_amount or row.requested_amount
+        if status in ("approved", "paid"):
+            check_amount = paid if paid is not None else (approved_amount or row.approved_amount or row.requested_amount)
+            _ensure_disbursement_ceiling_and_covenants(
+                financing=financing,
+                project_id=project.id,
+                disbursements_repo=self._disbursements,
+                investcontrol_repo=self._ic,
+                candidate_amount=check_amount,
+                exclude_disbursement_id=row.id,
+            )
         updated = self._disbursements.update_status(
             disbursement_id,
             status=status,

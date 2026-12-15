@@ -1127,6 +1127,7 @@ def build_container(config: Config | None = None) -> Container:
         kanban_task_service=kanban_task_service,
         dep_validator=task_dependency_validator,
         subscriptions=subscription_service,
+        capability_policy=shared_project_capability_policy,
     )
     get_investcontrol_dashboard_use_case = GetInvestControlDashboardUseCase(
         ctx_resolver=context_resolver,
@@ -1138,6 +1139,7 @@ def build_container(config: Config | None = None) -> Container:
         billing=billing_integration_repository,
         financing=project_financing_repository,
         connect_cost=connect_cost_repository,
+        capability_policy=shared_project_capability_policy,
     )
     bulk_create_cost_items_use_case = BulkCreateCostItemsUseCase(
         context_resolver,
@@ -2100,6 +2102,7 @@ def build_container(config: Config | None = None) -> Container:
             financing_disbursement_repository,
             financing_activity_repository,
             financier_access_policy,
+            investcontrol=investcontrol_repository,
         ),
         update_financing_disbursement_use_case=UpdateFinancingDisbursementUseCase(
             user_repository,
@@ -2108,6 +2111,7 @@ def build_container(config: Config | None = None) -> Container:
             financing_disbursement_repository,
             financing_activity_repository,
             financier_access_policy,
+            investcontrol=investcontrol_repository,
         ),
         create_financing_document_use_case=CreateFinancingDocumentUseCase(
             user_repository,
@@ -2280,7 +2284,10 @@ def build_container(config: Config | None = None) -> Container:
         aeo_repository=aeo_repository,
         get_aeo_overview_use_case=GetAeoOverviewUseCase(aeo_repository),
         sync_aeo_world_bank_use_case=SyncAeoWorldBankUseCase(aeo_repository),
-        simulate_aeo_policy_use_case=SimulateAeoPolicyUseCase(aeo_repository),
+        simulate_aeo_policy_use_case=SimulateAeoPolicyUseCase(
+            aeo_repository,
+            subscription_service=subscription_service,
+        ),
         create_aeo_alert_use_case=CreateAeoAlertUseCase(aeo_repository),
         export_aeo_outlook_pdf_use_case=ExportAeoOutlookPdfUseCase(
             aeo_repository, subscription_service
@@ -2363,6 +2370,7 @@ def build_container(config: Config | None = None) -> Container:
             investcontrol=investcontrol_repository,
             tasks=kanban_task_repository,
             projects=project_repository,
+            capability_policy=shared_project_capability_policy,
         ),
         simulate_change_request_use_case=SimulateChangeRequestUseCase(
             ctx_resolver=context_resolver,
@@ -2372,6 +2380,7 @@ def build_container(config: Config | None = None) -> Container:
         create_change_request_use_case=CreateChangeRequestUseCase(
             ctx_resolver=context_resolver,
             investcontrol=investcontrol_repository,
+            capability_policy=shared_project_capability_policy,
         ),
         decide_change_request_use_case=DecideChangeRequestUseCase(
             ctx_resolver=context_resolver,

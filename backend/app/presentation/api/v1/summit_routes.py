@@ -63,27 +63,16 @@ def _resolve_summit_actor() -> dict | None:
             if claims.get("type") != "summit_access":
                 return None
             member = container.summit_repository.find_team_member_by_id(claims["sub"])
-            if member is not None and not member.get("is_active", True):
+            if member is None or not member.get("is_active", True):
                 return None
-            if member is not None:
-                return {
-                    "actor_type": "summit_member",
-                    "id": str(member["id"]),
-                    "email": member["email"],
-                    "full_name": member["full_name"],
-                    "summit_role": member["summit_role"],
-                    "permissions": member.get("permissions") or [],
-                    "assigned_tracks": member.get("assigned_tracks") or ["all"],
-                }
-            # Fallback stateless caso a tabela use apenas claims (ex.: testes)
             return {
                 "actor_type": "summit_member",
-                "id": str(claims["sub"]),
-                "email": claims["email"],
-                "full_name": claims.get("full_name") or claims["email"],
-                "summit_role": claims["summit_role"],
-                "permissions": claims.get("permissions") or [],
-                "assigned_tracks": claims.get("assigned_tracks") or ["all"],
+                "id": str(member["id"]),
+                "email": member["email"],
+                "full_name": member["full_name"],
+                "summit_role": member["summit_role"],
+                "permissions": member.get("permissions") or [],
+                "assigned_tracks": member.get("assigned_tracks") or ["all"],
             }
         except jwt.PyJWTError:
             return None
@@ -512,6 +501,9 @@ def summit_add_partnership_attachment(partnership_id: UUID):
 @_require_summit_permission("manage_sponsors", "manage_budget", "view_analytics")
 def summit_download_partnership_attachment(att_id: UUID):
     container: Container = summit_bp.container  # type: ignore[attr-defined]
+    att = container.partnerships_repository.get_attachment(att_id, include_data=False)
+    if att is None or not att.get("partnership_id"):
+        return jsonify({"error": {"code": "not_found", "message": "Anexo não encontrado."}}), 404
     return handle_download_attachment(container.partnerships_repository, att_id)
 
 
@@ -519,6 +511,9 @@ def summit_download_partnership_attachment(att_id: UUID):
 @_require_summit_permission("manage_sponsors", "manage_budget")
 def summit_delete_partnership_attachment(att_id: UUID):
     container: Container = summit_bp.container  # type: ignore[attr-defined]
+    att = container.partnerships_repository.get_attachment(att_id, include_data=False)
+    if att is None or not att.get("partnership_id"):
+        return jsonify({"error": {"code": "not_found", "message": "Anexo não encontrado."}}), 404
     deleted = container.partnerships_repository.delete_attachment(att_id)
     if not deleted:
         return jsonify({"error": {"code": "not_found", "message": "Anexo não encontrado."}}), 404

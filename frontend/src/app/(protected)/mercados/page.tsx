@@ -457,6 +457,35 @@ export default function MercadosPage() {
         ) : null}
       </div>
 
+      {overview && !overview.has_full_access ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 shadow-sm">
+          <div>
+            <p className="font-bold">
+              {tri(
+                locale,
+                "Modo Pré-Visualização (Plano Gratuito) — Terminal Completo Requer Passe ou Subscrição Markets",
+                "Preview Mode (Free Plan) — Full Terminal Requires Markets Pass or Subscription",
+                "Mode Aperçu (Plan Gratuit) — Le Terminal Complet Nécessite un Pass ou Abonnement Markets",
+              )}
+            </p>
+            <p className="mt-0.5 text-[11px] text-amber-800">
+              {tri(
+                locale,
+                "Active o Passe 24h (5.000 Kz) ou Investidor Mensal (35.000 Kz) para desbloquear Watchlist, Alertas, Simulador AEO e Exportação Soberana PDF.",
+                "Activate a 24h Pass or Monthly Investor plan to unlock Watchlist, Alerts, AEO Simulator, and Sovereign PDF Export.",
+                "Activez un Pass 24h ou un abonnement Investisseur Mensuel pour débloquer la Liste de Suivi, les Alertes, le Simulateur AEO et l'Export PDF.",
+              )}
+            </p>
+          </div>
+          <Link
+            href="/planos?tab=markets"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0B2265] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#102E7A]"
+          >
+            {tri(locale, "Desbloquear Markets", "Unlock Markets", "Débloquer Markets")}
+          </Link>
+        </div>
+      ) : null}
+
       {/* Top-level 2-Pillar Switcher */}
       <div className="grid gap-3 sm:grid-cols-2">
         <button

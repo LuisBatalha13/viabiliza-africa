@@ -13,15 +13,35 @@ from reportlab.lib.units import cm
 from reportlab.platypus import Paragraph as _RLParagraph, Table, TableStyle
 
 _RE_BARE_AMP = re.compile(r"&(?!amp;|lt;|gt;|quot;|apos;|#\d+;|#x[0-9a-fA-F]+;)")
+_RE_SAFE_RL_TAG = re.compile(
+    r"</?(?:b|i|u|strong|em|br\s*/?|font(?:\s+[^<>]*)?|para(?:\s+[^<>]*)?|sub|super|sup|strike|link(?:\s+[^<>]*)?|a(?:\s+[^<>]*)?|img(?:\s+[^<>]*)?)/?>",
+    re.IGNORECASE,
+)
 
 
 def escape_xml_amps(text: object) -> str:
-    """Escapa '&' soltos antes do parser XML do ReportLab Paragraph, preservando tags e entidades válidas."""
-    return _RE_BARE_AMP.sub("&amp;", str(text if text is not None else ""))
+    """Escapa '&', '<' e '>' soltos ou tags inválidas no ReportLab, preservando markup seguro."""
+    raw = str(text if text is not None else "")
+    parts: list[str] = []
+    pos = 0
+    for m in _RE_SAFE_RL_TAG.finditer(raw):
+        plain = raw[pos : m.start()]
+        if plain:
+            parts.append(
+                _RE_BARE_AMP.sub("&amp;", plain).replace("<", "&lt;").replace(">", "&gt;")
+            )
+        parts.append(_RE_BARE_AMP.sub("&amp;", m.group(0)))
+        pos = m.end()
+    tail = raw[pos:]
+    if tail:
+        parts.append(
+            _RE_BARE_AMP.sub("&amp;", tail).replace("<", "&lt;").replace(">", "&gt;")
+        )
+    return "".join(parts)
 
 
 class Paragraph(_RLParagraph):
-    """Wrapper seguro que escapa '&' soltos para evitar erros XML no ReportLab."""
+    """Wrapper seguro que escapa '&', '<' e '>' inválidos para evitar erros XML no ReportLab."""
 
     def __init__(self, text: object, style: ParagraphStyle | None = None, *args, **kwargs) -> None:
         super().__init__(escape_xml_amps(text), style, *args, **kwargs)

@@ -15,7 +15,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.domain.catalog.country_packs import get_country_official_language
 from app.domain.catalog.report_i18n_fr import normalize_report_lang, trilingue
@@ -26,7 +26,7 @@ from app.infrastructure.pdf.editorial_layouts import (
     build_pareto_cover_flowables,
     draw_pareto_cover_background,
 )
-from app.infrastructure.pdf.report_themes import get_report_theme
+from app.infrastructure.pdf.report_themes import Paragraph, get_report_theme
 
 
 def _build_scurve_drawing(

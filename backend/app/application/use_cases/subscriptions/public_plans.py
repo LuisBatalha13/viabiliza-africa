@@ -289,7 +289,11 @@ class SubscribeToPlanUseCase:
                 )
             raise ValidationError(f"Plano «{code}» não disponível para subscrição online")
         else:
-            plan = _resolve_plan(self._repo, code)
+            plan = _resolve_plan(
+                self._repo,
+                code,
+                allow_catalog_fallback=(code in MARKETS_PLAN_CODES),
+            )
 
         if code != "free" and not payment_verified:
             raise ValidationError(

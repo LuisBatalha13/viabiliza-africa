@@ -18,7 +18,7 @@ from app.domain.catalog.aeo_countries_seed import (
 from app.domain.catalog.sadc_sector_intelligence import SADC_COUNTRY_SECTOR_CATALOG
 from app.domain.entities.user import User
 from app.domain.enums.user_role import UserRole
-from app.domain.exceptions.domain_exceptions import EntityNotFoundError, ValidationError
+from app.domain.exceptions.domain_exceptions import AuthorizationError, EntityNotFoundError, ValidationError
 from app.domain.repositories.aeo_repository import IAeoRepository
 from app.domain.repositories.ipo_mandate_repository import IIpoMandateRepository
 from app.infrastructure.financial.ipo_valuation_engine import compute_ipo_valuation
@@ -115,8 +115,13 @@ class SyncAeoWorldBankUseCase:
 
 
 class SimulateAeoPolicyUseCase:
-    def __init__(self, aeo_repository: IAeoRepository) -> None:
+    def __init__(
+        self,
+        aeo_repository: IAeoRepository,
+        subscription_service: SubscriptionService | None = None,
+    ) -> None:
         self._aeo = aeo_repository
+        self._subs = subscription_service
 
     def execute(
         self,
@@ -127,7 +132,14 @@ class SimulateAeoPolicyUseCase:
         policy_rate_delta_bps: float = 0.0,
         fx_depreciation_pct: float = 0.0,
         import_tariff_delta_pct: float = 0.0,
+        user: User | None = None,
     ) -> dict[str, Any]:
+        if user is not None and self._subs is not None and user.role not in (UserRole.ADMIN, UserRole.BANK):
+            caps = self._subs.get_capabilities(user.id)
+            if not caps.get("aeo_simulator_and_export"):
+                raise AuthorizationError(
+                    "Simulador de choques macro-fiscais AEO disponível a partir dos planos Markets Institucional / Business. Actualize em /planos."
+                )
         country = self._aeo.get_country(country_code)
         if country is None:
             raise EntityNotFoundError("País AEO", country_code)

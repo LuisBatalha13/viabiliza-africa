@@ -20,11 +20,31 @@ def _f(v: Any, default: float = 0.0) -> float:
 
 
 def _ind_map(analysis: Any) -> dict[str, float]:
+    """Normaliza análise de indicadores quer em formato lista quer dict {'items': [...], 'summary': {...}}."""
     out: dict[str, float] = {}
     if not analysis:
         return out
-    for ind in getattr(analysis, "indicators", None) or []:
-        code = str(getattr(ind, "code", None) or (ind.get("code") if isinstance(ind, dict) else "")).lower()
+    raw_inds = getattr(analysis, "indicators", None)
+    if isinstance(raw_inds, dict):
+        items = raw_inds.get("items") or []
+        summary = raw_inds.get("summary") or {}
+        if isinstance(summary, dict):
+            for k, v in summary.items():
+                if v is not None and not isinstance(v, (bool, dict, list, str)):
+                    out[str(k).lower()] = _f(v)
+        for ind in items if isinstance(items, list) else []:
+            if isinstance(ind, dict):
+                code = str(ind.get("key") or ind.get("code") or "").lower()
+                val = ind.get("value")
+                if code and val is not None:
+                    out[code] = _f(val)
+        return out
+    for ind in raw_inds or []:
+        code = str(
+            getattr(ind, "key", None)
+            or getattr(ind, "code", None)
+            or (ind.get("key") or ind.get("code") if isinstance(ind, dict) else "")
+        ).lower()
         val = getattr(ind, "value", None) if not isinstance(ind, dict) else ind.get("value")
         if code and val is not None:
             out[code] = _f(val)
@@ -175,9 +195,15 @@ def build_approved_baseline_payload(
             }
         )
 
-    target_npv = round(inds.get("npv") or inds.get("val") or _f(cf.get("npv")), 2)
-    target_irr = round(inds.get("irr") or inds.get("tir") or 0.0, 2)
-    target_payback = round(inds.get("payback") or inds.get("payback_discounted") or 0.0, 2)
+    target_npv = round(inds.get("vpl") if "vpl" in inds else (inds.get("npv") if "npv" in inds else (inds.get("val") if "val" in inds else _f(cf.get("npv")))), 2)
+    target_irr = round(inds.get("tir") if "tir" in inds else (inds.get("irr") or 0.0), 2)
+    target_payback = round(
+        inds.get("payback_simple")
+        or inds.get("payback")
+        or inds.get("payback_discounted")
+        or 0.0,
+        2,
+    )
     dscr_arr = [d for d in (cf.get("dscr_annual") or []) if d is not None]
     target_dscr = round(
         inds.get("dscr_min")
@@ -527,13 +553,16 @@ def simulate_change_order_impact(
     ds_series = [_f(x) for x in (cf_json.get("debt_service") or [])]
     disc_rate = max(0.01, _f(cf_json.get("discount_rate_pct"), 14.0)) / 100.0
 
-    # Constrói série de caixa líquida ajustada [t0=-capex_adj, t1..tn = fcf - delta_opex]
-    horizon = max(len(fcf_series), 5)
+    # free_cash_flow inclui t=0 (investimento inicial negativo) seguido dos anos operacionais 1..N
+    has_t0 = bool(fcf_series and fcf_series[0] < 0)
+    op_fcf = fcf_series[1:] if has_t0 else list(fcf_series)
+    horizon = max(len(op_fcf), 5)
     delay_penalty = max(0.0, float(delta_days) / 365.0)
-    adj_capex = max(0.0, capex0 + float(delta_capex))
-    sim_series: list[float] = [-adj_capex]
+    base_t0 = fcf_series[0] if has_t0 else -capex0
+    sim_t0 = min(0.0, base_t0 - float(delta_capex))
+    sim_series: list[float] = [round(sim_t0, 2)]
     for i in range(horizon):
-        base_f = fcf_series[i] if i < len(fcf_series) else (
+        base_f = op_fcf[i] if i < len(op_fcf) else (
             max(0.0, _f(getattr(baseline, "baseline_revenue_y1", 0)) - _f(getattr(baseline, "baseline_opex_annual", 0))) * 0.75
         )
         year_fcf = base_f - float(delta_opex_annual)

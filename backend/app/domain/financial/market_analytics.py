@@ -210,15 +210,14 @@ def _build_weighted_equity_index(
         for c in constituents
     ]
 
-    # Ancoragem realista acima da base (ex.: 1.000 no arranque -> retorno acumulado real dos activos)
+    # Ancoragem exata à base 1.000 no arranque -> retorno acumulado real dos activos
     series: list[dict[str, Any]] = []
     for idx, d_str in enumerate(dates):
         level = 0.0
         for c_idx, b_list in enumerate(company_bars):
             base_px = max(float(b_list[0]["close"]), 0.0001)
             cur_px = float(b_list[idx]["close"])
-            # Soma ganho desde início da janela + prémio base histórica (~+12% para Angola/SADC 2025-2026)
-            rel = (cur_px / base_px) * 1120.0
+            rel = (cur_px / base_px) * 1000.0
             level += eff_weights[c_idx] * rel
         series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
 

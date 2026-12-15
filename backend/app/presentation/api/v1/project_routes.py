@@ -407,12 +407,12 @@ def update_project(project_id: UUID):
             matched_import_categories=data.get("matched_import_categories"),
             commodity_tags=data.get("commodity_tags"),
             hs_code=data.get("hs_code"),
-            promoter_type=data.get("promoter_type", "private_corporate"),
+            promoter_type=data.get("promoter_type"),
             client_company_id=data.get("client_company_id"),
             vim_stage=data.get("vim_stage"),
             study_tier=data.get("study_tier"),
             project_mode=data.get("project_mode"),
-            quick_mode=bool(data.get("quick_mode", False)),
+            quick_mode=bool(data["quick_mode"]) if "quick_mode" in data else False,
             **_client_meta(),
         )
     )
@@ -733,7 +733,7 @@ def download_project_historical_template(project_id: UUID):
     )
 
     container: Container = projects_bp.container  # type: ignore[attr-defined]
-    ctx = container.context_resolver.resolve(g.current_user.id, project_id)
+    ctx = container.project_context_resolver.resolve(g.current_user.id, project_id)
     currency = ctx.project.currency.value if ctx.project.currency else "AOA"
     payload = generate_historical_financials_template(currency=currency)
     return Response(
@@ -752,8 +752,8 @@ def import_project_historical_financials(project_id: UUID):
     )
 
     container: Container = projects_bp.container  # type: ignore[attr-defined]
-    ctx = container.context_resolver.resolve(g.current_user.id, project_id)
-    container.context_resolver.require_ingest(ctx)
+    ctx = container.project_context_resolver.resolve(g.current_user.id, project_id)
+    container.project_context_resolver.require_ingest(ctx)
 
     if "file" not in request.files:
         return jsonify({"error": {"code": "validation_error", "message": "Ficheiro em falta"}}), 400

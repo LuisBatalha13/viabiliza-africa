@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import math
+import time
 from uuid import UUID
 
 from flask import Blueprint, g, jsonify, request, send_file
@@ -15,7 +16,7 @@ from app.di.container import Container
 from app.domain.catalog.plan_commercial_pricing import MARKETS_PLAN_CODES
 from app.domain.catalog.sadc_markets_seed import MARKET_EXCHANGES
 from app.domain.enums.user_role import UserRole
-from app.domain.exceptions.domain_exceptions import ValidationError
+from app.domain.exceptions.domain_exceptions import AuthorizationError, ValidationError
 from app.domain.financial.market_analytics import (
     build_company_ohlc_series,
     build_exchange_liquidity_and_hhi,
@@ -64,10 +65,52 @@ def get_sector_benchmarks():
     return jsonify(res), 200
 
 
+_SYNC_COOLDOWN_SEC = 60.0
+_LAST_SYNC_BY_USER: dict[str, float] = {}
+
+
+def _require_markets_terminal_access(container: Container, user) -> None:
+    if user.role in (UserRole.ADMIN, UserRole.BANK, UserRole.FINANCIAL):
+        return
+    ipo_ent = getattr(container, "ipo_entitlement_service", None)
+    if ipo_ent is not None and ipo_ent.has_ipo_access(user):
+        return
+    sub_svc = getattr(container, "subscription_service", None)
+    if sub_svc is not None:
+        plan = sub_svc.get_user_plan(user.id)
+        feats = getattr(plan, "features", None) or {}
+        if feats.get("markets_terminal") or feats.get("markets_full_access") or getattr(plan, "code", None) in (
+            "markets_investor",
+            "markets_institutional",
+            "ipo_advisory",
+            "enterprise",
+            "academia_institutional",
+            "government",
+        ):
+            return
+    raise AuthorizationError(
+        "Funcionalidade exclusiva do Terminal ViabilizA+ Markets. Active um Passe 24h–7d ou subscrição em /planos."
+    )
+
+
+def _enforce_sync_cooldown(user, *, scope: str) -> None:
+    if user.role == UserRole.ADMIN:
+        return
+    key = f"{scope}:{user.id}"
+    now = time.monotonic()
+    prev = _LAST_SYNC_BY_USER.get(key)
+    if prev is not None and (now - prev) < _SYNC_COOLDOWN_SEC:
+        wait_s = int(_SYNC_COOLDOWN_SEC - (now - prev)) + 1
+        raise ValidationError(f"Aguarde {wait_s}s antes de nova sincronização manual de mercado.")
+    _LAST_SYNC_BY_USER[key] = now
+
+
 @markets_bp.post("/sync")
 @require_auth
 def sync_markets_live():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
+    _enforce_sync_cooldown(g.current_user, scope="markets_sync")
     res = container.sync_markets_live_use_case.execute(user=g.current_user)
     return jsonify(res), 200
 
@@ -123,6 +166,8 @@ def get_aeo_overview():
 @require_auth
 def sync_aeo_world_bank():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
+    _enforce_sync_cooldown(g.current_user, scope="aeo_sync")
     res = container.sync_aeo_world_bank_use_case.execute(user=g.current_user)
     return jsonify(res), 200
 
@@ -132,13 +177,21 @@ def sync_aeo_world_bank():
 def simulate_aeo_policy():
     body = request.get_json(silent=True) or {}
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    vat_raw = body.get("new_vat_rate_pct")
+    cit_raw = body.get("new_cit_rate_pct")
+    new_vat = _safe_finite_float(vat_raw, "new_vat_rate_pct", min_val=0.0, max_val=50.0) if vat_raw not in (None, "") else None
+    new_cit = _safe_finite_float(cit_raw, "new_cit_rate_pct", min_val=0.0, max_val=60.0) if cit_raw not in (None, "") else None
+    rate_bps = _safe_finite_float(body.get("policy_rate_delta_bps"), "policy_rate_delta_bps", min_val=-2000.0, max_val=2000.0, default=0.0)
+    fx_dep = _safe_finite_float(body.get("fx_depreciation_pct"), "fx_depreciation_pct", min_val=-50.0, max_val=200.0, default=0.0)
+    tariff_d = _safe_finite_float(body.get("import_tariff_delta_pct"), "import_tariff_delta_pct", min_val=-50.0, max_val=100.0, default=0.0)
     res = container.simulate_aeo_policy_use_case.execute(
         country_code=str(body.get("country_code") or "AO"),
-        new_vat_rate_pct=body.get("new_vat_rate_pct"),
-        new_cit_rate_pct=body.get("new_cit_rate_pct"),
-        policy_rate_delta_bps=float(body.get("policy_rate_delta_bps") or 0.0),
-        fx_depreciation_pct=float(body.get("fx_depreciation_pct") or 0.0),
-        import_tariff_delta_pct=float(body.get("import_tariff_delta_pct") or 0.0),
+        new_vat_rate_pct=new_vat,
+        new_cit_rate_pct=new_cit,
+        policy_rate_delta_bps=rate_bps,
+        fx_depreciation_pct=fx_dep,
+        import_tariff_delta_pct=tariff_d,
+        user=g.current_user,
     )
     return jsonify(res), 200
 
@@ -270,6 +323,12 @@ def add_market_watchlist():
     if len(ticker) < 2:
         raise ValidationError("Indique o ticker da cotada.")
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
+    if container.market_repository.get_company_by_ticker(ticker) is None:
+        raise ValidationError(f"Emitente '{ticker}' não encontrado no universo ViabilizA+ Markets.")
+    wl_state = container.market_repository.list_watchlist(g.current_user.id)
+    if wl_state.get("migration_required"):
+        raise ValidationError("Migração Supabase 068 pendente para activar a Watchlist persistente.")
     item = container.market_repository.add_watchlist_item(
         g.current_user.id,
         ticker,
@@ -311,7 +370,17 @@ def create_market_alert():
     )
 
     container: Container = markets_bp.container  # type: ignore[attr-defined]
-    existing = container.market_repository.list_price_alerts(user_id=g.current_user.id)
+    _require_markets_terminal_access(container, g.current_user)
+    if alert_type in ("price_above", "price_below", "change_pct_abs_gte"):
+        if container.market_repository.get_company_by_ticker(target_code) is None:
+            raise ValidationError(f"Ticker '{target_code}' não encontrado para alerta de preço.")
+    elif alert_type == "yield_above":
+        yields_map = {str(y.get("instrument_code") or "").upper() for y in (container.market_repository.list_sovereign_yields() or [])}
+        if target_code not in yields_map:
+            raise ValidationError(f"Título soberano '{target_code}' não encontrado para alerta de yield.")
+    existing = container.market_repository.list_price_alerts(user_id=g.current_user.id, active_only=True)
+    if existing.get("migration_required"):
+        raise ValidationError("Migração Supabase 068 pendente para activar os Alertas Pós-Fecho.")
     quota = _alert_quota_for_user(container, g.current_user)
     if len(existing.get("items") or []) >= quota:
         raise ValidationError(
@@ -350,6 +419,7 @@ def compare_sovereign_debt():
     codes = body.get("codes") or []
     inf = _safe_finite_float(body.get("aoa_inflation_pct"), "aoa_inflation_pct", min_val=-20.0, max_val=300.0, default=18.5)
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     yields = container.market_repository.list_sovereign_yields()
     res = compare_sovereign_instruments(
         yields,
@@ -367,6 +437,7 @@ def export_sovereign_compare_pdf():
     inf = _safe_finite_float(body.get("aoa_inflation_pct"), "aoa_inflation_pct", min_val=-20.0, max_val=300.0, default=18.5)
     lang = str(body.get("language") or "pt")
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     yields = container.market_repository.list_sovereign_yields()
     comparison = compare_sovereign_instruments(
         yields,

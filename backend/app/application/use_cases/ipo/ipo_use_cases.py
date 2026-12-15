@@ -55,7 +55,7 @@ def _authorize_mandate(m: IpoMandate, user: User) -> None:
     if user.role == UserRole.ADMIN:
         return
     if m.owner_id != user.id:
-        raise ValidationError("Sem permissão para aceder a este mandato IPO.")
+        raise AuthorizationError("Sem permissão para aceder a este mandato IPO.")
 
 
 class GetIpoCatalogUseCase:
@@ -367,6 +367,8 @@ class ExportProjectIpoValuationUseCase:
 
         mandate = self._repo.find_by_project_id(project_id)
         if mandate is None:
+            if user.role != UserRole.ADMIN and project.owner_id != user.id:
+                raise AuthorizationError("Apenas o proprietário do projecto ou administrador pode criar o mandato IPO.")
             chk = build_default_checklist_state(ex_spec["code"])
             mandate = self._repo.create(
                 owner_id=user.id,
@@ -387,14 +389,16 @@ class ExportProjectIpoValuationUseCase:
                 },
                 readiness_checklist=chk,
             )
-        elif mandate.exchange_code != ex_spec["code"]:
-            merged_chk = {**build_default_checklist_state(ex_spec["code"]), **(mandate.readiness_checklist or {})}
-            mandate = self._repo.update(
-                mandate.id,
-                exchange_code=ex_spec["code"],
-                listing_segment=ex_spec["segments_pt"][0],
-                readiness_checklist=merged_chk,
-            )
+        else:
+            _authorize_mandate(mandate, user)
+            if mandate.exchange_code != ex_spec["code"]:
+                merged_chk = {**build_default_checklist_state(ex_spec["code"]), **(mandate.readiness_checklist or {})}
+                mandate = self._repo.update(
+                    mandate.id,
+                    exchange_code=ex_spec["code"],
+                    listing_segment=ex_spec["segments_pt"][0],
+                    readiness_checklist=merged_chk,
+                )
 
         computed = compute_ipo_valuation(
             company_name=mandate.company_name,

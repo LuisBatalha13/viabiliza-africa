@@ -1,3 +1,4 @@
+import html
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -697,18 +698,23 @@ class SendReportEmailUseCase:
         )
         filename = f"relatorio_{report.report_type.value}_{report.id}.pdf"
 
+        safe_body_html = html.escape(body).replace("\n", "<br/>")
+        safe_filename = html.escape(filename)
+        safe_project_name = html.escape(ctx.project.name)
+        safe_hash = html.escape(str(report.verification_hash or ""))
+
         if is_en:
             body_html = (
                 "<div style='font-family:Segoe UI,Arial,sans-serif;color:#18181b;line-height:1.55'>"
                 f"<p>Hello,</p>"
-                f"<p>{body.replace(chr(10), '<br/>')}</p>"
+                f"<p>{safe_body_html}</p>"
                 "<p style='margin-top:20px;padding:14px 16px;background:#ecfdf5;border-radius:10px;"
                 "border:1px solid #a7f3d0'>"
-                f"<strong>Attachment:</strong> {filename}<br/>"
-                f"<strong>Project:</strong> {ctx.project.name}<br/>"
-                f"<strong>Type:</strong> {report.report_type.label()} · {report.language.value.upper()} · {report.currency}<br/>"
+                f"<strong>Attachment:</strong> {safe_filename}<br/>"
+                f"<strong>Project:</strong> {safe_project_name}<br/>"
+                f"<strong>Type:</strong> {html.escape(report.report_type.label())} · {report.language.value.upper()} · {html.escape(str(report.currency))}<br/>"
                 f"<strong>SHA-256 Hash:</strong> "
-                f"<span style='font-family:monospace;font-size:12px'>{report.verification_hash}</span>"
+                f"<span style='font-family:monospace;font-size:12px'>{safe_hash}</span>"
                 "</p>"
                 "<p style='color:#71717a;font-size:12px;margin-top:24px'>"
                 "Document generated and sent by ViabilizA+ África platform."
@@ -724,14 +730,14 @@ class SendReportEmailUseCase:
             body_html = (
                 "<div style='font-family:Segoe UI,Arial,sans-serif;color:#18181b;line-height:1.55'>"
                 f"<p>Olá,</p>"
-                f"<p>{body.replace(chr(10), '<br/>')}</p>"
+                f"<p>{safe_body_html}</p>"
                 "<p style='margin-top:20px;padding:14px 16px;background:#ecfdf5;border-radius:10px;"
                 "border:1px solid #a7f3d0'>"
-                f"<strong>Anexo:</strong> {filename}<br/>"
-                f"<strong>Projecto:</strong> {ctx.project.name}<br/>"
-                f"<strong>Tipo:</strong> {report.report_type.label()} · {report.language.value.upper()} · {report.currency}<br/>"
+                f"<strong>Anexo:</strong> {safe_filename}<br/>"
+                f"<strong>Projecto:</strong> {safe_project_name}<br/>"
+                f"<strong>Tipo:</strong> {html.escape(report.report_type.label())} · {report.language.value.upper()} · {html.escape(str(report.currency))}<br/>"
                 f"<strong>Hash SHA-256:</strong> "
-                f"<span style='font-family:monospace;font-size:12px'>{report.verification_hash}</span>"
+                f"<span style='font-family:monospace;font-size:12px'>{safe_hash}</span>"
                 "</p>"
                 "<p style='color:#71717a;font-size:12px;margin-top:24px'>"
                 "Documento gerado e enviado pela plataforma ViabilizA+ África."

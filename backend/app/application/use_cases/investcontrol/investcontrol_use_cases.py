@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Any
 from uuid import UUID
 
 from app.application.services.kanban_task_service import KanbanTaskService
 from app.application.services.project_access_policy import ProjectAccessPolicy
 from app.application.services.project_context_resolver import ProjectContextResolver
+from app.application.services.shared_project_capability_policy import SharedProjectCapabilityPolicy
 from app.application.services.subscription_service import SubscriptionService
 from app.application.services.task_dependency_validator import TaskDependencyValidator
 from app.application.services.terminal_monitoring_service import build_terminal_panel
+from app.domain.enums.project_capability import ProjectCapability
 from app.domain.catalog.investcontrol_evm_engine import (
     DEFAULT_COVENANT_TEMPLATES,
     build_approved_baseline_payload,
@@ -107,6 +110,19 @@ def _serialize_change(c) -> dict:
     }
 
 
+def _can_write_investcontrol(
+    ctx: Any,
+    capability_policy: SharedProjectCapabilityPolicy | None,
+    *capabilities: str,
+) -> bool:
+    """Impede utilizadores partilhados read-only de aprovar baseline, lançar EVM ou criar Change Orders."""
+    if ctx.actor.role == UserRole.ADMIN or ctx.project.owner_id == ctx.actor.id:
+        return True
+    if not ctx.is_shared or capability_policy is None:
+        return False
+    return any(capability_policy.can(ctx.actor, ctx.project, cap) for cap in capabilities)
+
+
 class ApproveStudyAndActivateInvestControlUseCase:
     """Aprova formalmente o estudo, congela a Linha de Base imutável e inicia o Terminal InvestControl 360."""
 
@@ -124,6 +140,7 @@ class ApproveStudyAndActivateInvestControlUseCase:
         kanban_task_service: KanbanTaskService,
         dep_validator: TaskDependencyValidator,
         subscriptions: SubscriptionService | None = None,
+        capability_policy: SharedProjectCapabilityPolicy | None = None,
     ) -> None:
         self._ctx = ctx_resolver
         self._policy = access_policy
@@ -136,6 +153,7 @@ class ApproveStudyAndActivateInvestControlUseCase:
         self._kanban = kanban_task_service
         self._dep_validator = dep_validator
         self._subs = subscriptions
+        self._caps = capability_policy
 
     def _ensure_entitlement(self, actor, project_id: UUID) -> None:
         if not self._subs or actor.role == UserRole.ADMIN:
@@ -171,7 +189,7 @@ class ApproveStudyAndActivateInvestControlUseCase:
         language: str = "pt",
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
-        if not (ctx.actor.role == UserRole.ADMIN or ctx.project.owner_id == ctx.actor.id or ctx.is_shared):
+        if not _can_write_investcontrol(ctx, self._caps, ProjectCapability.EDIT_PROJECT.value):
             raise AuthorizationError("Sem permissão para aprovar e activar InvestControl 360 neste projecto")
         self._ensure_entitlement(ctx.actor, project_id)
 
@@ -266,6 +284,7 @@ class GetInvestControlDashboardUseCase:
         billing: IProjectBillingIntegrationRepository | None = None,
         financing: IProjectFinancingRepository | None = None,
         connect_cost: IConnectCostRepository | None = None,
+        capability_policy: SharedProjectCapabilityPolicy | None = None,
     ) -> None:
         self._ctx = ctx_resolver
         self._policy = access_policy
@@ -276,11 +295,18 @@ class GetInvestControlDashboardUseCase:
         self._billing = billing
         self._financing = financing
         self._connect_cost = connect_cost
+        self._caps = capability_policy
 
     def execute(self, *, actor_id: UUID, project_id: UUID, language: str = "pt") -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
         if not self._policy.can_view(ctx.actor, ctx.project, is_shared=ctx.is_shared):
             raise AuthorizationError("Sem acesso ao Terminal InvestControl 360 deste projecto")
+        can_edit = _can_write_investcontrol(
+            ctx,
+            self._caps,
+            ProjectCapability.EDIT_PROJECT.value,
+            ProjectCapability.MANAGE_COSTS.value,
+        )
 
         cur = (
             ctx.project.currency.value
@@ -291,6 +317,7 @@ class GetInvestControlDashboardUseCase:
         if baseline is None:
             return {
                 "activated": False,
+                "can_edit": can_edit,
                 "project_id": str(project_id),
                 "project_name": ctx.project.name,
                 "company_name": ctx.project.company_name,
@@ -386,6 +413,7 @@ class GetInvestControlDashboardUseCase:
 
         return {
             "activated": True,
+            "can_edit": can_edit,
             "project_id": str(project_id),
             "project_name": ctx.project.name,
             "company_name": ctx.project.company_name,
@@ -497,12 +525,14 @@ class LogExecutionMeasurementUseCase:
         investcontrol: IInvestControlRepository,
         tasks: IKanbanTaskRepository,
         projects: IProjectRepository,
+        capability_policy: SharedProjectCapabilityPolicy | None = None,
     ) -> None:
         self._ctx = ctx_resolver
         self._policy = access_policy
         self._ic = investcontrol
         self._tasks = tasks
         self._projects = projects
+        self._caps = capability_policy
 
     def execute(
         self,
@@ -524,7 +554,12 @@ class LogExecutionMeasurementUseCase:
         task_id: UUID | None = None,
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
-        if not (ctx.actor.role == UserRole.ADMIN or ctx.project.owner_id == ctx.actor.id or ctx.is_shared):
+        if not _can_write_investcontrol(
+            ctx,
+            self._caps,
+            ProjectCapability.EDIT_PROJECT.value,
+            ProjectCapability.MANAGE_COSTS.value,
+        ):
             raise AuthorizationError("Sem permissão para registar medições neste projecto")
         baseline = self._ic.get_active_baseline(project_id)
         if baseline is None:
@@ -621,9 +656,16 @@ class SimulateChangeRequestUseCase:
 
 
 class CreateChangeRequestUseCase:
-    def __init__(self, *, ctx_resolver: ProjectContextResolver, investcontrol: IInvestControlRepository) -> None:
+    def __init__(
+        self,
+        *,
+        ctx_resolver: ProjectContextResolver,
+        investcontrol: IInvestControlRepository,
+        capability_policy: SharedProjectCapabilityPolicy | None = None,
+    ) -> None:
         self._ctx = ctx_resolver
         self._ic = investcontrol
+        self._caps = capability_policy
 
     def execute(
         self,
@@ -640,7 +682,12 @@ class CreateChangeRequestUseCase:
         delta_days: int,
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
-        if not (ctx.actor.role == UserRole.ADMIN or ctx.project.owner_id == ctx.actor.id or ctx.is_shared):
+        if not _can_write_investcontrol(
+            ctx,
+            self._caps,
+            ProjectCapability.EDIT_PROJECT.value,
+            ProjectCapability.MANAGE_COSTS.value,
+        ):
             raise AuthorizationError("Sem permissão para criar pedido de alteração")
         baseline = self._ic.get_active_baseline(project_id)
         if baseline is None:

@@ -20,6 +20,7 @@ from app.domain.services.africa_geo_engine import (
     analyze_spatial_synergies_and_clusters,
     compute_site_telemetry,
 )
+from app.presentation.api.input_parsers import parse_float_param
 from app.presentation.decorators.rbac import require_auth
 
 geo_bp = Blueprint("geo", __name__, url_prefix="/api/v1/geo")
@@ -60,15 +61,17 @@ def get_africa_geo_catalog():
 def measure_site_telemetry():
     """Mede distâncias reais ao Mercado, Rede Eléctrica, Água, Estrada, Porto & Corredor + sinergias."""
     body = request.get_json(silent=True) or {}
-    try:
-        lat = float(body["latitude"] if "latitude" in body else body["lat"])
-        lng = float(body["longitude"] if "longitude" in body else body["lng"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValidationError("Informe `latitude` e `longitude` numéricas válidas.") from exc
+    raw_lat = body["latitude"] if "latitude" in body else body.get("lat")
+    raw_lng = body["longitude"] if "longitude" in body else body.get("lng")
+    if raw_lat is None or raw_lng is None:
+        raise ValidationError("Informe `latitude` e `longitude` numéricas válidas.")
+    lat = parse_float_param(raw_lat, "latitude", min_val=-90.0, max_val=90.0)
+    lng = parse_float_param(raw_lng, "longitude", min_val=-180.0, max_val=180.0)
+    assert lat is not None and lng is not None
 
     cc = str(body.get("country") or "AO").upper().strip()
     live = bool(body.get("include_live_osm", True))
-    radius_km = float(body.get("radius_km") or 120.0)
+    radius_km = parse_float_param(body.get("radius_km"), "radius_km", default=120.0, min_val=5.0, max_val=500.0) or 120.0
     target_sector = str(body.get("sector") or body.get("target_sector") or "manufacturing")
 
     telemetry = compute_site_telemetry(
@@ -115,15 +118,17 @@ def get_geo_portfolio():
 def analyze_site_synergies():
     """Simulador de complementaridade espacial ('E se implantar Central/Indústria/Fazenda aqui?')."""
     body = request.get_json(silent=True) or {}
-    try:
-        lat = float(body["latitude"] if "latitude" in body else body["lat"])
-        lng = float(body["longitude"] if "longitude" in body else body["lng"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValidationError("Informe `latitude` e `longitude` numéricas válidas.") from exc
+    raw_lat = body["latitude"] if "latitude" in body else body.get("lat")
+    raw_lng = body["longitude"] if "longitude" in body else body.get("lng")
+    if raw_lat is None or raw_lng is None:
+        raise ValidationError("Informe `latitude` e `longitude` numéricas válidas.")
+    lat = parse_float_param(raw_lat, "latitude", min_val=-90.0, max_val=90.0)
+    lng = parse_float_param(raw_lng, "longitude", min_val=-180.0, max_val=180.0)
+    assert lat is not None and lng is not None
 
     cc = str(body.get("country") or "AO").upper().strip()
     target_sector = str(body.get("sector") or body.get("target_sector") or "manufacturing")
-    radius_km = max(10.0, min(500.0, float(body.get("radius_km") or 120.0)))
+    radius_km = parse_float_param(body.get("radius_km"), "radius_km", default=120.0, min_val=10.0, max_val=500.0) or 120.0
     live = bool(body.get("include_live_osm", True))
 
     telemetry = compute_site_telemetry(latitude=lat, longitude=lng, country_code=cc, query_live_osm=live)

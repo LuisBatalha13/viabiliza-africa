@@ -12,6 +12,7 @@ from app.application.dto.auth_dto import (
 )
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
+from app.presentation.api.input_parsers import parse_iso_datetime_param, parse_uuid_param
 from app.presentation.decorators.rbac import require_roles
 from app.presentation.schemas.admin_config_schemas import (
     AssignSubscriptionSchema,
@@ -184,9 +185,9 @@ def get_access_logs():
     from_date_param = request.args.get("from_date")
     to_date_param = request.args.get("to_date")
 
-    from_date = datetime.fromisoformat(from_date_param) if from_date_param else None
-    to_date = datetime.fromisoformat(to_date_param) if to_date_param else None
-    user_id = UUID(user_id_param) if user_id_param else None
+    from_date = parse_iso_datetime_param(from_date_param, "from_date")
+    to_date = parse_iso_datetime_param(to_date_param, "to_date")
+    user_id = parse_uuid_param(user_id_param, "user_id")
 
     container: Container = admin_bp.container  # type: ignore[attr-defined]
     result = container.get_access_logs_use_case.execute(
@@ -295,7 +296,7 @@ def list_admin_payments():
     result = container.list_admin_payments_use_case.execute(
         actor_id=g.current_user.id,
         status=status,
-        user_id=UUID(user_id_param) if user_id_param else None,
+        user_id=parse_uuid_param(user_id_param, "user_id"),
         limit=limit,
         offset=offset,
     )
@@ -494,14 +495,14 @@ def get_global_audit_trail():
     from_date_param = request.args.get("from_date")
     to_date_param = request.args.get("to_date")
 
-    from_date = datetime.fromisoformat(from_date_param) if from_date_param else None
-    to_date = datetime.fromisoformat(to_date_param) if to_date_param else None
+    from_date = parse_iso_datetime_param(from_date_param, "from_date")
+    to_date = parse_iso_datetime_param(to_date_param, "to_date")
 
     container: Container = admin_bp.container  # type: ignore[attr-defined]
     result = container.get_global_audit_trail_use_case.execute(
         actor_id=g.current_user.id,
-        project_id=UUID(project_id_param) if project_id_param else None,
-        filter_actor_id=UUID(actor_param) if actor_param else None,
+        project_id=parse_uuid_param(project_id_param, "project_id"),
+        filter_actor_id=parse_uuid_param(actor_param, "actor_id"),
         entity_type=entity_type,
         action=action,
         from_date=from_date,
@@ -573,7 +574,7 @@ def list_user_subscriptions():
     container: Container = admin_bp.container  # type: ignore[attr-defined]
     result = container.list_user_subscriptions_use_case.execute(
         actor_id=g.current_user.id,
-        user_id=UUID(user_id_param) if user_id_param else None,
+        user_id=parse_uuid_param(user_id_param, "user_id"),
         status=status,
         limit=limit,
         offset=offset,

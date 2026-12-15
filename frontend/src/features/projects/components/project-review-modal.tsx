@@ -397,7 +397,7 @@ export function ProjectReviewModal({
             <Button type="button" variant="outline" onClick={onClose}>
               {t3("Fechar", "Close", "Fermer")}
             </Button>
-            <Button type="button" onClick={() => handleEdit(3)}>
+            <Button type="button" onClick={() => handleEdit(4)}>
               <Pencil className="h-4 w-4" />
               {t3("Editar banco", "Edit financing", "Modifier banque")}
             </Button>

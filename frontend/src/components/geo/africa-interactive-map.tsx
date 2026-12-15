@@ -191,6 +191,13 @@ export function AfricaInteractiveMap({
     const L = window.L;
     const group = overlayRef.current;
     group.clearLayers();
+    const esc = (raw: string | number | null | undefined) =>
+      String(raw ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
 
     for (const cor of corridors) {
       if (cor.points.length >= 2) {
@@ -200,7 +207,7 @@ export function AfricaInteractiveMap({
           opacity: 0.78,
           dashArray: "6 4",
         })
-          .bindTooltip(`${cor.name_pt} (${cor.mode})`)
+          .bindTooltip(`${esc(cor.name_pt)} (${esc(cor.mode)})`)
           .addTo(group);
       }
     }
@@ -213,7 +220,7 @@ export function AfricaInteractiveMap({
         fillOpacity: 0.9,
         weight: 1.5,
       })
-        .bindPopup(`<b>${t3("Porto", "Port", "Port")}: ${port.name}</b><br/>${t3("País", "Country", "Pays")}: ${port.country}`)
+        .bindPopup(`<b>${t3("Porto", "Port", "Port")}: ${esc(port.name)}</b><br/>${t3("País", "Country", "Pays")}: ${esc(port.country)}`)
         .addTo(group);
     }
 
@@ -227,7 +234,7 @@ export function AfricaInteractiveMap({
         weight: 2,
       });
       marker.bindPopup(
-        `<div style="font-size:12px;"><b>${proj.name}</b><br/>${proj.company_name}<br/>${t3("Sector", "Sector", "Secteur")}: ${proj.sector} · ${proj.country}<br/>Invest.: USD ${proj.investment_usd.toLocaleString(intlLocale)}</div>`,
+        `<div style="font-size:12px;"><b>${esc(proj.name)}</b><br/>${esc(proj.company_name)}<br/>${t3("Sector", "Sector", "Secteur")}: ${esc(proj.sector)} · ${esc(proj.country)}<br/>Invest.: USD ${proj.investment_usd.toLocaleString(intlLocale)}</div>`,
       );
       marker.on("click", () => {
         onSelectProjectRef.current?.(proj);
@@ -253,10 +260,10 @@ export function AfricaInteractiveMap({
         fillOpacity: 1,
         weight: 2.5,
       })
-        .bindPopup(selectedPoint.label || `${t3("Ponto", "Point", "Point")}: ${selectedPoint.lat}, ${selectedPoint.lng}`)
+        .bindPopup(esc(selectedPoint.label || `${t3("Ponto", "Point", "Point")}: ${selectedPoint.lat}, ${selectedPoint.lng}`))
         .addTo(group);
     }
-  }, [ready, corridors, ports, projects, selectedPoint, radiusKm]);
+  }, [ready, corridors, ports, projects, selectedPoint, radiusKm, locale, intlLocale]);
 
   return (
     <div className="relative overflow-hidden rounded-xl border border-slate-300 bg-slate-100">

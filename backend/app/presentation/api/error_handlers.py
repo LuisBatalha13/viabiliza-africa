@@ -140,7 +140,7 @@ def register_error_handlers(app: Flask) -> None:
             exc=exc,
         )
         return jsonify(
-            {"error": {"code": "database_error", "message": message, "details": exc.details}}
+            {"error": {"code": "database_error", "message": message}}
         ), 500
 
     @app.errorhandler(MarshmallowValidationError)

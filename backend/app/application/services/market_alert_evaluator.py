@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from uuid import UUID
 
@@ -38,8 +39,19 @@ def evaluate_market_alerts_for_container(
         for y in (container.market_repository.list_sovereign_yields() or [])
     }
 
+    now_utc = datetime.now(timezone.utc)
     triggered: list[dict[str, Any]] = []
     for al in alerts:
+        last_trig_raw = al.get("last_triggered_at")
+        if isinstance(last_trig_raw, str) and last_trig_raw:
+            try:
+                last_dt = datetime.fromisoformat(last_trig_raw.replace("Z", "+00:00"))
+                if last_dt.tzinfo is None:
+                    last_dt = last_dt.replace(tzinfo=timezone.utc)
+                if (now_utc - last_dt) < timedelta(hours=12):
+                    continue
+            except ValueError:
+                pass
         t_code = str(al.get("target_code") or "").upper()
         a_type = str(al.get("alert_type") or "")
         thresh = float(al.get("threshold_value") or 0.0)

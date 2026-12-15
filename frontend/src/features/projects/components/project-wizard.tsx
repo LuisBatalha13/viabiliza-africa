@@ -830,11 +830,14 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
     }
 
     if (step === 0) {
-      const phoneOk = await handleValidatePhone("rep_phone");
-      if (!phoneOk) return;
-      if (!biVerified) {
-        const biOk = await handleValidateBi();
-        if (!biOk) return;
+      const isAngola = (form.getValues("country") || "AO").toUpperCase() === "AO";
+      if (isAngola) {
+        const phoneOk = await handleValidatePhone("rep_phone");
+        if (!phoneOk) return;
+        if (!biVerified) {
+          const biOk = await handleValidateBi();
+          if (!biOk) return;
+        }
       }
     }
 

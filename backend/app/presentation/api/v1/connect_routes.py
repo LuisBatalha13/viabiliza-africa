@@ -10,6 +10,12 @@ from flask import Blueprint, Response, g, jsonify, request
 
 from app.di.container import Container
 from app.domain.exceptions.domain_exceptions import AuthenticationError, ValidationError
+from app.presentation.api.input_parsers import (
+    parse_float_param,
+    parse_int_param,
+    parse_json_obj_param,
+    parse_uuid_param,
+)
 from app.presentation.decorators.rbac import require_auth
 
 connect_bp = Blueprint("connect_cost", __name__, url_prefix="/api/v1")
@@ -92,8 +98,8 @@ def estimate_project_costing():
         project_type=str(body.get("projectType") or body.get("project_type") or "factory"),
         country_code=str(body.get("country") or body.get("country_code") or "AO"),
         province=str(body.get("location") or body.get("province") or "Huambo"),
-        area_m2=float(body.get("area") or body.get("area_m2") or 2500.0),
-        employees=int(body.get("employees") or 60),
+        area_m2=parse_float_param(body.get("area") or body.get("area_m2"), "area_m2", default=2500.0, min_val=1.0) or 2500.0,
+        employees=parse_int_param(body.get("employees"), "employees", default=60, min_val=1) or 60,
         currency=str(body.get("currency") or "AOA"),
     )
     return jsonify(res), 200
@@ -131,9 +137,7 @@ def standardize_erp_feed():
         return jsonify(res), 201
 
     body = request.get_json(silent=True) or {}
-    payload_obj = body.get("payload")
-    if isinstance(payload_obj, str):
-        payload_obj = json.loads(payload_obj)
+    payload_obj = parse_json_obj_param(body.get("payload"), "payload")
     res = container.standardize_erp_feed_use_case.execute(
         user=g.current_user,
         source_system=str(body.get("source_system") or "sap"),
@@ -291,7 +295,7 @@ def get_vmico_price_forecast():
         item_query=request.args.get("item") or request.args.get("product") or "cimento_50kg",
         country_code=request.args.get("country") or "AO",
         province=request.args.get("city") or request.args.get("province"),
-        horizon_months=int(request.args.get("months") or 6),
+        horizon_months=parse_int_param(request.args.get("months"), "months", default=6, min_val=1, max_val=36) or 6,
         display_currency=request.args.get("currency"),
     )
     return jsonify(res), 200
@@ -306,10 +310,10 @@ def forecast_vmico_sales():
         product_code=str(body.get("product") or body.get("product_code") or request.args.get("product") or "cimento_50kg"),
         country_code=str(body.get("country") or request.args.get("country") or "AO"),
         province=body.get("province") or body.get("city") or request.args.get("province"),
-        base_monthly_volume=float(body.get("base_monthly_volume") or request.args.get("volume") or 1000.0),
-        horizon_months=int(body.get("months") or request.args.get("months") or 12),
+        base_monthly_volume=parse_float_param(body.get("base_monthly_volume") or request.args.get("volume"), "base_monthly_volume", default=1000.0, min_val=0.0) or 1000.0,
+        horizon_months=parse_int_param(body.get("months") or request.args.get("months"), "months", default=12, min_val=1, max_val=60) or 12,
         display_currency=body.get("currency") or request.args.get("currency"),
-        override_unit_price=float(body["unit_price"]) if body.get("unit_price") else None,
+        override_unit_price=parse_float_param(body.get("unit_price"), "unit_price", min_val=0.0),
     )
     return jsonify(res), 200
 
@@ -323,7 +327,7 @@ def export_vmico_market_pdf():
         country_code=request.args.get("country") or "AO",
         city=request.args.get("city") or request.args.get("province"),
         display_currency=request.args.get("currency"),
-        horizon_months=int(request.args.get("months") or 6),
+        horizon_months=parse_int_param(request.args.get("months"), "months", default=6, min_val=1, max_val=36) or 6,
     )
     return Response(
         res["pdf_bytes"],
@@ -349,14 +353,14 @@ def generate_vmico_dynamic_budget():
     body = request.get_json(silent=True) or {}
     container: Container = connect_bp.container  # type: ignore[attr-defined]
     raw_pid = body.get("project_id") or body.get("target_project_id")
-    target_pid = UUID(str(raw_pid)) if raw_pid else None
+    target_pid = parse_uuid_param(raw_pid, "project_id")
     res = container.generate_dynamic_budget_use_case.execute(
         project_type=str(body.get("project_type") or body.get("projectType") or "water_factory"),
         country_code=str(body.get("country") or body.get("country_code") or "AO"),
         province=body.get("province") or body.get("location") or body.get("city"),
-        capacity=float(body["capacity"]) if body.get("capacity") else None,
-        area_m2=float(body["area"]) if body.get("area") else (float(body["area_m2"]) if body.get("area_m2") else None),
-        employees=int(body["employees"]) if body.get("employees") else None,
+        capacity=parse_float_param(body.get("capacity"), "capacity", min_val=0.0),
+        area_m2=parse_float_param(body.get("area") or body.get("area_m2"), "area_m2", min_val=0.0),
+        employees=parse_int_param(body.get("employees"), "employees", min_val=1),
         display_currency=body.get("currency"),
         target_project_id=target_pid,
         actor_id=_effective_owner_id(),

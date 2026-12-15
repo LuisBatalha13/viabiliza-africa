@@ -9,6 +9,7 @@ from app.application.use_cases.ingestion.wbs_inventory import build_wbs_erp_expo
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
 from app.infrastructure.excel.openpyxl_parser import build_cost_items_template_xlsx
+from app.presentation.api.input_parsers import parse_int_param
 from app.presentation.decorators.rbac import require_auth, require_roles
 from app.presentation.schemas.ingestion_schemas import (
     BulkCreateCostItemsSchema,
@@ -409,8 +410,8 @@ def list_proformas(project_id: UUID):
 @require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER)
 def get_audit_trail(project_id: UUID):
     """UC18 — Audit trail."""
-    limit = min(int(request.args.get("limit", 50)), 100)
-    offset = max(int(request.args.get("offset", 0)), 0)
+    limit = parse_int_param(request.args.get("limit"), "limit", default=50, min_val=1, max_val=100) or 50
+    offset = parse_int_param(request.args.get("offset"), "offset", default=0, min_val=0) or 0
     container: Container = ingestion_bp.container  # type: ignore[attr-defined]
     result = container.get_audit_trail_use_case.execute(
         actor_id=g.current_user.id,

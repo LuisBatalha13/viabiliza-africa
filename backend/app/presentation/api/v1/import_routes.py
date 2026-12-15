@@ -12,6 +12,7 @@ from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
+from app.presentation.api.input_parsers import parse_int_param
 from app.presentation.decorators.rbac import require_auth, require_roles
 from app.presentation.schemas.import_schemas import (
     CreateImportAlertRuleSchema,
@@ -48,7 +49,7 @@ def list_import_statistics():
         category_code=request.args.get("category_code") or None,
         period=request.args.get("period") or None,
         source=request.args.get("source") or None,
-        limit=min(int(request.args.get("limit", 120)), 300),
+        limit=parse_int_param(request.args.get("limit"), "limit", default=120, min_val=1, max_val=300) or 120,
     )
     return jsonify(result), 200
 

@@ -122,7 +122,7 @@ def _fetch_single_yahoo_quote(
         res0 = res_list[0]
         meta = res0.get("meta") or {}
         quote_currency = str(meta.get("currency") or comp.get("currency") or "")
-        scale = 0.01 if quote_currency == "ZAc" else 1.0  # Normalizar cêntimos ZAR (ZAc) -> ZAR
+        scale = 0.01 if quote_currency.strip().upper() == "ZAC" else 1.0  # Normalizar cêntimos ZAR (ZAc/ZAC) -> ZAR
 
         raw_price = meta.get("regularMarketPrice")
         if raw_price is None:
@@ -194,8 +194,11 @@ def _extract_rows_from_file(filename: str, raw_bytes: bytes) -> list[list[Any]]:
     ext = (filename or "").lower().rsplit(".", 1)[-1]
     if ext in ("xlsx", "xlsm"):
         wb = load_workbook(io.BytesIO(raw_bytes), data_only=True, read_only=True)
-        ws = wb.active
-        return [list(r) for r in ws.iter_rows(values_only=True)]
+        try:
+            ws = wb.active
+            return [list(r) for r in ws.iter_rows(values_only=True)]
+        finally:
+            wb.close()
     text = raw_bytes.decode("utf-8-sig", errors="replace")
     sample = text[:2048]
     delim = ";" if sample.count(";") > sample.count(",") else ","

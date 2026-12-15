@@ -112,6 +112,7 @@ export interface InvestControlChangeSimulation {
 
 export interface InvestControlDashboardResponse {
   activated: boolean;
+  can_edit?: boolean;
   project_id: string;
   project_name: string;
   company_name: string;

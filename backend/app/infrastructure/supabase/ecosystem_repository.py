@@ -173,8 +173,20 @@ class SupabaseEcosystemRepository:
             if not rows:
                 return None
             c = rows[0]
-            c["program_meta"] = CERTIFICATION_PROGRAMS.get(c.get("program_code", ""), {})
-            return c
+            return {
+                "id": c.get("id"),
+                "certificate_code": c.get("certificate_code"),
+                "verification_hash": c.get("verification_hash"),
+                "program_code": c.get("program_code"),
+                "holder_name": c.get("holder_name"),
+                "holder_order_number": c.get("holder_order_number"),
+                "institution_name": c.get("institution_name"),
+                "exam_score_pct": c.get("exam_score_pct"),
+                "status": c.get("status"),
+                "issued_at": c.get("issued_at"),
+                "expires_at": c.get("expires_at"),
+                "program_meta": CERTIFICATION_PROGRAMS.get(c.get("program_code", ""), {}),
+            }
         except Exception as exc:
             if _is_missing_eco_table(exc):
                 return None

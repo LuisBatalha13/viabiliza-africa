@@ -375,9 +375,12 @@ def build_terminal_panel(
     real = real_from_billing(integration, forecast=forecast, physical_pct=physical_pct)
     rows = build_indicator_rows(forecast, real, currency=proj_currency)
 
-    cash = _dec(real.get("cash_balance") or 0)
-    payables = _dec(real.get("payables") or 1)
-    liquidity = float((cash / payables).quantize(Decimal("0.01"))) if payables > 0 else None
+    raw_cash = real.get("cash_balance")
+    raw_payables = real.get("payables")
+    if billing_connected and raw_cash is not None and raw_payables is not None and _dec(raw_payables) > 0:
+        liquidity = float((_dec(raw_cash) / _dec(raw_payables)).quantize(Decimal("0.01")))
+    else:
+        liquidity = None
 
     alerts = detect_terminal_alerts(rows, billing_connected=billing_connected, liquidity_index=liquidity)
     risk_level = compute_risk_level(rows, alerts)

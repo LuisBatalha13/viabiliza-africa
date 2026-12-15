@@ -311,13 +311,13 @@ def _payment_instructions(payment: dict, *, sandbox: bool = True) -> dict:
             ),
             "phone_number": payment.get("phone_number"),
         }
-        return {
-            "type": "ref",
-            "title": "Pague com Referência Multicaixa",
-            "message": "Utilize a entidade e referência abaixo no Multicaixa, ATM ou Internet Banking.",
-            "entity": payment.get("reference_entity"),
-            "reference_number": payment.get("reference_number"),
-        }
+    return {
+        "type": "ref",
+        "title": "Pague com Referência Multicaixa",
+        "message": "Utilize a entidade e referência abaixo no Multicaixa, ATM ou Internet Banking.",
+        "entity": payment.get("reference_entity"),
+        "reference_number": payment.get("reference_number"),
+    }
 
 
 def _extract_merchant_transaction_id(payload: dict[str, Any]) -> str | None:

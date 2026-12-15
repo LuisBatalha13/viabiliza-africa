@@ -406,21 +406,23 @@ export function InvestControlProjectTab({
             ))}
           </div>
 
-          <div className="pt-2">
-            <Button
-              onClick={() => void handleActivate()}
-              loading={activating}
-              className="bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold"
-            >
-              <Rocket className="h-4 w-4" />
-              {tri(
-                locale,
-                "Aprovar Estudo & Activar Terminal InvestControl 360",
-                "Approve Study & Activate InvestControl 360",
-                "Approuver l'Étude & Activer InvestControl 360",
-              )}
-            </Button>
-          </div>
+          {data?.can_edit !== false ? (
+            <div className="pt-2">
+              <Button
+                onClick={() => void handleActivate()}
+                loading={activating}
+                className="bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold"
+              >
+                <Rocket className="h-4 w-4" />
+                {tri(
+                  locale,
+                  "Aprovar Estudo & Activar Terminal InvestControl 360",
+                  "Approve Study & Activate InvestControl 360",
+                  "Approuver l'Étude & Activer InvestControl 360",
+                )}
+              </Button>
+            </div>
+          ) : null}
         </div>
       </Card>
     );
@@ -465,14 +467,18 @@ export function InvestControlProjectTab({
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="secondary" onClick={() => setMeasOpen(true)}>
-            <Plus className="h-4 w-4" />
-            {tri(locale, "Registar Medição", "Log Measurement", "Saisir une Mesure")}
-          </Button>
-          <Button size="sm" variant="secondary" onClick={() => setChgOpen(true)}>
-            <GitPullRequest className="h-4 w-4" />
-            {tri(locale, "Change Order", "Change Order", "Avenant")}
-          </Button>
+          {data?.can_edit !== false ? (
+            <>
+              <Button size="sm" variant="secondary" onClick={() => setMeasOpen(true)}>
+                <Plus className="h-4 w-4" />
+                {tri(locale, "Registar Medição", "Log Measurement", "Saisir une Mesure")}
+              </Button>
+              <Button size="sm" variant="secondary" onClick={() => setChgOpen(true)}>
+                <GitPullRequest className="h-4 w-4" />
+                {tri(locale, "Change Order", "Change Order", "Avenant")}
+              </Button>
+            </>
+          ) : null}
           <Button
             size="sm"
             onClick={() => void handleExportPdf()}
@@ -692,7 +698,7 @@ export function InvestControlProjectTab({
                       {cr.simulated_irr_pct != null ? ` · ${tri(locale, "TIR Simulada", "Simulated IRR", "TRI Simulé")}: ${cr.simulated_irr_pct.toFixed(1)}% · DSCR: ${cr.simulated_dscr?.toFixed(2) ?? "—"}x` : ""}
                     </p>
                   </div>
-                  {cr.status === "pending" ? (
+                  {cr.status === "pending" && data?.can_edit !== false ? (
                     <div className="flex gap-2">
                       <Button size="sm" onClick={() => void handleDecideChange(cr.id, "approved")}>
                         {tri(locale, "Aprovar", "Approve", "Approuver")}
