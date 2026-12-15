@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import io
 from typing import Any
+from xml.sax.saxutils import escape as xml_escape
 
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -82,7 +83,7 @@ def generate_sovereign_compare_pdf(
             ],
             [
                 Paragraph(
-                    f"{now_str} · {tr('Utilizador', 'Subscriber', 'Abonné')}: {user_label or 'ViabilizA+ Terminal'}",
+                    f"{now_str} · {tr('Utilizador', 'Subscriber', 'Abonné')}: {xml_escape(str(user_label or 'ViabilizA+ Terminal'))}",
                     sub_style,
                 )
             ],

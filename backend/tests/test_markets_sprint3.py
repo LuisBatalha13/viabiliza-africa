@@ -19,11 +19,16 @@ from app.domain.catalog.sadc_markets_seed import (  # noqa: E402
 )
 from app.domain.enums.user_role import UserRole  # noqa: E402
 from app.domain.financial.market_analytics import (  # noqa: E402
+    build_company_ohlc_series,
     compare_sovereign_instruments,
     compute_bodiva_trading_costs,
 )
 from app.infrastructure.pdf.sovereign_compare_pdf import generate_sovereign_compare_pdf  # noqa: E402
-from app.infrastructure.supabase.market_repository import SupabaseMarketRepository  # noqa: E402
+from app.infrastructure.supabase.market_repository import (  # noqa: E402
+    SupabaseMarketRepository,
+    _normalize_company_row,
+)
+from app.presentation.api.error_handlers import register_error_handlers  # noqa: E402
 from app.presentation.api.v1.market_routes import markets_bp  # noqa: E402
 
 
@@ -161,6 +166,7 @@ class MarketsSprint3TestCase(unittest.TestCase):
             subscription_service=_FakeSubService(),
         )
         self.app = Flask(__name__)
+        register_error_handlers(self.app)
         self.user_id = uuid4()
 
         @self.app.before_request
@@ -263,6 +269,78 @@ class MarketsSprint3TestCase(unittest.TestCase):
         )
         self.assertEqual(calc_res.status_code, 200)
         self.assertEqual(calc_res.get_json()["rates_pct"]["bodiva_pct"], 0.05)
+
+    def test_security_and_calculation_integrity_hardening(self) -> None:
+        # 1. Stale 047 DB anchor self-healing (BAIAAAAA day_low=53800 vs latest_price=91000)
+        stale_row = {
+            "ticker": "BAIAAAAA",
+            "name": "Banco BAI, S.A.",
+            "currency": "AOA",
+            "latest_price": 91000.0,
+            "prev_close": 54000.0,
+            "day_high": 55000.0,
+            "day_low": 53800.0,
+            "market_cap": 1_769_950_000_000.0,
+            "net_income_ttm": 140_000_000_000.0,
+            "ebitda_ttm": 210_000_000_000.0,
+            "total_equity": 933_600_000_000.0,
+            "net_debt": -420_000_000_000.0,
+            "price_history": [
+                {"date": "2026-01-10", "price": 53500.0},
+                {"date": "2026-01-11", "price": 54000.0},
+                {"date": "2026-01-12", "price": 54200.0},
+                {"date": "2026-01-13", "price": 54500.0},
+            ],
+        }
+        healed = _normalize_company_row(stale_row)
+        self.assertEqual(healed["prev_close"], 91000.0)
+        self.assertGreaterEqual(healed["day_low"], 85000.0)
+        self.assertLessEqual(healed["day_low"], 91000.0)
+        self.assertGreaterEqual(healed["day_high"], 91000.0)
+        self.assertGreater(min(float(p["price"]) for p in healed["price_history"]), 80000.0)
+
+        # OHLC series ignores any lingering drifted values
+        ohlc = build_company_ohlc_series(healed, target_ccy="AOA", convert_fn=lambda v, _s, _d: v)
+        self.assertGreater(len(ohlc["bars"]), 5)
+        self.assertGreaterEqual(ohlc["stats"]["low_52w"], 80000.0)
+        self.assertGreaterEqual(min(b["low"] for b in ohlc["bars"]), 80000.0)
+
+        # 2. PDF XML escaping against injection in user_label
+        yields = get_seed_sovereign_yields()
+        comp = compare_sovereign_instruments(yields, ["AO-BT-364D", "AO-OTNR-10Y"], aoa_inflation_pct=-100.0)
+        # -100% inflation falls back cleanly to 18.5% without ZeroDivisionError
+        self.assertEqual(comp["aoa_inflation_assumption_pct"], 18.5)
+        pdf_bytes, _ = generate_sovereign_compare_pdf(
+            comp,
+            language="pt",
+            user_label='<script>alert("xss")</script> & <b>Analyst</b>',
+        )
+        self.assertTrue(pdf_bytes.startswith(b"%PDF"))
+
+        # 3. API rejects NaN, Inf, non-numeric, and out-of-range inputs with HTTP 400 (never 500)
+        bad_calc_neg = self.client.post(
+            "/api/v1/markets/bodiva-cost-calculator",
+            json={"gross_amount_aoa": -500, "instrument_type": "equities"},
+        )
+        self.assertEqual(bad_calc_neg.status_code, 400)
+
+        bad_calc_str = self.client.post(
+            "/api/v1/markets/bodiva-cost-calculator",
+            json={"gross_amount_aoa": "not-a-number", "instrument_type": "equities"},
+        )
+        self.assertEqual(bad_calc_str.status_code, 400)
+
+        bad_cmp = self.client.post(
+            "/api/v1/markets/sovereign/compare",
+            json={"codes": ["AO-BT-364D", "AO-OTNR-10Y"], "aoa_inflation_pct": -120},
+        )
+        self.assertEqual(bad_cmp.status_code, 400)
+
+        bad_alert = self.client.post(
+            "/api/v1/markets/alerts",
+            json={"target_code": "BAIAAAAA", "alert_type": "price_above", "threshold_value": -10},
+        )
+        self.assertEqual(bad_alert.status_code, 400)
 
 
 if __name__ == "__main__":

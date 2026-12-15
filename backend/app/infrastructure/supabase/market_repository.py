@@ -55,6 +55,28 @@ def _normalize_company_row(row: dict[str, Any]) -> dict[str, Any]:
             out[num_col] = _safe_float(out[num_col], 0.0)
     out.setdefault("price_history", [])
     out.setdefault("annual_financials", [])
+    px = out.get("latest_price") or 0.0
+    if px > 0:
+        prev = out.get("prev_close") or 0.0
+        if prev <= 0 or abs(prev / px - 1.0) > 0.30:
+            out["prev_close"] = px
+        dh = out.get("day_high")
+        dl = out.get("day_low")
+        if dh is None or dh < px or dh > px * 1.30:
+            out["day_high"] = round(px * 1.008, 4)
+        if dl is None or dl <= 0 or dl > px or dl < px * 0.70:
+            out["day_low"] = round(px * 0.992, 4)
+        hist = out.get("price_history") or []
+        if hist and isinstance(hist, list):
+            last_h = float(hist[-1].get("price") or 0.0) if isinstance(hist[-1], dict) else 0.0
+            if last_h > 0 and abs(last_h / px - 1.0) > 0.25:
+                scale = px / last_h
+                out["price_history"] = [
+                    {**p, "price": round(float(p["price"]) * scale, 2)}
+                    for p in hist
+                    if isinstance(p, dict) and p.get("price") is not None
+                ]
+
     mcap = out.get("market_cap") or 0.0
     net_inc = out.get("net_income_ttm") or 0.0
     ebitda = out.get("ebitda_ttm") or 0.0

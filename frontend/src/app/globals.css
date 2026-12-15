@@ -3657,6 +3657,15 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-blue-9"], [class*="text-blue-8"], [class*="text-blue-7"]):not(.va-light-surface *) {
   color: #93c5fd;
 }
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-[#0B2265]"], [class*="text-[#0a1a2e]"], [class*="text-[#07162c]"]):not(.va-light-surface *):not(.va-preserve-ink) {
+  color: #93c5fd;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg text[fill="#0B2265"]:not(.va-light-surface *) {
+  fill: #93c5fd;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg path[stroke="#0B2265"]:not(.va-light-surface *) {
+  stroke: #60a5fa;
+}
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-rose-9"], [class*="text-rose-8"], [class*="text-rose-7"], [class*="text-red-8"], [class*="text-red-7"]):not(.va-light-surface *) {
   color: #fda4af;
 }

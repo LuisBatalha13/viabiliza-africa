@@ -57,8 +57,15 @@ def build_company_ohlc_series(
         for p in (company.get("price_history") or [])
         if isinstance(p, dict) and p.get("price") is not None
     ]
-    start_anchor = hist_pts[0] if hist_pts else close_now * (0.94 + 0.04 * _stable_unit(ticker, 0))
+    # Proteger contra séries históricas antigas desalinhadas (>25% de diferença após reajuste de base)
+    valid_hist = [p for p in hist_pts if p > 0 and abs(p / prev_close - 1.0) <= 0.25]
+    start_anchor = valid_hist[0] if valid_hist else prev_close * (0.95 + 0.04 * _stable_unit(ticker, 0))
     start_anchor = max(start_anchor, 0.01)
+
+    if day_high_raw < close_now or day_high_raw > close_now * 1.25:
+        day_high_raw = close_now * 1.008
+    if day_low_raw <= 0 or day_low_raw > close_now or day_low_raw < close_now * 0.75:
+        day_low_raw = close_now * 0.992
 
     dates = _recent_business_dates(_OHLC_SESSIONS)
     closes: list[float] = []
@@ -582,6 +589,10 @@ def compare_sovereign_instruments(
     usd_inflation_pct: float = 2.7,
 ) -> dict[str, Any]:
     """Compara lado-a-lado até 5 obrigações/bilhetes soberanos (Yield Real, Duration, Preço e Spread)."""
+    if not math.isfinite(aoa_inflation_pct) or aoa_inflation_pct < -50.0 or aoa_inflation_pct > 500.0:
+        aoa_inflation_pct = 18.5
+    if not math.isfinite(usd_inflation_pct) or usd_inflation_pct < -50.0 or usd_inflation_pct > 100.0:
+        usd_inflation_pct = 2.7
     by_code = {str(y.get("instrument_code") or "").upper(): y for y in yields}
     selected_codes: list[str] = []
     for c in codes:
@@ -656,7 +667,8 @@ def compute_bodiva_trading_costs(
     hold_bond_years: float = 3.0,
 ) -> dict[str, Any]:
     """Calculadora oficial de custos de negociação BODIVA (Corretora, BODIVA, CEVAMA, IVA 14% e IAC)."""
-    gross = max(round(float(gross_amount_aoa or 0.0), 2), 0.0)
+    raw_g = float(gross_amount_aoa or 0.0)
+    gross = max(round(raw_g, 2), 0.0) if math.isfinite(raw_g) else 0.0
     inst = (instrument_type or "equities").strip().lower()
     if inst not in ("equities", "bonds", "treasury_bills"):
         inst = "equities"

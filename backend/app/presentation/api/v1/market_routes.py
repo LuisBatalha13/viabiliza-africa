@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import math
 from uuid import UUID
 
 from flask import Blueprint, g, jsonify, request, send_file
@@ -214,6 +215,31 @@ _VALID_ALERT_TYPES = {
 }
 
 
+def _safe_finite_float(
+    raw: object,
+    field: str,
+    *,
+    min_val: float | None = None,
+    max_val: float | None = None,
+    default: float | None = None,
+) -> float:
+    if raw is None or raw == "":
+        if default is not None:
+            return default
+        raise ValidationError(f"Campo '{field}' é obrigatório.")
+    try:
+        val = float(raw)  # type: ignore[arg-type]
+    except (TypeError, ValueError) as exc:
+        raise ValidationError(f"Campo '{field}' inválido.") from exc
+    if not math.isfinite(val):
+        raise ValidationError(f"Campo '{field}' deve ser um número finito.")
+    if min_val is not None and val < min_val:
+        raise ValidationError(f"Campo '{field}' deve ser ≥ {min_val}.")
+    if max_val is not None and val > max_val:
+        raise ValidationError(f"Campo '{field}' deve ser ≤ {max_val}.")
+    return val
+
+
 def _alert_quota_for_user(container: Container, user) -> int:
     if user.role in (UserRole.ADMIN, UserRole.BANK, UserRole.FINANCIAL):
         return 250
@@ -277,12 +303,12 @@ def create_market_alert():
     alert_type = str(body.get("alert_type") or "").strip().lower()
     if len(target_code) < 2 or alert_type not in _VALID_ALERT_TYPES:
         raise ValidationError("Indique target_code e alert_type válido.")
-    try:
-        threshold = float(body.get("threshold_value"))
-    except (TypeError, ValueError) as exc:
-        raise ValidationError("Indique um threshold_value numérico válido.") from exc
-    if threshold <= 0:
-        raise ValidationError("O valor alvo do alerta deve ser superior a zero.")
+    threshold = _safe_finite_float(
+        body.get("threshold_value"),
+        "threshold_value",
+        min_val=0.0001,
+        max_val=1_000_000_000_000.0,
+    )
 
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     existing = container.market_repository.list_price_alerts(user_id=g.current_user.id)
@@ -322,7 +348,7 @@ def evaluate_my_market_alerts():
 def compare_sovereign_debt():
     body = request.get_json(silent=True) or {}
     codes = body.get("codes") or []
-    inf = float(body.get("aoa_inflation_pct") or 18.5)
+    inf = _safe_finite_float(body.get("aoa_inflation_pct"), "aoa_inflation_pct", min_val=-20.0, max_val=300.0, default=18.5)
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     yields = container.market_repository.list_sovereign_yields()
     res = compare_sovereign_instruments(
@@ -338,7 +364,7 @@ def compare_sovereign_debt():
 def export_sovereign_compare_pdf():
     body = request.get_json(silent=True) or {}
     codes = body.get("codes") or []
-    inf = float(body.get("aoa_inflation_pct") or 18.5)
+    inf = _safe_finite_float(body.get("aoa_inflation_pct"), "aoa_inflation_pct", min_val=-20.0, max_val=300.0, default=18.5)
     lang = str(body.get("language") or "pt")
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     yields = container.market_repository.list_sovereign_yields()
@@ -365,11 +391,11 @@ def export_sovereign_compare_pdf():
 @require_auth
 def calculate_bodiva_costs():
     body = request.get_json(silent=True) or {}
-    gross = float(body.get("gross_amount_aoa") or 0.0)
+    gross = _safe_finite_float(body.get("gross_amount_aoa"), "gross_amount_aoa", min_val=0.0, max_val=100_000_000_000_000.0, default=0.0)
     inst = str(body.get("instrument_type") or "equities")
     brk_raw = body.get("brokerage_fee_pct")
-    brk = float(brk_raw) if brk_raw is not None else None
-    hold_yrs = float(body.get("hold_bond_years") or 3.0)
+    brk = _safe_finite_float(brk_raw, "brokerage_fee_pct", min_val=0.0, max_val=25.0) if brk_raw is not None and brk_raw != "" else None
+    hold_yrs = _safe_finite_float(body.get("hold_bond_years"), "hold_bond_years", min_val=0.1, max_val=50.0, default=3.0)
     res = compute_bodiva_trading_costs(
         gross_amount_aoa=gross,
         instrument_type=inst,
