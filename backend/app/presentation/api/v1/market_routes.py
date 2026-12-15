@@ -8,17 +8,22 @@ from uuid import UUID
 from flask import Blueprint, g, jsonify, request, send_file
 
 from app.application.services import fx_service
+from app.application.services.market_alert_evaluator import evaluate_market_alerts_for_container
 from app.application.use_cases.subscriptions.public_plans import _catalog_fallback_plan, to_public_plan_output
 from app.di.container import Container
 from app.domain.catalog.plan_commercial_pricing import MARKETS_PLAN_CODES
 from app.domain.catalog.sadc_markets_seed import MARKET_EXCHANGES
+from app.domain.enums.user_role import UserRole
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.domain.financial.market_analytics import (
     build_company_ohlc_series,
     build_exchange_liquidity_and_hhi,
     build_issuer_360_analytics,
     build_proprietary_indices,
+    compare_sovereign_instruments,
+    compute_bodiva_trading_costs,
 )
+from app.infrastructure.pdf.sovereign_compare_pdf import generate_sovereign_compare_pdf
 from app.presentation.decorators.rbac import require_auth
 
 markets_bp = Blueprint("markets", __name__, url_prefix="/api/v1/markets")
@@ -196,6 +201,182 @@ def get_proprietary_indices():
         convert_fn=fx_service.convert_amount,
     )
     return jsonify({"display_currency": target_ccy, "indices": indices, "exchange_hhi": hhi}), 200
+
+
+# ── Sprint 3: Watchlist, Alertas Pós-Fecho, Comparador OT-NR PDF & Calculadora BODIVA ──
+
+_VALID_ALERT_TYPES = {
+    "price_above",
+    "price_below",
+    "change_pct_abs_gte",
+    "yield_above",
+    "fx_usd_aoa_above",
+}
+
+
+def _alert_quota_for_user(container: Container, user) -> int:
+    if user.role in (UserRole.ADMIN, UserRole.BANK, UserRole.FINANCIAL):
+        return 250
+    try:
+        plan = container.subscription_service.get_user_plan(user.id)
+        if plan.code in ("enterprise", "ipo_advisory", "government"):
+            return 250
+        if plan.code in ("markets_institutional", "academia_institutional"):
+            return 100
+    except Exception:
+        pass
+    return 25
+
+
+@markets_bp.get("/watchlist")
+@require_auth
+def get_market_watchlist():
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    res = container.market_repository.list_watchlist(g.current_user.id)
+    return jsonify(res), 200
+
+
+@markets_bp.post("/watchlist")
+@require_auth
+def add_market_watchlist():
+    body = request.get_json(silent=True) or {}
+    ticker = str(body.get("ticker") or "").strip().upper()
+    if len(ticker) < 2:
+        raise ValidationError("Indique o ticker da cotada.")
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    item = container.market_repository.add_watchlist_item(
+        g.current_user.id,
+        ticker,
+        notes=body.get("notes"),
+    )
+    return jsonify({"item": item}), 201
+
+
+@markets_bp.delete("/watchlist/<string:ticker>")
+@require_auth
+def delete_market_watchlist(ticker: str):
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    container.market_repository.remove_watchlist_item(g.current_user.id, ticker)
+    return jsonify({"deleted": True, "ticker": ticker.upper()}), 200
+
+
+@markets_bp.get("/alerts")
+@require_auth
+def list_market_alerts():
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    res = container.market_repository.list_price_alerts(user_id=g.current_user.id)
+    quota = _alert_quota_for_user(container, g.current_user)
+    return jsonify({**res, "quota_limit": quota}), 200
+
+
+@markets_bp.post("/alerts")
+@require_auth
+def create_market_alert():
+    body = request.get_json(silent=True) or {}
+    target_code = str(body.get("target_code") or "").strip().upper()
+    alert_type = str(body.get("alert_type") or "").strip().lower()
+    if len(target_code) < 2 or alert_type not in _VALID_ALERT_TYPES:
+        raise ValidationError("Indique target_code e alert_type válido.")
+    try:
+        threshold = float(body.get("threshold_value"))
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Indique um threshold_value numérico válido.") from exc
+    if threshold <= 0:
+        raise ValidationError("O valor alvo do alerta deve ser superior a zero.")
+
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    existing = container.market_repository.list_price_alerts(user_id=g.current_user.id)
+    quota = _alert_quota_for_user(container, g.current_user)
+    if len(existing.get("items") or []) >= quota:
+        raise ValidationError(
+            f"Limite de {quota} alertas atingido para o seu plano actual."
+        )
+
+    item = container.market_repository.create_price_alert(
+        user_id=g.current_user.id,
+        target_code=target_code,
+        alert_type=alert_type,
+        threshold_value=threshold,
+    )
+    return jsonify({"item": item, "quota_limit": quota}), 201
+
+
+@markets_bp.delete("/alerts/<uuid:alert_id>")
+@require_auth
+def delete_market_alert(alert_id: UUID):
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    container.market_repository.delete_price_alert(user_id=g.current_user.id, alert_id=alert_id)
+    return jsonify({"deleted": True}), 200
+
+
+@markets_bp.post("/alerts/evaluate")
+@require_auth
+def evaluate_my_market_alerts():
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    res = evaluate_market_alerts_for_container(container, user_id=g.current_user.id)
+    return jsonify(res), 200
+
+
+@markets_bp.post("/sovereign/compare")
+@require_auth
+def compare_sovereign_debt():
+    body = request.get_json(silent=True) or {}
+    codes = body.get("codes") or []
+    inf = float(body.get("aoa_inflation_pct") or 18.5)
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    yields = container.market_repository.list_sovereign_yields()
+    res = compare_sovereign_instruments(
+        yields,
+        codes if isinstance(codes, list) else [],
+        aoa_inflation_pct=inf,
+    )
+    return jsonify(res), 200
+
+
+@markets_bp.post("/sovereign/compare-pdf")
+@require_auth
+def export_sovereign_compare_pdf():
+    body = request.get_json(silent=True) or {}
+    codes = body.get("codes") or []
+    inf = float(body.get("aoa_inflation_pct") or 18.5)
+    lang = str(body.get("language") or "pt")
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    yields = container.market_repository.list_sovereign_yields()
+    comparison = compare_sovereign_instruments(
+        yields,
+        codes if isinstance(codes, list) else [],
+        aoa_inflation_pct=inf,
+    )
+    user_label = getattr(g.current_user, "full_name", None) or getattr(g.current_user, "email", None)
+    pdf_bytes, fname = generate_sovereign_compare_pdf(
+        comparison,
+        language=lang,
+        user_label=user_label,
+    )
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=fname,
+    )
+
+
+@markets_bp.post("/bodiva-cost-calculator")
+@require_auth
+def calculate_bodiva_costs():
+    body = request.get_json(silent=True) or {}
+    gross = float(body.get("gross_amount_aoa") or 0.0)
+    inst = str(body.get("instrument_type") or "equities")
+    brk_raw = body.get("brokerage_fee_pct")
+    brk = float(brk_raw) if brk_raw is not None else None
+    hold_yrs = float(body.get("hold_bond_years") or 3.0)
+    res = compute_bodiva_trading_costs(
+        gross_amount_aoa=gross,
+        instrument_type=inst,
+        brokerage_fee_pct=brk,
+        hold_bond_years=hold_yrs,
+    )
+    return jsonify(res), 200
 
 
 @public_markets_bp.get("/snapshot")

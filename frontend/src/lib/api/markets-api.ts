@@ -1,14 +1,19 @@
-import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
+import { apiBlob, apiBlobPost, apiRequest, apiUpload } from "@/lib/api/http-client";
 import type { IpoMandate } from "@/lib/types/ipo";
 import type {
   AeoOverviewResponse,
   AeoPolicySimulationResponse,
   AeoRegulatoryAlert,
+  BodivaTradingCostResult,
+  MarketAlertType,
   MarketCompanyDetailResponse,
+  MarketPriceAlert,
+  MarketWatchlistItem,
   MarketsOverviewResponse,
   PublicMarketCompanyProfileResponse,
   PublicMarketsSnapshotResponse,
   SectorBenchmarksResponse,
+  SovereignCompareResponse,
 } from "@/lib/types/markets";
 
 export const marketsApi = {
@@ -136,5 +141,76 @@ export const marketsApi = {
       applied_inflation_pct: number;
       applied_gdp_growth_pct: number;
     }>(`/markets/aeo/apply-to-ipo/${mandateId}`, "POST", { country_code: countryCode });
+  },
+
+  // Sprint 3: Watchlist, Alertas Pós-Fecho, Comparador OT-NR & Calculadora BODIVA
+  getWatchlist() {
+    return apiRequest<{ items: MarketWatchlistItem[]; migration_required?: boolean }>("/markets/watchlist", "GET");
+  },
+
+  addToWatchlist(ticker: string, notes?: string) {
+    return apiRequest<{ item: MarketWatchlistItem }>("/markets/watchlist", "POST", { ticker, notes });
+  },
+
+  removeFromWatchlist(ticker: string) {
+    return apiRequest<{ deleted: boolean; ticker: string }>(
+      `/markets/watchlist/${encodeURIComponent(ticker)}`,
+      "DELETE",
+    );
+  },
+
+  listAlerts() {
+    return apiRequest<{ items: MarketPriceAlert[]; quota_limit: number; migration_required?: boolean }>(
+      "/markets/alerts",
+      "GET",
+    );
+  },
+
+  createAlert(payload: { target_code: string; alert_type: MarketAlertType; threshold_value: number }) {
+    return apiRequest<{ item: MarketPriceAlert; quota_limit: number }>("/markets/alerts", "POST", payload);
+  },
+
+  deleteAlert(alertId: string) {
+    return apiRequest<{ deleted: boolean }>(`/markets/alerts/${alertId}`, "DELETE");
+  },
+
+  evaluateAlerts() {
+    return apiRequest<{
+      migration_required?: boolean;
+      checked_count: number;
+      triggered_count: number;
+      triggered: Array<{
+        alert_id: string;
+        target_code: string;
+        alert_type: string;
+        threshold_value: number;
+        observed_value: number | null;
+        message: string;
+      }>;
+    }>("/markets/alerts/evaluate", "POST");
+  },
+
+  compareSovereign(codes: string[], aoaInflationPct = 18.5) {
+    return apiRequest<SovereignCompareResponse>("/markets/sovereign/compare", "POST", {
+      codes,
+      aoa_inflation_pct: aoaInflationPct,
+    });
+  },
+
+  exportSovereignComparePdf(codes: string[], aoaInflationPct = 18.5, language = "pt") {
+    return apiBlobPost("/markets/sovereign/compare-pdf", {
+      codes,
+      aoa_inflation_pct: aoaInflationPct,
+      language,
+    });
+  },
+
+  calculateBodivaCosts(payload: {
+    gross_amount_aoa: number;
+    instrument_type: "equities" | "bonds" | "treasury_bills";
+    brokerage_fee_pct?: number;
+    hold_bond_years?: number;
+  }) {
+    return apiRequest<BodivaTradingCostResult>("/markets/bodiva-cost-calculator", "POST", payload);
   },
 };

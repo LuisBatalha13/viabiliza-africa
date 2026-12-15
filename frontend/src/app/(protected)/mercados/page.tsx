@@ -15,11 +15,14 @@ import {
   RefreshCw,
   Search,
   Send,
+  Star,
 } from "lucide-react";
 
 import { AeoObservatoryPanel } from "@/features/markets/components/aeo-observatory-panel";
 import { PriceChartPro } from "@/features/markets/components/price-chart-pro";
 import { ProprietaryIndicesExplorer } from "@/features/markets/components/proprietary-indices-explorer";
+import { SovereignCompareAndBodivaCalc } from "@/features/markets/components/sovereign-compare-and-bodiva-calc";
+import { WatchlistAlertsPanel } from "@/features/markets/components/watchlist-alerts-panel";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -36,11 +39,13 @@ import type { IpoMandate } from "@/lib/types/ipo";
 import type {
   MarketCompany,
   MarketCompanyDetailResponse,
+  MarketPriceAlert,
   MarketsOverviewResponse,
+  MarketWatchlistItem,
   SovereignYieldItem,
 } from "@/lib/types/markets";
 
-type MarketsTab = "board" | "indices" | "screener" | "yields" | "tearsheet";
+type MarketsTab = "board" | "indices" | "screener" | "yields" | "alerts" | "tearsheet";
 
 const DISPLAY_CURRENCIES = ["AOA", "USD", "ZAR", "EUR", "MZN", "BWP", "ZMW", "NAD", "MUR"] as const;
 
@@ -107,6 +112,28 @@ export default function MercadosPage() {
   const [applyBeta, setApplyBeta] = useState(true);
   const [applyingToIpo, setApplyingToIpo] = useState(false);
 
+  // Sprint 3: Watchlist & Alertas Pós-Fecho
+  const [watchlist, setWatchlist] = useState<MarketWatchlistItem[]>([]);
+  const [alerts, setAlerts] = useState<MarketPriceAlert[]>([]);
+  const [alertQuotaLimit, setAlertQuotaLimit] = useState(25);
+  const [alertsMigrationReq, setAlertsMigrationReq] = useState(false);
+  const [showWatchlistOnly, setShowWatchlistOnly] = useState(false);
+
+  const loadWatchlistAndAlerts = useCallback(async () => {
+    try {
+      const [wRes, aRes] = await Promise.all([
+        marketsApi.getWatchlist(),
+        marketsApi.listAlerts(),
+      ]);
+      setWatchlist(wRes.items ?? []);
+      setAlerts(aRes.items ?? []);
+      setAlertQuotaLimit(aRes.quota_limit ?? 25);
+      setAlertsMigrationReq(Boolean(wRes.migration_required || aRes.migration_required));
+    } catch {
+      // Silent fallback if Sprint 3 068 SQL isn't active yet
+    }
+  }, []);
+
   const loadOverview = useCallback(async () => {
     try {
       const res = await marketsApi.getOverview({
@@ -129,7 +156,27 @@ export default function MercadosPage() {
 
   useEffect(() => {
     void loadOverview();
-  }, [loadOverview]);
+    void loadWatchlistAndAlerts();
+  }, [loadOverview, loadWatchlistAndAlerts]);
+
+  const watchedTickers = useMemo(
+    () => new Set(watchlist.map((w) => w.ticker.toUpperCase())),
+    [watchlist],
+  );
+
+  async function toggleWatchlistStar(tk: string) {
+    const up = tk.toUpperCase();
+    try {
+      if (watchedTickers.has(up)) {
+        await marketsApi.removeFromWatchlist(up);
+      } else {
+        await marketsApi.addToWatchlist(up);
+      }
+      await loadWatchlistAndAlerts();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao actualizar Watchlist");
+    }
+  }
 
   async function handleOpenCompany(ticker: string) {
     setLoadingDetail(true);
@@ -525,7 +572,8 @@ export default function MercadosPage() {
               ["board", tri(locale, "Painel Angola + SADC", "Angola + SADC Market Board", "Tableau Angola + SADC")],
               ["indices", tri(locale, "Índices iViabilizA+ & Liquidez HHI", "iViabilizA+ Indices & HHI Liquidity", "Indices iViabilizA+ & Liquidité HHI")],
               ["screener", tri(locale, "Screener de Comparáveis (Comps)", "Comparable Multiples Screener", "Screener de Comparables (Comps)")],
-              ["yields", tri(locale, "Renda Fixa Soberana & CAPM Rf", "Sovereign Debt & CAPM Rf", "Dette Souveraine & MEDAF Rf")],
+              ["yields", tri(locale, "Renda Fixa Soberana & Custos BODIVA", "Sovereign Debt & BODIVA Costs", "Dette Souveraine & Frais BODIVA")],
+              ["alerts", tri(locale, `Minha Lista (${watchlist.length}) & Alertas (${alerts.length})`, `Watchlist (${watchlist.length}) & Alerts (${alerts.length})`, `Ma Liste (${watchlist.length}) & Alertes (${alerts.length})`)],
               ["tearsheet", tri(locale, "Ficha da Cotada (Tearsheet 360°)", "Company Tearsheet 360°", "Fiche Valeur (Tearsheet 360°)")],
             ] as const
           ).map(([k, label]) => (
@@ -564,15 +612,30 @@ export default function MercadosPage() {
             title={tri(locale, "Monitor de Acções Cotadas (Angola + SADC)", "Listed Equities Monitor (Angola + SADC)", "Moniteur d'Actions Cotées (Angola + SADC)")}
             description={tri(
               locale,
-              `Valores convertidos em ${displayCurrency} · Clique numa linha para abrir o Tearsheet completo ou seleccione a caixa para comparar múltiplos.`,
-              `Values converted to ${displayCurrency} · Click a row to open full Tearsheet or check boxes to compare multiples.`,
-              `Valeurs converties en ${displayCurrency} · Cliquez sur une ligne pour ouvrir la fiche complète ou cochez pour comparer les multiples.`,
+              `Valores convertidos em ${displayCurrency} · Clique numa linha para abrir o Tearsheet completo, na ★ para seguir na Watchlist ou na caixa para comparar múltiplos.`,
+              `Values converted to ${displayCurrency} · Click a row for Tearsheet, ★ to star to Watchlist, or checkboxes to compare multiples.`,
+              `Valeurs converties en ${displayCurrency} · Cliquez sur une ligne pour la fiche, ★ pour la liste de suivi ou cochez pour comparer.`,
             )}
+            action={
+              <button
+                type="button"
+                onClick={() => setShowWatchlistOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+                  showWatchlistOnly
+                    ? "border-amber-400 bg-amber-100 text-amber-950"
+                    : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <Star className={`h-3.5 w-3.5 ${showWatchlistOnly ? "fill-amber-500 text-amber-600" : "text-amber-500"}`} />
+                {tri(locale, `Minha Lista (${watchlist.length})`, `Watchlist (${watchlist.length})`, `Ma Liste (${watchlist.length})`)}
+              </button>
+            }
           />
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[920px] border-collapse text-xs">
+            <table className="w-full min-w-[940px] border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
+                  <th className="p-2.5 text-center">★</th>
                   <th className="p-2.5 text-center">Comp</th>
                   <th className="p-2.5 text-left">{tri(locale, "Ticker / Empresa", "Ticker / Company", "Ticker / Société")}</th>
                   <th className="p-2.5 text-left">{tri(locale, "Bolsa", "Exchange", "Bourse")}</th>
@@ -587,15 +650,28 @@ export default function MercadosPage() {
                 </tr>
               </thead>
               <tbody>
-                {(overview?.companies ?? []).map((c) => {
+                {(overview?.companies ?? [])
+                  .filter((c) => !showWatchlistOnly || watchedTickers.has(c.ticker.toUpperCase()))
+                  .map((c) => {
                   const fBadge = freshnessBadge(c.data_freshness, locale);
                   const isPos = c.change_pct >= 0;
                   const checked = selectedTickers.includes(c.ticker);
+                  const isStarred = watchedTickers.has(c.ticker.toUpperCase());
                   return (
                     <tr
                       key={c.ticker}
                       className="border-b border-slate-100 transition hover:bg-slate-50"
                     >
+                      <td className="p-2.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => void toggleWatchlistStar(c.ticker)}
+                          className="rounded p-1 hover:bg-amber-50"
+                          title={tri(locale, "Seguir na Watchlist", "Toggle Watchlist", "Ajouter/retirer de Ma Liste")}
+                        >
+                          <Star className={`h-4 w-4 ${isStarred ? "fill-amber-400 text-amber-500" : "text-slate-300"}`} />
+                        </button>
+                      </td>
                       <td className="p-2.5 text-center">
                         <input
                           type="checkbox"
@@ -812,6 +888,7 @@ export default function MercadosPage() {
 
       {/* TAB 3: RENDA FIXA SOBERANA & CAPM */}
       {tab === "yields" ? (
+        <div className="space-y-4">
         <Card variant="panel">
           <CardHeader
             eyebrow={tri(locale, "BODIVA Dívida Pública & Curvas Soberanas SADC", "BODIVA Sovereign Debt & SADC Yield Curves", "BODIVA Dette Publique & Courbes Souveraines SADC")}
@@ -857,6 +934,23 @@ export default function MercadosPage() {
             </table>
           </div>
         </Card>
+
+        <SovereignCompareAndBodivaCalc yields={overview?.sovereign_yields ?? []} />
+        </div>
+      ) : null}
+
+      {/* TAB 3B: MINHA LISTA & ALERTAS PÓS-FECHO */}
+      {tab === "alerts" ? (
+        <WatchlistAlertsPanel
+          companies={overview?.companies ?? []}
+          yields={overview?.sovereign_yields ?? []}
+          watchlist={watchlist}
+          alerts={alerts}
+          quotaLimit={alertQuotaLimit}
+          migrationRequired={alertsMigrationReq}
+          onRefresh={loadWatchlistAndAlerts}
+          onSelectTicker={(tk) => void handleOpenCompany(tk)}
+        />
       ) : null}
 
       {/* TAB 4: TEARSHEET / FICHA DA COTADA */}

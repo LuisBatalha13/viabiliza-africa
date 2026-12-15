@@ -544,3 +544,174 @@ def build_issuer_360_analytics(
             "opportunities": opportunities,
         },
     }
+
+
+def _bond_duration_and_clean_price(maturity_years: float, coupon_pct: float | None, yield_pct: float) -> tuple[float, float]:
+    """Calcula duration modificada aproximada e preço indicativo (par=100) para OT-NR/BT."""
+    mat = max(float(maturity_years or 1.0), 0.1)
+    y = max(float(yield_pct or 0.0) / 100.0, 0.001)
+    c = float(coupon_pct or 0.0) / 100.0
+    if c <= 0.0001 or mat <= 1.0:
+        # Cupão zero / BT
+        clean_price = 100.0 / ((1.0 + y) ** mat)
+        mod_dur = mat / (1.0 + y)
+        return round(mod_dur, 2), round(clean_price, 2)
+
+    # Fluxos semestrais par=100
+    periods = max(2, int(round(mat * 2)))
+    y_s = y / 2.0
+    c_s = (c / 2.0) * 100.0
+    pv_total = 0.0
+    weighted_t = 0.0
+    for k in range(1, periods + 1):
+        cf = c_s + (100.0 if k == periods else 0.0)
+        df = (1.0 + y_s) ** k
+        pv = cf / df
+        pv_total += pv
+        weighted_t += (k / 2.0) * pv
+    mac_dur = weighted_t / pv_total if pv_total > 0 else mat
+    mod_dur = mac_dur / (1.0 + y_s)
+    return round(mod_dur, 2), round(pv_total, 2)
+
+
+def compare_sovereign_instruments(
+    yields: list[dict[str, Any]],
+    codes: list[str],
+    *,
+    aoa_inflation_pct: float = 18.5,
+    usd_inflation_pct: float = 2.7,
+) -> dict[str, Any]:
+    """Compara lado-a-lado até 5 obrigações/bilhetes soberanos (Yield Real, Duration, Preço e Spread)."""
+    by_code = {str(y.get("instrument_code") or "").upper(): y for y in yields}
+    selected_codes: list[str] = []
+    for c in codes:
+        cu = str(c or "").strip().upper()
+        if cu in by_code and cu not in selected_codes:
+            selected_codes.append(cu)
+        if len(selected_codes) >= 5:
+            break
+
+    if not selected_codes:
+        defaults = ["AO-BT-364D", "AO-OTNR-2Y", "AO-OTNR-5Y", "AO-OTNR-7Y", "AO-OTNR-10Y"]
+        selected_codes = [c for c in defaults if c in by_code][:5]
+
+    items_raw = [by_code[c] for c in selected_codes]
+    if not items_raw:
+        return {"items": [], "benchmark_code": None, "summary": {}}
+
+    # Referência base: instrumento mais curto da selecção (ou BT 364D)
+    base_item = by_code.get("AO-BT-364D") or min(items_raw, key=lambda x: float(x.get("maturity_years") or 1.0))
+    base_yield = float(base_item.get("yield_pct") or 0.0)
+
+    enriched: list[dict[str, Any]] = []
+    for y in items_raw:
+        mat = float(y.get("maturity_years") or 1.0)
+        yp = float(y.get("yield_pct") or 0.0)
+        cp = float(y["coupon_pct"]) if y.get("coupon_pct") is not None else 0.0
+        ccy = str(y.get("currency") or "AOA").upper()
+        inf = aoa_inflation_pct if ccy == "AOA" else usd_inflation_pct
+        real_yield = (((1.0 + yp / 100.0) / (1.0 + inf / 100.0)) - 1.0) * 100.0
+        mod_dur, ind_price = _bond_duration_and_clean_price(mat, cp, yp)
+        spread_bps = round((yp - base_yield) * 100.0, 0)
+        enriched.append(
+            {
+                "instrument_code": y.get("instrument_code"),
+                "issuer": y.get("issuer"),
+                "country": y.get("country"),
+                "exchange_code": y.get("exchange_code"),
+                "currency": ccy,
+                "maturity_years": mat,
+                "coupon_pct": cp,
+                "yield_pct": yp,
+                "real_yield_pct": round(real_yield, 2),
+                "modified_duration": mod_dur,
+                "indicative_price_par100": ind_price,
+                "spread_vs_base_bps": int(spread_bps),
+                "source_provider": y.get("source_provider"),
+                "as_of_date": y.get("as_of_date"),
+            }
+        )
+
+    enriched.sort(key=lambda x: x["maturity_years"])
+    return {
+        "benchmark_code": base_item.get("instrument_code"),
+        "benchmark_yield_pct": round(base_yield, 2),
+        "aoa_inflation_assumption_pct": aoa_inflation_pct,
+        "usd_inflation_assumption_pct": usd_inflation_pct,
+        "items": enriched,
+        "summary": {
+            "count": len(enriched),
+            "avg_yield_pct": round(sum(i["yield_pct"] for i in enriched) / len(enriched), 2),
+            "avg_duration_years": round(sum(i["modified_duration"] for i in enriched) / len(enriched), 2),
+            "max_yield_instrument": max(enriched, key=lambda x: x["yield_pct"])["instrument_code"],
+        },
+    }
+
+
+def compute_bodiva_trading_costs(
+    *,
+    gross_amount_aoa: float,
+    instrument_type: str = "equities",
+    brokerage_fee_pct: float | None = None,
+    hold_bond_years: float = 3.0,
+) -> dict[str, Any]:
+    """Calculadora oficial de custos de negociação BODIVA (Corretora, BODIVA, CEVAMA, IVA 14% e IAC)."""
+    gross = max(round(float(gross_amount_aoa or 0.0), 2), 0.0)
+    inst = (instrument_type or "equities").strip().lower()
+    if inst not in ("equities", "bonds", "treasury_bills"):
+        inst = "equities"
+
+    if inst == "equities":
+        default_broker_pct = 0.50
+        bodiva_pct = 0.10
+        cevama_pct = 0.05
+        iac_pct = 10.0  # Dividendos MBA
+    elif inst == "bonds":
+        default_broker_pct = 0.25
+        bodiva_pct = 0.05
+        cevama_pct = 0.025
+        iac_pct = 10.0 if float(hold_bond_years or 3.0) >= 3.0 else 15.0
+    else:
+        # Bilhetes do Tesouro (< 1 ano)
+        default_broker_pct = 0.15
+        bodiva_pct = 0.03
+        cevama_pct = 0.02
+        iac_pct = 15.0
+
+    broker_pct = default_broker_pct if brokerage_fee_pct is None else max(float(brokerage_fee_pct), 0.0)
+    iva_rate_pct = 14.0  # IVA sobre comissões de intermediação em Angola
+
+    broker_fee = round(gross * (broker_pct / 100.0), 2)
+    bodiva_fee = round(gross * (bodiva_pct / 100.0), 2)
+    cevama_fee = round(gross * (cevama_pct / 100.0), 2)
+    subtotal_fees = round(broker_fee + bodiva_fee + cevama_fee, 2)
+    iva_amount = round(subtotal_fees * (iva_rate_pct / 100.0), 2)
+    total_one_way_cost = round(subtotal_fees + iva_amount, 2)
+    one_way_cost_pct = round((total_one_way_cost / gross) * 100.0, 4) if gross > 0 else 0.0
+    round_trip_cost = round(total_one_way_cost * 2.0, 2)
+    breakeven_gain_pct = round((round_trip_cost / gross) * 100.0, 3) if gross > 0 else 0.0
+
+    return {
+        "instrument_type": inst,
+        "gross_amount_aoa": gross,
+        "rates_pct": {
+            "brokerage_pct": round(broker_pct, 3),
+            "bodiva_pct": bodiva_pct,
+            "cevama_pct": cevama_pct,
+            "iva_on_fees_pct": iva_rate_pct,
+            "indicative_iac_pct": iac_pct,
+        },
+        "breakdown_aoa": {
+            "brokerage_fee": broker_fee,
+            "bodiva_fee": bodiva_fee,
+            "cevama_fee": cevama_fee,
+            "fees_subtotal": subtotal_fees,
+            "iva_on_fees": iva_amount,
+            "total_one_way_cost": total_one_way_cost,
+            "total_buy_outlay": round(gross + total_one_way_cost, 2),
+            "net_sell_proceeds": round(max(gross - total_one_way_cost, 0.0), 2),
+            "round_trip_cost": round_trip_cost,
+        },
+        "one_way_cost_pct": one_way_cost_pct,
+        "breakeven_gain_pct": breakeven_gain_pct,
+    }

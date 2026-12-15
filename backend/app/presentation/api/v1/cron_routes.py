@@ -10,6 +10,7 @@ from flask import Blueprint, g, jsonify, request
 
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
+from app.application.services.market_alert_evaluator import evaluate_market_alerts_for_container
 from app.infrastructure.market_data.market_feed_adapter import sync_yahoo_delayed_quotes
 from app.infrastructure.market_data.world_bank_adapter import (
     sync_world_bank_icp,
@@ -66,6 +67,11 @@ def cron_sync_all():
         results["vmico_icp_sync"] = meta_icp
     except Exception as exc:
         results["vmico_icp_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
+
+    try:
+        results["markets_alerts_eval"] = evaluate_market_alerts_for_container(container)
+    except Exception as exc:
+        results["markets_alerts_eval"] = {"error": f"{type(exc).__name__}: {exc}"}
 
     try:
         results["payments_reconcile"] = container.reconcile_pending_appypay_payments_use_case.execute(limit=40)

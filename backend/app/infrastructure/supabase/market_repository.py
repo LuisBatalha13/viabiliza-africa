@@ -79,9 +79,22 @@ def _normalize_yield_row(row: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def _is_missing_sprint3_markets_table(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return (
+        "market_watchlists" in msg
+        or "market_price_alerts" in msg
+        or "42p01" in msg
+        or "pgrst205" in msg
+        or "does not exist" in msg
+    )
+
+
 class SupabaseMarketRepository(IMarketRepository):
     COMPANIES_TABLE = "market_companies"
     YIELDS_TABLE = "market_sovereign_yields"
+    WATCHLIST_TABLE = "market_watchlists"
+    ALERTS_TABLE = "market_price_alerts"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -237,3 +250,90 @@ class SupabaseMarketRepository(IMarketRepository):
             payload.append(clean)
         res = self._client.table(self.YIELDS_TABLE).upsert(payload, on_conflict="instrument_code").execute()
         return [_normalize_yield_row(r) for r in get_rows(res)]
+
+    # ── Sprint 3: Watchlist Pessoal & Alertas Pós-Fecho ──────────────────────
+    def list_watchlist(self, user_id: Any) -> dict[str, Any]:
+        try:
+            res = (
+                self._client.table(self.WATCHLIST_TABLE)
+                .select("*")
+                .eq("user_id", str(user_id))
+                .order("created_at", desc=True)
+                .limit(200)
+                .execute()
+            )
+            return {"items": get_rows(res), "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"items": [], "migration_required": True}
+            raise
+
+    def add_watchlist_item(self, user_id: Any, ticker: str, *, notes: str | None = None) -> dict[str, Any]:
+        tk = (ticker or "").strip().upper()[:32]
+        row = {
+            "user_id": str(user_id),
+            "ticker": tk,
+            "notes": (str(notes).strip()[:240] if notes else None),
+        }
+        res = (
+            self._client.table(self.WATCHLIST_TABLE)
+            .upsert(row, on_conflict="user_id,ticker")
+            .execute()
+        )
+        rows = get_rows(res)
+        return rows[0] if rows else row
+
+    def remove_watchlist_item(self, user_id: Any, ticker: str) -> None:
+        tk = (ticker or "").strip().upper()
+        self._client.table(self.WATCHLIST_TABLE).delete().eq("user_id", str(user_id)).eq("ticker", tk).execute()
+
+    def list_price_alerts(self, *, user_id: Any = None, active_only: bool = False) -> dict[str, Any]:
+        try:
+            q = self._client.table(self.ALERTS_TABLE).select("*").order("created_at", desc=True).limit(300)
+            if user_id is not None:
+                q = q.eq("user_id", str(user_id))
+            if active_only:
+                q = q.eq("is_active", True)
+            rows = get_rows(q.execute())
+            for r in rows:
+                if r.get("threshold_value") is not None:
+                    r["threshold_value"] = _safe_float(r["threshold_value"], 0.0)
+            return {"items": rows, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"items": [], "migration_required": True}
+            raise
+
+    def create_price_alert(
+        self,
+        *,
+        user_id: Any,
+        target_code: str,
+        alert_type: str,
+        threshold_value: float,
+    ) -> dict[str, Any]:
+        row = {
+            "user_id": str(user_id),
+            "target_code": str(target_code).strip().upper()[:48],
+            "alert_type": str(alert_type).strip().lower(),
+            "threshold_value": round(float(threshold_value), 4),
+            "is_active": True,
+            "trigger_count": 0,
+        }
+        res = self._client.table(self.ALERTS_TABLE).insert(row).execute()
+        rows = get_rows(res)
+        out = rows[0] if rows else row
+        if out.get("threshold_value") is not None:
+            out["threshold_value"] = _safe_float(out["threshold_value"], 0.0)
+        return out
+
+    def delete_price_alert(self, *, user_id: Any, alert_id: Any) -> None:
+        self._client.table(self.ALERTS_TABLE).delete().eq("id", str(alert_id)).eq("user_id", str(user_id)).execute()
+
+    def mark_alert_triggered(self, alert_id: Any, *, prev_count: int = 0) -> None:
+        self._client.table(self.ALERTS_TABLE).update(
+            {
+                "trigger_count": int(prev_count) + 1,
+                "last_triggered_at": datetime.now(timezone.utc).isoformat(),
+            }
+        ).eq("id", str(alert_id)).execute()

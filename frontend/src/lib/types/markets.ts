@@ -434,3 +434,84 @@ export interface PublicMarketCompanyProfileResponse {
     rates: Record<string, number>;
   };
 }
+
+export interface MarketWatchlistItem {
+  id?: string;
+  ticker: string;
+  notes?: string | null;
+  created_at?: string;
+}
+
+export type MarketAlertType =
+  | "price_above"
+  | "price_below"
+  | "change_pct_abs_gte"
+  | "yield_above"
+  | "fx_usd_aoa_above";
+
+export interface MarketPriceAlert {
+  id: string;
+  target_code: string;
+  alert_type: MarketAlertType;
+  threshold_value: number;
+  is_active: boolean;
+  trigger_count: number;
+  last_triggered_at?: string | null;
+  created_at?: string;
+}
+
+export interface SovereignCompareItem {
+  instrument_code: string;
+  issuer: string;
+  country: string;
+  exchange_code: string;
+  currency: string;
+  maturity_years: number;
+  coupon_pct: number;
+  yield_pct: number;
+  real_yield_pct: number;
+  modified_duration: number;
+  indicative_price_par100: number;
+  spread_vs_base_bps: number;
+  source_provider?: string;
+  as_of_date?: string;
+}
+
+export interface SovereignCompareResponse {
+  benchmark_code: string | null;
+  benchmark_yield_pct: number;
+  aoa_inflation_assumption_pct: number;
+  usd_inflation_assumption_pct: number;
+  items: SovereignCompareItem[];
+  summary: {
+    count?: number;
+    avg_yield_pct?: number;
+    avg_duration_years?: number;
+    max_yield_instrument?: string;
+  };
+}
+
+export interface BodivaTradingCostResult {
+  instrument_type: "equities" | "bonds" | "treasury_bills";
+  gross_amount_aoa: number;
+  rates_pct: {
+    brokerage_pct: number;
+    bodiva_pct: number;
+    cevama_pct: number;
+    iva_on_fees_pct: number;
+    indicative_iac_pct: number;
+  };
+  breakdown_aoa: {
+    brokerage_fee: number;
+    bodiva_fee: number;
+    cevama_fee: number;
+    fees_subtotal: number;
+    iva_on_fees: number;
+    total_one_way_cost: number;
+    total_buy_outlay: number;
+    net_sell_proceeds: number;
+    round_trip_cost: number;
+  };
+  one_way_cost_pct: number;
+  breakeven_gain_pct: number;
+}
