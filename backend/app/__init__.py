@@ -32,6 +32,7 @@ from app.presentation.api.v1.investcontrol_routes import investcontrol_bp
 from app.presentation.api.v1.geo_routes import geo_bp
 from app.presentation.api.v1.marketing_routes import marketing_bp
 from app.presentation.api.v1.summit_routes import summit_bp
+from app.presentation.api.v1.ecosystem_routes import ecosystem_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
 
@@ -86,6 +87,7 @@ def create_app(config: Config | None = None) -> Flask:
     geo_bp.container = container  # type: ignore[attr-defined]
     marketing_bp.container = container  # type: ignore[attr-defined]
     summit_bp.container = container  # type: ignore[attr-defined]
+    ecosystem_bp.container = container  # type: ignore[attr-defined]
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
@@ -114,6 +116,7 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(geo_bp)
     app.register_blueprint(marketing_bp)
     app.register_blueprint(summit_bp)
+    app.register_blueprint(ecosystem_bp)
 
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)

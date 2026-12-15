@@ -23,6 +23,7 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 import { ValidationLabPanel } from "@/features/academia/components/validation-lab-panel";
 import { academiaApi } from "@/lib/api/academia-api";
+import { ecosystemApi, type AcademicCohort } from "@/lib/api/ecosystem-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { AcademiaManualResponse, ManualChapter } from "@/lib/types/academia";
 
@@ -45,6 +46,25 @@ function AcademiaManualContent() {
   const [activeChapterId, setActiveChapterId] = useState<string>(initialChapter || "cap1_viability");
   const [searchQ, setSearchQ] = useState("");
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [cohorts, setCohorts] = useState<AcademicCohort[]>([]);
+  const [issuedCertificationsCount, setIssuedCertificationsCount] = useState<number>(0);
+
+  useEffect(() => {
+    let active = true;
+    ecosystemApi
+      .academiaOverview()
+      .then((res) => {
+        if (!active) return;
+        setCohorts(res.cohorts || []);
+        setIssuedCertificationsCount(res.certifications_count || 0);
+      })
+      .catch(() => {
+        // Silent fallback before Supabase 066 migration or network unavailability
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadManual = useCallback(async (lang: "pt" | "en") => {
     setLoading(true);
@@ -475,6 +495,70 @@ function AcademiaManualContent() {
           </Card>
         </div>
       </div>
+
+      {cohorts.length > 0 && (
+        <Card className="mt-6 border-[#0059B2]/20 bg-white">
+          <CardHeader
+            title={tri(
+              locale,
+              "Turmas Universitárias Activas & Certificação Académica",
+              "Active University Cohorts & Academic Certification",
+              "Cohortes Universitaires Actives & Certification Académique",
+            )}
+            description={tri(
+              locale,
+              `${cohorts.length} turma(s) em curso · ${issuedCertificationsCount} certificação(ões) emitida(s)`,
+              `${cohorts.length} active cohort(s) · ${issuedCertificationsCount} issued certification(s)`,
+              `${cohorts.length} cohorte(s) active(s) · ${issuedCertificationsCount} certification(s) émise(s)`,
+            )}
+            action={
+              <Badge variant="info">
+                {tri(locale, "Academia ViabilizA+", "ViabilizA+ Academy", "Académie ViabilizA+")}
+              </Badge>
+            }
+          />
+          <div className="mt-3 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {cohorts.map((cohort) => (
+              <div
+                key={cohort.id}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs text-slate-700"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-[#0B2265]">{cohort.university_name}</p>
+                    <p className="text-[11px] font-medium text-[#0059B2]">
+                      {cohort.cohort_code} · {cohort.course_name}
+                    </p>
+                  </div>
+                  <Badge variant={cohort.status === "active" ? "success" : "default"}>
+                    {cohort.country}
+                  </Badge>
+                </div>
+                <p className="mt-2 text-[11px] text-slate-600">
+                  {tri(locale, "Docente:", "Lecturer:", "Enseignant:")}{" "}
+                  <span className="font-semibold text-slate-800">{cohort.lecturer_name}</span>
+                </p>
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-lg border border-slate-200 bg-white p-2 text-center text-[11px]">
+                  <div>
+                    <p className="text-slate-500">{tri(locale, "Vagas", "Seats", "Places")}</p>
+                    <p className="font-bold text-[#0B2265]">
+                      {cohort.student_seats_used}/{cohort.student_seats_total}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">{tri(locale, "TFC/Inv.", "Research", "Recherche")}</p>
+                    <p className="font-bold text-[#0B2265]">{cohort.research_outputs_count}</p>
+                  </div>
+                  <div>
+                    <p className="text-slate-500">{tri(locale, "Estágios", "Interns", "Stages")}</p>
+                    <p className="font-bold text-[#0B2265]">{cohort.internships_placed_count}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
         </>
       )}
     </div>

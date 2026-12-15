@@ -417,6 +417,7 @@ from app.infrastructure.supabase.scraping_repository import SupabaseScrapingRepo
 from app.infrastructure.supabase.error_telemetry_repository import SupabaseErrorTelemetryRepository
 from app.infrastructure.supabase.marketing_repository import SupabaseMarketingRepository
 from app.infrastructure.supabase.partnerships_repository import SupabasePartnershipsRepository
+from app.infrastructure.supabase.ecosystem_repository import SupabaseEcosystemRepository
 from app.infrastructure.supabase.summit_repository import SupabaseSummitRepository
 from app.infrastructure.supabase.registration_invite_repository import (
     SupabaseRegistrationInviteRepository,
@@ -846,6 +847,7 @@ class Container:
     error_telemetry_repository: SupabaseErrorTelemetryRepository
     marketing_repository: SupabaseMarketingRepository
     partnerships_repository: SupabasePartnershipsRepository
+    ecosystem_repository: SupabaseEcosystemRepository
     summit_repository: SupabaseSummitRepository
 
     # ViabilizA+ Model Validation Lab
@@ -908,6 +910,7 @@ def build_container(config: Config | None = None) -> Container:
     error_telemetry_repository = SupabaseErrorTelemetryRepository(supabase)
     marketing_repository = SupabaseMarketingRepository(supabase)
     partnerships_repository = SupabasePartnershipsRepository(supabase)
+    ecosystem_repository = SupabaseEcosystemRepository(supabase)
     summit_repository = SupabaseSummitRepository(supabase)
     validation_lab_repository = SupabaseValidationLabRepository(supabase)
     assumptions_repository = SupabaseFinancialAssumptionsRepository(supabase)
@@ -1911,6 +1914,7 @@ def build_container(config: Config | None = None) -> Container:
         error_telemetry_repository=error_telemetry_repository,
         marketing_repository=marketing_repository,
         partnerships_repository=partnerships_repository,
+        ecosystem_repository=ecosystem_repository,
         summit_repository=summit_repository,
         list_subscription_plans_use_case=ListSubscriptionPlansUseCase(
             admin_access_policy, subscription_repository

@@ -17,11 +17,14 @@ PUBLIC_PATHS = {
     "/api/v1/auth/refresh",
     "/api/v1/marketing/summit-interest",
     "/api/v1/marketing/summit-2028/public-info",
+    "/api/v1/public/partners",
+    "/api/v1/ecosystem/programs",
     "/api/v1/summit/charter",
     "/api/v1/summit/auth/login",
     "/api/v1/summit/public/register",
     "/api/v1/summit/public/submit-project",
     "/api/v1/summit/public/apply-sponsor",
+    "/api/v1/summit/public/apply-partnership",
     "/health",
 }
 
@@ -38,6 +41,7 @@ def register_auth_middleware(
         if (
             request.path in PUBLIC_PATHS
             or request.path.startswith("/api/v1/verify/")
+            or request.path.startswith("/api/v1/public/")
             or request.path.startswith("/api/v1/reports/share/")
             or request.method == "OPTIONS"
         ):

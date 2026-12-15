@@ -35,6 +35,7 @@ import {
   type MarketingOverview,
 } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
+import { EcosystemProgramsPanel } from "@/features/partnerships/components/ecosystem-programs-panel";
 import { PartnershipAttachmentsModal } from "@/features/partnerships/components/partnership-attachments-modal";
 import { PartnershipsManagerCard } from "@/features/partnerships/components/partnerships-manager-card";
 
@@ -975,6 +976,8 @@ export function AdminMarketingPanel() {
       </Card>
 
       <PartnershipsManagerCard mode="admin" canEdit />
+
+      <EcosystemProgramsPanel />
 
       <PartnershipAttachmentsModal
         open={Boolean(contactAttTarget)}
