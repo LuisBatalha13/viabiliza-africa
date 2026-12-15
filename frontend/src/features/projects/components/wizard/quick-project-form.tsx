@@ -302,8 +302,14 @@ export function QuickProjectForm({
                   ) : null}
                 </div>
               </div>
-              {selectedSectorInfo.promoted_note_pt ? (
-                <p className="mt-1 text-zinc-700">{selectedSectorInfo.promoted_note_pt}</p>
+              {(selectedSectorInfo.promoted_note_pt || selectedSectorInfo.promoted_note_en) ? (
+                <p className="mt-1 text-zinc-700">
+                  {t3(
+                    selectedSectorInfo.promoted_note_pt ?? "",
+                    selectedSectorInfo.promoted_note_en ?? selectedSectorInfo.promoted_note_pt ?? "",
+                    selectedSectorInfo.promoted_note_fr ?? selectedSectorInfo.promoted_note_en ?? selectedSectorInfo.promoted_note_pt ?? "",
+                  )}
+                </p>
               ) : null}
             </div>
           ) : null}
@@ -315,7 +321,7 @@ export function QuickProjectForm({
             `Estimated Investment (${currency}) *`,
             `Investissement estimé (${currency}) *`,
           )}
-          placeholder="Ex: 50.000.000"
+          placeholder={t3("Ex: 50.000.000", "e.g. 50,000,000", "Ex. : 50 000 000")}
           value={investment}
           onValueChange={setInvestment}
         />

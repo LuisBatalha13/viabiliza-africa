@@ -290,7 +290,7 @@ export function ProjectsTable({
               variant="outline"
               size="sm"
               className="h-8 text-xs"
-              onClick={() => exportProjectsCsv(selectedProjects)}
+              onClick={() => exportProjectsCsv(selectedProjects, locale)}
             >
               <Download className="h-3.5 w-3.5" />
               {tri(
@@ -301,7 +301,7 @@ export function ProjectsTable({
               )}
             </Button>
           ) : (
-            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => exportProjectsCsv(items)}>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => exportProjectsCsv(items, locale)}>
               <Download className="h-3.5 w-3.5" />
               {tri(locale, "Exportar página", "Export page", "Exporter la page")}
             </Button>

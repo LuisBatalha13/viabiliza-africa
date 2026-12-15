@@ -111,7 +111,7 @@ export function FinancierAlertsPage() {
 }
 
 export function FinancierDisbursementsPage() {
-  const { t, formatMoney } = useI18n();
+  const { t, formatMoney, intlLocale } = useI18n();
   const { user } = useAuth();
   const [items, setItems] = useState<FinancierDisbursement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -188,9 +188,9 @@ export function FinancierDisbursementsPage() {
                   <td className="px-4 py-3 text-xs text-[var(--muted)]">
                     <span className="inline-flex items-center gap-1">
                       <Clock className="h-3.5 w-3.5" />
-                      {new Date(d.requested_at).toLocaleDateString()}
+                      {new Date(d.requested_at).toLocaleDateString(intlLocale)}
                     </span>
-                    {d.paid_at ? ` · ${t("bankPortal.disbPaid")} ${new Date(d.paid_at).toLocaleDateString()}` : ""}
+                    {d.paid_at ? ` · ${t("bankPortal.disbPaid")} ${new Date(d.paid_at).toLocaleDateString(intlLocale)}` : ""}
                   </td>
                   {canReview ? (
                     <td className="px-4 py-3">
@@ -300,7 +300,7 @@ export function FinancierDocumentsPage() {
 }
 
 export function FinancierActivityPage() {
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
   const [items, setItems] = useState<FinancierActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -322,7 +322,7 @@ export function FinancierActivityPage() {
             <span className="absolute -start-[1.65rem] top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--brand-teal)] ring-4 ring-[var(--background)]">
               <Sparkles className="h-2.5 w-2.5 text-white" />
             </span>
-            <time className="text-xs font-medium text-[var(--muted)]">{new Date(ev.created_at).toLocaleString()}</time>
+            <time className="text-xs font-medium text-[var(--muted)]">{new Date(ev.created_at).toLocaleString(intlLocale)}</time>
             <p className="mt-1 text-sm text-[var(--foreground)]">
               <strong className="text-[var(--brand-navy)]">{ev.actor_name ?? "—"}</strong> — {ev.summary}
             </p>

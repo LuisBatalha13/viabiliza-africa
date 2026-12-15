@@ -22,22 +22,7 @@ def generate_academia_manual_docx(
 ) -> bytes:
     """Exporta o Manual Didático / Syllabus Docente em formato Word (.docx) editável."""
     lang = normalize_report_lang(language)
-    manual = get_academia_manual("en" if lang in ("en", "fr") else "pt")
-    if lang == "fr":
-        def _fr_manual(obj):
-            if isinstance(obj, list):
-                return [_fr_manual(x) for x in obj]
-            if isinstance(obj, dict):
-                return {
-                    k: (v if k in ("id", "code", "language", "symbol", "week") else _fr_manual(v))
-                    for k, v in obj.items()
-                }
-            if isinstance(obj, str):
-                return translate_en_to_fr_report_text(obj)
-            return obj
-
-        manual = _fr_manual(manual)
-        manual["language"] = "fr"
+    manual = get_academia_manual(lang)
 
     chapters = manual["chapters"]
     if chapter_id:

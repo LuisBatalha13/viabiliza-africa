@@ -232,7 +232,7 @@ export function ClientCompanyFormModal({
                   },
                 ]).map((pt) => (
                   <option key={pt.value} value={pt.value}>
-                    {tri(locale, pt.label, pt.label_en || pt.label, pt.label_en || pt.label)}
+                    {tri(locale, pt.label, pt.label_en || pt.label, pt.label_fr || pt.label_en || pt.label)}
                   </option>
                 ))}
               </select>

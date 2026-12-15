@@ -95,7 +95,7 @@ export function PartnershipsManagerCard({
       setItems(res.items ?? []);
       setMigrationRequired(Boolean(res.migration_required));
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao carregar parcerias");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao carregar parcerias", "Error loading partnerships", "Erreur lors du chargement des partenariats"));
     } finally {
       setLoading(false);
     }
@@ -155,7 +155,7 @@ export function PartnershipsManagerCard({
       await loadList();
       onPublicFeedUpdated?.();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao registar parceria");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao registar parceria", "Error saving partnership", "Erreur lors de l'enregistrement"));
     } finally {
       setSaving(false);
     }
@@ -172,7 +172,7 @@ export function PartnershipsManagerCard({
       await loadList();
       onPublicFeedUpdated?.();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao actualizar");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao actualizar", "Update failed", "Erreur lors de la mise à jour"));
     }
   }
 
@@ -184,7 +184,7 @@ export function PartnershipsManagerCard({
       await loadList();
       onPublicFeedUpdated?.();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao eliminar");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao eliminar", "Delete failed", "Erreur lors de la suppression"));
     }
   }
 

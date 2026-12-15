@@ -455,6 +455,20 @@ export function getPlanDescription(plan: SubscriptionPlan, locale: AppLocale): s
         "Standalone IPO & corporate valuation module for African exchanges (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
         "Module autonome d'introduction en bourse et évaluation pour les places africaines (BODIVA, JSE, NGX, BVM, BVC, CSE, EGX)",
       );
+    case "markets_investor":
+      return tri(
+        locale,
+        "Terminal ViabilizA+ Markets para investidores individuais: BODIVA + 9 bolsas SADC, múltiplos e curva OT-NR.",
+        "ViabilizA+ Markets Terminal for individual investors: BODIVA + 9 SADC exchanges, multiples & sovereign yield curve.",
+        "Terminal ViabilizA+ Markets pour investisseurs individuels : BODIVA + 9 bourses SADC, multiples et courbe souveraine.",
+      );
+    case "markets_institutional":
+      return tri(
+        locale,
+        "Terminal Institucional completo para bancos, corretoras e fundos: simulador AEO, CSV BODIVA, PDF e API.",
+        "Full Institutional Terminal for banks, brokers & funds: AEO policy simulator, BODIVA ingest, PDF & API.",
+        "Terminal Institutionnel complet pour banques, courtiers et fonds : simulateur AEO, import BODIVA, PDF & API.",
+      );
     default:
       return plan.description ?? "";
   }
@@ -475,6 +489,16 @@ const PLAN_NAME_LABELS: Record<string, { pt: string; en: string; fr: string }> =
     pt: "IPO & Corporate Valuation (Add-On)",
     en: "IPO & Corporate Valuation (Add-On)",
     fr: "IPO & Évaluation d'Entreprise (Add-On)",
+  },
+  markets_investor: {
+    pt: "ViabilizA+ Markets Investidor",
+    en: "ViabilizA+ Markets Investor",
+    fr: "ViabilizA+ Markets Investisseur",
+  },
+  markets_institutional: {
+    pt: "ViabilizA+ Markets Institucional",
+    en: "ViabilizA+ Markets Institutional",
+    fr: "ViabilizA+ Markets Institutionnel",
   },
 };
 

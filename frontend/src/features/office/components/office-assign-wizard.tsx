@@ -5,6 +5,7 @@ import { Check, ChevronLeft, ChevronRight, FolderKanban, Shield } from "lucide-r
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { officeApi } from "@/lib/api/office-api";
 import type { OfficeCapability, OfficeMember, OfficeProjectRow } from "@/lib/types/office";
 import { cn } from "@/lib/utils/cn";
@@ -334,6 +335,17 @@ export function OfficeAssignWizard({
   );
 }
 
+const CAP_LABELS: Record<string, { pt: string; en: string; fr: string }> = {
+  view_project: { pt: "Ver estudo de viabilidade", en: "View feasibility study", fr: "Voir l'étude de faisabilité" },
+  edit_project: { pt: "Editar dados e premissas do projecto", en: "Edit project data & assumptions", fr: "Modifier données et hypothèses" },
+  manage_costs: { pt: "Gerir custos CAPEX / OPEX", en: "Manage CAPEX / OPEX costs", fr: "Gérer les coûts CAPEX / OPEX" },
+  run_analysis: { pt: "Executar simulações e análises", en: "Run financial simulations & analyses", fr: "Exécuter simulations et analyses" },
+  manage_reports: { pt: "Gerar e exportar relatórios", en: "Generate & export reports", fr: "Générer et exporter les rapports" },
+  manage_collaboration: { pt: "Convidar e gerir colaboradores", en: "Invite & manage collaborators", fr: "Inviter et gérer les collaborateurs" },
+  manage_ingestion: { pt: "Carregar documentos e ingestão", en: "Upload documents & ingestion", fr: "Importer documents et données" },
+  view_financing: { pt: "Aceder ao financiamento bancário", en: "Access bank financing", fr: "Accéder au financement bancaire" },
+};
+
 function CapabilityGrid({
   catalog,
   capabilities,
@@ -343,19 +355,24 @@ function CapabilityGrid({
   capabilities: Record<string, boolean>;
   onChange: (c: Record<string, boolean>) => void;
 }) {
+  const { locale } = useI18n();
   return (
     <div className="office-cap-grid">
-      {catalog.map((c) => (
-        <label key={c.key} className="office-cap-item">
-          <input
-            type="checkbox"
-            checked={capabilities[c.key] ?? false}
-            disabled={c.key === "view_project"}
-            onChange={(e) => onChange({ ...capabilities, [c.key]: e.target.checked })}
-          />
-          <span>{c.label_pt}</span>
-        </label>
-      ))}
+      {catalog.map((c) => {
+        const mapped = CAP_LABELS[c.key];
+        const label = mapped ? tri(locale, mapped.pt, mapped.en, mapped.fr) : c.label_pt;
+        return (
+          <label key={c.key} className="office-cap-item">
+            <input
+              type="checkbox"
+              checked={capabilities[c.key] ?? false}
+              disabled={c.key === "view_project"}
+              onChange={(e) => onChange({ ...capabilities, [c.key]: e.target.checked })}
+            />
+            <span>{label}</span>
+          </label>
+        );
+      })}
     </div>
   );
 }

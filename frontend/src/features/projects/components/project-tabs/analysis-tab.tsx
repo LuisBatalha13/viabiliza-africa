@@ -340,8 +340,8 @@ export function AnalysisTab({
 
   const latest = analyses[0];
   const summaryEntries = useMemo(
-    () => (latest ? getSummaryEntries(latest.indicators) : []),
-    [latest],
+    () => (latest ? getSummaryEntries(latest.indicators, locale) : []),
+    [latest, locale],
   );
   const groupedIndicators = useMemo(
     () => (latest ? groupIndicatorsByCategory(latest.indicators) : {}),
@@ -1161,7 +1161,13 @@ export function AnalysisTab({
               {monteCarlo.map((mc) => {
                 const stats = mc.results.statistics;
                 const pct = mc.results.percentiles;
-                const distLabel = String(mc.parameters?.distribution || "normal");
+                const rawDist = String(mc.parameters?.distribution || "normal");
+                const distLabel =
+                  rawDist === "triangular"
+                    ? tri(locale, "Triangular", "Triangular", "Triangulaire")
+                    : rawDist === "correlated_normal"
+                      ? tri(locale, "Normal Correlacionada", "Correlated Normal", "Normale Corrélée")
+                      : tri(locale, "Normal Independente", "Independent Normal", "Normale Indépendante");
                 return (
                   <div key={mc.id} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">

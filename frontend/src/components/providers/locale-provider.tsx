@@ -19,6 +19,7 @@ import {
   type AppLocale,
 } from "@/i18n";
 import { authApi } from "@/lib/api/auth-api";
+import { tokenStore } from "@/lib/auth/token-store";
 import {
   DEFAULT_CURRENCY,
   getStoredCurrency,
@@ -62,6 +63,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!ready) return;
+    if (!tokenStore.getAccessToken()) return;
     let cancelled = false;
     async function syncFromProfile() {
       try {
@@ -73,7 +75,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
           storeCurrency(next);
         }
       } catch {
-        // sessão não autenticada ou backend indisponível — mantém localStorage
+        // sessão expirada ou backend indisponível — mantém localStorage
       }
     }
     void syncFromProfile();

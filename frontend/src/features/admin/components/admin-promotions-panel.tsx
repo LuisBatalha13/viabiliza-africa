@@ -19,7 +19,9 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
-import { formatAoa } from "@/lib/pricing/plan-price";
+import { formatAoa, periodLabel } from "@/lib/pricing/plan-price";
+import { getPlanDisplayName } from "@/lib/data/pricing-plans";
+import type { BillingPeriod } from "@/lib/types/subscription";
 import type { AdminPromotionOverview } from "@/lib/types/admin";
 import { cn } from "@/lib/utils/cn";
 
@@ -274,18 +276,10 @@ export function AdminPromotionsPanel() {
               {matrix.map((row, i) => (
                 <tr key={`${row.plan_code}-${row.billing_period}`} className={i % 2 === 0 ? "bg-white" : "bg-zinc-50"}>
                   <td className="border-t border-zinc-100 px-4 py-2.5 font-medium text-zinc-800">
-                    {row.plan_name}
+                    {getPlanDisplayName({ code: row.plan_code, name: row.plan_name }, locale)}
                   </td>
                   <td className="border-t border-zinc-100 px-4 py-2.5 text-zinc-600">
-                    {locale === "pt"
-                      ? row.billing_period_label_pt
-                      : locale === "fr"
-                        ? row.billing_period === "semiannual"
-                          ? "Semestriel"
-                          : row.billing_period === "yearly"
-                            ? "Annuel"
-                            : row.billing_period
-                        : row.billing_period}
+                    {periodLabel(row.billing_period as BillingPeriod, locale)}
                   </td>
                   <td className="border-t border-zinc-100 px-4 py-2.5 text-right text-zinc-500 line-through">
                     {formatAoa(row.reference_aoa)}

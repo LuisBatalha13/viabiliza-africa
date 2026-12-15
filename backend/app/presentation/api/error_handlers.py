@@ -21,6 +21,11 @@ from app.domain.services.error_remediation_engine import (
     infer_module_from_path,
     infer_project_id_from_path,
 )
+from app.presentation.api.i18n_http import (
+    get_request_lang,
+    http_msg,
+    localize_api_error_message,
+)
 
 
 def _record_error_safely(
@@ -97,8 +102,10 @@ def register_error_handlers(app: Flask) -> None:
             ValidationError: 400,
             ConflictError: 409,
         }
+        lang = get_request_lang()
         status = status_map.get(type(exc), 400)
-        payload: dict = {"code": exc.code, "message": exc.message}
+        localized_msg = localize_api_error_message(exc.message, lang)
+        payload: dict = {"code": exc.code, "message": localized_msg}
         if isinstance(exc, AccountPendingApprovalError):
             payload["email"] = exc.email
         _record_error_safely(
@@ -113,29 +120,29 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(RemoteProtocolError)
     @app.errorhandler(HTTPError)
     def handle_http_transport_error(exc: Exception):
-        msg = "Falha temporária na ligação à base de dados. Tente novamente."
+        lang = get_request_lang()
+        msg = http_msg("database_unavailable", lang)
         _record_error_safely(
             app,
             http_status=503,
             error_code="database_unavailable",
-            error_message=f"{msg} ({type(exc).__name__})",
+            error_message=f"{http_msg('database_unavailable', 'pt')} ({type(exc).__name__})",
             exc=exc,
         )
         return jsonify({"error": {"code": "database_unavailable", "message": msg}}), 503
 
     @app.errorhandler(PostgrestAPIError)
     def handle_postgrest_error(exc: PostgrestAPIError):
-        message = exc.message or "Erro na base de dados"
+        lang = get_request_lang()
         if exc.code == "PGRST205":
-            message = (
-                "Tabela não encontrada no Supabase. "
-                "Execute as migrations em migrations/supabase/ no SQL Editor."
-            )
+            message = http_msg("pgrst205", lang)
+        else:
+            message = exc.message if lang == "pt" and exc.message else http_msg("database_error", lang)
         _record_error_safely(
             app,
             http_status=500,
             error_code="database_error",
-            error_message=message,
+            error_message=exc.message or http_msg("database_error", "pt"),
             details={"pg_code": exc.code, "details": exc.details},
             exc=exc,
         )
@@ -145,6 +152,8 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(MarshmallowValidationError)
     def handle_marshmallow_validation(exc: MarshmallowValidationError):
+        lang = get_request_lang()
+        msg = http_msg("validation_error", lang)
         _record_error_safely(
             app,
             http_status=400,
@@ -157,7 +166,7 @@ def register_error_handlers(app: Flask) -> None:
             {
                 "error": {
                     "code": "validation_error",
-                    "message": "Dados inválidos",
+                    "message": msg,
                     "details": exc.messages,
                 }
             }
@@ -165,12 +174,14 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(404)
     def handle_not_found(_exc):
+        lang = get_request_lang()
         return jsonify(
-            {"error": {"code": "not_found", "message": "Recurso não encontrado"}}
+            {"error": {"code": "not_found", "message": http_msg("not_found", lang)}}
         ), 404
 
     @app.errorhandler(Exception)
     def handle_unexpected_exception(exc: Exception):
+        lang = get_request_lang()
         if isinstance(exc, HTTPException):
             code = exc.code or 500
             if code >= 500:
@@ -181,7 +192,7 @@ def register_error_handlers(app: Flask) -> None:
                     error_message=str(exc.description or exc),
                     exc=exc,
                 )
-            return jsonify({"error": {"code": "http_error", "message": str(exc.description or "Erro")}}), code
+            return jsonify({"error": {"code": "http_error", "message": str(exc.description or "Error")}}), code
 
         _record_error_safely(
             app,
@@ -191,5 +202,5 @@ def register_error_handlers(app: Flask) -> None:
             exc=exc,
         )
         return jsonify(
-            {"error": {"code": "internal_error", "message": "Erro interno do servidor"}}
+            {"error": {"code": "internal_error", "message": http_msg("internal_error", lang)}}
         ), 500

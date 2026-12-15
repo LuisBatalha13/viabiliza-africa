@@ -304,7 +304,7 @@ export function DashboardViabilityPanel({
                 {tri(
                   locale,
                   "Crie o seu primeiro projecto para visualizar aqui os indicadores (VPL, TIR, ROI, Payback) e os 4 gráficos completos de fluxo de caixa, desempenho operacional, CAPEX e OPEX.",
-                  "Create your first project to unlock VPL, TIR, ROI, Payback, cumulative cash flow, operational performance, CAPEX and OPEX charts here.",
+                  "Create your first project to unlock NPV, IRR, ROI, Payback, cumulative cash flow, operational performance, CAPEX and OPEX charts here.",
                   "Créez votre premier projet pour débloquer ici les indicateurs (VAN, TRI, ROI, Payback) et les 4 graphiques de flux de trésorerie, performance opérationnelle, CAPEX et OPEX.",
                 )}
               </p>

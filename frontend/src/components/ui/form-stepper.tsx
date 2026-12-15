@@ -3,6 +3,8 @@
 import type { ReactNode } from "react";
 import { Check } from "lucide-react";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 export interface FormStep {
@@ -19,6 +21,7 @@ interface FormStepperProps {
 }
 
 export function FormStepper({ steps, currentStep, className }: FormStepperProps) {
+  const { locale } = useI18n();
   const progress = steps.length > 1 ? (currentStep / (steps.length - 1)) * 100 : 100;
 
   return (
@@ -67,7 +70,12 @@ export function FormStepper({ steps, currentStep, className }: FormStepperProps)
       <div className="mb-6 md:hidden">
         <div className="mb-2 flex items-center justify-between text-sm">
           <span className="font-medium text-emerald-800">
-            Passo {currentStep + 1} de {steps.length}
+            {tri(
+              locale,
+              `Passo ${currentStep + 1} de ${steps.length}`,
+              `Step ${currentStep + 1} of ${steps.length}`,
+              `Étape ${currentStep + 1} sur ${steps.length}`,
+            )}
           </span>
           <span className="text-zinc-500">{steps[currentStep]?.title}</span>
         </div>

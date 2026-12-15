@@ -106,8 +106,12 @@ export function MobileDrawer({
                   <Shield className="h-3 w-3" />
                   {t3("Administrador", "Administrator", "Administrateur")}
                 </>
+              ) : user.role === "bank" ? (
+                t3("Instituição Financeira", "Financial Institution", "Institution Financière")
+              ) : user.role === "financial" ? (
+                t3("Consultor Financeiro", "Financial Advisor", "Conseiller Financier")
               ) : (
-                user.role.toUpperCase()
+                t3("Promotor / Empresa", "Promoter / Company", "Promoteur / Entreprise")
               )}
             </span>
           </div>

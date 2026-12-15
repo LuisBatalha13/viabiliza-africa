@@ -57,7 +57,10 @@ export function SignupForm() {
       z
         .object({
           email: z.email(t("auth.invalidEmail")),
-          full_name: z.string().min(2, t("auth.signupPasswordHint")),
+          full_name: z.string().min(
+            2,
+            tri(locale, "Mínimo 2 caracteres", "At least 2 characters", "Minimum 2 caractères"),
+          ),
           password: z.string().min(8, t("auth.signupPasswordHint")),
           confirm_password: z.string().min(8, t("auth.signupPasswordHint")),
         })

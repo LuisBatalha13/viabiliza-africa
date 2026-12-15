@@ -321,7 +321,7 @@ export interface ProjectMetadata {
 
   statuses: MetadataOption[];
 
-  promoter_types?: Array<{ value: string; label: string; label_en?: string }>;
+  promoter_types?: Array<{ value: string; label: string; label_en?: string; label_fr?: string }>;
 
   share_permissions: MetadataOption[];
 
@@ -381,7 +381,11 @@ export interface ProjectMetadata {
           promoted_niches_pt: string[];
           deficit_niches_pt: string[];
           promoted_note_pt: string;
+          promoted_note_en?: string;
+          promoted_note_fr?: string;
           deficit_note_pt: string;
+          deficit_note_en?: string;
+          deficit_note_fr?: string;
         }
       >
     >;

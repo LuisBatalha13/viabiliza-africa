@@ -55,6 +55,25 @@ function fmtMoney(v: number | undefined, ccy: string, intlLocale: string): strin
   return `${n.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} ${ccy}`;
 }
 
+function formatFootballMethod(method: string, locale: string): string {
+  if (locale === "pt") return method;
+  if (method.startsWith("DCF")) {
+    return locale === "fr"
+      ? "DCF (Croissance Gordon & Multiple de Sortie)"
+      : "DCF (Gordon Growth & Exit Multiple)";
+  }
+  if (method.startsWith("Múltiplo ")) {
+    return method.replace("Múltiplo ", locale === "fr" ? "Multiple " : "Multiple ");
+  }
+  if (method.startsWith("Valor Patrimonial")) {
+    return locale === "fr" ? "Actif Net Réévalué (ANR / NAV)" : "Net Asset Value (NAV)";
+  }
+  if (method.startsWith("Sum-of-the-Parts")) {
+    return locale === "fr" ? "Somme des Parties (SOTP)" : "Sum-of-the-Parts (SOTP)";
+  }
+  return method;
+}
+
 export default function IpoModulePage() {
   const { locale, intlLocale } = useI18n();
 
@@ -479,7 +498,7 @@ export default function IpoModulePage() {
               {catalog.exchanges.map((ex) => (
                 <div key={ex.code} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5">
                   <div>
-                    <p className="font-semibold text-slate-900">{tri(locale, ex.name_pt, ex.name_en, ex.name_en)}</p>
+                    <p className="font-semibold text-slate-900">{tri(locale, ex.name_pt, ex.name_en, ex.name_fr ?? ex.name_en)}</p>
                     <p className="text-[11px] text-slate-500">{ex.regulator} · {ex.accounting_standard}</p>
                   </div>
                   <Badge variant="info">{ex.currency}</Badge>
@@ -493,7 +512,7 @@ export default function IpoModulePage() {
               {catalog.deliverables.map((d) => (
                 <div key={d.code} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-amber-600" />
-                  <span className="font-medium text-slate-900">{tri(locale, d.label_pt, d.label_en, d.label_en)}</span>
+                  <span className="font-medium text-slate-900">{tri(locale, d.label_pt, d.label_en, d.label_fr ?? d.label_en)}</span>
                 </div>
               ))}
             </div>
@@ -615,7 +634,7 @@ export default function IpoModulePage() {
               >
                 {catalog?.exchanges.map((ex) => (
                   <option key={ex.code} value={ex.code}>
-                    {tri(locale, ex.name_pt, ex.name_en, ex.name_en)} ({ex.currency})
+                    {tri(locale, ex.name_pt, ex.name_en, ex.name_fr ?? ex.name_en)} ({ex.currency})
                   </option>
                 ))}
               </select>
@@ -774,7 +793,7 @@ export default function IpoModulePage() {
               <Card variant="panel">
                 <CardHeader
                   title={tri(locale, "Football Field Valuation (Consolidação de Metodologias)", "Football Field Valuation (Methodology Summary)", "Football Field Valuation (Synthèse des Méthodes)")}
-                  description={`${tri(locale, val.exchange.name_pt, val.exchange.name_en, val.exchange.name_en)} · ${val.exchange.regulator}`}
+                  description={`${tri(locale, val.exchange.name_pt, val.exchange.name_en, val.exchange.name_fr ?? val.exchange.name_en)} · ${val.exchange.regulator}`}
                 />
                 <div className="space-y-3">
                   {val.football_field.map((ff) => {
@@ -782,7 +801,7 @@ export default function IpoModulePage() {
                     const widthPct = Math.max(4, Math.min(100 - leftPct, ((ff.high - ff.low) / maxFf) * 100));
                     return (
                       <div key={ff.method} className="grid items-center gap-3 md:grid-cols-12">
-                        <div className="text-xs font-medium text-slate-800 md:col-span-4">{ff.method}</div>
+                        <div className="text-xs font-medium text-slate-800 md:col-span-4">{formatFootballMethod(ff.method, locale)}</div>
                         <div className="relative h-6 rounded-full bg-slate-100 md:col-span-5">
                           <div
                             className="absolute top-1 h-4 rounded-full bg-gradient-to-r from-[#0B2265] to-[#F5A623]"
@@ -1000,7 +1019,7 @@ export default function IpoModulePage() {
                       <option value="">{tri(locale, "Pasta Geral (05_Geral — Documento Avulso)", "General Folder (05_Geral — Standalone File)", "Dossier Général (05_Geral — Document Libre)")}</option>
                       {checklistItems.map((it) => (
                         <option key={it.code} value={it.code}>
-                          {it.group} · {tri(locale, it.label_pt, it.label_en, it.label_en)}
+                          {it.group} · {tri(locale, it.label_pt, it.label_en, it.label_fr ?? it.label_en)}
                         </option>
                       ))}
                     </select>
@@ -1095,7 +1114,7 @@ export default function IpoModulePage() {
                       >
                         <div>
                           <p className="text-xs font-semibold text-slate-900">
-                            {tri(locale, item.label_pt, item.label_en, item.label_en)}
+                            {tri(locale, item.label_pt, item.label_en, item.label_fr ?? item.label_en)}
                           </p>
                           <p className="text-[11px] text-slate-500">{item.group} · {item.pillar}</p>
                         </div>

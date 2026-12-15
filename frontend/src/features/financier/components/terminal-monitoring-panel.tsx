@@ -40,7 +40,7 @@ export function TerminalMonitoringPanelView({
   terminal: TerminalMonitoringPanel;
   currency?: string;
 }) {
-  const { t, formatMoney } = useI18n();
+  const { t, formatMoney, intlLocale } = useI18n();
   const billing = terminal.billing;
   const activeAlerts = terminal.alerts ?? [];
   const moneyCurrency = terminal.currency ?? currency ?? "AOA";
@@ -50,7 +50,7 @@ export function TerminalMonitoringPanelView({
     const n = parseFloat(val);
     if (unit === "money") return formatMoney(n, moneyCurrency);
     if (unit === "pct") return `${n}%`;
-    return n.toLocaleString("pt-PT");
+    return n.toLocaleString(intlLocale);
   };
 
   const devLabel = (row: (typeof terminal.indicators)[0]) => {

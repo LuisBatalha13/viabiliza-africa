@@ -28,10 +28,13 @@ export interface GeoNearestCorridor {
   code: string;
   name_pt: string;
   name_en?: string;
+  name_fr?: string;
   mode?: string;
   distance_km: number | null;
   band: string;
   band_label_pt?: string;
+  band_label_en?: string;
+  band_label_fr?: string;
   corridor_score?: number;
 }
 

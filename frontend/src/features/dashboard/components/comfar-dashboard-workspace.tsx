@@ -29,6 +29,8 @@ import {
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { formatDisplayMoney } from "@/lib/currency/format-display";
+import { localizeProjectSector } from "@/lib/i18n/project-labels";
 import { THEME_OPTIONS, useTheme } from "@/components/providers/theme-provider";
 import {
   WHATSAPP_COMMERCIAL_PHONE,
@@ -393,7 +395,7 @@ export function ComfarDashboardWorkspace({
                               {project.name}
                             </h3>
                             <p className="truncate text-[11px] text-slate-500">
-                              {project.company_name || project.sector_label}
+                              {project.company_name || localizeProjectSector(project.sector, project.sector_label ?? project.sector, locale)}
                             </p>
                           </div>
                           <span className="shrink-0 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-bold text-teal-800 ring-1 ring-teal-200">
@@ -406,7 +408,7 @@ export function ComfarDashboardWorkspace({
                             {formatMoney(project.investment_amount, project.currency)}
                           </span>
                           <span className="truncate text-[11px] text-slate-500">
-                            {project.sector_label}
+                            {localizeProjectSector(project.sector, project.sector_label ?? project.sector, locale)}
                           </span>
                         </div>
                       </div>

@@ -188,7 +188,7 @@ export function SovereignCompareAndBodivaCalc({ yields }: { yields: SovereignYie
                           {c.pt.yield_pct.toFixed(2)}%
                         </text>
                         <text x={c.x} y={122} textAnchor="middle" fontSize="8.5" fill="#475569">
-                          {c.pt.maturity_years}A
+                          {c.pt.maturity_years}{t3("A", "Y", "A")}
                         </text>
                       </g>
                     ))}
@@ -222,7 +222,7 @@ export function SovereignCompareAndBodivaCalc({ yields }: { yields: SovereignYie
                     <span className="block text-[10px] text-slate-500">{it.issuer}</span>
                   </td>
                   <td className="p-2.5 text-center font-semibold">{it.currency}</td>
-                  <td className="p-2.5 text-right font-mono">{it.maturity_years}A</td>
+                  <td className="p-2.5 text-right font-mono">{it.maturity_years}{t3("A", "Y", "A")}</td>
                   <td className="p-2.5 text-right font-mono">{it.coupon_pct.toFixed(2)}%</td>
                   <td className="p-2.5 text-right font-mono font-bold text-[#0B2265]">{it.yield_pct.toFixed(2)}%</td>
                   <td className={`p-2.5 text-right font-mono font-semibold ${it.real_yield_pct >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
@@ -239,7 +239,11 @@ export function SovereignCompareAndBodivaCalc({ yields }: { yields: SovereignYie
               ))}
             </tbody>
           </table>
-          {loadingComp ? <p className="mt-1 text-[11px] text-slate-400">A recalcular...</p> : null}
+          {loadingComp ? (
+            <p className="mt-1 text-[11px] text-slate-400">
+              {t3("A recalcular...", "Recalculating...", "Recalcul en cours...")}
+            </p>
+          ) : null}
         </div>
       </Card>
 
@@ -300,7 +304,9 @@ export function SovereignCompareAndBodivaCalc({ yields }: { yields: SovereignYie
               <p className="mt-1 font-mono text-base font-bold text-slate-900">
                 {calcResult.breakdown_aoa.iva_on_fees.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} AOA
               </p>
-              <p className="text-[10px] text-slate-500">IAC s/ rendimento: {calcResult.rates_pct.indicative_iac_pct}%</p>
+              <p className="text-[10px] text-slate-500">
+                {t3("IAC s/ rendimento:", "Capital gains / IAC:", "IAC sur rendement :")} {calcResult.rates_pct.indicative_iac_pct}%
+              </p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
               <p className="text-slate-500">{t3("Total a Pagar (Compra)", "Total Buy Outlay", "Total Achat")}</p>

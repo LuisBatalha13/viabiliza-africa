@@ -12,6 +12,8 @@ import {
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { getStoredLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import { authApi } from "@/lib/api/auth-api";
 import { ApiError } from "@/lib/api/http-client";
 import { tokenStore } from "@/lib/auth/token-store";
@@ -145,7 +147,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       writeCachedUserProfile(response.user);
       setHasSession(true);
       setIsLoading(false);
-      toast.success(`Bem-vindo, ${response.user.full_name}`);
+      toast.success(
+        tri(
+          getStoredLocale(),
+          `Bem-vindo, ${response.user.full_name}`,
+          `Welcome, ${response.user.full_name}`,
+          `Bienvenue, ${response.user.full_name}`,
+        ),
+      );
       const welcomePending = isAccountWelcomePending();
       router.push(postLoginPath(response.user.role, redirectTo, welcomePending));
     },
@@ -223,7 +232,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         writeCachedUserProfile(response.user);
         setHasSession(true);
         setIsLoading(false);
-        toast.success(`Bem-vindo, ${response.user.full_name}`);
+        toast.success(
+        tri(
+          getStoredLocale(),
+          `Bem-vindo, ${response.user.full_name}`,
+          `Welcome, ${response.user.full_name}`,
+          `Bienvenue, ${response.user.full_name}`,
+        ),
+      );
         const welcomePending = isAccountWelcomePending();
         if (response.is_new_user) {
           markAccountWelcomePending();
@@ -253,7 +269,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearCachedUserProfile();
     setUser(null);
     setHasSession(false);
-    toast.success("Sessão terminada");
+    toast.success(tri(getStoredLocale(), "Sessão terminada", "Signed out", "Session terminée"));
     router.push("/login");
   }, [router]);
 
@@ -279,7 +295,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error("useAuth deve ser usado dentro de AuthProvider");
+    throw new Error("useAuth must be used inside AuthProvider");
   }
   return context;
 }

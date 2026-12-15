@@ -40,7 +40,12 @@ function AcademiaManualContent() {
   const initialSourceId = searchParams.get("source_id") || undefined;
 
   const [activeTab, setActiveTab] = useState<"manual" | "validation-lab">(initialTab);
-  const [manualLang, setManualLang] = useState<"pt" | "en">(locale === "pt" ? "pt" : "en");
+  const [manualLang, setManualLang] = useState<"pt" | "en" | "fr">(
+    locale === "fr" ? "fr" : locale === "en" ? "en" : "pt",
+  );
+  useEffect(() => {
+    setManualLang(locale === "fr" ? "fr" : locale === "en" ? "en" : "pt");
+  }, [locale]);
   const [manual, setManual] = useState<AcademiaManualResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeChapterId, setActiveChapterId] = useState<string>(initialChapter || "cap1_viability");
@@ -66,7 +71,7 @@ function AcademiaManualContent() {
     };
   }, []);
 
-  const loadManual = useCallback(async (lang: "pt" | "en") => {
+  const loadManual = useCallback(async (lang: "pt" | "en" | "fr") => {
     setLoading(true);
     try {
       const data = await academiaApi.getManual(lang);
@@ -199,6 +204,15 @@ function AcademiaManualContent() {
               >
                 English
               </button>
+              <button
+                type="button"
+                onClick={() => setManualLang("fr")}
+                className={`rounded-md px-2.5 py-1 font-semibold transition ${
+                  manualLang === "fr" ? "bg-amber-400 text-slate-950" : "text-white hover:bg-white/10"
+                }`}
+              >
+                Français
+              </button>
             </div>
 
             <Button
@@ -254,7 +268,7 @@ function AcademiaManualContent() {
 
       {activeTab === "validation-lab" ? (
         <ValidationLabPanel
-          language={manualLang}
+          language={manualLang === "pt" ? "pt" : "en"}
           initialSourceType={initialSourceType}
           initialSourceId={initialSourceId}
         />

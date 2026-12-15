@@ -39,7 +39,9 @@ export function ThemeSelector() {
           style={{ backgroundColor: active.bgSwatch }}
         />
         <Palette className="h-3.5 w-3.5 opacity-75" />
-        <span className="hidden xl:inline">{active.shortLabel}</span>
+        <span className="hidden xl:inline">
+          {t3(active.shortLabel, active.shortLabelEn ?? active.shortLabel, active.shortLabelFr ?? active.shortLabel)}
+        </span>
       </button>
 
       {open ? (

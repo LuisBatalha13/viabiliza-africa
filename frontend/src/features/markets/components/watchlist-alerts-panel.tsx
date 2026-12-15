@@ -174,7 +174,7 @@ export function WatchlistAlertsPanel({
                         type="button"
                         onClick={() => void handleRemoveWatchlist(w.ticker)}
                         className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                        title="Remover"
+                        title={t3("Remover", "Remove", "Retirer")}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -287,12 +287,22 @@ export function WatchlistAlertsPanel({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-[#0B2265]">{al.target_code}</span>
-                      <Badge variant="info">{al.alert_type}</Badge>
+                      <Badge variant="info">
+                        {al.alert_type === "price_above"
+                          ? t3("Preço ≥", "Price ≥", "Cours ≥")
+                          : al.alert_type === "price_below"
+                            ? t3("Preço ≤", "Price ≤", "Cours ≤")
+                            : al.alert_type === "change_pct_abs_gte"
+                              ? t3("Variação ±%", "Move ±%", "Var. ±%")
+                              : al.alert_type === "yield_above"
+                                ? t3("Yield ≥", "Yield ≥", "Taux ≥")
+                                : t3("Câmbio ≥", "FX ≥", "Change ≥")}
+                      </Badge>
                       <span className="font-mono font-semibold text-slate-800">{al.threshold_value.toLocaleString(intlLocale)}</span>
                     </div>
                     {al.last_triggered_at ? (
                       <p className="mt-0.5 text-[10px] text-emerald-700">
-                        Disparado {al.trigger_count}x · último {new Date(al.last_triggered_at).toLocaleString(intlLocale)}
+                        {t3("Disparado", "Triggered", "Déclenché")} {al.trigger_count}x · {t3("último", "last", "dernier")} {new Date(al.last_triggered_at).toLocaleString(intlLocale)}
                       </p>
                     ) : null}
                   </div>
@@ -300,7 +310,7 @@ export function WatchlistAlertsPanel({
                     type="button"
                     onClick={() => void handleDeleteAlert(al.id)}
                     className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                    title="Eliminar"
+                    title={t3("Eliminar", "Delete", "Supprimer")}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

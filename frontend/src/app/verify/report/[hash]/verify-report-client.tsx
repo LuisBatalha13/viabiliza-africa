@@ -53,7 +53,7 @@ export function VerifyReportClient({ hash }: { hash: string }) {
                 <ShieldCheck className="h-10 w-10 shrink-0 text-emerald-600" />
                 <div>
                   <p className="text-lg font-semibold text-zinc-900">
-                    {data.message ?? t("verify.reportAuthentic")}
+                    {locale === "pt" ? (data.message ?? t("verify.reportAuthentic")) : t("verify.reportAuthentic")}
                   </p>
                   <p className="mt-1 text-sm text-zinc-600">{data.title}</p>
                   <div className="mt-3 flex flex-wrap gap-2 text-sm text-zinc-700">

@@ -23,7 +23,7 @@ type Tab = "overview" | "financial" | "physical" | "schedule" | "disbursements" 
 
 export function FinancierMonitoringView({ financingId }: { financingId: string }) {
   const { user } = useAuth();
-  const { t, formatMoney } = useI18n();
+  const { t, formatMoney, intlLocale } = useI18n();
   const [data, setData] = useState<FinancierMonitoringResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -277,7 +277,7 @@ export function FinancierMonitoringView({ financingId }: { financingId: string }
           <ol className="space-y-3">
             {data.activity?.map((ev) => (
               <li key={ev.id} className="text-sm text-[var(--foreground)]">
-                <time className="text-xs opacity-70">{new Date(ev.created_at).toLocaleString()}</time>
+                <time className="text-xs opacity-70">{new Date(ev.created_at).toLocaleString(intlLocale)}</time>
                 <p>
                   {ev.actor_name} — {ev.summary}
                 </p>
@@ -292,7 +292,7 @@ export function FinancierMonitoringView({ financingId }: { financingId: string }
           <ol className="space-y-3">
             {data.activity?.map((ev) => (
               <li key={ev.id} className="text-sm text-[var(--foreground)]">
-                <time className="text-xs opacity-70">{new Date(ev.created_at).toLocaleString()}</time>
+                <time className="text-xs opacity-70">{new Date(ev.created_at).toLocaleString(intlLocale)}</time>
                 <p>
                   {ev.actor_name} — {ev.summary}
                 </p>

@@ -13,7 +13,7 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
-import { PLAN_FEATURE_LINES } from "@/lib/data/pricing-plans";
+import { getPlanDescription, getPlanDisplayName, getPlanFeatureLines } from "@/lib/data/pricing-plans";
 import type { AdminPlan, AdminPlanSubscriberStats } from "@/lib/types/admin";
 import type { SubscriptionPlanFeatures } from "@/lib/types/subscription";
 import { cn } from "@/lib/utils/cn";
@@ -163,7 +163,7 @@ export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Prop
     const emoji = planEmoji(plan);
     const popular = plan.features?.popular ?? plan.popular;
     const contactOnly = plan.features?.contact_only ?? plan.contact_only;
-    const lines = PLAN_FEATURE_LINES[plan.code] ?? [];
+    const lines = getPlanFeatureLines(plan.code, locale);
     const stats = statsMap.get(plan.code);
     const f = plan.features as SubscriptionPlanFeatures | undefined;
     const aoaS = f?.price_semiannual_aoa;
@@ -186,10 +186,14 @@ export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Prop
 
         <div className="mb-3">
           <h3 className="text-lg font-bold text-zinc-900">
-            {emoji} {plan.name}
+            {emoji} {getPlanDisplayName(plan, locale)}
           </h3>
           <p className="text-xs text-zinc-500">{plan.code}</p>
-          {plan.description ? <p className="mt-1 text-sm text-zinc-600">{plan.description}</p> : null}
+          {plan.description ? (
+            <p className="mt-1 text-sm text-zinc-600">
+              {getPlanDescription(plan as never, locale)}
+            </p>
+          ) : null}
         </div>
 
         <div className="mb-3 rounded-xl bg-teal-50 px-3 py-2 text-xs text-teal-900">

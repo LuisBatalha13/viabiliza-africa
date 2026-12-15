@@ -196,7 +196,9 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
             ))}
           </select>
           {selected ? (
-            <p className="mt-2 text-xs text-zinc-500">{selected.notes_pt}</p>
+            <p className="mt-2 text-xs text-zinc-500">
+              {t3(selected.notes_pt, selected.notes_en || selected.notes_pt, selected.notes_fr || selected.notes_en || selected.notes_pt)}
+            </p>
           ) : null}
         </div>
 
@@ -227,7 +229,9 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         {(selected?.config_fields ?? []).map((field) => (
           <div key={field.key}>
-            <label className="text-xs font-medium text-zinc-600">{field.label_pt}</label>
+            <label className="text-xs font-medium text-zinc-600">
+              {t3(field.label_pt, field.label_en || field.label_pt, field.label_fr || field.label_en || field.label_pt)}
+            </label>
             <Input
               type={field.secret ? "password" : "text"}
               className="mt-1"

@@ -246,6 +246,7 @@ export function GroupedComparisonChart({
   theme?: FinancierChartTheme;
   active?: boolean;
 }) {
+  const { locale } = useI18n();
   const t = themeStyles[theme];
   const max = 100;
 
@@ -281,10 +282,10 @@ export function GroupedComparisonChart({
       ))}
       <div className={cn("flex justify-end gap-4 text-[10px] font-semibold uppercase", t.axis)}>
         <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-sm bg-indigo-400" /> Financeiro
+          <span className="h-2 w-2 rounded-sm bg-indigo-400" /> {tri(locale, "Financeiro", "Financial", "Financier")}
         </span>
         <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-sm bg-teal-400" /> Físico
+          <span className="h-2 w-2 rounded-sm bg-teal-400" /> {tri(locale, "Físico", "Physical", "Physique")}
         </span>
       </div>
     </div>
@@ -300,6 +301,7 @@ export function TrendChart({
   formatMoney: (n: number) => string;
   theme?: FinancierChartTheme;
 }) {
+  const { locale } = useI18n();
   const t = themeStyles[theme];
   const { ref, inView } = useInView();
   const max = Math.max(...points.map((p) => p.amount), 1);
@@ -376,7 +378,7 @@ export function TrendChart({
       </div>
       {points.length > 0 ? (
         <p className={cn("mt-2 text-center text-xs", t.axis)}>
-          Último mês:{" "}
+          {tri(locale, "Último mês:", "Latest month:", "Dernier mois :")}{" "}
           <strong className={theme === "dark" ? "text-white" : "text-zinc-800"}>
             {formatMoney(points[points.length - 1]?.amount ?? 0)}
           </strong>

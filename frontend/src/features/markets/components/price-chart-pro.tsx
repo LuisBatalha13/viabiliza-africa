@@ -165,7 +165,7 @@ export function PriceChartPro({
         </div>
         {ohlc?.stats ? (
           <div className="text-[11px] text-slate-500">
-            52S: <strong>{fmt(ohlc.stats.low_52w)}</strong> – <strong>{fmt(ohlc.stats.high_52w)}</strong>
+            {tri(locale, "52S:", "52W:", "52S :")} <strong>{fmt(ohlc.stats.low_52w)}</strong> – <strong>{fmt(ohlc.stats.high_52w)}</strong>
           </div>
         ) : null}
       </div>

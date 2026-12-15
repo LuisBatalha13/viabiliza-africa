@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { tri } from "@/i18n/tri";
+import { localizeCountry, localizeProjectSector } from "@/lib/i18n/project-labels";
 import { geoApi } from "@/lib/api/geo-api";
 import { ApiError } from "@/lib/api/http-client";
 import type {
@@ -57,7 +58,7 @@ function formatUsd(amount: number): string {
 }
 
 export default function GeoIntelligencePage() {
-  const { locale } = useI18n();
+  const { locale, intlLocale } = useI18n();
   const [portfolio, setPortfolio] = useState<GeoPortfolioResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedCountry, setSelectedCountry] = useState<string>("ALL");
@@ -96,9 +97,12 @@ export default function GeoIntelligencePage() {
   const sortedCountries = useMemo(() => {
     if (!portfolio) return [];
     return Object.entries(portfolio.countries_catalog).sort((a, b) =>
-      a[1].name_pt.localeCompare(b[1].name_pt, "pt"),
+      localizeCountry(a[0], a[1].name_pt, locale).localeCompare(
+        localizeCountry(b[0], b[1].name_pt, locale),
+        intlLocale,
+      ),
     );
-  }, [portfolio]);
+  }, [portfolio, locale, intlLocale]);
 
   const filteredProjects = useMemo(() => {
     if (!portfolio) return [];
@@ -128,12 +132,21 @@ export default function GeoIntelligencePage() {
         });
         setSimulation(res);
       } catch (error) {
-        toast.error(error instanceof ApiError ? error.message : "Erro ao simular localização");
+        toast.error(
+          error instanceof ApiError
+            ? error.message
+            : tri(
+                locale,
+                "Erro ao simular localização",
+                "Error simulating location",
+                "Erreur lors de la simulation géographique",
+              ),
+        );
       } finally {
         setSimulating(false);
       }
     },
-    [],
+    [locale],
   );
 
   function handleCountryChange(code: string) {
@@ -212,7 +225,7 @@ export default function GeoIntelligencePage() {
             </option>
             {sortedCountries.map(([code, hub]) => (
               <option key={code} value={code}>
-                {hub.name_pt} ({code}) · {hub.region}
+                {localizeCountry(code, hub.name_pt, locale)} ({code}) · {hub.region}
               </option>
             ))}
           </select>
@@ -350,8 +363,14 @@ export default function GeoIntelligencePage() {
                   {focusedProject.name} · {focusedProject.company_name}
                 </p>
                 <p className="text-teal-800">
-                  {focusedProject.country} · {focusedProject.sector} · {formatUsd(focusedProject.investment_usd)} ·{" "}
-                  {focusedProject.nearest_corridor?.name_pt} ({focusedProject.nearest_corridor?.distance_km ?? "—"} km)
+                  {localizeCountry(focusedProject.country, focusedProject.country, locale)} · {localizeProjectSector(focusedProject.sector, focusedProject.sector, locale)} · {formatUsd(focusedProject.investment_usd)} ·{" "}
+                  {tri(
+                    locale,
+                    focusedProject.nearest_corridor?.name_pt ?? "—",
+                    focusedProject.nearest_corridor?.name_en ?? focusedProject.nearest_corridor?.name_pt ?? "—",
+                    focusedProject.nearest_corridor?.name_fr ?? focusedProject.nearest_corridor?.name_en ?? focusedProject.nearest_corridor?.name_pt ?? "—",
+                  )}{" "}
+                  ({focusedProject.nearest_corridor?.distance_km ?? "—"} km)
                 </p>
               </div>
               <Link
@@ -499,11 +518,22 @@ export default function GeoIntelligencePage() {
 
               <div className="rounded-lg border border-teal-200 bg-teal-50/70 p-2.5">
                 <p className="font-semibold text-teal-900">
-                  {simulation.telemetry.nearest_corridor?.name_pt} ·{" "}
+                  {tri(
+                    locale,
+                    simulation.telemetry.nearest_corridor?.name_pt ?? "—",
+                    simulation.telemetry.nearest_corridor?.name_en ?? simulation.telemetry.nearest_corridor?.name_pt ?? "—",
+                    simulation.telemetry.nearest_corridor?.name_fr ?? simulation.telemetry.nearest_corridor?.name_en ?? simulation.telemetry.nearest_corridor?.name_pt ?? "—",
+                  )}{" "}
+                  ·{" "}
                   {simulation.telemetry.nearest_corridor?.distance_km ?? "—"} km
                 </p>
                 <p className="text-[11px] text-teal-800">
-                  {simulation.telemetry.nearest_corridor?.band_label_pt}
+                  {tri(
+                    locale,
+                    simulation.telemetry.nearest_corridor?.band_label_pt ?? "",
+                    simulation.telemetry.nearest_corridor?.band_label_en ?? simulation.telemetry.nearest_corridor?.band_label_pt ?? "",
+                    simulation.telemetry.nearest_corridor?.band_label_fr ?? simulation.telemetry.nearest_corridor?.band_label_en ?? simulation.telemetry.nearest_corridor?.band_label_pt ?? "",
+                  )}
                 </p>
               </div>
 
@@ -643,7 +673,7 @@ export default function GeoIntelligencePage() {
                 {(portfolio?.by_country ?? []).map((row) => (
                   <tr key={row.country} className="hover:bg-zinc-50">
                     <td className="py-2 pr-3 font-medium text-zinc-800">
-                      {portfolio?.countries_catalog[row.country]?.name_pt ?? row.country} ({row.country})
+                      {localizeCountry(row.country, portfolio?.countries_catalog[row.country]?.name_pt ?? row.country, locale)} ({row.country})
                     </td>
                     <td className="py-2 px-2 text-right text-teal-700 font-semibold">
                       {row.mapped_count}
@@ -701,16 +731,22 @@ export default function GeoIntelligencePage() {
                     >
                       {proj.name}
                     </Link>
-                    <Badge variant="info">{proj.country}</Badge>
+                    <Badge variant="info">{localizeCountry(proj.country, proj.country, locale)}</Badge>
                   </div>
                   <p className="text-zinc-500">
-                    {proj.company_name} · {proj.sector}
+                    {proj.company_name} · {localizeProjectSector(proj.sector, proj.sector, locale)}
                   </p>
                   <p className="font-mono text-[11px] text-zinc-600">
                     {proj.latitude.toFixed(4)}, {proj.longitude.toFixed(4)} · {formatUsd(proj.investment_usd)}
                   </p>
                   <p className="text-[11px] text-teal-700">
-                    {proj.nearest_corridor?.name_pt} ({proj.nearest_corridor?.distance_km ?? "—"} km)
+                    {tri(
+                      locale,
+                      proj.nearest_corridor?.name_pt ?? "—",
+                      proj.nearest_corridor?.name_en ?? proj.nearest_corridor?.name_pt ?? "—",
+                      proj.nearest_corridor?.name_fr ?? proj.nearest_corridor?.name_en ?? proj.nearest_corridor?.name_pt ?? "—",
+                    )}{" "}
+                    ({proj.nearest_corridor?.distance_km ?? "—"} km)
                   </p>
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-zinc-100 pt-2">

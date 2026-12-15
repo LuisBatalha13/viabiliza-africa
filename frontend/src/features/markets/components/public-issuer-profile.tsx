@@ -21,6 +21,7 @@ import { MarketingShell } from "@/features/marketing/components/marketing-shell"
 import { PriceChartPro } from "@/features/markets/components/price-chart-pro";
 import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
+import { localizeProjectSector } from "@/lib/i18n/project-labels";
 import type { PublicMarketCompanyProfileResponse } from "@/lib/types/markets";
 
 export function PublicIssuerProfile({ ticker }: { ticker: string }) {
@@ -83,7 +84,7 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="warning">{c.exchange_code}</Badge>
-                    <Badge variant="info">{c.sector}</Badge>
+                    <Badge variant="info">{localizeProjectSector(c.sector, c.sector, locale)}</Badge>
                     <span className="font-mono text-xs text-zinc-500">
                       {c.ticker} · ISIN {c.isin || "—"}
                     </span>
@@ -161,7 +162,7 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                 <div className="flex flex-wrap gap-2">
                   <Link href="/planos/checkout?plan=markets_investor&cycle=pass_24h&currency=AOA">
                     <Button variant="secondary" size="sm">
-                      Passe 24h (5.000 Kz)
+                      {t3("Passe 24h (5.000 Kz)", "24h Pass (5,000 AOA)", "Pass 24h (5 000 Kz)")}
                       <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
                     </Button>
                   </Link>

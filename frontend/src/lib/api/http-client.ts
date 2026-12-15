@@ -1,5 +1,31 @@
+import { getStoredLocale, type AppLocale } from "@/i18n";
+import { tri } from "@/i18n/tri";
 import { tokenStore } from "@/lib/auth/token-store";
 import type { ApiErrorShape } from "@/lib/types/auth";
+
+function activeLocale(): AppLocale {
+  return getStoredLocale();
+}
+
+function l3(pt: string, en: string, fr: string): string {
+  return tri(activeLocale(), pt, en, fr);
+}
+
+const PUBLIC_NO_REDIRECT_PREFIXES = [
+  "/login",
+  "/signup",
+  "/recover-password",
+  "/recuperar-password",
+  "/reset-password",
+  "/pending-approval",
+  "/markets",
+  "/bolsa",
+  "/planos",
+  "/summit",
+  "/privacidade",
+  "/termos",
+  "/verify",
+];
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "/api/v1";
@@ -45,7 +71,11 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise
     }).catch((error) => {
       if (isTimeoutError(error)) {
         throw new ApiError(
-          "O servidor demorou demasiado a responder (timeout). Verifique a ligação e tente novamente.",
+          l3(
+            "O servidor demorou demasiado a responder (timeout). Verifique a ligação e tente novamente.",
+            "Server timed out. Check your connection and try again.",
+            "Le serveur a mis trop de temps à répondre. Vérifiez votre connexion et réessayez.",
+          ),
           408,
         );
       }
@@ -66,6 +96,7 @@ async function parseJsonSafe(response: Response) {
 function buildHeaders(withAuth: boolean, contentType?: string): HeadersInit {
   const headers: HeadersInit = {
     "bypass-tunnel-reminder": "true",
+    "Accept-Language": activeLocale(),
   };
   if (contentType) headers["Content-Type"] = contentType;
   if (withAuth) {
@@ -98,10 +129,14 @@ async function tryRefreshToken(): Promise<boolean> {
       .catch(() => {
         tokenStore.clear();
         if (typeof window !== "undefined") {
-          const redirect = encodeURIComponent(
-            `${window.location.pathname}${window.location.search}`,
-          );
-          window.location.href = `/login?redirect=${redirect}`;
+          const path = window.location.pathname;
+          const isPublic = path === "/" || PUBLIC_NO_REDIRECT_PREFIXES.some((p) => path.startsWith(p));
+          if (!isPublic) {
+            const redirect = encodeURIComponent(
+              `${window.location.pathname}${window.location.search}`,
+            );
+            window.location.href = `/login?redirect=${redirect}`;
+          }
         }
         return false;
       })
@@ -119,10 +154,18 @@ async function handleResponse<T>(response: Response): Promise<T> {
     const err = (data as ApiErrorShape).error;
     const fallback =
       response.status === 503
-        ? "Serviço temporariamente indisponível. Tente novamente em instantes."
+        ? l3(
+            "Serviço temporariamente indisponível. Tente novamente em instantes.",
+            "Service temporarily unavailable. Please try again shortly.",
+            "Service temporairement indisponible. Veuillez réessayer dans un instant.",
+          )
         : response.status === 500
-          ? "Erro interno no servidor. Confirme migrations Supabase e o backend."
-          : `Erro HTTP ${response.status}`;
+          ? l3(
+              "Erro interno no servidor. Confirme o estado do backend.",
+              "Internal server error. Please try again later.",
+              "Erreur interne du serveur. Veuillez réessayer plus tard.",
+            )
+          : l3(`Erro HTTP ${response.status}`, `HTTP Error ${response.status}`, `Erreur HTTP ${response.status}`);
     const message = err?.message ?? err?.code ?? fallback;
     throw new ApiError(message, response.status, err?.details, err?.code, err?.email);
   }
@@ -148,7 +191,11 @@ export async function apiRequest<T>(
     if (error instanceof ApiError) throw error;
     if (isTimeoutError(error)) {
       throw new ApiError(
-        "O servidor demorou demasiado a responder (timeout). Verifique a ligação e tente novamente.",
+        l3(
+          "O servidor demorou demasiado a responder (timeout). Verifique a ligação e tente novamente.",
+          "Server timed out. Check your connection and try again.",
+          "Le serveur a mis trop de temps à répondre. Vérifiez votre connexion et réessayez.",
+        ),
         408,
       );
     }
@@ -169,7 +216,7 @@ export async function apiUpload<T>(
   method: "POST" | "PATCH" = "POST",
   retried = false,
 ): Promise<T> {
-  const headers: HeadersInit = {};
+  const headers: HeadersInit = { "Accept-Language": activeLocale() };
   const accessToken = tokenStore.getAccessToken();
   if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
@@ -192,7 +239,7 @@ export async function apiBlob(
   path: string,
   retried = false,
 ): Promise<{ blob: Blob; filename: string }> {
-  const headers: HeadersInit = {};
+  const headers: HeadersInit = { "Accept-Language": activeLocale() };
   const accessToken = tokenStore.getAccessToken();
   if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
@@ -212,7 +259,7 @@ export async function apiBlob(
     const message =
       (data as ApiErrorShape).error?.message ??
       (data as ApiErrorShape).error?.code ??
-      `Erro HTTP ${response.status}`;
+      l3(`Erro HTTP ${response.status}`, `HTTP Error ${response.status}`, `Erreur HTTP ${response.status}`);
     throw new ApiError(message, response.status);
   }
 
@@ -228,7 +275,10 @@ export async function apiBlobPost(
   body?: unknown,
   retried = false,
 ): Promise<{ blob: Blob; filename: string }> {
-  const headers: HeadersInit = { "Content-Type": "application/json" };
+  const headers: HeadersInit = {
+    "Content-Type": "application/json",
+    "Accept-Language": activeLocale(),
+  };
   const accessToken = tokenStore.getAccessToken();
   if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
 
@@ -249,7 +299,7 @@ export async function apiBlobPost(
     const message =
       (data as ApiErrorShape).error?.message ??
       (data as ApiErrorShape).error?.code ??
-      `Erro HTTP ${response.status}`;
+      l3(`Erro HTTP ${response.status}`, `HTTP Error ${response.status}`, `Erreur HTTP ${response.status}`);
     throw new ApiError(message, response.status);
   }
 

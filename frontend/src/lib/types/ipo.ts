@@ -2,6 +2,7 @@ export interface AfricanExchangeSpec {
   code: string;
   name_pt: string;
   name_en: string;
+  name_fr?: string;
   country: string;
   currency: string;
   regulator: string;
@@ -21,6 +22,7 @@ export interface IpoChecklistItem {
   group: string;
   label_pt: string;
   label_en: string;
+  label_fr?: string;
 }
 
 export interface IpoDeliverableSpec {
@@ -28,6 +30,7 @@ export interface IpoDeliverableSpec {
   doc_type: string;
   label_pt: string;
   label_en: string;
+  label_fr?: string;
 }
 
 export interface IpoCatalogResponse {

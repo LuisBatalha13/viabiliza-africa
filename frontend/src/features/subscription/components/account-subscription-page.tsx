@@ -22,6 +22,7 @@ import { ErpBillingPanel } from "@/features/subscription/components/erp-billing-
 import { PricingShell } from "@/features/subscription/components/pricing-shell";
 
 import { subscriptionApi } from "@/lib/api/subscription-api";
+import { getPlanDescription, getPlanDisplayName } from "@/lib/data/pricing-plans";
 
 import { ApiError } from "@/lib/api/http-client";
 
@@ -143,18 +144,36 @@ function CapabilityRow({
 
 
 
+function translateLimitLabel(val: string | null | undefined, locale: AppLocale): string {
+  const raw = (val ?? "").trim();
+  if (!raw) return "—";
+  if (raw.toLowerCase() === "ilimitado") return tri(locale, "Ilimitado", "Unlimited", "Illimité");
+  return raw;
+}
+
+function translateSlaLabel(val: string | null | undefined, locale: AppLocale): string {
+  const raw = (val ?? "").trim();
+  if (!raw) return "—";
+  const low = raw.toLowerCase();
+  if (low === "prioritário (24h)") return tri(locale, "Prioritário (24h)", "Priority (24h)", "Prioritaire (24h)");
+  if (low === "dedicado (4h)") return tri(locale, "Dedicado (4h)", "Dedicated (4h)", "Dédié (4h)");
+  if (low === "prioritário") return tri(locale, "Prioritário", "Priority", "Prioritaire");
+  if (low === "email (48h)") return tri(locale, "Email (48h)", "Email (48h)", "E-mail (48h)");
+  return raw;
+}
+
 function buildCapabilityRows(cap: PlanCapabilities, locale: AppLocale, intlLocale: string) {
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   return [
     {
       label: t3("Projectos activos", "Active projects", "Projets actifs"),
       enabled: true,
-      detail: cap.projects_limit_label,
+      detail: translateLimitLabel(cap.projects_limit_label, locale),
     },
     {
       label: t3("Ingestão automática / scraping", "Auto-ingestion / scraping", "Ingestion auto / scraping"),
       enabled: cap.auto_ingestion_enabled,
-      detail: cap.scraping_limit_label,
+      detail: translateLimitLabel(cap.scraping_limit_label, locale),
     },
     {
       label: "Monte Carlo",
@@ -188,12 +207,12 @@ function buildCapabilityRows(cap: PlanCapabilities, locale: AppLocale, intlLocal
     {
       label: t3("Utilizadores na equipa", "Team members", "Membres d'équipe"),
       enabled: true,
-      detail: cap.team_members_limit_label,
+      detail: translateLimitLabel(cap.team_members_limit_label, locale),
     },
     {
       label: t3("Suporte", "Support", "Assistance"),
       enabled: true,
-      detail: cap.support_sla ?? "—",
+      detail: translateSlaLabel(cap.support_sla, locale),
     },
   ];
 }
@@ -220,9 +239,12 @@ export function AccountSubscriptionPage() {
 
 
   useEffect(() => {
-
-    if (!authLoading && isAuthenticated) void load();
-
+    if (authLoading) return;
+    if (isAuthenticated) {
+      void load();
+    } else {
+      setLoading(false);
+    }
   }, [authLoading, isAuthenticated]);
 
 
@@ -285,11 +307,13 @@ export function AccountSubscriptionPage() {
           </p>
           <p className="mt-2 font-[family-name:var(--font-poppins)] text-3xl font-bold">
             {plan?.emoji ? `${plan.emoji} ` : ""}
-            {plan?.name ?? "—"}
+            {plan ? getPlanDisplayName(plan, locale) : "—"}
           </p>
-          <p className="mt-2 text-sm text-white/70">{plan?.description}</p>
+          <p className="mt-2 text-sm text-white/70">
+            {plan ? getPlanDescription(plan as never, locale) : ""}
+          </p>
           {capabilities?.support_sla ? (
-            <p className="mt-3 text-xs text-white/60">SLA: {capabilities.support_sla}</p>
+            <p className="mt-3 text-xs text-white/60">SLA: {translateSlaLabel(capabilities.support_sla, locale)}</p>
           ) : null}
           {subscription?.ends_at ? (
             <p className="mt-2 text-xs text-white/50">
@@ -336,11 +360,14 @@ export function AccountSubscriptionPage() {
             {t3("Funcionalidades incluídas", "Included features", "Fonctionnalités incluses")}
           </h2>
           <p className="mt-1 text-sm text-zinc-500">
-            {t3(
-              `O que o sistema permite com o plano «${capabilities.plan_name}»`,
-              `Capabilities enabled under the "${capabilities.plan_name}" plan`,
-              `Capacités incluses dans l'offre « ${capabilities.plan_name} »`,
-            )}
+            {(() => {
+              const pName = getPlanDisplayName({ code: capabilities.plan_code, name: capabilities.plan_name }, locale);
+              return t3(
+                `O que o sistema permite com o plano «${pName}»`,
+                `Capabilities enabled under the "${pName}" plan`,
+                `Capacités incluses dans l'offre « ${pName} »`,
+              );
+            })()}
           </p>
 
           <ul className="mt-5 grid gap-2 sm:grid-cols-2">

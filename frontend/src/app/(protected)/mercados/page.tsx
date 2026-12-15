@@ -174,7 +174,11 @@ export default function MercadosPage() {
       }
       await loadWatchlistAndAlerts();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao actualizar Watchlist");
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao actualizar Watchlist", "Error updating Watchlist", "Erreur lors de la mise à jour de la Watchlist"),
+      );
     }
   }
 
@@ -440,11 +444,15 @@ export default function MercadosPage() {
               <p className="text-[10px] text-slate-300">{tri(locale, "Retorno anual em dividendos", "Annual dividend yield", "Rendement annuel en dividendes")}</p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">Angola OT-NR 5A (Rf AOA)</p>
+              <p className="text-[10px] font-semibold uppercase text-slate-300">
+                {tri(locale, "Angola OT-NR 5A (Rf AOA)", "Angola OT-NR 5Y (Rf AOA)", "Angola OT-NR 5A (Rf AOA)")}
+              </p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-white">
                 {summary.angola_otnr_5y_pct.toFixed(2)}%
               </p>
-              <p className="text-[10px] text-slate-300">OT-ME USD 5A: {summary.angola_otme_usd_pct.toFixed(2)}%</p>
+              <p className="text-[10px] text-slate-300">
+                {tri(locale, "OT-ME USD 5A:", "OT-ME USD 5Y:", "OT-ME USD 5A :")} {summary.angola_otme_usd_pct.toFixed(2)}%
+              </p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale, "Câmbio Pivot (USD)", "Pivot FX Rate (USD)", "Taux de Change Pivot (USD)")}</p>

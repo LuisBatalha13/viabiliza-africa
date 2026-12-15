@@ -920,7 +920,14 @@ export function ImportsDashboardView() {
                       <div className="flex items-center gap-2">
                         <Badge variant="warning">{opp.province_label}</Badge>
                         <Badge variant="info">
-                          {tri(locale, opp.commodity_label_pt, opp.commodity_label_en, opp.commodity_label_en)}
+                          {opp.commodity_label_fr || opp.commodity_label_en || opp.commodity_label_pt
+                            ? tri(
+                                locale,
+                                opp.commodity_label_pt,
+                                opp.commodity_label_en,
+                                opp.commodity_label_fr ?? opp.commodity_label_en,
+                              )
+                            : "—"}
                         </Badge>
                         {opp.hs_prefix ? <Badge variant="default">SH {opp.hs_prefix}</Badge> : null}
                       </div>
@@ -931,11 +938,11 @@ export function ImportsDashboardView() {
 
                     <div>
                       <h3 className="text-base font-bold text-slate-900">
-                        {tri(locale, opp.recommended_plant_pt, opp.recommended_plant_en, opp.recommended_plant_en)}
+                        {tri(locale, opp.recommended_plant_pt, opp.recommended_plant_en, opp.recommended_plant_fr ?? opp.recommended_plant_en)}
                       </h3>
                       <p className="mt-1 text-xs text-slate-600">
                         {tri(locale, "Categoria INE vinculada:", "Linked INE category:", "Catégorie INE liée :")}{" "}
-                        <strong>{opp.ine_category_name}</strong> ·{" "}
+                        <strong>{localizeIneCategory(opp.ine_category_name, opp.ine_category_name, null, locale)}</strong> ·{" "}
                         {tri(locale, "Lacuna IMI", "IMI Gap", "Déficit IMI")}{" "}
                         <strong>{opp.ine_imi_pct.toFixed(1)}%</strong> ·{" "}
                         {tri(locale, "Crescimento", "Growth", "Croissance")}{" "}
@@ -1473,7 +1480,11 @@ export function ImportsDashboardView() {
                   {statistics.map((st) => (
                     <tr key={st.id} className="hover:bg-slate-50">
                       <td className="px-4 py-2.5 font-semibold">{st.period}</td>
-                      <td className="px-4 py-2.5">{st.product_label || st.category_code}</td>
+                      <td className="px-4 py-2.5">
+                        {st.category_code
+                          ? localizeIneCategory(st.category_code, st.product_label, null, locale)
+                          : st.product_label || "—"}
+                      </td>
                       <td className="px-4 py-2.5 font-mono">{st.hs_code || "—"}</td>
                       <td className="px-4 py-2.5">{fmtCompactMoney(st.import_value_aoa, "AOA", intlLocale)}</td>
                       <td className="px-4 py-2.5">{fmtCompactMoney(st.import_value_usd, "USD", intlLocale)}</td>

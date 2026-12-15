@@ -82,7 +82,7 @@ export function EcosystemProgramsPanel() {
         setSelectedPartnershipId(ov.partnerships[0]!.id);
       }
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao carregar ecossistema");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao carregar ecossistema", "Error loading ecosystem", "Erreur lors du chargement de l'écosystème"));
     } finally {
       setLoading(false);
     }
@@ -102,7 +102,7 @@ export function EcosystemProgramsPanel() {
       toast.success(t3("Plano Piloto de 90 Dias inicializado (Mês 1 a Mês 3)!", "90-Day Pilot initialized!", "Pilote 90 Jours initialisé !"));
       await loadData();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao inicializar piloto");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao inicializar piloto", "Error initializing pilot", "Erreur d'initialisation du pilote"));
     }
   }
 
@@ -111,7 +111,7 @@ export function EcosystemProgramsPanel() {
       await ecosystemApi.updatePilotMilestone(m.id, patch);
       await loadData();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao actualizar meta");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao actualizar meta", "Error updating milestone", "Erreur de mise à jour du jalon"));
     }
   }
 
@@ -134,7 +134,7 @@ export function EcosystemProgramsPanel() {
       setCertLicense("");
       await loadData();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao emitir certificado");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao emitir certificado", "Error issuing certificate", "Erreur d'émission du certificat"));
     } finally {
       setCertSaving(false);
     }
@@ -159,7 +159,7 @@ export function EcosystemProgramsPanel() {
       setCohEmail("");
       await loadData();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao registar turma");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao registar turma", "Error creating cohort", "Erreur de création de la cohorte"));
     } finally {
       setCohSaving(false);
     }
@@ -182,7 +182,7 @@ export function EcosystemProgramsPanel() {
       setRevAmount("");
       await loadData();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao registar partilha");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao registar partilha", "Error recording split", "Erreur d'enregistrement du partage"));
     } finally {
       setRevSaving(false);
     }
@@ -311,7 +311,7 @@ export function EcosystemProgramsPanel() {
                         <div className="h-full rounded-full bg-teal-600" style={{ width: `${pct}%` }} />
                       </div>
                       <p className="text-[11px] text-zinc-500">
-                        Progresso: <strong className="font-mono">{m.actual_value} / {m.target_value}</strong> ({pct}%)
+                        {t3("Progresso:", "Progress:", "Progrès :")} <strong className="font-mono">{m.actual_value} / {m.target_value}</strong> ({pct}%)
                       </p>
                     </div>
                     <div className="flex items-center gap-2">
@@ -350,7 +350,7 @@ export function EcosystemProgramsPanel() {
         <div className="space-y-4">
           <form onSubmit={(e) => void handleIssueCert(e)} className="grid gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 sm:grid-cols-5">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-zinc-700">Programa / Ordem</label>
+              <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Programa / Ordem", "Program / Order", "Programme / Ordre")}</label>
               <select
                 value={certProgram}
                 onChange={(e) => setCertProgram(e.target.value as CertificationProgramCode)}
@@ -361,19 +361,19 @@ export function EcosystemProgramsPanel() {
                 ))}
               </select>
             </div>
-            <Input label="Nome do Titular *" value={certName} onChange={(e) => setCertName(e.target.value)} required />
+            <Input label={t3("Nome do Titular *", "Holder Name *", "Nom du Titulaire *")} value={certName} onChange={(e) => setCertName(e.target.value)} required />
             <Input label="E-mail *" type="email" value={certEmail} onChange={(e) => setCertEmail(e.target.value)} required />
             <div className="flex items-end gap-2">
               <div className="w-24">
-                <Input label="Nota (%)" type="number" min={0} max={100} value={certScore} onChange={(e) => setCertScore(e.target.value)} />
+                <Input label={t3("Nota (%)", "Score (%)", "Note (%)")} type="number" min={0} max={100} value={certScore} onChange={(e) => setCertScore(e.target.value)} />
               </div>
               <Button type="submit" size="sm" loading={certSaving}>
                 <Plus className="h-3.5 w-3.5" />
-                Emitir
+                {t3("Emitir", "Issue", "Émettre")}
               </Button>
             </div>
             <div className="sm:col-span-2">
-              <Input label="Cédula da Ordem (Opcional)" placeholder="Ex.: Cédula OEA / OCPCA / OEAng" value={certLicense} onChange={(e) => setCertLicense(e.target.value)} />
+              <Input label={t3("Cédula da Ordem (Opcional)", "Professional License (Optional)", "Licence Professionnelle (Optionnel)")} placeholder={t3("Ex.: Cédula OEA / OCPCA / OEAng", "e.g. Order License ID", "Ex. : N° Ordre / Licence")} value={certLicense} onChange={(e) => setCertLicense(e.target.value)} />
             </div>
           </form>
 
@@ -381,11 +381,11 @@ export function EcosystemProgramsPanel() {
             <table className="min-w-full divide-y divide-zinc-200 text-xs">
               <thead className="bg-zinc-50 text-left text-[11px] font-semibold uppercase text-zinc-500">
                 <tr>
-                  <th className="px-3 py-2">Código &amp; Programa</th>
-                  <th className="px-3 py-2">Titular</th>
-                  <th className="px-3 py-2">Nota</th>
-                  <th className="px-3 py-2">Estado</th>
-                  <th className="px-3 py-2">Verificação</th>
+                  <th className="px-3 py-2">{t3("Código & Programa", "Code & Program", "Code & Programme")}</th>
+                  <th className="px-3 py-2">{t3("Titular", "Holder", "Titulaire")}</th>
+                  <th className="px-3 py-2">{t3("Nota", "Score", "Note")}</th>
+                  <th className="px-3 py-2">{t3("Estado", "Status", "Statut")}</th>
+                  <th className="px-3 py-2">{t3("Verificação", "Verification", "Vérification")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 bg-white">
@@ -405,7 +405,7 @@ export function EcosystemProgramsPanel() {
                     </td>
                     <td className="px-3 py-2">
                       <Link href={`/verify/certificate/${c.certificate_code}`} target="_blank" className="inline-flex items-center gap-1 font-medium text-teal-700 hover:underline">
-                        Validar QR <ExternalLink className="h-3 w-3" />
+                        {t3("Validar QR", "Verify QR", "Vérifier QR")} <ExternalLink className="h-3 w-3" />
                       </Link>
                     </td>
                   </tr>
@@ -419,17 +419,17 @@ export function EcosystemProgramsPanel() {
       {tab === "cohorts" ? (
         <div className="space-y-4">
           <form onSubmit={(e) => void handleCreateCohort(e)} className="grid gap-3 rounded-xl border border-teal-200 bg-teal-50/40 p-3.5 sm:grid-cols-5">
-            <Input label="Universidade *" placeholder="Universidade Agostinho Neto" value={cohUniv} onChange={(e) => setCohUniv(e.target.value)} required />
-            <Input label="Disciplina / Curso *" placeholder="Avaliação de Projectos" value={cohCourse} onChange={(e) => setCohCourse(e.target.value)} required />
-            <Input label="Docente Responsável *" value={cohLecturer} onChange={(e) => setCohLecturer(e.target.value)} required />
-            <Input label="E-mail Docente *" type="email" value={cohEmail} onChange={(e) => setCohEmail(e.target.value)} required />
+            <Input label={t3("Universidade *", "University *", "Université *")} placeholder="Universidade Agostinho Neto / UCT" value={cohUniv} onChange={(e) => setCohUniv(e.target.value)} required />
+            <Input label={t3("Disciplina / Curso *", "Course / Subject *", "Cours / Discipline *")} placeholder={t3("Avaliação de Projectos", "Project Appraisal", "Évaluation de Projets")} value={cohCourse} onChange={(e) => setCohCourse(e.target.value)} required />
+            <Input label={t3("Docente Responsável *", "Lead Lecturer *", "Enseignant Responsable *")} value={cohLecturer} onChange={(e) => setCohLecturer(e.target.value)} required />
+            <Input label={t3("E-mail Docente *", "Lecturer Email *", "E-mail Enseignant *")} type="email" value={cohEmail} onChange={(e) => setCohEmail(e.target.value)} required />
             <div className="flex items-end gap-2">
               <div className="w-24">
-                <Input label="Licenças" type="number" min={1} value={cohSeats} onChange={(e) => setCohSeats(e.target.value)} />
+                <Input label={t3("Licenças", "Seats", "Licences")} type="number" min={1} value={cohSeats} onChange={(e) => setCohSeats(e.target.value)} />
               </div>
               <Button type="submit" size="sm" loading={cohSaving}>
                 <Plus className="h-3.5 w-3.5" />
-                Criar
+                {t3("Criar", "Create", "Créer")}
               </Button>
             </div>
           </form>
@@ -438,11 +438,11 @@ export function EcosystemProgramsPanel() {
             <table className="min-w-full divide-y divide-zinc-200 text-xs">
               <thead className="bg-zinc-50 text-left text-[11px] font-semibold uppercase text-zinc-500">
                 <tr>
-                  <th className="px-3 py-2">Turma / Universidade</th>
-                  <th className="px-3 py-2">Docente</th>
-                  <th className="px-3 py-2">Licenças (Uso/Total)</th>
-                  <th className="px-3 py-2">TFCs &amp; Dissertações</th>
-                  <th className="px-3 py-2">Estágios</th>
+                  <th className="px-3 py-2">{t3("Turma / Universidade", "Cohort / University", "Cohorte / Université")}</th>
+                  <th className="px-3 py-2">{t3("Docente", "Lecturer", "Enseignant")}</th>
+                  <th className="px-3 py-2">{t3("Licenças (Uso/Total)", "Seats (Used/Total)", "Licences (Util./Total)")}</th>
+                  <th className="px-3 py-2">{t3("TFCs & Dissertações", "Research Outputs", "Mémoires & Recherche")}</th>
+                  <th className="px-3 py-2">{t3("Estágios", "Internships", "Stages")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 bg-white">
@@ -488,52 +488,52 @@ export function EcosystemProgramsPanel() {
 
           <form onSubmit={(e) => void handleRecordRevenue(e)} className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3.5 sm:grid-cols-6">
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-xs font-medium text-zinc-700">Categoria Elegível *</label>
+              <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Categoria Elegível *", "Eligible Stream *", "Catégorie Éligible *")}</label>
               <select
                 value={revStream}
                 onChange={(e) => setRevStream(e.target.value as JointRevenueStream)}
                 className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
               >
-                <option value="training">Formação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)</option>
-                <option value="certification">Certificação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)</option>
+                <option value="training">{t3("Formação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)", "Joint Training (80% Viab. / 10% Partner / 10% Fund)", "Formation Conjointe (80% Viab. / 10% Part. / 10% Fonds)")}</option>
+                <option value="certification">{t3("Certificação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)", "Joint Certification (80% Viab. / 10% Partner / 10% Fund)", "Certification Conjointe (80% Viab. / 10% Part. / 10% Fonds)")}</option>
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700">Ordem / Universidade</label>
+              <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Ordem / Universidade", "Order / University", "Ordre / Université")}</label>
               <select
                 value={revPartnerId}
                 onChange={(e) => setRevPartnerId(e.target.value)}
                 className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
               >
-                <option value="">Geral / Sem filtro</option>
+                <option value="">{t3("Geral / Sem filtro", "General / Unfiltered", "Général / Sans filtre")}</option>
                 {partnerships.map((p) => (
                   <option key={p.id} value={p.id}>{p.acronym || p.institution_name}</option>
                 ))}
               </select>
             </div>
-            <Input label="Descrição *" placeholder="Turma EAC Turma 1" value={revDesc} onChange={(e) => setRevDesc(e.target.value)} required />
+            <Input label={t3("Descrição *", "Description *", "Description *")} placeholder={t3("Turma EAC Turma 1", "EAC Cohort 1", "Cohorte EAC 1")} value={revDesc} onChange={(e) => setRevDesc(e.target.value)} required />
             <div className="flex gap-2">
               <div className="w-20">
-                <label className="mb-1 block text-xs font-medium text-zinc-700">Moeda</label>
+                <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Moeda", "Ccy", "Devise")}</label>
                 <select value={revCurrency} onChange={(e) => setRevCurrency(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-2 py-2 text-xs">
                   <option value="AOA">AOA</option>
                   <option value="USD">USD</option>
                 </select>
               </div>
-              <Input label="Valor Bruto *" type="number" min={1} value={revAmount} onChange={(e) => setRevAmount(e.target.value)} required />
+              <Input label={t3("Valor Bruto *", "Gross Amount *", "Montant Brut *")} type="number" min={1} value={revAmount} onChange={(e) => setRevAmount(e.target.value)} required />
             </div>
             <div className="flex items-end">
               <Button type="submit" size="sm" loading={revSaving} className="w-full justify-center">
-                Registar Split
+                {t3("Registar Split", "Record Split", "Enregistrer Split")}
               </Button>
             </div>
             <div className="sm:col-span-4">
-              <Input label="Aplicação Fundo Desenvolvimento (10%)" value={revFundNote} onChange={(e) => setRevFundNote(e.target.value)} />
+              <Input label={t3("Aplicação Fundo Desenvolvimento (10%)", "Development Fund Allocation (10%)", "Affectation Fonds Dév. (10%)")} value={revFundNote} onChange={(e) => setRevFundNote(e.target.value)} />
             </div>
             <div className="sm:col-span-2 flex items-center justify-end text-[11px] font-mono text-zinc-700">
               {grossNum > 0
-                ? `Viab: ${(grossNum * vPct / 100).toLocaleString()} · Parceiro: ${(grossNum * pPct / 100).toLocaleString()} · Fundo: ${(grossNum * fPct / 100).toLocaleString()}`
-                : "Pré-visualização automática"}
+                ? `Viab: ${(grossNum * vPct / 100).toLocaleString(intlLocale)} · ${t3("Parceiro", "Partner", "Partenaire")}: ${(grossNum * pPct / 100).toLocaleString(intlLocale)} · ${t3("Fundo", "Fund", "Fonds")}: ${(grossNum * fPct / 100).toLocaleString(intlLocale)}`
+                : t3("Pré-visualização automática", "Automatic preview", "Aperçu automatique")}
             </div>
           </form>
 
@@ -541,11 +541,11 @@ export function EcosystemProgramsPanel() {
             <div className="grid gap-3 sm:grid-cols-3">
               {Object.entries(totalsByCcy).map(([ccy, t]) => (
                 <div key={ccy} className="rounded-xl border border-zinc-200 bg-white p-3 text-xs space-y-1">
-                  <p className="font-bold text-zinc-900">Consolidado ({ccy})</p>
-                  <p>Bruto Formação/Cert.: <strong className="font-mono">{t.gross.toLocaleString(intlLocale)}</strong></p>
+                  <p className="font-bold text-zinc-900">{t3("Consolidado", "Consolidated", "Consolidé")} ({ccy})</p>
+                  <p>{t3("Bruto Formação/Cert.:", "Gross Training/Cert.:", "Brut Formation/Cert. :")} <strong className="font-mono">{t.gross.toLocaleString(intlLocale)}</strong></p>
                   <p>ViabilizA+ África: <strong className="font-mono text-teal-700">{t.viabiliza.toLocaleString(intlLocale)}</strong></p>
-                  <p>Ordem / Universidade: <strong className="font-mono text-blue-700">{t.partner.toLocaleString(intlLocale)}</strong></p>
-                  <p>Fundo Desenvolvimento (10%): <strong className="font-mono text-amber-700">{t.fund.toLocaleString(intlLocale)}</strong></p>
+                  <p>{t3("Ordem / Universidade:", "Order / University:", "Ordre / Université :")} <strong className="font-mono text-blue-700">{t.partner.toLocaleString(intlLocale)}</strong></p>
+                  <p>{t3("Fundo Desenvolvimento (10%):", "Development Fund (10%):", "Fonds de Dév. (10%) :")} <strong className="font-mono text-amber-700">{t.fund.toLocaleString(intlLocale)}</strong></p>
                 </div>
               ))}
             </div>
@@ -555,12 +555,12 @@ export function EcosystemProgramsPanel() {
             <table className="min-w-full divide-y divide-zinc-200 text-xs">
               <thead className="bg-zinc-50 text-left text-[11px] font-semibold uppercase text-zinc-500">
                 <tr>
-                  <th className="px-3 py-2">Acção</th>
-                  <th className="px-3 py-2">Regra</th>
-                  <th className="px-3 py-2">Bruto</th>
+                  <th className="px-3 py-2">{t3("Acção", "Action", "Action")}</th>
+                  <th className="px-3 py-2">{t3("Regra", "Rule", "Règle")}</th>
+                  <th className="px-3 py-2">{t3("Bruto", "Gross", "Brut")}</th>
                   <th className="px-3 py-2">ViabilizA+</th>
-                  <th className="px-3 py-2">Ordem/Univ.</th>
-                  <th className="px-3 py-2">Fundo 10%</th>
+                  <th className="px-3 py-2">{t3("Ordem/Univ.", "Order/Univ.", "Ordre/Univ.")}</th>
+                  <th className="px-3 py-2">{t3("Fundo 10%", "10% Fund", "Fonds 10%")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 bg-white">
@@ -572,14 +572,14 @@ export function EcosystemProgramsPanel() {
                     </td>
                     <td className="px-3 py-2">
                       <Badge variant={s.revenue_stream === "training" ? "info" : "success"}>
-                        {s.revenue_stream === "training" ? "Formação" : "Certificação"}{" "}
+                        {s.revenue_stream === "training" ? t3("Formação", "Training", "Formation") : t3("Certificação", "Certification", "Certification")}{" "}
                         {Math.round(Number(s.viabiliza_share_pct || 80))}/{Math.round(Number(s.partner_share_pct || 10))}/{Math.round(Number(s.fund_share_pct || 10))}
                       </Badge>
                     </td>
-                    <td className="px-3 py-2 font-mono">{Number(s.gross_amount).toLocaleString()} {s.currency}</td>
-                    <td className="px-3 py-2 font-mono text-teal-800">{Number(s.viabiliza_amount).toLocaleString()}</td>
-                    <td className="px-3 py-2 font-mono text-blue-800">{Number(s.partner_amount).toLocaleString()}</td>
-                    <td className="px-3 py-2 font-mono text-amber-800">{Number(s.fund_amount).toLocaleString()}</td>
+                    <td className="px-3 py-2 font-mono">{Number(s.gross_amount).toLocaleString(intlLocale)} {s.currency}</td>
+                    <td className="px-3 py-2 font-mono text-teal-800">{Number(s.viabiliza_amount).toLocaleString(intlLocale)}</td>
+                    <td className="px-3 py-2 font-mono text-blue-800">{Number(s.partner_amount).toLocaleString(intlLocale)}</td>
+                    <td className="px-3 py-2 font-mono text-amber-800">{Number(s.fund_amount).toLocaleString(intlLocale)}</td>
                   </tr>
                 ))}
               </tbody>

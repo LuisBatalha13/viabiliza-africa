@@ -27,6 +27,7 @@ import { MarketingShell } from "@/features/marketing/components/marketing-shell"
 import { ProprietaryIndicesExplorer } from "@/features/markets/components/proprietary-indices-explorer";
 import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
+import { getPlanDescription, getPlanDisplayName } from "@/lib/data/pricing-plans";
 import { periodLabel, periodSuffix, resolveDisplayAoa } from "@/lib/pricing/plan-price";
 import type { PublicMarketsSnapshotResponse } from "@/lib/types/markets";
 import type { BillingPeriod, SubscriptionPlan } from "@/lib/types/subscription";
@@ -105,7 +106,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
               >
                 <span className="font-bold text-white">{c.ticker.slice(0, 4)}</span>
                 <span className="font-mono text-white/80">
-                  {c.latest_price.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} Kz
+                  {c.latest_price.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} AOA
                 </span>
                 <span className={isPos ? "font-semibold text-emerald-400" : "font-semibold text-rose-400"}>
                   {isPos ? "+" : ""}
@@ -161,22 +162,38 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
             <div className="grid grid-cols-2 gap-3 sm:w-96">
               <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
                 <p className="text-[11px] uppercase tracking-wider text-white/60">BODIVA MBA</p>
-                <p className="mt-1 text-2xl font-extrabold text-white">{bodivaCompanies.length || 7} Acções</p>
+                <p className="mt-1 text-2xl font-extrabold text-white">
+                  {bodivaCompanies.length || 7} {t3("Acções", "Equities", "Actions")}
+                </p>
                 <p className="text-xs text-emerald-300">BAI · BFA · SBA · BCGA · UNITEL · ENSA · BODIVA</p>
               </div>
               <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-                <p className="text-[11px] uppercase tracking-wider text-white/60">SADC & África</p>
-                <p className="mt-1 text-2xl font-extrabold text-[#F5A623]">{snapshot?.exchanges?.length || 10} Bolsas</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/60">
+                  {t3("SADC & África", "SADC & Africa", "SADC & Afrique")}
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-[#F5A623]">
+                  {snapshot?.exchanges?.length || 10} {t3("Bolsas", "Exchanges", "Bourses")}
+                </p>
                 <p className="text-xs text-white/75">AOA · USD · ZAR · EUR</p>
               </div>
               <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-                <p className="text-[11px] uppercase tracking-wider text-white/60">Dívida Soberana</p>
-                <p className="mt-1 text-2xl font-extrabold text-white">{angolaYields.length || 10} Prazos</p>
-                <p className="text-xs text-white/75">BT 91D–364D · OT-NR 2A–10A</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/60">
+                  {t3("Dívida Soberana", "Sovereign Debt", "Dette Souveraine")}
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-white">
+                  {angolaYields.length || 10} {t3("Prazos", "Tenors", "Échéances")}
+                </p>
+                <p className="text-xs text-white/75">
+                  {t3("BT 91D–364D · OT-NR 2A–10A", "BT 91D–364D · OT-NR 2Y–10Y", "BT 91J–364J · OT-NR 2A–10A")}
+                </p>
               </div>
               <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
-                <p className="text-[11px] uppercase tracking-wider text-white/60">Acesso Rápido</p>
-                <p className="mt-1 text-2xl font-extrabold text-emerald-300">24h – 7d</p>
+                <p className="text-[11px] uppercase tracking-wider text-white/60">
+                  {t3("Acesso Rápido", "Quick Access", "Accès Rapide")}
+                </p>
+                <p className="mt-1 text-2xl font-extrabold text-emerald-300">
+                  {t3("24h – 7d", "24h – 7d", "24h – 7j")}
+                </p>
                 <p className="text-xs text-white/75">Multicaixa Express · Ref.</p>
               </div>
             </div>
@@ -249,7 +266,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 <table className="w-full border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-semibold uppercase text-zinc-500">
-                      <th className="p-3 text-left">Ticker / Emitente</th>
+                      <th className="p-3 text-left">{t3("Ticker / Emitente", "Ticker / Issuer", "Ticker / Émetteur")}</th>
                       <th className="p-3 text-left">{t3("Bolsa", "Exchange", "Bourse")}</th>
                       <th className="p-3 text-right">{t3("Fecho", "Close", "Clôture")}</th>
                       <th className="p-3 text-right">{t3("Var. %", "Chg %", "Var. %")}</th>
@@ -317,13 +334,15 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                     <div>
                       <p className="font-bold text-[#0B2265]">{y.instrument_code}</p>
                       <p className="text-[11px] text-zinc-500">
-                        {y.maturity_years < 1 ? `${Math.round(y.maturity_years * 365)}d` : `${y.maturity_years}A`} · {y.currency}
+                        {y.maturity_years < 1
+                          ? `${Math.round(y.maturity_years * 365)}${t3("d", "d", "j")}`
+                          : `${y.maturity_years}${t3("A", "Y", "A")}`} · {y.currency}
                       </p>
                     </div>
                     <div className="text-right font-mono">
                       <p className="font-bold text-emerald-700">{y.yield_pct.toFixed(2)}%</p>
                       <p className="text-[10px] text-zinc-500">
-                        Cupão {y.coupon_pct ? `${y.coupon_pct.toFixed(2)}%` : "Zero"}
+                        {t3("Cupão", "Coupon", "Coupon")} {y.coupon_pct ? `${y.coupon_pct.toFixed(2)}%` : t3("Zero", "Zero", "Zéro")}
                       </p>
                     </div>
                   </div>
@@ -400,15 +419,21 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                           : t3("Investidor Individual", "Individual Investor", "Investisseur Individuel")}
                       </Badge>
                       <span className={`text-xs font-semibold ${isInst ? "text-emerald-300" : "text-[#047857]"}`}>
-                        {plan.max_users === 1 ? "1 utilizador" : `Até ${plan.max_users} utilizadores`}
+                        {plan.max_users === 1
+                          ? t3("1 utilizador", "1 user", "1 utilisateur")
+                          : t3(`Até ${plan.max_users} utilizadores`, `Up to ${plan.max_users} users`, `Jusqu'à ${plan.max_users} utilisateurs`)}
                       </span>
                     </div>
-                    <h3 className="mt-3 font-[family-name:var(--font-poppins)] text-2xl font-bold">{plan.name}</h3>
-                    <p className={`mt-1.5 text-sm ${isInst ? "text-white/75" : "text-zinc-600"}`}>{plan.description}</p>
+                    <h3 className="mt-3 font-[family-name:var(--font-poppins)] text-2xl font-bold">
+                      {getPlanDisplayName(plan, locale)}
+                    </h3>
+                    <p className={`mt-1.5 text-sm ${isInst ? "text-white/75" : "text-zinc-600"}`}>
+                      {getPlanDescription(plan as never, locale)}
+                    </p>
 
                     <div className="mt-5 flex items-baseline gap-1.5">
                       <span className="font-[family-name:var(--font-poppins)] text-4xl font-extrabold tabular-nums">
-                        {pay.toLocaleString("pt-AO")}
+                        {pay.toLocaleString(intlLocale)}
                       </span>
                       <span className={`text-sm font-medium ${isInst ? "text-white/75" : "text-zinc-500"}`}>
                         {periodSuffix(billingPeriod, locale)}
@@ -494,7 +519,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                         {periodLabel(cycle, locale)}
                       </p>
                       <p className="mt-1.5 font-[family-name:var(--font-poppins)] text-2xl font-extrabold text-[#0B2265]">
-                        {pay.toLocaleString("pt-AO")} <span className="text-sm font-semibold text-zinc-500">Kz</span>
+                        {pay.toLocaleString(intlLocale)} <span className="text-sm font-semibold text-zinc-500">AOA</span>
                       </p>
                       <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#047857] group-hover:underline">
                         {t3("Comprar Passe", "Buy Pass", "Acheter Pass")}
@@ -510,7 +535,15 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
           {snapshot?.disclaimer ? (
             <div className="flex items-start gap-2.5 rounded-2xl border border-zinc-200 bg-zinc-50 p-4 text-xs text-zinc-600">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#047857]" />
-              <p>{snapshot.disclaimer}</p>
+              <p>
+                {locale === "pt"
+                  ? snapshot.disclaimer
+                  : t3(
+                      snapshot.disclaimer,
+                      "Post-close market data consolidated from official exchange bulletins (BODIVA / Central Banks) and delayed 15m/EOD regional feeds for corporate valuation & research.",
+                      "Données post-clôture consolidées à partir des bulletins officiels (BODIVA / Banques Centrales) et des flux régionaux pour l'analyse et l'évaluation d'entreprise.",
+                    )}
+              </p>
             </div>
           ) : null}
         </div>

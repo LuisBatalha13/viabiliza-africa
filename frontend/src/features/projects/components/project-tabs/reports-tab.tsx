@@ -1200,7 +1200,13 @@ export function ReportsTab({ project }: { project: Project }) {
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Badge variant={report.status === "ready" ? "success" : "default"}>
-                        {report.status}
+                        {report.status === "ready"
+                          ? tri(locale, "Pronto", "Ready", "Prêt")
+                          : report.status === "pending"
+                            ? tri(locale, "Pendente", "Pending", "En attente")
+                            : report.status === "failed"
+                              ? tri(locale, "Falhou", "Failed", "Échoué")
+                              : report.status}
                       </Badge>
                       <Button
                         variant="outline"

@@ -24,6 +24,7 @@ import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
 import { marketsApi } from "@/lib/api/markets-api";
+import { localizeCountry, localizeProjectSector } from "@/lib/i18n/project-labels";
 import type { IpoMandate } from "@/lib/types/ipo";
 import type {
   AeoOverviewResponse,
@@ -139,7 +140,7 @@ export function AeoObservatoryPanel() {
   async function handleDownloadOutlook() {
     setDownloadingPdf(true);
     try {
-      const { blob, filename } = await marketsApi.downloadAeoOutlookPdf(countryCode, tri(locale, "pt", "en", "en"));
+      const { blob, filename } = await marketsApi.downloadAeoOutlookPdf(countryCode, locale);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -223,7 +224,30 @@ export function AeoObservatoryPanel() {
   if (loading && !data) return <PageLoader layout="section" />;
   const sel = data?.selected_country;
   const ps = sel?.policy_scores;
-  const countryLabel = sel ? tri(locale, sel.country_name_pt, sel.country_name_en, sel.country_name_en) : "";
+  const countryLabel = sel
+    ? localizeCountry(sel.country_code, tri(locale, sel.country_name_pt, sel.country_name_en, sel.country_name_en), locale)
+    : "";
+
+  const localizeRiskBand = (raw: string | undefined) => {
+    const r = (raw || "").toLowerCase();
+    if (r.includes("baixo")) return tri(locale, raw || "", "Low Risk / High Attractiveness", "Risque Faible / Haute Attractivité");
+    if (r.includes("moderado")) return tri(locale, raw || "", "Moderate Risk / Consolidating", "Risque Modéré / En Consolidation");
+    if (r.includes("elevado")) return tri(locale, raw || "", "High Risk / Priority Reforms", "Risque Élevé / Réformes Prioritaires");
+    if (r.includes("crítico") || r.includes("critico")) return tri(locale, raw || "", "Critical Risk / Structural Adjustment", "Risque Critique / Ajustement Structurel");
+    return raw || "";
+  };
+
+  const localizeFxPressure = (raw: string | undefined) => {
+    const r = (raw || "").toLowerCase();
+    if (r.includes("estável") || r.includes("apreciação")) return tri(locale, raw || "", "Stable / Appreciation", "Stable / Appréciation");
+    if (r.includes("forte")) return tri(locale, raw || "", "Strong Depreciation", "Forte Dépréciation");
+    if (r.includes("elevada")) return tri(locale, raw || "", "High", "Élevée");
+    if (r.includes("moderada")) return tri(locale, raw || "", "Moderate", "Modérée");
+    return raw || "";
+  };
+
+  const localizeHorizon = (raw: string | undefined) =>
+    (raw || "").replace(/meses/gi, tri(locale, "meses", "months", "mois"));
 
   const tenModules = ps
     ? [
@@ -264,7 +288,7 @@ export function AeoObservatoryPanel() {
             >
               {(data?.countries ?? []).map((c) => (
                 <option key={c.country_code} value={c.country_code}>
-                  {tri(locale, c.country_name_pt, c.country_name_en, c.country_name_en)} ({c.country_code}) — {c.region_group}
+                  {localizeCountry(c.country_code, c.country_name_en, locale)} ({c.country_code})
                 </option>
               ))}
             </select>
@@ -318,7 +342,7 @@ export function AeoObservatoryPanel() {
             <div className="rounded-xl border border-[#0B2265]/30 bg-[#0B2265] p-3.5 text-white">
               <p className="text-[10px] font-semibold uppercase text-amber-300">{tri(locale, "Índice Composto AEO", "Composite AEO Index", "Indice Composite AEO")}</p>
               <p className="mt-1 text-2xl font-bold tabular-nums">{ps.overall_aeo_index} / 100</p>
-              <p className="text-[10px] text-slate-200">{ps.risk_band_pt}</p>
+              <p className="text-[10px] text-slate-200">{localizeRiskBand(ps.risk_band_pt)}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white p-3.5">
               <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "PIB & Crescimento", "GDP & Growth", "PIB & Croissance")}</p>
@@ -412,12 +436,18 @@ export function AeoObservatoryPanel() {
                       if (!row) return null;
                       return (
                         <tr key={k} className="border-b border-slate-100">
-                          <td className="p-2 font-semibold text-[#0B2265]">{tri(locale, row.label_pt, row.label_en, row.label_en)}</td>
+                          <td className="p-2 font-semibold text-[#0B2265]">
+                            {k === "base"
+                              ? tri(locale, row.label_pt, row.label_en, "Scénario Central (Base)")
+                              : k === "optimistic"
+                                ? tri(locale, row.label_pt, row.label_en, "Optimiste (Réformes & Croissance)")
+                                : tri(locale, row.label_pt, row.label_en, "Pessimiste (Choc Extérieur / Inflation)")}
+                          </td>
                           <td className="p-2 text-right font-bold tabular-nums">{row.gdp_growth_pct.toFixed(2)}%</td>
                           <td className="p-2 text-right tabular-nums">{row.inflation_pct.toFixed(2)}%</td>
                           <td className="p-2 text-right tabular-nums">{row.policy_rate_pct.toFixed(2)}%</td>
                           <td className="p-2 text-right tabular-nums">{row.public_debt_gdp_pct.toFixed(1)}%</td>
-                          <td className="p-2 text-slate-600">{row.fx_pressure}</td>
+                          <td className="p-2 text-slate-600">{localizeFxPressure(row.fx_pressure)}</td>
                         </tr>
                       );
                     })}
@@ -428,15 +458,15 @@ export function AeoObservatoryPanel() {
 
             <Card variant="panel" className="lg:col-span-5">
               <CardHeader
-                title="Sector Opportunity Index"
+                title={tri(locale, "Índice de Oportunidade Sectorial", "Sector Opportunity Index", "Indice d'Opportunité Sectorielle")}
                 description={tri(locale, "Nichos prioritários & incentivos governamentais (SADC / AIPEX)", "Priority niches & government incentives (SADC / AIPEX)", "Niches prioritaires & incitations gouvernementales (SADC / AIPEX)")}
               />
               <div className="space-y-2 text-xs">
                 {(data?.sector_opportunities ?? []).slice(0, 5).map((so) => (
                   <div key={so.sector} className="rounded-lg border border-slate-200 p-2.5">
                     <div className="flex items-center justify-between">
-                      <span className="font-bold uppercase text-[#0B2265]">{so.sector}</span>
-                      <Badge variant="success">Score {so.opportunity_score}</Badge>
+                      <span className="font-bold uppercase text-[#0B2265]">{localizeProjectSector(so.sector, so.sector, locale)}</span>
+                      <Badge variant="success">{tri(locale, "Score", "Score", "Score")} {so.opportunity_score}</Badge>
                     </div>
                     <p className="mt-1 text-[11px] text-slate-600">{so.note}</p>
                   </div>
@@ -569,7 +599,7 @@ export function AeoObservatoryPanel() {
                       <td className="p-2 font-medium text-slate-900">{rf.title_pt}</td>
                       <td className="p-2 text-right font-bold text-emerald-700">+{rf.gdp_impact_pp.toFixed(2)} pp</td>
                       <td className="p-2 text-slate-600">{rf.fiscal_cost}</td>
-                      <td className="p-2 text-slate-600">{rf.horizon}</td>
+                      <td className="p-2 text-slate-600">{localizeHorizon(rf.horizon)}</td>
                       <td className="p-2 text-right font-bold text-[#0B2265]">{rf.priority_score}</td>
                     </tr>
                   ))}

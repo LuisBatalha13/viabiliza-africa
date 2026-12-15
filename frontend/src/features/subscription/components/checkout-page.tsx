@@ -24,6 +24,7 @@ import { PricingShell } from "@/features/subscription/components/pricing-shell";
 import type { AppLocale } from "@/i18n";
 import { tri } from "@/i18n/tri";
 import { subscriptionApi } from "@/lib/api/subscription-api";
+import { getPlanDisplayName } from "@/lib/data/pricing-plans";
 import { ApiError, buildQuery } from "@/lib/api/http-client";
 import { tokenStore } from "@/lib/auth/token-store";
 import type {
@@ -580,7 +581,7 @@ function CheckoutContent() {
             {t3("Escolha o método AppyPay", "Choose your AppyPay method", "Choisissez votre méthode AppyPay")}
           </h1>
           <p className="mt-2 text-zinc-600">
-            {t3("Plano", "Plan", "Offre")} <strong>{plan.name}</strong> · {periodLabel(period, locale)}
+            {t3("Plano", "Plan", "Offre")} <strong>{getPlanDisplayName(plan, locale)}</strong> · {periodLabel(period, locale)}
           </p>
 
           {!payment ? (
@@ -614,12 +615,18 @@ function CheckoutContent() {
                         {t3("Ambiente de teste AppyPay (TST)", "AppyPay Test Environment (TST)", "Environnement de test AppyPay (TST)")}
                       </p>
                       <p className="mt-1 leading-relaxed">
-                        {checkout.appypay.gpo_note ??
-                          t3(
-                            "Números reais não recebem notificação no Multicaixa Express. Use os números de teste abaixo — o 244900000000 aprova o pagamento automaticamente.",
-                            "Live numbers do not receive sandbox prompts on Multicaixa Express. Use the test numbers below — 244900000000 approves automatically.",
-                            "Les numéros réels ne reçoivent pas de notification en sandbox. Utilisez les numéros ci-dessous — 244900000000 valide automatiquement.",
-                          )}
+                        {locale === "pt"
+                          ? (checkout.appypay.gpo_note ??
+                            t3(
+                              "Números reais não recebem notificação no Multicaixa Express. Use os números de teste abaixo — o 244900000000 aprova o pagamento automaticamente.",
+                              "Live numbers do not receive sandbox prompts on Multicaixa Express. Use the test numbers below — 244900000000 approves automatically.",
+                              "Les numéros réels ne reçoivent pas de notification en sandbox. Utilisez les numéros ci-dessous — 244900000000 valide automatiquement.",
+                            ))
+                          : t3(
+                              "Números reais não recebem notificação no Multicaixa Express. Use os números de teste abaixo — o 244900000000 aprova o pagamento automaticamente.",
+                              "Live numbers do not receive sandbox prompts on Multicaixa Express. Use the test numbers below — 244900000000 approves automatically.",
+                              "Les numéros réels ne reçoivent pas de notification en sandbox. Utilisez les numéros ci-dessous — 244900000000 valide automatiquement.",
+                            )}
                       </p>
                     </div>
                   ) : null}
@@ -660,7 +667,17 @@ function CheckoutContent() {
                       {t3("Números de teste AppyPay:", "AppyPay test numbers:", "Numéros de test AppyPay :")}{" "}
                       {(checkout.appypay?.sandbox_gpo_phones ?? SANDBOX_PHONES).map((p) => {
                         const phoneLabel =
-                          "pt" in p ? tri(locale, p.pt, p.en, p.fr) : p.label;
+                          "pt" in p
+                            ? tri(locale, p.pt, p.en, p.fr)
+                            : p.label === "Sucesso"
+                              ? t3("Sucesso", "Success", "Succès")
+                              : p.label === "Saldo insuficiente"
+                                ? t3("Saldo insuficiente", "Insufficient balance", "Solde insuffisant")
+                                : p.label === "Rejeitado"
+                                  ? t3("Rejeitado", "Rejected", "Rejeté")
+                                  : p.label === "Timeout"
+                                    ? t3("Timeout", "Timeout", "Délai expiré")
+                                    : p.label;
                         return (
                           <button
                             key={p.number}
@@ -748,7 +765,7 @@ function CheckoutContent() {
           <dl className="mt-4 space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-zinc-500">{t3("Plano", "Plan", "Offre")}</dt>
-              <dd className="font-semibold">{plan.name}</dd>
+              <dd className="font-semibold">{getPlanDisplayName(plan, locale)}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-zinc-500">{t3("Método", "Method", "Méthode")}</dt>

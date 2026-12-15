@@ -89,7 +89,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
             {tri(locale, "Taxa Soberana Angola Rf (CAPM)", "Angola Sovereign Rf (CAPM)", "Taux Souverain Angola Rf (MEDAF)")}
           </p>
           <p className="mt-0.5 text-sm font-bold tabular-nums">
-            OTNR 5A {data.angola_otnr_5y_pct.toFixed(2)}% · OT-ME USD {data.angola_otme_usd_5y_pct.toFixed(2)}%
+            {tri(locale, "OTNR 5A", "OTNR 5Y", "OTNR 5A")} {data.angola_otnr_5y_pct.toFixed(2)}% · OT-ME USD {data.angola_otme_usd_5y_pct.toFixed(2)}%
           </p>
         </div>
         <div className="rounded-xl bg-white/10 px-3 py-2">

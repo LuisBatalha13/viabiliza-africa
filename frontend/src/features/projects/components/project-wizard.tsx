@@ -43,10 +43,10 @@ import {
   type DossierFileEntry,
 } from "@/features/projects/components/wizard/wizard-dossier-step";
 import {
+  createWizardSchema,
   DEFAULT_CURRENCY_BY_COUNTRY,
   STEP_FIELDS,
   toSelectOptions,
-  wizardSchema,
   type SadcSectorFilter,
   type WizardValues,
 } from "@/features/projects/components/wizard/wizard-schema";
@@ -65,6 +65,7 @@ import {
   normalizeBi,
   normalizeLocalPhone,
 } from "@/lib/utils/angola-validation";
+import { localizeCountry, localizeProjectSector } from "@/lib/i18n/project-labels";
 import { parseMoneyInput } from "@/lib/utils/format";
 
 const WIZARD_STEPS: FormStep[] = [
@@ -182,8 +183,10 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const [downloadingProformaPdf, setDownloadingProformaPdf] = useState(false);
   const lastSearchedNif = useRef<string | null>(project?.company_tax_id ?? null);
 
+  const activeSchema = useMemo(() => createWizardSchema(locale), [locale]);
+
   const form = useForm<WizardValues>({
-    resolver: zodResolver(wizardSchema) as Resolver<WizardValues>,
+    resolver: zodResolver(activeSchema) as Resolver<WizardValues>,
     defaultValues: {
       rep_full_name: project?.rep_full_name ?? user?.full_name ?? "",
       rep_email: project?.rep_email ?? user?.email ?? "",
@@ -1324,7 +1327,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                     ]
                   ).map((p) => ({
                     value: p.value,
-                    label: tri(locale, p.label, p.label_en || p.label, p.label_en || p.label),
+                    label: locale === "pt" ? p.label : locale === "fr" ? p.label : p.label_en || p.label,
                   }))}
                 />
               </div>
@@ -1799,9 +1802,22 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
                         <span className="text-zinc-500">{tri(locale, "Corredor logístico:", "Logistics corridor:", "Corridor logistique :")}</span>
                         <p className="font-semibold text-zinc-900">
-                          {geoTelemetry.nearest_corridor?.name_pt} · {geoTelemetry.nearest_corridor?.distance_km ?? "—"} km
+                          {tri(
+                            locale,
+                            geoTelemetry.nearest_corridor?.name_pt ?? "—",
+                            geoTelemetry.nearest_corridor?.name_en ?? geoTelemetry.nearest_corridor?.name_pt ?? "—",
+                            geoTelemetry.nearest_corridor?.name_fr ?? geoTelemetry.nearest_corridor?.name_en ?? geoTelemetry.nearest_corridor?.name_pt ?? "—",
+                          )}{" "}
+                          · {geoTelemetry.nearest_corridor?.distance_km ?? "—"} km
                         </p>
-                        <p className="text-[11px] text-teal-700">{geoTelemetry.nearest_corridor?.band_label_pt}</p>
+                        <p className="text-[11px] text-teal-700">
+                          {tri(
+                            locale,
+                            geoTelemetry.nearest_corridor?.band_label_pt ?? "",
+                            geoTelemetry.nearest_corridor?.band_label_en ?? geoTelemetry.nearest_corridor?.band_label_pt ?? "",
+                            geoTelemetry.nearest_corridor?.band_label_fr ?? geoTelemetry.nearest_corridor?.band_label_en ?? geoTelemetry.nearest_corridor?.band_label_pt ?? "",
+                          )}
+                        </p>
                       </div>
                       <div className="rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs">
                         <span className="text-zinc-500">{tri(locale, "Porto marítimo:", "Seaport:", "Port maritime :")}</span>
@@ -1979,7 +1995,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                           <div className="rounded-xl border border-zinc-200 bg-zinc-50/80 p-3 text-xs">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <span className="font-semibold text-zinc-900">
-                                {agencyInfo.country_name_pt} · {tri(locale, "Agência", "Agency", "Agence")} {agencyInfo.agency_name}
+                                {localizeCountry(agencyInfo.country, agencyInfo.country_name_pt, locale)} · {tri(locale, "Agência", "Agency", "Agence")} {agencyInfo.agency_name}
                               </span>
                               <div className="flex flex-wrap gap-1.5">
                                 {selectedSectorInfo.tags.includes("PROMOVIDO_COM_INCENTIVOS") ? (
@@ -1994,16 +2010,26 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                                 ) : null}
                               </div>
                             </div>
-                            {selectedSectorInfo.promoted_note_pt ? (
+                            {(selectedSectorInfo.promoted_note_pt || selectedSectorInfo.promoted_note_en) ? (
                               <p className="mt-1 text-zinc-700">
                                 <strong>{tri(locale, "Incentivos / Foco IDE:", "Incentives / FDI Focus:", "Incitations / Focus IDE :")}</strong>{" "}
-                                {selectedSectorInfo.promoted_note_pt}
+                                {tri(
+                                  locale,
+                                  selectedSectorInfo.promoted_note_pt ?? "",
+                                  selectedSectorInfo.promoted_note_en ?? selectedSectorInfo.promoted_note_pt ?? "",
+                                  selectedSectorInfo.promoted_note_fr ?? selectedSectorInfo.promoted_note_en ?? selectedSectorInfo.promoted_note_pt ?? "",
+                                )}
                               </p>
                             ) : null}
-                            {selectedSectorInfo.deficit_note_pt ? (
+                            {(selectedSectorInfo.deficit_note_pt || selectedSectorInfo.deficit_note_en) ? (
                               <p className="mt-0.5 text-zinc-700">
                                 <strong>{tri(locale, "Procura / Défice Estrutural:", "Demand / Structural Deficit:", "Demande / Déficit Structurel :")}</strong>{" "}
-                                {selectedSectorInfo.deficit_note_pt}
+                                {tri(
+                                  locale,
+                                  selectedSectorInfo.deficit_note_pt ?? "",
+                                  selectedSectorInfo.deficit_note_en ?? selectedSectorInfo.deficit_note_pt ?? "",
+                                  selectedSectorInfo.deficit_note_fr ?? selectedSectorInfo.deficit_note_en ?? selectedSectorInfo.deficit_note_pt ?? "",
+                                )}
                               </p>
                             ) : null}
                           </div>

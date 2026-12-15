@@ -22,7 +22,8 @@ import { BRAND_LOGO_PATH } from "@/lib/constants/brand-assets";
 
 export const metadata: Metadata = {
   title: "ViabilizA+ África",
-  description: "Plataforma de estudos de viabilidade e análise de investimento",
+  description:
+    "Pan-African Bankable Feasibility Studies, Financial Modeling & Investment Intelligence Platform | Plataforma de Estudos de Viabilidade Bancáveis",
   icons: {
     icon: BRAND_LOGO_PATH,
     apple: BRAND_LOGO_PATH,

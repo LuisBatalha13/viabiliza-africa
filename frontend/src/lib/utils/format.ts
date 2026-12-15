@@ -151,18 +151,30 @@ export function formatMoneyInput(
   return negative ? `-${result}` : result;
 }
 
-/** Reformata texto enquanto o utilizador digita (mantém vírgula decimal). */
+/** Reformata texto enquanto o utilizador digita (mantém vírgula ou ponto decimal de EN). */
 export function maskMoneyTyping(input: string, maxDecimals = 2): string {
   const cleaned = input.replace(/[^\d.,]/g, "");
   if (!cleaned) return "";
 
   const commaIndex = cleaned.indexOf(",");
+  let decSepIndex = commaIndex;
+  if (decSepIndex < 0) {
+    const dotParts = cleaned.split(".");
+    if (dotParts.length === 2) {
+      const tail = dotParts[1] ?? "";
+      // Único ponto com != 3 dígitos no fim (ex: 1500.50, 1500.5, 1500.) representa separador decimal EN
+      if (tail.length <= maxDecimals && tail.length !== 3) {
+        decSepIndex = cleaned.indexOf(".");
+      }
+    }
+  }
+
   let intDigits: string;
   let decDigits: string | undefined;
 
-  if (commaIndex >= 0) {
-    intDigits = cleaned.slice(0, commaIndex).replace(/\D/g, "");
-    decDigits = cleaned.slice(commaIndex + 1).replace(/\D/g, "").slice(0, maxDecimals);
+  if (decSepIndex >= 0) {
+    intDigits = cleaned.slice(0, decSepIndex).replace(/\D/g, "");
+    decDigits = cleaned.slice(decSepIndex + 1).replace(/\D/g, "").slice(0, maxDecimals);
   } else {
     intDigits = cleaned.replace(/\D/g, "");
   }
@@ -170,7 +182,7 @@ export function maskMoneyTyping(input: string, maxDecimals = 2): string {
   if (!intDigits && decDigits === undefined) return "";
   const withDots = (intDigits || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-  if (commaIndex >= 0) {
+  if (decSepIndex >= 0) {
     return `${intDigits ? withDots : "0"},${decDigits ?? ""}`;
   }
   return withDots;

@@ -52,6 +52,7 @@ export interface IndustrializationOpportunity {
   commodity_tag: string;
   commodity_label_pt: string;
   commodity_label_en: string;
+  commodity_label_fr?: string;
   ine_category_code: string;
   ine_category_name: string;
   downstream_target_sector: string;
@@ -67,6 +68,7 @@ export interface IndustrializationOpportunity {
   opportunity_score: number;
   recommended_plant_pt: string;
   recommended_plant_en: string;
+  recommended_plant_fr?: string;
   hs_prefix: string | null;
   prefill_query: string;
 }

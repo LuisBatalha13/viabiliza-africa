@@ -134,6 +134,11 @@ export default function ConnectPage() {
 
   // V-MICO Benchmark & ERP Invoices State
   const [bmQuery, setBmQuery] = useState("cimento_50kg");
+  const [debouncedBmQuery, setDebouncedBmQuery] = useState("cimento_50kg");
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedBmQuery(bmQuery), 350);
+    return () => clearTimeout(t);
+  }, [bmQuery]);
   const [bmDetail, setBmDetail] = useState<VmicoPriceBenchmark | null>(null);
   const [bmAnchorList, setBmAnchorList] = useState<VmicoPriceBenchmark[]>([]);
   const [erpInvoices, setErpInvoices] = useState<VmicoErpInvoiceRecord[]>([]);
@@ -163,7 +168,7 @@ export default function ConnectPage() {
 
   const loadVmicoBenchmarks = useCallback(async () => {
     try {
-      const targetItem = bmQuery || selectedProduct;
+      const targetItem = debouncedBmQuery || selectedProduct;
       const [detailRes, listRes, invRes, idxRes, fcRes] = await Promise.all([
         connectApi.getPriceBenchmark({
           item: targetItem,
@@ -198,7 +203,7 @@ export default function ConnectPage() {
     } catch {
       // Silencioso no boot caso termo natural ainda esteja a ser digitado
     }
-  }, [bmQuery, selectedProduct, costCountry, costProvince, costCurrency]);
+  }, [debouncedBmQuery, selectedProduct, costCountry, costProvince, costCurrency]);
 
   const loadInitial = useCallback(async () => {
     setLoading(true);
@@ -883,7 +888,7 @@ export default function ConnectPage() {
                     <option value="all">{tri(locale, "Todas", "All", "Toutes")} ({pricesData?.products?.length ?? 700})</option>
                     {(pricesData?.categories ?? []).map((cat) => (
                       <option key={cat.code} value={cat.code}>
-                        {tri(locale, cat.label_pt, cat.label_en, cat.label_en)}
+                        {tri(locale, cat.label_pt, cat.label_en, cat.label_fr ?? cat.label_en)}
                         {pricesData?.categoryCounts?.[cat.code] != null
                           ? ` (${pricesData.categoryCounts[cat.code]})`
                           : ""}
@@ -1015,7 +1020,7 @@ export default function ConnectPage() {
                   <select value={cType} onChange={(e) => setCType(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
                     {budgetTemplates.map((t) => (
                       <option key={t.template_code} value={t.template_code}>
-                        {tri(locale, t.name_pt, t.name_en, t.name_en)} ({t.template_code})
+                        {tri(locale, t.name_pt, t.name_en, t.name_fr ?? t.name_en)} ({t.template_code})
                       </option>
                     ))}
                     {!budgetTemplates.some((t) => t.template_code === "water_factory") ? (
@@ -1384,7 +1389,7 @@ curl -H "X-Viabiliza-Api-Key: YOUR_API_KEY" \\
                 return (
                   <Card key={idxKey} variant="panel" className="p-3.5">
                     <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, idx.label_pt, idx.label_en, idx.label_en)}</p>
+                      <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, idx.label_pt, idx.label_en, idx.label_fr ?? idx.label_en)}</p>
                       <Badge variant={idx.cumulative_change_pct >= 0 ? "warning" : "success"}>
                         {idx.cumulative_change_pct >= 0 ? "+" : ""}
                         {idx.cumulative_change_pct}%

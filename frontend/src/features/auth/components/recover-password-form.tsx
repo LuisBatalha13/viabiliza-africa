@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -18,15 +18,15 @@ import { authApi } from "@/lib/api/auth-api";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 
-const schema = z.object({
-  email: z.email("Email inválido"),
-});
-
-type FormValues = z.infer<typeof schema>;
+type FormValues = { email: string };
 
 export function RecoverPasswordForm() {
   const { locale, t } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
+  const schema = useMemo(
+    () => z.object({ email: z.email(t("auth.invalidEmail")) }),
+    [t],
+  );
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [sentEmail, setSentEmail] = useState("");

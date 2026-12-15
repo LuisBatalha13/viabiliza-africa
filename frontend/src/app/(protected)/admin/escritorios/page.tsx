@@ -4,11 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { officeApi } from "@/lib/api/office-api";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import type { AdminOfficeSummary } from "@/lib/types/office";
 import { PageLoader } from "@/components/ui/spinner";
 
 export default function AdminOfficesPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [items, setItems] = useState<AdminOfficeSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -26,15 +27,27 @@ export default function AdminOfficesPage() {
       <p className="text-sm text-zinc-600">{t("office.adminHint")}</p>
       {items.length === 0 ? (
         <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
-          <p className="text-sm font-semibold text-zinc-800">Nenhum escritório de analista activo encontrado</p>
+          <p className="text-sm font-semibold text-zinc-800">
+            {tri(
+              locale,
+              "Nenhum escritório de analista activo encontrado",
+              "No active analyst office found",
+              "Aucun cabinet d'analyste actif trouvé",
+            )}
+          </p>
           <p className="mt-1 text-xs text-zinc-500">
-            Consultores financeiros e administradores com empresas promotoras, equipa ou projectos aparecerão aqui.
+            {tri(
+              locale,
+              "Consultores financeiros e administradores com empresas promotoras, equipa ou projectos aparecerão aqui.",
+              "Financial advisors and administrators with promoter companies, teams, or projects will appear here.",
+              "Les conseillers financiers et administrateurs disposant d'entreprises promotrices, d'équipes ou de projets apparaîtront ici.",
+            )}
           </p>
           <Link
             href="/escritorio"
             className="mt-4 inline-flex items-center rounded-lg bg-[#0B1F3A] px-4 py-2 text-xs font-semibold text-white hover:bg-teal-800"
           >
-            Abrir o meu Escritório
+            {tri(locale, "Abrir o meu Escritório", "Open My Office", "Ouvrir Mon Cabinet")}
           </Link>
         </div>
       ) : (

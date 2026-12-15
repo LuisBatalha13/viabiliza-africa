@@ -16,6 +16,7 @@ import { BankDashEmpty } from "@/features/financier/components/bank-dash-empty";
 import { SadcBenchmarksStrip } from "@/features/markets/components/sadc-benchmarks-strip";
 import { BankFinIcon } from "@/features/financier/components/bank-fin-icon";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { DonutChart, FluxoCaixaGroupedChart, SparklineChart } from "@/features/financier/components/financier-charts";
 import { FinancierStatusPill } from "@/features/financier/components/financier-status-pill";
 import { BankDashCard, BankDashSkeleton } from "@/features/financier/components/bank-dash-card";
@@ -74,7 +75,7 @@ function CompactKpi({
 }
 
 export function FinancierDashboardView() {
-  const { t, formatMoney } = useI18n();
+  const { t, locale, formatMoney } = useI18n();
   const { ref: gridRef, inView: gridInView } = useInView(0.04);
   const [data, setData] = useState<FinancierDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,9 +106,9 @@ export function FinancierDashboardView() {
     (data?.items.length && s
       ? {
           risk_donut: [
-            { label: "Em linha", value: s.exposicao.by_risk.on_track ?? 0, color: "#34d399" },
-            { label: "Atenção", value: s.exposicao.by_risk.attention ?? 0, color: "#fbbf24" },
-            { label: "Crítico", value: s.exposicao.by_risk.critical ?? 0, color: "#f87171" },
+            { label: tri(locale, "Em linha", "On track", "Conforme"), value: s.exposicao.by_risk.on_track ?? 0, color: "#34d399" },
+            { label: tri(locale, "Atenção", "Attention", "Vigilance"), value: s.exposicao.by_risk.attention ?? 0, color: "#fbbf24" },
+            { label: tri(locale, "Crítico", "Critical", "Critique"), value: s.exposicao.by_risk.critical ?? 0, color: "#f87171" },
           ],
           spend_trend: [] as { month: string; amount: number }[],
         }

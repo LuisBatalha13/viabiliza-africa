@@ -3,6 +3,8 @@ import { apiRequest } from "@/lib/api/http-client";
 export interface ErpProviderField {
   key: string;
   label_pt: string;
+  label_en?: string;
+  label_fr?: string;
   required?: boolean;
   secret?: boolean;
   default?: string;
@@ -17,6 +19,7 @@ export interface ErpProvider {
   free_tier: boolean;
   notes_pt: string;
   notes_en: string;
+  notes_fr?: string;
   config_fields: ErpProviderField[];
 }
 

@@ -25,7 +25,7 @@ export interface CostPriceSummaryItem {
 }
 
 export interface PricesQueryResponse {
-  categories: Array<{ code: string; label_pt: string; label_en: string }>;
+  categories: Array<{ code: string; label_pt: string; label_en: string; label_fr?: string }>;
   categoryCounts?: Record<string, number>;
   products: CostProduct[];
   provinces: Array<{ country: string; province: string; factor: number; wage_factor: number }>;
@@ -268,6 +268,7 @@ export interface VmicoSectorIndexMeta {
   index_type: "construction" | "industrial" | "agriculture";
   label_pt: string;
   label_en: string;
+  label_fr?: string;
   country: string;
   currency: string;
   current_index: number;
@@ -336,6 +337,7 @@ export interface VmicoBudgetTemplateItem {
   template_code: string;
   name_pt: string;
   name_en: string;
+  name_fr?: string;
   sector: string;
   project_type: string;
   project_size: string;

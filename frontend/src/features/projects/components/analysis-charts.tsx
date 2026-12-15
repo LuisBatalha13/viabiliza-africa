@@ -1809,7 +1809,7 @@ function DimensionVisualCard({
   const standaloneItems: IndicatorItem[] = [];
 
   for (const it of items) {
-    const match = it.label.match(/^(.*?)\s+(?:Ano|Year)\s+(\d+)$/i);
+    const match = it.label.match(/^(.*?)\s+(?:Ano|Year|Ann[eé]e)\s+(\d+)$/i);
     if (match && typeof it.value === "number") {
       const baseName = match[1]!.trim();
       const yr = Number(match[2]);

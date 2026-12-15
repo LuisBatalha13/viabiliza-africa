@@ -145,8 +145,9 @@ def generate_sovereign_compare_pdf(
         "Spread",
     ]
     rows = [headers]
+    unit_yr = tr("A", "Y", "A")
     for it in comparison.get("items") or []:
-        mat_label = f"{it['maturity_years']:.2f}A" if it["maturity_years"] < 1 else f"{it['maturity_years']:.1f}A"
+        mat_label = f"{it['maturity_years']:.2f}{unit_yr}" if it["maturity_years"] < 1 else f"{it['maturity_years']:.1f}{unit_yr}"
         rows.append(
             [
                 str(it["instrument_code"]),
@@ -192,5 +193,11 @@ def generate_sovereign_compare_pdf(
     )
 
     doc.build(story)
-    fname = f"Viabiliza_Markets_Comparacao_Soberana_{datetime.now(timezone.utc).strftime('%Y%m%d')}.pdf"
+    date_tag = datetime.now(timezone.utc).strftime("%Y%m%d")
+    prefix = tr(
+        "Viabiliza_Markets_Comparacao_Soberana",
+        "Viabiliza_Markets_Sovereign_Comparison",
+        "Viabiliza_Markets_Comparaison_Souveraine",
+    )
+    fname = f"{prefix}_{date_tag}.pdf"
     return buf.getvalue(), fname

@@ -58,6 +58,59 @@ import {
 import { LandingPartnersFeed } from "@/features/marketing/components/landing-partners-feed";
 import { PartnershipsManagerCard } from "@/features/partnerships/components/partnerships-manager-card";
 
+const PILOT_BUDGET_LABELS: Record<string, { pt: string; en: string; fr: string }> = {
+  venue_logistics: {
+    pt: "Local, Audiovisual, Tradução & Segurança",
+    en: "Venue, Audiovisual, Translation & Security",
+    fr: "Lieu, Audiovisuel, Traduction & Sécurité",
+  },
+  marketing_comms: {
+    pt: "Marketing, Branding, Website & RP",
+    en: "Marketing, Branding, Website & PR",
+    fr: "Marketing, Branding, Site Web & RP",
+  },
+  organizing_team: {
+    pt: "Equipa de Organização",
+    en: "Organizing Committee & Staff",
+    fr: "Équipe d'Organisation",
+  },
+  delegate_hospitality: {
+    pt: "Recepção de Delegados, Almoços & Jantar",
+    en: "Delegate Hospitality, Lunches & Gala Dinner",
+    fr: "Accueil des Délégués, Déjeuners & Dîner",
+  },
+  platform_tech: {
+    pt: "Plataforma, Portal, Dashboard & Data Room",
+    en: "Platform, Portal, Dashboard & Data Room",
+    fr: "Plateforme, Portail, Tableau de bord & Data Room",
+  },
+  contingency_10pct: {
+    pt: "Reserva para Contingências (10%)",
+    en: "Contingency Reserve (10%)",
+    fr: "Réserve pour Imprévus (10%)",
+  },
+  sponsorships: {
+    pt: "Patrocínios (2 Platinum, 4 Gold, 8 Silver)",
+    en: "Sponsorships (2 Platinum, 4 Gold, 8 Silver)",
+    fr: "Sponsorings (2 Platinum, 4 Gold, 8 Silver)",
+  },
+  tickets: {
+    pt: "Bilhetes (300 pagantes × USD 150)",
+    en: "Tickets (300 paid × USD 150)",
+    fr: "Billets (300 payants × USD 150)",
+  },
+  exhibitors: {
+    pt: "Exposição (20 stands × USD 1.000)",
+    en: "Exhibition (20 booths × USD 1,000)",
+    fr: "Exposition (20 stands × USD 1 000)",
+  },
+  submissions: {
+    pt: "Submissão de Projectos (100 × USD 100 · c/ isenções)",
+    en: "Project Submissions (100 × USD 100 · incl. waivers)",
+    fr: "Soumissions de Projets (100 × USD 100 · avec exonérations)",
+  },
+};
+
 const PHASES = [
   { id: "1_identification", pt: "1. Identificação", en: "1. Identification", fr: "1. Identification" },
   { id: "2_screening", pt: "2. Triagem", en: "2. Screening", fr: "2. Sélection" },
@@ -87,7 +140,7 @@ const ALL_PERM_OPTIONS: Array<{ id: SummitPermission; pt: string; en: string; fr
 ];
 
 export function SummitPortalView() {
-  const { locale } = useI18n();
+  const { locale, intlLocale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const [portalMode, setPortalMode] = useState<"public" | "staff">("public");
@@ -495,7 +548,11 @@ export function SummitPortalView() {
                 <div className="space-y-3 lg:col-span-8">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
                     <Calendar className="h-3.5 w-3.5" />
-                    CARTA ESTRATÉGICA · PILOTO 2028 (2 DIAS · INFRAESTRUTURA 365 DIAS)
+                    {t3(
+                      "CARTA ESTRATÉGICA · PILOTO 2028 (2 DIAS · INFRAESTRUTURA 365 DIAS)",
+                      "STRATEGIC CHARTER · 2028 PILOT (2 DAYS · 365-DAY PLATFORM)",
+                      "CHARTE STRATÉGIQUE · PILOTE 2028 (2 JOURS · PLATEFORME 365 JOURS)",
+                    )}
                   </span>
                   <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold tracking-tight sm:text-4xl">
                     {t3(
@@ -514,11 +571,19 @@ export function SummitPortalView() {
                   <div className="flex flex-wrap gap-4 pt-1 text-xs text-teal-200">
                     <span className="inline-flex items-center gap-1.5">
                       <MapPin className="h-3.5 w-3.5 text-amber-300" />
-                      Gaborone (Botswana) · Windhoek (Namíbia) · Luanda (Angola)
+                      {t3(
+                        "Gaborone (Botswana) · Windhoek (Namíbia) · Luanda (Angola)",
+                        "Gaborone (Botswana) · Windhoek (Namibia) · Luanda (Angola)",
+                        "Gaborone (Botswana) · Windhoek (Namibie) · Luanda (Angola)",
+                      )}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
                       <Users className="h-3.5 w-3.5 text-amber-300" />
-                      Meta Piloto: 500 Participantes · 15 Países · USD 20M+ Pipeline
+                      {t3(
+                        "Meta Piloto: 500 Participantes · 15 Países · USD 20M+ Pipeline",
+                        "Pilot Target: 500 Delegates · 15 Countries · USD 20M+ Pipeline",
+                        "Objectif Pilote : 500 Participants · 15 Pays · Pipeline USD 20M+",
+                      )}
                     </span>
                   </div>
                 </div>
@@ -546,15 +611,35 @@ export function SummitPortalView() {
                     {t3("Estrutura Operacional (2 Dias)", "Operational Program (2 Days)", "Programme Opérationnel (2 Jours)")}
                   </h2>
                   <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs space-y-1">
-                    <p className="font-bold text-teal-900">DIA 1 — Estratégia, Investimento & Corredores</p>
+                    <p className="font-bold text-teal-900">
+                      {t3(
+                        "DIA 1 — Estratégia, Investimento & Corredores",
+                        "DAY 1 — Strategy, Investment & Corridors",
+                        "JOUR 1 — Stratégie, Investissement & Corridors",
+                      )}
+                    </p>
                     <p className="text-zinc-600">
-                      Abertura Oficial · Sessão Ministerial SADC · Africa Investment &amp; Project Preparation (Track 1) · Infrastructure &amp; Corridors: Lobito, Walvis Bay, Nacala (Track 2) · Project Finance &amp; Reuniões B2B/G2B.
+                      {t3(
+                        "Abertura Oficial · Sessão Ministerial SADC · Africa Investment & Project Preparation (Track 1) · Infrastructure & Corridors: Lobito, Walvis Bay, Nacala (Track 2) · Project Finance & Reuniões B2B/G2B.",
+                        "Official Opening · SADC Ministerial Session · Africa Investment & Project Preparation (Track 1) · Infrastructure & Corridors: Lobito, Walvis Bay, Nacala (Track 2) · Project Finance & B2B/G2B Meetings.",
+                        "Ouverture Officielle · Session Ministérielle SADC · Africa Investment & Project Preparation (Track 1) · Infrastructures & Corridors : Lobito, Walvis Bay, Nacala (Track 2) · Project Finance & Réunions B2B/G2B.",
+                      )}
                     </p>
                   </div>
                   <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 text-xs space-y-1">
-                    <p className="font-bold text-teal-900">DIA 2 — Cadeias de Valor, Inovação &amp; MoUs</p>
+                    <p className="font-bold text-teal-900">
+                      {t3(
+                        "DIA 2 — Cadeias de Valor, Inovação & MoUs",
+                        "DAY 2 — Value Chains, Innovation & MoUs",
+                        "JOUR 2 — Chaînes de Valeur, Innovation & MoU",
+                      )}
+                    </p>
                     <p className="text-zinc-600">
-                      Value Chains &amp; Industrialisation (Track 3) · African Innovation &amp; University Commercialisation (Track 4) · Pitch Final Projectos Cat. A · Assinatura de MoUs &amp; Investor Roundtables.
+                      {t3(
+                        "Value Chains & Industrialisation (Track 3) · African Innovation & University Commercialisation (Track 4) · Pitch Final Projectos Cat. A · Assinatura de MoUs & Investor Roundtables.",
+                        "Value Chains & Industrialisation (Track 3) · African Innovation & University Commercialisation (Track 4) · Final Pitch Cat. A Projects · MoU Signings & Investor Roundtables.",
+                        "Chaînes de Valeur & Industrialisation (Track 3) · Innovation Africaine & Valorisation Universitaire (Track 4) · Pitch Final Projets Cat. A · Signature de MoU & Tables Rondes Investisseurs.",
+                      )}
                     </p>
                   </div>
                 </Card>
@@ -566,19 +651,19 @@ export function SummitPortalView() {
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-2.5">
                       <p className="font-bold text-amber-900">Platinum Sponsor</p>
-                      <p className="font-mono text-amber-800">USD 25.000 (2 vagas)</p>
+                      <p className="font-mono text-amber-800">{t3("USD 25.000 (2 vagas)", "USD 25,000 (2 slots)", "USD 25 000 (2 places)")}</p>
                     </div>
                     <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-2.5">
                       <p className="font-bold text-amber-900">Gold Sponsor</p>
-                      <p className="font-mono text-amber-800">USD 10.000 (4 vagas)</p>
+                      <p className="font-mono text-amber-800">{t3("USD 10.000 (4 vagas)", "USD 10,000 (4 slots)", "USD 10 000 (4 places)")}</p>
                     </div>
                     <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-2.5">
                       <p className="font-bold text-zinc-900">Silver Sponsor</p>
-                      <p className="font-mono text-zinc-700">USD 3.000 · Stand USD 1.000</p>
+                      <p className="font-mono text-zinc-700">{t3("USD 3.000 · Stand USD 1.000", "USD 3,000 · Booth USD 1,000", "USD 3 000 · Stand USD 1 000")}</p>
                     </div>
                     <div className="rounded-xl border border-teal-200 bg-teal-50/60 p-2.5">
-                      <p className="font-bold text-teal-900">Delegado / Projectos</p>
-                      <p className="font-mono text-teal-800">USD 150 · Isenções institucionais</p>
+                      <p className="font-bold text-teal-900">{t3("Delegado / Projectos", "Delegate / Projects", "Délégué / Projets")}</p>
+                      <p className="font-mono text-teal-800">{t3("USD 150 · Isenções institucionais", "USD 150 · Institutional waivers", "USD 150 · Exonérations inst.")}</p>
                     </div>
                   </div>
                 </Card>
@@ -637,26 +722,28 @@ export function SummitPortalView() {
                           <div>
                             <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Categoria", "Category", "Catégorie")}</label>
                             <select value={regCat} onChange={(e) => setRegCat(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
-                              <option value="enterprise">Empresa / Empreendedor</option>
-                              <option value="investor">Investidor / VC / Fundo</option>
-                              <option value="bank">Banco Comercial</option>
-                              <option value="dfi">Instituição Multilateral (DFI)</option>
-                              <option value="government">Governo / Ministério / Agência</option>
-                              <option value="university">Universidade / Centro I&amp;D</option>
+                              <option value="enterprise">{t3("Empresa / Empreendedor", "Enterprise / Entrepreneur", "Entreprise / Entrepreneur")}</option>
+                              <option value="investor">{t3("Investidor / VC / Fundo", "Investor / VC / Fund", "Investisseur / VC / Fonds")}</option>
+                              <option value="bank">{t3("Banco Comercial", "Commercial Bank", "Banque Commerciale")}</option>
+                              <option value="dfi">{t3("Instituição Multilateral (DFI)", "Multilateral Institution (DFI)", "Institution Multilatérale (IFI)")}</option>
+                              <option value="government">{t3("Governo / Ministério / Agência", "Government / Ministry / Agency", "Gouvernement / Ministère / Agence")}</option>
+                              <option value="university">{t3("Universidade / Centro I&D", "University / Research Center", "Université / Centre R&D")}</option>
                             </select>
                           </div>
                           <div>
                             <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Tipo de Passe", "Pass Type", "Type de Pass")}</label>
                             <select value={regPass} onChange={(e) => setRegPass(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
-                              <option value="delegate_paid">Delegado Empresarial (USD 150)</option>
-                              <option value="institutional_complimentary">Delegação Institucional / Governo / Univ. (Isento)</option>
-                              <option value="speaker_vip">Orador / Convidado VIP</option>
-                              <option value="exhibitor">Expositor Stand (USD 1.000)</option>
+                              <option value="delegate_paid">{t3("Delegado Empresarial (USD 150)", "Corporate Delegate (USD 150)", "Délégué Entreprise (USD 150)")}</option>
+                              <option value="institutional_complimentary">{t3("Delegação Institucional / Governo / Univ. (Isento)", "Institutional / Govt / Univ. Delegation (Waived)", "Délégation Inst. / Gouv. / Univ. (Exonéré)")}</option>
+                              <option value="speaker_vip">{t3("Orador / Convidado VIP", "Speaker / VIP Guest", "Intervenant / Invité VIP")}</option>
+                              <option value="exhibitor">{t3("Expositor Stand (USD 1.000)", "Exhibition Stand (USD 1,000)", "Exposant Stand (USD 1 000)")}</option>
                             </select>
                           </div>
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-zinc-700">Track Estratégico Principal</label>
+                          <label className="mb-1 block text-xs font-medium text-zinc-700">
+                            {t3("Track Estratégico Principal", "Primary Strategic Track", "Axe Stratégique Principal")}
+                          </label>
                           <select value={regTrack} onChange={(e) => setRegTrack(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
                             <option value="track_1">Track 1 — Africa Investment &amp; Project Preparation</option>
                             <option value="track_2">Track 2 — Infrastructure &amp; Regional Corridors</option>
@@ -675,13 +762,15 @@ export function SummitPortalView() {
                     prjResult ? (
                       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-2">
                         <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-700" />
-                        <h3 className="text-base font-bold text-emerald-950">Projecto Submetido ao Comité Técnico!</h3>
+                        <h3 className="text-base font-bold text-emerald-950">
+                          {t3("Projecto Submetido ao Comité Técnico!", "Project Submitted to Technical Committee!", "Projet Soumis au Comité Technique !")}
+                        </h3>
                         <p className="text-sm font-mono font-bold text-emerald-800">{prjResult.submission_code}</p>
                         <p className="text-xs text-emerald-800">
-                          {prjResult.project_title} · Fase: 1. Identificação · Taxa isenta para triagem preliminar
+                          {prjResult.project_title} · {t3("Fase: 1. Identificação · Taxa isenta para triagem preliminar", "Phase: 1. Identification · Preliminary screening fee waived", "Phase : 1. Identification · Tri préliminaire exonéré")}
                         </p>
                         <Button type="button" size="sm" variant="outline" onClick={() => setPrjResult(null)}>
-                          Submeter Outro Projecto
+                          {t3("Submeter Outro Projecto", "Submit Another Project", "Soumettre un Autre Projet")}
                         </Button>
                       </div>
                     ) : (
@@ -692,16 +781,16 @@ export function SummitPortalView() {
                           <Input label="E-mail *" type="email" value={prjEmail} onChange={(e) => setPrjEmail(e.target.value)} required />
                           <Input label={t3("Empresa / Entidade", "Company / SPV", "Société")} value={prjOrg} onChange={(e) => setPrjOrg(e.target.value)} />
                           <Input label={t3("País (ISO)", "Country (ISO)", "Pays (ISO)")} value={prjCountry} onChange={(e) => setPrjCountry(e.target.value)} />
-                          <Input label="CAPEX Estimado (USD)" type="number" value={prjCapex} onChange={(e) => setPrjCapex(e.target.value)} />
+                          <Input label={t3("CAPEX Estimado (USD)", "Estimated CAPEX (USD)", "CAPEX Estimé (USD)")} type="number" value={prjCapex} onChange={(e) => setPrjCapex(e.target.value)} />
                           <Input label={t3("Empregos Directos Est.", "Est. Direct Jobs", "Emplois Directs Est.")} type="number" value={prjJobs} onChange={(e) => setPrjJobs(e.target.value)} />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-zinc-700">Track do Summit</label>
+                          <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Track do Summit", "Summit Track", "Axe du Sommet")}</label>
                           <select value={prjTrack} onChange={(e) => setPrjTrack(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
-                            <option value="track_1">Track 1 — Project Finance / PPP</option>
-                            <option value="track_2">Track 2 — Infraestruturas &amp; Corredores</option>
-                            <option value="track_3">Track 3 — Agroindústria / Cadeias de Valor</option>
-                            <option value="track_4">Track 4 — Inovação / Fintech / Startups</option>
+                            <option value="track_1">{t3("Track 1 — Project Finance / PPP", "Track 1 — Project Finance / PPP", "Track 1 — Financement de Projet / PPP")}</option>
+                            <option value="track_2">{t3("Track 2 — Infraestruturas & Corredores", "Track 2 — Infrastructure & Corridors", "Track 2 — Infrastructures & Corridors")}</option>
+                            <option value="track_3">{t3("Track 3 — Agroindústria / Cadeias de Valor", "Track 3 — Agro-industry & Value Chains", "Track 3 — Agro-industrie & Chaînes de Valeur")}</option>
+                            <option value="track_4">{t3("Track 4 — Inovação / Fintech / Startups", "Track 4 — Innovation / Fintech / Startups", "Track 4 — Innovation / Fintech / Startups")}</option>
                           </select>
                         </div>
                         <Textarea label={t3("Resumo executivo do investimento", "Executive summary", "Résumé exécutif")} rows={3} value={prjSummary} onChange={(e) => setPrjSummary(e.target.value)} />
@@ -716,12 +805,14 @@ export function SummitPortalView() {
                     spResult ? (
                       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center space-y-2">
                         <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-700" />
-                        <h3 className="text-base font-bold text-emerald-950">Proposta de Patrocínio Registada!</h3>
+                        <h3 className="text-base font-bold text-emerald-950">
+                          {t3("Proposta de Patrocínio Registada!", "Sponsorship Application Submitted!", "Demande de Sponsoring Enregistrée !")}
+                        </h3>
                         <p className="text-xs text-emerald-800">
-                          {spResult.organization_name} · Categoria: {spResult.tier.toUpperCase()} · Valor Indicativo: USD {spResult.pledged_usd.toLocaleString()}
+                          {spResult.organization_name} · {t3("Categoria", "Tier", "Catégorie")}: {spResult.tier.toUpperCase()} · {t3("Valor Indicativo", "Indicative Pledge", "Montant Indicatif")}: USD {spResult.pledged_usd.toLocaleString(intlLocale)}
                         </p>
                         <Button type="button" size="sm" variant="outline" onClick={() => setSpResult(null)}>
-                          Nova Proposta
+                          {t3("Nova Proposta", "New Application", "Nouvelle Demande")}
                         </Button>
                       </div>
                     ) : (
@@ -733,12 +824,14 @@ export function SummitPortalView() {
                           <Input label={t3("País (ISO)", "Country (ISO)", "Pays (ISO)")} value={spCountry} onChange={(e) => setSpCountry(e.target.value)} />
                         </div>
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-zinc-700">Pacote de Patrocínio / Exposição</label>
+                          <label className="mb-1 block text-xs font-medium text-zinc-700">
+                            {t3("Pacote de Patrocínio / Exposição", "Sponsorship / Exhibition Package", "Formule Sponsoring / Exposition")}
+                          </label>
                           <select value={spTier} onChange={(e) => setSpTier(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
-                            <option value="platinum">Platinum Sponsor — USD 25.000</option>
-                            <option value="gold">Gold Sponsor — USD 10.000</option>
-                            <option value="silver">Silver Sponsor — USD 3.000</option>
-                            <option value="exhibitor_stand">Stand de Exposição — USD 1.000</option>
+                            <option value="platinum">Platinum Sponsor — USD 25,000</option>
+                            <option value="gold">Gold Sponsor — USD 10,000</option>
+                            <option value="silver">Silver Sponsor — USD 3,000</option>
+                            <option value="exhibitor_stand">{t3("Stand de Exposição — USD 1.000", "Exhibition Booth — USD 1,000", "Stand d'Exposition — USD 1 000")}</option>
                             <option value="institutional_partner">Strategic Institutional Partner</option>
                             <option value="knowledge_partner">Knowledge / University Partner</option>
                             <option value="technology_partner">Technology Partner</option>
@@ -796,7 +889,7 @@ export function SummitPortalView() {
                         <div className="grid gap-3 sm:grid-cols-2">
                           <Input
                             label={t3("Instituição / Ordem / Universidade *", "Institution / Order / University *", "Institution / Ordre / Université *")}
-                            placeholder="Ex.: Ordem dos Economistas de Angola (OEA)"
+                            placeholder={t3("Ex.: Ordem dos Economistas de Angola (OEA)", "e.g. Order of Economists / Chamber", "Ex. : Ordre des Économistes")}
                             value={ptName}
                             onChange={(e) => setPtName(e.target.value)}
                             required
@@ -835,7 +928,7 @@ export function SummitPortalView() {
                             onChange={(e) => setPtContact(e.target.value)}
                           />
                           <Input
-                            label="E-mail Institucional *"
+                            label={t3("E-mail Institucional *", "Institutional Email *", "E-mail Institutionnel *")}
                             type="email"
                             value={ptEmail}
                             onChange={(e) => setPtEmail(e.target.value)}
@@ -967,7 +1060,11 @@ export function SummitPortalView() {
             {dashboard.migration_required ? (
               <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
                 <p className="font-bold">
-                  Migração SQL pendente no Supabase: execute o ficheiro 064_summit_2028_independent_portal.sql para persistir equipas, inscrições, scoring e patrocínios.
+                  {t3(
+                    "Migração SQL pendente no Supabase: execute o ficheiro 064_summit_2028_independent_portal.sql para persistir equipas, inscrições, scoring e patrocínios.",
+                    "Pending Supabase SQL migration: run 064_summit_2028_independent_portal.sql to persist teams, delegates, scoring and sponsorships.",
+                    "Migration SQL Supabase en attente : exécutez 064_summit_2028_independent_portal.sql.",
+                  )}
                 </p>
               </div>
             ) : null}
@@ -1038,10 +1135,26 @@ export function SummitPortalView() {
               <div className="space-y-5">
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {[
-                    { label: t3("Delegados (Aprov. / Total)", "Delegates (Appr. / Total)", "Délégués"), value: `${dashboard.kpis.delegates_approved} / ${dashboard.kpis.delegates_total}`, sub: `${dashboard.kpis.delegates_checked_in} check-in · ${dashboard.kpis.countries_represented} países` },
-                    { label: t3("Pipeline de Projectos (Cat. A/B/C)", "Projects Pipeline (A/B/C)", "Projets (Cat A/B/C)"), value: `${dashboard.kpis.projects_cat_a}A · ${dashboard.kpis.projects_cat_b}B · ${dashboard.kpis.projects_cat_c}C`, sub: `CAPEX USD ${dashboard.kpis.pipeline_capex_usd.toLocaleString()}` },
-                    { label: t3("Receita Realizada / MoUs", "Realized Revenue / MoUs", "Recettes / MoUs"), value: `USD ${dashboard.kpis.total_revenue_realized_usd.toLocaleString()}`, sub: `Comprometido MoU: USD ${dashboard.kpis.mou_committed_usd.toLocaleString()}` },
-                    { label: t3("Equipa & Patrocinadores", "Team & Sponsors", "Équipe & Sponsors"), value: `${dashboard.kpis.team_members_count} gestores`, sub: `${dashboard.kpis.sponsors_count} parceiros · USD ${dashboard.kpis.sponsors_pledged_usd.toLocaleString()}` },
+                    {
+                      label: t3("Delegados (Aprov. / Total)", "Delegates (Appr. / Total)", "Délégués"),
+                      value: `${dashboard.kpis.delegates_approved} / ${dashboard.kpis.delegates_total}`,
+                      sub: `${dashboard.kpis.delegates_checked_in} check-in · ${dashboard.kpis.countries_represented} ${t3("países", "countries", "pays")}`,
+                    },
+                    {
+                      label: t3("Pipeline de Projectos (Cat. A/B/C)", "Projects Pipeline (A/B/C)", "Projets (Cat A/B/C)"),
+                      value: `${dashboard.kpis.projects_cat_a}A · ${dashboard.kpis.projects_cat_b}B · ${dashboard.kpis.projects_cat_c}C`,
+                      sub: `CAPEX USD ${dashboard.kpis.pipeline_capex_usd.toLocaleString(intlLocale)}`,
+                    },
+                    {
+                      label: t3("Receita Realizada / MoUs", "Realized Revenue / MoUs", "Recettes / MoU"),
+                      value: `USD ${dashboard.kpis.total_revenue_realized_usd.toLocaleString(intlLocale)}`,
+                      sub: `${t3("Comprometido MoU:", "Committed MoU:", "Engagé MoU :")} USD ${dashboard.kpis.mou_committed_usd.toLocaleString(intlLocale)}`,
+                    },
+                    {
+                      label: t3("Equipa & Patrocinadores", "Team & Sponsors", "Équipe & Sponsors"),
+                      value: `${dashboard.kpis.team_members_count} ${t3("gestores", "managers", "gestionnaires")}`,
+                      sub: `${dashboard.kpis.sponsors_count} ${t3("parceiros", "partners", "partenaires")} · USD ${dashboard.kpis.sponsors_pledged_usd.toLocaleString(intlLocale)}`,
+                    },
                   ].map((k) => (
                     <Card key={k.label} className="space-y-1">
                       <p className="text-xs font-medium text-zinc-500">{k.label}</p>
@@ -1054,32 +1167,38 @@ export function SummitPortalView() {
                 <div className="grid gap-5 lg:grid-cols-2">
                   <Card className="space-y-3">
                     <h3 className="text-sm font-bold text-zinc-900">
-                      Orçamento do Piloto (Carta Sec. 16–17) — Base USD {dashboard.pilot_budget.base_expenses_usd.toLocaleString()}
+                      {t3("Orçamento do Piloto (Carta Sec. 16–17) — Base USD", "Pilot Budget (Charter Sec. 16–17) — Base USD", "Budget Pilote (Charte Sec. 16–17) — Base USD")} {dashboard.pilot_budget.base_expenses_usd.toLocaleString(intlLocale)}
                     </h3>
                     <div className="space-y-2 text-xs">
-                      {dashboard.pilot_budget.expense_blocks.map((eb) => (
-                        <div key={eb.key} className="flex items-center justify-between border-b border-zinc-100 pb-1.5">
-                          <span className="text-zinc-700">{eb.label_pt}</span>
-                          <span className="font-mono font-semibold text-zinc-900">USD {eb.usd.toLocaleString()}</span>
-                        </div>
-                      ))}
+                      {dashboard.pilot_budget.expense_blocks.map((eb) => {
+                        const lbl = PILOT_BUDGET_LABELS[eb.key];
+                        return (
+                          <div key={eb.key} className="flex items-center justify-between border-b border-zinc-100 pb-1.5">
+                            <span className="text-zinc-700">{lbl ? t3(lbl.pt, lbl.en, lbl.fr) : eb.label_pt}</span>
+                            <span className="font-mono font-semibold text-zinc-900">USD {eb.usd.toLocaleString(intlLocale)}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </Card>
 
                   <Card className="space-y-3">
                     <h3 className="text-sm font-bold text-zinc-900">
-                      Receitas Projectadas (Carta Sec. 18–22) — USD {dashboard.pilot_budget.projected_revenue_usd.toLocaleString()} (+{dashboard.pilot_budget.projected_margin_pct}%)
+                      {t3("Receitas Projectadas (Carta Sec. 18–22) — USD", "Projected Revenue (Charter Sec. 18–22) — USD", "Recettes Projetées (Charte Sec. 18–22) — USD")} {dashboard.pilot_budget.projected_revenue_usd.toLocaleString(intlLocale)} (+{dashboard.pilot_budget.projected_margin_pct}%)
                     </h3>
                     <div className="space-y-2 text-xs">
-                      {dashboard.pilot_budget.revenue_targets.map((rt) => (
-                        <div key={rt.key} className="flex items-center justify-between border-b border-zinc-100 pb-1.5">
-                          <span className="text-zinc-700">{rt.label_pt}</span>
-                          <span className="font-mono font-semibold text-emerald-700">USD {rt.usd.toLocaleString()}</span>
-                        </div>
-                      ))}
+                      {dashboard.pilot_budget.revenue_targets.map((rt) => {
+                        const lbl = PILOT_BUDGET_LABELS[rt.key];
+                        return (
+                          <div key={rt.key} className="flex items-center justify-between border-b border-zinc-100 pb-1.5">
+                            <span className="text-zinc-700">{lbl ? t3(lbl.pt, lbl.en, lbl.fr) : rt.label_pt}</span>
+                            <span className="font-mono font-semibold text-emerald-700">USD {rt.usd.toLocaleString(intlLocale)}</span>
+                          </div>
+                        );
+                      })}
                     </div>
                     <p className="text-[11px] text-zinc-500">
-                      Excedente operacional preliminar: USD {dashboard.pilot_budget.projected_surplus_usd.toLocaleString()}
+                      {t3("Excedente operacional preliminar: USD", "Preliminary operating surplus: USD", "Excédent d'exploitation préliminaire : USD")} {dashboard.pilot_budget.projected_surplus_usd.toLocaleString(intlLocale)}
                     </p>
                   </Card>
                 </div>
@@ -1088,16 +1207,18 @@ export function SummitPortalView() {
 
             {staffTab === "delegates" ? (
               <Card className="space-y-3">
-                <h3 className="text-base font-bold text-zinc-900">Gestão de Inscrições &amp; Credenciais Summit 2028</h3>
+                <h3 className="text-base font-bold text-zinc-900">
+                  {t3("Gestão de Inscrições & Credenciais Summit 2028", "Summit 2028 Registration & Credentials", "Gestion des Inscriptions & Badges Sommet 2028")}
+                </h3>
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-zinc-200 text-xs">
                     <thead className="bg-zinc-50 text-left text-[11px] font-semibold uppercase text-zinc-500">
                       <tr>
-                        <th className="px-3 py-2">Badge / Nome</th>
-                        <th className="px-3 py-2">Organização &amp; País</th>
-                        <th className="px-3 py-2">Categoria / Passe</th>
-                        <th className="px-3 py-2">Pagamento &amp; Estado</th>
-                        <th className="px-3 py-2">Acções</th>
+                        <th className="px-3 py-2">{t3("Badge / Nome", "Badge / Name", "Badge / Nom")}</th>
+                        <th className="px-3 py-2">{t3("Organização & País", "Organization & Country", "Organisation & Pays")}</th>
+                        <th className="px-3 py-2">{t3("Categoria / Passe", "Category / Pass", "Catégorie / Pass")}</th>
+                        <th className="px-3 py-2">{t3("Pagamento & Estado", "Payment & Status", "Paiement & Statut")}</th>
+                        <th className="px-3 py-2">{t3("Acções", "Actions", "Actions")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
@@ -1126,14 +1247,14 @@ export function SummitPortalView() {
                             {perms.has("manage_delegates") ? (
                               <div className="flex flex-wrap gap-1">
                                 <Button type="button" size="sm" variant="outline" onClick={() => void handleUpdateRegistration(r.id, { registration_status: "approved" })}>
-                                  Aprovar
+                                  {t3("Aprovar", "Approve", "Approuver")}
                                 </Button>
                                 <Button type="button" size="sm" variant="outline" onClick={() => void handleUpdateRegistration(r.id, { registration_status: "checked_in", payment_status: r.fee_waived ? "waived" : "paid" })}>
                                   Check-in
                                 </Button>
                                 {!r.fee_waived ? (
                                   <Button type="button" size="sm" variant="ghost" onClick={() => void handleUpdateRegistration(r.id, { fee_waived: true })}>
-                                    Isentar
+                                    {t3("Isentar", "Waive Fee", "Exonérer")}
                                   </Button>
                                 ) : null}
                               </div>
@@ -1154,7 +1275,7 @@ export function SummitPortalView() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-xs font-bold uppercase text-teal-700">
-                          Comité Técnico — Scoring Oficial (Carta Secção 12)
+                          {t3("Comité Técnico — Scoring Oficial (Carta Secção 12)", "Technical Committee — Official Scoring (Charter Sec. 12)", "Comité Technique — Scoring Officiel (Charte Sec. 12)")}
                         </p>
                         <h3 className="text-base font-bold text-zinc-900">
                           {evalTarget.submission_code} · {evalTarget.project_title}
@@ -1165,7 +1286,7 @@ export function SummitPortalView() {
                           Cat. {previewCategory} ({liveWeightedPreview.toFixed(1)} / 100)
                         </Badge>
                         <Button type="button" size="sm" variant="ghost" onClick={() => setEvalTarget(null)}>
-                          Fechar
+                          {t3("Fechar", "Close", "Fermer")}
                         </Button>
                       </div>
                     </div>
@@ -1174,13 +1295,13 @@ export function SummitPortalView() {
                       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
                         {(
                           [
-                            ["score_financial_25", "Viabilidade Económico-Financeira (25%)"],
-                            ["score_technical_15", "Viabilidade Técnica & Operacional (15%)"],
-                            ["score_market_15", "Potencial de Mercado (15%)"],
-                            ["score_employment_15", "Impacto Económico & Emprego (15%)"],
-                            ["score_regional_10", "Integração Regional & Cadeias (10%)"],
-                            ["score_esg_10", "Sustentabilidade Ambiental & ESG (10%)"],
-                            ["score_governance_10", "Capacidade Promotor & Governação (10%)"],
+                            ["score_financial_25", t3("Viabilidade Económico-Financeira (25%)", "Economic & Financial Viability (25%)", "Viabilité Économique & Financière (25%)")],
+                            ["score_technical_15", t3("Viabilidade Técnica & Operacional (15%)", "Technical & Operational Viability (15%)", "Viabilité Technique & Opérationnelle (15%)")],
+                            ["score_market_15", t3("Potencial de Mercado (15%)", "Market Potential (15%)", "Potentiel de Marché (15%)")],
+                            ["score_employment_15", t3("Impacto Económico & Emprego (15%)", "Economic Impact & Jobs (15%)", "Impact Économique & Emploi (15%)")],
+                            ["score_regional_10", t3("Integração Regional & Cadeias (10%)", "Regional Integration & Chains (10%)", "Intégration Régionale & Chaînes (10%)")],
+                            ["score_esg_10", t3("Sustentabilidade Ambiental & ESG (10%)", "Environmental & ESG (10%)", "Durabilité & ESG (10%)")],
+                            ["score_governance_10", t3("Capacidade Promotor & Governação (10%)", "Promoter & Governance (10%)", "Capacité Promoteur & Gouvernance (10%)")],
                           ] as const
                         ).map(([key, label]) => (
                           <div key={key} className="rounded-xl border border-zinc-200 p-2.5">
@@ -1204,7 +1325,9 @@ export function SummitPortalView() {
 
                       <div className="grid gap-3 sm:grid-cols-4">
                         <div>
-                          <label className="mb-1 block text-xs font-medium text-zinc-700">Fase (Ciclo 7 Fases)</label>
+                          <label className="mb-1 block text-xs font-medium text-zinc-700">
+                            {t3("Fase (Ciclo 7 Fases)", "Phase (7-Stage Cycle)", "Phase (Cycle 7 Étapes)")}
+                          </label>
                           <select
                             value={evalScores.pipeline_phase}
                             onChange={(e) => setEvalScores((p) => ({ ...p, pipeline_phase: e.target.value }))}
@@ -1216,19 +1339,19 @@ export function SummitPortalView() {
                           </select>
                         </div>
                         <Input
-                          label="Link Data Room / IM"
+                          label={t3("Link Data Room / IM", "Data Room / IM Link", "Lien Data Room / IM")}
                           placeholder="https://..."
                           value={evalScores.dataroom_url}
                           onChange={(e) => setEvalScores((p) => ({ ...p, dataroom_url: e.target.value }))}
                         />
                         <Input
-                          label="Slot Pitch / Mesa Redonda"
-                          placeholder="Dia 2 · 11h00 · Sala SADC"
+                          label={t3("Slot Pitch / Mesa Redonda", "Pitch / Roundtable Slot", "Créneau Pitch / Table Ronde")}
+                          placeholder={t3("Dia 2 · 11h00 · Sala SADC", "Day 2 · 11:00 · SADC Hall", "Jour 2 · 11h00 · Salle SADC")}
                           value={evalScores.pitch_slot}
                           onChange={(e) => setEvalScores((p) => ({ ...p, pitch_slot: e.target.value }))}
                         />
                         <Input
-                          label="MoU Comprometido (USD)"
+                          label={t3("MoU Comprometido (USD)", "Committed MoU (USD)", "MoU Engagé (USD)")}
                           type="number"
                           value={evalScores.mou_committed_usd}
                           onChange={(e) => setEvalScores((p) => ({ ...p, mou_committed_usd: Number(e.target.value) || 0 }))}
@@ -1236,7 +1359,7 @@ export function SummitPortalView() {
                       </div>
 
                       <Textarea
-                        label="Notas do Comité Técnico (Due Diligence / Condições)"
+                        label={t3("Notas do Comité Técnico (Due Diligence / Condições)", "Technical Committee Notes (Due Diligence / Conditions)", "Notes du Comité Technique (Due Diligence)")}
                         rows={2}
                         value={evalScores.committee_notes}
                         onChange={(e) => setEvalScores((p) => ({ ...p, committee_notes: e.target.value }))}
@@ -1244,7 +1367,7 @@ export function SummitPortalView() {
 
                       <div className="flex justify-end">
                         <Button type="submit" loading={savingEval}>
-                          Guardar Scoring &amp; Classificação
+                          {t3("Guardar Scoring & Classificação", "Save Score & Classification", "Enregistrer Scoring & Catégorie")}
                         </Button>
                       </div>
                     </form>
@@ -1252,17 +1375,19 @@ export function SummitPortalView() {
                 ) : null}
 
                 <Card className="space-y-3">
-                  <h3 className="text-base font-bold text-zinc-900">Pipeline de Projectos (Scoring 7 Critérios &amp; Categorias A/B/C)</h3>
+                  <h3 className="text-base font-bold text-zinc-900">
+                    {t3("Pipeline de Projectos (Scoring 7 Critérios & Categorias A/B/C)", "Projects Pipeline (7-Criteria Scoring & Cat. A/B/C)", "Pipeline Projets (Scoring 7 Critères & Cat. A/B/C)")}
+                  </h3>
                   <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-zinc-200 text-xs">
                       <thead className="bg-zinc-50 text-left text-[11px] font-semibold uppercase text-zinc-500">
                         <tr>
-                          <th className="px-3 py-2">Código / Projecto</th>
-                          <th className="px-3 py-2">País &amp; Track</th>
-                          <th className="px-3 py-2">CAPEX / MoU (USD)</th>
-                          <th className="px-3 py-2">Score &amp; Categoria</th>
-                          <th className="px-3 py-2">Fase / Data Room</th>
-                          <th className="px-3 py-2">Acção</th>
+                          <th className="px-3 py-2">{t3("Código / Projecto", "Code / Project", "Code / Projet")}</th>
+                          <th className="px-3 py-2">{t3("País & Track", "Country & Track", "Pays & Axe")}</th>
+                          <th className="px-3 py-2">{t3("CAPEX / MoU (USD)", "CAPEX / MoU (USD)", "CAPEX / MoU (USD)")}</th>
+                          <th className="px-3 py-2">{t3("Score & Categoria", "Score & Tier", "Score & Catégorie")}</th>
+                          <th className="px-3 py-2">{t3("Fase / Data Room", "Phase / Data Room", "Phase / Data Room")}</th>
+                          <th className="px-3 py-2">{t3("Acção", "Action", "Action")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100">
@@ -1320,7 +1445,7 @@ export function SummitPortalView() {
                                     });
                                   }}
                                 >
-                                  Avaliar / Editar
+                                  {t3("Avaliar / Editar", "Score / Edit", "Évaluer / Éditer")}
                                 </Button>
                               ) : null}
                             </td>
@@ -1335,16 +1460,18 @@ export function SummitPortalView() {
 
             {staffTab === "sponsors" ? (
               <Card className="space-y-3">
-                <h3 className="text-base font-bold text-zinc-900">Patrocinadores, Stands &amp; Parceiros Institucionais</h3>
+                <h3 className="text-base font-bold text-zinc-900">
+                  {t3("Patrocinadores, Stands & Parceiros Institucionais", "Sponsors, Booths & Institutional Partners", "Sponsors, Stands & Partenaires Institutionnels")}
+                </h3>
                 <div className="overflow-x-auto">
                   <table className="min-w-full divide-y divide-zinc-200 text-xs">
                     <thead className="bg-zinc-50 text-left text-[11px] font-semibold uppercase text-zinc-500">
                       <tr>
-                        <th className="px-3 py-2">Organização</th>
-                        <th className="px-3 py-2">Categoria</th>
-                        <th className="px-3 py-2">Compromisso / Pago (USD)</th>
-                        <th className="px-3 py-2">Estado</th>
-                        <th className="px-3 py-2">Acções</th>
+                        <th className="px-3 py-2">{t3("Organização", "Organization", "Organisation")}</th>
+                        <th className="px-3 py-2">{t3("Categoria", "Tier", "Catégorie")}</th>
+                        <th className="px-3 py-2">{t3("Compromisso / Pago (USD)", "Pledged / Paid (USD)", "Engagé / Payé (USD)")}</th>
+                        <th className="px-3 py-2">{t3("Estado", "Status", "Statut")}</th>
+                        <th className="px-3 py-2">{t3("Acções", "Actions", "Actions")}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
@@ -1369,10 +1496,10 @@ export function SummitPortalView() {
                             {perms.has("manage_sponsors") || perms.has("manage_budget") ? (
                               <div className="flex flex-wrap gap-1">
                                 <Button type="button" size="sm" variant="outline" onClick={() => void handleUpdateSponsor(sp.id, { status: "confirmed" })}>
-                                  Confirmar
+                                  {t3("Confirmar", "Confirm", "Confirmer")}
                                 </Button>
                                 <Button type="button" size="sm" variant="outline" onClick={() => void handleUpdateSponsor(sp.id, { status: "paid", paid_usd: sp.pledged_usd })}>
-                                  Marcar Pago
+                                  {t3("Marcar Pago", "Mark Paid", "Marquer Payé")}
                                 </Button>
                               </div>
                             ) : null}
@@ -1403,20 +1530,26 @@ export function SummitPortalView() {
                         {t3("Emitir Credencial e Senha para Gestor Summit 2028", "Issue Summit 2028 Manager Credential & Password", "Créer un Accès Gestionnaire Sommet 2028")}
                       </h3>
                       <p className="text-xs text-zinc-500">
-                        Cada membro acede ao seu ambiente independente em <code className="font-mono">/summit</code> com as permissões exactas abaixo atribuídas.
+                        {t3(
+                          "Cada membro acede ao seu ambiente independente em /summit com as permissões exactas abaixo atribuídas.",
+                          "Each team member accesses their independent workspace at /summit with the exact permissions assigned below.",
+                          "Chaque membre accède à son espace dédié sur /summit avec les droits définis ci-dessous.",
+                        )}
                       </p>
                     </div>
                   </div>
                   <form onSubmit={(e) => void handleCreateTeamMember(e)} className="space-y-4">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      <Input label="Nome Completo *" value={tmName} onChange={(e) => setTmName(e.target.value)} required />
+                      <Input label={t3("Nome Completo *", "Full Name *", "Nom Complet *")} value={tmName} onChange={(e) => setTmName(e.target.value)} required />
                       <Input label="E-mail *" type="email" value={tmEmail} onChange={(e) => setTmEmail(e.target.value)} required />
-                      <Input label="Senha Inicial *" type="password" value={tmPassword} onChange={(e) => setTmPassword(e.target.value)} required />
-                      <Input label="Departamento / Área" placeholder="Comité Técnico, Patrocínios..." value={tmDept} onChange={(e) => setTmDept(e.target.value)} />
+                      <Input label={t3("Senha Inicial *", "Initial Password *", "Mot de passe initial *")} type="password" value={tmPassword} onChange={(e) => setTmPassword(e.target.value)} required />
+                      <Input label={t3("Departamento / Área", "Department / Track", "Département")} placeholder={t3("Comité Técnico, Patrocínios...", "Committee, Sponsors...", "Comité, Sponsors...")} value={tmDept} onChange={(e) => setTmDept(e.target.value)} />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-2">
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-zinc-700">Função Institucional no Summit</label>
+                        <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                          {t3("Função Institucional no Summit", "Summit Institutional Role", "Rôle Institutionnel au Sommet")}
+                        </label>
                         <select
                           value={tmRole}
                           onChange={(e) => {
@@ -1433,7 +1566,9 @@ export function SummitPortalView() {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-zinc-700">Funções &amp; Tarefas Atribuídas</label>
+                        <label className="mb-1 block text-xs font-semibold text-zinc-700">
+                          {t3("Funções & Tarefas Atribuídas", "Assigned Tasks & Permissions", "Droits & Tâches Assignés")}
+                        </label>
                         <div className="grid grid-cols-2 gap-1.5 text-xs">
                           {ALL_PERM_OPTIONS.map((po) => {
                             const checked = tmPerms.includes(po.id);
@@ -1457,21 +1592,23 @@ export function SummitPortalView() {
                     </div>
                     <Button type="submit" loading={creatingMember}>
                       <KeyRound className="h-4 w-4" />
-                      Criar Acesso &amp; Senha do Gestor
+                      {t3("Criar Acesso & Senha do Gestor", "Create Manager Account & Password", "Créer Accès & Mot de passe")}
                     </Button>
                   </form>
                 </Card>
 
                 <Card className="space-y-3">
-                  <h3 className="text-sm font-bold text-zinc-900">Equipa e Gestores Registados no Summit 2028</h3>
+                  <h3 className="text-sm font-bold text-zinc-900">
+                    {t3("Equipa e Gestores Registados no Summit 2028", "Registered Summit 2028 Team & Managers", "Équipe & Gestionnaires Sommet 2028")}
+                  </h3>
                   <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-zinc-200 text-xs">
                       <thead className="bg-zinc-50 text-left text-[11px] font-semibold uppercase text-zinc-500">
                         <tr>
-                          <th className="px-3 py-2">Gestor</th>
-                          <th className="px-3 py-2">Função &amp; Departamento</th>
-                          <th className="px-3 py-2">Permissões</th>
-                          <th className="px-3 py-2">Estado</th>
+                          <th className="px-3 py-2">{t3("Gestor", "Manager", "Gestionnaire")}</th>
+                          <th className="px-3 py-2">{t3("Função & Departamento", "Role & Department", "Rôle & Département")}</th>
+                          <th className="px-3 py-2">{t3("Permissões", "Permissions", "Droits")}</th>
+                          <th className="px-3 py-2">{t3("Estado", "Status", "Statut")}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-zinc-100">
@@ -1504,7 +1641,9 @@ export function SummitPortalView() {
                                   await loadStaffWorkspace();
                                 }}
                               >
-                                {m.is_active ? "Activo (Desactivar)" : "Inactivo (Activar)"}
+                                {m.is_active
+                                  ? t3("Activo (Desactivar)", "Active (Deactivate)", "Actif (Désactiver)")
+                                  : t3("Inactivo (Activar)", "Inactive (Activate)", "Inactif (Activer)")}
                               </Button>
                             </td>
                           </tr>
