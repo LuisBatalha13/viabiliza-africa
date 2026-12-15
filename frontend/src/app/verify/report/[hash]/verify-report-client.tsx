@@ -85,6 +85,28 @@ export function VerifyReportClient({ hash }: { hash: string }) {
                             ? `${tri(locale, "Cédula N.º", "License No.", "Licence N°")}: ${data.metadata.signatory.license}`
                             : tri(locale, "Cédula não informada", "License not provided", "Licence non renseignée")}
                         </p>
+                        {data.metadata.signatory.engineering_reviewer_name && (
+                          <p className="mt-1 text-zinc-600">
+                            {tri(
+                              locale,
+                              "Co-Assinatura Engenharia:",
+                              "Engineering Co-Signatory:",
+                              "Co-Signature Ingénierie :",
+                            )}{" "}
+                            {data.metadata.signatory.engineering_reviewer_name}
+                            {data.metadata.signatory.engineering_specialty
+                              ? ` (${data.metadata.signatory.engineering_specialty})`
+                              : ""}
+                            {data.metadata.signatory.engineering_reviewer_license
+                              ? ` · ${data.metadata.signatory.engineering_reviewer_license}`
+                              : ""}
+                          </p>
+                        )}
+                        {data.metadata.signatory.joint_seal_active && data.metadata.signatory.joint_seal_label && (
+                          <p className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-900">
+                            ✓ {data.metadata.signatory.joint_seal_label}
+                          </p>
+                        )}
                         {data.metadata.signatory.historical_accountant_name && (
                           <p className="mt-1 text-zinc-500">
                             {tri(

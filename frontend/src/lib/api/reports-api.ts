@@ -20,6 +20,7 @@ export type SignatoryCategory =
   | "chartered_accountant"
   | "financial_analyst"
   | "manager"
+  | "engineer"
   | "other"
   | "";
 
@@ -35,6 +36,11 @@ export interface ReportBrandingPayload {
   historical_accountant_name?: string | null;
   historical_accountant_order?: string | null;
   historical_accountant_license?: string | null;
+  engineering_reviewer_name?: string | null;
+  engineering_reviewer_order?: string | null;
+  engineering_reviewer_license?: string | null;
+  engineering_specialty?: string | null;
+  certified_joint_seal?: boolean | null;
   cover_style?: ReportCoverModelId | null;
   divider_i_preset?: string | null;
   divider_ii_preset?: string | null;

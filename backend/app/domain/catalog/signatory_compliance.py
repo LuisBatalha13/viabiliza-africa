@@ -58,6 +58,15 @@ SIGNATORY_CATEGORIES: dict[str, dict[str, Any]] = {
         "short_fr": "Gestionnaire Certifié",
         "statutory_historical_audit": False,
     },
+    "engineer": {
+        "pt": "Engenheiro Especialista Certificado",
+        "en": "Certified Specialist Engineer",
+        "fr": "Ingénieur Spécialiste Certifié",
+        "short_pt": "Engenheiro",
+        "short_en": "Engineer",
+        "short_fr": "Ingénieur",
+        "statutory_historical_audit": False,
+    },
     "other": {
         "pt": "Especialista Técnico / Consultor Responsável",
         "en": "Technical Specialist / Lead Advisor",
@@ -76,6 +85,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "OCPCA — Perito Contabilista Certificado",
         "financial_analyst": "CMC / CFA / OEA — Mercado de Capitais",
         "manager": "Ordem / Associação Profissional de Gestão",
+        "engineer": "OEAng — Ordem dos Engenheiros de Angola",
     },
     "MZ": {
         "economist": "AMECON / Ordem Económica de Moçambique",
@@ -83,6 +93,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "OCAM — Auditor Certificado",
         "financial_analyst": "CFA / BVM Financial Advisory",
         "manager": "Câmara de Consultores / Gestão",
+        "engineer": "OrdEng — Ordem dos Engenheiros de Moçambique",
     },
     "ZA": {
         "economist": "ESSA — Economic Society of South Africa",
@@ -90,6 +101,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "SAICA — CA(SA)",
         "financial_analyst": "CFA Institute / JSE Sponsor",
         "manager": "IoDSA / Certified Management Advisor",
+        "engineer": "ECSA — Engineering Council of South Africa",
     },
     "NG": {
         "economist": "NES — Nigerian Economic Society",
@@ -97,6 +109,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "ICAN — Institute of Chartered Accountants of Nigeria",
         "financial_analyst": "CFA Society Nigeria / CIS",
         "manager": "NIM — Nigerian Institute of Management",
+        "engineer": "COREN / NSE — Nigerian Society of Engineers",
     },
     "KE": {
         "economist": "ESK — Economists Society of Kenya",
@@ -104,6 +117,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "ICPAK — Practising Auditor",
         "financial_analyst": "ICIFA / CFA Society East Africa",
         "manager": "KIM — Kenya Institute of Management",
+        "engineer": "EBK / IEK — Institution of Engineers of Kenya",
     },
     "SN": {
         "economist": "Ordre / Association des Économistes",
@@ -111,6 +125,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "ONECCA Sénégal — Expert-Comptable",
         "financial_analyst": "CREPMF / CFA West Africa",
         "manager": "Conseil Agréé en Gestion",
+        "engineer": "Ordre National des Ingénieurs Conseils",
     },
     "CD": {
         "economist": "Corps des Économistes",
@@ -118,6 +133,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "ONEC-RDC — Expert-Comptable",
         "financial_analyst": "Analyste Financier Agréé",
         "manager": "Conseil en Gestion",
+        "engineer": "Ordre National des Ingénieurs Civils",
     },
     "DEFAULT": {
         "economist": "Ordem / Associação Nacional de Economistas",
@@ -125,6 +141,7 @@ DEFAULT_ORDER_BY_CATEGORY_AND_COUNTRY: dict[str, dict[str, str]] = {
         "chartered_accountant": "Chartered Accountant / IFAC Member Body",
         "financial_analyst": "CFA Institute / Capital Markets Regulator",
         "manager": "Certified Management & Advisory Body",
+        "engineer": "Ordem / Conselho Nacional de Engenharia",
     },
 }
 
@@ -168,6 +185,17 @@ def extract_signatory_profile(
     hist_name = _clean_text(b.get("historical_accountant_name"))
     hist_order = _clean_text(b.get("historical_accountant_order"))
     hist_license = _clean_text(b.get("historical_accountant_license"))
+
+    eng_name = _clean_text(b.get("engineering_reviewer_name"))
+    eng_order = _clean_text(b.get("engineering_reviewer_order"))
+    eng_license = _clean_text(b.get("engineering_reviewer_license"))
+    eng_spec = _clean_text(b.get("engineering_specialty"))
+    has_engineering_reviewer = bool(eng_name or eng_license or eng_order)
+    joint_seal_requested = bool(b.get("certified_joint_seal", False))
+    joint_seal_active = bool(
+        joint_seal_requested
+        and ((cat == "engineer" and bool(license_no)) or (has_engineering_reviewer and bool(eng_license or eng_order)))
+    )
 
     has_explicit_signatory = bool(
         _clean_text(b.get("signatory_name"))
@@ -214,12 +242,42 @@ def extract_signatory_profile(
             parts.append(f"{trilingue(lang_norm, 'Cédula N.º', 'License No.', 'N° Licence')}: {hist_license}")
         hist_credential_line = " · ".join(parts)
 
+    eng_credential_line = ""
+    if has_engineering_reviewer:
+        eparts = []
+        if eng_name:
+            eparts.append(eng_name)
+        if eng_spec:
+            eparts.append(eng_spec)
+        if eng_order:
+            eparts.append(eng_order)
+        elif country_code:
+            eparts.append(suggest_professional_order(country_code, "engineer"))
+        if eng_license:
+            eparts.append(f"{trilingue(lang_norm, 'Cédula N.º', 'License No.', 'N° Licence')}: {eng_license}")
+        eng_credential_line = " · ".join(eparts)
+
+    eng_body_short = (
+        (eng_order or order or suggest_professional_order(country_code, "engineer")).split("—")[0].strip()
+    )
+    joint_seal_label = (
+        trilingue(
+            lang_norm,
+            f"SELO: ESTUDO TÉCNICO-ECONÓMICO CERTIFICADO (ViabilizA+ África × {eng_body_short})",
+            f"SEAL: CERTIFIED TECHNICAL-ECONOMIC STUDY (ViabilizA+ Africa × {eng_body_short})",
+            f"LABEL : ÉTUDE TECHNICO-ÉCONOMIQUE CERTIFIÉE (ViabilizA+ Afrique × {eng_body_short})",
+        )
+        if joint_seal_active
+        else ""
+    )
+
     is_expansion_like = (_clean_text(project_mode).lower() in ("expansion", "ipo", "existing_business"))
     legal_scope = build_legal_safe_harbor_note(
         category=cat,
         lang=lang_norm,
         is_expansion_like=is_expansion_like,
         has_historical_accountant=has_historical_accountant,
+        has_engineering_reviewer=has_engineering_reviewer,
         license_no=license_no,
         order=order,
     )
@@ -242,6 +300,14 @@ def extract_signatory_profile(
         "historical_accountant_order": hist_order,
         "historical_accountant_license": hist_license,
         "historical_credential_line": hist_credential_line,
+        "has_engineering_reviewer": has_engineering_reviewer,
+        "engineering_reviewer_name": eng_name,
+        "engineering_reviewer_order": eng_order,
+        "engineering_reviewer_license": eng_license,
+        "engineering_specialty": eng_spec,
+        "engineering_credential_line": eng_credential_line,
+        "joint_seal_active": joint_seal_active,
+        "joint_seal_label": joint_seal_label,
         "legal_note": legal_scope,
     }
 
@@ -252,21 +318,38 @@ def build_legal_safe_harbor_note(
     lang: str = "pt",
     is_expansion_like: bool = False,
     has_historical_accountant: bool = False,
+    has_engineering_reviewer: bool = False,
     license_no: str = "",
     order: str = "",
 ) -> str:
-    """Devolve a nota legal exacta cumprindo o enquadramento estatutário de Economistas, Contabilistas e Gestores."""
+    """Devolve a nota legal exacta cumprindo o enquadramento estatutário de Economistas, Engenheiros, Contabilistas e Gestores."""
     lang_norm = normalize_report_lang(lang)
     cat = (category or "economist").lower()
     cat_meta = SIGNATORY_CATEGORIES.get(cat, SIGNATORY_CATEGORIES["economist"])
 
-    if cat_meta["statutory_historical_audit"]:
+    if cat == "engineer":
         return trilingue(
+            lang_norm,
+            "Enquadramento Legal (Engenharia & Investimento): Subscrição técnica relativa à engenharia do projecto, dimensionamento produtivo, orçamento de CAPEX/equipamentos e viabilidade técnico-económica no âmbito das atribuições da Ordem dos Engenheiros. Não substitui a escrituração oficial nem a certificação legal de contas.",
+            "Legal Compliance Notice (Engineering & Investment): Technical sign-off covers project engineering, productive sizing, CAPEX/equipment budgeting, and technical-economic feasibility within Engineering Order authority. It does not replace statutory accounting or historical audit.",
+            "Conformité Légale (Ingénierie & Investissement) : Signature technique portant sur l'ingénierie, le dimensionnement, le budget CAPEX/équipements et la faisabilité technico-économique dans le cadre des attributions de l'Ordre des Ingénieurs. Ne remplace pas la comptabilité officielle ni l'audit légal.",
+        )
+
+    if cat_meta["statutory_historical_audit"]:
+        base = trilingue(
             lang_norm,
             "Enquadramento Legal: Demonstrações Financeiras Previsionais (DRE e Balanço Previsional) subscritas por Contabilista/Perito Contabilista habilitado, elaboradas a partir dos pressupostos operacionais do estudo. A certificação legal de contas históricas, quando aplicável, depende de peça própria de revisão ou auditoria estatutária.",
             "Legal Compliance Notice: Projected Financial Statements (Income Statement & Balance Sheet) subscribed by an accredited Accountant/Chartered Accountant based on operational study assumptions. Statutory audit of historical accounts, where required by law, requires a separate audit engagement report.",
             "Conformité Légale : États financiers prévisionnels (Compte de Résultat et Bilan) signés par un Comptable/Expert-Comptable agréé sur la base des hypothèses d'étude. L'audit légal des comptes historiques requiert, le cas échéant, un rapport de commissariat aux comptes distinct.",
         )
+        if has_engineering_reviewer:
+            base += " " + trilingue(
+                lang_norm,
+                "A componente de engenharia técnica e dimensionamento de CAPEX conta com revisão multidisciplinar de Engenheiro inscrito na respectiva Ordem.",
+                "Engineering specifications and CAPEX sizing include multidisciplinary technical review by a registered Engineer.",
+                "Le volet ingénierie et dimensionnement CAPEX bénéficie d'une revue technique par un Ingénieur inscrit à l'Ordre compétent.",
+            )
+        return base
 
     if is_expansion_like or has_historical_accountant:
         return trilingue(
@@ -276,12 +359,20 @@ def build_legal_safe_harbor_note(
             "Conformité Légale (Économiste / Analyste / Gestionnaire) : La signature technique couvre l'Étude de Faisabilité Économique et Financière et les états prévisionnels. Les états financiers historiques relèvent exclusivement du Comptable / Expert-Comptable inscrit à l'Ordre compétent.",
         )
 
-    return trilingue(
+    out = trilingue(
         lang_norm,
         "Enquadramento Legal: Subscrição técnica de Estudo de Viabilidade Económica, Modelação Financeira e Mapas Previsionais (DRE e Balanço Previsional) no âmbito das competências profissionais de Economia, Finanças e Gestão. Não substitui a escrituração oficial nem a certificação legal de contas históricas atribuída por lei aos Contabilistas/Peritos Contabilistas.",
         "Legal Compliance Notice: Technical sign-off covers the Economic Feasibility Study, Financial Modelling, and Projected Statements (Pro-forma P&L and Balance Sheet) within Economist, Finance, and Management professional authority. It does not replace statutory bookkeeping or historical audit reserved by law for Chartered Accountants.",
         "Conformité Légale : Signature technique portant sur l'Étude de Faisabilité, la modélisation financière et les états prévisionnels (Compte de Résultat et Bilan) dans le cadre des attributions d'Économie, Finance et Gestion. Ne remplace pas la tenue comptable officielle ni la certification légale des comptes historiques.",
     )
+    if has_engineering_reviewer:
+        out += " " + trilingue(
+            lang_norm,
+            "Validação técnica multidisciplinar co-assinada por Engenheiro Especialista certificado pela Ordem de Engenharia.",
+            "Multidisciplinary technical validation co-signed by an Engineering Order certified Engineer.",
+            "Validation technique multidisciplinaire cosignée par un Ingénieur certifié par l'Ordre des Ingénieurs.",
+        )
+    return out
 
 
 def build_statement_signatory_rows(
@@ -290,9 +381,16 @@ def build_statement_signatory_rows(
     lang: str = "pt",
     statement_kind: str = "dre",
 ) -> dict[str, str]:
-    """Constrói textos unificados para DRE, Balanço, Termo de Responsabilidade e Contracapa."""
+    """Constrói textos unificados para CAPEX/Engenharia, DRE, Balanço, Termo e Contracapa."""
     lang_norm = normalize_report_lang(lang)
-    if statement_kind == "balanco":
+    if statement_kind == "capex":
+        scope_label = trilingue(
+            lang_norm,
+            "Responsabilidade Técnica Multidisciplinar — Engenharia, CAPEX & Especificações",
+            "Multidisciplinary Technical Sign-Off — Engineering, CAPEX & Specifications",
+            "Responsabilité Technique Multidisciplinaire — Ingénierie, CAPEX & Spécifications",
+        )
+    elif statement_kind == "balanco":
         scope_label = trilingue(
             lang_norm,
             "Responsabilidade Técnica — Balanço Previsional & Estrutura Patrimonial",
@@ -340,11 +438,23 @@ def build_statement_signatory_rows(
         )
         hist_line = f"{hist_prefix}: {profile['historical_credential_line']}"
 
+    eng_line = ""
+    if profile.get("has_engineering_reviewer"):
+        eng_prefix = trilingue(
+            lang_norm,
+            "Co-Assinatura Técnica de Engenharia",
+            "Engineering Co-Signatory Review",
+            "Co-Signature Technique d'Ingénierie",
+        )
+        eng_line = f"{eng_prefix}: {profile['engineering_credential_line']}"
+
     return {
         "scope_label": scope_label,
         "tech_title": tech_title,
         "reg_line": reg_line,
         "hist_line": hist_line,
+        "eng_line": eng_line,
+        "joint_seal_badge": profile.get("joint_seal_label") or "",
         "legal_note": profile["legal_note"],
     }
 
@@ -361,4 +471,10 @@ def build_signatory_audit_digest(profile: dict[str, Any]) -> dict[str, Any]:
         "historical_accountant_name": profile.get("historical_accountant_name") or "",
         "historical_accountant_order": profile.get("historical_accountant_order") or "",
         "historical_accountant_license": profile.get("historical_accountant_license") or "",
+        "engineering_reviewer_name": profile.get("engineering_reviewer_name") or "",
+        "engineering_reviewer_order": profile.get("engineering_reviewer_order") or "",
+        "engineering_reviewer_license": profile.get("engineering_reviewer_license") or "",
+        "engineering_specialty": profile.get("engineering_specialty") or "",
+        "joint_seal_active": bool(profile.get("joint_seal_active", False)),
+        "joint_seal_label": profile.get("joint_seal_label") or "",
     }

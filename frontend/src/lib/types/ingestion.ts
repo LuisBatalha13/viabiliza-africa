@@ -262,6 +262,12 @@ export interface ReportVerification {
       historical_accountant_name?: string;
       historical_accountant_order?: string;
       historical_accountant_license?: string;
+      engineering_reviewer_name?: string;
+      engineering_reviewer_order?: string;
+      engineering_reviewer_license?: string;
+      engineering_specialty?: string;
+      joint_seal_active?: boolean;
+      joint_seal_label?: string;
     } | null;
     [key: string]: unknown;
   } | null;

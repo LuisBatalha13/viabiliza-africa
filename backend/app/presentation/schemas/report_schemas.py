@@ -56,7 +56,7 @@ class ReportBrandingSchema(Schema):
         allow_none=True,
         load_default=None,
         validate=validate.OneOf(
-            ["", "economist", "accountant", "chartered_accountant", "financial_analyst", "manager", "other"]
+            ["", "economist", "accountant", "chartered_accountant", "financial_analyst", "manager", "engineer", "other"]
         ),
     )
     signatory_order = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
@@ -64,6 +64,11 @@ class ReportBrandingSchema(Schema):
     historical_accountant_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=140))
     historical_accountant_order = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
     historical_accountant_license = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
+    engineering_reviewer_name = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=140))
+    engineering_reviewer_order = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
+    engineering_reviewer_license = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
+    engineering_specialty = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=100))
+    certified_joint_seal = fields.Boolean(allow_none=True, load_default=None)
     promoter_logo = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_000_000))
     consultancy_logo = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_000_000))
     cover_image = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=2_500_000))

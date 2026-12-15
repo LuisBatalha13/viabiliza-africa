@@ -60,12 +60,18 @@ class GeneralReportHtmlBuilder:
             lang=self.lang,
         )
         rows = build_statement_signatory_rows(sig, lang=self.lang, statement_kind=statement_kind)
+        eng_html = f"<p style='margin-bottom:4px;'><strong>{self._esc(rows['eng_line'])}</strong></p>" if rows.get("eng_line") else ""
+        seal_html = (
+            f"<p style='margin-bottom:4px;color:#047857;'><strong>✓ {self._esc(rows['joint_seal_badge'])}</strong></p>"
+            if rows.get("joint_seal_badge")
+            else ""
+        )
         hist_html = f"<p><strong>{self._esc(rows['hist_line'])}</strong></p>" if rows.get("hist_line") else ""
         return (
             f'<div class="highlight-card" style="border-left:4px solid #0F2B46;margin-top:10px;">'
             f'<p style="margin-bottom:4px;"><strong>{self._esc(rows["scope_label"])}</strong></p>'
             f'<p style="margin-bottom:4px;"><strong>{self._esc(rows["tech_title"])}</strong> · {self._esc(rows["reg_line"])}</p>'
-            f'{hist_html}'
+            f'{eng_html}{seal_html}{hist_html}'
             f'<p class="text-muted" style="font-size:0.85em;margin-bottom:0;">{self._esc(rows["legal_note"])}</p>'
             f'</div>'
         )

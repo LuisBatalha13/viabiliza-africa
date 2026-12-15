@@ -1079,6 +1079,10 @@ class IndicatorsExcelExporter:
             (self._t("Responsável Técnico", "Technical Lead", "Responsable Technique"), rows["tech_title"]),
             (self._t("Ordem & Cédula Profissional", "Body & License No.", "Ordre & Licence N°"), rows["reg_line"]),
         ]
+        if rows.get("eng_line"):
+            entries.append((self._t("Co-Assinatura Engenharia", "Engineering Co-Signatory", "Co-Signature Ingénierie"), rows["eng_line"]))
+        if rows.get("joint_seal_badge"):
+            entries.append((self._t("Selo Certificado", "Certified Seal", "Label Certifié"), rows["joint_seal_badge"]))
         if rows.get("hist_line"):
             entries.append((self._t("Contabilista Histórico", "Historical Accountant", "Comptable Historique"), rows["hist_line"]))
         entries.append((self._t("Enquadramento Legal", "Legal Compliance", "Conformité Légale"), rows["legal_note"]))

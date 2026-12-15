@@ -2762,6 +2762,18 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         self.elements.append(t_capex)
         self.elements.append(Spacer(1, 0.25 * cm))
+        _sig_capex = self._signatory_profile()
+        if _sig_capex.get("has_engineering_reviewer") or _sig_capex.get("category") == "engineer":
+            self.elements.append(
+                build_pareto_signatory_box(
+                    _sig_capex,
+                    lang=self.lang,
+                    statement_kind="capex",
+                    theme=self.theme,
+                    width=18.0 * cm,
+                )
+            )
+            self.elements.append(Spacer(1, 0.22 * cm))
 
         # 4.2 Mapa NFM e Financiamento
         stock_days = int(assump.get("nfm_stock_days") or 30)
@@ -5171,6 +5183,22 @@ class InternationalReportPdf(PdfReportBuilder):
         )
         self.elements.append(t_sign)
         self.elements.append(Spacer(1, 0.25 * cm))
+        if sig_rows.get("eng_line"):
+            self.elements.append(
+                Paragraph(
+                    f"<b>{sig_rows['eng_line']}</b>",
+                    ParagraphStyle("SignEngNote", alignment=TA_LEFT, fontName="Helvetica", fontSize=7.4, leading=10.5, textColor=self.NAVY),
+                )
+            )
+            self.elements.append(Spacer(1, 0.08 * cm))
+        if sig_rows.get("joint_seal_badge"):
+            self.elements.append(
+                Paragraph(
+                    f"<b>✓ {sig_rows['joint_seal_badge']}</b>",
+                    ParagraphStyle("SignJointSeal", alignment=TA_LEFT, fontName="Helvetica-Bold", fontSize=7.4, leading=10.5, textColor=self.EMERALD_DARK),
+                )
+            )
+            self.elements.append(Spacer(1, 0.08 * cm))
         if sig_rows.get("hist_line"):
             self.elements.append(
                 Paragraph(

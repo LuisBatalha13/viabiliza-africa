@@ -1172,6 +1172,10 @@ class FadaReportPdf(PdfReportBuilder):
         )
         self.elements.append(sign_table)
         self.elements.append(Spacer(1, 0.35 * cm))
+        if sig_t.get("eng_line"):
+            self.elements.append(Paragraph(f"<b>{_xml_esc(sig_t['eng_line'])}</b>", ParagraphStyle("FadaEng", fontName="Helvetica", fontSize=7.2, leading=10, textColor=self.FADA_GREEN)))
+        if sig_t.get("joint_seal_badge"):
+            self.elements.append(Paragraph(f"<font color='#047857'><b>✓ {_xml_esc(sig_t['joint_seal_badge'])}</b></font>", ParagraphStyle("FadaSeal", fontName="Helvetica-Bold", fontSize=7.2, leading=10)))
         if sig_t.get("hist_line"):
             self.elements.append(Paragraph(f"<b>{_xml_esc(sig_t['hist_line'])}</b>", ParagraphStyle("FadaHist", fontName="Helvetica", fontSize=7.2, leading=10, textColor=self.FADA_GREEN)))
         self.elements.append(Paragraph(_xml_esc(sig_t["legal_note"]), ParagraphStyle("FadaLegal", fontName="Helvetica", fontSize=6.8, leading=9.8, alignment=TA_JUSTIFY, textColor=colors.HexColor("#475569"))))

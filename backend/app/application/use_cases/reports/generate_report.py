@@ -191,7 +191,11 @@ class GenerateReportUseCase:
         )
         signatory_digest = (
             build_signatory_audit_digest(signatory_profile)
-            if (signatory_profile.get("has_explicit_signatory") or signatory_profile.get("has_historical_accountant"))
+            if (
+                signatory_profile.get("has_explicit_signatory")
+                or signatory_profile.get("has_historical_accountant")
+                or signatory_profile.get("has_engineering_reviewer")
+            )
             else None
         )
 

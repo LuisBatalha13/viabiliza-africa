@@ -1713,6 +1713,10 @@ class _InstitutionalDocxBuilder:
         )
         rows = build_statement_signatory_rows(sig, lang=self.lang, statement_kind=statement_kind)
         body_parts = [f"{rows['tech_title']} · {rows['reg_line']}"]
+        if rows.get("eng_line"):
+            body_parts.append(rows["eng_line"])
+        if rows.get("joint_seal_badge"):
+            body_parts.append(f"✓ {rows['joint_seal_badge']}")
         if rows.get("hist_line"):
             body_parts.append(rows["hist_line"])
         body_parts.append(rows["legal_note"])

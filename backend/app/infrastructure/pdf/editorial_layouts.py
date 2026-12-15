@@ -1079,6 +1079,11 @@ def build_pareto_signatory_box(
         f"<font color='{text_hex}' size='8.0'><b>{_xml_esc(rows_txt['tech_title'])}</b></font>  "
         f"<font color='{muted_hex}' size='7.5'>·  {_xml_esc(rows_txt['reg_line'])}</font>",
     ]
+    if rows_txt.get("eng_line"):
+        lines.append(f"<font color='{text_hex}' size='7.4'><b>{_xml_esc(rows_txt['eng_line'])}</b></font>")
+    if rows_txt.get("joint_seal_badge"):
+        seal_hex = "#FDE68A" if dark else "#047857"
+        lines.append(f"<font color='{seal_hex}' size='7.3'><b>✓ {_xml_esc(rows_txt['joint_seal_badge'])}</b></font>")
     if rows_txt.get("hist_line"):
         lines.append(f"<font color='{muted_hex}' size='7.2'><b>{_xml_esc(rows_txt['hist_line'])}</b></font>")
     if not dark:

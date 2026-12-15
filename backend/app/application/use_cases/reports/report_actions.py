@@ -239,7 +239,12 @@ class UpdateReportBrandingUseCase:
         "historical_accountant_name",
         "historical_accountant_order",
         "historical_accountant_license",
+        "engineering_reviewer_name",
+        "engineering_reviewer_order",
+        "engineering_reviewer_license",
+        "engineering_specialty",
     )
+    _BOOL_KEYS = ("certified_joint_seal",)
     _PRESET_KEYS = (
         "cover_style",
         "divider_i_preset",
@@ -302,6 +307,13 @@ class UpdateReportBrandingUseCase:
                     current_brand[key] = val
                 else:
                     current_brand.pop(key, None)
+
+        for key in self._BOOL_KEYS:
+            if key in branding:
+                if branding.get(key) is None:
+                    current_brand.pop(key, None)
+                else:
+                    current_brand[key] = bool(branding.get(key))
 
         for key in self._PRESET_KEYS:
             if key in branding:

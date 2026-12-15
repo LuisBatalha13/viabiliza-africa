@@ -263,6 +263,7 @@ function suggestSignatoryOrder(countryCode: string | null | undefined, category:
       chartered_accountant: "OCPCA — Perito Contabilista Certificado",
       financial_analyst: "CMC / CFA / OEA — Mercado de Capitais",
       manager: "Ordem / Associação Profissional de Gestão",
+      engineer: "OEAng — Ordem dos Engenheiros de Angola",
     },
     MZ: {
       economist: "AMECON / Ordem Económica de Moçambique",
@@ -270,6 +271,7 @@ function suggestSignatoryOrder(countryCode: string | null | undefined, category:
       chartered_accountant: "OCAM — Auditor Certificado",
       financial_analyst: "CFA / BVM Financial Advisory",
       manager: "Câmara de Consultores / Gestão",
+      engineer: "OrdEng — Ordem dos Engenheiros de Moçambique",
     },
     ZA: {
       economist: "ESSA — Economic Society of South Africa",
@@ -277,6 +279,7 @@ function suggestSignatoryOrder(countryCode: string | null | undefined, category:
       chartered_accountant: "SAICA — CA(SA)",
       financial_analyst: "CFA Institute / JSE Sponsor",
       manager: "IoDSA / Certified Management Advisor",
+      engineer: "ECSA — Engineering Council of South Africa",
     },
     NG: {
       economist: "NES — Nigerian Economic Society",
@@ -284,6 +287,7 @@ function suggestSignatoryOrder(countryCode: string | null | undefined, category:
       chartered_accountant: "ICAN — Institute of Chartered Accountants of Nigeria",
       financial_analyst: "CFA Society Nigeria / CIS",
       manager: "NIM — Nigerian Institute of Management",
+      engineer: "COREN / NSE — Nigerian Society of Engineers",
     },
     KE: {
       economist: "ESK — Economists Society of Kenya",
@@ -291,6 +295,7 @@ function suggestSignatoryOrder(countryCode: string | null | undefined, category:
       chartered_accountant: "ICPAK — Practising Auditor",
       financial_analyst: "ICIFA / CFA Society East Africa",
       manager: "KIM — Kenya Institute of Management",
+      engineer: "EBK / IEK — Institution of Engineers of Kenya",
     },
     SN: {
       economist: "Ordre / Association des Économistes",
@@ -298,17 +303,20 @@ function suggestSignatoryOrder(countryCode: string | null | undefined, category:
       chartered_accountant: "ONECCA Sénégal — Expert-Comptable",
       financial_analyst: "CREPMF / CFA West Africa",
       manager: "Conseil Agréé en Gestion",
+      engineer: "Ordre National des Ingénieurs Conseils",
     },
   };
   return (
     byCountry[cc]?.[cat] ??
     (cat === "economist"
       ? "Ordem / Associação Nacional de Economistas"
-      : cat === "accountant" || cat === "chartered_accountant"
-        ? "Ordem Nacional de Contabilistas / Peritos (IFAC)"
-        : cat === "financial_analyst"
-          ? "CFA Institute / Capital Markets Regulator"
-          : "Entidade Profissional Certificadora")
+      : cat === "engineer"
+        ? "Ordem / Conselho Nacional de Engenharia"
+        : cat === "accountant" || cat === "chartered_accountant"
+          ? "Ordem Nacional de Contabilistas / Peritos (IFAC)"
+          : cat === "financial_analyst"
+            ? "CFA Institute / Capital Markets Regulator"
+            : "Entidade Profissional Certificadora")
   );
 }
 
@@ -485,6 +493,11 @@ export function ReportsTab({ project }: { project: Project }) {
       historical_accountant_name: raw?.historical_accountant_name ?? "",
       historical_accountant_order: raw?.historical_accountant_order ?? "",
       historical_accountant_license: raw?.historical_accountant_license ?? "",
+      engineering_reviewer_name: raw?.engineering_reviewer_name ?? "",
+      engineering_reviewer_order: raw?.engineering_reviewer_order ?? suggestSignatoryOrder(project.country, "engineer"),
+      engineering_reviewer_license: raw?.engineering_reviewer_license ?? "",
+      engineering_specialty: raw?.engineering_specialty ?? "",
+      certified_joint_seal: Boolean(raw?.certified_joint_seal ?? false),
       cover_style: raw?.cover_style ?? "sector_flag_white",
       divider_i_preset: raw?.divider_i_preset ?? "thinker_angola",
       divider_ii_preset: raw?.divider_ii_preset ?? "africa_skyline",
@@ -1941,6 +1954,9 @@ export function ReportsTab({ project }: { project: Project }) {
                 <option value="manager">
                   {tri(locale, "Gestor de Projectos Certificado", "Certified Project Manager", "Gestionnaire de Projet Certifié")}
                 </option>
+                <option value="engineer">
+                  {tri(locale, "Engenheiro Especialista Certificado (OEAng)", "Certified Specialist Engineer", "Ingénieur Spécialiste Certifié")}
+                </option>
                 <option value="other">
                   {tri(locale, "Outro Especialista Técnico", "Other Technical Specialist", "Autre Spécialiste Technique")}
                 </option>
@@ -1993,6 +2009,57 @@ export function ReportsTab({ project }: { project: Project }) {
                 </div>
               </div>
             )}
+
+            <div className="mt-2 rounded-lg border border-amber-200/80 bg-amber-50/40 p-3">
+              <p className="mb-2 text-[11px] font-semibold text-amber-950">
+                {tri(
+                  locale,
+                  "Co-Assinatura Técnica de Engenharia (OEAng — Selo Estudo Técnico-Económico Certificado)",
+                  "Engineering Technical Co-Signatory (Engineering Order — Certified Study Seal)",
+                  "Co-Signature Technique d'Ingénierie (Ordre des Ingénieurs — Label Étude Certifiée)",
+                )}
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Input
+                  label={tri(locale, "Engenheiro Especialista", "Lead Engineer Name", "Nom de l'Ingénieur")}
+                  value={branding.engineering_reviewer_name ?? ""}
+                  onChange={(e) => setBranding((prev) => ({ ...prev, engineering_reviewer_name: e.target.value }))}
+                  placeholder={tri(locale, "Ex.: Eng.º Mateus Quiosa", "e.g. Eng. David Banda", "Ex. : Ing. Moussa Diop")}
+                />
+                <Input
+                  label={tri(locale, "Especialidade (Construção / Energia / Agro / Indústria)", "Engineering Specialty", "Spécialité d'Ingénierie")}
+                  value={branding.engineering_specialty ?? ""}
+                  onChange={(e) => setBranding((prev) => ({ ...prev, engineering_specialty: e.target.value }))}
+                  placeholder={tri(locale, "Ex.: Engenharia Industrial / Energia", "e.g. Industrial / Energy Engineering", "Ex. : Génie Industriel")}
+                />
+                <Input
+                  label={tri(locale, "Ordem de Engenharia", "Engineering Order / Council", "Ordre des Ingénieurs")}
+                  value={branding.engineering_reviewer_order ?? ""}
+                  onChange={(e) => setBranding((prev) => ({ ...prev, engineering_reviewer_order: e.target.value }))}
+                  placeholder="Ex.: OEAng — Ordem dos Engenheiros de Angola"
+                />
+                <Input
+                  label={tri(locale, "Cédula / Carteira Engenheiro", "Engineer License No.", "Licence Ingénieur N°")}
+                  value={branding.engineering_reviewer_license ?? ""}
+                  onChange={(e) => setBranding((prev) => ({ ...prev, engineering_reviewer_license: e.target.value }))}
+                  placeholder="Ex.: OEAng-3104/M"
+                />
+              </div>
+              <label className="mt-2.5 inline-flex items-center gap-2 text-xs font-medium text-amber-950">
+                <input
+                  type="checkbox"
+                  checked={Boolean(branding.certified_joint_seal)}
+                  onChange={(e) => setBranding((prev) => ({ ...prev, certified_joint_seal: e.target.checked }))}
+                  className="rounded border-amber-400"
+                />
+                {tri(
+                  locale,
+                  "Emitir Selo Conjunto: «Estudo Técnico-Económico Certificado» (requer Cédula/Ordem de Engenharia acima ou no assinante principal)",
+                  "Issue Joint Seal: «Certified Technical-Economic Study» (requires Engineering License/Order)",
+                  "Émettre le Label Conjoint : «Étude Technico-Économique Certifiée» (requiert Licence d'Ingénieur)",
+                )}
+              </label>
+            </div>
           </div>
 
           <div className="grid gap-3 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3 sm:grid-cols-3">

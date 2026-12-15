@@ -1290,6 +1290,10 @@ class BdaReportPdf(PdfReportBuilder):
             sign_rows,
             col_widths=[3.2 * cm, 4.6 * cm, 4.8 * cm, 4.4 * cm],
         )
+        if sig_rows_txt.get("eng_line"):
+            self.elements.append(Paragraph(f"<b>{_xml_esc(sig_rows_txt['eng_line'])}</b>", self.styles["BdaSmallNote"]))
+        if sig_rows_txt.get("joint_seal_badge"):
+            self.elements.append(Paragraph(f"<font color='#047857'><b>✓ {_xml_esc(sig_rows_txt['joint_seal_badge'])}</b></font>", self.styles["BdaSmallNote"]))
         if sig_rows_txt.get("hist_line"):
             self.elements.append(Paragraph(f"<b>{_xml_esc(sig_rows_txt['hist_line'])}</b>", self.styles["BdaSmallNote"]))
         self.elements.append(Paragraph(_xml_esc(sig_rows_txt["legal_note"]), self.styles["BdaSmallNote"]))

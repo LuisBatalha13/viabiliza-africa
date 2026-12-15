@@ -183,3 +183,64 @@ class TestSignatoryComplianceAndReports(unittest.TestCase):
             ws = wb_bda[sheet_name]
             joined = " ".join(str(cell.value or "") for row in ws.iter_rows() for cell in row)
             self.assertIn("1482/OEA-AO", joined, f"Missing cédula on BDA {sheet_name}")
+
+    def test_oeang_engineer_co_signature_and_certified_joint_seal(self):
+        schema = ReportBrandingSchema()
+        # Economista + Co-Assinatura OEAng com Selo Conjunto activo
+        branding = {
+            **self._sample_branding("economist"),
+            "engineering_reviewer_name": "Eng.º Mateus Quiosa",
+            "engineering_reviewer_order": "OEAng — Ordem dos Engenheiros de Angola",
+            "engineering_reviewer_license": "OEAng-3104/M",
+            "engineering_specialty": "Engenharia Industrial",
+            "certified_joint_seal": True,
+        }
+        loaded = schema.load(branding)
+        self.assertTrue(loaded["certified_joint_seal"])
+        self.assertEqual(loaded["engineering_reviewer_license"], "OEAng-3104/M")
+
+        # Também aceita categoria principal 'engineer'
+        loaded_eng = schema.load({"signatory_category": "engineer", "signatory_license": "OEAng-901"})
+        self.assertEqual(loaded_eng["signatory_category"], "engineer")
+        self.assertIn("OEAng", suggest_professional_order("AO", "engineer"))
+
+        # Guardrail: sem credencial de engenharia, selo conjunto NÃO é activado
+        no_eng = extract_signatory_profile(
+            {**self._sample_branding("economist"), "certified_joint_seal": True},
+            country_code="AO",
+            lang="pt",
+        )
+        self.assertFalse(no_eng["joint_seal_active"])
+
+        # Com co-assinatura OEAng, activa o selo nos 3 idiomas
+        for lang, expected_seal in (
+            ("pt", "ESTUDO TÉCNICO-ECONÓMICO CERTIFICADO"),
+            ("en", "CERTIFIED TECHNICAL-ECONOMIC STUDY"),
+            ("fr", "ÉTUDE TECHNICO-ÉCONOMIQUE CERTIFIÉE"),
+        ):
+            prof = extract_signatory_profile(branding, country_code="AO", lang=lang)
+            self.assertTrue(prof["joint_seal_active"])
+            self.assertIn(expected_seal, prof["joint_seal_label"])
+            self.assertIn("OEAng-3104/M", prof["engineering_credential_line"])
+            digest = build_signatory_audit_digest(prof)
+            self.assertTrue(digest["joint_seal_active"])
+
+        # Verifica presença em PDF, DOCX, HTML e Excel
+        bundle, _, _, _ = _build_fintech_bundle()
+        bundle.project.bankable_dossier = {**(bundle.project.bankable_dossier or {}), "branding": branding}
+        url = "https://www.viabiliza-africa.com/verify/report/" + ("e" * 64)
+
+        pdf_raw = InternationalReportPdf(bundle, verification_url=url, qr_image_b64=None, template_style="modern").build()
+        pdf_txt = "\n".join(p.extract_text() or "" for p in PdfReader(io.BytesIO(pdf_raw)).pages)
+        self.assertIn("OEAng-3104/M", pdf_txt)
+        self.assertIn("ESTUDO TÉCNICO-ECONÓMICO CERTIFICADO", pdf_txt)
+
+        html_out = GeneralReportHtmlBuilder(bundle, verification_url=url, qr_image_b64=None).build_html()
+        self.assertIn("OEAng-3104/M", html_out)
+        self.assertIn("ESTUDO TÉCNICO-ECONÓMICO CERTIFICADO", html_out)
+
+        docx_raw = ReportDocxGenerator().generate(ReportType.INTERNATIONAL, bundle, verification_url=url, qr_image_b64=None, template_style="modern")
+        with ZipFile(io.BytesIO(docx_raw)) as zf:
+            doc_xml = zf.read("word/document.xml").decode("utf-8", errors="ignore")
+        self.assertIn("OEAng-3104/M", doc_xml)
+        self.assertIn("ESTUDO TÉCNICO-ECONÓMICO CERTIFICADO", doc_xml)
