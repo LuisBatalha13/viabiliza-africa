@@ -16,6 +16,7 @@ import {
 import { AuthSocialSection } from "@/features/auth/components/google-auth-button";
 import { AuthTermsCheckbox, useRegistrationConfig } from "@/features/auth/components/auth-terms-checkbox";
 import { ApiError } from "@/lib/api/http-client";
+import { sanitizeInternalRedirect } from "@/lib/auth/safe-redirect";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
@@ -34,7 +35,7 @@ export function SignupForm() {
   const { t, locale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const searchParams = useSearchParams();
-  const redirectTo = searchParams.get("redirect") ?? undefined;
+  const redirectTo = sanitizeInternalRedirect(searchParams.get("redirect"));
 
   const [step, setStep] = useState<"details" | "otp">("details");
   const [email, setEmail] = useState("");

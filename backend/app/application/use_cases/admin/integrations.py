@@ -11,6 +11,7 @@ from app.domain.enums.integration_key import IntegrationKey
 from app.domain.exceptions.domain_exceptions import EntityNotFoundError, ValidationError
 from app.domain.repositories.access_log_repository import IAccessLogRepository
 from app.domain.repositories.admin_config_repository import IIntegrationSettingsRepository
+from app.infrastructure.security.url_validator import UnsafeOutboundUrlError, validate_public_http_url
 
 
 class ListIntegrationsUseCase:
@@ -146,7 +147,12 @@ class TestIntegrationUseCase:
             headers["Authorization"] = f"Bearer {api_key}"
 
         try:
-            response = requests.get(url.rstrip("/") + "/health", headers=headers, timeout=10)
+            target_url = validate_public_http_url(url.rstrip("/") + "/health")
+        except UnsafeOutboundUrlError as exc:
+            return {"success": False, "message": f"URL bloqueada por segurança: {exc}"}
+
+        try:
+            response = requests.get(target_url, headers=headers, timeout=10, allow_redirects=False)
             ok = response.status_code < 500
             return {
                 "success": ok,

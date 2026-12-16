@@ -2,6 +2,11 @@ const ACCESS_KEY = "va_access_token";
 const REFRESH_KEY = "va_refresh_token";
 const USER_ROLE_KEY = "va_user_role";
 
+function cookieSuffix(maxAge: number): string {
+  const isHttps = typeof window !== "undefined" && window.location.protocol === "https:";
+  return `; path=/; max-age=${maxAge}; samesite=lax${isHttps ? "; Secure" : ""}`;
+}
+
 export const tokenStore = {
   getAccessToken(): string | null {
     if (typeof window === "undefined") return null;
@@ -20,15 +25,17 @@ export const tokenStore = {
     localStorage.setItem(ACCESS_KEY, accessToken);
     localStorage.setItem(REFRESH_KEY, refreshToken);
     localStorage.setItem(USER_ROLE_KEY, role);
-    document.cookie = `va_access_token=${encodeURIComponent(accessToken)}; path=/; max-age=604800; samesite=lax`;
-    document.cookie = `va_user_role=${encodeURIComponent(role)}; path=/; max-age=604800; samesite=lax`;
+    const suffix = cookieSuffix(604800);
+    document.cookie = `va_access_token=${encodeURIComponent(accessToken)}${suffix}`;
+    document.cookie = `va_user_role=${encodeURIComponent(role)}${suffix}`;
   },
   clear() {
     if (typeof window === "undefined") return;
     localStorage.removeItem(ACCESS_KEY);
     localStorage.removeItem(REFRESH_KEY);
     localStorage.removeItem(USER_ROLE_KEY);
-    document.cookie = "va_access_token=; path=/; max-age=0; samesite=lax";
-    document.cookie = "va_user_role=; path=/; max-age=0; samesite=lax";
+    const suffix = cookieSuffix(0);
+    document.cookie = `va_access_token=${suffix}`;
+    document.cookie = `va_user_role=${suffix}`;
   },
 };

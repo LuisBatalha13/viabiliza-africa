@@ -1,4 +1,4 @@
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 from app.config import Config
 from app.di.container import Container, build_container
@@ -125,6 +125,15 @@ def create_app(config: Config | None = None) -> Flask:
 
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)
+
+    @app.after_request
+    def _apply_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if request.path.startswith("/api/v1/auth/"):
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
 
     @app.get("/health")
     def health():

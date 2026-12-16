@@ -749,6 +749,7 @@ export function ReportsTab({ project }: { project: Project }) {
       const url = URL.createObjectURL(blob);
       const win = window.open(url, "_blank");
       if (win) {
+        win.opener = null;
         win.onload = () => {
           win.focus();
           win.print();

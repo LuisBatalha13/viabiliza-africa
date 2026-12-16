@@ -11,6 +11,8 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
+from app.infrastructure.security.url_validator import UnsafeOutboundUrlError, validate_public_http_url
+
 
 class ErpBillingAdapterError(Exception):
     pass
@@ -24,11 +26,16 @@ def _http_json(
     headers: dict[str, str] | None = None,
     timeout: float = 25.0,
 ) -> Any:
+    try:
+        safe_url = validate_public_http_url(url)
+    except UnsafeOutboundUrlError as exc:
+        raise ErpBillingAdapterError(str(exc)) from exc
+
     data = None
     hdrs = {"Content-Type": "application/json", **(headers or {})}
     if payload is not None:
         data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+    req = urllib.request.Request(safe_url, data=data, headers=hdrs, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             body = resp.read().decode("utf-8")

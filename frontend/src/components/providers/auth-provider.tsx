@@ -23,6 +23,7 @@ import {
   writeCachedUserProfile,
 } from "@/lib/auth/user-profile-cache";
 import { markAccountWelcomePending, isAccountWelcomePending } from "@/lib/auth/welcome-session";
+import { sanitizeInternalRedirect } from "@/lib/auth/safe-redirect";
 import type { User, UserRole } from "@/lib/types/auth";
 
 function sessionStubUser(): User | null {
@@ -70,7 +71,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function postLoginPath(role: string, redirectTo?: string, welcomePending?: boolean): string {
-  if (redirectTo) return redirectTo;
+  const safeRedirect = sanitizeInternalRedirect(redirectTo);
+  if (safeRedirect) return safeRedirect;
   if (welcomePending) return "/dashboard?welcome=1";
   if (role === "bank") return "/financiador";
   return "/dashboard";
@@ -194,7 +196,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setHasSession(true);
         setIsLoading(false);
         markAccountWelcomePending();
-        router.push(redirectTo || "/dashboard?welcome=1");
+        const safeRedirect = sanitizeInternalRedirect(redirectTo);
+        router.push(safeRedirect || "/dashboard?welcome=1");
       } catch (error) {
         if (error instanceof ApiError && error.code === "account_pending_approval") {
           handlePendingApproval(router, error);

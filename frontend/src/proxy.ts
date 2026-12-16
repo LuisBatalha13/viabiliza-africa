@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { sanitizeInternalRedirect } from "@/lib/auth/safe-redirect";
 
 const protectedPaths = ["/dashboard", "/admin", "/projects", "/conta", "/financiador", "/escritorio", "/importacoes"];
 
@@ -101,9 +102,9 @@ export async function proxy(request: NextRequest) {
   }
 
   if ((pathname === "/login" || pathname === "/signup") && isAuthenticated) {
-    const redirect = request.nextUrl.searchParams.get("redirect");
-    if (redirect && redirect.startsWith("/") && !redirect.startsWith("//")) {
-      return NextResponse.redirect(new URL(redirect, request.url));
+    const safeRedirect = sanitizeInternalRedirect(request.nextUrl.searchParams.get("redirect"));
+    if (safeRedirect) {
+      return NextResponse.redirect(new URL(safeRedirect, request.url));
     }
     const dest = role === "bank" ? "/financiador" : "/dashboard";
     return NextResponse.redirect(new URL(dest, request.url));

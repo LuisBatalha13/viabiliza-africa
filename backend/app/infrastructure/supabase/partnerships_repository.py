@@ -21,6 +21,29 @@ from app.domain.catalog.partnerships_catalog import (
 from app.infrastructure.supabase.response_helpers import get_rows
 
 _DATA_URI_RE = re.compile(r"^data:([^;]+);base64,(.+)$", re.DOTALL)
+_SAFE_LOGO_URI_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$", re.IGNORECASE)
+
+
+def _clean_logo_data_uri(raw_val: Any) -> str | None:
+    if not isinstance(raw_val, str):
+        return None
+    cleaned = raw_val.strip() or None
+    if not cleaned:
+        return None
+    if len(cleaned) > 650_000:
+        raise ValueError("Logótipo excede o tamanho máximo suportado.")
+    if not _SAFE_LOGO_URI_RE.match(cleaned):
+        raise ValueError("Logótipo inválido: utilize apenas imagem PNG, JPEG ou WEBP em Base64.")
+    return cleaned
+
+
+def _clean_website_url(raw_val: Any) -> str | None:
+    if not raw_val:
+        return None
+    cleaned = str(raw_val).strip()[:300]
+    if cleaned and not cleaned.lower().startswith(("http://", "https://")):
+        raise ValueError("Website institucional deve começar por http:// ou https://.")
+    return cleaned or None
 
 
 def _is_missing_partnerships_table(exc: Exception) -> bool:
@@ -177,13 +200,8 @@ class SupabasePartnershipsRepository:
         status = str(payload.get("status") or "prospect").strip().lower()
         if status not in PARTNERSHIP_STATUSES:
             status = "prospect"
-        logo_uri = payload.get("logo_data_uri")
-        if isinstance(logo_uri, str):
-            logo_uri = logo_uri.strip() or None
-            if logo_uri and len(logo_uri) > 650_000:
-                raise ValueError("Logótipo excede o tamanho máximo suportado.")
-        else:
-            logo_uri = None
+        logo_uri = _clean_logo_data_uri(payload.get("logo_data_uri"))
+        raw_website = _clean_website_url(payload.get("website_url"))
 
         row = {
             "institution_name": str(payload["institution_name"]).strip()[:220],
@@ -194,7 +212,7 @@ class SupabasePartnershipsRepository:
             "contact_name": (str(payload["contact_name"]).strip()[:200] if payload.get("contact_name") else None),
             "contact_email": str(payload["contact_email"]).strip().lower()[:200],
             "contact_phone": (str(payload["contact_phone"]).strip()[:40] if payload.get("contact_phone") else None),
-            "website_url": (str(payload["website_url"]).strip()[:300] if payload.get("website_url") else None),
+            "website_url": raw_website,
             "logo_data_uri": logo_uri,
             "tagline": (str(payload["tagline"]).strip()[:240] if payload.get("tagline") else None),
             "status": status,
@@ -228,7 +246,6 @@ class SupabasePartnershipsRepository:
             "program_focus",
             "contact_name",
             "contact_phone",
-            "website_url",
             "tagline",
             "notes",
             "protocol_signed_at",
@@ -241,6 +258,8 @@ class SupabasePartnershipsRepository:
         ):
             if k in patch:
                 clean[k] = patch[k]
+        if "website_url" in patch:
+            clean["website_url"] = _clean_website_url(patch.get("website_url"))
         if "contact_email" in patch and patch["contact_email"]:
             clean["contact_email"] = str(patch["contact_email"]).strip().lower()[:200]
         if "country" in patch and patch["country"]:
@@ -254,10 +273,7 @@ class SupabasePartnershipsRepository:
         if "protocol_years" in patch and patch["protocol_years"] is not None:
             clean["protocol_years"] = max(1, min(int(patch["protocol_years"]), 20))
         if "logo_data_uri" in patch:
-            raw_logo = (patch.get("logo_data_uri") or "").strip() or None
-            if raw_logo and len(raw_logo) > 650_000:
-                raise ValueError("Logótipo excede o tamanho máximo suportado.")
-            clean["logo_data_uri"] = raw_logo
+            clean["logo_data_uri"] = _clean_logo_data_uri(patch.get("logo_data_uri"))
         if not clean:
             return self.get_partnership(partnership_id)
         clean["updated_at"] = datetime.now(timezone.utc).isoformat()
