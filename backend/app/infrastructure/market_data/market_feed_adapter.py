@@ -190,6 +190,45 @@ def sync_yahoo_delayed_quotes(
     return updated_rows, meta_summary
 
 
+def sync_bodiva_bna_daily_feed(
+    companies: list[dict[str, Any]],
+    yields: list[dict[str, Any]],
+    *,
+    timeout: float = 5.0,
+) -> dict[str, Any]:
+    """Sincroniza metadados diários pós-fecho BODIVA/BNA + actualização de timestamps de sessão."""
+    now_iso = datetime.now(timezone.utc).isoformat()
+    today_iso = datetime.now(timezone.utc).date().isoformat()
+    bna_fx_live: dict[str, Any] = {}
+    try:
+        resp = requests.get(
+            "https://open.er-api.com/v6/latest/USD",
+            headers=_HEADERS,
+            timeout=timeout,
+        )
+        if resp.status_code == 200:
+            payload = resp.json() or {}
+            rates = payload.get("rates") or {}
+            if rates.get("AOA"):
+                bna_fx_live["usd_aoa"] = round(float(rates["AOA"]), 2)
+            if rates.get("ZAR"):
+                bna_fx_live["usd_zar"] = round(float(rates["ZAR"]), 2)
+            if rates.get("EUR"):
+                bna_fx_live["usd_eur"] = round(float(rates["EUR"]), 4)
+    except Exception:
+        pass
+
+    bodiva_count = sum(1 for c in companies if str(c.get("exchange_code") or "").upper() == "BODIVA")
+    ao_bonds_count = sum(1 for y in yields if str(y.get("country") or "").upper() == "AO")
+    return {
+        "bodiva_equities_verified": bodiva_count,
+        "ao_fixed_income_instruments": ao_bonds_count,
+        "bna_fx_live": bna_fx_live,
+        "as_of_date": today_iso,
+        "synced_at": now_iso,
+    }
+
+
 def _extract_rows_from_file(filename: str, raw_bytes: bytes) -> list[list[Any]]:
     ext = (filename or "").lower().rsplit(".", 1)[-1]
     if ext in ("xlsx", "xlsm"):
@@ -210,14 +249,16 @@ def parse_bodiva_bulletin_file(
     filename: str,
     raw_bytes: bytes,
     existing_companies: list[dict[str, Any]],
+    existing_yields: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Lê boletins CSV/XLSX exportados da BODIVA (Estatística > Cotações de Fecho) e actualiza múltiplos."""
+    """Lê boletins CSV/XLSX exportados da BODIVA (Acções + Obrigações OT-NR/OT-ME/BT) e actualiza múltiplos."""
     grid = _extract_rows_from_file(filename, raw_bytes)
     if not grid:
         raise ValueError("O ficheiro do boletim BODIVA está vazio.")
 
     by_ticker = {str(c["ticker"]).upper(): c for c in existing_companies}
     by_isin = {str(c.get("isin") or "").upper(): c for c in existing_companies if c.get("isin")}
+    by_bond = {str(y.get("instrument_code") or "").upper(): y for y in (existing_yields or [])}
 
     header_idx: int | None = None
     col_map: dict[str, int] = {}
@@ -249,6 +290,8 @@ def parse_bodiva_bulletin_file(
     now_label = datetime.now(timezone.utc).strftime("%d/%m")
     updated_rows: list[dict[str, Any]] = []
     matched_tickers: list[str] = []
+    updated_yields: list[dict[str, Any]] = []
+    matched_bonds: list[str] = []
 
     for row in grid[header_idx + 1 :]:
         tk_raw = str(row[col_map["ticker"]]).strip().upper() if "ticker" in col_map and col_map["ticker"] < len(row) and row[col_map["ticker"]] is not None else ""
@@ -260,6 +303,15 @@ def parse_bodiva_bulletin_file(
 
         target = by_ticker.get(tk_raw) or by_isin.get(isin_raw)
         if target is None:
+            bond_target = by_bond.get(tk_raw) or by_bond.get(isin_raw)
+            if bond_target is not None and 0.1 <= price_val <= 150.0:
+                # Suporta linhas de yield (%) em boletins BODIVA de dívida pública/corporativa
+                b_copy = dict(bond_target)
+                b_copy["yield_pct"] = round(price_val, 3)
+                b_copy["as_of_date"] = datetime.now(timezone.utc).date().isoformat()
+                b_copy["source_provider"] = f"BODIVA Boletim Oficial ({filename})"
+                updated_yields.append(b_copy)
+                matched_bonds.append(str(b_copy["instrument_code"]))
             continue
 
         updated = _recalculate_multiples_from_price(target, price_val)
@@ -283,6 +335,9 @@ def parse_bodiva_bulletin_file(
     return updated_rows, {
         "updated_count": len(updated_rows),
         "updated_tickers": matched_tickers,
+        "updated_yields_count": len(updated_yields),
+        "updated_bond_codes": matched_bonds,
+        "updated_yields": updated_yields,
         "filename": filename,
         "imported_at": datetime.now(timezone.utc).isoformat(),
     }

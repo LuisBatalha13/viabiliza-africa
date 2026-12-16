@@ -32,3 +32,27 @@ class IMarketRepository(ABC):
     @abstractmethod
     def upsert_sovereign_yields(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Insere ou actualiza rendimentos soberanos por instrument_code."""
+
+    def list_portfolios(self, user_id: Any) -> dict[str, Any]:
+        """Lista carteiras Markowitz guardadas do utilizador."""
+        return {"items": [], "migration_required": False}
+
+    def upsert_portfolio(self, user_id: Any, payload: dict[str, Any]) -> dict[str, Any]:
+        """Cria ou actualiza uma carteira guardada."""
+        return dict(payload)
+
+    def delete_portfolio(self, user_id: Any, portfolio_id: str) -> None:
+        """Remove uma carteira guardada do utilizador."""
+        return None
+
+    def list_research_notes(self, user_id: Any, *, ticker: str | None = None) -> dict[str, Any]:
+        """Lista teses e notas de research analítico do utilizador."""
+        return {"items": [], "migration_required": False}
+
+    def upsert_research_note(self, user_id: Any, payload: dict[str, Any]) -> dict[str, Any]:
+        """Guarda nota ou tese de research do utilizador."""
+        return {"item": dict(payload), "migration_required": False}
+
+    def delete_research_note(self, user_id: Any, note_id: str) -> dict[str, Any]:
+        """Remove nota de research do utilizador."""
+        return {"deleted": False, "migration_required": False}

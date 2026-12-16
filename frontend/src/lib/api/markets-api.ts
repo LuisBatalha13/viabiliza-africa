@@ -8,10 +8,20 @@ import type {
   MarketAlertType,
   MarketCompanyDetailResponse,
   MarketPriceAlert,
+  MarketResearchHubResponse,
+  MarketResearchNote,
+  MarketSessionSummaryResponse,
   MarketWatchlistItem,
   MarketsOverviewResponse,
+  NelsonSiegelYieldResponse,
+  OrderBookDepthResponse,
+  PortfolioBacktestResult,
+  PortfolioHoldingInput,
+  PortfolioOptimizationResult,
+  PortfolioTemplateResponse,
   PublicMarketCompanyProfileResponse,
   PublicMarketsSnapshotResponse,
+  SavedMarketPortfolio,
   SectorBenchmarksResponse,
   SovereignCompareResponse,
 } from "@/lib/types/markets";
@@ -212,5 +222,135 @@ export const marketsApi = {
     hold_bond_years?: number;
   }) {
     return apiRequest<BodivaTradingCostResult>("/markets/bodiva-cost-calculator", "POST", payload);
+  },
+
+  // Sprint 4: Curva Nelson-Siegel, Resumo da Sessão, Profundidade EOD & CSV
+  getNelsonSiegelCurve(country = "AO", currency = "AOA") {
+    return apiRequest<NelsonSiegelYieldResponse>(
+      `/markets/yield-curve/nelson-siegel?country=${encodeURIComponent(country)}&currency=${encodeURIComponent(currency)}`,
+      "GET",
+    );
+  },
+
+  getSessionSummary(exchange = "ALL", currency = "AOA") {
+    return apiRequest<MarketSessionSummaryResponse>(
+      `/markets/session-summary?exchange=${encodeURIComponent(exchange)}&currency=${encodeURIComponent(currency)}`,
+      "GET",
+    );
+  },
+
+  getOrderBook(ticker: string, currency = "AOA") {
+    return apiRequest<OrderBookDepthResponse>(
+      `/markets/order-book/${encodeURIComponent(ticker)}?currency=${encodeURIComponent(currency)}`,
+      "GET",
+    );
+  },
+
+  exportCompanyOhlcvCsv(ticker: string, currency = "AOA") {
+    return apiBlob(
+      `/markets/export/ohlcv/${encodeURIComponent(ticker)}.csv?currency=${encodeURIComponent(currency)}`,
+    );
+  },
+
+  exportSessionCsv(exchange = "ALL", currency = "AOA") {
+    return apiBlob(
+      `/markets/export/session.csv?exchange=${encodeURIComponent(exchange)}&currency=${encodeURIComponent(currency)}`,
+    );
+  },
+
+  // Sprint 5: Multi-Carteira, Optimizador Markowitz, IAC Lei 14/25 & Stress FX
+  getPortfolioTemplate() {
+    return apiRequest<PortfolioTemplateResponse>("/markets/portfolio/template", "GET");
+  },
+
+  optimizePortfolio(payload: {
+    holdings?: PortfolioHoldingInput[];
+    objective?: "max_sharpe" | "min_variance" | "target_return";
+    target_return_pct?: number;
+    portfolio_value_usd?: number;
+    rf_pct?: number;
+    max_weight_pct?: number;
+    max_state_exposure_pct?: number;
+    max_exit_days?: number;
+    fx_usd_aoa?: number;
+  }) {
+    return apiRequest<PortfolioOptimizationResult>("/markets/portfolio/optimize", "POST", payload);
+  },
+
+  listPortfolios() {
+    return apiRequest<{ items: SavedMarketPortfolio[]; migration_required: boolean }>("/markets/portfolios", "GET");
+  },
+
+  savePortfolio(payload: {
+    id?: string;
+    name: string;
+    objective: "max_sharpe" | "min_variance" | "target_return";
+    base_currency?: string;
+    target_value_usd: number;
+    holdings: PortfolioHoldingInput[];
+    constraints?: Record<string, unknown>;
+    last_snapshot?: Record<string, unknown>;
+  }) {
+    return apiRequest<{ item: SavedMarketPortfolio; migration_required: boolean }>("/markets/portfolios", "POST", payload);
+  },
+
+  deletePortfolio(id: string) {
+    return apiRequest<{ deleted: boolean; migration_required: boolean }>(
+      `/markets/portfolios/${encodeURIComponent(id)}`,
+      "DELETE",
+    );
+  },
+
+  // Sprint 6: Backtest 12M, Relatório PDF Markowitz & Centro de Research
+  backtestPortfolio(payload: {
+    holdings: PortfolioHoldingInput[];
+    optimal_weights_pct?: number[];
+    months?: number;
+  }) {
+    return apiRequest<PortfolioBacktestResult>("/markets/portfolio/backtest", "POST", payload);
+  },
+
+  exportPortfolioReportPdf(payload: {
+    holdings: PortfolioHoldingInput[];
+    portfolio_name: string;
+    objective: "max_sharpe" | "min_variance" | "target_return";
+    target_return_pct?: number;
+    portfolio_value_usd: number;
+    rf_pct: number;
+    max_weight_pct: number;
+    max_state_exposure_pct: number;
+    max_exit_days: number;
+    fx_usd_aoa: number;
+    language?: string;
+  }) {
+    return apiBlobPost("/markets/portfolio/report-pdf", payload);
+  },
+
+  getResearchHub(params?: { category?: string; exchange?: string; ticker?: string; q?: string }) {
+    const qs = new URLSearchParams();
+    if (params?.category && params.category !== "all") qs.set("category", params.category);
+    if (params?.exchange && params.exchange !== "ALL") qs.set("exchange", params.exchange);
+    if (params?.ticker) qs.set("ticker", params.ticker);
+    if (params?.q) qs.set("q", params.q);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest<MarketResearchHubResponse>(`/markets/research/hub${suffix}`, "GET");
+  },
+
+  saveResearchNote(payload: {
+    id?: string;
+    ticker: string;
+    stance: "bullish" | "neutral" | "bearish";
+    target_price?: number | null;
+    title: string;
+    thesis_body: string;
+  }) {
+    return apiRequest<{ item: MarketResearchNote; migration_required: boolean }>("/markets/research/notes", "POST", payload);
+  },
+
+  deleteResearchNote(id: string) {
+    return apiRequest<{ deleted: boolean; migration_required: boolean }>(
+      `/markets/research/notes/${encodeURIComponent(id)}`,
+      "DELETE",
+    );
   },
 };

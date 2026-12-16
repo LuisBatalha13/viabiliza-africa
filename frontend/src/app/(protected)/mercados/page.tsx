@@ -19,8 +19,12 @@ import {
 } from "lucide-react";
 
 import { AeoObservatoryPanel } from "@/features/markets/components/aeo-observatory-panel";
+import { MarketSessionAndTreemap } from "@/features/markets/components/market-session-and-treemap";
+import { NelsonSiegelPanel } from "@/features/markets/components/nelson-siegel-panel";
+import { PortfolioMarkowitzPanel } from "@/features/markets/components/portfolio-markowitz-panel";
 import { PriceChartPro } from "@/features/markets/components/price-chart-pro";
 import { ProprietaryIndicesExplorer } from "@/features/markets/components/proprietary-indices-explorer";
+import { ResearchHubPanel } from "@/features/markets/components/research-hub-panel";
 import { SovereignCompareAndBodivaCalc } from "@/features/markets/components/sovereign-compare-and-bodiva-calc";
 import { WatchlistAlertsPanel } from "@/features/markets/components/watchlist-alerts-panel";
 import { toast } from "sonner";
@@ -45,7 +49,7 @@ import type {
   SovereignYieldItem,
 } from "@/lib/types/markets";
 
-type MarketsTab = "board" | "indices" | "screener" | "yields" | "alerts" | "tearsheet";
+type MarketsTab = "board" | "session" | "indices" | "screener" | "yields" | "portfolio" | "research" | "alerts" | "tearsheet";
 
 const DISPLAY_CURRENCIES = ["AOA", "USD", "ZAR", "EUR", "MZN", "BWP", "ZMW", "NAD", "MUR"] as const;
 
@@ -607,9 +611,12 @@ export default function MercadosPage() {
           {(
             [
               ["board", tri(locale, "Painel Angola + SADC", "Angola + SADC Market Board", "Tableau Angola + SADC")],
+              ["session", tri(locale, "Resumo Sessão, Treemap & Livro", "Session, Treemap & Order Book", "Session, Treemap & Carnet")],
               ["indices", tri(locale, "Índices iViabilizA+ & Liquidez HHI", "iViabilizA+ Indices & HHI Liquidity", "Indices iViabilizA+ & Liquidité HHI")],
               ["screener", tri(locale, "Screener de Comparáveis (Comps)", "Comparable Multiples Screener", "Screener de Comparables (Comps)")],
               ["yields", tri(locale, "Renda Fixa Soberana & Custos BODIVA", "Sovereign Debt & BODIVA Costs", "Dette Souveraine & Frais BODIVA")],
+              ["portfolio", tri(locale, "Carteira & Markowitz (IAC)", "Portfolio & Markowitz (IAC)", "Portefeuille & Markowitz")],
+              ["research", tri(locale, "Centro de Research & Notas", "Research Hub & Notes", "Recherche & Notes")],
               ["alerts", tri(locale, `Minha Lista (${watchlist.length}) & Alertas (${alerts.length})`, `Watchlist (${watchlist.length}) & Alerts (${alerts.length})`, `Ma Liste (${watchlist.length}) & Alertes (${alerts.length})`)],
               ["tearsheet", tri(locale, "Ficha da Cotada (Tearsheet 360°)", "Company Tearsheet 360°", "Fiche Valeur (Tearsheet 360°)")],
             ] as const
@@ -923,6 +930,16 @@ export default function MercadosPage() {
         </div>
       ) : null}
 
+      {/* TAB 1B: RESUMO SESSÃO, TREEMAP 1M & LIVRO DE ORDENS */}
+      {tab === "session" ? (
+        <MarketSessionAndTreemap
+          exchangeCode={exchange}
+          displayCurrency={displayCurrency}
+          companies={overview?.companies ?? []}
+          onSelectTicker={(tk) => void handleOpenCompany(tk)}
+        />
+      ) : null}
+
       {/* TAB 3: RENDA FIXA SOBERANA & CAPM */}
       {tab === "yields" ? (
         <div className="space-y-4">
@@ -973,10 +990,22 @@ export default function MercadosPage() {
         </Card>
 
         <SovereignCompareAndBodivaCalc yields={overview?.sovereign_yields ?? []} />
+        <NelsonSiegelPanel />
         </div>
       ) : null}
 
-      {/* TAB 3B: MINHA LISTA & ALERTAS PÓS-FECHO */}
+      {/* TAB 3B: GESTOR MULTI-CARTEIRA & OPTIMIZADOR DE MARKOWITZ */}
+      {tab === "portfolio" ? <PortfolioMarkowitzPanel /> : null}
+
+      {/* TAB 3B2: CENTRO DE RESEARCH & TESES ANALÍTICAS */}
+      {tab === "research" ? (
+        <ResearchHubPanel
+          companies={overview?.companies ?? []}
+          onSelectTicker={(tk) => void handleOpenCompany(tk)}
+        />
+      ) : null}
+
+      {/* TAB 3C: MINHA LISTA & ALERTAS PÓS-FECHO */}
       {tab === "alerts" ? (
         <WatchlistAlertsPanel
           companies={overview?.companies ?? []}
@@ -1045,6 +1074,25 @@ export default function MercadosPage() {
                   ohlc={selectedDetail.company.ohlc_series}
                   fallbackPoints={selectedDetail.company.price_history}
                   currency={selectedDetail.company.currency}
+                  onExportCsv={async () => {
+                    try {
+                      const { blob, filename } = await marketsApi.exportCompanyOhlcvCsv(
+                        selectedDetail.company.ticker,
+                        displayCurrency,
+                      );
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url;
+                      a.download = filename || `viabiliza_${selectedDetail.company.ticker}_ohlcv.csv`;
+                      document.body.appendChild(a);
+                      a.click();
+                      a.remove();
+                      URL.revokeObjectURL(url);
+                      toast.success(tri(locale, "Histórico OHLCV (CSV) exportado!", "OHLCV CSV exported!", "Historique CSV exporté !"));
+                    } catch (err) {
+                      toast.error(err instanceof ApiError ? err.message : tri(locale, "Export CSV exclusivo do Terminal Markets.", "CSV export requires Markets access.", "Export CSV réservé."));
+                    }
+                  }}
                 />
               </div>
 
@@ -1187,6 +1235,74 @@ export default function MercadosPage() {
                       ))}
                     </ul>
                   </div>
+                </div>
+              ) : null}
+
+              {selectedDetail.company.analytics_360?.shareholders?.length ||
+              selectedDetail.company.analytics_360?.subsidiaries?.length ||
+              selectedDetail.company.analytics_360?.quarterly_estimates?.length ? (
+                <div className="mt-4 grid gap-4 md:grid-cols-2">
+                  {selectedDetail.company.analytics_360?.shareholders?.length ? (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                      <p className="font-bold text-[#0B2265]">
+                        {tri(locale, "Estrutura Accionista (Governação)", "Shareholding Structure", "Structure Actionnariale")}
+                      </p>
+                      <div className="mt-2 space-y-1.5">
+                        {selectedDetail.company.analytics_360.shareholders.map((sh) => (
+                          <div key={sh.name} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1 last:border-0 last:pb-0">
+                            <div>
+                              <p className="font-semibold text-slate-800">{sh.name}</p>
+                              <p className="text-[10px] text-slate-500">{sh.investor_type} · {sh.provenance}</p>
+                            </div>
+                            <span className="font-mono font-bold text-[#0B2265]">{sh.stake_pct.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {selectedDetail.company.analytics_360?.subsidiaries?.length ? (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                      <p className="font-bold text-[#0B2265]">
+                        {tri(locale, "Subsidiárias & Consolidação de Grupo", "Subsidiaries & Group Structure", "Filiales & Consolidation")}
+                      </p>
+                      <div className="mt-2 space-y-1.5">
+                        {selectedDetail.company.analytics_360.subsidiaries.map((sub) => (
+                          <div key={sub.name} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1 last:border-0 last:pb-0">
+                            <div>
+                              <p className="font-semibold text-slate-800">{sub.name}</p>
+                              <p className="text-[10px] text-slate-500">{sub.jurisdiction} · {sub.sector}</p>
+                            </div>
+                            <span className="font-mono font-bold text-emerald-700">{sub.ownership_pct.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {selectedDetail.company.analytics_360?.quarterly_estimates?.length ? (
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs md:col-span-2">
+                      <p className="font-bold text-[#0B2265]">
+                        {tri(locale, "Trajectória Trimestral & Consenso Estimado", "Quarterly Trajectory & Consensus Estimates", "Trajectoire Trimestrielle & Consensus")}
+                      </p>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-4">
+                        {selectedDetail.company.analytics_360.quarterly_estimates.map((q) => (
+                          <div key={q.quarter} className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
+                            <div className="flex items-center justify-between">
+                              <strong className="font-mono text-[#0B2265]">{q.quarter}</strong>
+                              <span className="text-[10px] text-slate-500">{q.consensus_status}</span>
+                            </div>
+                            <p className="mt-1 text-[11px] text-slate-600">
+                              {tri(locale, "Rec.:", "Rev.:", "Rev. :")} <strong>{fmtCompact(q.revenue_native, selectedDetail.company.currency, intlLocale)}</strong>
+                            </p>
+                            <p className="text-[11px] text-slate-600">
+                              EBITDA: <strong>{fmtCompact(q.ebitda_native, selectedDetail.company.currency, intlLocale)}</strong>
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </Card>

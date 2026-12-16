@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CandlestickChart, LineChart as LineIcon, TrendingUp } from "lucide-react";
+import { CandlestickChart, Download, Eraser, LineChart as LineIcon, Minus, Slash, TrendingUp } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
@@ -9,15 +9,31 @@ import type { CompanyOhlcSeries, OhlcBar } from "@/lib/types/markets";
 
 type ChartMode = "candles" | "line" | "area";
 type Horizon = "5S" | "1M" | "MAX";
+type DrawTool = "none" | "hline" | "trendline";
+
+interface HorizontalLevel {
+  id: string;
+  price: number;
+}
+
+interface TrendLineSegment {
+  id: string;
+  idx1: number;
+  p1: number;
+  idx2: number;
+  p2: number;
+}
 
 export function PriceChartPro({
   ohlc,
   fallbackPoints,
   currency,
+  onExportCsv,
 }: {
   ohlc?: CompanyOhlcSeries;
   fallbackPoints?: Array<{ label: string; price: number }>;
   currency: string;
+  onExportCsv?: () => void;
 }) {
   const { locale, intlLocale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
@@ -27,6 +43,10 @@ export function PriceChartPro({
   const [showMm20, setShowMm20] = useState(true);
   const [showMm50, setShowMm50] = useState(true);
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [drawTool, setDrawTool] = useState<DrawTool>("none");
+  const [hLines, setHLines] = useState<HorizontalLevel[]>([]);
+  const [trendLines, setTrendLines] = useState<TrendLineSegment[]>([]);
+  const [pendingPoint, setPendingPoint] = useState<{ idx: number; price: number } | null>(null);
 
   const allBars: OhlcBar[] = useMemo(() => {
     if (ohlc?.bars && ohlc.bars.length >= 2) return ohlc.bars;
@@ -73,6 +93,47 @@ export function PriceChartPro({
 
   const toX = (i: number) => padX + (i / Math.max(bars.length - 1, 1)) * (w - padX * 2);
   const toY = (p: number) => padTop + plotH - ((p - minP) / spanP) * plotH;
+  const fromY = (sy: number) => maxP - ((sy - padTop) / Math.max(plotH, 1)) * spanP;
+  const fromXIdx = (sx: number) => {
+    const raw = ((sx - padX) / Math.max(w - padX * 2, 1)) * Math.max(bars.length - 1, 1);
+    return Math.max(0, Math.min(bars.length - 1, Math.round(raw)));
+  };
+
+  function handleSvgClick(e: React.MouseEvent<SVGSVGElement>) {
+    if (drawTool === "none") return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const sx = ((e.clientX - rect.left) / rect.width) * w;
+    const sy = ((e.clientY - rect.top) / rect.height) * h;
+    const clampedY = Math.max(padTop, Math.min(padTop + plotH, sy));
+    const clickedPrice = fromY(clampedY);
+    const clickedIdx = fromXIdx(sx);
+
+    if (drawTool === "hline") {
+      setHLines((prev) => [...prev, { id: `hl-${Date.now()}`, price: clickedPrice }]);
+      setDrawTool("none");
+      return;
+    }
+
+    if (drawTool === "trendline") {
+      if (!pendingPoint) {
+        setPendingPoint({ idx: clickedIdx, price: clickedPrice });
+      } else {
+        setTrendLines((prev) => [
+          ...prev,
+          {
+            id: `tl-${Date.now()}`,
+            idx1: pendingPoint.idx,
+            p1: pendingPoint.price,
+            idx2: clickedIdx,
+            p2: clickedPrice,
+          },
+        ]);
+        setPendingPoint(null);
+        setDrawTool("none");
+      }
+    }
+  }
 
   const linePath = bars
     .map((b, i) => `${i === 0 ? "M" : "L"}${toX(i).toFixed(1)},${toY(b.close).toFixed(1)}`)
@@ -135,21 +196,85 @@ export function PriceChartPro({
           >
             MM50
           </button>
+
+          <span className="mx-1 h-4 w-px bg-slate-300" />
+
+          <button
+            type="button"
+            onClick={() => {
+              setPendingPoint(null);
+              setDrawTool((prev) => (prev === "hline" ? "none" : "hline"));
+            }}
+            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+              drawTool === "hline"
+                ? "bg-violet-700 text-white"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+            }`}
+            title={t3("Clique no gráfico para fixar nível horizontal de suporte/resistência", "Click chart to place horizontal S/R line", "Cliquez pour fixer un support/résistance")}
+          >
+            <Minus className="h-3 w-3" />
+            {t3("Suporte/Res.", "S/R Line", "Support/Rés.")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPendingPoint(null);
+              setDrawTool((prev) => (prev === "trendline" ? "none" : "trendline"));
+            }}
+            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+              drawTool === "trendline"
+                ? "bg-indigo-700 text-white"
+                : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
+            }`}
+            title={t3("Clique 2 pontos no gráfico para traçar linha de tendência", "Click 2 chart points to draw trendline", "Cliquez 2 points pour tracer une tendance")}
+          >
+            <Slash className="h-3 w-3" />
+            {pendingPoint
+              ? t3("2.º ponto...", "2nd point...", "2e point...")
+              : t3("Tendência", "Trendline", "Tendance")}
+          </button>
+          {hLines.length > 0 || trendLines.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setHLines([]);
+                setTrendLines([]);
+                setPendingPoint(null);
+                setDrawTool("none");
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+            >
+              <Eraser className="h-3 w-3" />
+              {t3("Limpar", "Clear", "Effacer")}
+            </button>
+          ) : null}
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
-          {(["5S", "1M", "MAX"] as Horizon[]).map((hz) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5">
+            {(["5S", "1M", "MAX"] as Horizon[]).map((hz) => (
+              <button
+                key={hz}
+                type="button"
+                onClick={() => setHorizon(hz)}
+                className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold transition ${
+                  horizon === hz ? "bg-[#0B2265] text-white" : "text-slate-600 hover:bg-slate-100"
+                }`}
+              >
+                {hz === "MAX" ? t3("60S / Máx", "60S / Max", "60S / Max") : hz}
+              </button>
+            ))}
+          </div>
+          {onExportCsv ? (
             <button
-              key={hz}
               type="button"
-              onClick={() => setHorizon(hz)}
-              className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold transition ${
-                horizon === hz ? "bg-[#0B2265] text-white" : "text-slate-600 hover:bg-slate-100"
-              }`}
+              onClick={onExportCsv}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
             >
-              {hz === "MAX" ? t3("60S / Máx", "60S / Max", "60S / Max") : hz}
+              <Download className="h-3 w-3" />
+              CSV
             </button>
-          ))}
+          ) : null}
         </div>
       </div>
 
@@ -173,7 +298,8 @@ export function PriceChartPro({
       {/* SVG Canvas */}
       <svg
         viewBox={`0 0 ${w} ${h}`}
-        className="h-52 w-full select-none overflow-visible"
+        className={`h-52 w-full select-none overflow-visible ${drawTool !== "none" ? "cursor-crosshair" : ""}`}
+        onClick={handleSvgClick}
         onMouseLeave={() => setHoveredIdx(null)}
       >
         <defs>
@@ -279,6 +405,43 @@ export function PriceChartPro({
             stroke="#0B2265"
             strokeOpacity="0.35"
             strokeDasharray="2 2"
+          />
+        ) : null}
+
+        {/* Ferramentas de Desenho Técnico (Sprint 5): Suportes/Resistências & Linhas de Tendência */}
+        {hLines.map((hl) => {
+          const ly = Math.max(padTop, Math.min(padTop + plotH, toY(hl.price)));
+          return (
+            <g key={hl.id}>
+              <line x1={padX} y1={ly} x2={w - padX} y2={ly} stroke="#7c3aed" strokeWidth="1.5" strokeDasharray="5 3" />
+              <rect x={padX + 4} y={ly - 13} width={68} height={12} rx={3} fill="#7c3aed" />
+              <text x={padX + 8} y={ly - 4} fontSize="8.5" fill="#ffffff" fontWeight="bold">
+                {fmt(hl.price)}
+              </text>
+            </g>
+          );
+        })}
+        {trendLines.map((tl) => {
+          const x1 = toX(Math.min(bars.length - 1, tl.idx1));
+          const x2 = toX(Math.min(bars.length - 1, tl.idx2));
+          const y1 = Math.max(padTop, Math.min(padTop + plotH, toY(tl.p1)));
+          const y2 = Math.max(padTop, Math.min(padTop + plotH, toY(tl.p2)));
+          return (
+            <g key={tl.id}>
+              <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#4f46e5" strokeWidth="2" />
+              <circle cx={x1} cy={y1} r={3} fill="#4f46e5" />
+              <circle cx={x2} cy={y2} r={3} fill="#4f46e5" />
+            </g>
+          );
+        })}
+        {pendingPoint ? (
+          <circle
+            cx={toX(Math.min(bars.length - 1, pendingPoint.idx))}
+            cy={Math.max(padTop, Math.min(padTop + plotH, toY(pendingPoint.price)))}
+            r={4}
+            fill="#4f46e5"
+            stroke="#ffffff"
+            strokeWidth="1.5"
           />
         ) : null}
       </svg>

@@ -112,6 +112,8 @@ def _is_missing_sprint3_markets_table(exc: Exception) -> bool:
     return (
         "market_watchlists" in msg
         or "market_price_alerts" in msg
+        or "market_portfolios" in msg
+        or "market_research_notes" in msg
         or "42p01" in msg
         or "pgrst205" in msg
         or "does not exist" in msg
@@ -123,6 +125,8 @@ class SupabaseMarketRepository(IMarketRepository):
     YIELDS_TABLE = "market_sovereign_yields"
     WATCHLIST_TABLE = "market_watchlists"
     ALERTS_TABLE = "market_price_alerts"
+    PORTFOLIOS_TABLE = "market_portfolios"
+    NOTES_TABLE = "market_research_notes"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -367,3 +371,139 @@ class SupabaseMarketRepository(IMarketRepository):
                 "last_triggered_at": datetime.now(timezone.utc).isoformat(),
             }
         ).eq("id", str(alert_id)).execute()
+
+    # ── Sprint 5: Gestor Multi-Carteira Markowitz (market_portfolios) ────────
+    def list_portfolios(self, user_id: Any) -> dict[str, Any]:
+        try:
+            res = (
+                self._client.table(self.PORTFOLIOS_TABLE)
+                .select("*")
+                .eq("user_id", str(user_id))
+                .order("updated_at", desc=True)
+                .limit(50)
+                .execute()
+            )
+            rows = get_rows(res)
+            for r in rows:
+                if r.get("target_value_usd") is not None:
+                    r["target_value_usd"] = _safe_float(r["target_value_usd"], 1_000_000.0)
+            return {"items": rows, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"items": [], "migration_required": True}
+            raise
+
+    def upsert_portfolio(self, user_id: Any, payload: dict[str, Any]) -> dict[str, Any]:
+        clean = {
+            "user_id": str(user_id),
+            "name": str(payload.get("name") or "Carteira Institucional").strip()[:120],
+            "objective": str(payload.get("objective") or "max_sharpe").strip()[:32],
+            "base_currency": str(payload.get("base_currency") or "USD").strip().upper()[:8],
+            "target_value_usd": round(_safe_float(payload.get("target_value_usd"), 1_000_000.0), 2),
+            "holdings": list(payload.get("holdings") or []),
+            "constraints": dict(payload.get("constraints") or {}),
+            "last_snapshot": dict(payload.get("last_snapshot") or {}),
+        }
+        pid = str(payload.get("id") or "").strip()
+        try:
+            if pid:
+                res = (
+                    self._client.table(self.PORTFOLIOS_TABLE)
+                    .update(clean)
+                    .eq("id", pid)
+                    .eq("user_id", str(user_id))
+                    .execute()
+                )
+            else:
+                res = self._client.table(self.PORTFOLIOS_TABLE).insert(clean).execute()
+            rows = get_rows(res)
+            return {"item": rows[0] if rows else clean, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"item": clean, "migration_required": True}
+            raise
+
+    def delete_portfolio(self, user_id: Any, portfolio_id: str) -> dict[str, Any]:
+        try:
+            (
+                self._client.table(self.PORTFOLIOS_TABLE)
+                .delete()
+                .eq("id", str(portfolio_id))
+                .eq("user_id", str(user_id))
+                .execute()
+            )
+            return {"deleted": True, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"deleted": False, "migration_required": True}
+            raise
+
+    # ── Sprint 6: Notas & Teses Analíticas de Research (market_research_notes) ─
+    def list_research_notes(self, user_id: Any, *, ticker: str | None = None) -> dict[str, Any]:
+        try:
+            q = (
+                self._client.table(self.NOTES_TABLE)
+                .select("*")
+                .eq("user_id", str(user_id))
+                .order("updated_at", desc=True)
+                .limit(100)
+            )
+            if ticker:
+                q = q.eq("ticker", str(ticker).strip().upper())
+            rows = get_rows(q.execute())
+            for r in rows:
+                if r.get("target_price") is not None:
+                    r["target_price"] = _safe_float(r["target_price"], 0.0)
+            return {"items": rows, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"items": [], "migration_required": True}
+            raise
+
+    def upsert_research_note(self, user_id: Any, payload: dict[str, Any]) -> dict[str, Any]:
+        stance = str(payload.get("stance") or "neutral").strip().lower()
+        if stance not in ("bullish", "neutral", "bearish"):
+            stance = "neutral"
+        clean = {
+            "user_id": str(user_id),
+            "ticker": str(payload.get("ticker") or "BODIVA").strip().upper()[:32],
+            "stance": stance,
+            "target_price": round(_safe_float(payload.get("target_price"), 0.0), 4)
+            if payload.get("target_price") is not None
+            else None,
+            "title": str(payload.get("title") or "Tese Institucional").strip()[:180],
+            "thesis_body": str(payload.get("thesis_body") or "").strip()[:5000],
+        }
+        nid = str(payload.get("id") or "").strip()
+        try:
+            if nid:
+                res = (
+                    self._client.table(self.NOTES_TABLE)
+                    .update(clean)
+                    .eq("id", nid)
+                    .eq("user_id", str(user_id))
+                    .execute()
+                )
+            else:
+                res = self._client.table(self.NOTES_TABLE).insert(clean).execute()
+            rows = get_rows(res)
+            return {"item": rows[0] if rows else clean, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"item": clean, "migration_required": True}
+            raise
+
+    def delete_research_note(self, user_id: Any, note_id: str) -> dict[str, Any]:
+        try:
+            (
+                self._client.table(self.NOTES_TABLE)
+                .delete()
+                .eq("id", str(note_id))
+                .eq("user_id", str(user_id))
+                .execute()
+            )
+            return {"deleted": True, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"deleted": False, "migration_required": True}
+            raise

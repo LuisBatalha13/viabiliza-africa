@@ -112,7 +112,27 @@ export interface IssuerAnalytics360 {
     state_ownership_pct: number;
     overall_score: number;
     sensitivity: "high" | "moderate" | "low";
+    layers?: Array<{ layer: string; share_pct: number }>;
   };
+  shareholders?: Array<{
+    name: string;
+    stake_pct: number;
+    investor_type: string;
+    provenance: string;
+  }>;
+  subsidiaries?: Array<{
+    name: string;
+    ownership_pct: number;
+    jurisdiction: string;
+    sector: string;
+  }>;
+  quarterly_estimates?: Array<{
+    quarter: string;
+    revenue_native: number;
+    ebitda_native: number;
+    net_income_native: number;
+    consensus_status: string;
+  }>;
   financial_soundness: {
     estimated_solvency_pct: number;
     regulatory_minimum_pct: number;
@@ -514,4 +534,298 @@ export interface BodivaTradingCostResult {
   };
   one_way_cost_pct: number;
   breakeven_gain_pct: number;
+}
+
+export interface NelsonSiegelInstrument {
+  instrument_code: string;
+  issuer: string;
+  country: string;
+  currency: string;
+  segment: string;
+  maturity_years: number;
+  coupon_pct: number;
+  observed_yield_pct: number;
+  fitted_ns_yield_pct: number;
+  spread_vs_curve_bps: number;
+  spread_vs_median_bps: number;
+  modified_duration: number;
+  indicative_price_par100: number;
+  source_provider?: string;
+  as_of_date?: string;
+}
+
+export interface NelsonSiegelYieldResponse {
+  nelson_siegel: {
+    country: string;
+    currency: string;
+    median_otnr_yield_pct: number;
+    parameters: {
+      beta0_level: number;
+      beta1_slope: number;
+      beta2_curvature: number;
+      tau_decay: number;
+      rmse_pct: number;
+    };
+    curve_points: Array<{ maturity_years: number; ns_yield_pct: number }>;
+    instruments: NelsonSiegelInstrument[];
+  };
+  coupon_calendar: {
+    country: string;
+    horizon_months: number;
+    monthly_summary: Array<{
+      month: string;
+      coupon_events: number;
+      redemption_events: number;
+      total_events: number;
+    }>;
+    events: Array<{
+      month: string;
+      instrument_code: string;
+      issuer: string;
+      currency: string;
+      event_type: "coupon" | "maturity";
+      rate_pct: number;
+    }>;
+  };
+  bna_reference_rates: {
+    central_bank: string;
+    policy_rate_pct: number;
+    lending_facility_pct: number;
+    absorption_facility_pct: number;
+    luibor_overnight_pct: number;
+    luibor_3m_pct: number;
+    luibor_12m_pct: number;
+    gross_reserves_usd_bn: number;
+    usd_aoa_official: number;
+    eur_aoa_official: number;
+    as_of_date: string;
+  } | null;
+}
+
+export interface MarketSessionSummaryResponse {
+  exchange_code: string;
+  display_currency: string;
+  session_date: string;
+  total_instruments: number;
+  total_trades_estimated: number;
+  total_turnover_display: number;
+  equities_turnover_display: number;
+  turnover_hhi: number;
+  breadth: { advancers: number; decliners: number; unchanged: number };
+  segments: Array<{
+    code: string;
+    label_pt: string;
+    label_en: string;
+    label_fr: string;
+    instruments_count: number;
+    turnover_display: number;
+  }>;
+  treemap_1m: Array<{
+    ticker: string;
+    company_name: string;
+    exchange_code: string;
+    weight_pct: number;
+    change_1m_pct: number;
+    turnover_display: number;
+    market_cap_display: number;
+  }>;
+  session_rows: Array<{
+    ticker: string;
+    company_name: string;
+    exchange_code: string;
+    sector: string;
+    currency: string;
+    latest_price: number;
+    price_display: number;
+    change_pct: number;
+    volume: number;
+    turnover_display: number;
+    market_cap_display: number;
+    estimated_trades: number;
+    data_freshness: string;
+  }>;
+}
+
+export interface OrderBookDepthResponse {
+  ticker: string;
+  company_name: string;
+  display_currency: string;
+  reference_price: number;
+  best_bid: number;
+  best_ask: number;
+  spread_bps: number;
+  imbalance_pct: number;
+  total_bid_qty: number;
+  total_ask_qty: number;
+  bids: Array<{ level: number; price: number; quantity: number; cumulative_quantity: number }>;
+  asks: Array<{ level: number; price: number; quantity: number; cumulative_quantity: number }>;
+}
+
+export interface PortfolioHoldingInput {
+  code: string;
+  name: string;
+  asset_class: "equity" | "bond" | "fx_cash";
+  currency: string;
+  exchange_code: string;
+  current_weight_pct: number;
+  expected_return_pct: number;
+  volatility_pct: number;
+  daily_volume_usd: number;
+  state_exposure_pct: number;
+  usd_linked_pct: number;
+  iac_exempt_eligible: boolean;
+}
+
+export interface PortfolioTemplateResponse {
+  fx_usd_aoa: number;
+  default_holdings: PortfolioHoldingInput[];
+  universe: Omit<PortfolioHoldingInput, "current_weight_pct">[];
+}
+
+export interface PortfolioMetricsBundle {
+  gross_return_pct: number;
+  volatility_pct: number;
+  sharpe_ratio: number;
+  iac_lei_14_25: {
+    effective_rate_pct: number;
+    tax_drag_pp: number;
+    net_return_pct: number;
+    legal_basis: string;
+  };
+  risk_metrics: {
+    var_99_1d_pct: number;
+    var_99_10d_pct: number;
+    var_99_10d_usd: number;
+    cvar_99_10d_pct: number;
+  };
+  liquidity: {
+    weighted_exit_days: number;
+    bottleneck_exit_days: number;
+    bottleneck_asset_code: string;
+    max_exit_days_limit: number;
+    within_liquidity_limit: boolean;
+    breakdown: Array<{
+      code: string;
+      weight_pct: number;
+      allocated_usd: number;
+      daily_volume_usd: number;
+      days_to_exit: number;
+    }>;
+  };
+  constraints_check: {
+    state_exposure_pct: number;
+    max_state_exposure_pct: number;
+    within_state_limit: boolean;
+    usd_linked_hedge_pct: number;
+    aoa_unhedged_pct: number;
+  };
+  fx_stress_bank: Array<{
+    shock_label: string;
+    shock_pct: number;
+    projected_usd_aoa: number;
+    portfolio_usd_change_pct: number;
+    portfolio_aoa_change_pct: number;
+    portfolio_value_usd: number;
+  }>;
+}
+
+export interface PortfolioOptimizationResult {
+  objective: "max_sharpe" | "min_variance" | "target_return";
+  portfolio_value_usd: number;
+  rf_pct: number;
+  fx_usd_aoa: number;
+  bootstrap_runs: number;
+  allocations: Array<{
+    code: string;
+    name: string;
+    current_weight_pct: number;
+    optimal_weight_pct: number;
+    delta_weight_pp: number;
+    bootstrap_mean_pct: number;
+    bootstrap_p10_pct: number;
+    bootstrap_p90_pct: number;
+    inclusion_freq_pct: number;
+  }>;
+  current_portfolio: PortfolioMetricsBundle;
+  optimal_portfolio: PortfolioMetricsBundle;
+  efficient_frontier: Array<{
+    point_index: number;
+    return_pct: number;
+    volatility_pct: number;
+    sharpe: number;
+    weights: Array<{ code: string; weight_pct: number }>;
+  }>;
+}
+
+export interface SavedMarketPortfolio {
+  id: string;
+  name: string;
+  objective: "max_sharpe" | "min_variance" | "target_return";
+  base_currency: string;
+  target_value_usd: number;
+  holdings: PortfolioHoldingInput[];
+  constraints?: Record<string, unknown>;
+  last_snapshot?: Partial<PortfolioOptimizationResult>;
+  updated_at?: string;
+}
+
+export interface PortfolioBacktestResult {
+  months: number;
+  benchmark_label: string;
+  series: Array<{
+    month_index: number;
+    label: string;
+    optimal_nav: number;
+    current_nav: number;
+    benchmark_nav: number;
+    optimal_monthly_pct: number;
+    benchmark_monthly_pct: number;
+  }>;
+  summary: {
+    optimal_total_return_pct: number;
+    current_total_return_pct: number;
+    benchmark_total_return_pct: number;
+    alpha_vs_benchmark_pp: number;
+    optimal_max_drawdown_pct: number;
+    current_max_drawdown_pct: number;
+    monthly_win_rate_pct: number;
+  };
+}
+
+export interface MarketResearchBrief {
+  id: string;
+  category: string;
+  exchange_code: string;
+  ticker: string;
+  country: string;
+  published_date: string;
+  rating: string;
+  target_price_native: number;
+  currency: string;
+  source: string;
+  title_pt: string;
+  title_en: string;
+  title_fr: string;
+  summary_pt: string;
+  summary_en: string;
+  summary_fr: string;
+  catalysts: string[];
+}
+
+export interface MarketResearchNote {
+  id: string;
+  ticker: string;
+  stance: "bullish" | "neutral" | "bearish";
+  target_price?: number | null;
+  title: string;
+  thesis_body: string;
+  updated_at?: string;
+}
+
+export interface MarketResearchHubResponse {
+  total: number;
+  categories: Array<{ id: string; label_pt: string; label_en: string; label_fr: string }>;
+  items: MarketResearchBrief[];
+  user_notes: MarketResearchNote[];
+  notes_migration_required: boolean;
 }

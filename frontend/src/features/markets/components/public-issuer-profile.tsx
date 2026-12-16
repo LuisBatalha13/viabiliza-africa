@@ -139,6 +139,48 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                   <p className="mt-0.5 font-mono text-base font-bold text-zinc-900">{c.beta.toFixed(2)}</p>
                 </div>
               </div>
+
+              {c.analytics_360?.shareholders?.length || c.analytics_360?.subsidiaries?.length ? (
+                <div className="mt-5 grid gap-4 border-t border-zinc-200 pt-5 md:grid-cols-2">
+                  {c.analytics_360?.shareholders?.length ? (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 text-xs">
+                      <h3 className="font-bold text-[#0B2265]">
+                        {t3("Estrutura Accionista (Governação)", "Shareholding Structure", "Structure Actionnariale")}
+                      </h3>
+                      <div className="mt-2.5 space-y-2">
+                        {c.analytics_360.shareholders.map((sh) => (
+                          <div key={sh.name} className="flex items-center justify-between gap-2 border-b border-zinc-200/70 pb-1.5 last:border-0 last:pb-0">
+                            <div>
+                              <p className="font-semibold text-zinc-800">{sh.name}</p>
+                              <p className="text-[10px] text-zinc-500">{sh.investor_type} · {sh.provenance}</p>
+                            </div>
+                            <span className="font-mono font-bold text-[#0B2265]">{sh.stake_pct.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {c.analytics_360?.subsidiaries?.length ? (
+                    <div className="rounded-xl border border-zinc-200 bg-zinc-50/70 p-4 text-xs">
+                      <h3 className="font-bold text-[#0B2265]">
+                        {t3("Subsidiárias & Consolidação de Grupo", "Subsidiaries & Group Entities", "Filiales & Consolidation")}
+                      </h3>
+                      <div className="mt-2.5 space-y-2">
+                        {c.analytics_360.subsidiaries.map((sub) => (
+                          <div key={sub.name} className="flex items-center justify-between gap-2 border-b border-zinc-200/70 pb-1.5 last:border-0 last:pb-0">
+                            <div>
+                              <p className="font-semibold text-zinc-800">{sub.name}</p>
+                              <p className="text-[10px] text-zinc-500">{sub.jurisdiction} · {sub.sector}</p>
+                            </div>
+                            <span className="font-mono font-bold text-emerald-700">{sub.ownership_pct.toFixed(1)}%</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
             </Card>
 
             <Card className="border-[#0B2265]/20 bg-gradient-to-r from-[#07162c] to-[#0B2265] p-6 text-white">

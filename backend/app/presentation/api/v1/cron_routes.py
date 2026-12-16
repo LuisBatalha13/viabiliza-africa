@@ -12,7 +12,10 @@ from flask import Blueprint, g, jsonify, request
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
 from app.application.services.market_alert_evaluator import evaluate_market_alerts_for_container
-from app.infrastructure.market_data.market_feed_adapter import sync_yahoo_delayed_quotes
+from app.infrastructure.market_data.market_feed_adapter import (
+    sync_bodiva_bna_daily_feed,
+    sync_yahoo_delayed_quotes,
+)
 from app.infrastructure.market_data.world_bank_adapter import (
     sync_world_bank_icp,
     sync_world_bank_indicators,
@@ -49,6 +52,10 @@ def cron_sync_all():
         if updated_m:
             container.market_repository.upsert_companies(updated_m)
         results["markets_sync"] = meta_m
+        results["bodiva_bna_sync"] = sync_bodiva_bna_daily_feed(
+            companies,
+            container.market_repository.list_sovereign_yields(),
+        )
     except Exception as exc:
         results["markets_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
 

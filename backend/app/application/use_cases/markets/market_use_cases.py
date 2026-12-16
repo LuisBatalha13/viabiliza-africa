@@ -27,6 +27,7 @@ from app.domain.repositories.market_repository import IMarketRepository
 from app.infrastructure.financial.ipo_valuation_engine import compute_ipo_valuation
 from app.infrastructure.market_data.market_feed_adapter import (
     parse_bodiva_bulletin_file,
+    sync_bodiva_bna_daily_feed,
     sync_yahoo_delayed_quotes,
 )
 
@@ -268,12 +269,15 @@ class SyncMarketsLiveUseCase:
         if user.role not in (UserRole.ADMIN, UserRole.FINANCIAL, UserRole.BANK, UserRole.USER):
             raise ValidationError("Sem permissão para sincronizar cotações de mercado.")
         companies = self._markets.list_companies()
+        yields = self._markets.list_sovereign_yields()
         updated_rows, meta = sync_yahoo_delayed_quotes(companies)
         if updated_rows:
             self._markets.upsert_companies(updated_rows)
+        bodiva_bna_meta = sync_bodiva_bna_daily_feed(companies, yields)
         return {
             **meta,
-            "message": f"Sincronizadas {meta['synced_count']} cotações ao vivo (Delayed 15m/EOD).",
+            "bodiva_bna_sync": bodiva_bna_meta,
+            "message": f"Sincronizadas {meta['synced_count']} cotações ao vivo (Delayed 15m/EOD) + BODIVA/BNA ({bodiva_bna_meta['ao_fixed_income_instruments']} obrigações).",
         }
 
 
@@ -292,13 +296,22 @@ class ImportBodivaBulletinUseCase:
             raise ValidationError("Boletim excede o limite de 6 MB.")
 
         companies = self._markets.list_companies(exchange_code="BODIVA")
+        yields = self._markets.list_sovereign_yields()
         try:
-            updated_rows, meta = parse_bodiva_bulletin_file(filename, raw_bytes, companies)
+            updated_rows, meta = parse_bodiva_bulletin_file(
+                filename,
+                raw_bytes,
+                companies,
+                existing_yields=yields,
+            )
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
 
         if updated_rows:
             self._markets.upsert_companies(updated_rows)
+        updated_yields = meta.pop("updated_yields", [])
+        if updated_yields:
+            self._markets.upsert_sovereign_yields(updated_yields)
         return meta
 
 
