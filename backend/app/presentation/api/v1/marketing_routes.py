@@ -14,7 +14,7 @@ from app.presentation.api.v1.partnership_http_helpers import (
     handle_create_partnership,
     handle_download_attachment,
 )
-from app.presentation.decorators.rbac import require_roles
+from app.presentation.decorators.rbac import require_admin_scope, require_roles
 
 marketing_bp = Blueprint("marketing", __name__, url_prefix="/api/v1")
 
@@ -392,22 +392,35 @@ def get_public_partners_feed():
 
 
 @marketing_bp.get("/admin/marketing/partnerships")
-@require_roles(UserRole.ADMIN)
+@require_admin_scope("partnerships", "viewer")
 def admin_list_partnerships():
     container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    req_country = (request.args.get("country") or "").strip().upper() or None
+    allowed = container.admin_scope_service.allowed_countries_for(g.current_user, "partnerships")
+    if req_country and req_country != "ALL" and "ALL" not in allowed and req_country not in allowed:
+        return jsonify({"error": {"code": "forbidden", "message": f"Sem acesso ao país {req_country}."}}), 403
     res = container.partnerships_repository.list_partnerships(
         status=(request.args.get("status") or "").strip() or None,
         partner_type=(request.args.get("partner_type") or "").strip() or None,
+        country=req_country,
+        priority_tier=(request.args.get("priority_tier") or "").strip() or None,
         search=(request.args.get("search") or "").strip() or None,
     )
+    if "ALL" not in allowed:
+        allowed_set = {c.upper() for c in allowed}
+        items = [r for r in (res.get("items") or []) if str(r.get("country") or "AO").upper() in allowed_set]
+        res = {**res, "items": items, "total": len(items)}
     return jsonify(res), 200
 
 
 @marketing_bp.post("/admin/marketing/partnerships")
-@require_roles(UserRole.ADMIN)
+@require_admin_scope("partnerships", "operator")
 def admin_create_partnership():
     body = request.get_json(silent=True) or {}
     container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    container.admin_scope_service.ensure_access(
+        g.current_user, "partnerships", min_level="operator", country=body.get("country")
+    )
     return handle_create_partnership(
         container.partnerships_repository,
         body,
@@ -418,10 +431,16 @@ def admin_create_partnership():
 
 
 @marketing_bp.patch("/admin/marketing/partnerships/<uuid:partnership_id>")
-@require_roles(UserRole.ADMIN)
+@require_admin_scope("partnerships", "operator")
 def admin_update_partnership(partnership_id: UUID):
     body = request.get_json(silent=True) or {}
     container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    cur = container.partnerships_repository.get_partnership(partnership_id)
+    if cur is None:
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+    container.admin_scope_service.ensure_access(
+        g.current_user, "partnerships", min_level="operator", country=cur.get("country")
+    )
     try:
         updated = container.partnerships_repository.update_partnership(partnership_id, body)
     except ValueError as exc:
@@ -432,7 +451,7 @@ def admin_update_partnership(partnership_id: UUID):
 
 
 @marketing_bp.delete("/admin/marketing/partnerships/<uuid:partnership_id>")
-@require_roles(UserRole.ADMIN)
+@require_admin_scope("partnerships", "director")
 def admin_delete_partnership(partnership_id: UUID):
     container: Container = marketing_bp.container  # type: ignore[attr-defined]
     if not container.partnerships_repository.delete_partnership(partnership_id):

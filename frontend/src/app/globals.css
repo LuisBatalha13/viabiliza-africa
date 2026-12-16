@@ -3603,26 +3603,26 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
   border-color: var(--border);
 }
 
-/* Fundos Coloridos Suaves (Alertas / Banners / Pills) -> Vidro Colorido Translúcido Nítido */
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-teal-50"], [class*="bg-emerald-50"]):not(.va-light-surface):not(.va-light-surface *) {
-  background-color: rgba(16, 185, 129, 0.14);
-  border-color: rgba(52, 211, 153, 0.30);
+/* Fundos Coloridos Suaves (Alertas / Banners / Pills / Badges) -> Vidro Colorido Translúcido Nítido */
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-teal-50"], [class*="bg-teal-100"], [class*="bg-emerald-50"], [class*="bg-emerald-100"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(16, 185, 129, 0.16);
+  border-color: rgba(52, 211, 153, 0.34);
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-amber-50"], [class*="bg-orange-50"]):not(.va-light-surface):not(.va-light-surface *) {
-  background-color: rgba(245, 158, 11, 0.15);
-  border-color: rgba(251, 191, 36, 0.32);
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-orange-50"], [class*="bg-orange-100"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(245, 158, 11, 0.16);
+  border-color: rgba(251, 191, 36, 0.34);
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="bg-blue-50"]:not(.va-light-surface):not(.va-light-surface *) {
-  background-color: rgba(59, 130, 246, 0.16);
-  border-color: rgba(96, 165, 250, 0.32);
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-sky-50"], [class*="bg-sky-100"], [class*="bg-cyan-50"], [class*="bg-cyan-100"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(59, 130, 246, 0.17);
+  border-color: rgba(96, 165, 250, 0.34);
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-rose-50"], [class*="bg-red-50"]):not(.va-light-surface):not(.va-light-surface *) {
-  background-color: rgba(244, 63, 94, 0.16);
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-rose-50"], [class*="bg-rose-100"], [class*="bg-red-50"], [class*="bg-red-100"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(244, 63, 94, 0.17);
   border-color: rgba(251, 113, 133, 0.34);
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="bg-violet-50"]:not(.va-light-surface):not(.va-light-surface *) {
-  background-color: rgba(139, 92, 246, 0.16);
-  border-color: rgba(167, 139, 250, 0.34);
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-violet-50"], [class*="bg-violet-100"], [class*="bg-indigo-50"], [class*="bg-indigo-100"]):not(.va-light-surface):not(.va-light-surface *) {
+  background-color: rgba(139, 92, 246, 0.17);
+  border-color: rgba(167, 139, 250, 0.36);
 }
 
 /* TODOS os Textos Escuros (slate/zinc/gray/neutral 700-950) -> Primário Brilhante */
@@ -3654,8 +3654,11 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-amber-9"], [class*="text-amber-8"], [class*="text-amber-7"]):not(.va-light-surface *) {
   color: #fcd34d;
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-blue-9"], [class*="text-blue-8"], [class*="text-blue-7"]):not(.va-light-surface *) {
-  color: #93c5fd;
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-blue-9"], [class*="text-blue-8"], [class*="text-blue-7"], [class*="text-sky-9"], [class*="text-sky-8"], [class*="text-sky-7"], [class*="text-cyan-9"], [class*="text-cyan-8"], [class*="text-cyan-7"]):not(.va-light-surface *) {
+  color: #7dd3fc;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-indigo-9"], [class*="text-indigo-8"], [class*="text-indigo-7"], [class*="text-violet-9"], [class*="text-violet-8"], [class*="text-violet-7"]):not(.va-light-surface *) {
+  color: #c4b5fd;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-[#0B2265]"], [class*="text-[#0a1a2e]"], [class*="text-[#07162c]"]):not(.va-light-surface *):not(.va-preserve-ink) {
   color: #93c5fd;

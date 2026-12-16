@@ -535,6 +535,194 @@ export const SCREEN_GUIDES: ScreenGuideDefinition[] = [
     },
   },
   {
+    id: "admin-parcerias-agenda",
+    priority: 30,
+    match: (p) => p.startsWith("/admin/parcerias-agenda"),
+    pt: {
+      title: "Relações Institucionais, Agenda & Gantt",
+      subtitle: "Gira parcerias estratégicas (OCPCA, OEA, CCIA, AIPEX), cronograma Gantt e confirmações em 29 países.",
+      highlights: [
+        "Gráfico de Gantt visual, lista cronológica e cartões estratégicos de parceiros por país.",
+        "Confirmação ou desconfirmação de encontros em 1 clique + alertas automáticos de proximidade.",
+        "Importação/exportação de agenda em Excel (.xlsx) e gestão do Feed Público de parceiros.",
+      ],
+      steps: [
+        "Filtre pelo país de operação no topo ou mantenha a visão continental Pan-África.",
+        "Use 'Importar Excel' ou 'Sincronizar Lista 2027' para carregar o plano institucional.",
+        "Confirme ou desconfirme cada reunião para manter os alertas automáticos actualizados.",
+      ],
+    },
+    en: {
+      title: "Institutional Relations, Agenda & Gantt",
+      subtitle: "Manage strategic institutions, Gantt timelines, and meeting confirmations across 29 countries.",
+      highlights: [
+        "Interactive Gantt timeline, meetings list, and prioritized partner pipeline by country.",
+        "One-click meeting confirm/unconfirm workflow with proactive early-warning alerts.",
+        "Excel (.xlsx) schedule import/export and Public Feed visibility controls.",
+      ],
+      steps: [
+        "Select a target African country at the top or keep the Continental view.",
+        "Upload an .xlsx calendar template or sync the 2027 institutional roadmap.",
+        "Confirm or reschedule meetings in one click to trigger team readiness notifications.",
+      ],
+    },
+    fr: {
+      title: "Relations Institutionnelles, Agenda & Gantt",
+      subtitle: "Pilotez vos partenaires stratégiques, le diagramme de Gantt et les confirmations dans 29 pays.",
+      highlights: [
+        "Chronologie Gantt interactive, calendrier des réunions et pipeline institutionnel.",
+        "Confirmation ou report en 1 clic avec alertes automatiques d'échéance.",
+        "Import/export Excel (.xlsx) et publication sur le fil public des partenaires.",
+      ],
+      steps: [
+        "Sélectionnez un pays ou conservez la vue continentale Pan-Afrique.",
+        "Importez votre calendrier Excel (.xlsx) ou synchronisez la feuille de route 2027.",
+        "Confirmez chaque rencontre pour maintenir vos alertes à jour.",
+      ],
+    },
+  },
+  {
+    id: "admin-financas",
+    priority: 30,
+    match: (p) => p.startsWith("/admin/financas"),
+    pt: {
+      title: "Direcção de Finanças Internas (OPEX)",
+      subtitle: "Controle despesas de hospedagem, licenças AI/APIs, telecomunicações, energia e pagamentos multi-país.",
+      highlights: [
+        "Contabilidade analítica por 10 rubricas operacionais com conversão automática em equivalente USD.",
+        "Fluxo de governação: Registo (Operador) -> Aprovação (Director) -> Liquidação Bancária.",
+        "Segmentação imediata por país africano para controlo financeiro local.",
+      ],
+      steps: [
+        "Seleccione o país no cabeçalho e clique em '+ Novo Pagamento / Custo' para lançar uma despesa.",
+        "Use os filtros de rubrica (Cloud, Licenças IA, Internet, Água/Energia) para auditar custos.",
+        "Aprove despesas pendentes e registe a data/referência quando forem liquidadas.",
+      ],
+    },
+    en: {
+      title: "Internal Finance Directorate (OPEX)",
+      subtitle: "Track cloud hosting, AI/API licenses, telecom, utilities, and multi-country operational spend.",
+      highlights: [
+        "Analytical spend ledger across 10 operational categories normalized to USD equivalents.",
+        "Role-governed workflow: Record (Operator) -> Approve (Director) -> Mark Paid.",
+        "Instant country filtering to isolate local office expenditure across Africa.",
+      ],
+      steps: [
+        "Pick the target country at the top and click '+ New Payment / Expense' to record an item.",
+        "Click any category pill (Cloud, AI Licenses, Internet, Energy) to inspect spend breakdown.",
+        "Directors approve pending bills before logging final payment date and reference.",
+      ],
+    },
+    fr: {
+      title: "Direction des Finances Internes (OPEX)",
+      subtitle: "Suivez hébergement cloud, licences IA/API, télécoms, énergie et paiements multi-pays.",
+      highlights: [
+        "Comptabilité analytique sur 10 rubriques opérationnelles converties en équivalent USD.",
+        "Circuit de validation : Saisie (Opérateur) -> Approbation (Directeur) -> Règlement.",
+        "Filtrage instantané par pays pour piloter les charges de chaque filiale.",
+      ],
+      steps: [
+        "Choisissez le pays en haut puis cliquez sur '+ Nouveau Paiement' pour saisir une dépense.",
+        "Filtrez par rubrique (Cloud, Licences IA, Internet, Énergie) pour analyser les coûts.",
+        "Validez les factures en attente et enregistrez la référence bancaire au règlement.",
+      ],
+    },
+  },
+  {
+    id: "admin-rh",
+    priority: 30,
+    match: (p) => p.startsWith("/admin/rh"),
+    pt: {
+      title: "Recursos Humanos Multi-País",
+      subtitle: "Gira equipas nacionais, consultores, folha salarial e membros do Comité Executivo Summit 2028.",
+      highlights: [
+        "Indicadores de efectivo activo, massa salarial mensal (USD) e distribuição por país.",
+        "Organização por Direcção e tipo de vínculo (Tempo Inteiro, Consultor, Comité Summit).",
+        "Fichas centralizadas com contactos directos e historial por filial.",
+      ],
+      steps: [
+        "Filtre por país, Direcção ou estado contratual para localizar qualquer colaborador.",
+        "Clique em '+ Novo Colaborador' para registar equipa local em Angola, Namíbia, África do Sul, etc.",
+        "Actualize remunerações ou estado sempre que houver promoções ou transições.",
+      ],
+    },
+    en: {
+      title: "Multi-Country Human Resources",
+      subtitle: "Manage local teams, specialists, monthly payroll, and Summit 2028 Committee members.",
+      highlights: [
+        "Live metrics for active headcount, monthly USD payroll equivalent, and country footprint.",
+        "Filter by Directorate and contract type (Full-time, Consultant, Internship, Summit).",
+        "Centralized directory with direct contact details per country office.",
+      ],
+      steps: [
+        "Filter by country, department, or status to review your operational team.",
+        "Click '+ Add Staff Member' to onboard personnel across African hubs.",
+        "Update compensation or status as contracts evolve.",
+      ],
+    },
+    fr: {
+      title: "Ressources Humaines Multi-Pays",
+      subtitle: "Gérez équipes nationales, consultants, masse salariale et Comité Sommet 2028.",
+      highlights: [
+        "Indicateurs en temps réel d'effectif actif, masse salariale (USD) et répartition géographique.",
+        "Classement par Direction et contrat (Temps plein, Consultant, Stage, Comité Sommet).",
+        "Annuaire centralisé avec coordonnées directes par bureau pays.",
+      ],
+      steps: [
+        "Filtrez par pays, direction ou statut pour consulter les équipes.",
+        "Cliquez sur '+ Nouveau Collaborateur' pour intégrer un profil dans un pays cible.",
+        "Mettez à jour salaires et statuts contractuels à tout moment.",
+      ],
+    },
+  },
+  {
+    id: "admin-delegacoes",
+    priority: 30,
+    match: (p) => p.startsWith("/admin/delegacoes"),
+    pt: {
+      title: "Direcções & Delegações por País (RBAC)",
+      subtitle: "Delegue competências por Direcção e limite o acesso geográfico de cada gestor ao seu país.",
+      highlights: [
+        "8 Direcções operacionais (Executiva, Relações, Finanças, RH, Comercial, Marketing/Summit, Tech/AI, Academia).",
+        "3 níveis de mandato: Leitura (Viewer), Operador (Registo) e Director (Aprovação e Remoção).",
+        "Âmbito geográfico flexível: selecção de 1 país, vários países ou acesso Continental (ALL).",
+      ],
+      steps: [
+        "Clique numa Direcção ou em '+ Atribuir Direcção / Função' para criar um mandato.",
+        "Escolha o utilizador, o nível de acesso e os países autorizados.",
+        "A barra lateral e os separadores do gestor serão adaptados automaticamente ao entrar.",
+      ],
+    },
+    en: {
+      title: "Directorates & Country Delegations (RBAC)",
+      subtitle: "Delegate departmental powers with strict per-country access isolation.",
+      highlights: [
+        "8 operational Directorates (Executive, Partnerships, Finance, HR, Commercial, Marketing/Summit, Tech/AI, Academy).",
+        "3 permission tiers: Viewer, Operator, and Director (with approval & delete rights).",
+        "Flexible country scope: single country, multi-country group, or Continental (ALL).",
+      ],
+      steps: [
+        "Click any Directorate card or '+ Assign Department Role' to create a delegation.",
+        "Pick the user account, permission tier, and authorized African countries.",
+        "The user's sidebar and Admin tabs adjust automatically upon login.",
+      ],
+    },
+    fr: {
+      title: "Directions & Délégations par Pays (RBAC)",
+      subtitle: "Déléguez chaque Direction avec isolation géographique stricte par pays.",
+      highlights: [
+        "8 Directions opérationnelles (Exécutive, Partenariats, Finances, RH, Commercial, Marketing/Sommet, Tech/IA, Académie).",
+        "3 niveaux d'accès : Lecteur, Opérateur et Directeur (approbation et suppression).",
+        "Périmètre pays modulable : un pays, plusieurs pays ou accès Continental (ALL).",
+      ],
+      steps: [
+        "Cliquez sur une Direction ou '+ Déléguer une Direction' pour configurer un mandat.",
+        "Sélectionnez l'utilisateur, le niveau d'accès et les pays autorisés.",
+        "Le menu et les onglets du collaborateur s'ajustent automatiquement.",
+      ],
+    },
+  },
+  {
     id: "admin",
     priority: 15,
     match: (p) => p.startsWith("/admin"),

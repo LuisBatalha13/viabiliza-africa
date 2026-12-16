@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import secrets
+from datetime import datetime, timezone
 from typing import Any
 
 from flask import Blueprint, g, jsonify, request
@@ -77,5 +78,38 @@ def cron_sync_all():
         results["payments_reconcile"] = container.reconcile_pending_appypay_payments_use_case.execute(limit=40)
     except Exception as exc:
         results["payments_reconcile"] = {"error": f"{type(exc).__name__}: {exc}"}
+
+    try:
+        alerts = container.command_center_repository.list_upcoming_alerts(horizon_days=7)
+        now_utc = datetime.now(timezone.utc)
+        notified_events = 0
+        admin_users = [
+            u for u in container.user_repository.find_all(limit=100, offset=0)
+            if u.role == UserRole.ADMIN and getattr(u, "is_active", True)
+        ]
+        for ev in alerts[:20]:
+            last_raw = ev.get("last_alert_sent_at")
+            if last_raw:
+                try:
+                    last_dt = datetime.fromisoformat(str(last_raw).replace("Z", "+00:00"))
+                    if (now_utc - last_dt).total_seconds() < 86400:
+                        continue
+                except ValueError:
+                    pass
+            st_lbl = "CONFIRMADO" if ev.get("confirmation_status") == "confirmed" else "AGUARDA CONFIRMAÇÃO"
+            for adm in admin_users:
+                container.notification_service.notify(
+                    user_id=adm.id,
+                    type="agenda_reminder",
+                    title=f"Agenda {ev.get('country', 'AO')} ({st_lbl}): {ev.get('institution_acronym') or ev.get('institution_name')}",
+                    body=f"{ev.get('title')} — {ev.get('start_date')} (em {ev.get('days_until')} dias).",
+                    href="/admin?tab=partnerships_agenda",
+                )
+            if ev.get("id"):
+                container.command_center_repository.mark_alert_sent(ev["id"])
+            notified_events += 1
+        results["agenda_alerts"] = {"checked": len(alerts), "notified": notified_events}
+    except Exception as exc:
+        results["agenda_alerts"] = {"error": f"{type(exc).__name__}: {exc}"}
 
     return jsonify({"status": "ok", **results}), 200

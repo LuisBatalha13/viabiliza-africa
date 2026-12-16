@@ -32,17 +32,24 @@ export type PartnershipDocType =
   | "minutes"
   | "other";
 
+export type PartnerPriorityTier = "very_high" | "high" | "medium_high" | "medium";
+
 export interface InstitutionalPartnership {
   id: string;
   institution_name: string;
   acronym?: string | null;
   partner_type: PartnerType;
+  priority_tier?: PartnerPriorityTier;
+  ecosystem_role?: string | null;
+  strategic_benefit?: string | null;
+  owner_department?: string | null;
   program_focus?: string | null;
   country: string;
   contact_name?: string | null;
   contact_email: string;
   contact_phone?: string | null;
   website_url?: string | null;
+  address?: string | null;
   logo_data_uri?: string | null;
   tagline?: string | null;
   status: PartnershipStatus;
@@ -248,10 +255,18 @@ export const partnershipsApi = {
     return downloadProtectedAttachment(`/summit/partnerships/attachments/${attId}/download`, fileName, true);
   },
 
-  adminListPartnerships(params?: { status?: string; partner_type?: string; search?: string }) {
+  adminListPartnerships(params?: {
+    status?: string;
+    partner_type?: string;
+    country?: string;
+    priority_tier?: string;
+    search?: string;
+  }) {
     const sp = new URLSearchParams();
     if (params?.status) sp.set("status", params.status);
     if (params?.partner_type) sp.set("partner_type", params.partner_type);
+    if (params?.country) sp.set("country", params.country);
+    if (params?.priority_tier) sp.set("priority_tier", params.priority_tier);
     if (params?.search) sp.set("search", params.search);
     const qs = sp.toString();
     return apiRequest<{ items: InstitutionalPartnership[]; total: number; migration_required?: boolean }>(

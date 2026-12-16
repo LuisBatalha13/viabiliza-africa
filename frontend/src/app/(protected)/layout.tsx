@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   Activity,
+  CalendarCheck2,
   CandlestickChart,
   CreditCard,
   Briefcase,
@@ -18,9 +19,12 @@ import {
   Network,
   ScrollText,
   Settings,
+  ShieldCheck,
   SlidersHorizontal,
   TrendingUp,
   Users,
+  UsersRound,
+  Wallet,
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
@@ -97,22 +101,51 @@ export default function ProtectedLayout({
     return items;
   }, [t, locale, user?.role]);
 
-  const adminItems = useMemo(
-    () => [
+  const adminItems = useMemo(() => {
+    const isSuper = user?.role === "admin" || Boolean(user?.admin_scope?.is_super_admin);
+    const depts = new Set(user?.admin_scope?.departments ?? []);
+    const hasDept = (dept: string) => isSuper || depts.has("executive") || depts.has(dept as never);
+
+    const list: Array<{ href: string; label: string; icon: typeof Settings; dept?: string }> = [
       { href: "/admin", label: t("nav.adminConsole"), icon: Settings },
+      {
+        href: "/admin/parcerias-agenda",
+        label: tri(locale, "Relações & Gantt", "Relations & Gantt", "Relations & Gantt"),
+        icon: CalendarCheck2,
+        dept: "partnerships",
+      },
+      {
+        href: "/admin/financas",
+        label: tri(locale, "Finanças Internas", "Internal Finance", "Finances Internes"),
+        icon: Wallet,
+        dept: "finance",
+      },
+      {
+        href: "/admin/rh",
+        label: tri(locale, "Recursos Humanos", "Human Resources", "Ressources Humaines"),
+        icon: UsersRound,
+        dept: "hr",
+      },
+      {
+        href: "/admin/delegacoes",
+        label: tri(locale, "Direcções & Delegações", "Depts & Delegations", "Directions & Délégations"),
+        icon: ShieldCheck,
+        dept: "executive",
+      },
       {
         href: "/admin/marketing",
         label: tri(locale, "Marketing & Relações", "Marketing & Relations", "Marketing & Relations"),
         icon: Mail,
+        dept: "marketing",
       },
-      { href: "/admin/promocoes", label: t("nav.promotions"), icon: Megaphone },
-      { href: "/admin/utilizadores", label: t("nav.users"), icon: Users },
-      { href: "/admin/escritorios", label: t("nav.offices"), icon: Briefcase },
-      { href: "/admin/access-logs", label: t("nav.accessLogs"), icon: ScrollText },
-      { href: "/admin/instituicoes", label: t("nav.bankInstitutions"), icon: Landmark },
-    ],
-    [t, locale],
-  );
+      { href: "/admin/promocoes", label: t("nav.promotions"), icon: Megaphone, dept: "marketing" },
+      { href: "/admin/utilizadores", label: t("nav.users"), icon: Users, dept: "executive" },
+      { href: "/admin/escritorios", label: t("nav.offices"), icon: Briefcase, dept: "commercial" },
+      { href: "/admin/access-logs", label: t("nav.accessLogs"), icon: ScrollText, dept: "executive" },
+      { href: "/admin/instituicoes", label: t("nav.bankInstitutions"), icon: Landmark, dept: "partnerships" },
+    ];
+    return list.filter((it) => !it.dept || hasDept(it.dept));
+  }, [t, locale, user?.role, user?.admin_scope]);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
@@ -136,7 +169,7 @@ export default function ProtectedLayout({
     );
   }
 
-  const isAdmin = user.role === "admin";
+  const isAdmin = user.role === "admin" || Boolean(user.admin_scope?.has_admin_access);
   const isBankPortal = user.role === "bank";
 
   if (isBankPortal) {

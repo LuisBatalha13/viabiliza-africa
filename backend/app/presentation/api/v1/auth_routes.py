@@ -279,10 +279,13 @@ def logout():
 @auth_bp.get("/me")
 @require_auth
 def get_current_user():
-    """Perfil do utilizador autenticado."""
+    """Perfil do utilizador autenticado (inclui escopo administrativo por Direcção/País)."""
     container: Container = auth_bp.container  # type: ignore[attr-defined]
     result = container.get_current_user_use_case.execute(g.current_user.id)
-    return jsonify(to_dict(result)), 200
+    out = to_dict(result)
+    if isinstance(out, dict):
+        out["admin_scope"] = container.admin_scope_service.resolve_scope(g.current_user)
+    return jsonify(out), 200
 
 
 @auth_bp.patch("/me/preferences")

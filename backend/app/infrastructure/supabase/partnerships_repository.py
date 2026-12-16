@@ -95,6 +95,8 @@ class SupabasePartnershipsRepository:
         *,
         status: str | None = None,
         partner_type: str | None = None,
+        country: str | None = None,
+        priority_tier: str | None = None,
         search: str | None = None,
         public_only: bool = False,
         limit: int = 120,
@@ -110,6 +112,10 @@ class SupabasePartnershipsRepository:
                 q = q.eq("status", status)
             if partner_type and partner_type in PARTNER_TYPES:
                 q = q.eq("partner_type", partner_type)
+            if country and country.strip().upper() != "ALL":
+                q = q.eq("country", country.strip().upper())
+            if priority_tier:
+                q = q.eq("priority_tier", priority_tier.strip().lower())
             if public_only:
                 q = q.eq("show_in_public_feed", True)
             res = q.execute()
@@ -124,12 +130,13 @@ class SupabasePartnershipsRepository:
                     if needle in str(r.get("institution_name") or "").lower()
                     or needle in str(r.get("acronym") or "").lower()
                     or needle in str(r.get("program_focus") or "").lower()
+                    or needle in str(r.get("ecosystem_role") or "").lower()
                     or needle in str(r.get("contact_email") or "").lower()
                 ]
             att_counts = self._attachment_counts_by_partnership()
             for r in rows:
                 r["attachments_count"] = att_counts.get(str(r.get("id")), 0)
-            total = len(rows) if (search or public_only) else int(getattr(res, "count", None) or len(rows))
+            total = len(rows) if (search or public_only or (country and country.strip().upper() != "ALL")) else int(getattr(res, "count", None) or len(rows))
             return {"items": rows, "total": total, "migration_required": False}
         except Exception as exc:
             if _is_missing_partnerships_table(exc):
@@ -199,6 +206,16 @@ class SupabasePartnershipsRepository:
             "notes": (str(payload["notes"]).strip()[:2500] if payload.get("notes") else None),
             "created_by": str(created_by) if created_by else None,
         }
+        if payload.get("priority_tier"):
+            row["priority_tier"] = str(payload["priority_tier"]).strip().lower()[:24]
+        if payload.get("ecosystem_role"):
+            row["ecosystem_role"] = str(payload["ecosystem_role"]).strip()[:240]
+        if payload.get("strategic_benefit"):
+            row["strategic_benefit"] = str(payload["strategic_benefit"]).strip()[:240]
+        if payload.get("owner_department"):
+            row["owner_department"] = str(payload["owner_department"]).strip().lower()[:40]
+        if payload.get("address"):
+            row["address"] = str(payload["address"]).strip()[:600]
         res = self._client.table(self.PARTNERSHIPS_TABLE).insert(row).execute()
         rows = get_rows(res)
         return rows[0] if rows else row
@@ -216,6 +233,11 @@ class SupabasePartnershipsRepository:
             "notes",
             "protocol_signed_at",
             "protocol_expires_at",
+            "priority_tier",
+            "ecosystem_role",
+            "strategic_benefit",
+            "owner_department",
+            "address",
         ):
             if k in patch:
                 clean[k] = patch[k]

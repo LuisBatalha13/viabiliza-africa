@@ -2,6 +2,41 @@ import type { DisplayCurrency } from "@/lib/currency";
 
 export type UserRole = "admin" | "financial" | "user" | "bank";
 
+export type AdminDepartmentId =
+  | "executive"
+  | "partnerships"
+  | "finance"
+  | "hr"
+  | "commercial"
+  | "marketing"
+  | "tech_ai"
+  | "academia";
+
+export interface AdminStaffAssignment {
+  id?: string;
+  user_id?: string;
+  department: AdminDepartmentId;
+  country_scope: string[];
+  access_level: "viewer" | "operator" | "director";
+  job_title?: string | null;
+  is_active?: boolean;
+  notes?: string | null;
+  user?: {
+    full_name: string;
+    email: string;
+    role: string;
+    is_active: boolean;
+  } | null;
+}
+
+export interface AdminScopeSummary {
+  has_admin_access: boolean;
+  is_super_admin: boolean;
+  departments: AdminDepartmentId[];
+  countries: string[];
+  assignments: AdminStaffAssignment[];
+}
+
 export interface User {
   id: string;
   email: string;
@@ -10,6 +45,7 @@ export interface User {
   is_active: boolean;
   preferred_currency?: DisplayCurrency;
   bank_code?: string | null;
+  admin_scope?: AdminScopeSummary;
   created_at: string;
   updated_at: string;
 }

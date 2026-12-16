@@ -419,6 +419,8 @@ from app.infrastructure.supabase.marketing_repository import SupabaseMarketingRe
 from app.infrastructure.supabase.partnerships_repository import SupabasePartnershipsRepository
 from app.infrastructure.supabase.ecosystem_repository import SupabaseEcosystemRepository
 from app.infrastructure.supabase.summit_repository import SupabaseSummitRepository
+from app.infrastructure.supabase.command_center_repository import SupabaseCommandCenterRepository
+from app.application.services.admin_scope_service import AdminScopeService
 from app.infrastructure.supabase.registration_invite_repository import (
     SupabaseRegistrationInviteRepository,
 )
@@ -851,6 +853,8 @@ class Container:
     partnerships_repository: SupabasePartnershipsRepository
     ecosystem_repository: SupabaseEcosystemRepository
     summit_repository: SupabaseSummitRepository
+    command_center_repository: SupabaseCommandCenterRepository
+    admin_scope_service: AdminScopeService
 
     # ViabilizA+ Model Validation Lab
     validation_lab_repository: SupabaseValidationLabRepository
@@ -914,6 +918,8 @@ def build_container(config: Config | None = None) -> Container:
     partnerships_repository = SupabasePartnershipsRepository(supabase)
     ecosystem_repository = SupabaseEcosystemRepository(supabase)
     summit_repository = SupabaseSummitRepository(supabase)
+    command_center_repository = SupabaseCommandCenterRepository(supabase)
+    admin_scope_service = AdminScopeService(command_center_repository)
     validation_lab_repository = SupabaseValidationLabRepository(supabase)
     assumptions_repository = SupabaseFinancialAssumptionsRepository(supabase)
     analysis_repository = SupabaseFinancialAnalysisRepository(supabase)
@@ -1921,6 +1927,8 @@ def build_container(config: Config | None = None) -> Container:
         partnerships_repository=partnerships_repository,
         ecosystem_repository=ecosystem_repository,
         summit_repository=summit_repository,
+        command_center_repository=command_center_repository,
+        admin_scope_service=admin_scope_service,
         list_subscription_plans_use_case=ListSubscriptionPlansUseCase(
             admin_access_policy, subscription_repository
         ),
