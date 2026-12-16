@@ -416,7 +416,7 @@ export function AdminPartnershipsAgendaPanel({
   return (
     <div className="space-y-5">
       {migrationRequired ? (
-        <Card className="border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <Card className="break-words [overflow-wrap:anywhere] border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
           <strong>{t3("Migração SQL pendente:", "SQL migration pending:", "Migration SQL requise :")}</strong>{" "}
           {t3(
             "Execute o ficheiro `069_admin_command_center_departments_agenda_finance_hr.sql` no SQL Editor do Supabase para persistir a Agenda Gantt, Delegações, Finanças Internas e RH.",
@@ -745,6 +745,16 @@ export function AdminPartnershipsAgendaPanel({
 
       {/* VISTA 2: LISTA DE CALENDÁRIO & ENCONTROS */}
       {view === "calendar_list" ? (
+        filteredEvents.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-slate-500">
+            <Calendar className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+            {t3(
+              "Nenhum encontro ou actividade encontrada nesta agenda. Use 'Sincronizar Lista 2027', carregue um ficheiro Excel ou crie um novo encontro.",
+              "No meetings or activities found in this schedule. Click 'Sync 2027 List', import an Excel file, or create a new meeting.",
+              "Aucune réunion trouvée dans cet agenda. Cliquez sur 'Sync Liste 2027', importez un Excel ou créez une réunion.",
+            )}
+          </Card>
+        ) : (
         <div className="space-y-3">
           {filteredEvents.map((ev) => {
             const meta = CONFIRM_META[ev.confirmation_status] ?? CONFIRM_META.planned;
@@ -814,10 +824,21 @@ export function AdminPartnershipsAgendaPanel({
             );
           })}
         </div>
+        )
       ) : null}
 
       {/* VISTA 3: PIPELINE ESTRATÉGICO DE INSTITUIÇÕES PARCEIRAS */}
       {view === "institutions" ? (
+        sortedPartnerships.length === 0 ? (
+          <Card className="p-8 text-center text-sm text-slate-500">
+            <Building2 className="mx-auto mb-2 h-8 w-8 text-slate-300" />
+            {t3(
+              "Nenhuma instituição parceira encontrada para este país/filtro. Use 'Sincronizar Lista 2027' para carregar OCPCA, OEA, CCIA, AIPEX e parceiros prioritários.",
+              "No partner institutions found for this country/filter. Click 'Sync 2027 List' to populate priority partners.",
+              "Aucune institution partenaire trouvée pour ce filtre. Cliquez sur 'Sync Liste 2027' pour charger les partenaires.",
+            )}
+          </Card>
+        ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {sortedPartnerships.map((p) => {
             const pTier = (p.priority_tier as PartnerPriorityTier) || "high";
@@ -917,6 +938,7 @@ export function AdminPartnershipsAgendaPanel({
             );
           })}
         </div>
+        )
       ) : null}
 
       {/* Modal Confirmar / Desconfirmar Encontro */}

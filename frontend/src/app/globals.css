@@ -3608,8 +3608,9 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
   background-color: rgba(16, 185, 129, 0.16);
   border-color: rgba(52, 211, 153, 0.34);
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-orange-50"], [class*="bg-orange-100"]):not(.va-light-surface):not(.va-light-surface *) {
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-orange-50"], [class*="bg-orange-100"], [class*="from-amber-50"]):not(.va-light-surface):not(.va-light-surface *) {
   background-color: rgba(245, 158, 11, 0.16);
+  background-image: none;
   border-color: rgba(251, 191, 36, 0.34);
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-blue-50"], [class*="bg-blue-100"], [class*="bg-sky-50"], [class*="bg-sky-100"], [class*="bg-cyan-50"], [class*="bg-cyan-100"]):not(.va-light-surface):not(.va-light-surface *) {
