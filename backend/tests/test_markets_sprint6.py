@@ -79,6 +79,7 @@ class MarketsSprint6Tests(unittest.TestCase):
 
     def test_sprint6_routes_registered_on_blueprint(self) -> None:
         from flask import Flask
+        from app.presentation.api.v1.market_routes import _parse_portfolio_opt_params, _safe_finite_float
 
         test_app = Flask(__name__)
         test_app.register_blueprint(markets_bp)
@@ -88,6 +89,11 @@ class MarketsSprint6Tests(unittest.TestCase):
         self.assertIn("/api/v1/markets/research/hub", rules)
         self.assertIn("/api/v1/markets/research/notes", rules)
         self.assertIn("/api/v1/markets/research/notes/<string:note_id>", rules)
+
+        parsed = _parse_portfolio_opt_params({"objective": "max_sharpe", "portfolio_value_usd": 2_500_000}, 920.0)
+        self.assertEqual(parsed["portfolio_value_usd"], 2_500_000.0)
+        self.assertEqual(parsed["fx_usd_aoa"], 920.0)
+        self.assertEqual(int(_safe_finite_float(None, "months", min_val=6.0, max_val=36.0, default=12.0)), 12)
 
 
 if __name__ == "__main__":

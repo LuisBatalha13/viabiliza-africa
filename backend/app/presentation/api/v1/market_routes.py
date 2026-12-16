@@ -679,6 +679,31 @@ def get_market_portfolio_template():
     )
 
 
+def _parse_portfolio_opt_params(data: dict, default_fx: float) -> dict:
+    """Valida e normaliza os parâmetros de optimização Markowitz com limites finitos seguros."""
+    objective = str(data.get("objective") or "max_sharpe").strip().lower()
+    if objective not in ("max_sharpe", "min_variance", "target_return"):
+        raise ValidationError("Objectivo inválido. Use max_sharpe, min_variance ou target_return.")
+
+    target_raw = data.get("target_return_pct")
+    target_ret = (
+        _safe_finite_float(target_raw, "target_return_pct", min_val=0.0, max_val=60.0, default=16.0)
+        if target_raw not in (None, "")
+        else None
+    )
+    return {
+        "objective": objective,
+        "target_return_pct": target_ret,
+        "portfolio_value_usd": _safe_finite_float(data.get("portfolio_value_usd"), "portfolio_value_usd", min_val=1_000.0, max_val=5_000_000_000.0, default=1_000_000.0),
+        "rf_pct": _safe_finite_float(data.get("rf_pct"), "rf_pct", min_val=0.0, max_val=40.0, default=12.0),
+        "max_weight_pct": _safe_finite_float(data.get("max_weight_pct"), "max_weight_pct", min_val=10.0, max_val=95.0, default=45.0),
+        "max_state_exposure_pct": _safe_finite_float(data.get("max_state_exposure_pct"), "max_state_exposure_pct", min_val=5.0, max_val=100.0, default=65.0),
+        "max_exit_days": _safe_finite_float(data.get("max_exit_days"), "max_exit_days", min_val=1.0, max_val=365.0, default=45.0),
+        "fx_usd_aoa": _safe_finite_float(data.get("fx_usd_aoa"), "fx_usd_aoa", min_val=1.0, max_val=10_000.0, default=default_fx),
+        "bootstrap_runs": int(_safe_finite_float(data.get("bootstrap_runs"), "bootstrap_runs", min_val=10.0, max_val=120.0, default=100.0)),
+    }
+
+
 @markets_bp.post("/portfolio/optimize")
 @require_auth
 def optimize_market_portfolio():
@@ -695,32 +720,9 @@ def optimize_market_portfolio():
         yields = container.market_repository.list_sovereign_yields()
         assets = default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=default_fx)
 
-    objective = str(data.get("objective") or "max_sharpe").strip().lower()
-    if objective not in ("max_sharpe", "min_variance", "target_return"):
-        raise ValidationError("Objectivo inválido. Use max_sharpe, min_variance ou target_return.")
-
-    target_ret = _safe_finite_float(data.get("target_return_pct"), 16.0, lo=0.0, hi=60.0) if data.get("target_return_pct") is not None else None
-    pv_usd = _safe_finite_float(data.get("portfolio_value_usd"), 1_000_000.0, lo=1_000.0, hi=5_000_000_000.0)
-    rf_pct = _safe_finite_float(data.get("rf_pct"), 12.0, lo=0.0, hi=40.0)
-    max_weight_pct = _safe_finite_float(data.get("max_weight_pct"), 45.0, lo=10.0, hi=95.0)
-    max_state_pct = _safe_finite_float(data.get("max_state_exposure_pct"), 65.0, lo=5.0, hi=100.0)
-    max_exit_days = _safe_finite_float(data.get("max_exit_days"), 45.0, lo=1.0, hi=365.0)
-    fx_usd_aoa = _safe_finite_float(data.get("fx_usd_aoa"), default_fx, lo=1.0, hi=10_000.0)
-    boot_runs = int(_safe_finite_float(data.get("bootstrap_runs"), 100.0, lo=10.0, hi=120.0))
-
+    params = _parse_portfolio_opt_params(data, default_fx)
     try:
-        result = optimize_markowitz_portfolio(
-            assets,
-            objective=objective,
-            target_return_pct=target_ret,
-            portfolio_value_usd=pv_usd,
-            rf_pct=rf_pct,
-            max_weight_pct=max_weight_pct,
-            max_state_exposure_pct=max_state_pct,
-            max_exit_days=max_exit_days,
-            fx_usd_aoa=fx_usd_aoa,
-            bootstrap_runs=boot_runs,
-        )
+        result = optimize_markowitz_portfolio(assets, **params)
     except ValueError as exc:
         raise ValidationError(str(exc)) from exc
 
@@ -786,7 +788,7 @@ def backtest_market_portfolio():
         opt_res = optimize_markowitz_portfolio(assets, fx_usd_aoa=default_fx, bootstrap_runs=20)
         opt_w = [a["optimal_weight_pct"] for a in opt_res["allocations"]]
 
-    months = int(_safe_finite_float(data.get("months"), 12.0, lo=6.0, hi=36.0))
+    months = int(_safe_finite_float(data.get("months"), "months", min_val=6.0, max_val=36.0, default=12.0))
     try:
         bt = compute_portfolio_backtest(assets, opt_w, cur_w, months=months)
     except ValueError as exc:
@@ -810,29 +812,9 @@ def export_portfolio_markowitz_pdf():
         yields = container.market_repository.list_sovereign_yields()
         assets = default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=default_fx)
 
-    objective = str(data.get("objective") or "max_sharpe").strip().lower()
-    if objective not in ("max_sharpe", "min_variance", "target_return"):
-        objective = "max_sharpe"
-    target_ret = _safe_finite_float(data.get("target_return_pct"), 16.0, lo=0.0, hi=60.0) if data.get("target_return_pct") is not None else None
-    pv_usd = _safe_finite_float(data.get("portfolio_value_usd"), 1_000_000.0, lo=1_000.0, hi=5_000_000_000.0)
-    rf_pct = _safe_finite_float(data.get("rf_pct"), 12.0, lo=0.0, hi=40.0)
-    max_w = _safe_finite_float(data.get("max_weight_pct"), 45.0, lo=10.0, hi=95.0)
-    max_state = _safe_finite_float(data.get("max_state_exposure_pct"), 65.0, lo=5.0, hi=100.0)
-    max_exit = _safe_finite_float(data.get("max_exit_days"), 45.0, lo=1.0, hi=365.0)
-    fx_usd_aoa = _safe_finite_float(data.get("fx_usd_aoa"), default_fx, lo=1.0, hi=10_000.0)
-
-    optimization = optimize_markowitz_portfolio(
-        assets,
-        objective=objective,
-        target_return_pct=target_ret,
-        portfolio_value_usd=pv_usd,
-        rf_pct=rf_pct,
-        max_weight_pct=max_w,
-        max_state_exposure_pct=max_state,
-        max_exit_days=max_exit,
-        fx_usd_aoa=fx_usd_aoa,
-        bootstrap_runs=60,
-    )
+    params = _parse_portfolio_opt_params(data, default_fx)
+    params["bootstrap_runs"] = 60
+    optimization = optimize_markowitz_portfolio(assets, **params)
     opt_w = [a["optimal_weight_pct"] for a in optimization["allocations"]]
     cur_w = [float(a.get("current_weight_pct") or 0.0) for a in assets]
     bt = compute_portfolio_backtest(assets, opt_w, cur_w, months=12)

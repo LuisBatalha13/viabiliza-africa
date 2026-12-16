@@ -118,6 +118,23 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                   ohlc={c.ohlc_series}
                   fallbackPoints={c.price_history}
                   currency={c.currency}
+                  onExportCsv={
+                    c.ohlc_series?.bars?.length
+                      ? () => {
+                          const header = "Date,Open,High,Low,Close,Volume,Currency\n";
+                          const rows = c.ohlc_series!.bars
+                            .map((b) => `${b.date},${b.open},${b.high},${b.low},${b.close},${b.volume},${c.currency}`)
+                            .join("\n");
+                          const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+                          const url = URL.createObjectURL(blob);
+                          const link = document.createElement("a");
+                          link.href = url;
+                          link.download = `${c.ticker}_ohlcv_${c.currency}.csv`;
+                          link.click();
+                          URL.revokeObjectURL(url);
+                        }
+                      : undefined
+                  }
                 />
               </div>
 
