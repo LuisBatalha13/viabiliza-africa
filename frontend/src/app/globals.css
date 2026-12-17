@@ -3781,17 +3781,6 @@ html[data-theme-mode="dark"] .va-bottom-nav [class*="text-teal-8"] {
   animation-play-state: paused;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .va-ticker-viewport {
-    overflow-x: auto;
-    mask-image: none;
-    -webkit-mask-image: none;
-  }
-  .va-ticker-track {
-    animation: none;
-  }
-}
-
 /* Aurora Glass Backdrop Blur nos Cartões */
 html[data-theme-resolved="aurora"] .va-themed-shell main :is(.rounded-2xl, .rounded-xl):not(.va-light-surface *) {
   backdrop-filter: blur(12px);
