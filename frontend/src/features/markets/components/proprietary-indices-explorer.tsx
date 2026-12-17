@@ -1,35 +1,123 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Layers } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowDownRight, ArrowUpRight, Layers, Loader2, Pause, Play, RotateCcw } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
-import type { ProprietaryMarketIndex } from "@/lib/types/markets";
+import { marketsApi } from "@/lib/api/markets-api";
+import type { MarketChartHorizon, ProprietaryMarketIndex } from "@/lib/types/markets";
 
-type IndexHorizon = "5S" | "30S" | "1M" | "MAX";
+const INDEX_HORIZONS: Array<{ id: MarketChartHorizon; pt: string; en: string; fr: string }> = [
+  { id: "5S", pt: "5S", en: "5D", fr: "5J" },
+  { id: "1M", pt: "1M", en: "1M", fr: "1M" },
+  { id: "60S", pt: "3M", en: "3M", fr: "3M" },
+  { id: "6M", pt: "6M", en: "6M", fr: "6M" },
+  { id: "1A", pt: "1A", en: "1Y", fr: "1A" },
+  { id: "YTD", pt: "YTD", en: "YTD", fr: "YTD" },
+  { id: "MAX_IPO", pt: "Desde 2022", en: "Since 2022", fr: "Depuis 2022" },
+];
 
-export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMarketIndex[] }) {
+export function ProprietaryIndicesExplorer({
+  indices,
+  isPublic = false,
+}: {
+  indices: ProprietaryMarketIndex[];
+  isPublic?: boolean;
+}) {
   const { locale, intlLocale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const [selectedCode, setSelectedCode] = useState<string>(indices[0]?.code ?? "iVAB-AO");
-  const [horizon, setHorizon] = useState<IndexHorizon>("30S");
+  const [horizon, setHorizon] = useState<MarketChartHorizon>("60S");
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
+  const [remoteByHorizon, setRemoteByHorizon] = useState<Record<string, ProprietaryMarketIndex[]>>({});
+  const [loadingHz, setLoadingHz] = useState(false);
+
+  // Replay vivo & animação draw-in
+  const [isReplaying, setIsReplaying] = useState(false);
+  const [replayCursor, setReplayCursor] = useState<number | null>(null);
+  const [drawBurst, setDrawBurst] = useState(0);
+
+  const isRemoteHorizon = horizon === "6M" || horizon === "1A" || horizon === "YTD" || horizon === "MAX_IPO";
+
+  useEffect(() => {
+    setIsReplaying(false);
+    setReplayCursor(null);
+    setHoveredIdx(null);
+    setDrawBurst((n) => n + 1);
+  }, [selectedCode, horizon]);
+
+  useEffect(() => {
+    if (!isRemoteHorizon) return;
+    if (remoteByHorizon[horizon]) return;
+
+    let active = true;
+    setLoadingHz(true);
+    const fetcher = isPublic ? marketsApi.getPublicIndices(horizon) : marketsApi.getIndices(horizon);
+    fetcher
+      .then((res) => {
+        if (!active || !res?.indices?.length) return;
+        setRemoteByHorizon((prev) => ({ ...prev, [horizon]: res.indices }));
+        setDrawBurst((n) => n + 1);
+      })
+      .catch(() => {
+        /* fallback gracioso para dataset base */
+      })
+      .finally(() => {
+        if (active) setLoadingHz(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isRemoteHorizon, horizon, isPublic, remoteByHorizon]);
+
+  const activeIndices = remoteByHorizon[horizon] ?? indices;
 
   const active = useMemo(
-    () => indices.find((ix) => ix.code === selectedCode) ?? indices[0],
-    [indices, selectedCode],
+    () => activeIndices.find((ix) => ix.code === selectedCode) ?? activeIndices[0],
+    [activeIndices, selectedCode],
   );
 
-  const sliced = useMemo(() => {
+  const fullSliced = useMemo(() => {
+    if (remoteByHorizon[horizon]) {
+      return active?.series ?? [];
+    }
     const s = active?.series ?? [];
     if (horizon === "5S") return s.slice(-5);
     if (horizon === "1M") return s.slice(-22);
-    if (horizon === "30S") return s.slice(-30);
     return s;
-  }, [active, horizon]);
+  }, [active, horizon, remoteByHorizon]);
+
+  useEffect(() => {
+    if (!isReplaying) return;
+    const total = fullSliced.length;
+    if (total < 2) {
+      setIsReplaying(false);
+      return;
+    }
+    const id = setInterval(() => {
+      setReplayCursor((prev) => {
+        const next = (prev ?? 2) + 1;
+        if (next >= total) {
+          setIsReplaying(false);
+          return null;
+        }
+        return next;
+      });
+    }, 110);
+    return () => clearInterval(id);
+  }, [isReplaying, fullSliced.length]);
+
+  const sliced = useMemo(() => {
+    if (replayCursor != null && replayCursor >= 2 && replayCursor < fullSliced.length) {
+      return fullSliced.slice(0, replayCursor);
+    }
+    return fullSliced;
+  }, [fullSliced, replayCursor]);
 
   if (!active || sliced.length < 2) return null;
 
@@ -42,7 +130,7 @@ export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMa
   const periodChangePct = firstV > 0 ? ((lastV / firstV) - 1) * 100 : 0;
 
   const w = 680;
-  const h = 175;
+  const h = 180;
   const padX = 16;
   const padY = 18;
   const coords = sliced.map((p, idx) => ({
@@ -53,8 +141,21 @@ export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMa
   const pathD = coords.map((c, i) => `${i === 0 ? "M" : "L"}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
   const areaD = `${pathD} L${coords[coords.length - 1]!.x.toFixed(1)},${h - padY} L${coords[0]!.x.toFixed(1)},${h - padY} Z`;
 
+  const activePoint = hoveredIdx != null && coords[hoveredIdx] ? coords[hoveredIdx]! : coords[coords.length - 1]!;
+  const lastCoord = coords[coords.length - 1]!;
   const activeTitle =
     locale === "en" ? active.name_en : locale === "fr" ? active.name_fr : active.name_pt;
+
+  function toggleReplay() {
+    if (isReplaying) {
+      setIsReplaying(false);
+      return;
+    }
+    if (replayCursor == null || replayCursor >= fullSliced.length) {
+      setReplayCursor(2);
+    }
+    setIsReplaying(true);
+  }
 
   return (
     <Card variant="panel" className="p-5 space-y-4">
@@ -65,28 +166,57 @@ export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMa
             <span className="text-xs font-bold uppercase tracking-wider text-[#047857]">
               {t3("Família de Índices Proprietários iViabilizA+ (Base 1.000)", "Proprietary iViabilizA+ Index Suite (Base 1,000)", "Famille d'Indices Propriétaires iViabilizA+ (Base 1 000)")}
             </span>
+            {loadingHz ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0B2265]" /> : null}
           </div>
           <h3 className="mt-1 text-lg font-bold text-[#0a1a2e]">{activeTitle}</h3>
         </div>
-        <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-0.5">
-          {(["5S", "1M", "30S", "MAX"] as IndexHorizon[]).map((hz) => (
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center rounded-xl border border-emerald-200 bg-emerald-50/70 p-0.5">
             <button
-              key={hz}
               type="button"
-              onClick={() => setHorizon(hz)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                horizon === hz ? "bg-[#0B2265] text-white" : "text-slate-600 hover:text-slate-900"
+              onClick={toggleReplay}
+              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                isReplaying ? "bg-emerald-700 text-white" : "text-emerald-800 hover:bg-emerald-100"
               }`}
             >
-              {hz === "MAX" ? t3("Base", "Base", "Base") : hz}
+              {isReplaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+              Replay
             </button>
-          ))}
+            {replayCursor != null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setIsReplaying(false);
+                  setReplayCursor(null);
+                }}
+                className="px-1.5 text-emerald-700 hover:text-emerald-950"
+                title={t3("Repor série completa", "Reset full index", "Réinitialiser")}
+              >
+                <RotateCcw className="h-3 w-3" />
+              </button>
+            ) : null}
+          </div>
+
+          <div className="inline-flex flex-wrap rounded-xl border border-slate-200 bg-slate-100 p-0.5">
+            {INDEX_HORIZONS.map((hz) => (
+              <button
+                key={hz.id}
+                type="button"
+                onClick={() => setHorizon(hz.id)}
+                className={`rounded-lg px-2 py-1 text-[11px] font-bold transition ${
+                  horizon === hz.id ? "bg-[#0B2265] text-white" : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {t3(hz.pt, hz.en, hz.fr)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Index Selector Cards */}
       <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-        {indices.map((ix) => {
+        {activeIndices.map((ix) => {
           const isSel = ix.code === active.code;
           const pos = ix.change_1d_pct >= 0;
           return (
@@ -129,9 +259,11 @@ export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMa
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-          <p className="text-slate-500">{t3("Último Nível", "Last Level", "Dernier Niveau")}</p>
+          <p className="text-slate-500">
+            {hoveredIdx != null ? activePoint.date : t3("Último Nível", "Last Level", "Dernier Niveau")}
+          </p>
           <p className="mt-0.5 font-mono text-base font-bold text-[#0B2265]">
-            {lastV.toLocaleString(intlLocale, { minimumFractionDigits: 2 })} pts
+            {activePoint.value.toLocaleString(intlLocale, { minimumFractionDigits: 2 })} pts
           </p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
@@ -151,23 +283,78 @@ export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMa
       {/* Interactive Chart + Constituents Breakdown */}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 lg:col-span-2">
-          <svg viewBox={`0 0 ${w} ${h}`} className="h-44 w-full overflow-visible">
+          <svg
+            viewBox={`0 0 ${w} ${h}`}
+            className="h-44 w-full select-none overflow-visible"
+            onMouseLeave={() => setHoveredIdx(null)}
+            onTouchMove={(e) => {
+              const t = e.touches[0];
+              if (!t) return;
+              const rect = e.currentTarget.getBoundingClientRect();
+              const sx = ((t.clientX - rect.left) / Math.max(rect.width, 1)) * w;
+              const raw = ((sx - padX) / Math.max(w - padX * 2, 1)) * Math.max(coords.length - 1, 1);
+              setHoveredIdx(Math.max(0, Math.min(coords.length - 1, Math.round(raw))));
+            }}
+          >
             <defs>
               <linearGradient id="idxAreaGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#047857" stopOpacity="0.28" />
                 <stop offset="100%" stopColor="#047857" stopOpacity="0.02" />
               </linearGradient>
             </defs>
-            <path d={areaD} fill="url(#idxAreaGrad)" />
-            <path d={pathD} fill="none" stroke="#047857" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+
+            <g key={`idx-${drawBurst}-${active.code}-${horizon}`} className={isReplaying ? "" : "va-chart-draw"}>
+              <path d={areaD} fill="url(#idxAreaGrad)" />
+              <path d={pathD} fill="none" stroke="#047857" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+
+            {/* Beacon Pulsar Vivo no último ponto */}
+            <circle cx={lastCoord.x} cy={lastCoord.y} r="5.5" fill="#047857" opacity="0.45" className="va-beacon-ring" />
             <circle
-              cx={coords[coords.length - 1]!.x}
-              cy={coords[coords.length - 1]!.y}
+              cx={lastCoord.x}
+              cy={lastCoord.y}
               r="4"
               fill="#F5A623"
               stroke="#047857"
               strokeWidth="1.5"
             />
+
+            {/* Hover Crosshair & Tooltip */}
+            {coords.map((c, idx) => {
+              const colW = (w - padX * 2) / Math.max(coords.length - 1, 1);
+              return (
+                <rect
+                  key={`ih-${c.date}-${idx}`}
+                  x={c.x - colW / 2}
+                  y={0}
+                  width={colW}
+                  height={h}
+                  fill="transparent"
+                  onMouseEnter={() => setHoveredIdx(idx)}
+                />
+              );
+            })}
+            {hoveredIdx != null && coords[hoveredIdx] ? (
+              <g>
+                <line
+                  x1={coords[hoveredIdx]!.x}
+                  y1={padY}
+                  x2={coords[hoveredIdx]!.x}
+                  y2={h - padY}
+                  stroke="#0B2265"
+                  strokeOpacity="0.35"
+                  strokeDasharray="2 2"
+                />
+                <circle
+                  cx={coords[hoveredIdx]!.x}
+                  cy={coords[hoveredIdx]!.y}
+                  r="4.2"
+                  fill="#0B2265"
+                  stroke="#ffffff"
+                  strokeWidth="1.5"
+                />
+              </g>
+            ) : null}
           </svg>
           <div className="mt-1 flex justify-between text-[10px] text-slate-400">
             <span>{sliced[0]?.date}</span>

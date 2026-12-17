@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 import csv
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import io
 import itertools
 import os
@@ -23,10 +23,10 @@ from urllib.parse import quote
 from openpyxl import load_workbook
 import requests
 
-YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1mo&interval=1d"
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d"
 _HEADERS = {"User-Agent": "ViabilizaAfrica-Markets/1.0 (Institutional Terminal)"}
 _YAHOO_SYMBOL_RE = re.compile(r"^[A-Za-z0-9.\-=^]{1,24}$")
-_MAX_FETCH_BYTES = 2 * 1024 * 1024
+_MAX_FETCH_BYTES = 6 * 1024 * 1024
 _MAX_BULLETIN_ROWS = 10_000
 
 
@@ -113,12 +113,12 @@ def _recalculate_multiples_from_price(company: dict[str, Any], new_price: float,
 def _fetch_single_yahoo_quote(
     comp: dict[str, Any],
     timeout: float,
-) -> tuple[dict[str, Any] | None, str | None, str | None]:
+) -> tuple[dict[str, Any] | None, str | None, str | None, list[dict[str, Any]]]:
     symbol = (comp.get("yahoo_symbol") or "").strip()
     if not symbol:
-        return None, None, None
+        return None, None, None, []
     if not _YAHOO_SYMBOL_RE.fullmatch(symbol):
-        return None, None, f"{symbol}: invalid_symbol"
+        return None, None, f"{symbol}: invalid_symbol", []
     try:
         safe_sym = quote(symbol, safe=".-=^")
         resp = requests.get(
@@ -128,14 +128,14 @@ def _fetch_single_yahoo_quote(
             allow_redirects=False,
         )
         if resp.status_code != 200:
-            return None, None, f"{symbol}: HTTP {resp.status_code}"
+            return None, None, f"{symbol}: HTTP {resp.status_code}", []
         raw_content = getattr(resp, "content", None)
         if isinstance(raw_content, (bytes, bytearray)) and len(raw_content) > _MAX_FETCH_BYTES:
-            return None, None, f"{symbol}: payload_too_large"
+            return None, None, f"{symbol}: payload_too_large", []
         payload = resp.json()
         res_list = ((payload.get("chart") or {}).get("result")) or []
         if not res_list:
-            return None, None, f"{symbol}: sem resultado"
+            return None, None, f"{symbol}: sem resultado", []
         res0 = res_list[0]
         meta = res0.get("meta") or {}
         quote_currency = str(meta.get("currency") or comp.get("currency") or "")
@@ -143,10 +143,10 @@ def _fetch_single_yahoo_quote(
 
         raw_price = meta.get("regularMarketPrice")
         if raw_price is None:
-            return None, None, None
+            return None, None, None, []
         px = float(raw_price) * scale
         if px <= 0:
-            return None, None, f"{symbol}: non_positive_price"
+            return None, None, f"{symbol}: non_positive_price", []
         prev = meta.get("chartPreviousClose") or meta.get("previousClose")
         prev_val = float(prev) * scale if prev else None
 
@@ -159,21 +159,55 @@ def _fetch_single_yahoo_quote(
             row["volume"] = round(float(meta["regularMarketVolume"]), 2)
 
         timestamps = res0.get("timestamp") or []
-        closes = (((res0.get("indicators") or {}).get("quote") or [{}])[0]).get("close") or []
+        indicators = res0.get("indicators") or {}
+        quote_blk = (indicators.get("quote") or [{}])[0]
+        opens = quote_blk.get("open") or []
+        highs = quote_blk.get("high") or []
+        lows = quote_blk.get("low") or []
+        closes = quote_blk.get("close") or []
+        volumes = quote_blk.get("volume") or []
+        adj_closes = ((indicators.get("adjclose") or [{}])[0]).get("adjclose") or []
+
         hist: list[dict[str, Any]] = []
-        for ts, cl in zip(timestamps, closes):
-            if cl is None:
+        ohlcv_by_date: dict[str, dict[str, Any]] = {}
+        ticker_u = str(row["ticker"]).upper()
+        for idx, ts in enumerate(timestamps):
+            cl = closes[idx] if idx < len(closes) else None
+            if cl is None or float(cl) <= 0:
                 continue
-            dt_label = datetime.fromtimestamp(int(ts), tz=timezone.utc).strftime("%d/%m")
-            hist.append({"label": dt_label, "price": round(float(cl) * scale, 2)})
+            dt_obj = datetime.fromtimestamp(int(ts), tz=timezone.utc)
+            dt_iso = dt_obj.date().isoformat()
+            dt_label = dt_obj.strftime("%d/%m")
+            c_scaled = round(float(cl) * scale, 4)
+            o_raw = opens[idx] if idx < len(opens) and opens[idx] is not None else cl
+            h_raw = highs[idx] if idx < len(highs) and highs[idx] is not None else cl
+            l_raw = lows[idx] if idx < len(lows) and lows[idx] is not None else cl
+            v_raw = volumes[idx] if idx < len(volumes) and volumes[idx] is not None else 0.0
+            adj_raw = adj_closes[idx] if idx < len(adj_closes) and adj_closes[idx] is not None else cl
+            o_scaled = round(float(o_raw) * scale, 4)
+            h_scaled = round(max(float(h_raw) * scale, o_scaled, c_scaled), 4)
+            l_scaled = round(min(float(l_raw) * scale, o_scaled, c_scaled), 4)
+            hist.append({"label": dt_label, "price": round(c_scaled, 2)})
+            ohlcv_by_date[dt_iso] = {
+                "ticker": ticker_u,
+                "session_date": dt_iso,
+                "open": o_scaled,
+                "high": h_scaled,
+                "low": l_scaled,
+                "close": c_scaled,
+                "volume": round(max(float(v_raw), 0.0), 2),
+                "adj_close": round(float(adj_raw) * scale, 4),
+                "provenance": "yahoo_5y",
+                "source_provider": "Yahoo Finance 5Y Chart Feed (Delayed 15m/EOD)",
+            }
         if hist:
-            row["price_history"] = hist[-14:]
+            row["price_history"] = hist[-60:]
 
         row["data_freshness"] = "delayed_15m"
         row["source_provider"] = "JSE / Yahoo Finance Live Feed (15m)"
-        return row, str(row["ticker"]), None
+        return row, ticker_u, None, list(ohlcv_by_date.values())
     except Exception as exc:
-        return None, None, f"{symbol}: {type(exc).__name__}"
+        return None, None, f"{symbol}: {type(exc).__name__}", []
 
 
 def sync_yahoo_delayed_quotes(
@@ -181,27 +215,31 @@ def sync_yahoo_delayed_quotes(
     *,
     timeout: float = 6.0,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Sincroniza cotações delayed (15m/EOD) em paralelo via Yahoo Finance v8 Chart API."""
+    """Sincroniza cotações delayed (15m/EOD) e histórico 5 anos em paralelo via Yahoo Finance v8 Chart API."""
     eligible = [c for c in companies if (c.get("yahoo_symbol") or "").strip()]
     updated_rows: list[dict[str, Any]] = []
     synced_tickers: list[str] = []
     errors: list[str] = []
+    ohlcv_rows: list[dict[str, Any]] = []
 
     if eligible:
         workers = min(6, len(eligible))
         with ThreadPoolExecutor(max_workers=workers) as pool:
             results = list(pool.map(lambda c: _fetch_single_yahoo_quote(c, timeout), eligible))
-        for row, ticker, err in results:
+        for row, ticker, err, ticker_ohlcv in results:
             if row is not None:
                 updated_rows.append(row)
                 if ticker:
                     synced_tickers.append(ticker)
+                if ticker_ohlcv:
+                    ohlcv_rows.extend(ticker_ohlcv)
             elif err:
                 errors.append(err)
 
     meta_summary = {
         "synced_count": len(updated_rows),
         "synced_tickers": synced_tickers,
+        "ohlcv_rows": ohlcv_rows,
         "errors_count": len(errors),
         "errors": errors[:5],
         "synced_at": datetime.now(timezone.utc).isoformat(),
@@ -264,6 +302,22 @@ def _extract_rows_from_file(filename: str, raw_bytes: bytes) -> list[list[Any]]:
     return [list(r) for r in itertools.islice(reader, _MAX_BULLETIN_ROWS)]
 
 
+def _parse_session_date(val: Any, fallback_date: str) -> str:
+    if isinstance(val, datetime):
+        return val.date().isoformat()
+    if isinstance(val, date):
+        return val.isoformat()
+    raw = str(val or "").strip()
+    if not raw:
+        return fallback_date
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%Y/%m/%d"):
+        try:
+            return datetime.strptime(raw[:10], fmt).date().isoformat()
+        except ValueError:
+            continue
+    return fallback_date
+
+
 def parse_bodiva_bulletin_file(
     filename: str,
     raw_bytes: bytes,
@@ -296,12 +350,20 @@ def parse_bodiva_bulletin_file(
                     col_map.setdefault("ticker", c_i)
                 elif "isin" in h:
                     col_map.setdefault("isin", c_i)
+                elif h in ("data", "data sessao", "data da sessao", "session date", "date"):
+                    col_map.setdefault("date", c_i)
                 elif any(k in h for k in ("yield", "ytm", "taxa de juro", "taxa juro", "tir")):
                     col_map.setdefault("yield", c_i)
                 elif any(k in h for k in ("anterior", "previous", "prev close")):
                     continue
                 elif any(k in h for k in ("cotacao", "ultimo preco", "preco fecho", "ultima cotacao", "fecho", "close", "price")):
                     col_map.setdefault("price", c_i)
+                elif h in ("abertura", "open"):
+                    col_map.setdefault("open", c_i)
+                elif h in ("maximo", "high"):
+                    col_map.setdefault("high", c_i)
+                elif h in ("minimo", "low"):
+                    col_map.setdefault("low", c_i)
                 elif h in ("var", "variacao", "change") or "variacao" in h or "change" in h:
                     col_map.setdefault("change", c_i)
                 elif any(k in h for k in ("volume", "quantidade", "montante", "qtd")):
@@ -313,15 +375,18 @@ def parse_bodiva_bulletin_file(
             "Não foram detectadas as colunas padrão do boletim BODIVA (Código/ISIN e Cotação/Fecho)."
         )
 
-    now_label = datetime.now(timezone.utc).strftime("%d/%m")
+    today_iso = datetime.now(timezone.utc).date().isoformat()
     rows_by_ticker: dict[str, dict[str, Any]] = {}
+    latest_date_by_ticker: dict[str, str] = {}
     yields_by_code: dict[str, dict[str, Any]] = {}
+    ohlcv_by_key: dict[tuple[str, str], dict[str, Any]] = {}
 
     for row in grid[header_idx + 1 :]:
         tk_raw = str(row[col_map["ticker"]]).strip().upper() if "ticker" in col_map and col_map["ticker"] < len(row) and row[col_map["ticker"]] is not None else ""
         isin_raw = str(row[col_map["isin"]]).strip().upper() if "isin" in col_map and col_map["isin"] < len(row) and row[col_map["isin"]] is not None else ""
         price_val = _parse_locale_number(row[col_map["price"]]) if "price" in col_map and col_map["price"] < len(row) else None
         yield_val = _parse_locale_number(row[col_map["yield"]]) if "yield" in col_map and col_map["yield"] < len(row) else None
+        sess_date = _parse_session_date(row[col_map["date"]], today_iso) if "date" in col_map and col_map["date"] < len(row) else today_iso
 
         target = by_ticker.get(tk_raw) or by_isin.get(isin_raw)
         if target is None:
@@ -332,7 +397,7 @@ def parse_bodiva_bulletin_file(
             if bond_target is not None and eff_yield is not None:
                 b_copy = dict(bond_target)
                 b_copy["yield_pct"] = round(eff_yield, 3)
-                b_copy["as_of_date"] = datetime.now(timezone.utc).date().isoformat()
+                b_copy["as_of_date"] = sess_date
                 b_copy["source_provider"] = source_tag
                 yields_by_code[str(b_copy["instrument_code"]).upper()] = b_copy
             continue
@@ -340,25 +405,55 @@ def parse_bodiva_bulletin_file(
         if price_val is None or price_val <= 0:
             continue
 
-        updated = _recalculate_multiples_from_price(target, price_val)
+        ticker_u = str(target["ticker"]).upper()
+        vol_val = 0.0
         if "volume" in col_map and col_map["volume"] < len(row):
-            vol = _parse_locale_number(row[col_map["volume"]])
-            if vol is not None and vol >= 0:
-                updated["volume"] = round(vol, 2)
-        if "change" in col_map and col_map["change"] < len(row):
-            chg = _parse_locale_number(row[col_map["change"]])
-            if chg is not None:
-                updated["change_pct"] = round(chg, 2)
+            parsed_vol = _parse_locale_number(row[col_map["volume"]])
+            if parsed_vol is not None and parsed_vol >= 0:
+                vol_val = round(parsed_vol, 2)
 
-        hist = list(updated.get("price_history") or [])
-        hist.append({"label": now_label, "price": round(price_val, 2)})
-        updated["price_history"] = hist[-14:]
-        updated["data_freshness"] = "bulletin_official"
-        updated["source_provider"] = source_tag
-        rows_by_ticker[str(updated["ticker"]).upper()] = updated
+        o_val = _parse_locale_number(row[col_map["open"]]) if "open" in col_map and col_map["open"] < len(row) else None
+        h_val = _parse_locale_number(row[col_map["high"]]) if "high" in col_map and col_map["high"] < len(row) else None
+        l_val = _parse_locale_number(row[col_map["low"]]) if "low" in col_map and col_map["low"] < len(row) else None
+        close_r = round(price_val, 4)
+        open_r = round(o_val if o_val and o_val > 0 else close_r, 4)
+        high_r = round(max(h_val if h_val and h_val > 0 else close_r, open_r, close_r), 4)
+        low_r = round(min(l_val if l_val and l_val > 0 else close_r, open_r, close_r), 4)
+
+        ohlcv_by_key[(ticker_u, sess_date)] = {
+            "ticker": ticker_u,
+            "session_date": sess_date,
+            "open": open_r,
+            "high": high_r,
+            "low": low_r,
+            "close": close_r,
+            "volume": vol_val,
+            "provenance": "bulletin_official",
+            "source_provider": source_tag,
+        }
+
+        prev_best_date = latest_date_by_ticker.get(ticker_u)
+        if prev_best_date is None or sess_date >= prev_best_date:
+            updated = _recalculate_multiples_from_price(target, price_val)
+            if "volume" in col_map and col_map["volume"] < len(row):
+                updated["volume"] = vol_val
+            if "change" in col_map and col_map["change"] < len(row):
+                chg = _parse_locale_number(row[col_map["change"]])
+                if chg is not None:
+                    updated["change_pct"] = round(chg, 2)
+
+            hist = list(rows_by_ticker.get(ticker_u, updated).get("price_history") or [])
+            lbl = f"{sess_date[8:10]}/{sess_date[5:7]}"
+            hist.append({"label": lbl, "price": round(price_val, 2)})
+            updated["price_history"] = hist[-60:]
+            updated["data_freshness"] = "bulletin_official"
+            updated["source_provider"] = source_tag
+            rows_by_ticker[ticker_u] = updated
+            latest_date_by_ticker[ticker_u] = sess_date
 
     updated_rows = list(rows_by_ticker.values())
     updated_yields = list(yields_by_code.values())
+    ohlcv_rows = sorted(ohlcv_by_key.values(), key=lambda r: (r["ticker"], r["session_date"]))
     matched_tickers = [str(r["ticker"]) for r in updated_rows]
     matched_bonds = [str(y["instrument_code"]) for y in updated_yields]
 
@@ -368,6 +463,7 @@ def parse_bodiva_bulletin_file(
         "updated_yields_count": len(updated_yields),
         "updated_bond_codes": matched_bonds,
         "updated_yields": updated_yields,
+        "ohlcv_rows": ohlcv_rows,
         "filename": safe_fname,
         "imported_at": datetime.now(timezone.utc).isoformat(),
     }

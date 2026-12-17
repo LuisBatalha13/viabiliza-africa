@@ -227,7 +227,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
         ) : (
           <div className="space-y-6">
             {snapshot?.indices && snapshot.indices.length > 0 ? (
-              <ProprietaryIndicesExplorer indices={snapshot.indices} />
+              <ProprietaryIndicesExplorer indices={snapshot.indices} isPublic />
             ) : null}
 
             <div className="grid gap-6 lg:grid-cols-3">

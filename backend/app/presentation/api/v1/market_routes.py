@@ -46,6 +46,35 @@ markets_bp = Blueprint("markets", __name__, url_prefix="/api/v1/markets")
 public_markets_bp = Blueprint("public_markets", __name__, url_prefix="/api/v1/public/markets")
 
 
+_LONG_HORIZONS = {"6M", "1A", "YTD", "MAX_IPO", "MAX", "ALL", "IPO"}
+
+
+def _safe_list_ohlcv(repo: Any, ticker: str) -> list[dict[str, Any]]:
+    fn = getattr(repo, "list_ohlcv_history", None)
+    return fn(ticker) if callable(fn) else []
+
+
+def _safe_list_ohlcv_bulk(repo: Any, tickers: list[str]) -> dict[str, list[dict[str, Any]]]:
+    fn = getattr(repo, "list_ohlcv_history_bulk", None)
+    return fn(tickers) if callable(fn) else {}
+
+
+def _build_indices_for_horizon(repo: Any, companies: list[dict[str, Any]], yields: list[dict[str, Any]], horizon: str) -> list[dict[str, Any]]:
+    h_u = (horizon or "60S").strip().upper()
+    hist_map = (
+        _safe_list_ohlcv_bulk(repo, [str(c.get("ticker") or "") for c in companies])
+        if h_u in _LONG_HORIZONS
+        else None
+    )
+    return build_proprietary_indices(
+        companies,
+        yields,
+        convert_fn=fx_service.convert_amount,
+        horizon=h_u,
+        history_by_ticker=hist_map,
+    )
+
+
 @markets_bp.get("/overview")
 @require_auth
 def get_markets_overview():
@@ -56,6 +85,7 @@ def get_markets_overview():
         sector=request.args.get("sector"),
         query=request.args.get("q"),
         display_currency=request.args.get("currency") or "USD",
+        index_horizon=request.args.get("index_horizon") or request.args.get("horizon") or "60S",
     )
     return jsonify(res), 200
 
@@ -67,8 +97,50 @@ def get_market_company_detail(ticker: str):
     res = container.get_market_company_detail_use_case.execute(
         ticker=ticker,
         display_currency=request.args.get("currency") or "USD",
+        horizon=request.args.get("horizon") or "60S",
     )
     return jsonify(res), 200
+
+
+@markets_bp.get("/companies/<string:ticker>/ohlcv")
+@require_auth
+def get_market_company_ohlcv(ticker: str):
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    norm = ticker.strip().upper()
+    comp = container.market_repository.get_company_by_ticker(norm)
+    if comp is None:
+        return jsonify({"error": {"code": "not_found", "message": f"Emitente {norm} não encontrado."}}), 404
+    target_ccy = fx_service.normalize_currency(
+        request.args.get("currency") or str(comp.get("currency") or "AOA"),
+        default="AOA",
+    )
+    horizon = request.args.get("horizon") or "60S"
+    hist_bars = _safe_list_ohlcv(container.market_repository, norm)
+    ohlc = build_company_ohlc_series(
+        comp,
+        target_ccy=target_ccy,
+        convert_fn=fx_service.convert_amount,
+        horizon=horizon,
+        historical_bars=hist_bars,
+    )
+    return jsonify({"ticker": norm, "ohlc_series": ohlc}), 200
+
+
+@markets_bp.get("/indices")
+@require_auth
+def get_market_proprietary_indices():
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    h_u = (request.args.get("horizon") or "60S").strip().upper()
+    companies = container.market_repository.list_companies()
+    yields = container.market_repository.list_sovereign_yields()
+    return jsonify(
+        {
+            "horizon": h_u,
+            "indices": _build_indices_for_horizon(container.market_repository, companies, yields, h_u),
+        }
+    ), 200
 
 
 @markets_bp.get("/sector-benchmarks")
@@ -586,13 +658,33 @@ def export_company_ohlcv_csv(ticker: str):
     if comp is None:
         return jsonify({"error": {"code": "not_found", "message": f"Emitente {norm} não encontrado."}}), 404
     target_ccy = fx_service.normalize_currency(request.args.get("currency") or str(comp.get("currency") or "AOA"), default="AOA")
-    ohlc = build_company_ohlc_series(comp, target_ccy=target_ccy, convert_fn=fx_service.convert_amount)
+    horizon = request.args.get("horizon") or "MAX_IPO"
+    hist_bars = _safe_list_ohlcv(container.market_repository, norm)
+    ohlc = build_company_ohlc_series(
+        comp,
+        target_ccy=target_ccy,
+        convert_fn=fx_service.convert_amount,
+        horizon=horizon,
+        historical_bars=hist_bars,
+    )
 
     buf = io.StringIO()
     writer = csv.writer(buf)
-    writer.writerow(["Date", "Ticker", "Currency", "Open", "High", "Low", "Close", "Volume", "MM20", "MM50"])
+    writer.writerow(["Date", "Ticker", "Currency", "Open", "High", "Low", "Close", "Volume", "MM20", "MM50", "Provenance"])
     for b in ohlc.get("bars") or []:
-        writer.writerow([_csv_cell(b["date"]), _csv_cell(norm), _csv_cell(target_ccy), b["open"], b["high"], b["low"], b["close"], b["volume"], b["mm20"], b["mm50"]])
+        writer.writerow([
+            _csv_cell(b["date"]),
+            _csv_cell(norm),
+            _csv_cell(target_ccy),
+            b["open"],
+            b["high"],
+            b["low"],
+            b["close"],
+            b["volume"],
+            b["mm20"],
+            b["mm50"],
+            _csv_cell(b.get("provenance") or ohlc.get("provenance_mode") or "official_history"),
+        ])
 
     slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", norm)
     safe_name = f"viabiliza_{slug}_ohlcv_{target_ccy}.csv"
@@ -990,16 +1082,19 @@ def get_public_markets_snapshot():
                 to_public_plan_output(plan_obj, pricing=container.commercial_pricing_service)
             )
 
+    index_horizon = (request.args.get("index_horizon") or request.args.get("horizon") or "60S").strip().upper()
+
     return (
         jsonify(
             {
                 "display_currency": target_ccy,
                 "fx_snapshot": fx_service.get_fx_snapshot(),
                 "exchanges": exchanges_summary,
-                "indices": build_proprietary_indices(
+                "indices": _build_indices_for_horizon(
+                    container.market_repository,
                     all_companies,
                     yields,
-                    convert_fn=fx_service.convert_amount,
+                    index_horizon,
                 ),
                 "bodiva_companies": bodiva_rows,
                 "companies": filtered,
@@ -1038,10 +1133,14 @@ def get_public_market_company(ticker: str):
         and str(c.get("ticker") or "").upper() != norm
     ]
     yields = container.market_repository.list_sovereign_yields()
+    horizon = request.args.get("horizon") or "60S"
+    hist_bars = _safe_list_ohlcv(container.market_repository, norm)
     ohlc = build_company_ohlc_series(
         company,
         target_ccy=src_ccy,
         convert_fn=fx_service.convert_amount,
+        horizon=horizon,
+        historical_bars=hist_bars,
     )
     analytics_360 = build_issuer_360_analytics(
         company,
@@ -1082,3 +1181,42 @@ def get_public_market_company(ticker: str):
         ),
         200,
     )
+
+
+@public_markets_bp.get("/companies/<string:ticker>/ohlcv")
+def get_public_market_company_ohlcv(ticker: str):
+    """Série histórica OHLCV multi-horizonte pública (5S..IPO 2022) para /bolsa/[ticker]."""
+    container: Container = public_markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    norm = ticker.strip().upper()
+    comp = container.market_repository.get_company_by_ticker(norm)
+    if comp is None:
+        return jsonify({"error": {"code": "not_found", "message": f"Emitente {norm} não encontrado."}}), 404
+    src_ccy = str(comp.get("currency") or "AOA")
+    target_ccy = fx_service.normalize_currency(request.args.get("currency") or src_ccy, default=src_ccy)
+    horizon = request.args.get("horizon") or "60S"
+    hist_bars = _safe_list_ohlcv(container.market_repository, norm)
+    ohlc = build_company_ohlc_series(
+        comp,
+        target_ccy=target_ccy,
+        convert_fn=fx_service.convert_amount,
+        horizon=horizon,
+        historical_bars=hist_bars,
+    )
+    return jsonify({"ticker": norm, "ohlc_series": ohlc}), 200
+
+
+@public_markets_bp.get("/indices")
+def get_public_market_indices():
+    """Índices proprietários iViabilizA+ em horizonte 5S..Desde 2022 para o terminal público /bolsa."""
+    container: Container = public_markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    horizon = (request.args.get("horizon") or "60S").strip().upper()
+    all_companies = container.market_repository.list_companies()
+    yields = container.market_repository.list_sovereign_yields()
+    return jsonify(
+        {
+            "horizon": horizon,
+            "indices": _build_indices_for_horizon(container.market_repository, all_companies, yields, horizon),
+        }
+    ), 200

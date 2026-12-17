@@ -9,6 +9,7 @@ from uuid import UUID
 
 from supabase import Client
 
+from app.domain.catalog.market_ipo_history_catalog import get_ipo_metadata
 from app.domain.catalog.sadc_markets_seed import (
     get_seed_market_companies,
     get_seed_sovereign_yields,
@@ -101,6 +102,18 @@ def _normalize_company_row(row: dict[str, Any]) -> dict[str, Any]:
         )
         out["enterprise_value"] = round(ev, 2)
         out["ev_ebitda"] = round(ev / ebitda, 2)
+
+    if not out.get("ipo_date") or not out.get("ipo_price"):
+        ipo_meta = get_ipo_metadata(out)
+        out.setdefault("ipo_date", ipo_meta["ipo_date"])
+        if out.get("ipo_date") is None:
+            out["ipo_date"] = ipo_meta["ipo_date"]
+        if out.get("ipo_price") is None:
+            out["ipo_price"] = ipo_meta["ipo_price"]
+        else:
+            out["ipo_price"] = _safe_float(out["ipo_price"], ipo_meta["ipo_price"])
+    else:
+        out["ipo_price"] = _safe_float(out["ipo_price"], 0.0)
     return out
 
 
@@ -119,6 +132,7 @@ def _is_missing_sprint3_markets_table(exc: Exception) -> bool:
         or "market_price_alerts" in msg
         or "market_portfolios" in msg
         or "market_research_notes" in msg
+        or "market_ohlcv_history" in msg
         or "42p01" in msg
         or "pgrst205" in msg
         or "does not exist" in msg
@@ -132,6 +146,7 @@ class SupabaseMarketRepository(IMarketRepository):
     ALERTS_TABLE = "market_price_alerts"
     PORTFOLIOS_TABLE = "market_portfolios"
     NOTES_TABLE = "market_research_notes"
+    OHLCV_TABLE = "market_ohlcv_history"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -530,4 +545,121 @@ class SupabaseMarketRepository(IMarketRepository):
         except Exception as exc:
             if _is_missing_sprint3_markets_table(exc):
                 return {"deleted": False, "migration_required": True}
+            raise
+
+    @staticmethod
+    def _normalize_ohlcv_row(row: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "ticker": str(row.get("ticker") or "").upper(),
+            "session_date": str(row.get("session_date") or "")[:10],
+            "open": _safe_float(row.get("open"), 0.0),
+            "high": _safe_float(row.get("high"), 0.0),
+            "low": _safe_float(row.get("low"), 0.0),
+            "close": _safe_float(row.get("close"), 0.0),
+            "volume": _safe_float(row.get("volume"), 0.0),
+            "adj_close": _safe_float(row.get("adj_close"), 0.0) if row.get("adj_close") is not None else None,
+            "provenance": str(row.get("provenance") or "official_history"),
+            "source_provider": str(row.get("source_provider") or "ViabilizA+ Markets SSoT"),
+            "event_tag": row.get("event_tag"),
+        }
+
+    def list_ohlcv_history(
+        self,
+        ticker: str,
+        *,
+        start_date: str | None = None,
+        limit: int = 1600,
+    ) -> list[dict[str, Any]]:
+        tk = (ticker or "").strip().upper()
+        if not tk:
+            return []
+        try:
+            q = (
+                self._client.table(self.OHLCV_TABLE)
+                .select("ticker,session_date,open,high,low,close,volume,adj_close,provenance,source_provider,event_tag")
+                .eq("ticker", tk)
+            )
+            if start_date:
+                q = q.gte("session_date", start_date[:10])
+            rows = get_rows(q.order("session_date", desc=False).limit(min(max(limit, 1), 3000)).execute())
+            return [self._normalize_ohlcv_row(r) for r in rows if r.get("session_date")]
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return []
+            raise
+
+    def list_ohlcv_history_bulk(
+        self,
+        tickers: list[str],
+        *,
+        start_date: str | None = None,
+    ) -> dict[str, list[dict[str, Any]]]:
+        clean = sorted({str(t).strip().upper() for t in tickers if str(t).strip()})
+        if not clean:
+            return {}
+        try:
+            q = (
+                self._client.table(self.OHLCV_TABLE)
+                .select("ticker,session_date,open,high,low,close,volume,adj_close,provenance,source_provider,event_tag")
+                .in_("ticker", clean)
+            )
+            if start_date:
+                q = q.gte("session_date", start_date[:10])
+            rows = get_rows(q.order("session_date", desc=False).limit(20000).execute())
+            grouped: dict[str, list[dict[str, Any]]] = {}
+            for r in rows:
+                norm = self._normalize_ohlcv_row(r)
+                if norm["ticker"] and norm["session_date"]:
+                    grouped.setdefault(norm["ticker"], []).append(norm)
+            return grouped
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {}
+            raise
+
+    def upsert_ohlcv_history(self, rows: list[dict[str, Any]]) -> int:
+        if not rows:
+            return 0
+        allowed = (
+            "ticker",
+            "session_date",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume",
+            "adj_close",
+            "provenance",
+            "source_provider",
+            "event_tag",
+        )
+        dedup: dict[tuple[str, str], dict[str, Any]] = {}
+        for r in rows:
+            tk = str(r.get("ticker") or "").strip().upper()[:32]
+            sd = str(r.get("session_date") or "").strip()[:10]
+            if not tk or len(sd) != 10:
+                continue
+            item = {k: r[k] for k in allowed if k in r and r[k] is not None}
+            item["ticker"] = tk
+            item["session_date"] = sd
+            item["open"] = round(max(_safe_float(item.get("open"), 0.0), 0.0001), 4)
+            item["close"] = round(max(_safe_float(item.get("close"), 0.0), 0.0001), 4)
+            item["high"] = round(max(_safe_float(item.get("high"), item["close"]), item["open"], item["close"]), 4)
+            item["low"] = round(min(_safe_float(item.get("low"), item["close"]), item["open"], item["close"]), 4)
+            item["volume"] = round(max(_safe_float(item.get("volume"), 0.0), 0.0), 2)
+            dedup[(tk, sd)] = item
+
+        payload = list(dedup.values())
+        if not payload:
+            return 0
+        saved = 0
+        try:
+            for i in range(0, len(payload), 400):
+                batch = payload[i : i + 400]
+                self._client.table(self.OHLCV_TABLE).upsert(batch, on_conflict="ticker,session_date").execute()
+                saved += len(batch)
+            return saved
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return 0
             raise

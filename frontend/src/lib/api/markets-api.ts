@@ -5,7 +5,9 @@ import type {
   AeoPolicySimulationResponse,
   AeoRegulatoryAlert,
   BodivaTradingCostResult,
+  CompanyOhlcSeries,
   MarketAlertType,
+  MarketChartHorizon,
   MarketCompanyDetailResponse,
   MarketPriceAlert,
   MarketResearchHubResponse,
@@ -19,6 +21,7 @@ import type {
   PortfolioHoldingInput,
   PortfolioOptimizationResult,
   PortfolioTemplateResponse,
+  ProprietaryMarketIndex,
   PublicMarketCompanyProfileResponse,
   PublicMarketsSnapshotResponse,
   SavedMarketPortfolio,
@@ -33,9 +36,37 @@ export const marketsApi = {
     return apiRequest<PublicMarketsSnapshotResponse>(`/public/markets/snapshot?${qs.toString()}`, "GET");
   },
 
-  getPublicCompany(ticker: string, currency = "AOA") {
+  getPublicCompany(ticker: string, currency = "AOA", horizon: MarketChartHorizon = "60S") {
     return apiRequest<PublicMarketCompanyProfileResponse>(
-      `/public/markets/companies/${encodeURIComponent(ticker)}?currency=${encodeURIComponent(currency)}`,
+      `/public/markets/companies/${encodeURIComponent(ticker)}?currency=${encodeURIComponent(currency)}&horizon=${encodeURIComponent(horizon)}`,
+      "GET",
+    );
+  },
+
+  getPublicCompanyOhlcv(ticker: string, horizon: MarketChartHorizon = "MAX_IPO", currency = "AOA") {
+    return apiRequest<{ ticker: string; ohlc_series: CompanyOhlcSeries }>(
+      `/public/markets/companies/${encodeURIComponent(ticker)}/ohlcv?horizon=${encodeURIComponent(horizon)}&currency=${encodeURIComponent(currency)}`,
+      "GET",
+    );
+  },
+
+  getPublicIndices(horizon: MarketChartHorizon = "60S") {
+    return apiRequest<{ horizon: string; indices: ProprietaryMarketIndex[] }>(
+      `/public/markets/indices?horizon=${encodeURIComponent(horizon)}`,
+      "GET",
+    );
+  },
+
+  getCompanyOhlcv(ticker: string, horizon: MarketChartHorizon = "MAX_IPO", currency = "AOA") {
+    return apiRequest<{ ticker: string; ohlc_series: CompanyOhlcSeries }>(
+      `/markets/companies/${encodeURIComponent(ticker)}/ohlcv?horizon=${encodeURIComponent(horizon)}&currency=${encodeURIComponent(currency)}`,
+      "GET",
+    );
+  },
+
+  getIndices(horizon: MarketChartHorizon = "60S") {
+    return apiRequest<{ horizon: string; indices: ProprietaryMarketIndex[] }>(
+      `/markets/indices?horizon=${encodeURIComponent(horizon)}`,
       "GET",
     );
   },
@@ -246,9 +277,9 @@ export const marketsApi = {
     );
   },
 
-  exportCompanyOhlcvCsv(ticker: string, currency = "AOA") {
+  exportCompanyOhlcvCsv(ticker: string, currency = "AOA", horizon: MarketChartHorizon = "MAX_IPO") {
     return apiBlob(
-      `/markets/export/ohlcv/${encodeURIComponent(ticker)}.csv?currency=${encodeURIComponent(currency)}`,
+      `/markets/export/ohlcv/${encodeURIComponent(ticker)}.csv?currency=${encodeURIComponent(currency)}&horizon=${encodeURIComponent(horizon)}`,
     );
   },
 

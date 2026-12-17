@@ -72,6 +72,8 @@ export interface SovereignYieldItem {
   as_of_date: string;
 }
 
+export type MarketChartHorizon = "5S" | "1M" | "60S" | "6M" | "1A" | "YTD" | "MAX_IPO";
+
 export interface OhlcBar {
   date: string;
   label: string;
@@ -82,10 +84,22 @@ export interface OhlcBar {
   volume: number;
   mm20: number;
   mm50: number;
+  provenance?: string;
+  event_tag?: string;
 }
 
 export interface CompanyOhlcSeries {
   currency: string;
+  provenance_mode?: string;
+  horizon?: MarketChartHorizon | string;
+  granularity?: "daily" | "weekly" | "monthly" | string;
+  raw_sessions_count?: number;
+  ipo_date?: string;
+  ipo_price?: number;
+  ipo_label?: string;
+  return_since_ipo_pct?: number;
+  period_return_pct?: number;
+  events?: Array<{ date: string; tag: string; price: number; label: string }>;
   bars: OhlcBar[];
   stats: {
     high_52w: number;
@@ -160,6 +174,8 @@ export interface ProprietaryMarketIndex {
   name_fr: string;
   currency: string;
   cap_pct?: number | null;
+  horizon?: string;
+  granularity?: "daily" | "weekly" | "monthly" | string;
   base_value: number;
   latest_value: number;
   change_1d_pct: number;

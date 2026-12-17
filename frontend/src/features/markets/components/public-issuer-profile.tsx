@@ -134,23 +134,31 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
               <div className="mt-6">
                 <PriceChartPro
                   key={c.ticker}
+                  ticker={c.ticker}
+                  isPublic
                   ohlc={c.ohlc_series}
                   fallbackPoints={c.price_history}
                   currency={c.currency}
                   onExportCsv={
                     c.ohlc_series?.bars?.length
-                      ? () => {
-                          const header = "Date,Open,High,Low,Close,Volume,Currency\n";
-                          const rows = c.ohlc_series!.bars
-                            .map((b) => `${b.date},${b.open},${b.high},${b.low},${b.close},${b.volume},${c.currency}`)
-                            .join("\n");
-                          const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
-                          const url = URL.createObjectURL(blob);
-                          const link = document.createElement("a");
-                          link.href = url;
-                          link.download = `${c.ticker}_ohlcv_${c.currency}.csv`;
-                          link.click();
-                          URL.revokeObjectURL(url);
+                      ? async (hz) => {
+                          try {
+                            const latest = await marketsApi.getPublicCompanyOhlcv(c.ticker, hz, c.currency);
+                            const exportBars = latest.ohlc_series?.bars?.length ? latest.ohlc_series.bars : c.ohlc_series!.bars;
+                            const header = "Date,Open,High,Low,Close,Volume,Currency\n";
+                            const rows = exportBars
+                              .map((b) => `${b.date},${b.open},${b.high},${b.low},${b.close},${b.volume},${c.currency}`)
+                              .join("\n");
+                            const blob = new Blob([header + rows], { type: "text/csv;charset=utf-8;" });
+                            const url = URL.createObjectURL(blob);
+                            const link = document.createElement("a");
+                            link.href = url;
+                            link.download = `${c.ticker}_ohlcv_${hz}_${c.currency}.csv`;
+                            link.click();
+                            URL.revokeObjectURL(url);
+                          } catch {
+                            /* fallback noop */
+                          }
                         }
                       : undefined
                   }

@@ -3781,6 +3781,66 @@ html[data-theme-mode="dark"] .va-bottom-nav [class*="text-teal-8"] {
   animation-play-state: paused;
 }
 
+/* ViabilizA+ Markets — Gráficos Vivos (Draw-in GPU, Beacon Pulse & Flash de Cotação) */
+@keyframes va-chart-draw {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.72;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+.va-chart-draw {
+  animation: va-chart-draw 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes va-beacon-ping {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.78;
+  }
+  75%,
+  100% {
+    transform: scale(2.85);
+    opacity: 0;
+  }
+}
+
+.va-beacon-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: va-beacon-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+@keyframes va-flash-up {
+  0% {
+    background-color: rgba(16, 185, 129, 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+@keyframes va-flash-down {
+  0% {
+    background-color: rgba(244, 63, 94, 0.28);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.va-quote-flash-up {
+  animation: va-flash-up 1.4s ease-out;
+}
+
+.va-quote-flash-down {
+  animation: va-flash-down 1.4s ease-out;
+}
+
 /* Aurora Glass Backdrop Blur nos Cartões */
 html[data-theme-resolved="aurora"] .va-themed-shell main :is(.rounded-2xl, .rounded-xl):not(.va-light-surface *) {
   backdrop-filter: blur(12px);

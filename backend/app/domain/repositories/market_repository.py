@@ -56,3 +56,26 @@ class IMarketRepository(ABC):
     def delete_research_note(self, user_id: Any, note_id: str) -> dict[str, Any]:
         """Remove nota de research do utilizador."""
         return {"deleted": False, "migration_required": False}
+
+    def list_ohlcv_history(
+        self,
+        ticker: str,
+        *,
+        start_date: str | None = None,
+        limit: int = 1600,
+    ) -> list[dict[str, Any]]:
+        """Lista séries históricas diárias OHLCV de um emitente por ordem cronológica."""
+        return []
+
+    def list_ohlcv_history_bulk(
+        self,
+        tickers: list[str],
+        *,
+        start_date: str | None = None,
+    ) -> dict[str, list[dict[str, Any]]]:
+        """Lista séries históricas OHLCV para múltiplos emitentes agrupadas por ticker."""
+        return {}
+
+    def upsert_ohlcv_history(self, rows: list[dict[str, Any]]) -> int:
+        """Persiste barras diárias OHLCV (por ticker + session_date) e retorna total guardado."""
+        return 0

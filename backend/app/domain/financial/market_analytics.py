@@ -8,8 +8,74 @@ import math
 from statistics import median
 from typing import Any, Callable
 
+from app.domain.catalog.market_ipo_history_catalog import (
+    get_ipo_metadata,
+    synthesize_multiyear_daily_series,
+)
+
 # 60 sessões úteis até hoje (dias de semana determinísticos)
 _OHLC_SESSIONS = 60
+_VALID_HORIZONS = {"5S", "1M", "60S", "6M", "1A", "YTD", "MAX_IPO"}
+
+
+def normalize_market_horizon(horizon: str | None, *, default: str = "60S") -> str:
+    h = (horizon or "").strip().upper()
+    aliases = {
+        "MAX": "MAX_IPO",
+        "ALL": "MAX_IPO",
+        "IPO": "MAX_IPO",
+        "2022": "MAX_IPO",
+        "1Y": "1A",
+        "30S": "60S",
+    }
+    h = aliases.get(h, h)
+    return h if h in _VALID_HORIZONS else default
+
+
+def _bucket_daily_ohlc_bars(daily_bars: list[dict[str, Any]], granularity: str) -> list[dict[str, Any]]:
+    if granularity == "daily" or len(daily_bars) <= 2:
+        return daily_bars
+
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    order: list[str] = []
+    for b in daily_bars:
+        d_str = str(b.get("date") or b.get("session_date") or "")[:10]
+        if len(d_str) < 10:
+            continue
+        if granularity == "weekly":
+            iso = date.fromisoformat(d_str).isocalendar()
+            key = f"{iso.year}-W{iso.week:02d}"
+        else:
+            key = d_str[:7]
+        if key not in buckets:
+            buckets[key] = []
+            order.append(key)
+        buckets[key].append(b)
+
+    out: list[dict[str, Any]] = []
+    for key in order:
+        grp = buckets[key]
+        first = grp[0]
+        last = grp[-1]
+        d_last = str(last.get("date") or last.get("session_date") or "")[:10]
+        ev = next((g.get("event_tag") for g in grp if g.get("event_tag")), None)
+        lbl = f"{d_last[5:7]}/{d_last[2:4]}" if granularity == "monthly" else f"{d_last[8:10]}/{d_last[5:7]}"
+        out.append(
+            {
+                "date": d_last,
+                "label": lbl,
+                "open": round(float(first["open"]), 4),
+                "high": round(max(float(g["high"]) for g in grp), 4),
+                "low": round(min(float(g["low"]) for g in grp), 4),
+                "close": round(float(last["close"]), 4),
+                "volume": round(sum(float(g.get("volume") or 0.0) for g in grp), 2),
+                "mm20": round(float(last.get("mm20") or last["close"]), 4),
+                "mm50": round(float(last.get("mm50") or last["close"]), 4),
+                "provenance": last.get("provenance") or "official_history",
+                **({"event_tag": ev} if ev else {}),
+            }
+        )
+    return out
 
 
 def _stable_unit(key: str, idx: int) -> float:
@@ -35,11 +101,15 @@ def build_company_ohlc_series(
     *,
     target_ccy: str | None = None,
     convert_fn: Callable[[float, str, str], float] | None = None,
+    horizon: str | None = None,
+    historical_bars: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Constrói série de 60 sessões OHLC + MM20 + MM50 e estatísticas 52 semanas."""
+    """Constrói série OHLC + MM20 + MM50 multi-horizonte (5S..Desde IPO 2022) e estatísticas 52 semanas."""
     ticker = str(company.get("ticker") or "TICKER").upper()
     src_ccy = str(company.get("currency") or "AOA")
     out_ccy = target_ccy or src_ccy
+    norm_horizon = normalize_market_horizon(horizon, default="60S")
+    ipo_meta = get_ipo_metadata(company)
 
     def _conv(v: float) -> float:
         if convert_fn and out_ccy != src_ccy:
@@ -51,7 +121,123 @@ def build_company_ohlc_series(
     day_high_raw = _conv(float(company.get("day_high") or close_now * 1.012))
     day_low_raw = _conv(float(company.get("day_low") or close_now * 0.988))
     base_vol = max(float(company.get("volume") or 1200.0), 50.0)
+    ipo_px_conv = round(_conv(float(ipo_meta["ipo_price"])), 4)
 
+    use_multiyear = norm_horizon in ("6M", "1A", "YTD", "MAX_IPO") or bool(historical_bars and len(historical_bars) >= 60)
+
+    if use_multiyear:
+        synth_raw, events = synthesize_multiyear_daily_series(company)
+        by_date: dict[str, dict[str, Any]] = {}
+        for r in synth_raw:
+            sd = str(r["session_date"])[:10]
+            by_date[sd] = {
+                "date": sd,
+                "label": sd[5:],
+                "open": round(_conv(float(r["open"])), 4),
+                "high": round(_conv(float(r["high"])), 4),
+                "low": round(_conv(float(r["low"])), 4),
+                "close": round(_conv(float(r["close"])), 4),
+                "volume": round(float(r.get("volume") or 0.0), 2),
+                "provenance": str(r.get("provenance") or "ipo_milestone"),
+                **({"event_tag": r["event_tag"]} if r.get("event_tag") else {}),
+            }
+
+        has_official_db = False
+        for hb in historical_bars or []:
+            sd = str(hb.get("session_date") or hb.get("date") or "")[:10]
+            c_hb = float(hb.get("close") or 0.0)
+            if len(sd) != 10 or c_hb <= 0:
+                continue
+            prov = str(hb.get("provenance") or "official_history")
+            if prov in ("yahoo_5y", "bulletin_official", "official_history"):
+                has_official_db = True
+            o_hb = float(hb.get("open") or c_hb)
+            h_hb = float(hb.get("high") or max(o_hb, c_hb))
+            l_hb = float(hb.get("low") or min(o_hb, c_hb))
+            by_date[sd] = {
+                "date": sd,
+                "label": sd[5:],
+                "open": round(_conv(o_hb), 4),
+                "high": round(_conv(h_hb), 4),
+                "low": round(_conv(l_hb), 4),
+                "close": round(_conv(c_hb), 4),
+                "volume": round(float(hb.get("volume") or 0.0), 2),
+                "provenance": prov,
+                **({"event_tag": hb["event_tag"]} if hb.get("event_tag") else {}),
+            }
+
+        full_daily = [by_date[k] for k in sorted(by_date.keys())]
+        closes_all = [b["close"] for b in full_daily]
+        for idx, b in enumerate(full_daily):
+            w20 = closes_all[max(0, idx - 19) : idx + 1]
+            w50 = closes_all[max(0, idx - 49) : idx + 1]
+            b["mm20"] = round(sum(w20) / len(w20), 4)
+            b["mm50"] = round(sum(w50) / len(w50), 4)
+
+        if norm_horizon == "5S":
+            window_daily = full_daily[-5:]
+        elif norm_horizon == "1M":
+            window_daily = full_daily[-22:]
+        elif norm_horizon == "60S":
+            window_daily = full_daily[-60:]
+        elif norm_horizon == "6M":
+            window_daily = full_daily[-130:]
+        elif norm_horizon == "1A":
+            window_daily = full_daily[-252:]
+        elif norm_horizon == "YTD":
+            yr_start = f"{date.today().year}-01-01"
+            ytd_rows = [b for b in full_daily if b["date"] >= yr_start]
+            window_daily = ytd_rows if len(ytd_rows) >= 5 else full_daily[-60:]
+        else:
+            window_daily = full_daily
+
+        raw_cnt = len(window_daily)
+        if raw_cnt > 520:
+            granularity = "monthly"
+        elif raw_cnt > 95:
+            granularity = "weekly"
+        else:
+            granularity = "daily"
+        bars = _bucket_daily_ohlc_bars(window_daily, granularity)
+
+        trailing_1y = full_daily[-252:]
+        trailing_3m = full_daily[-60:]
+        highs_1y = [b["high"] for b in trailing_1y]
+        lows_1y = [b["low"] for b in trailing_1y]
+        avg_vol_3m = round(sum(b["volume"] for b in trailing_3m) / max(len(trailing_3m), 1), 2)
+        avg_amt_3m = round(sum(b["volume"] * b["close"] for b in trailing_3m) / max(len(trailing_3m), 1), 2)
+        active_sessions = sum(1 for b in trailing_3m if b["volume"] > 0)
+        first_close = bars[0]["close"] if bars else close_now
+        last_close = bars[-1]["close"] if bars else close_now
+        period_ret = round(((last_close / first_close) - 1.0) * 100.0, 2) if first_close > 0 else 0.0
+        ipo_ret = round(((last_close / ipo_px_conv) - 1.0) * 100.0, 2) if ipo_px_conv > 0 else 0.0
+        prov_mode = "official_history" if has_official_db else str(ipo_meta.get("provenance") or "ipo_milestone")
+
+        return {
+            "currency": out_ccy,
+            "provenance_mode": prov_mode,
+            "horizon": norm_horizon,
+            "granularity": granularity,
+            "raw_sessions_count": raw_cnt,
+            "ipo_date": ipo_meta["ipo_date"],
+            "ipo_price": ipo_px_conv,
+            "ipo_label": ipo_meta["ipo_label"],
+            "return_since_ipo_pct": ipo_ret,
+            "period_return_pct": period_ret,
+            "events": events,
+            "bars": bars,
+            "stats": {
+                "high_52w": round(max(highs_1y), 4) if highs_1y else close_now,
+                "low_52w": round(min(lows_1y), 4) if lows_1y else close_now,
+                "avg_daily_volume_3m": avg_vol_3m,
+                "avg_daily_amount_3m": avg_amt_3m,
+                "sessions_with_trades_3m": active_sessions,
+                "latest_mm20": bars[-1]["mm20"] if bars else close_now,
+                "latest_mm50": bars[-1]["mm50"] if bars else close_now,
+            },
+        }
+
+    # Caminho padrão curto (60 sessões) compatível com assinaturas históricas
     hist_pts = [
         _conv(float(p.get("price") or close_now))
         for p in (company.get("price_history") or [])
@@ -114,16 +300,35 @@ def build_company_ohlc_series(
             }
         )
 
+    if norm_horizon == "5S":
+        sliced_bars = bars[-5:]
+    elif norm_horizon == "1M":
+        sliced_bars = bars[-22:]
+    else:
+        sliced_bars = bars
+
     highs = [b["high"] for b in bars]
     lows = [b["low"] for b in bars]
     avg_vol_3m = round(sum(b["volume"] for b in bars) / len(bars), 2)
     avg_amt_3m = round(sum(b["volume"] * b["close"] for b in bars) / len(bars), 2)
     active_sessions = sum(1 for b in bars if b["volume"] > 0)
+    first_close = sliced_bars[0]["close"] if sliced_bars else close_now
+    period_ret = round(((close_now / first_close) - 1.0) * 100.0, 2) if first_close > 0 else 0.0
+    ipo_ret = round(((close_now / ipo_px_conv) - 1.0) * 100.0, 2) if ipo_px_conv > 0 else 0.0
 
     return {
         "currency": out_ccy,
         "provenance_mode": "synthetic_eod",
-        "bars": bars,
+        "horizon": norm_horizon,
+        "granularity": "daily",
+        "raw_sessions_count": len(sliced_bars),
+        "ipo_date": ipo_meta["ipo_date"],
+        "ipo_price": ipo_px_conv,
+        "ipo_label": ipo_meta["ipo_label"],
+        "return_since_ipo_pct": ipo_ret,
+        "period_return_pct": period_ret,
+        "events": [],
+        "bars": sliced_bars,
         "stats": {
             "high_52w": round(max(highs) * 1.03, 4),
             "low_52w": round(min(lows) * 0.97, 4),
@@ -172,7 +377,11 @@ def _build_weighted_equity_index(
     constituents: list[dict[str, Any]],
     cap_pct: float | None,
     convert_fn: Callable[[float, str, str], float] | None = None,
+    horizon: str = "60S",
+    history_by_ticker: dict[str, list[dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
+    norm_h = normalize_market_horizon(horizon, default="60S")
+    use_long = norm_h in ("6M", "1A", "YTD", "MAX_IPO")
     dates = _recent_business_dates(_OHLC_SESSIONS)
     if not constituents:
         return {
@@ -181,6 +390,8 @@ def _build_weighted_equity_index(
             "name_en": name_en,
             "name_fr": name_fr,
             "currency": currency,
+            "horizon": norm_h,
+            "granularity": "daily",
             "base_value": 1000.0,
             "latest_value": 1000.0,
             "change_1d_pct": 0.0,
@@ -205,22 +416,102 @@ def _build_weighted_equity_index(
     raw_weights = [m / tot_mcap for m in raw_mcaps]
     eff_weights = _apply_weight_cap(raw_weights, (cap_pct / 100.0) if cap_pct else 1.0)
 
-    # Construir retornos normalizados desde t=0 = base 1000
-    company_bars = [
-        build_company_ohlc_series(c, target_ccy=currency, convert_fn=convert_fn)["bars"]
-        for c in constituents
-    ]
+    if use_long:
+        comp_maps: list[dict[str, float]] = []
+        all_dates_set: set[str] = set()
+        for c in constituents:
+            tk = str(c.get("ticker") or "").upper()
+            synth_daily, _ = synthesize_multiyear_daily_series(c)
+            src_c = str(c.get("currency") or "AOA")
+            px_map: dict[str, float] = {}
+            for d_row in synth_daily:
+                v = float(d_row["close"])
+                if convert_fn and src_c != currency:
+                    v = float(convert_fn(v, src_c, currency))
+                px_map[str(d_row["session_date"])[:10]] = max(v, 0.0001)
+            for hb in (history_by_ticker or {}).get(tk, []):
+                sd = str(hb.get("session_date") or "")[:10]
+                chb = float(hb.get("close") or 0.0)
+                if len(sd) == 10 and chb > 0:
+                    if convert_fn and src_c != currency:
+                        chb = float(convert_fn(chb, src_c, currency))
+                    px_map[sd] = max(chb, 0.0001)
+            comp_maps.append(px_map)
+            all_dates_set.update(px_map.keys())
 
-    # Ancoragem exata à base 1.000 no arranque -> retorno acumulado real dos activos
-    series: list[dict[str, Any]] = []
-    for idx, d_str in enumerate(dates):
-        level = 0.0
-        for c_idx, b_list in enumerate(company_bars):
-            base_px = max(float(b_list[0]["close"]), 0.0001)
-            cur_px = float(b_list[idx]["close"])
-            rel = (cur_px / base_px) * 1000.0
-            level += eff_weights[c_idx] * rel
-        series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
+        sorted_dates = sorted(all_dates_set)
+        if norm_h == "6M":
+            sorted_dates = sorted_dates[-130:]
+        elif norm_h == "1A":
+            sorted_dates = sorted_dates[-252:]
+        elif norm_h == "YTD":
+            yr_s = f"{date.today().year}-01-01"
+            ytd = [d for d in sorted_dates if d >= yr_s]
+            sorted_dates = ytd if len(ytd) >= 5 else sorted_dates[-60:]
+
+        # Chain-linked return index: só conta retornos de constituintes já cotados no dia t
+        level = 1000.0
+        daily_series: list[dict[str, Any]] = []
+        last_seen_px: dict[int, float] = {}
+        for idx, d_str in enumerate(sorted_dates):
+            if idx == 0:
+                for c_idx, pm in enumerate(comp_maps):
+                    if d_str in pm:
+                        last_seen_px[c_idx] = pm[d_str]
+                daily_series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
+                continue
+            weighted_ret = 0.0
+            active_w_sum = 0.0
+            for c_idx, pm in enumerate(comp_maps):
+                cur_px = pm.get(d_str)
+                if cur_px is None:
+                    continue
+                prev_px = last_seen_px.get(c_idx)
+                last_seen_px[c_idx] = cur_px
+                if prev_px and prev_px > 0:
+                    w_i = eff_weights[c_idx]
+                    weighted_ret += w_i * ((cur_px / prev_px) - 1.0)
+                    active_w_sum += w_i
+            if active_w_sum > 0:
+                level = max(level * (1.0 + (weighted_ret / active_w_sum)), 1.0)
+            daily_series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
+
+        gran = "monthly" if len(daily_series) > 520 else ("weekly" if len(daily_series) > 95 else "daily")
+        if gran == "daily":
+            series = daily_series
+        else:
+            buckets_idx: dict[str, dict[str, Any]] = {}
+            order_idx: list[str] = []
+            for pt in daily_series:
+                d_s = pt["date"]
+                key = f"{date.fromisoformat(d_s).isocalendar().year}-W{date.fromisoformat(d_s).isocalendar().week:02d}" if gran == "weekly" else d_s[:7]
+                if key not in buckets_idx:
+                    order_idx.append(key)
+                buckets_idx[key] = {
+                    "date": d_s,
+                    "label": f"{d_s[5:7]}/{d_s[2:4]}" if gran == "monthly" else f"{d_s[8:10]}/{d_s[5:7]}",
+                    "value": pt["value"],
+                }
+            series = [buckets_idx[k] for k in order_idx]
+    else:
+        gran = "daily"
+        company_bars = [
+            build_company_ohlc_series(c, target_ccy=currency, convert_fn=convert_fn)["bars"]
+            for c in constituents
+        ]
+        series = []
+        for idx, d_str in enumerate(dates):
+            level = 0.0
+            for c_idx, b_list in enumerate(company_bars):
+                base_px = max(float(b_list[0]["close"]), 0.0001)
+                cur_px = float(b_list[idx]["close"])
+                rel = (cur_px / base_px) * 1000.0
+                level += eff_weights[c_idx] * rel
+            series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
+        if norm_h == "5S":
+            series = series[-5:]
+        elif norm_h == "1M":
+            series = series[-22:]
 
     latest = series[-1]["value"]
     prev1 = series[-2]["value"] if len(series) >= 2 else latest
@@ -247,6 +538,8 @@ def _build_weighted_equity_index(
         "name_fr": name_fr,
         "currency": currency,
         "cap_pct": cap_pct,
+        "horizon": norm_h,
+        "granularity": gran,
         "base_value": 1000.0,
         "latest_value": latest,
         "change_1d_pct": round(((latest / prev1) - 1.0) * 100.0, 2) if prev1 else 0.0,
@@ -260,21 +553,54 @@ def _build_weighted_equity_index(
     }
 
 
-def _build_sovereign_otnr_index(yields: list[dict[str, Any]]) -> dict[str, Any]:
-    dates = _recent_business_dates(_OHLC_SESSIONS)
+def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = "60S") -> dict[str, Any]:
+    norm_h = normalize_market_horizon(horizon, default="60S")
+    sess_count = (
+        1100
+        if norm_h == "MAX_IPO"
+        else (252 if norm_h == "1A" else (130 if norm_h == "6M" else _OHLC_SESSIONS))
+    )
+    dates = _recent_business_dates(sess_count)
     ao_otnr = [y for y in yields if y.get("country") == "AO" and y.get("currency") == "AOA"]
     avg_yield = (sum(float(y.get("yield_pct") or 18.5) for y in ao_otnr) / len(ao_otnr)) if ao_otnr else 18.8
     daily_carry = (avg_yield / 100.0) / 252.0
 
-    level = 1095.0
-    series: list[dict[str, Any]] = []
+    level = 1095.0 if sess_count == _OHLC_SESSIONS else 620.0
+    daily_series: list[dict[str, Any]] = []
     for idx, d_str in enumerate(dates):
         jitter = _stable_unit("iVAB-OT", idx) * 0.0008
         level = level * (1.0 + daily_carry + jitter)
-        series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
+        daily_series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
+
+    if norm_h == "5S":
+        daily_series = daily_series[-5:]
+    elif norm_h == "1M":
+        daily_series = daily_series[-22:]
+    elif norm_h == "YTD":
+        yr_s = f"{date.today().year}-01-01"
+        ytd = [p for p in daily_series if p["date"] >= yr_s]
+        daily_series = ytd if len(ytd) >= 5 else daily_series
+
+    gran = "monthly" if len(daily_series) > 520 else ("weekly" if len(daily_series) > 95 else "daily")
+    if gran == "daily":
+        series = daily_series
+    else:
+        b_map: dict[str, dict[str, Any]] = {}
+        b_order: list[str] = []
+        for pt in daily_series:
+            d_s = pt["date"]
+            key = f"{date.fromisoformat(d_s).isocalendar().year}-W{date.fromisoformat(d_s).isocalendar().week:02d}" if gran == "weekly" else d_s[:7]
+            if key not in b_order:
+                b_order.append(key)
+            b_map[key] = {
+                "date": d_s,
+                "label": f"{d_s[5:7]}/{d_s[2:4]}" if gran == "monthly" else f"{d_s[8:10]}/{d_s[5:7]}",
+                "value": pt["value"],
+            }
+        series = [b_map[k] for k in b_order]
 
     latest = series[-1]["value"]
-    prev1 = series[-2]["value"]
+    prev1 = series[-2]["value"] if len(series) >= 2 else latest
     prev30 = series[max(0, len(series) - 22)]["value"]
     first = series[0]["value"]
     vals = [s["value"] for s in series]
@@ -285,11 +611,13 @@ def _build_sovereign_otnr_index(yields: list[dict[str, Any]]) -> dict[str, Any]:
         "name_fr": "Indice Dette Souveraine OT-NR (AOA)",
         "currency": "AOA",
         "cap_pct": 20.0,
+        "horizon": norm_h,
+        "granularity": gran,
         "base_value": 1000.0,
         "latest_value": latest,
-        "change_1d_pct": round(((latest / prev1) - 1.0) * 100.0, 2),
-        "change_30d_pct": round(((latest / prev30) - 1.0) * 100.0, 2),
-        "change_period_pct": round(((latest / first) - 1.0) * 100.0, 2),
+        "change_1d_pct": round(((latest / prev1) - 1.0) * 100.0, 2) if prev1 else 0.0,
+        "change_30d_pct": round(((latest / prev30) - 1.0) * 100.0, 2) if prev30 else 0.0,
+        "change_period_pct": round(((latest / first) - 1.0) * 100.0, 2) if first else 0.0,
         "high_period": round(max(vals), 2),
         "low_period": round(min(vals), 2),
         "constituents_count": len(ao_otnr),
@@ -304,10 +632,13 @@ def build_proprietary_indices(
     yields: list[dict[str, Any]],
     *,
     convert_fn: Callable[[float, str, str], float] | None = None,
+    horizon: str | None = None,
+    history_by_ticker: dict[str, list[dict[str, Any]]] | None = None,
 ) -> list[dict[str, Any]]:
     """Calcula a família completa de índices proprietários iViabilizA+ (Angola + SADC + OT-NR)."""
     bodiva = [c for c in companies if str(c.get("exchange_code") or "").upper() == "BODIVA"]
     sadc_universe = list(companies)
+    norm_h = normalize_market_horizon(horizon, default="60S")
 
     return [
         _build_weighted_equity_index(
@@ -319,6 +650,8 @@ def build_proprietary_indices(
             constituents=bodiva,
             cap_pct=None,
             convert_fn=convert_fn,
+            horizon=norm_h,
+            history_by_ticker=history_by_ticker,
         ),
         _build_weighted_equity_index(
             code="iVAB-AO20",
@@ -329,6 +662,8 @@ def build_proprietary_indices(
             constituents=bodiva,
             cap_pct=20.0,
             convert_fn=convert_fn,
+            horizon=norm_h,
+            history_by_ticker=history_by_ticker,
         ),
         _build_weighted_equity_index(
             code="iVAB-AO20-USD",
@@ -339,6 +674,8 @@ def build_proprietary_indices(
             constituents=bodiva,
             cap_pct=20.0,
             convert_fn=convert_fn,
+            horizon=norm_h,
+            history_by_ticker=history_by_ticker,
         ),
         _build_weighted_equity_index(
             code="iVAB-SADC",
@@ -349,8 +686,10 @@ def build_proprietary_indices(
             constituents=sadc_universe,
             cap_pct=15.0,
             convert_fn=convert_fn,
+            horizon=norm_h,
+            history_by_ticker=history_by_ticker,
         ),
-        _build_sovereign_otnr_index(yields),
+        _build_sovereign_otnr_index(yields, horizon=norm_h),
     ]
 
 

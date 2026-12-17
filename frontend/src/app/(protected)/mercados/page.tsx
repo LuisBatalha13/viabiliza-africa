@@ -1127,14 +1127,17 @@ export default function MercadosPage() {
               <div className="mt-4">
                 <PriceChartPro
                   key={selectedDetail.company.ticker}
+                  ticker={selectedDetail.company.ticker}
+                  isPublic={false}
                   ohlc={selectedDetail.company.ohlc_series}
                   fallbackPoints={selectedDetail.company.price_history}
                   currency={selectedDetail.company.currency}
-                  onExportCsv={async () => {
+                  onExportCsv={async (hz) => {
                     try {
                       const { blob, filename } = await marketsApi.exportCompanyOhlcvCsv(
                         selectedDetail.company.ticker,
                         displayCurrency,
+                        hz,
                       );
                       const url = URL.createObjectURL(blob);
                       const a = document.createElement("a");

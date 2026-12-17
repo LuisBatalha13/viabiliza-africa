@@ -826,9 +826,27 @@ export function PortfolioMarkowitzPanel() {
                 </div>
                 <svg viewBox={`0 0 ${btW} ${btH}`} className="h-44 w-full rounded-xl border border-slate-200 bg-white">
                   <line x1={btPad} y1={by(100)} x2={btW - btPad} y2={by(100)} stroke="#cbd5e1" strokeDasharray="3 3" />
-                  <path d={pBm} fill="none" stroke="#64748b" strokeWidth="1.6" strokeDasharray="4 3" />
-                  <path d={pCur} fill="none" stroke="#d97706" strokeWidth="2" />
-                  <path d={pOpt} fill="none" stroke="#059669" strokeWidth="2.5" />
+                  <g className="va-chart-draw">
+                    <path d={pBm} fill="none" stroke="#64748b" strokeWidth="1.6" strokeDasharray="4 3" />
+                    <path d={pCur} fill="none" stroke="#d97706" strokeWidth="2" />
+                    <path d={pOpt} fill="none" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" />
+                  </g>
+                  <circle
+                    cx={bx(s.length - 1)}
+                    cy={by(s[s.length - 1]!.optimal_nav)}
+                    r="5"
+                    fill="#059669"
+                    opacity="0.45"
+                    className="va-beacon-ring"
+                  />
+                  <circle
+                    cx={bx(s.length - 1)}
+                    cy={by(s[s.length - 1]!.optimal_nav)}
+                    r="3.8"
+                    fill="#059669"
+                    stroke="#ffffff"
+                    strokeWidth="1.5"
+                  />
                 </svg>
               </div>
             );

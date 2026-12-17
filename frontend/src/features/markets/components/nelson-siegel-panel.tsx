@@ -26,6 +26,7 @@ export function NelsonSiegelPanel() {
   const [presetIdx, setPresetIdx] = useState(0);
   const [data, setData] = useState<NelsonSiegelYieldResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hoveredInstCode, setHoveredInstCode] = useState<string | null>(null);
 
   const activePreset = CURVE_PRESETS[presetIdx] ?? CURVE_PRESETS[0]!;
 
@@ -185,30 +186,50 @@ export function NelsonSiegelPanel() {
                 );
               })}
 
-              {/* Fitted Nelson-Siegel Smooth Curve */}
-              <path d={curvePath} fill="none" stroke="#0B2265" strokeWidth="2.4" />
+              {/* Fitted Nelson-Siegel Smooth Curve + Animated Draw */}
+              <g key={`ns-${activePreset.country}-${activePreset.currency}-${curvePts.length}`} className="va-chart-draw">
+                <path d={curvePath} fill="none" stroke="#0B2265" strokeWidth="2.4" strokeLinecap="round" />
 
-              {/* Observed Sovereign + Corporate points */}
-              {instruments.map((inst) => {
-                const cx = toX(inst.maturity_years);
-                const cy = toY(inst.observed_yield_pct);
-                const isCorp = inst.segment === "Corporativa";
-                return (
-                  <g key={inst.instrument_code}>
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={isCorp ? 4.8 : 4.2}
-                      fill={isCorp ? "#a855f7" : "#f59e0b"}
-                      stroke="#0B2265"
-                      strokeWidth="1.2"
-                    />
-                    <text x={cx} y={cy - 7} textAnchor="middle" fontSize="8" fontWeight="bold" fill="#0B2265">
-                      {inst.instrument_code.replace("AO-", "")}
-                    </text>
-                  </g>
-                );
-              })}
+                {/* Observed Sovereign + Corporate points */}
+                {instruments.map((inst) => {
+                  const cx = toX(inst.maturity_years);
+                  const cy = toY(inst.observed_yield_pct);
+                  const isCorp = inst.segment === "Corporativa";
+                  const isHovered = hoveredInstCode === inst.instrument_code;
+                  const isRef5Y = Math.abs(inst.maturity_years - 5.0) <= 0.3;
+                  return (
+                    <g
+                      key={inst.instrument_code}
+                      className="cursor-pointer"
+                      onMouseEnter={() => setHoveredInstCode(inst.instrument_code)}
+                      onMouseLeave={() => setHoveredInstCode(null)}
+                    >
+                      {isRef5Y ? (
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={6}
+                          fill={isCorp ? "#a855f7" : "#f59e0b"}
+                          opacity="0.4"
+                          className="va-beacon-ring"
+                        />
+                      ) : null}
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r={isHovered ? 6.5 : isCorp ? 4.8 : 4.2}
+                        fill={isCorp ? "#a855f7" : "#f59e0b"}
+                        stroke="#0B2265"
+                        strokeWidth={isHovered ? "2" : "1.2"}
+                      />
+                      <text x={cx} y={cy - 8} textAnchor="middle" fontSize="8" fontWeight="bold" fill="#0B2265">
+                        {inst.instrument_code.replace("AO-", "")}
+                        {isHovered ? ` (${inst.observed_yield_pct.toFixed(2)}%)` : ""}
+                      </text>
+                    </g>
+                  );
+                })}
+              </g>
 
               {/* X-axis maturities */}
               {[1, 2, 3, 5, 7, 10, 12].filter((m) => m <= maxMat + 0.5).map((m) => (

@@ -36,6 +36,21 @@ def _mean(vals: list[float]) -> float:
     return round(sum(vals) / len(vals), 2) if vals else 0.0
 
 
+def _repo_list_ohlcv(repo: Any, ticker: str) -> list[dict[str, Any]]:
+    fn = getattr(repo, "list_ohlcv_history", None)
+    return fn(ticker) if callable(fn) else []
+
+
+def _repo_list_ohlcv_bulk(repo: Any, tickers: list[str]) -> dict[str, list[dict[str, Any]]]:
+    fn = getattr(repo, "list_ohlcv_history_bulk", None)
+    return fn(tickers) if callable(fn) else {}
+
+
+def _repo_upsert_ohlcv(repo: Any, rows: list[dict[str, Any]]) -> int:
+    fn = getattr(repo, "upsert_ohlcv_history", None)
+    return int(fn(rows)) if callable(fn) else 0
+
+
 def _median_clean(vals: list[float], default: float = 0.0) -> float:
     clean = [float(v) for v in vals if v is not None and float(v) > 0]
     return round(median(clean), 2) if clean else default
@@ -84,6 +99,7 @@ class GetMarketsOverviewUseCase:
         sector: str | None = None,
         query: str | None = None,
         display_currency: str = "USD",
+        index_horizon: str = "60S",
     ) -> dict[str, Any]:
         fx_service.ensure_db_fx_loaded(self._fx_repo)
         target_ccy = fx_service.normalize_currency(display_currency, default="USD")
@@ -161,6 +177,13 @@ class GetMarketsOverviewUseCase:
             ),
         }
 
+        idx_h = (index_horizon or "60S").strip().upper()
+        history_map = (
+            _repo_list_ohlcv_bulk(self._markets, [str(c.get("ticker") or "") for c in all_companies])
+            if idx_h in ("6M", "1A", "YTD", "MAX_IPO", "MAX", "ALL", "IPO")
+            else None
+        )
+
         return {
             "has_full_access": _can_access_full_terminal(user, self._subs, self._ipo_entitlement),
             "has_ipo_access": self._ipo_entitlement.has_ipo_access(user),
@@ -171,6 +194,8 @@ class GetMarketsOverviewUseCase:
                 all_companies,
                 yields,
                 convert_fn=fx_service.convert_amount,
+                horizon=idx_h,
+                history_by_ticker=history_map,
             ),
             "summary": summary,
             "companies": enriched_companies,
@@ -187,7 +212,7 @@ class GetMarketCompanyDetailUseCase:
         self._markets = market_repository
         self._fx_repo = fx_rate_repository
 
-    def execute(self, *, ticker: str, display_currency: str = "USD") -> dict[str, Any]:
+    def execute(self, *, ticker: str, display_currency: str = "USD", horizon: str = "60S") -> dict[str, Any]:
         fx_service.ensure_db_fx_loaded(self._fx_repo)
         target_ccy = fx_service.normalize_currency(display_currency, default="USD")
         company = self._markets.get_company_by_ticker(ticker)
@@ -201,10 +226,13 @@ class GetMarketCompanyDetailUseCase:
             if str(c.get("ticker")).upper() != str(company.get("ticker")).upper()
         ]
         yields = self._markets.list_sovereign_yields(country=company.get("country"))
+        hist_bars = _repo_list_ohlcv(self._markets, ticker)
         ohlc = build_company_ohlc_series(
             company,
             target_ccy=src_ccy,
             convert_fn=fx_service.convert_amount,
+            horizon=horizon,
+            historical_bars=hist_bars,
         )
         analytics_360 = build_issuer_360_analytics(
             company,
@@ -273,13 +301,16 @@ class SyncMarketsLiveUseCase:
         companies = self._markets.list_companies()
         yields = self._markets.list_sovereign_yields()
         updated_rows, meta = sync_yahoo_delayed_quotes(companies)
+        ohlcv_rows = meta.pop("ohlcv_rows", [])
         if updated_rows:
             self._markets.upsert_companies(updated_rows)
+        ohlcv_saved = _repo_upsert_ohlcv(self._markets, ohlcv_rows) if ohlcv_rows else 0
         bodiva_bna_meta = sync_bodiva_bna_daily_feed(companies, yields)
         return {
             **meta,
+            "ohlcv_points_saved": ohlcv_saved,
             "bodiva_bna_sync": bodiva_bna_meta,
-            "message": f"Sincronizadas {meta['synced_count']} cotações ao vivo (Delayed 15m/EOD) + BODIVA/BNA ({bodiva_bna_meta['ao_fixed_income_instruments']} obrigações).",
+            "message": f"Sincronizadas {meta['synced_count']} cotações ao vivo (Delayed 15m/EOD · {ohlcv_saved} pts 5Y) + BODIVA/BNA ({bodiva_bna_meta['ao_fixed_income_instruments']} obrigações).",
         }
 
 
@@ -313,6 +344,9 @@ class ImportBodivaBulletinUseCase:
 
         if updated_rows:
             self._markets.upsert_companies(updated_rows)
+        ohlcv_rows = meta.pop("ohlcv_rows", [])
+        ohlcv_saved = _repo_upsert_ohlcv(self._markets, ohlcv_rows) if ohlcv_rows else 0
+        meta["ohlcv_points_saved"] = ohlcv_saved
         updated_yields = meta.pop("updated_yields", [])
         if updated_yields:
             self._markets.upsert_sovereign_yields(updated_yields)
