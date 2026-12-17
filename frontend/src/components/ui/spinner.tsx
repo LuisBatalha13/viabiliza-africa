@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils/cn";
 /** Loader compacto (secções pequenas). */
 export function Spinner({
   className,
-  theme = "light",
+  theme = "auto",
   message,
 }: {
   className?: string;
@@ -29,7 +29,7 @@ export function Spinner({
 
 export function PageLoader({
   message,
-  theme = "light",
+  theme = "auto",
   layout = "section",
   className,
 }: {

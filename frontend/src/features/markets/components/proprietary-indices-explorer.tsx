@@ -57,7 +57,7 @@ export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMa
     locale === "en" ? active.name_en : locale === "fr" ? active.name_fr : active.name_pt;
 
   return (
-    <Card className="border-slate-200 bg-white p-5 space-y-4">
+    <Card variant="panel" className="p-5 space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
@@ -197,9 +197,9 @@ export function ProprietaryIndicesExplorer({ indices }: { indices: ProprietaryMa
                       {wt.raw_weight_pct !== wt.effective_weight_pct ? ` (${wt.raw_weight_pct.toFixed(0)}%)` : ""}
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/40">
                     <div
-                      className="h-full rounded-full bg-[#0B2265]"
+                      className="h-full rounded-full bg-blue-600"
                       style={{ width: `${Math.min(wt.effective_weight_pct, 100)}%` }}
                     />
                   </div>

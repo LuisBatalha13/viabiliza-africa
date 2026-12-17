@@ -181,13 +181,16 @@ class ExportAeoOutlookPdfUseCase:
         language: str = "pt",
         user: User | None = None,
     ) -> tuple[bytes, str]:
-        if user is not None and self._subs is not None and user.role not in (UserRole.ADMIN, UserRole.BANK):
+        if user is not None and self._subs is not None and user.role not in (UserRole.ADMIN, UserRole.BANK, UserRole.FINANCIAL):
             caps = self._subs.get_capabilities(user.id)
             if not caps.get("aeo_simulator_and_export"):
                 raise ValidationError(
                     "Exportação AEO Outlook PDF disponível a partir dos planos Business / Institucional. "
                     "Actualize a sua assinatura em /planos."
                 )
+        norm_lang = (language or "pt").strip().lower()
+        if norm_lang not in ("pt", "en", "fr"):
+            norm_lang = "pt"
         country = self._aeo.get_country(country_code)
         if country is None:
             raise EntityNotFoundError("País AEO", country_code)
@@ -197,9 +200,9 @@ class ExportAeoOutlookPdfUseCase:
             country=country,
             alerts=alerts,
             sector_opportunities=sector_ops,
-            language=language,
+            language=norm_lang,
         )
-        fname = f"AEO_Outlook_{country['country_code']}_{language}.pdf"
+        fname = f"AEO_Outlook_{country['country_code']}_{norm_lang}.pdf"
         return pdf_bytes, fname
 
 

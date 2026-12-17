@@ -167,7 +167,8 @@ export function PortfolioMarkowitzPanel() {
     } finally {
       setLoading(false);
     }
-  }, [locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     void loadInitial();
@@ -254,6 +255,13 @@ export function PortfolioMarkowitzPanel() {
     setObjective(p.objective);
     setPortfolioValueUsd(p.target_value_usd || 1_000_000);
     setHoldings(p.holdings || []);
+    const c = p.constraints as Record<string, unknown> | undefined;
+    if (c) {
+      if (typeof c.maxWeightPct === "number") setMaxWeightPct(c.maxWeightPct);
+      if (typeof c.maxStatePct === "number") setMaxStatePct(c.maxStatePct);
+      if (typeof c.maxExitDays === "number") setMaxExitDays(c.maxExitDays);
+      if (typeof c.rfPct === "number") setRfPct(c.rfPct);
+    }
     void runOptimize(p.holdings, p.objective);
   }
 
@@ -495,25 +503,24 @@ export function PortfolioMarkowitzPanel() {
                 className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
               />
             </div>
-          ) : (
-            <div className="flex items-end gap-2">
-              <select
-                value={selectedAddCode}
-                onChange={(e) => setSelectedAddCode(e.target.value)}
-                className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800"
-              >
-                {universe.map((u) => (
-                  <option key={u.code} value={u.code}>
-                    {u.code} — {u.name} ({u.exchange_code})
-                  </option>
-                ))}
-              </select>
-              <Button size="sm" variant="outline" onClick={addAssetFromUniverse}>
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                {t3("Activos", "Add", "Ajouter")}
-              </Button>
-            </div>
-          )}
+          ) : null}
+          <div className="flex items-end gap-2 sm:col-span-2">
+            <select
+              value={selectedAddCode}
+              onChange={(e) => setSelectedAddCode(e.target.value)}
+              className="h-9 flex-1 rounded-lg border border-slate-300 bg-white px-2 text-xs text-slate-800"
+            >
+              {universe.map((u) => (
+                <option key={u.code} value={u.code}>
+                  {u.code} — {u.name} ({u.exchange_code})
+                </option>
+              ))}
+            </select>
+            <Button size="sm" variant="outline" onClick={addAssetFromUniverse}>
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              {t3("Adicionar", "Add", "Ajouter")}
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -559,7 +566,8 @@ export function PortfolioMarkowitzPanel() {
                   {opt.liquidity.weighted_exit_days}d / {opt.liquidity.bottleneck_exit_days}d
                 </p>
                 <p className="text-[10px] text-slate-500">
-                  {t3("Estado:", "State:", "État:")} {opt.constraints_check.state_exposure_pct.toFixed(1)}% ({opt.constraints_check.within_state_limit ? "OK" : "Alert"})
+                  {t3("Estado:", "State:", "État:")} {opt.constraints_check.state_exposure_pct.toFixed(1)}% (
+                  {opt.constraints_check.within_state_limit ? "OK" : t3("Alerta", "Alert", "Alerte")})
                 </p>
               </div>
             </div>
@@ -609,7 +617,7 @@ export function PortfolioMarkowitzPanel() {
             <CardHeader
               title={t3("Stress Cambial Bancário AOA/USD & Liquidez", "Bank AOA/USD FX Stress & Exit Liquidity", "Stress FX Bancaire & Liquidité")}
               description={t3(
-                `Cobertura cambial USD-linked: ${opt.constraints_check.usd_linked_hedge_pct.toFixed(1)}% · Bottleneck: ${opt.liquidity.bottleneck_asset_code}`,
+                `Cobertura cambial USD-linked: ${opt.constraints_check.usd_linked_hedge_pct.toFixed(1)}% · Gargalo: ${opt.liquidity.bottleneck_asset_code}`,
                 `USD-linked hedge: ${opt.constraints_check.usd_linked_hedge_pct.toFixed(1)}% · Bottleneck: ${opt.liquidity.bottleneck_asset_code}`,
                 `Couverture USD : ${opt.constraints_check.usd_linked_hedge_pct.toFixed(1)}% · Goulot : ${opt.liquidity.bottleneck_asset_code}`,
               )}
@@ -704,7 +712,13 @@ export function PortfolioMarkowitzPanel() {
                       <p className="max-w-[180px] truncate text-[11px] text-slate-500">{h.name}</p>
                     </td>
                     <td className="p-2 text-center">
-                      <Badge variant={h.asset_class === "bond" ? "info" : "default"}>{h.asset_class}</Badge>
+                      <Badge variant={h.asset_class === "bond" ? "info" : "default"}>
+                        {h.asset_class === "bond"
+                          ? t3("Obrigação", "Bond", "Obligation")
+                          : h.asset_class === "fx_cash"
+                            ? t3("Liquidez FX", "FX Cash", "Trésorerie FX")
+                            : t3("Acção", "Equity", "Action")}
+                      </Badge>
                       <p className="mt-0.5 text-[10px] text-slate-500">IAC {h.iac_exempt_eligible ? "10%" : "15%"}</p>
                     </td>
                     <td className="p-2 text-right">
@@ -806,7 +820,9 @@ export function PortfolioMarkowitzPanel() {
                   <span className="text-emerald-700">● {t3("Carteira Ótima", "Optimal", "Optimal")} ({backtest.series[s.length - 1]?.optimal_nav.toFixed(1)})</span>
                   <span className="text-amber-700">● {t3("Carteira Atual", "Current", "Actuel")} ({backtest.series[s.length - 1]?.current_nav.toFixed(1)})</span>
                   <span className="text-slate-500">--- {backtest.benchmark_label} ({backtest.series[s.length - 1]?.benchmark_nav.toFixed(1)})</span>
-                  <span className="ml-auto font-mono text-[#0B2265]">Win Rate: {backtest.summary.monthly_win_rate_pct}%</span>
+                  <span className="ml-auto font-mono text-[#0B2265]">
+                    {t3("Taxa de Sucesso:", "Win Rate:", "Taux Réussite:")} {backtest.summary.monthly_win_rate_pct}%
+                  </span>
                 </div>
                 <svg viewBox={`0 0 ${btW} ${btH}`} className="h-44 w-full rounded-xl border border-slate-200 bg-white">
                   <line x1={btPad} y1={by(100)} x2={btW - btPad} y2={by(100)} stroke="#cbd5e1" strokeDasharray="3 3" />

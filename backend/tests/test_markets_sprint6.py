@@ -95,6 +95,65 @@ class MarketsSprint6Tests(unittest.TestCase):
         self.assertEqual(parsed["fx_usd_aoa"], 920.0)
         self.assertEqual(int(_safe_finite_float(None, "months", min_val=6.0, max_val=36.0, default=12.0)), 12)
 
+    def test_onda1_security_and_math_audit_fixes(self) -> None:
+        from app.domain.financial.market_analytics import build_issuer_360_analytics
+        from app.infrastructure.market_data.market_feed_adapter import parse_bodiva_bulletin_file
+        from app.infrastructure.pdf.sovereign_compare_pdf import generate_sovereign_compare_pdf
+        from app.presentation.api.v1.market_routes import _csv_cell, _live_usd_aoa
+
+        # 1. All 18 seeded issuers must pass build_issuer_360_analytics without NameError
+        for c in self.companies:
+            peers = [p for p in self.companies if p.get("sector") == c.get("sector") and p.get("ticker") != c.get("ticker")]
+            a360 = build_issuer_360_analytics(c, peers, self.yields)
+            self.assertIn("shareholders", a360)
+            self.assertIn("subsidiaries", a360)
+            self.assertGreaterEqual(len(a360["shareholders"]), 2)
+
+        # 2. Live FX snapshot uses "rates" key
+        self.assertEqual(_live_usd_aoa({"rates": {"AOA": 935.5}}), 935.5)
+
+        # 3. CSV formula injection sanitization
+        self.assertEqual(_csv_cell("=CMD()"), "'=CMD()")
+        self.assertEqual(_csv_cell("+SUM(1,2)"), "'+SUM(1,2)")
+        self.assertEqual(_csv_cell("BAIAAAAA"), "BAIAAAAA")
+
+        # 4. XML escaping on benchmark_code in sovereign PDF
+        pdf_bytes, _ = generate_sovereign_compare_pdf(
+            {
+                "benchmark_code": "AO&OT<NR>",
+                "benchmark_yield_pct": 17.5,
+                "aoa_inflation_assumption_pct": 18.0,
+                "summary": {"count": 1, "avg_yield_pct": 17.5, "avg_duration_years": 3.5},
+                "instruments": [],
+            },
+            language="pt",
+        )
+        self.assertTrue(pdf_bytes.startswith(b"%PDF-1."))
+
+        # 5. BODIVA bulletin deduplicates duplicate tickers & avoids bond clean price corrupting yield
+        csv_data = (
+            "Ticker;Cotacao;Variacao;Volume\n"
+            "BAIAAAAA;92000;1.1;100\n"
+            "BAIAAAAA;93000;2.2;200\n"
+            "AO-OTNR-4Y;98.50;0.1;500\n"
+        ).encode("utf-8")
+        upd_rows, meta = parse_bodiva_bulletin_file("boletim_test.csv", csv_data, self.companies, self.yields)
+        self.assertEqual(len(upd_rows), 1)
+        self.assertEqual(upd_rows[0]["latest_price"], 93000.0)
+        self.assertEqual(meta["updated_yields_count"], 0)
+
+        # 6. Markowitz preserves explicit 0.0% return & deduplicates identical asset codes
+        res_zero = optimize_markowitz_portfolio(
+            [
+                {**self.template[0], "expected_return_pct": 0.0},
+                {**self.template[1], "expected_return_pct": 10.0},
+                dict(self.template[0]),
+            ],
+            objective="min_variance",
+            bootstrap_runs=15,
+        )
+        self.assertEqual(len(res_zero["allocations"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

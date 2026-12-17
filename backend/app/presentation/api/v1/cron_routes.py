@@ -7,8 +7,9 @@ import secrets
 from datetime import datetime, timezone
 from typing import Any
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 
+from app.application.services import fx_service
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
 from app.application.services.market_alert_evaluator import evaluate_market_alerts_for_container
@@ -47,6 +48,12 @@ def cron_sync_all():
     results: dict[str, Any] = {}
 
     try:
+        results["fx_refresh"] = fx_service.refresh_live_fx_rates(container.fx_rate_repository)
+    except Exception as exc:
+        current_app.logger.warning("Cron FX refresh failed: %s", exc)
+        results["fx_refresh"] = {"error": "fx_refresh_failed"}
+
+    try:
         companies = container.market_repository.list_companies()
         updated_m, meta_m = sync_yahoo_delayed_quotes(companies)
         if updated_m:
@@ -57,7 +64,8 @@ def cron_sync_all():
             container.market_repository.list_sovereign_yields(),
         )
     except Exception as exc:
-        results["markets_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
+        current_app.logger.warning("Cron markets sync failed: %s", exc)
+        results["markets_sync"] = {"error": "markets_sync_failed"}
 
     try:
         countries = container.aeo_repository.list_countries()
@@ -66,7 +74,8 @@ def cron_sync_all():
             container.aeo_repository.upsert_countries(updated_a)
         results["aeo_sync"] = meta_a
     except Exception as exc:
-        results["aeo_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
+        current_app.logger.warning("Cron AEO sync failed: %s", exc)
+        results["aeo_sync"] = {"error": "aeo_sync_failed"}
 
     try:
         icp_rows, meta_icp = sync_world_bank_icp()
@@ -74,17 +83,20 @@ def cron_sync_all():
             container.connect_cost_repository.upsert_external_icp_cache(icp_rows)
         results["vmico_icp_sync"] = meta_icp
     except Exception as exc:
-        results["vmico_icp_sync"] = {"error": f"{type(exc).__name__}: {exc}"}
+        current_app.logger.warning("Cron V-MICO ICP sync failed: %s", exc)
+        results["vmico_icp_sync"] = {"error": "vmico_icp_sync_failed"}
 
     try:
         results["markets_alerts_eval"] = evaluate_market_alerts_for_container(container)
     except Exception as exc:
-        results["markets_alerts_eval"] = {"error": f"{type(exc).__name__}: {exc}"}
+        current_app.logger.warning("Cron alerts eval failed: %s", exc)
+        results["markets_alerts_eval"] = {"error": "markets_alerts_eval_failed"}
 
     try:
         results["payments_reconcile"] = container.reconcile_pending_appypay_payments_use_case.execute(limit=40)
     except Exception as exc:
-        results["payments_reconcile"] = {"error": f"{type(exc).__name__}: {exc}"}
+        current_app.logger.warning("Cron payments reconcile failed: %s", exc)
+        results["payments_reconcile"] = {"error": "payments_reconcile_failed"}
 
     try:
         alerts = container.command_center_repository.list_upcoming_alerts(horizon_days=7)

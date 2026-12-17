@@ -21,11 +21,48 @@ _Z_99 = 2.326347874
 _ES_FACTOR_99 = 2.665214  # E[Z | Z > Z_0.99] para Normal Padrão
 
 
+def _num_val(raw: Any, default: float, *, lo: float | None = None, hi: float | None = None) -> float:
+    if raw is None or raw == "":
+        return default
+    try:
+        v = float(raw)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Valor numérico inválido: {raw}") from exc
+    if not math.isfinite(v):
+        raise ValueError("Valor numérico deve ser finito.")
+    if lo is not None:
+        v = max(lo, v)
+    if hi is not None:
+        v = min(hi, v)
+    return v
+
+
+def _normalize_and_dedup_assets(assets: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Normaliza tickers/códigos em maiúsculas, deduplica e valida números finitos preservando zeros legítimos."""
+    seen: set[str] = set()
+    out: list[dict[str, Any]] = []
+    for a in assets:
+        code = str(a.get("code") or "").strip().upper()
+        if not code or code in seen:
+            continue
+        seen.add(code)
+        item = dict(a)
+        item["code"] = code
+        item["expected_return_pct"] = _num_val(a.get("expected_return_pct"), 12.0, lo=-50.0, hi=80.0)
+        item["volatility_pct"] = _num_val(a.get("volatility_pct"), 12.0, lo=0.5, hi=120.0)
+        item["daily_volume_usd"] = _num_val(a.get("daily_volume_usd"), 50_000.0, lo=0.0, hi=1e12)
+        item["state_exposure_pct"] = _num_val(a.get("state_exposure_pct"), 0.0, lo=0.0, hi=100.0)
+        item["usd_linked_pct"] = _num_val(a.get("usd_linked_pct"), 0.0, lo=0.0, hi=100.0)
+        item["current_weight_pct"] = _num_val(a.get("current_weight_pct"), 0.0, lo=0.0, hi=100.0)
+        out.append(item)
+    return out
+
+
 def _pair_correlation(a: dict[str, Any], b: dict[str, Any]) -> float:
-    if a["code"] == b["code"]:
+    if str(a.get("code") or "").upper() == str(b.get("code") or "").upper():
         return 1.0
-    ca, cb = str(a.get("asset_class") or "equity"), str(b.get("asset_class") or "equity")
-    ea, eb = str(a.get("exchange_code") or ""), str(b.get("exchange_code") or "")
+    ca, cb = str(a.get("asset_class") or "equity").lower(), str(b.get("asset_class") or "equity").lower()
+    ea, eb = str(a.get("exchange_code") or "").upper(), str(b.get("exchange_code") or "").upper()
     if ca == "fx_cash" or cb == "fx_cash":
         return 0.05
     if ca == "bond" and cb == "bond":
@@ -39,9 +76,9 @@ def _build_covariance(assets: list[dict[str, Any]]) -> list[list[float]]:
     n = len(assets)
     cov: list[list[float]] = [[0.0] * n for _ in range(n)]
     for i in range(n):
-        vi = max(float(assets[i].get("volatility_pct") or 12.0), 0.5) / 100.0
+        vi = _num_val(assets[i].get("volatility_pct"), 12.0, lo=0.5, hi=120.0) / 100.0
         for j in range(n):
-            vj = max(float(assets[j].get("volatility_pct") or 12.0), 0.5) / 100.0
+            vj = _num_val(assets[j].get("volatility_pct"), 12.0, lo=0.5, hi=120.0) / 100.0
             rho = _pair_correlation(assets[i], assets[j])
             cov[i][j] = vi * vj * rho
     return cov
@@ -108,6 +145,10 @@ def _optimize_weights(
     objective: str,
     target_return: float | None = None,
     max_weight: float = 0.45,
+    state_exps: list[float] | None = None,
+    max_state_exposure_pct: float = 100.0,
+    full_exit_days: list[float] | None = None,
+    max_exit_days: float = 365.0,
     seed: int = 42,
     samples: int = 240,
 ) -> list[float]:
@@ -119,12 +160,21 @@ def _optimize_weights(
 
     def score(w: list[float]) -> float:
         r, v, s = _portfolio_stats(w, rets, cov, rf)
+        penalty = 0.0
+        if state_exps is not None:
+            st = sum(w[i] * state_exps[i] for i in range(n))
+            if st > max_state_exposure_pct:
+                penalty += 0.35 * ((st - max_state_exposure_pct) / 10.0) ** 2 + 0.15 * (st - max_state_exposure_pct)
+        if full_exit_days is not None:
+            max_d = max((w[i] * full_exit_days[i] for i in range(n)), default=0.0)
+            if max_d > max_exit_days:
+                penalty += 0.30 * ((max_d - max_exit_days) / 10.0) ** 2 + 0.10 * (max_d - max_exit_days)
+
         if objective == "min_variance":
-            return -v
-        if objective == "target_return" and target_return is not None:
-            penalty = 18.0 * ((r - target_return) ** 2)
             return -v - penalty
-        return s
+        if objective == "target_return" and target_return is not None:
+            return -v - 18.0 * ((r - target_return) ** 2) - penalty
+        return s - penalty
 
     rng = random.Random(seed)
     candidates: list[list[float]] = [[1.0 / n] * n]
@@ -256,7 +306,7 @@ def _compute_metrics_bundle(
     max_exit_days: float,
     fx_usd_aoa: float,
 ) -> dict[str, Any]:
-    rets = [float(a.get("expected_return_pct") or 12.0) / 100.0 for a in assets]
+    rets = [_num_val(a.get("expected_return_pct"), 12.0, lo=-50.0, hi=80.0) / 100.0 for a in assets]
     ret, vol, sharpe = _portfolio_stats(weights, rets, cov, rf)
     gross_ret_pct = ret * 100.0
     vol_pct = vol * 100.0
@@ -270,7 +320,7 @@ def _compute_metrics_bundle(
 
     iac_drag_pct = iac_tax_weighted * 100.0
     net_ret_pct = gross_ret_pct - iac_drag_pct
-    effective_iac_pct = (iac_drag_pct / gross_ret_pct * 100.0) if gross_ret_pct > 1e-6 else 10.0
+    effective_iac_pct = (iac_drag_pct / gross_ret_pct * 100.0) if gross_ret_pct > 1e-6 else 0.0
 
     # Liquidez: dias para sair a 20% do volume diário
     exit_breakdown: list[dict[str, Any]] = []
@@ -280,7 +330,7 @@ def _compute_metrics_bundle(
     for i, a in enumerate(assets):
         w_i = weights[i]
         alloc_usd = w_i * portfolio_value_usd
-        dv_usd = max(float(a.get("daily_volume_usd") or 50_000.0), 1_000.0)
+        dv_usd = max(_num_val(a.get("daily_volume_usd"), 50_000.0, lo=0.0), 1_000.0)
         max_daily_exit = dv_usd * 0.20
         days = alloc_usd / max_daily_exit if alloc_usd > 0 else 0.0
         weighted_exit_days += w_i * days
@@ -380,17 +430,22 @@ def optimize_markowitz_portfolio(
     if not assets:
         raise ValueError("Adicione pelo menos 2 activos à carteira para optimizar.")
 
-    clean_assets = [dict(a) for a in assets if str(a.get("code") or "").strip()]
+    clean_assets = _normalize_and_dedup_assets(assets)
     n = len(clean_assets)
     if n < 2:
         raise ValueError("A optimização de fronteira eficiente requer pelo menos 2 activos distintos.")
 
-    rets = [max(-50.0, min(80.0, float(a.get("expected_return_pct") or 12.0))) / 100.0 for a in clean_assets]
+    rets = [a["expected_return_pct"] / 100.0 for a in clean_assets]
     cov = _build_covariance(clean_assets)
     rf = max(0.0, min(40.0, float(rf_pct))) / 100.0
     max_w = max(1.0 / n + 0.02, min(0.95, float(max_weight_pct) / 100.0))
+    state_exps = [float(a["state_exposure_pct"]) for a in clean_assets]
+    full_exit_days = [
+        portfolio_value_usd / (max(float(a["daily_volume_usd"]), 1_000.0) * 0.20)
+        for a in clean_assets
+    ]
 
-    raw_cur = [max(0.0, float(a.get("current_weight_pct") or 0.0)) for a in clean_assets]
+    raw_cur = [float(a["current_weight_pct"]) for a in clean_assets]
     if sum(raw_cur) <= 1e-6:
         cur_weights = [1.0 / n] * n
     else:
@@ -405,6 +460,10 @@ def optimize_markowitz_portfolio(
         objective=objective,
         target_return=target_r,
         max_weight=max_w,
+        state_exps=state_exps,
+        max_state_exposure_pct=max_state_exposure_pct,
+        full_exit_days=full_exit_days,
+        max_exit_days=max_exit_days,
         seed=42,
         samples=240,
     )
@@ -529,7 +588,8 @@ def compute_portfolio_backtest(
     benchmark_annual_vol_pct: float = 13.5,
 ) -> dict[str, Any]:
     """Backtest histórico simulado (12 meses, Base 100) comparando Ótima vs Atual vs Benchmark IVBA-AO."""
-    n = len(assets)
+    clean = _normalize_and_dedup_assets(assets)
+    n = len(clean)
     if n < 2:
         raise ValueError("Adicione pelo menos 2 activos para backtest.")
 
@@ -541,8 +601,8 @@ def compute_portfolio_backtest(
     w_opt = [x / s_opt for x in w_opt]
     w_cur = [x / s_cur for x in w_cur]
 
-    rets = [float(a.get("expected_return_pct") or 12.0) / 100.0 for a in assets]
-    cov = _build_covariance(assets)
+    rets = [a["expected_return_pct"] / 100.0 for a in clean]
+    cov = _build_covariance(clean)
     r_opt, v_opt, _ = _portfolio_stats(w_opt, rets, cov, 0.12)
     r_cur, v_cur, _ = _portfolio_stats(w_cur, rets, cov, 0.12)
 

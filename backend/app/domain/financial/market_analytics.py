@@ -122,6 +122,7 @@ def build_company_ohlc_series(
 
     return {
         "currency": out_ccy,
+        "provenance_mode": "synthetic_eod",
         "bars": bars,
         "stats": {
             "high_52w": round(max(highs) * 1.03, 4),
@@ -417,13 +418,14 @@ def build_issuer_360_analytics(
     rev = max(float(company.get("revenue_ttm") or 0.0), 1.0)
     net_inc = float(company.get("net_income_ttm") or 0.0)
     equity = max(float(company.get("total_equity") or 0.0), 1.0)
-    net_debt = float(company.get("net_debt") or 0.0)
-    roe = float(company.get("roe_pct") or round((net_inc / equity) * 100.0, 1))
-    eb_margin = float(company.get("ebitda_margin_pct") or round((ebitda / rev) * 100.0, 1))
-    beta = float(company.get("beta") or 1.0)
-    pe = float(company.get("pe_ratio") or 0.0)
+    net_debt = float(company.get("net_debt") if company.get("net_debt") is not None else 0.0)
+    roe = float(company.get("roe_pct") if company.get("roe_pct") is not None else round((net_inc / equity) * 100.0, 1))
+    eb_margin = float(company.get("ebitda_margin_pct") if company.get("ebitda_margin_pct") is not None else round((ebitda / rev) * 100.0, 1))
+    beta = float(company.get("beta") if company.get("beta") is not None else 1.0)
+    pe = float(company.get("pe_ratio") if company.get("pe_ratio") is not None else 0.0)
     sector = str(company.get("sector") or "").lower()
     country = str(company.get("country") or "AO").upper()
+    exchange = str(company.get("exchange_code") or "BODIVA").strip().upper()
     src_ccy = str(company.get("currency") or "AOA")
 
     # 1. Liquidez & Dias para Sair (ticket institucional 500k USD a 20% de participação diária)
@@ -1246,6 +1248,7 @@ def build_order_book_depth(
         "ticker": ticker,
         "company_name": company.get("company_name"),
         "display_currency": target_ccy,
+        "provenance_mode": "synthetic_eod",
         "reference_price": round(px, 4),
         "best_bid": best_bid,
         "best_ask": best_ask,

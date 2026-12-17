@@ -73,7 +73,7 @@ export function WatchlistAlertsPanel({
       await marketsApi.deleteAlert(id);
       await onRefresh();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao remover alerta");
+      toast.error(err instanceof ApiError ? err.message : t3("Erro ao remover alerta", "Error deleting alert", "Erreur suppression alerte"));
     }
   }
 
@@ -82,7 +82,7 @@ export function WatchlistAlertsPanel({
       await marketsApi.removeFromWatchlist(tk);
       await onRefresh();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao remover da lista");
+      toast.error(err instanceof ApiError ? err.message : t3("Erro ao remover da lista", "Error removing from watchlist", "Erreur retrait liste"));
     }
   }
 
@@ -109,7 +109,7 @@ export function WatchlistAlertsPanel({
       }
       await onRefresh();
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao verificar alertas");
+      toast.error(err instanceof ApiError ? err.message : t3("Erro ao verificar alertas", "Error evaluating alerts", "Erreur évaluation alertes"));
     } finally {
       setEvaluating(false);
     }

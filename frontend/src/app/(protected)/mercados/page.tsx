@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { AeoObservatoryPanel } from "@/features/markets/components/aeo-observatory-panel";
+import { LiveMarketsTickerBar } from "@/features/markets/components/live-ticker-bar";
 import { MarketSessionAndTreemap } from "@/features/markets/components/market-session-and-treemap";
 import { NelsonSiegelPanel } from "@/features/markets/components/nelson-siegel-panel";
 import { PortfolioMarkowitzPanel } from "@/features/markets/components/portfolio-markowitz-panel";
@@ -39,6 +40,7 @@ import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
 import { ipoApi } from "@/lib/api/ipo-api";
 import { marketsApi } from "@/lib/api/markets-api";
+import { localizeProjectSector } from "@/lib/i18n/project-labels";
 import type { IpoMandate } from "@/lib/types/ipo";
 import type {
   MarketCompany,
@@ -98,7 +100,9 @@ export default function MercadosPage() {
   const [exchange, setExchange] = useState("ALL");
   const [sector, setSector] = useState("all");
   const [searchQ, setSearchQ] = useState("");
+  const [debouncedSearchQ, setDebouncedSearchQ] = useState("");
   const [displayCurrency, setDisplayCurrency] = useState("AOA");
+  const [refreshingOverview, setRefreshingOverview] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [uploadingBulletin, setUploadingBulletin] = useState(false);
   const bulletinInputRef = useRef<HTMLInputElement | null>(null);
@@ -138,12 +142,18 @@ export default function MercadosPage() {
     }
   }, []);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearchQ(searchQ), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQ]);
+
   const loadOverview = useCallback(async () => {
+    setRefreshingOverview(true);
     try {
       const res = await marketsApi.getOverview({
         exchange,
         sector,
-        q: searchQ.trim() || undefined,
+        q: debouncedSearchQ.trim() || undefined,
         currency: displayCurrency,
       });
       setOverview(res);
@@ -155,13 +165,34 @@ export default function MercadosPage() {
       );
     } finally {
       setLoading(false);
+      setRefreshingOverview(false);
     }
-  }, [exchange, sector, searchQ, displayCurrency, locale]);
+  }, [exchange, sector, debouncedSearchQ, displayCurrency, locale]);
 
   useEffect(() => {
     void loadOverview();
+  }, [loadOverview]);
+
+  useEffect(() => {
     void loadWatchlistAndAlerts();
-  }, [loadOverview, loadWatchlistAndAlerts]);
+  }, [loadWatchlistAndAlerts]);
+
+  const activeTearsheetTicker = selectedDetail?.company?.ticker;
+  useEffect(() => {
+    if (!activeTearsheetTicker || tab !== "tearsheet") return;
+    let active = true;
+    marketsApi
+      .getCompanyDetail(activeTearsheetTicker, displayCurrency)
+      .then((det) => {
+        if (active) setSelectedDetail(det);
+      })
+      .catch(() => {
+        // ignore currency refresh error on detail
+      });
+    return () => {
+      active = false;
+    };
+  }, [displayCurrency, activeTearsheetTicker, tab]);
 
   const watchedTickers = useMemo(
     () => new Set(watchlist.map((w) => w.ticker.toUpperCase())),
@@ -349,6 +380,27 @@ export default function MercadosPage() {
 
   return (
     <div className="space-y-5">
+      {/* Barra Flutuante Contínua de Cotações, Índices, Soberanos & FX */}
+      <LiveMarketsTickerBar
+        variant="terminal"
+        companies={overview?.companies ?? []}
+        indices={overview?.indices ?? []}
+        yields={overview?.sovereign_yields ?? []}
+        fxRates={overview?.fx_snapshot?.rates}
+        displayCurrency={overview?.display_currency || displayCurrency}
+        macroItems={
+          summary
+            ? [
+                { label: tri(locale, "OT-NR 5A", "OT-NR 5Y", "OT-NR 5A"), value: `${summary.angola_otnr_5y_pct.toFixed(2)}%` },
+                { label: "OT-ME USD", value: `${summary.angola_otme_usd_pct.toFixed(2)}%` },
+                { label: tri(locale, "Med. EV/EBITDA", "Med. EV/EBITDA", "Méd. EV/EBITDA"), value: `${summary.median_ev_ebitda.toFixed(2)}x` },
+                { label: tri(locale, "Med. Div. Yield", "Med. Div. Yield", "Méd. Dividende"), value: `${summary.median_dividend_yield_pct.toFixed(1)}%` },
+              ]
+            : []
+        }
+        onSelectTicker={(tk) => void handleOpenCompany(tk)}
+      />
+
       {/* Terminal Header */}
       <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-[#07163E] via-[#0B2265] to-[#132F7A] p-5 text-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -429,9 +481,12 @@ export default function MercadosPage() {
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale, "Capitalização Filtrada", "Filtered Market Cap", "Capitalisation Filtrée")}</p>
               <p className="mt-0.5 text-base font-bold tabular-nums text-white">
-                {fmtCompact(summary.total_market_cap_display, displayCurrency, intlLocale)}
+                {fmtCompact(summary.total_market_cap_display, overview?.display_currency || displayCurrency, intlLocale)}
               </p>
-              <p className="text-[10px] text-slate-300">{summary.total_companies} {tri(locale, "cotadas visíveis", "listed equities", "sociétés cotées")}</p>
+              <p className="text-[10px] text-slate-300">
+                {summary.total_companies} {tri(locale, "cotadas visíveis", "listed equities", "sociétés cotées")}
+                {refreshingOverview ? " · ..." : ""}
+              </p>
             </div>
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale, "Mediana EV / EBITDA", "Median EV / EBITDA", "Médiane EV / EBITDA")}</p>
@@ -854,7 +909,7 @@ export default function MercadosPage() {
         <div className="space-y-4">
           <Card variant="panel">
             <CardHeader
-              eyebrow="Corporate Finance & Investment Banking Comps"
+              eyebrow={tri(locale, "Finanças Corporativas & Comparáveis", "Corporate Finance & Investment Banking Comps", "Finance d'Entreprise & Comparables")}
               title={tri(
                 locale,
                 `Grupo de Pares Comparáveis Seleccionados (${selectedCompanies.length} empresas)`,
@@ -1071,6 +1126,7 @@ export default function MercadosPage() {
 
               <div className="mt-4">
                 <PriceChartPro
+                  key={selectedDetail.company.ticker}
                   ohlc={selectedDetail.company.ohlc_series}
                   fallbackPoints={selectedDetail.company.price_history}
                   currency={selectedDetail.company.currency}
@@ -1100,7 +1156,7 @@ export default function MercadosPage() {
                 <div className="rounded-lg border border-slate-200 p-2.5 text-xs">
                   <p className="text-slate-500">{tri(locale, "Market Cap", "Market Cap", "Cap. Boursière")}</p>
                   <p className="font-bold text-slate-900">
-                    {fmtCompact(selectedDetail.company.market_cap_display, displayCurrency, intlLocale)}
+                    {fmtCompact(selectedDetail.company.market_cap_display, selectedDetail.company.display_currency || displayCurrency, intlLocale)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-slate-200 p-2.5 text-xs">
@@ -1139,7 +1195,11 @@ export default function MercadosPage() {
                         {tri(locale, "Liquidez & Microestrutura", "Liquidity & Exit", "Liquidité & Sortie")}
                       </span>
                       <Badge variant={selectedDetail.company.analytics_360.liquidity.liquidity_tier === "high" ? "success" : "warning"}>
-                        {selectedDetail.company.analytics_360.liquidity.liquidity_tier.toUpperCase()}
+                        {selectedDetail.company.analytics_360.liquidity.liquidity_tier === "high"
+                          ? tri(locale, "ALTA", "HIGH", "ÉLEVÉE")
+                          : selectedDetail.company.analytics_360.liquidity.liquidity_tier === "moderate"
+                            ? tri(locale, "MODERADA", "MODERATE", "MODÉRÉE")
+                            : tri(locale, "BAIXA", "LOW", "FAIBLE")}
                       </Badge>
                     </div>
                     <div className="flex justify-between">
@@ -1163,7 +1223,7 @@ export default function MercadosPage() {
                         {tri(locale, "Exposição ao Estado (3 Camadas)", "State Exposure (3 Layers)", "Exposition à l'État (3 Couches)")}
                       </span>
                       <Badge variant={selectedDetail.company.analytics_360.state_exposure.sensitivity === "high" ? "danger" : "info"}>
-                        Score {selectedDetail.company.analytics_360.state_exposure.overall_score}%
+                        {tri(locale, "Índice", "Score", "Indice")} {selectedDetail.company.analytics_360.state_exposure.overall_score}%
                       </Badge>
                     </div>
                     <div className="flex justify-between">
@@ -1186,7 +1246,7 @@ export default function MercadosPage() {
                       <span className="font-bold text-[#0B2265]">
                         {tri(locale, "Solidez vs BNA / Pares", "Soundness vs Regulatory", "Solidité vs Régulateur")}
                       </span>
-                      <Badge variant="success">Grade {selectedDetail.company.analytics_360.financial_soundness.grade}</Badge>
+                      <Badge variant="success">{tri(locale, "Notação", "Grade", "Note")} {selectedDetail.company.analytics_360.financial_soundness.grade}</Badge>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-slate-500">{tri(locale, "Solvabilidade Est. vs Mín.:", "Est. Solvency vs Min.:", "Solvabilité vs Min. :")}</span>
@@ -1271,7 +1331,7 @@ export default function MercadosPage() {
                           <div key={sub.name} className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1 last:border-0 last:pb-0">
                             <div>
                               <p className="font-semibold text-slate-800">{sub.name}</p>
-                              <p className="text-[10px] text-slate-500">{sub.jurisdiction} · {sub.sector}</p>
+                              <p className="text-[10px] text-slate-500">{sub.jurisdiction} · {localizeProjectSector(sub.sector, sub.sector, locale)}</p>
                             </div>
                             <span className="font-mono font-bold text-emerald-700">{sub.ownership_pct.toFixed(1)}%</span>
                           </div>
@@ -1290,7 +1350,11 @@ export default function MercadosPage() {
                           <div key={q.quarter} className="rounded-lg border border-slate-100 bg-slate-50 p-2.5">
                             <div className="flex items-center justify-between">
                               <strong className="font-mono text-[#0B2265]">{q.quarter}</strong>
-                              <span className="text-[10px] text-slate-500">{q.consensus_status}</span>
+                              <span className="text-[10px] text-slate-500">
+                                {q.consensus_status === "Realizado"
+                                  ? tri(locale, "Realizado", "Actual", "Réalisé")
+                                  : tri(locale, "Consenso Est.", "Est. Consensus", "Consensus Est.")}
+                              </span>
                             </div>
                             <p className="mt-1 text-[11px] text-slate-600">
                               {tri(locale, "Rec.:", "Rev.:", "Rev. :")} <strong>{fmtCompact(q.revenue_native, selectedDetail.company.currency, intlLocale)}</strong>

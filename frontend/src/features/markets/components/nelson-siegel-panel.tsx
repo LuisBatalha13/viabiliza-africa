@@ -242,7 +242,7 @@ export function NelsonSiegelPanel() {
                 <th className="p-2.5 text-right">{t3("YTM NS", "NS Fit", "YTM NS")}</th>
                 <th className="p-2.5 text-right">{t3("Spread Curva", "vs NS Curve", "vs Courbe")}</th>
                 <th className="p-2.5 text-right">{t3("Spread Mediana OT", "vs OT Median", "vs Médiane OT")}</th>
-                <th className="p-2.5 text-right">Duration</th>
+                <th className="p-2.5 text-right">{t3("Duration Mod.", "Mod. Duration", "Duration Mod.")}</th>
                 <th className="p-2.5 text-right">{t3("Preço (%)", "Price (%)", "Prix (%)")}</th>
               </tr>
             </thead>
@@ -253,7 +253,9 @@ export function NelsonSiegelPanel() {
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-[#0B2265]">{inst.instrument_code}</span>
                       <Badge className={inst.segment === "Corporativa" ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-700"}>
-                        {inst.segment}
+                        {inst.segment === "Corporativa"
+                          ? t3("Corporativa", "Corporate", "Corporate")
+                          : t3("Soberana", "Sovereign", "Souverain")}
                       </Badge>
                     </div>
                     <p className="text-[10px] text-slate-500">{inst.issuer}</p>
@@ -291,9 +293,13 @@ export function NelsonSiegelPanel() {
                 <div key={m.month} className="flex flex-col items-center rounded-lg border border-slate-200 bg-slate-50 p-2 text-center">
                   <div className="flex h-16 items-end">
                     <div
-                      className="w-5 rounded-t bg-[#0B2265]"
+                      className="w-5 rounded-t bg-blue-600"
                       style={{ height: `${barH}px` }}
-                      title={`${m.coupon_events} cupões · ${m.redemption_events} venc.`}
+                      title={t3(
+                        `${m.coupon_events} cupões · ${m.redemption_events} venc.`,
+                        `${m.coupon_events} coupons · ${m.redemption_events} mat.`,
+                        `${m.coupon_events} coupons · ${m.redemption_events} éch.`,
+                      )}
                     />
                   </div>
                   <p className="mt-1 font-mono text-[10px] font-bold text-slate-800">{m.month.slice(2)}</p>

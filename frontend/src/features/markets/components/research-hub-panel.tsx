@@ -62,6 +62,12 @@ export function ResearchHubPanel({
   const [category, setCategory] = useState("all");
   const [exchange, setExchange] = useState("ALL");
   const [query, setQuery] = useState("");
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query), 300);
+    return () => window.clearTimeout(t);
+  }, [query]);
 
   const [categories, setCategories] = useState<Array<{ id: string; label_pt: string; label_en: string; label_fr: string }>>([]);
   const [briefs, setBriefs] = useState<MarketResearchBrief[]>([]);
@@ -77,12 +83,11 @@ export function ResearchHubPanel({
   const [savingNote, setSavingNote] = useState(false);
 
   const loadHub = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await marketsApi.getResearchHub({
         category,
         exchange,
-        q: query.trim() || undefined,
+        q: debouncedQuery.trim() || undefined,
       });
       setCategories(res.categories || []);
       setBriefs(res.items || []);
@@ -98,7 +103,8 @@ export function ResearchHubPanel({
     } finally {
       setLoading(false);
     }
-  }, [category, exchange, query]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [category, exchange, debouncedQuery]);
 
   useEffect(() => {
     void loadHub();
@@ -217,7 +223,15 @@ export function ResearchHubPanel({
           >
             <option value="ALL">{t3("Todas as Bolsas", "All Exchanges", "Toutes Bourses")}</option>
             <option value="BODIVA">BODIVA (Angola)</option>
-            <option value="JSE">JSE (África do Sul)</option>
+            <option value="JSE">{t3("JSE (África do Sul)", "JSE (South Africa)", "JSE (Afrique du Sud)")}</option>
+            {Array.from(new Set(companies.map((c) => c.exchange_code)))
+              .filter((ex) => ex && ex !== "BODIVA" && ex !== "JSE")
+              .sort()
+              .map((ex) => (
+                <option key={ex} value={ex}>
+                  {ex}
+                </option>
+              ))}
           </select>
         </div>
       </Card>
@@ -324,9 +338,9 @@ export function ResearchHubPanel({
                       onChange={(e) => setNoteStance(e.target.value as "bullish" | "neutral" | "bearish")}
                       className="h-8 w-full rounded-lg border border-slate-300 bg-white px-2 text-xs"
                     >
-                      <option value="bullish">Bullish / Compra</option>
-                      <option value="neutral">Neutral / Manter</option>
-                      <option value="bearish">Bearish / Reduzir</option>
+                      <option value="bullish">{t3("Bullish / Compra", "Bullish / Buy", "Haussier / Achat")}</option>
+                      <option value="neutral">{t3("Neutral / Manter", "Neutral / Hold", "Neutre / Conserver")}</option>
+                      <option value="bearish">{t3("Bearish / Reduzir", "Bearish / Reduce", "Baissier / Réduire")}</option>
                     </select>
                   </div>
                   <div>

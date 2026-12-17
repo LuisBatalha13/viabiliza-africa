@@ -13,15 +13,21 @@ from concurrent.futures import ThreadPoolExecutor
 import csv
 from datetime import datetime, timezone
 import io
+import itertools
+import os
 import re
 from typing import Any
 import unicodedata
+from urllib.parse import quote
 
 from openpyxl import load_workbook
 import requests
 
 YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=1mo&interval=1d"
 _HEADERS = {"User-Agent": "ViabilizaAfrica-Markets/1.0 (Institutional Terminal)"}
+_YAHOO_SYMBOL_RE = re.compile(r"^[A-Za-z0-9.\-=^]{1,24}$")
+_MAX_FETCH_BYTES = 2 * 1024 * 1024
+_MAX_BULLETIN_ROWS = 10_000
 
 
 def _norm_text(s: Any) -> str:
@@ -111,10 +117,21 @@ def _fetch_single_yahoo_quote(
     symbol = (comp.get("yahoo_symbol") or "").strip()
     if not symbol:
         return None, None, None
+    if not _YAHOO_SYMBOL_RE.fullmatch(symbol):
+        return None, None, f"{symbol}: invalid_symbol"
     try:
-        resp = requests.get(YAHOO_CHART_URL.format(symbol=symbol), headers=_HEADERS, timeout=timeout)
+        safe_sym = quote(symbol, safe=".-=^")
+        resp = requests.get(
+            YAHOO_CHART_URL.format(symbol=safe_sym),
+            headers=_HEADERS,
+            timeout=timeout,
+            allow_redirects=False,
+        )
         if resp.status_code != 200:
             return None, None, f"{symbol}: HTTP {resp.status_code}"
+        raw_content = getattr(resp, "content", None)
+        if isinstance(raw_content, (bytes, bytearray)) and len(raw_content) > _MAX_FETCH_BYTES:
+            return None, None, f"{symbol}: payload_too_large"
         payload = resp.json()
         res_list = ((payload.get("chart") or {}).get("result")) or []
         if not res_list:
@@ -128,6 +145,8 @@ def _fetch_single_yahoo_quote(
         if raw_price is None:
             return None, None, None
         px = float(raw_price) * scale
+        if px <= 0:
+            return None, None, f"{symbol}: non_positive_price"
         prev = meta.get("chartPreviousClose") or meta.get("previousClose")
         prev_val = float(prev) * scale if prev else None
 
@@ -235,14 +254,14 @@ def _extract_rows_from_file(filename: str, raw_bytes: bytes) -> list[list[Any]]:
         wb = load_workbook(io.BytesIO(raw_bytes), data_only=True, read_only=True)
         try:
             ws = wb.active
-            return [list(r) for r in ws.iter_rows(values_only=True)]
+            return [list(r) for r in itertools.islice(ws.iter_rows(values_only=True), _MAX_BULLETIN_ROWS)]
         finally:
             wb.close()
     text = raw_bytes.decode("utf-8-sig", errors="replace")
     sample = text[:2048]
     delim = ";" if sample.count(";") > sample.count(",") else ","
     reader = csv.reader(io.StringIO(text), delimiter=delim)
-    return [list(r) for r in reader]
+    return [list(r) for r in itertools.islice(reader, _MAX_BULLETIN_ROWS)]
 
 
 def parse_bodiva_bulletin_file(
@@ -252,7 +271,10 @@ def parse_bodiva_bulletin_file(
     existing_yields: list[dict[str, Any]] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Lê boletins CSV/XLSX exportados da BODIVA (Acções + Obrigações OT-NR/OT-ME/BT) e actualiza múltiplos."""
-    grid = _extract_rows_from_file(filename, raw_bytes)
+    safe_fname = os.path.basename(filename or "bodiva_boletim.csv").strip()[:60] or "bodiva_boletim.csv"
+    source_tag = f"BODIVA Boletim Oficial ({safe_fname})"[:120]
+
+    grid = _extract_rows_from_file(safe_fname, raw_bytes)
     if not grid:
         raise ValueError("O ficheiro do boletim BODIVA está vazio.")
 
@@ -266,7 +288,7 @@ def parse_bodiva_bulletin_file(
         normed = [_norm_text(cell) for cell in row]
         joined = " ".join(normed)
         if any(k in joined for k in ("codigo", "ticker", "isin", "valor mobiliario", "titulo")) and any(
-            p in joined for p in ("cotacao", "preco", "fecho", "ultimo", "price", "close")
+            p in joined for p in ("cotacao", "preco", "fecho", "ultimo", "price", "close", "yield", "taxa", "ytm")
         ):
             header_idx = idx
             for c_i, h in enumerate(normed):
@@ -274,44 +296,48 @@ def parse_bodiva_bulletin_file(
                     col_map.setdefault("ticker", c_i)
                 elif "isin" in h:
                     col_map.setdefault("isin", c_i)
-                elif any(k in h for k in ("cotacao", "ultimo preco", "preco fecho", "fecho", "ultima cotacao", "close", "price")):
+                elif any(k in h for k in ("yield", "ytm", "taxa de juro", "taxa juro", "tir")):
+                    col_map.setdefault("yield", c_i)
+                elif any(k in h for k in ("anterior", "previous", "prev close")):
+                    continue
+                elif any(k in h for k in ("cotacao", "ultimo preco", "preco fecho", "ultima cotacao", "fecho", "close", "price")):
                     col_map.setdefault("price", c_i)
-                elif any(k in h for k in ("variacao", "var", "change")):
+                elif h in ("var", "variacao", "change") or "variacao" in h or "change" in h:
                     col_map.setdefault("change", c_i)
                 elif any(k in h for k in ("volume", "quantidade", "montante", "qtd")):
                     col_map.setdefault("volume", c_i)
             break
 
-    if header_idx is None or "price" not in col_map:
+    if header_idx is None or ("price" not in col_map and "yield" not in col_map):
         raise ValueError(
             "Não foram detectadas as colunas padrão do boletim BODIVA (Código/ISIN e Cotação/Fecho)."
         )
 
     now_label = datetime.now(timezone.utc).strftime("%d/%m")
-    updated_rows: list[dict[str, Any]] = []
-    matched_tickers: list[str] = []
-    updated_yields: list[dict[str, Any]] = []
-    matched_bonds: list[str] = []
+    rows_by_ticker: dict[str, dict[str, Any]] = {}
+    yields_by_code: dict[str, dict[str, Any]] = {}
 
     for row in grid[header_idx + 1 :]:
         tk_raw = str(row[col_map["ticker"]]).strip().upper() if "ticker" in col_map and col_map["ticker"] < len(row) and row[col_map["ticker"]] is not None else ""
         isin_raw = str(row[col_map["isin"]]).strip().upper() if "isin" in col_map and col_map["isin"] < len(row) and row[col_map["isin"]] is not None else ""
-        price_val = _parse_locale_number(row[col_map["price"]]) if col_map["price"] < len(row) else None
-
-        if price_val is None or price_val <= 0:
-            continue
+        price_val = _parse_locale_number(row[col_map["price"]]) if "price" in col_map and col_map["price"] < len(row) else None
+        yield_val = _parse_locale_number(row[col_map["yield"]]) if "yield" in col_map and col_map["yield"] < len(row) else None
 
         target = by_ticker.get(tk_raw) or by_isin.get(isin_raw)
         if target is None:
             bond_target = by_bond.get(tk_raw) or by_bond.get(isin_raw)
-            if bond_target is not None and 0.1 <= price_val <= 150.0:
-                # Suporta linhas de yield (%) em boletins BODIVA de dívida pública/corporativa
+            eff_yield = yield_val if (yield_val is not None and 0.1 <= yield_val <= 60.0) else (
+                price_val if (price_val is not None and "yield" not in col_map and 0.1 <= price_val <= 45.0) else None
+            )
+            if bond_target is not None and eff_yield is not None:
                 b_copy = dict(bond_target)
-                b_copy["yield_pct"] = round(price_val, 3)
+                b_copy["yield_pct"] = round(eff_yield, 3)
                 b_copy["as_of_date"] = datetime.now(timezone.utc).date().isoformat()
-                b_copy["source_provider"] = f"BODIVA Boletim Oficial ({filename})"
-                updated_yields.append(b_copy)
-                matched_bonds.append(str(b_copy["instrument_code"]))
+                b_copy["source_provider"] = source_tag
+                yields_by_code[str(b_copy["instrument_code"]).upper()] = b_copy
+            continue
+
+        if price_val is None or price_val <= 0:
             continue
 
         updated = _recalculate_multiples_from_price(target, price_val)
@@ -328,9 +354,13 @@ def parse_bodiva_bulletin_file(
         hist.append({"label": now_label, "price": round(price_val, 2)})
         updated["price_history"] = hist[-14:]
         updated["data_freshness"] = "bulletin_official"
-        updated["source_provider"] = f"BODIVA Boletim Oficial ({filename})"
-        updated_rows.append(updated)
-        matched_tickers.append(str(updated["ticker"]))
+        updated["source_provider"] = source_tag
+        rows_by_ticker[str(updated["ticker"]).upper()] = updated
+
+    updated_rows = list(rows_by_ticker.values())
+    updated_yields = list(yields_by_code.values())
+    matched_tickers = [str(r["ticker"]) for r in updated_rows]
+    matched_bonds = [str(y["instrument_code"]) for y in updated_yields]
 
     return updated_rows, {
         "updated_count": len(updated_rows),
@@ -338,6 +368,6 @@ def parse_bodiva_bulletin_file(
         "updated_yields_count": len(updated_yields),
         "updated_bond_codes": matched_bonds,
         "updated_yields": updated_yields,
-        "filename": filename,
+        "filename": safe_fname,
         "imported_at": datetime.now(timezone.utc).isoformat(),
     }

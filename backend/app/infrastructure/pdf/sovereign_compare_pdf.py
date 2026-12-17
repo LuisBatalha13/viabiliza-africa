@@ -116,16 +116,17 @@ def generate_sovereign_compare_pdf(
             sec_style,
         )
     )
+    bm_code = xml_escape(str(comparison.get("benchmark_code") or "—"))
     story.append(
         Paragraph(
             tr(
-                f"Benchmark Base: {comparison.get('benchmark_code') or '—'} ({comparison.get('benchmark_yield_pct', 0):.2f}%) · "
+                f"Benchmark Base: {bm_code} ({comparison.get('benchmark_yield_pct', 0):.2f}%) · "
                 f"Yield Média: {summary.get('avg_yield_pct', 0):.2f}% · Duration Média: {summary.get('avg_duration_years', 0):.2f} anos · "
                 f"Inflação AOA assumida: {comparison.get('aoa_inflation_assumption_pct', 18.5):.1f}%.",
-                f"Base Benchmark: {comparison.get('benchmark_code') or '—'} ({comparison.get('benchmark_yield_pct', 0):.2f}%) · "
+                f"Base Benchmark: {bm_code} ({comparison.get('benchmark_yield_pct', 0):.2f}%) · "
                 f"Average Yield: {summary.get('avg_yield_pct', 0):.2f}% · Average Duration: {summary.get('avg_duration_years', 0):.2f} yrs · "
                 f"Assumed AOA CPI: {comparison.get('aoa_inflation_assumption_pct', 18.5):.1f}%.",
-                f"Référence : {comparison.get('benchmark_code') or '—'} ({comparison.get('benchmark_yield_pct', 0):.2f}%) · "
+                f"Référence : {bm_code} ({comparison.get('benchmark_yield_pct', 0):.2f}%) · "
                 f"Rendement Moyen : {summary.get('avg_yield_pct', 0):.2f}% · Duration Moyenne : {summary.get('avg_duration_years', 0):.2f} ans.",
             ),
             body_style,

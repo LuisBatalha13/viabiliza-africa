@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 import unicodedata
 from typing import Any
+from uuid import UUID
 
 from supabase import Client
 
@@ -93,7 +94,11 @@ def _normalize_company_row(row: dict[str, Any]) -> dict[str, Any]:
     if mcap > 0 and equity > 0:
         out["pbv_ratio"] = round(mcap / equity, 2)
     if mcap > 0 and ebitda > 0:
-        ev = max(mcap + net_debt, float(out.get("enterprise_value") or 0.0))
+        ev = (
+            max(mcap + net_debt, 0.0)
+            if out.get("net_debt") is not None
+            else float(out.get("enterprise_value") or mcap)
+        )
         out["enterprise_value"] = round(ev, 2)
         out["ev_ebitda"] = round(ev / ebitda, 2)
     return out
@@ -394,17 +399,31 @@ class SupabaseMarketRepository(IMarketRepository):
             raise
 
     def upsert_portfolio(self, user_id: Any, payload: dict[str, Any]) -> dict[str, Any]:
+        objective = str(payload.get("objective") or "max_sharpe").strip().lower()[:32]
+        if objective not in ("max_sharpe", "min_variance", "target_return"):
+            objective = "max_sharpe"
+        base_ccy = str(payload.get("base_currency") or "USD").strip().upper()[:8]
+        if base_ccy not in ("USD", "AOA", "EUR", "ZAR"):
+            base_ccy = "USD"
+        raw_holdings = payload.get("holdings")
+        raw_constraints = payload.get("constraints")
+        raw_snap = payload.get("last_snapshot")
         clean = {
             "user_id": str(user_id),
             "name": str(payload.get("name") or "Carteira Institucional").strip()[:120],
-            "objective": str(payload.get("objective") or "max_sharpe").strip()[:32],
-            "base_currency": str(payload.get("base_currency") or "USD").strip().upper()[:8],
-            "target_value_usd": round(_safe_float(payload.get("target_value_usd"), 1_000_000.0), 2),
-            "holdings": list(payload.get("holdings") or []),
-            "constraints": dict(payload.get("constraints") or {}),
-            "last_snapshot": dict(payload.get("last_snapshot") or {}),
+            "objective": objective,
+            "base_currency": base_ccy,
+            "target_value_usd": round(max(1_000.0, _safe_float(payload.get("target_value_usd"), 1_000_000.0)), 2),
+            "holdings": list(raw_holdings) if isinstance(raw_holdings, list) else [],
+            "constraints": dict(raw_constraints) if isinstance(raw_constraints, dict) else {},
+            "last_snapshot": dict(raw_snap) if isinstance(raw_snap, dict) else {},
         }
         pid = str(payload.get("id") or "").strip()
+        if pid:
+            try:
+                UUID(pid)
+            except ValueError:
+                pid = ""
         try:
             if pid:
                 res = (
@@ -475,6 +494,11 @@ class SupabaseMarketRepository(IMarketRepository):
             "thesis_body": str(payload.get("thesis_body") or "").strip()[:5000],
         }
         nid = str(payload.get("id") or "").strip()
+        if nid:
+            try:
+                UUID(nid)
+            except ValueError:
+                nid = ""
         try:
             if nid:
                 res = (

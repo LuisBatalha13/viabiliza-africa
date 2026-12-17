@@ -15,7 +15,6 @@ import {
   Lock,
   ShieldCheck,
   Sparkles,
-  TrendingUp,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +23,7 @@ import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { MarketingShell } from "@/features/marketing/components/marketing-shell";
+import { LiveMarketsTickerBar } from "@/features/markets/components/live-ticker-bar";
 import { ProprietaryIndicesExplorer } from "@/features/markets/components/proprietary-indices-explorer";
 import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
@@ -77,47 +77,23 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
   const angolaYields = (snapshot?.sovereign_yields ?? []).filter((y) => y.country === "AO");
   const sadcYields = (snapshot?.sovereign_yields ?? []).filter((y) => y.country !== "AO");
   const standalonePlans: SubscriptionPlan[] = snapshot?.standalone_plans ?? [];
-  const usdAoa = snapshot?.fx_snapshot?.rates?.AOA;
 
   const passTargetPlan =
     standalonePlans.find((p) => p.code === passPlanCode) ?? standalonePlans[0] ?? null;
 
   return (
-    <MarketingShell>
-      {/* Live Ticker Strip */}
-      <div className="border-b border-[#0f294a] bg-[#07162c] px-4 py-2 text-xs text-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 overflow-x-auto whitespace-nowrap scrollbar-none">
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-            <TrendingUp className="h-3 w-3" />
-            BODIVA · SADC
-          </span>
-          {usdAoa ? (
-            <span className="shrink-0 font-mono text-[11px] text-amber-300">
-              USD/AOA {Number(usdAoa).toLocaleString(intlLocale, { maximumFractionDigits: 2 })}
-            </span>
-          ) : null}
-          {bodivaCompanies.map((c) => {
-            const isPos = c.change_pct >= 0;
-            return (
-              <Link
-                key={c.ticker}
-                href={`/bolsa/${c.ticker}`}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-0.5 transition hover:bg-white/10"
-              >
-                <span className="font-bold text-white">{c.ticker.slice(0, 4)}</span>
-                <span className="font-mono text-white/80">
-                  {c.latest_price.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} AOA
-                </span>
-                <span className={isPos ? "font-semibold text-emerald-400" : "font-semibold text-rose-400"}>
-                  {isPos ? "+" : ""}
-                  {c.change_pct.toFixed(2)}%
-                </span>
-              </Link>
-            );
-          })}
-        </div>
-      </div>
-
+    <MarketingShell
+      topTicker={
+        <LiveMarketsTickerBar
+          variant="public"
+          companies={snapshot?.companies ?? bodivaCompanies}
+          indices={snapshot?.indices ?? []}
+          yields={snapshot?.sovereign_yields ?? []}
+          fxRates={snapshot?.fx_snapshot?.rates}
+          displayCurrency={snapshot?.display_currency || currency}
+        />
+      }
+    >
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#07162c] via-[#0B2265] to-[#044d3c] py-14 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -263,15 +239,15 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 <Badge variant="info">{currency}</Badge>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
+                <table className="w-full min-w-[600px] border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-zinc-200 bg-zinc-50/70 text-[11px] font-semibold uppercase text-zinc-500">
-                      <th className="p-3 text-left">{t3("Ticker / Emitente", "Ticker / Issuer", "Ticker / Émetteur")}</th>
-                      <th className="p-3 text-left">{t3("Bolsa", "Exchange", "Bourse")}</th>
-                      <th className="p-3 text-right">{t3("Fecho", "Close", "Clôture")}</th>
-                      <th className="p-3 text-right">{t3("Var. %", "Chg %", "Var. %")}</th>
-                      <th className="p-3 text-right">P/E · EV/EBITDA</th>
-                      <th className="p-3 text-right">Market Cap</th>
+                      <th className="px-2.5 py-2.5 text-left">{t3("Ticker / Emitente", "Ticker / Issuer", "Ticker / Émetteur")}</th>
+                      <th className="px-2 py-2.5 text-left">{t3("Bolsa", "Exch.", "Bourse")}</th>
+                      <th className="px-2 py-2.5 text-right">{t3("Fecho", "Close", "Clôture")}</th>
+                      <th className="px-2 py-2.5 text-right">{t3("Var. %", "Chg %", "Var. %")}</th>
+                      <th className="px-2 py-2.5 text-right">P/E · EV</th>
+                      <th className="px-2.5 py-2.5 text-right">Market Cap</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -279,34 +255,34 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                       const isPos = c.change_pct >= 0;
                       return (
                         <tr key={c.ticker} className="border-b border-zinc-100 hover:bg-zinc-50">
-                          <td className="p-3">
+                          <td className="px-2.5 py-2.5">
                             <Link href={`/bolsa/${c.ticker}`} className="font-bold text-[#0B2265] hover:underline">
                               {c.ticker}
                             </Link>
-                            <p className="max-w-[210px] truncate text-[11px] text-zinc-500">{c.company_name}</p>
+                            <p className="max-w-[165px] truncate text-[11px] text-zinc-500">{c.company_name}</p>
                           </td>
-                          <td className="p-3">
+                          <td className="px-2 py-2.5">
                             <Badge variant={c.exchange_code === "BODIVA" ? "warning" : "default"}>
                               {c.exchange_code}
                             </Badge>
                           </td>
-                          <td className="p-3 text-right font-mono font-semibold text-zinc-900">
+                          <td className="px-2 py-2.5 text-right font-mono font-semibold text-zinc-900 whitespace-nowrap">
                             {c.price_display.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {currency}
                             <span className="block text-[10px] font-normal text-zinc-400">
                               {c.latest_price.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {c.currency}
                             </span>
                           </td>
-                          <td className={`p-3 text-right font-semibold tabular-nums ${isPos ? "text-emerald-700" : "text-rose-600"}`}>
+                          <td className={`px-2 py-2.5 text-right font-semibold tabular-nums whitespace-nowrap ${isPos ? "text-emerald-700" : "text-rose-600"}`}>
                             <span className="inline-flex items-center gap-0.5">
                               {isPos ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
                               {isPos ? "+" : ""}
                               {c.change_pct.toFixed(2)}%
                             </span>
                           </td>
-                          <td className="p-3 text-right font-mono text-zinc-700">
+                          <td className="px-2 py-2.5 text-right font-mono text-zinc-700 whitespace-nowrap">
                             {c.pe_ratio ? `${c.pe_ratio.toFixed(1)}x` : "—"} · {c.ev_ebitda ? `${c.ev_ebitda.toFixed(1)}x` : "—"}
                           </td>
-                          <td className="p-3 text-right font-mono text-zinc-800">
+                          <td className="px-2.5 py-2.5 text-right font-mono text-zinc-800 whitespace-nowrap">
                             {fmtCompact(c.market_cap_display, currency, intlLocale)}
                           </td>
                         </tr>

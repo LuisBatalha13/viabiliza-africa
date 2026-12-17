@@ -14,14 +14,20 @@ import {
   WHATSAPP_GROUP_INVITE_URL,
 } from "@/lib/constants/community-links";
 
-export function MarketingShell({ children }: { children: ReactNode }) {
+export function MarketingShell({
+  children,
+  topTicker,
+}: {
+  children: ReactNode;
+  topTicker?: ReactNode;
+}) {
   const { locale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
   const [waOpen, setWaOpen] = useState(false);
 
   return (
     <div className="landing-page min-h-screen bg-[#f8faf9] font-[family-name:var(--font-inter)] text-zinc-900">
-      <MarketingHeader />
+      <MarketingHeader topSlot={topTicker} />
       <main>{children}</main>
       <footer className="landing-footer border-t border-zinc-200 bg-white">
         <div className="landing-footer-accent" aria-hidden />

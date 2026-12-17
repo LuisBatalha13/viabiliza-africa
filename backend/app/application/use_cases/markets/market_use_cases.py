@@ -238,7 +238,9 @@ class GetSectorBenchmarksUseCase:
         sadc_rows = [r for r in all_rows if r.get("country") in ("AO", "ZA", "MZ", "BW", "ZM", "NA", "MU")]
 
         sector_filter = (sector or "").strip().lower()
-        sec_rows = [r for r in sadc_rows if r.get("sector") == sector_filter] if sector_filter else sadc_rows
+        sec_rows = [
+            r for r in sadc_rows if str(r.get("sector") or "").strip().lower() == sector_filter
+        ] if sector_filter else sadc_rows
         if not sec_rows:
             sec_rows = sadc_rows
 
@@ -306,6 +308,8 @@ class ImportBodivaBulletinUseCase:
             )
         except ValueError as exc:
             raise ValidationError(str(exc)) from exc
+        except Exception as exc:
+            raise ValidationError("Boletim inválido ou ficheiro .csv/.xlsx corrompido.") from exc
 
         if updated_rows:
             self._markets.upsert_companies(updated_rows)

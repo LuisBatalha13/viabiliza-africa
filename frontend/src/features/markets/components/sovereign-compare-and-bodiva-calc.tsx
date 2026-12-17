@@ -108,7 +108,7 @@ export function SovereignCompareAndBodivaCalc({ yields }: { yields: SovereignYie
       URL.revokeObjectURL(url);
       toast.success(t3("PDF comparativo OT-NR descarregado!", "Sovereign comparison PDF downloaded!", "PDF comparatif téléchargé !"));
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : "Erro ao exportar PDF");
+      toast.error(err instanceof ApiError ? err.message : t3("Erro ao exportar PDF", "PDF export error", "Erreur export PDF"));
     } finally {
       setExportingPdf(false);
     }

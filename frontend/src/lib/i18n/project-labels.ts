@@ -30,6 +30,10 @@ const SECTOR_LABELS: Record<string, { pt: string; en: string; fr: string }> = {
   retail: { pt: "Retalho & Comércio", en: "Retail & Commerce", fr: "Commerce & Distribution" },
   transport: { pt: "Aviação, Transportes & Logística", en: "Aviation, Transport & Logistics", fr: "Aviation, Transports & Logistique" },
   real_estate: { pt: "Imobiliário", en: "Real Estate", fr: "Immobilier" },
+  banking: { pt: "Banca", en: "Banking", fr: "Banque" },
+  insurance: { pt: "Seguros", en: "Insurance", fr: "Assurance" },
+  financial_services: { pt: "Serviços Financeiros & Bolsa", en: "Financial Services & Exchange", fr: "Services Financiers & Bourse" },
+  telecom: { pt: "Telecomunicações & MoMo", en: "Telecom & Mobile Money", fr: "Télécoms & Mobile Money" },
   other: { pt: "Outro", en: "Other", fr: "Autre" },
 };
 

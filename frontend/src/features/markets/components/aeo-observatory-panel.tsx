@@ -35,7 +35,7 @@ type AeoSubTab = "indices" | "simulator" | "alerts";
 
 function scoreColor(val: number): string {
   if (val >= 70) return "bg-emerald-600";
-  if (val >= 55) return "bg-[#0B2265]";
+  if (val >= 55) return "bg-blue-600";
   if (val >= 42) return "bg-amber-500";
   return "bg-rose-600";
 }
@@ -91,7 +91,8 @@ export function AeoObservatoryPanel() {
     } finally {
       setLoading(false);
     }
-  }, [locale]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     void loadAeo(countryCode);

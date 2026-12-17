@@ -256,7 +256,7 @@ export function MarketSessionAndTreemap({
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-                <p className="text-slate-500">Spread Bid-Ask</p>
+                <p className="text-slate-500">{t3("Spread Bid-Ask", "Bid-Ask Spread", "Écart Bid-Ask")}</p>
                 <p className="mt-0.5 font-mono text-base font-bold text-[#0B2265]">{book.spread_bps} bps</p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">

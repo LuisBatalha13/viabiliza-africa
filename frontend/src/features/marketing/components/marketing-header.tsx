@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 
@@ -57,7 +57,7 @@ function NavLink({
   );
 }
 
-export function MarketingHeader() {
+export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
   const pathname = usePathname();
   const { isAuthenticated, isLoading } = useAuth();
   const { locale } = useI18n();
@@ -102,17 +102,19 @@ export function MarketingHeader() {
           </span>
         </Link>
       </div>
-      <motion.header
-        initial={reduce ? false : { y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-        className={cn(
-          "landing-header sticky top-0 z-50 transition-[box-shadow,background] duration-300",
-          scrolled
-            ? "landing-header-scrolled border-b border-zinc-200/90 bg-white/95 shadow-[0_8px_30px_-12px_rgba(10,26,46,0.12)] backdrop-blur-xl"
-            : "border-b border-zinc-200/60 bg-white/80 backdrop-blur-lg",
-        )}
-      >
+      <div className="sticky top-0 z-50">
+        {topSlot}
+        <motion.header
+          initial={reduce ? false : { y: -20, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+          className={cn(
+            "landing-header transition-[box-shadow,background] duration-300",
+            scrolled
+              ? "landing-header-scrolled border-b border-zinc-200/90 bg-white/95 shadow-[0_8px_30px_-12px_rgba(10,26,46,0.12)] backdrop-blur-xl"
+              : "border-b border-zinc-200/60 bg-white/80 backdrop-blur-lg",
+          )}
+        >
         <div className="landing-header-accent" aria-hidden />
         <div
           className={cn(
@@ -175,6 +177,7 @@ export function MarketingHeader() {
           </button>
         </div>
       </motion.header>
+      </div>
 
       <div
         id="landing-mobile-nav"

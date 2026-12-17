@@ -2,14 +2,15 @@
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { useI18n } from "@/components/providers/locale-provider";
+import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils/cn";
 
-export type BrandLoaderTheme = "light" | "dark";
+export type BrandLoaderTheme = "light" | "dark" | "auto";
 export type BrandLoaderLayout = "fullscreen" | "section" | "compact" | "embedded";
 
 export function BrandPageLoader({
   message,
-  theme = "light",
+  theme = "auto",
   layout = "section",
   className,
   priority,
@@ -21,8 +22,10 @@ export function BrandPageLoader({
   priority?: boolean;
 }) {
   const { t } = useI18n();
+  const { isDark } = useTheme();
+  const effTheme: "light" | "dark" = theme === "auto" ? (isDark ? "dark" : "light") : theme;
   const label = message ?? t("common.loading");
-  const logoTheme = theme === "dark" ? "dark" : "light";
+  const logoTheme = effTheme === "dark" ? "dark" : "light";
 
   const isFullscreen = layout === "fullscreen";
 
@@ -38,7 +41,7 @@ export function BrandPageLoader({
         layout === "section" && "min-h-[min(420px,55vh)] w-full py-16",
         layout === "compact" && "py-10",
         layout === "embedded" && "py-6",
-        theme === "dark"
+        effTheme === "dark"
           ? isFullscreen
             ? "bg-gradient-to-br from-[var(--brand-navy)] via-[#023048] to-[var(--brand-teal)] text-teal-50"
             : "text-teal-100"
@@ -48,7 +51,7 @@ export function BrandPageLoader({
         className,
       )}
     >
-      {isFullscreen && theme === "dark" ? (
+      {isFullscreen && effTheme === "dark" ? (
         <>
           <div
             aria-hidden
@@ -67,7 +70,7 @@ export function BrandPageLoader({
             aria-hidden
             className={cn(
               "brand-loader-ring absolute inset-0 rounded-full",
-              theme === "dark" ? "border-teal-400/25" : "border-teal-600/20",
+              effTheme === "dark" ? "border-teal-400/25" : "border-teal-600/20",
             )}
           />
           <div className="brand-loader-logo relative rounded-2xl px-2 py-1">
@@ -79,20 +82,20 @@ export function BrandPageLoader({
           <div
             className={cn(
               "h-1 w-full overflow-hidden rounded-full",
-              theme === "dark" ? "bg-white/10" : "bg-zinc-200",
+              effTheme === "dark" ? "bg-white/10" : "bg-zinc-200",
             )}
           >
             <div
               className={cn(
                 "brand-loader-bar h-full w-1/3 rounded-full",
-                theme === "dark" ? "bg-teal-400" : "bg-teal-600",
+                effTheme === "dark" ? "bg-teal-400" : "bg-teal-600",
               )}
             />
           </div>
           <p
             className={cn(
               "text-center text-sm font-medium tracking-wide",
-              theme === "dark" ? "text-teal-100/85" : "text-zinc-600",
+              effTheme === "dark" ? "text-teal-100/85" : "text-zinc-600",
             )}
           >
             {label}

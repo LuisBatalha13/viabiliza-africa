@@ -18,9 +18,9 @@ interface HorizontalLevel {
 
 interface TrendLineSegment {
   id: string;
-  idx1: number;
+  date1: string;
   p1: number;
-  idx2: number;
+  date2: string;
   p2: number;
 }
 
@@ -46,7 +46,7 @@ export function PriceChartPro({
   const [drawTool, setDrawTool] = useState<DrawTool>("none");
   const [hLines, setHLines] = useState<HorizontalLevel[]>([]);
   const [trendLines, setTrendLines] = useState<TrendLineSegment[]>([]);
-  const [pendingPoint, setPendingPoint] = useState<{ idx: number; price: number } | null>(null);
+  const [pendingPoint, setPendingPoint] = useState<{ date: string; price: number } | null>(null);
 
   const allBars: OhlcBar[] = useMemo(() => {
     if (ohlc?.bars && ohlc.bars.length >= 2) return ohlc.bars;
@@ -99,15 +99,29 @@ export function PriceChartPro({
     return Math.max(0, Math.min(bars.length - 1, Math.round(raw)));
   };
 
+  function clientToSvg(svg: SVGSVGElement, clientX: number, clientY: number): { sx: number; sy: number } {
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const pt = svg.createSVGPoint();
+      pt.x = clientX;
+      pt.y = clientY;
+      const mapped = pt.matrixTransform(ctm.inverse());
+      return { sx: mapped.x, sy: mapped.y };
+    }
+    const rect = svg.getBoundingClientRect();
+    return {
+      sx: ((clientX - rect.left) / Math.max(rect.width, 1)) * w,
+      sy: ((clientY - rect.top) / Math.max(rect.height, 1)) * h,
+    };
+  }
+
   function handleSvgClick(e: React.MouseEvent<SVGSVGElement>) {
     if (drawTool === "none") return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const sx = ((e.clientX - rect.left) / rect.width) * w;
-    const sy = ((e.clientY - rect.top) / rect.height) * h;
+    const { sx, sy } = clientToSvg(e.currentTarget, e.clientX, e.clientY);
     const clampedY = Math.max(padTop, Math.min(padTop + plotH, sy));
     const clickedPrice = fromY(clampedY);
     const clickedIdx = fromXIdx(sx);
+    const clickedDate = bars[clickedIdx]?.date ?? bars[bars.length - 1]!.date;
 
     if (drawTool === "hline") {
       setHLines((prev) => [...prev, { id: `hl-${Date.now()}`, price: clickedPrice }]);
@@ -117,15 +131,15 @@ export function PriceChartPro({
 
     if (drawTool === "trendline") {
       if (!pendingPoint) {
-        setPendingPoint({ idx: clickedIdx, price: clickedPrice });
+        setPendingPoint({ date: clickedDate, price: clickedPrice });
       } else {
         setTrendLines((prev) => [
           ...prev,
           {
             id: `tl-${Date.now()}`,
-            idx1: pendingPoint.idx,
+            date1: pendingPoint.date,
             p1: pendingPoint.price,
-            idx2: clickedIdx,
+            date2: clickedDate,
             p2: clickedPrice,
           },
         ]);
@@ -133,6 +147,13 @@ export function PriceChartPro({
         setDrawTool("none");
       }
     }
+  }
+
+  function handleTouchScrub(e: React.TouchEvent<SVGSVGElement>) {
+    const touch = e.touches[0];
+    if (!touch) return;
+    const { sx } = clientToSvg(e.currentTarget, touch.clientX, touch.clientY);
+    setHoveredIdx(fromXIdx(sx));
   }
 
   const linePath = bars
@@ -300,6 +321,8 @@ export function PriceChartPro({
         viewBox={`0 0 ${w} ${h}`}
         className={`h-52 w-full select-none overflow-visible ${drawTool !== "none" ? "cursor-crosshair" : ""}`}
         onClick={handleSvgClick}
+        onTouchStart={handleTouchScrub}
+        onTouchMove={handleTouchScrub}
         onMouseLeave={() => setHoveredIdx(null)}
       >
         <defs>
@@ -422,28 +445,39 @@ export function PriceChartPro({
           );
         })}
         {trendLines.map((tl) => {
-          const x1 = toX(Math.min(bars.length - 1, tl.idx1));
-          const x2 = toX(Math.min(bars.length - 1, tl.idx2));
+          const sliceOffset = allBars.length - bars.length;
+          const fullIdx1 = allBars.findIndex((b) => b.date === tl.date1);
+          const fullIdx2 = allBars.findIndex((b) => b.date === tl.date2);
+          if (fullIdx1 < 0 || fullIdx2 < 0) return null;
+          const local1 = fullIdx1 - sliceOffset;
+          const local2 = fullIdx2 - sliceOffset;
+          if (local1 < 0 && local2 < 0) return null;
+          const x1 = toX(Math.max(0, Math.min(bars.length - 1, local1)));
+          const x2 = toX(Math.max(0, Math.min(bars.length - 1, local2)));
           const y1 = Math.max(padTop, Math.min(padTop + plotH, toY(tl.p1)));
           const y2 = Math.max(padTop, Math.min(padTop + plotH, toY(tl.p2)));
           return (
             <g key={tl.id}>
               <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#4f46e5" strokeWidth="2" />
-              <circle cx={x1} cy={y1} r={3} fill="#4f46e5" />
-              <circle cx={x2} cy={y2} r={3} fill="#4f46e5" />
+              {local1 >= 0 ? <circle cx={x1} cy={y1} r={3} fill="#4f46e5" /> : null}
+              {local2 >= 0 ? <circle cx={x2} cy={y2} r={3} fill="#4f46e5" /> : null}
             </g>
           );
         })}
-        {pendingPoint ? (
-          <circle
-            cx={toX(Math.min(bars.length - 1, pendingPoint.idx))}
-            cy={Math.max(padTop, Math.min(padTop + plotH, toY(pendingPoint.price)))}
-            r={4}
-            fill="#4f46e5"
-            stroke="#ffffff"
-            strokeWidth="1.5"
-          />
-        ) : null}
+        {pendingPoint ? (() => {
+          const pIdx = bars.findIndex((b) => b.date === pendingPoint.date);
+          if (pIdx < 0) return null;
+          return (
+            <circle
+              cx={toX(pIdx)}
+              cy={Math.max(padTop, Math.min(padTop + plotH, toY(pendingPoint.price)))}
+              r={4}
+              fill="#4f46e5"
+              stroke="#ffffff"
+              strokeWidth="1.5"
+            />
+          );
+        })() : null}
       </svg>
 
       <div className="flex justify-between text-[10px] text-slate-400">

@@ -5,7 +5,9 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 import time
+from typing import Any
 from uuid import UUID
 
 from flask import Blueprint, Response, g, jsonify, request, send_file
@@ -319,10 +321,28 @@ def _alert_quota_for_user(container: Container, user) -> int:
     return 25
 
 
+def _csv_cell(val: Any) -> Any:
+    if isinstance(val, str):
+        stripped = val.lstrip()
+        if stripped.startswith(("=", "+", "-", "@", "\t", "\r")):
+            return f"'{val}"
+    return val
+
+
+def _live_usd_aoa(fx_snapshot: dict[str, Any]) -> float:
+    rates = fx_snapshot.get("rates") or fx_snapshot.get("rates_vs_usd") or {}
+    try:
+        v = float(rates.get("AOA") or 915.0)
+        return v if math.isfinite(v) and v > 0 else 915.0
+    except (TypeError, ValueError):
+        return 915.0
+
+
 @markets_bp.get("/watchlist")
 @require_auth
 def get_market_watchlist():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     res = container.market_repository.list_watchlist(g.current_user.id)
     return jsonify(res), 200
 
@@ -353,6 +373,7 @@ def add_market_watchlist():
 @require_auth
 def delete_market_watchlist(ticker: str):
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     container.market_repository.remove_watchlist_item(g.current_user.id, ticker)
     return jsonify({"deleted": True, "ticker": ticker.upper()}), 200
 
@@ -361,6 +382,7 @@ def delete_market_watchlist(ticker: str):
 @require_auth
 def list_market_alerts():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     res = container.market_repository.list_price_alerts(user_id=g.current_user.id)
     quota = _alert_quota_for_user(container, g.current_user)
     return jsonify({**res, "quota_limit": quota}), 200
@@ -412,6 +434,7 @@ def create_market_alert():
 @require_auth
 def delete_market_alert(alert_id: UUID):
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     container.market_repository.delete_price_alert(user_id=g.current_user.id, alert_id=alert_id)
     return jsonify({"deleted": True}), 200
 
@@ -420,6 +443,7 @@ def delete_market_alert(alert_id: UUID):
 @require_auth
 def evaluate_my_market_alerts():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     res = evaluate_market_alerts_for_container(container, user_id=g.current_user.id)
     return jsonify(res), 200
 
@@ -473,6 +497,8 @@ def export_sovereign_compare_pdf():
 @markets_bp.post("/bodiva-cost-calculator")
 @require_auth
 def calculate_bodiva_costs():
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     body = request.get_json(silent=True) or {}
     gross = _safe_finite_float(body.get("gross_amount_aoa"), "gross_amount_aoa", min_val=0.0, max_val=100_000_000_000_000.0, default=0.0)
     inst = str(body.get("instrument_type") or "equities")
@@ -495,6 +521,7 @@ def calculate_bodiva_costs():
 @require_auth
 def get_nelson_siegel_yield_curve():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     cc = (request.args.get("country") or "AO").strip().upper()
     ccy = (request.args.get("currency") or ("AOA" if cc == "AO" else "USD")).strip().upper()
     yields = container.market_repository.list_sovereign_yields()
@@ -517,6 +544,7 @@ def get_nelson_siegel_yield_curve():
 @require_auth
 def get_market_session_summary():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
     target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
     ex = (request.args.get("exchange") or "ALL").strip().upper()
@@ -536,6 +564,7 @@ def get_market_session_summary():
 @require_auth
 def get_market_order_book(ticker: str):
     container: Container = markets_bp.container  # type: ignore[attr-defined]
+    _require_markets_terminal_access(container, g.current_user)
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
     norm = ticker.strip().upper()
     comp = container.market_repository.get_company_by_ticker(norm)
@@ -563,9 +592,10 @@ def export_company_ohlcv_csv(ticker: str):
     writer = csv.writer(buf)
     writer.writerow(["Date", "Ticker", "Currency", "Open", "High", "Low", "Close", "Volume", "MM20", "MM50"])
     for b in ohlc.get("bars") or []:
-        writer.writerow([b["date"], norm, target_ccy, b["open"], b["high"], b["low"], b["close"], b["volume"], b["mm20"], b["mm50"]])
+        writer.writerow([_csv_cell(b["date"]), _csv_cell(norm), _csv_cell(target_ccy), b["open"], b["high"], b["low"], b["close"], b["volume"], b["mm20"], b["mm50"]])
 
-    safe_name = f"viabiliza_{norm}_ohlcv_{target_ccy}.csv"
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", norm)
+    safe_name = f"viabiliza_{slug}_ohlcv_{target_ccy}.csv"
     return Response(
         buf.getvalue().encode("utf-8-sig"),
         mimetype="text/csv; charset=utf-8",
@@ -594,22 +624,23 @@ def export_market_session_csv():
     writer.writerow(["SessionDate", "Ticker", "Company", "Exchange", "Sector", "DisplayCurrency", "Price", "ChangePct", "Volume", "Turnover", "MarketCap", "EstimatedTrades", "Freshness"])
     for r in summary.get("session_rows") or []:
         writer.writerow([
-            summary["session_date"],
-            r["ticker"],
-            r["company_name"],
-            r["exchange_code"],
-            r["sector"],
-            target_ccy,
+            _csv_cell(summary["session_date"]),
+            _csv_cell(r["ticker"]),
+            _csv_cell(r["company_name"]),
+            _csv_cell(r["exchange_code"]),
+            _csv_cell(r["sector"]),
+            _csv_cell(target_ccy),
             r["price_display"],
             r["change_pct"],
             r["volume"],
             r["turnover_display"],
             r["market_cap_display"],
             r["estimated_trades"],
-            r["data_freshness"],
+            _csv_cell(r["data_freshness"]),
         ])
 
-    safe_name = f"viabiliza_session_{ex.lower()}_{target_ccy}.csv"
+    slug_ex = re.sub(r"[^a-z0-9_.-]+", "_", ex.lower())
+    safe_name = f"viabiliza_session_{slug_ex}_{target_ccy}.csv"
     return Response(
         buf.getvalue().encode("utf-8-sig"),
         mimetype="text/csv; charset=utf-8",
@@ -626,7 +657,7 @@ def get_market_portfolio_template():
     _require_markets_terminal_access(container, g.current_user)
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
     snap = fx_service.get_fx_snapshot()
-    fx_usd_aoa = float((snap.get("rates_vs_usd") or {}).get("AOA") or 920.0)
+    fx_usd_aoa = _live_usd_aoa(snap)
     companies = container.market_repository.list_companies()
     yields = container.market_repository.list_sovereign_yields()
     holdings = default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=fx_usd_aoa)
@@ -704,26 +735,31 @@ def _parse_portfolio_opt_params(data: dict, default_fx: float) -> dict:
     }
 
 
+def _resolve_portfolio_assets(container: Container, data: dict[str, Any], default_fx: float) -> list[dict[str, Any]]:
+    raw_assets = data.get("holdings") or data.get("assets") or []
+    if raw_assets:
+        if not isinstance(raw_assets, list):
+            raise ValidationError("O campo 'holdings' deve ser uma lista de activos.")
+        return [dict(a) for a in raw_assets if isinstance(a, dict)]
+    companies = container.market_repository.list_companies()
+    yields = container.market_repository.list_sovereign_yields()
+    return default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=default_fx)
+
+
 @markets_bp.post("/portfolio/optimize")
 @require_auth
 def optimize_market_portfolio():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     _require_markets_terminal_access(container, g.current_user)
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
-    snap = fx_service.get_fx_snapshot()
-    default_fx = float((snap.get("rates_vs_usd") or {}).get("AOA") or 920.0)
+    default_fx = _live_usd_aoa(fx_service.get_fx_snapshot())
     data = request.get_json(silent=True) or {}
 
-    assets = list(data.get("holdings") or data.get("assets") or [])
-    if not assets:
-        companies = container.market_repository.list_companies()
-        yields = container.market_repository.list_sovereign_yields()
-        assets = default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=default_fx)
-
+    assets = _resolve_portfolio_assets(container, data, default_fx)
     params = _parse_portfolio_opt_params(data, default_fx)
     try:
         result = optimize_markowitz_portfolio(assets, **params)
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         raise ValidationError(str(exc)) from exc
 
     return jsonify(result), 200
@@ -772,26 +808,21 @@ def backtest_market_portfolio():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     _require_markets_terminal_access(container, g.current_user)
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
-    snap = fx_service.get_fx_snapshot()
-    default_fx = float((snap.get("rates_vs_usd") or {}).get("AOA") or 920.0)
+    default_fx = _live_usd_aoa(fx_service.get_fx_snapshot())
     data = request.get_json(silent=True) or {}
 
-    assets = list(data.get("holdings") or data.get("assets") or [])
-    if not assets:
-        companies = container.market_repository.list_companies()
-        yields = container.market_repository.list_sovereign_yields()
-        assets = default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=default_fx)
-
-    cur_w = [float(a.get("current_weight_pct") or 0.0) for a in assets]
-    opt_w = list(data.get("optimal_weights_pct") or [])
-    if len(opt_w) != len(assets):
-        opt_res = optimize_markowitz_portfolio(assets, fx_usd_aoa=default_fx, bootstrap_runs=20)
-        opt_w = [a["optimal_weight_pct"] for a in opt_res["allocations"]]
-
+    assets = _resolve_portfolio_assets(container, data, default_fx)
     months = int(_safe_finite_float(data.get("months"), "months", min_val=6.0, max_val=36.0, default=12.0))
     try:
+        cur_w = [float(a.get("current_weight_pct") or 0.0) for a in assets]
+        opt_w = list(data.get("optimal_weights_pct") or [])
+        if len(opt_w) != len(assets):
+            params = _parse_portfolio_opt_params(data, default_fx)
+            params["bootstrap_runs"] = 20
+            opt_res = optimize_markowitz_portfolio(assets, **params)
+            opt_w = [a["optimal_weight_pct"] for a in opt_res["allocations"]]
         bt = compute_portfolio_backtest(assets, opt_w, cur_w, months=months)
-    except ValueError as exc:
+    except (ValueError, TypeError) as exc:
         raise ValidationError(str(exc)) from exc
     return jsonify(bt), 200
 
@@ -802,22 +833,19 @@ def export_portfolio_markowitz_pdf():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     _require_markets_terminal_access(container, g.current_user)
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
-    snap = fx_service.get_fx_snapshot()
-    default_fx = float((snap.get("rates_vs_usd") or {}).get("AOA") or 920.0)
+    default_fx = _live_usd_aoa(fx_service.get_fx_snapshot())
     data = request.get_json(silent=True) or {}
 
-    assets = list(data.get("holdings") or data.get("assets") or [])
-    if not assets:
-        companies = container.market_repository.list_companies()
-        yields = container.market_repository.list_sovereign_yields()
-        assets = default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=default_fx)
-
+    assets = _resolve_portfolio_assets(container, data, default_fx)
     params = _parse_portfolio_opt_params(data, default_fx)
     params["bootstrap_runs"] = 60
-    optimization = optimize_markowitz_portfolio(assets, **params)
-    opt_w = [a["optimal_weight_pct"] for a in optimization["allocations"]]
-    cur_w = [float(a.get("current_weight_pct") or 0.0) for a in assets]
-    bt = compute_portfolio_backtest(assets, opt_w, cur_w, months=12)
+    try:
+        optimization = optimize_markowitz_portfolio(assets, **params)
+        opt_w = [a["optimal_weight_pct"] for a in optimization["allocations"]]
+        cur_w = [float(a.get("current_weight_pct") or 0.0) for a in assets]
+        bt = compute_portfolio_backtest(assets, opt_w, cur_w, months=12)
+    except (ValueError, TypeError) as exc:
+        raise ValidationError(str(exc)) from exc
 
     language = str(data.get("language") or "pt").strip().lower()
     portfolio_name = str(data.get("portfolio_name") or "Carteira Institucional BODIVA + SADC").strip()[:100]

@@ -18,17 +18,19 @@ import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { MarketingShell } from "@/features/marketing/components/marketing-shell";
+import { LiveMarketsTickerBar } from "@/features/markets/components/live-ticker-bar";
 import { PriceChartPro } from "@/features/markets/components/price-chart-pro";
 import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
 import { localizeProjectSector } from "@/lib/i18n/project-labels";
-import type { PublicMarketCompanyProfileResponse } from "@/lib/types/markets";
+import type { PublicMarketCompanyProfileResponse, PublicMarketsSnapshotResponse } from "@/lib/types/markets";
 
 export function PublicIssuerProfile({ ticker }: { ticker: string }) {
   const { locale, intlLocale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
 
   const [data, setData] = useState<PublicMarketCompanyProfileResponse | null>(null);
+  const [snapshot, setSnapshot] = useState<PublicMarketsSnapshotResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
 
@@ -36,10 +38,15 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
     let active = true;
     setLoading(true);
     setNotFound(false);
-    marketsApi
-      .getPublicCompany(ticker, "AOA")
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([
+      marketsApi.getPublicCompany(ticker, "AOA"),
+      marketsApi.getPublicSnapshot("AOA", "ALL").catch(() => null),
+    ])
+      .then(([res, snap]) => {
+        if (active) {
+          setData(res);
+          if (snap) setSnapshot(snap);
+        }
       })
       .catch(() => {
         if (active) setNotFound(true);
@@ -55,7 +62,18 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
   const c = data?.company;
 
   return (
-    <MarketingShell>
+    <MarketingShell
+      topTicker={
+        <LiveMarketsTickerBar
+          variant="public"
+          companies={snapshot?.companies ?? (c ? [c, ...(data?.peers ?? [])] : [])}
+          indices={snapshot?.indices ?? []}
+          yields={snapshot?.sovereign_yields ?? []}
+          fxRates={snapshot?.fx_snapshot?.rates ?? data?.fx_snapshot?.rates}
+          displayCurrency={snapshot?.display_currency || "AOA"}
+        />
+      }
+    >
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link href="/bolsa" className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-600 hover:text-[#0B2265]">
@@ -115,6 +133,7 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
 
               <div className="mt-6">
                 <PriceChartPro
+                  key={c.ticker}
                   ohlc={c.ohlc_series}
                   fallbackPoints={c.price_history}
                   currency={c.currency}
@@ -144,15 +163,15 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                   <p className="mt-0.5 font-mono text-base font-bold text-[#0B2265]">{c.ev_ebitda?.toFixed(2) ?? "—"}x</p>
                 </div>
                 <div className="rounded-xl border border-zinc-200 p-3 text-xs">
-                  <p className="text-zinc-500">P / E Ratio</p>
+                  <p className="text-zinc-500">{t3("Rácio P / L (P/E)", "P / E Ratio", "Ratio P / E")}</p>
                   <p className="mt-0.5 font-mono text-base font-bold text-zinc-900">{c.pe_ratio?.toFixed(2) ?? "—"}x</p>
                 </div>
                 <div className="rounded-xl border border-zinc-200 p-3 text-xs">
-                  <p className="text-zinc-500">Dividend Yield</p>
+                  <p className="text-zinc-500">{t3("Rent. Dividendo", "Dividend Yield", "Rendement Dividende")}</p>
                   <p className="mt-0.5 font-mono text-base font-bold text-emerald-700">{c.dividend_yield_pct?.toFixed(1) ?? "—"}%</p>
                 </div>
                 <div className="rounded-xl border border-zinc-200 p-3 text-xs">
-                  <p className="text-zinc-500">Beta (CAPM)</p>
+                  <p className="text-zinc-500">{t3("Beta (CAPM)", "Beta (CAPM)", "Bêta (MEDAF)")}</p>
                   <p className="mt-0.5 font-mono text-base font-bold text-zinc-900">{c.beta.toFixed(2)}</p>
                 </div>
               </div>
