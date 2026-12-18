@@ -57,6 +57,13 @@ export const marketsApi = {
     );
   },
 
+  getPublicMethodology() {
+    return apiRequest<import("@/lib/types/markets").IvabMethodologySpec>(
+      "/public/markets/methodology",
+      "GET",
+    );
+  },
+
   getCompanyOhlcv(ticker: string, horizon: MarketChartHorizon = "MAX_IPO", currency = "AOA") {
     return apiRequest<{ ticker: string; ohlc_series: CompanyOhlcSeries }>(
       `/markets/companies/${encodeURIComponent(ticker)}/ohlcv?horizon=${encodeURIComponent(horizon)}&currency=${encodeURIComponent(currency)}`,

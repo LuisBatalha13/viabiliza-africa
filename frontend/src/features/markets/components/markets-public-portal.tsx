@@ -339,6 +339,94 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
         )}
       </section>
 
+      {/* Arquitectura 2 Motores & Capacidades Institucionais */}
+      <section className="mx-auto max-w-7xl px-4 pb-10 sm:px-6">
+        <div className="rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-50 via-white to-emerald-50/40 p-6 sm:p-8 space-y-6">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#047857]">
+                {t3("Arquitectura Dual · Terminal Completo", "Dual-Engine Architecture · Full Terminal", "Architecture Duale · Terminal Complet")}
+              </p>
+              <h2 className="mt-1 font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#0a1a2e]">
+                {t3(
+                  "Da Bolsa à Economia Real: Inteligência Quantitativa & Viabilidade",
+                  "Capital Markets to Real Economy: Quant Analytics & Feasibility",
+                  "Des Marchés à l'Économie Réelle : Quant & Faisabilité",
+                )}
+              </h2>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/mercados">
+                <Button size="sm" variant="primary">
+                  {t3("Abrir Terminal Completo", "Open Full Terminal", "Ouvrir Terminal")}
+                  <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+                </Button>
+              </Link>
+              <Link href="/academia">
+                <Button size="sm" variant="outline">
+                  {t3("Academia & Validation Lab", "Academy & Validation Lab", "Académie & Validation Lab")}
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs space-y-1.5">
+              <Badge variant="info">Motor 1 · Carteiras</Badge>
+              <p className="font-bold text-sm text-[#0B2265]">
+                {t3("Markowitz + IAC Lei 14/25", "Markowitz + Law 14/25 Tax", "Markowitz + Fiscalité")}
+              </p>
+              <p className="text-slate-600 leading-relaxed">
+                {t3(
+                  "Fronteira eficiente (20 pontos), Bootstrap (100 simulações), taxa livre de risco Nelson-Siegel/BNA, liquidez (dias p/ sair) e limite de exposição ao Estado.",
+                  "20-point efficient frontier, 100-run bootstrap, Nelson-Siegel/BNA risk-free bridge, exit liquidity days, and sovereign concentration caps.",
+                  "Frontière efficiente, bootstrap 100 simulations, taux sans risque Nelson-Siegel/BNA et liquidité.",
+                )}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs space-y-1.5">
+              <Badge variant="warning">Motor 1 · Risco</Badge>
+              <p className="font-bold text-sm text-[#0B2265]">
+                {t3("VaR 99% · CVaR · Stress FX", "VaR 99% · CVaR · FX Stress", "VaR 99% · CVaR · Stress FX")}
+              </p>
+              <p className="text-slate-600 leading-relaxed">
+                {t3(
+                  "Value-at-Risk 1d/10d, Expected Shortfall, choque cambial USD/AOA (±15%/±30%), HHI por bolsa e curva soberana Nelson-Siegel com spreads em p.b.",
+                  "1d/10d VaR, Expected Shortfall, USD/AOA stress testing (±15%/±30%), exchange HHI, and Nelson-Siegel yield curve spreads in bps.",
+                  "VaR 1j/10j, Expected Shortfall, stress de change et courbe souveraine Nelson-Siegel.",
+                )}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs space-y-1.5">
+              <Badge variant="success">Motor 1 · Macro & Research</Badge>
+              <p className="font-bold text-sm text-[#0B2265]">
+                {t3("Research Hub & AEO 29 Países", "Research Hub & 29-Country AEO", "Research Hub & AEO 29 Pays")}
+              </p>
+              <p className="text-slate-600 leading-relaxed">
+                {t3(
+                  "Fichas institucionais BODIVA/SADC, notas analíticas com preço-alvo, alertas BNA/CMC e scorecard macroeconómico pan-africano exportável em PDF.",
+                  "Institutional BODIVA/SADC research briefs, analyst thesis notes, regulatory alerts, and 29-country macro outlook PDF.",
+                  "Notes de recherche BODIVA/SADC, veille réglementaire et scores macroéconomiques 29 pays.",
+                )}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs space-y-1.5">
+              <Badge variant="success">Motor 2 · Economia Real</Badge>
+              <p className="font-bold text-sm text-[#047857]">
+                {t3("Ponte Viabilidade & V-MICO", "Feasibility & V-MICO Bridge", "Pont Faisabilité & V-MICO")}
+              </p>
+              <p className="text-slate-700 leading-relaxed">
+                {t3(
+                  "Compare a rentabilidade esperada em Bolsa vs TIR/VAL de projectos reais, injecte WACC no IPO & Valuation e receba alertas V-MICO no InvestControl 360.",
+                  "Benchmark listed equity returns directly against real-economy project IRR/NPV, IPO WACC, and InvestControl 360 cost execution.",
+                  "Comparez rendements boursiers et TRI/VAN de projets réels via ViabilizA+ et InvestControl 360.",
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Standalone Commercial Plans & 24h-7d Passes */}
       <section id="precos" className="border-t border-zinc-200 bg-white py-14">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 space-y-10">

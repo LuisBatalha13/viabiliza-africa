@@ -26,6 +26,7 @@ from app.domain.financial.market_analytics import (
     build_company_ohlc_series,
     build_exchange_liquidity_and_hhi,
     build_issuer_360_analytics,
+    build_ivab_methodology_spec,
     build_market_session_summary,
     build_order_book_depth,
     build_proprietary_indices,
@@ -1303,3 +1304,16 @@ def get_public_market_indices():
             "indices": _build_indices_for_horizon(container.market_repository, all_companies, yields, horizon),
         }
     ), 200
+
+
+@public_markets_bp.get("/methodology")
+def get_public_ivab_methodology():
+    """Documento metodológico público oficial da família de índices iVAB."""
+    return jsonify(build_ivab_methodology_spec()), 200
+
+
+@markets_bp.get("/methodology")
+@require_auth
+def get_ivab_methodology():
+    """Documento metodológico oficial da família de índices iVAB (autenticado)."""
+    return jsonify(build_ivab_methodology_spec()), 200

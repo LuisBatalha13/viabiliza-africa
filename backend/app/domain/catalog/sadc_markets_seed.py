@@ -223,9 +223,10 @@ def get_seed_market_companies() -> list[dict[str, Any]]:
             "ebitda_margin_pct": 48.1,
             "dividend_yield_pct": 8.4,
             "beta": 0.85,
-            "data_freshness": "bulletin_official",
-            "source_provider": "BODIVA MBA · Boletim Oficial (Baseline)",
-            "description": "Maior operadora de telecomunicações móveis e dados digitais em Angola, admitida no MBA da BODIVA.",
+            "reporting_period": "R&C TTM / Referência PROPRIV",
+            "data_freshness": "reference_baseline",
+            "source_provider": "BODIVA · Referência Analítica (Pré-Admissão PROPRIV)",
+            "description": "Maior operadora de telecomunicações móveis e dados digitais em Angola (referência analítica de mercado e dívida corporativa BODIVA).",
         },
         {
             "ticker": "ENSAAAAA",

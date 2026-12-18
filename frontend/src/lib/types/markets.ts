@@ -112,7 +112,68 @@ export interface CompanyOhlcSeries {
   };
 }
 
+export interface MultipleAuditBreakdownItem {
+  value: number | null;
+  formula_pt: string;
+  formula_en: string;
+  numerator_label: string;
+  numerator_value: number;
+  denominator_label: string;
+  denominator_value: number;
+  currency: string;
+  period: string;
+}
+
+export interface IvabMethodologySpec {
+  document_id: string;
+  version: string;
+  effective_date: string;
+  base_date: string;
+  base_value: number;
+  administrator: string;
+  title_pt: string;
+  title_en: string;
+  title_fr: string;
+  summary_pt: string;
+  summary_en: string;
+  summary_fr: string;
+  calculation_principles: {
+    formula_name: string;
+    formula_expr: string;
+    fx_policy_pt: string;
+    fx_policy_en: string;
+    fx_policy_fr: string;
+    dividend_treatment_pt: string;
+    dividend_treatment_en: string;
+    rebalance_schedule_pt: string;
+    rebalance_schedule_en: string;
+    data_governance_pt: string;
+    data_governance_en: string;
+  };
+  indices: Array<{
+    code: string;
+    currency: string;
+    universe_pt: string;
+    universe_en: string;
+    weighting: string;
+    cap_pct?: number | null;
+    return_type: string;
+  }>;
+}
+
 export interface IssuerAnalytics360 {
+  provenance_audit?: {
+    data_mode: "official_synced_bulletin" | "reference_baseline" | string;
+    badge_pt: string;
+    badge_en: string;
+    badge_fr: string;
+    source_provider: string;
+    reporting_period: string;
+    as_of_date: string;
+    reconciliation_note_pt: string;
+    reconciliation_note_en: string;
+  };
+  multiples_breakdown?: Record<string, MultipleAuditBreakdownItem>;
   liquidity: {
     daily_turnover_native: number;
     daily_turnover_usd: number;

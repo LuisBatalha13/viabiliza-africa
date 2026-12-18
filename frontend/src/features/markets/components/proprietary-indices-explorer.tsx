@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, Layers, Loader2, Pause, Play, RotateCcw } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, BookOpen, Download, Layers, Loader2, Pause, Play, RotateCcw, X } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 import { marketsApi } from "@/lib/api/markets-api";
-import type { MarketChartHorizon, ProprietaryMarketIndex } from "@/lib/types/markets";
+import type { IvabMethodologySpec, MarketChartHorizon, ProprietaryMarketIndex } from "@/lib/types/markets";
 
 const INDEX_HORIZONS: Array<{ id: MarketChartHorizon; pt: string; en: string; fr: string }> = [
   { id: "5S", pt: "5S", en: "5D", fr: "5J" },
@@ -40,6 +40,15 @@ export function ProprietaryIndicesExplorer({
   const [isReplaying, setIsReplaying] = useState(false);
   const [replayCursor, setReplayCursor] = useState<number | null>(null);
   const [drawBurst, setDrawBurst] = useState(0);
+  const [showMethodology, setShowMethodology] = useState(false);
+  const [methodology, setMethodology] = useState<IvabMethodologySpec | null>(null);
+
+  function openMethodology() {
+    setShowMethodology(true);
+    if (!methodology) {
+      marketsApi.getPublicMethodology().then(setMethodology).catch(() => {});
+    }
+  }
 
   const isRemoteHorizon = horizon === "6M" || horizon === "1A" || horizon === "YTD" || horizon === "MAX_IPO";
 
@@ -167,6 +176,14 @@ export function ProprietaryIndicesExplorer({
               {t3("Família de Índices Proprietários iViabilizA+ (Base 1.000)", "Proprietary iViabilizA+ Index Suite (Base 1,000)", "Famille d'Indices Propriétaires iViabilizA+ (Base 1 000)")}
             </span>
             {loadingHz ? <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0B2265]" /> : null}
+            <button
+              type="button"
+              onClick={openMethodology}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#0B2265] transition hover:border-[#0B2265] hover:bg-slate-50"
+            >
+              <BookOpen className="h-3 w-3" />
+              {t3("Metodologia Oficial iVAB", "Official iVAB Methodology", "Méthodologie Officielle iVAB")}
+            </button>
           </div>
           <h3 className="mt-1 text-lg font-bold text-[#0a1a2e]">{activeTitle}</h3>
         </div>
@@ -404,6 +421,119 @@ export function ProprietaryIndicesExplorer({
           )}
         </div>
       </div>
+
+      {showMethodology ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+          <div className="va-modal-surface max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                  {methodology?.document_id ?? "VAB-MKT-METH-iVAB-2026.1"} · Base 1.000 ({methodology?.base_date ?? "2022-01-03"})
+                </p>
+                <h4 className="mt-0.5 text-lg font-bold text-[#0a1a2e]">
+                  {methodology
+                    ? t3(methodology.title_pt, methodology.title_en, methodology.title_fr)
+                    : t3("Metodologia Oficial dos Índices iVAB", "Official iVAB Index Methodology", "Méthodologie Officielle iVAB")}
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMethodology(false)}
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"
+                aria-label="Close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {methodology ? (
+              <div className="mt-4 space-y-4 text-xs text-slate-700">
+                <p className="leading-relaxed">
+                  {t3(methodology.summary_pt, methodology.summary_en, methodology.summary_fr)}
+                </p>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="font-bold text-[#0B2265]">{methodology.calculation_principles.formula_name}</p>
+                    <p className="mt-1 font-mono text-[11px] text-slate-800">{methodology.calculation_principles.formula_expr}</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <p className="font-bold text-[#0B2265]">{t3("Política Cambial (USD vs AOA)", "FX Policy (USD vs AOA)", "Politique de Change")}</p>
+                    <p className="mt-1 leading-relaxed">
+                      {t3(
+                        methodology.calculation_principles.fx_policy_pt,
+                        methodology.calculation_principles.fx_policy_en,
+                        methodology.calculation_principles.fx_policy_fr,
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 p-3">
+                    <p className="font-bold text-slate-900">{t3("Dividendos & Eventos Corporativos", "Dividends & Corporate Actions", "Dividendes & Événements")}</p>
+                    <p className="mt-1">{t3(methodology.calculation_principles.dividend_treatment_pt, methodology.calculation_principles.dividend_treatment_en, methodology.calculation_principles.dividend_treatment_en)}</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 p-3">
+                    <p className="font-bold text-slate-900">{t3("Rebalanceamento & Governança", "Rebalancing & Governance", "Rééquilibrage & Gouvernance")}</p>
+                    <p className="mt-1">{t3(methodology.calculation_principles.rebalance_schedule_pt, methodology.calculation_principles.rebalance_schedule_en, methodology.calculation_principles.rebalance_schedule_en)}</p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-slate-200">
+                  <table className="w-full border-collapse text-left text-[11px]">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-100 font-bold text-slate-700">
+                        <th className="p-2">{t3("Índice", "Index", "Indice")}</th>
+                        <th className="p-2">{t3("Moeda", "CCY", "Devise")}</th>
+                        <th className="p-2">{t3("Universo & Ponderação", "Universe & Weighting", "Univers & Pondération")}</th>
+                        <th className="p-2">{t3("Retorno", "Return", "Rendement")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {methodology.indices.map((row) => (
+                        <tr key={row.code} className="border-b border-slate-100 last:border-0">
+                          <td className="p-2 font-bold text-[#0B2265]">{row.code}</td>
+                          <td className="p-2 font-mono">{row.currency}</td>
+                          <td className="p-2">{t3(row.universe_pt, row.universe_en, row.universe_en)} · {row.weighting}</td>
+                          <td className="p-2">{row.return_type}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <span className="text-[11px] text-slate-500">
+                    {t3(methodology.calculation_principles.data_governance_pt, methodology.calculation_principles.data_governance_en, methodology.calculation_principles.data_governance_en)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const blob = new Blob([JSON.stringify(methodology, null, 2)], { type: "application/json" });
+                      const u = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = u;
+                      a.download = `${methodology.document_id}.json`;
+                      a.click();
+                      URL.revokeObjectURL(u);
+                    }}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0B2265] px-3 py-1.5 text-[11px] font-bold text-white hover:opacity-90"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {t3("Descarregar Spec JSON", "Download Spec JSON", "Télécharger Spec")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="py-8 text-center text-xs text-slate-500">
+                <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-[#0B2265]" />
+                {t3("A carregar especificação metodológica...", "Loading methodology specification...", "Chargement de la méthodologie...")}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
     </Card>
   );
 }

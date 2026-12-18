@@ -9,6 +9,7 @@ import {
   ArrowUpRight,
   BarChart3,
   Building2,
+  Info,
   ShieldCheck,
 } from "lucide-react";
 
@@ -33,6 +34,7 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
   const [snapshot, setSnapshot] = useState<PublicMarketsSnapshotResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  const [selectedMultiple, setSelectedMultiple] = useState<"ev_ebitda" | "pe_ratio" | "dividend_yield_pct" | "beta" | null>("pe_ratio");
 
   useEffect(() => {
     let active = true;
@@ -131,6 +133,33 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                 </div>
               </div>
 
+              {c.analytics_360?.provenance_audit ? (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/80 bg-amber-50/70 px-3.5 py-2.5 text-xs">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={c.analytics_360.provenance_audit.data_mode === "official_synced_bulletin" ? "success" : "warning"}>
+                      {t3(
+                        c.analytics_360.provenance_audit.badge_pt,
+                        c.analytics_360.provenance_audit.badge_en,
+                        c.analytics_360.provenance_audit.badge_fr,
+                      )}
+                    </Badge>
+                    <span className="font-semibold text-zinc-800">
+                      {c.analytics_360.provenance_audit.source_provider}
+                    </span>
+                    <span className="text-zinc-500">
+                      · {t3("Período", "Period", "Période")}: {c.analytics_360.provenance_audit.reporting_period}
+                    </span>
+                  </div>
+                  <span className="text-[11px] text-zinc-600">
+                    {t3(
+                      c.analytics_360.provenance_audit.reconciliation_note_pt,
+                      c.analytics_360.provenance_audit.reconciliation_note_en,
+                      c.analytics_360.provenance_audit.reconciliation_note_en,
+                    )}
+                  </span>
+                </div>
+              ) : null}
+
               <div className="mt-6">
                 <PriceChartPro
                   key={c.ticker}
@@ -166,23 +195,81 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
               </div>
 
               <div className="mt-5 grid gap-3 sm:grid-cols-4">
-                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
-                  <p className="text-zinc-500">EV / EBITDA</p>
-                  <p className="mt-0.5 font-mono text-base font-bold text-[#0B2265]">{c.ev_ebitda?.toFixed(2) ?? "—"}x</p>
-                </div>
-                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
-                  <p className="text-zinc-500">{t3("Rácio P / L (P/E)", "P / E Ratio", "Ratio P / E")}</p>
-                  <p className="mt-0.5 font-mono text-base font-bold text-zinc-900">{c.pe_ratio?.toFixed(2) ?? "—"}x</p>
-                </div>
-                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
-                  <p className="text-zinc-500">{t3("Rent. Dividendo", "Dividend Yield", "Rendement Dividende")}</p>
-                  <p className="mt-0.5 font-mono text-base font-bold text-emerald-700">{c.dividend_yield_pct?.toFixed(1) ?? "—"}%</p>
-                </div>
-                <div className="rounded-xl border border-zinc-200 p-3 text-xs">
-                  <p className="text-zinc-500">{t3("Beta (CAPM)", "Beta (CAPM)", "Bêta (MEDAF)")}</p>
-                  <p className="mt-0.5 font-mono text-base font-bold text-zinc-900">{c.beta.toFixed(2)}</p>
-                </div>
+                {(
+                  [
+                    {
+                      key: "ev_ebitda" as const,
+                      label: "EV / EBITDA",
+                      val: `${c.ev_ebitda?.toFixed(2) ?? "—"}x`,
+                      cls: "text-[#0B2265]",
+                    },
+                    {
+                      key: "pe_ratio" as const,
+                      label: t3("Rácio P / L (P/E)", "P / E Ratio", "Ratio P / E"),
+                      val: `${c.pe_ratio?.toFixed(2) ?? "—"}x`,
+                      cls: "text-zinc-900",
+                    },
+                    {
+                      key: "dividend_yield_pct" as const,
+                      label: t3("Rent. Dividendo", "Dividend Yield", "Rendement Dividende"),
+                      val: `${c.dividend_yield_pct?.toFixed(1) ?? "—"}%`,
+                      cls: "text-emerald-700",
+                    },
+                    {
+                      key: "beta" as const,
+                      label: t3("Beta (CAPM)", "Beta (CAPM)", "Bêta (MEDAF)"),
+                      val: c.beta.toFixed(2),
+                      cls: "text-zinc-900",
+                    },
+                  ]
+                ).map((item) => {
+                  const isSel = selectedMultiple === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setSelectedMultiple(isSel ? null : item.key)}
+                      className={`rounded-xl border p-3 text-left text-xs transition ${
+                        isSel
+                          ? "border-[#0B2265] bg-slate-50 ring-1 ring-[#0B2265]/20"
+                          : "border-zinc-200 hover:border-zinc-300"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1 text-zinc-500">
+                        <span>{item.label}</span>
+                        <Info className="h-3.5 w-3.5 text-[#0B2265]" />
+                      </div>
+                      <p className={`mt-0.5 font-mono text-base font-bold ${item.cls}`}>{item.val}</p>
+                    </button>
+                  );
+                })}
               </div>
+
+              {selectedMultiple && c.analytics_360?.multiples_breakdown?.[selectedMultiple] ? (
+                (() => {
+                  const mb = c.analytics_360.multiples_breakdown[selectedMultiple]!;
+                  return (
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/80 px-4 py-3 text-xs">
+                      <div>
+                        <p className="font-bold text-[#0B2265]">
+                          {t3("Auditor de Cálculo & Proveniência", "Calculation & Provenance Audit", "Audit du Calcul & Source")} · {t3(mb.formula_pt, mb.formula_en, mb.formula_en)}
+                        </p>
+                        <p className="mt-0.5 text-zinc-600">
+                          {mb.numerator_label}:{" "}
+                          <strong className="font-mono">
+                            {mb.numerator_value.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {mb.currency}
+                          </strong>{" "}
+                          · {mb.denominator_label}:{" "}
+                          <strong className="font-mono">
+                            {mb.denominator_value.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {mb.currency}
+                          </strong>
+                        </p>
+                      </div>
+                      <Badge variant="info">{mb.period}</Badge>
+                    </div>
+                  );
+                })()
+              ) : null}
 
               {c.analytics_360?.shareholders?.length || c.analytics_360?.subsidiaries?.length ? (
                 <div className="mt-5 grid gap-4 border-t border-zinc-200 pt-5 md:grid-cols-2">
@@ -232,16 +319,16 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                 <div className="max-w-2xl">
                   <h2 className="font-[family-name:var(--font-poppins)] text-xl font-bold">
                     {t3(
-                      "Desbloqueie Demonstrações Financeiras 3 Anos, Screener de Pares & Injecção DCF",
-                      "Unlock 3-Year Financials, Peer Screener & DCF Injection",
-                      "Débloquez États Financiers 3 Ans, Screener & Injection DCF",
+                      "Terminal Quantitativo Completo: Markowitz, VaR, Research & Economia Real",
+                      "Full Quant Terminal: Markowitz, VaR, Research & Real-Economy Bridge",
+                      "Terminal Quant Complet : Markowitz, VaR, Research & Économie Réelle",
                     )}
                   </h2>
                   <p className="mt-1 text-xs text-white/75">
                     {t3(
-                      "Acesso desde 5.000 Kz (Passe 24h) ou 35.000 Kz/mês (Investidor) via Multicaixa Express.",
-                      "Access starting at 5,000 AOA (24h Pass) or 35,000 AOA/month via AppyPay.",
-                      "Accès dès 5 000 Kz (Pass 24h) ou 35 000 Kz/mois.",
+                      "Inclui Optimizador de Carteiras (IAC Lei 14/25), Stress FX, Curva Soberana Nelson-Siegel, Research Hub SADC e comparação com projectos ViabilizA+ a partir de 5.000 Kz (Passe 24h).",
+                      "Includes Markowitz Optimizer (Law 14/25), FX Stress, Nelson-Siegel Yield Curve, SADC Research Hub, and Real-Economy project benchmarking from 5,000 AOA (24h Pass).",
+                      "Inclut Markowitz, VaR/CVaR, courbe Nelson-Siegel, Research SADC et comparaison avec projets ViabilizA+ dès 5 000 Kz (Pass 24h).",
                     )}
                   </p>
                 </div>
