@@ -136,7 +136,7 @@ export function FinancierPortfolioView() {
             {[
               {
                 label: t("financier.statExposure"),
-                value: formatMoney(parseFloat(data.stats.total_exposure || "0"), "AOA"),
+                value: formatMoney(parseFloat(data.stats.total_exposure || "0"), data.items[0]?.currency || "AOA"),
                 icon: Activity,
               },
               { label: t("financier.statusOnTrack"), value: String(data.stats.on_track), icon: Sparkles },

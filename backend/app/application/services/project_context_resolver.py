@@ -46,6 +46,12 @@ class ProjectContextResolver:
             raise AuthorizationError("Não tem acesso a este projeto")
         return ProjectContext(actor, project, is_shared)
 
+    def require_read(self, ctx: ProjectContext) -> None:
+        if not self._project_policy.can_view(
+            ctx.actor, ctx.project, is_shared=ctx.is_shared
+        ):
+            raise AuthorizationError("Não tem acesso a este projeto")
+
     def require_ingest(self, ctx: ProjectContext) -> None:
         if not self._ingestion_policy.can_ingest(ctx.actor, ctx.project):
             raise AuthorizationError("Não tem permissão para ingerir dados neste projeto")

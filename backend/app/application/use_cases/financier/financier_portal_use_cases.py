@@ -559,7 +559,7 @@ def _ensure_disbursement_ceiling_and_covenants(
             (
                 (d.paid_amount if d.status == "paid" and d.paid_amount > 0 else (d.approved_amount or d.requested_amount))
                 for d in existing
-                if d.status in ("pending", "under_review", "approved", "paid")
+                if d.status in ("requested", "pending", "under_review", "approved", "paid")
                 and (exclude_disbursement_id is None or d.id != exclude_disbursement_id)
             ),
             Decimal("0"),
@@ -687,12 +687,14 @@ class UpdateFinancingDisbursementUseCase:
             raise EntityNotFoundError("Utilizador", str(actor_id))
         if actor.role.value not in ("bank", "admin", "financial"):
             raise AuthorizationError("Sem permissão para actualizar desembolso")
-        if status in ("approved", "paid", "rejected") and actor.role.value == "financial":
+        if status in ("approved", "paid", "rejected") and actor.role.value not in ("admin", "bank"):
             raise AuthorizationError("Análise bancária reservada ao perfil instituição")
 
         row = self._disbursements.find_by_id(disbursement_id)
         if row is None:
             raise EntityNotFoundError("Desembolso", str(disbursement_id))
+        if row.status in ("paid", "rejected"):
+            raise ValidationError(f"Desembolso já encerrado no estado '{row.status}' e não pode ser reprocessado.")
         financing = self._financing.find_by_id(row.financing_id)
         if financing is None:
             raise EntityNotFoundError("Financiamento", str(row.financing_id))

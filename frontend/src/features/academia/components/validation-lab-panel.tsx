@@ -37,7 +37,7 @@ import type { IpoMandate } from "@/lib/types/ipo";
 import type { Project } from "@/lib/types/project";
 
 interface ValidationLabPanelProps {
-  language: "pt" | "en";
+  language: "pt" | "en" | "fr";
   initialSourceType?: "manual" | "ipo_mandate" | "project";
   initialSourceId?: string;
 }

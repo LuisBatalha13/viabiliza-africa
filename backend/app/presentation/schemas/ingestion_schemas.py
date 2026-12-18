@@ -107,7 +107,7 @@ class WbsItemSchema(Schema):
 class WbsConverseSchema(Schema):
     message = fields.String(load_default="", validate=validate.Length(max=4000))
     blueprint_key = fields.String(allow_none=True, load_default=None, validate=validate.Length(max=80))
-    language = fields.String(load_default="pt", validate=validate.OneOf(["pt", "en"]))
+    language = fields.String(load_default="pt", validate=validate.OneOf(["pt", "en", "fr"]))
     current_items = fields.List(fields.Nested(WbsItemSchema), load_default=None)
 
 

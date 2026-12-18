@@ -65,9 +65,9 @@ export function VerifyBudgetClient({ hash }: { hash: string }) {
           setError(
             tri(
               locale,
-              "A verificação demorou demasiado. Use o IP actual do PC na rede (ex.: 192.168.1.185), não um IP antigo.",
-              "Verification timed out. Use the PC's current LAN IP (e.g. 192.168.1.185), not an old IP.",
-              "La vérification a expiré. Utilisez l'adresse IP actuelle du serveur.",
+              "A verificação demorou demasiado. Verifique a ligação à internet ou tente novamente dentro de instantes.",
+              "Verification timed out. Please check your connection and try again shortly.",
+              "La vérification a expiré. Veuillez vérifier votre connexion et réessayer dans un instant.",
             ),
           );
         } else {

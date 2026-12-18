@@ -9,6 +9,7 @@ from app.domain.catalog.report_cover_catalog import COVER_MODELS, DIVIDER_PRESET
 from app.domain.enums.report_deliverable import ReportDeliverable
 from app.domain.enums.report_template import ReportTemplate
 from app.domain.enums.user_role import UserRole
+from app.domain.exceptions.domain_exceptions import ValidationError
 from app.presentation.decorators.rbac import require_auth, require_roles
 from app.presentation.schemas.report_schemas import (
     GenerateReportSchema,
@@ -64,8 +65,11 @@ def update_report_branding(project_id: UUID):
 @reports_bp.get("/api/v1/projects/<uuid:project_id>/reports")
 @require_auth
 def list_reports(project_id: UUID):
-    limit = min(max(int(request.args.get("limit", 20)), 1), 100)
-    offset = max(int(request.args.get("offset", 0)), 0)
+    try:
+        limit = min(max(int(request.args.get("limit", 20)), 1), 100)
+        offset = max(int(request.args.get("offset", 0)), 0)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Parâmetros limit/offset devem ser inteiros válidos.") from exc
     container: Container = reports_bp.container  # type: ignore[attr-defined]
     result = container.list_reports_use_case.execute(
         actor_id=g.current_user.id,

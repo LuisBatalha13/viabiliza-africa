@@ -396,11 +396,29 @@ def compute_ipo_valuation(
             row_vals[f"g_{round(g_j * 100, 1)}%"] = round(max(0.0, ev_cell - net_debt), 2)
         sensitivity_grid.append({"wacc_pct": round(w_i * 100.0, 2), **row_vals})
 
-    # Cenários Optimista / Base / Pessimista
+    # Cenários Optimista / Base / Pessimista (trilingue)
     scenarios = {
-        "pessimistic": {"label": "Pessimista", "ev": round(ev_dcf_blend * 0.78, 2), "equity_value": round(max(0.0, ev_dcf_blend * 0.78 - net_debt), 2)},
-        "base": {"label": "Base", "ev": ev_dcf_blend, "equity_value": eq_dcf},
-        "optimistic": {"label": "Optimista", "ev": round(ev_dcf_blend * 1.24, 2), "equity_value": round(max(0.0, ev_dcf_blend * 1.24 - net_debt), 2)},
+        "pessimistic": {
+            "label": "Pessimista",
+            "label_en": "Bear Case",
+            "label_fr": "Scénario Pessimiste",
+            "ev": round(ev_dcf_blend * 0.78, 2),
+            "equity_value": round(max(0.0, ev_dcf_blend * 0.78 - net_debt), 2),
+        },
+        "base": {
+            "label": "Base",
+            "label_en": "Base Case",
+            "label_fr": "Scénario de Base",
+            "ev": ev_dcf_blend,
+            "equity_value": eq_dcf,
+        },
+        "optimistic": {
+            "label": "Optimista",
+            "label_en": "Bull Case",
+            "label_fr": "Scénario Optimiste",
+            "ev": round(ev_dcf_blend * 1.24, 2),
+            "equity_value": round(max(0.0, ev_dcf_blend * 1.24 - net_debt), 2),
+        },
     }
 
     # ── Múltiplos Comparáveis (EV/EBITDA, EV/Revenue, P/E, PEG, P/BV, P/Sales) ─
@@ -701,6 +719,11 @@ def compute_ipo_valuation(
                 "Ready for regulatory filing and institutional roadshow."
                 if readiness_score_pct >= 80.0 and audit_years_met
                 else "Complete pending Due Diligence and Corporate Governance items prior to exchange filing."
+            ),
+            "recommendation_fr": (
+                "Prêt pour le dépôt réglementaire et le roadshow institutionnel."
+                if readiness_score_pct >= 80.0 and audit_years_met
+                else "Compléter les éléments en attente de Due Diligence et Gouvernance avant l'introduction."
             ),
         },
         "data_provenance": {

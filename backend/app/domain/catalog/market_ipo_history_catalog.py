@@ -199,13 +199,13 @@ def synthesize_multiyear_daily_series(
         # Série sintética determinística desde 2022-01-03 com trajectória plausível até prev_px
         raw_anchors = [(start_dt, meta["ipo_price"], "BASE_2022")]
 
-    # Garante âncoras finais até prev_close e latest_price
-    prev_biz = end_dt - timedelta(days=1)
-    while prev_biz.weekday() >= 5:
-        prev_biz -= timedelta(days=1)
+    # Garante âncoras finais até prev_close e latest_price (mantendo prev_biz < today_biz ao fim de semana)
     today_biz = end_dt
     while today_biz.weekday() >= 5:
         today_biz -= timedelta(days=1)
+    prev_biz = min(end_dt - timedelta(days=1), today_biz - timedelta(days=1))
+    while prev_biz.weekday() >= 5:
+        prev_biz -= timedelta(days=1)
 
     if raw_anchors[-1][0] < prev_biz:
         raw_anchors.append((prev_biz, prev_px, None))

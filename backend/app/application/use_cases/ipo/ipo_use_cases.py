@@ -51,6 +51,15 @@ def _serialize_mandate(m: IpoMandate) -> dict[str, Any]:
     return data
 
 
+def _safe_dataroom_segment(raw: str | None, default: str) -> str:
+    import os
+    cleaned = os.path.basename((raw or "").replace("\\", "/").strip())
+    cleaned = "".join(c if c.isalnum() or c in "._- " else "_" for c in cleaned).strip(" .")
+    if not cleaned or cleaned in (".", ".."):
+        return default
+    return cleaned[:120]
+
+
 def _authorize_mandate(m: IpoMandate, user: User) -> None:
     if user.role == UserRole.ADMIN:
         return
@@ -554,13 +563,14 @@ class UploadIpoDataroomFileUseCase:
             raise ValidationError("Formato não permitido. Use PDF, DOCX, XLSX, CSV, PNG ou JPG.")
 
         sha256 = hashlib.sha256(raw_bytes).hexdigest()
-        resolved_folder = (folder or "").strip() or _resolve_folder(checklist_code)
+        resolved_folder = _safe_dataroom_segment(folder, _resolve_folder(checklist_code))
+        safe_filename = _safe_dataroom_segment(filename, f"documento.{ext}")
         saved = self._dr.create(
             mandate_id=mandate_id,
             owner_id=user.id,
             checklist_code=(checklist_code or "").strip() or None,
             folder=resolved_folder,
-            filename=filename or f"documento.{ext}",
+            filename=safe_filename,
             content_type=content_type or "application/octet-stream",
             size_bytes=len(raw_bytes),
             sha256_hash=sha256,
@@ -709,7 +719,9 @@ class ExportIpoDataroomZipUseCase:
                 if not loaded:
                     continue
                 _, raw = loaded
-                arcname = f"{f_meta.folder}/{f_meta.filename}"
+                safe_f = _safe_dataroom_segment(f_meta.folder, "09_Anexos")
+                safe_n = _safe_dataroom_segment(f_meta.filename, "documento.bin")
+                arcname = f"{safe_f}/{safe_n}"
                 zf.writestr(arcname, raw)
                 index_lines.append(
                     f" - {arcname} | {f_meta.size_bytes} bytes | SHA-256: {f_meta.sha256_hash} | Item: {f_meta.checklist_code or '-'}"

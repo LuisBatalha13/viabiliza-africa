@@ -36,6 +36,7 @@ from app.domain.catalog.signatory_compliance import (
 from app.infrastructure.pdf.bfa_template_asset import get_bfa_template_bytes
 from app.infrastructure.pdf.editorial_layouts import (
     build_pareto_cover_for_bundle,
+    build_pareto_signatory_box,
     draw_pareto_cover_background,
     extract_pareto_cover_context,
 )
@@ -925,6 +926,39 @@ class BfaReportPdf(PdfReportBuilder):
                 ParagraphStyle("BfaDreSig", fontName="Helvetica", fontSize=7.0, leading=9.5, textColor=self.BFA_NAVY),
             )
         )
+        # Subscrição Técnica & Balanço Previsional Resumido (quando disponível)
+        bs_list = (self.data.cash_flows or {}).get("balance_sheet") or []
+        if bs_list:
+            self.elements.append(Spacer(1, 0.2 * cm))
+            self.elements.append(Paragraph(self._t("3.2. Balanço Previsional Sintético (PGC/IFRS)", "3.2. Projected Summary Balance Sheet (PGC/IFRS)"), self.styles["BfaSubchapter"]))
+            bs_show = [b for b in bs_list if int(b.get("year", 0)) > 0][:5] or bs_list[:5]
+            bs_lbl_w = 5.0 * cm if len(bs_show) <= 5 else 4.2 * cm
+            bs_val_w = (17.5 * cm - bs_lbl_w) / max(1, len(bs_show))
+            bs_rows = [
+                [Paragraph(self._t("<b>TOTAL DO ACTIVO</b>", "<b>TOTAL ASSETS</b>"), self.styles["BfaCellBold"])]
+                + [Paragraph(f"<b>{self._safe_money(b.get('total_assets', 0))}</b>", self.styles["BfaCellRight"]) for b in bs_show],
+                [Paragraph(self._t("Capitais Próprios Totais", "Total Equity"), self.styles["BfaCellText"])]
+                + [Paragraph(self._safe_money(float(b.get("share_capital", 0)) + float(b.get("retained_earnings", 0)) + float(b.get("net_income_yr", 0))), self.styles["BfaCellRight"]) for b in bs_show],
+                [Paragraph(self._t("Passivo Total (L/P & Corrente)", "Total Liabilities"), self.styles["BfaCellText"])]
+                + [Paragraph(self._safe_money(float(b.get("debt_long_term", 0)) + float(b.get("current_liabilities", 0))), self.styles["BfaCellRight"]) for b in bs_show],
+            ]
+            self.elements.append(
+                self._bfa_table(
+                    [self._t("POSIÇÃO PATRIMONIAL", "BALANCE SHEET ITEM")] + [f"{self._t('ANO', 'YR')} {int(b.get('year', idx + 1))}" for idx, b in enumerate(bs_show)],
+                    bs_rows,
+                    col_widths=[bs_lbl_w] + [bs_val_w] * len(bs_show),
+                )
+            )
+            self.elements.append(Spacer(1, 0.14 * cm))
+            self.elements.append(
+                build_pareto_signatory_box(
+                    self._sig_profile(),
+                    lang=self.lang,
+                    statement_kind="balanco",
+                    theme=self.theme,
+                    width=17.5 * cm,
+                )
+            )
         self._bfa_footer(5)
 
         # =========================================================================
@@ -1214,6 +1248,43 @@ class BfaReportPdf(PdfReportBuilder):
             self.elements.append(qr_cell)
 
         self._bfa_footer(8)
+
+        # Contracapa Institucional BFA com Cédula Profissional & Selo Criptográfico
+        self.elements.append(PageBreak())
+        self.elements.append(Spacer(1, 1.5 * cm))
+        self.elements.append(
+            Paragraph(
+                f"<b>{self._t('CONTRACAPA INSTITUCIONAL &amp; CERTIFICAÇÃO TÉCNICA (AVISO BNA 10/2020)', 'INSTITUTIONAL BACK COVER &amp; TECHNICAL CERTIFICATION (BNA 10/2020)')}</b>",
+                ParagraphStyle("BfaBackHdr", fontName="Helvetica-Bold", fontSize=11, alignment=TA_CENTER, textColor=self.BFA_NAVY, spaceAfter=12),
+            )
+        )
+        self.elements.append(
+            Paragraph(
+                self._t(
+                    f"Dossiê económico-financeiro submetido para apreciação bancária junto do <b>Banco de Fomento Angola (BFA)</b>, estruturado pela plataforma <b>ViabilizA+ África</b> para <b>{_xml_esc(p.company_name or p.name)}</b>.",
+                    f"Bankable feasibility dossier prepared for credit review by <b>Banco de Fomento Angola (BFA)</b> via the <b>ViabilizA+ Africa</b> platform for <b>{_xml_esc(p.company_name or p.name)}</b>.",
+                    f"Dossier bancable préparé pour examen de crédit auprès de <b>Banco de Fomento Angola (BFA)</b> via la plateforme <b>ViabilizA+ Africa</b> pour <b>{_xml_esc(p.company_name or p.name)}</b>.",
+                ),
+                self.styles["BfaBody"],
+            )
+        )
+        self.elements.append(Spacer(1, 0.4 * cm))
+        self.elements.append(
+            build_pareto_signatory_box(
+                self._sig_profile(),
+                lang=self.lang,
+                statement_kind="termo",
+                theme=self.theme,
+                width=17.5 * cm,
+            )
+        )
+        self.elements.append(Spacer(1, 0.4 * cm))
+        self.elements.append(
+            Paragraph(
+                f"<font size=7 color='#475569'>SHA-256: {_xml_esc(str(v_hash))} · {_xml_esc(self.verification_url)}</font>",
+                ParagraphStyle("BfaBackHash", fontName="Helvetica", fontSize=7, alignment=TA_CENTER, textColor=colors.HexColor("#475569")),
+            )
+        )
 
     def _build_cover_pdf(self) -> bytes:
         """Gera a folha de capa editorial minimalista Pareto para o dossiê oficial BFA."""

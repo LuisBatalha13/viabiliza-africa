@@ -594,16 +594,21 @@ export function AeoObservatoryPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(sel.top_reforms ?? []).map((rf) => (
+                  {(sel.top_reforms ?? []).map((rf) => {
+                    const rfAny = rf as typeof rf & { title_en?: string; title_fr?: string };
+                    return (
                     <tr key={rf.rank} className="border-b border-slate-100 hover:bg-slate-50">
                       <td className="p-2 text-center font-bold text-[#0B2265]">{rf.rank}</td>
-                      <td className="p-2 font-medium text-slate-900">{rf.title_pt}</td>
+                      <td className="p-2 font-medium text-slate-900">
+                        {tri(locale, rf.title_pt, rfAny.title_en ?? rf.title_pt, rfAny.title_fr ?? rfAny.title_en ?? rf.title_pt)}
+                      </td>
                       <td className="p-2 text-right font-bold text-emerald-700">+{rf.gdp_impact_pp.toFixed(2)} pp</td>
                       <td className="p-2 text-slate-600">{rf.fiscal_cost}</td>
                       <td className="p-2 text-slate-600">{localizeHorizon(rf.horizon)}</td>
                       <td className="p-2 text-right font-bold text-[#0B2265]">{rf.priority_score}</td>
                     </tr>
-                  ))}
+                  );
+                  })}
                 </tbody>
               </table>
             </div>

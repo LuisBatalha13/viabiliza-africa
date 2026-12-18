@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { Button } from "@/components/ui/button";
@@ -136,7 +137,7 @@ export function FinancierDisbursementsPage() {
       await financierApi.updateDisbursement(id, { status });
       await load();
     } catch (e) {
-      alert(e instanceof ApiError ? e.message : t("common.error"));
+      toast.error(e instanceof ApiError ? e.message : t("common.error"));
     }
   }
 

@@ -468,8 +468,20 @@ def optimize_markowitz_portfolio(
         samples=240,
     )
 
-    # Fronteira Eficiente (20 pontos entre Min-Var e Retorno Máximo alcançável)
-    w_min_var = _optimize_weights(rets, cov, rf, objective="min_variance", max_weight=max_w, seed=11, samples=160)
+    # Fronteira Eficiente (20 pontos entre Min-Var e Retorno Máximo alcançável com restrições consistentes)
+    w_min_var = _optimize_weights(
+        rets,
+        cov,
+        rf,
+        objective="min_variance",
+        max_weight=max_w,
+        state_exps=state_exps,
+        max_state_exposure_pct=max_state_exposure_pct,
+        full_exit_days=full_exit_days,
+        max_exit_days=max_exit_days,
+        seed=11,
+        samples=160,
+    )
     r_min, _, _ = _portfolio_stats(w_min_var, rets, cov, rf)
     top_k = max(1, min(n, int(math.ceil(1.0 / max_w))))
     sorted_rets = sorted(rets, reverse=True)
@@ -487,6 +499,10 @@ def optimize_markowitz_portfolio(
             objective="target_return",
             target_return=tgt,
             max_weight=max_w,
+            state_exps=state_exps,
+            max_state_exposure_pct=max_state_exposure_pct,
+            full_exit_days=full_exit_days,
+            max_exit_days=max_exit_days,
             seed=100 + idx,
             samples=110,
         )
@@ -504,7 +520,7 @@ def optimize_markowitz_portfolio(
             }
         )
 
-    # Bootstrap de Estabilidade (100 simulações determinísticas nos retornos esperados)
+    # Bootstrap de Estabilidade (100 simulações determinísticas sob as mesmas restrições)
     rng_boot = random.Random(777)
     boot_weights: list[list[float]] = [[] for _ in range(n)]
     runs = max(10, min(150, int(bootstrap_runs)))
@@ -517,6 +533,10 @@ def optimize_markowitz_portfolio(
             objective=objective,
             target_return=target_r,
             max_weight=max_w,
+            state_exps=state_exps,
+            max_state_exposure_pct=max_state_exposure_pct,
+            full_exit_days=full_exit_days,
+            max_exit_days=max_exit_days,
             seed=1000 + b_idx,
             samples=55,
         )
@@ -586,8 +606,9 @@ def compute_portfolio_backtest(
     months: int = 12,
     benchmark_annual_ret_pct: float = 14.2,
     benchmark_annual_vol_pct: float = 13.5,
+    asset_monthly_returns: dict[str, list[float]] | None = None,
 ) -> dict[str, Any]:
-    """Backtest histórico simulado (12 meses, Base 100) comparando Ótima vs Atual vs Benchmark IVBA-AO."""
+    """Backtest histórico (Base 100) combinando séries OHLCV mensais reais (quando disponíveis) com calibração paramétrica."""
     clean = _normalize_and_dedup_assets(assets)
     n = len(clean)
     if n < 2:
@@ -605,6 +626,16 @@ def compute_portfolio_backtest(
     cov = _build_covariance(clean)
     r_opt, v_opt, _ = _portfolio_stats(w_opt, rets, cov, 0.12)
     r_cur, v_cur, _ = _portfolio_stats(w_cur, rets, cov, 0.12)
+
+    hist_clean: dict[str, list[float]] = {}
+    if asset_monthly_returns:
+        for raw_k, seq in asset_monthly_returns.items():
+            k = str(raw_k or "").strip().upper()
+            vals = [max(-0.35, min(0.60, float(x))) for x in (seq or []) if isinstance(x, (int, float)) and math.isfinite(float(x))]
+            if k and vals:
+                hist_clean[k] = vals[-m_cnt:]
+
+    hist_backed_codes = [str(a["code"]).upper() for a in clean if str(a["code"]).upper() in hist_clean]
 
     rng = random.Random(202612)
     nav_opt = 100.0
@@ -638,13 +669,30 @@ def compute_portfolio_backtest(
 
     for idx in range(1, m_cnt + 1):
         z_common = rng.gauss(0.0, 1.0)
-        z_opt = 0.72 * z_common + 0.28 * rng.gauss(0.0, 1.0)
-        z_cur = 0.78 * z_common + 0.22 * rng.gauss(0.0, 1.0)
         z_bm = 0.85 * z_common + 0.15 * rng.gauss(0.0, 1.0)
-
-        m_opt = max(-0.25, mu_opt + sig_opt * z_opt)
-        m_cur = max(-0.25, mu_cur + sig_cur * z_cur)
         m_bm = max(-0.25, mu_bm + sig_bm * z_bm)
+
+        if hist_backed_codes:
+            asset_rets_m: list[float] = []
+            for i, a in enumerate(clean):
+                code_u = str(a["code"]).upper()
+                seq = hist_clean.get(code_u)
+                used = len(seq) if seq else 0
+                offset = m_cnt - used
+                if seq and (idx - 1) >= offset:
+                    asset_rets_m.append(seq[(idx - 1) - offset])
+                else:
+                    mu_i = rets[i] / 12.0
+                    sig_i = (float(a["volatility_pct"]) / 100.0) / sqrt_12
+                    z_i = 0.72 * z_common + 0.28 * rng.gauss(0.0, 1.0)
+                    asset_rets_m.append(max(-0.25, mu_i + sig_i * z_i))
+            m_opt = max(-0.25, sum(w_opt[i] * asset_rets_m[i] for i in range(n)))
+            m_cur = max(-0.25, sum(w_cur[i] * asset_rets_m[i] for i in range(n)))
+        else:
+            z_opt = 0.72 * z_common + 0.28 * rng.gauss(0.0, 1.0)
+            z_cur = 0.78 * z_common + 0.22 * rng.gauss(0.0, 1.0)
+            m_opt = max(-0.25, mu_opt + sig_opt * z_opt)
+            m_cur = max(-0.25, mu_cur + sig_cur * z_cur)
 
         nav_opt *= 1.0 + m_opt
         nav_cur *= 1.0 + m_cur
@@ -676,6 +724,8 @@ def compute_portfolio_backtest(
     return {
         "months": m_cnt,
         "benchmark_label": "IVBA-AO / SADC Composite",
+        "methodology": "hybrid_historical_equity_calibrated" if hist_backed_codes else "calibrated_stochastic",
+        "history_backed_assets": hist_backed_codes,
         "series": series,
         "summary": {
             "optimal_total_return_pct": round(opt_tot, 2),

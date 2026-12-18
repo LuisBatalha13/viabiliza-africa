@@ -817,6 +817,53 @@ export const SCREEN_GUIDES: ScreenGuideDefinition[] = [
     },
   },
   {
+    id: "academia",
+    priority: 10,
+    match: (p) => p.startsWith("/academia"),
+    pt: {
+      title: "ViabilizA+ Academia & Validation Lab",
+      subtitle: "Manual oficial trilingue, programas OEA/OCPCA/OEAng, certificações e auditoria em Stata, R, EViews e Gretl.",
+      highlights: [
+        "Manual académico de modelação financeira, WACC, valuation e risco descarregável em PDF/DOCX.",
+        "Programas de certificação EAC (OEA), CCI (OCPCA) e Selo Técnico-Económico (OEAng).",
+        "Validation Lab integrado para exportar pacotes reproduzíveis Stata/R/EViews de estudos e IPOs.",
+      ],
+      steps: [
+        "Alterne entre 'Manual Académico Oficial' e 'Validation Lab' conforme o objectivo.",
+        "Pesquise fórmulas e notas de exame ou exporte o caderno académico completo no idioma pretendido.",
+        "No Validation Lab, escolha um projecto ou mandato IPO para gerar scripts estatísticos auditáveis.",
+      ],
+    },
+    en: {
+      title: "ViabilizA+ Academy & Validation Lab",
+      subtitle: "Official trilingual reference manual, OEA/OCPCA/OEAng programs, and Stata/R/EViews/Gretl audit lab.",
+      highlights: [
+        "Academic manual covering financial modeling, WACC, valuation and risk in PDF/DOCX.",
+        "Certification tracks with professional orders (EAC, CCI, Joint Technical-Economic Seal).",
+        "Built-in Validation Lab to export reproducible Stata, R, and EViews audit packages.",
+      ],
+      steps: [
+        "Switch between 'Academic Reference Manual' and 'Validation Lab' using the top tabs.",
+        "Search any formula or export the full reference manual in PT, EN, or FR.",
+        "Select a live study or IPO mandate in Validation Lab to run statistical cross-verification.",
+      ],
+    },
+    fr: {
+      title: "ViabilizA+ Académie & Validation Lab",
+      subtitle: "Manuel officiel trilingue, programmes OEA/OCPCA/OEAng et laboratoire d'audit Stata/R/EViews.",
+      highlights: [
+        "Manuel académique couvrant modélisation financière, CMPC, valorisation et risques en PDF/DOCX.",
+        "Parcours de certification professionnelle avec les ordres et universités partenaires.",
+        "Validation Lab intégré pour exporter des scripts reproductibles Stata, R et EViews.",
+      ],
+      steps: [
+        "Basculez entre le Manuel Académique et le Validation Lab en haut de l'écran.",
+        "Recherchez une formule ou téléchargez le manuel complet en PT, EN ou FR.",
+        "Sélectionnez un projet ou mandat IPO dans Validation Lab pour auditer les calculs.",
+      ],
+    },
+  },
+  {
     id: "fallback",
     priority: 0,
     match: () => true,

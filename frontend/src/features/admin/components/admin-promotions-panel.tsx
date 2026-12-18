@@ -138,7 +138,11 @@ export function AdminPromotionsPanel() {
             {t3("Campanhas de preços", "Pricing campaigns", "Campagnes tarifaires")}
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-zinc-500">
-            {locale === "pt" ? pricing_rules.description_pt : pricing_rules.description_en}
+            {locale === "pt"
+              ? pricing_rules.description_pt
+              : ((pricing_rules as { description_fr?: string }).description_fr && locale === "fr"
+                  ? (pricing_rules as { description_fr?: string }).description_fr
+                  : pricing_rules.description_en)}
           </p>
         </div>
         <div className="flex gap-2">

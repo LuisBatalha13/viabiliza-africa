@@ -31,6 +31,7 @@ from app.domain.catalog.signatory_compliance import (
 )
 from app.infrastructure.pdf.editorial_layouts import (
     build_pareto_cover_for_bundle,
+    build_pareto_signatory_box,
     draw_pareto_cover_background,
     extract_pareto_cover_context,
 )
@@ -1061,6 +1062,37 @@ class FadaReportPdf(PdfReportBuilder):
                 ParagraphStyle("FadaDreSig", fontName="Helvetica", fontSize=7.0, leading=9.4, textColor=self.FADA_GREEN),
             )
         )
+        bs_list = (self.data.cash_flows or {}).get("balance_sheet") or []
+        if bs_list:
+            self.elements.append(Spacer(1, 0.25 * cm))
+            self.elements.append(Paragraph(self._t("3.5.B. BALANÇO PREVISIONAL SINTÉTICO (PGC/IFRS)", "3.5.B. SUMMARY PROJECTED BALANCE SHEET"), self.styles["FadaSubchapter"]))
+            bs_show = [b for b in bs_list if int(b.get("year", 0)) > 0][:3] or bs_list[:3]
+            bs_rows = [
+                [Paragraph(self._t("<b>TOTAL DO ACTIVO</b>", "<b>TOTAL ASSETS</b>"), self.styles["FadaCellBold"])]
+                + [Paragraph(f"<b>{self._money(float(b.get('total_assets', 0)))}</b>", self.styles["FadaCellBold"]) for b in bs_show],
+                [self._t("Capitais Próprios", "Shareholders' Equity")]
+                + [self._money(float(b.get("share_capital", 0)) + float(b.get("retained_earnings", 0)) + float(b.get("net_income_yr", 0))) for b in bs_show],
+                [self._t("Passivo Total", "Total Liabilities")]
+                + [self._money(float(b.get("debt_long_term", 0)) + float(b.get("current_liabilities", 0))) for b in bs_show],
+            ]
+            w_num = 10.5 * cm / max(1, len(bs_show))
+            self.elements.append(
+                self._fada_table(
+                    [self._t("RUBRICA PATRIMONIAL", "BALANCE SHEET ITEM")] + [f"{self._t('ANO', 'YR')} {int(b.get('year', idx + 1))}" for idx, b in enumerate(bs_show)],
+                    bs_rows,
+                    col_widths=[6.5 * cm] + [w_num] * len(bs_show),
+                )
+            )
+            self.elements.append(Spacer(1, 0.14 * cm))
+            self.elements.append(
+                build_pareto_signatory_box(
+                    self._sig_profile(),
+                    lang=self.lang,
+                    statement_kind="balanco",
+                    theme=self.theme,
+                    width=17.0 * cm,
+                )
+            )
         self._fada_footer(9)
 
         # =========================================================================
@@ -1202,5 +1234,42 @@ class FadaReportPdf(PdfReportBuilder):
             self.elements.append(qr_cells[0])
 
         self._fada_footer(11)
+
+        # Contracapa Institucional FADA com Cédula Profissional & Selo Criptográfico
+        self.elements.append(PageBreak())
+        self.elements.append(Spacer(1, 1.5 * cm))
+        self.elements.append(
+            Paragraph(
+                f"<b>{self._t('CONTRACAPA INSTITUCIONAL FADA &amp; CERTIFICAÇÃO TÉCNICA', 'FADA INSTITUTIONAL BACK COVER &amp; TECHNICAL CERTIFICATION')}</b>",
+                ParagraphStyle("FadaBackHdr", fontName="Helvetica-Bold", fontSize=11, alignment=TA_CENTER, textColor=self.FADA_GREEN, spaceAfter=12),
+            )
+        )
+        self.elements.append(
+            Paragraph(
+                self._t(
+                    f"Estudo Técnico, Económico e Financeiro estruturado no âmbito do <b>Fundo de Apoio ao Desenvolvimento Agrário (FADA)</b> para <b>{_xml_esc(p.company_name or p.name)}</b> via <b>ViabilizA+ África</b>.",
+                    f"Technical, economic and financial feasibility study prepared for <b>FADA</b> financing appraisal on behalf of <b>{_xml_esc(p.company_name or p.name)}</b> via <b>ViabilizA+ Africa</b>.",
+                    f"Étude technico-économique structurée pour le financement <b>FADA</b> de <b>{_xml_esc(p.company_name or p.name)}</b> via <b>ViabilizA+ Africa</b>.",
+                ),
+                self.styles["FadaCellText"],
+            )
+        )
+        self.elements.append(Spacer(1, 0.4 * cm))
+        self.elements.append(
+            build_pareto_signatory_box(
+                self._sig_profile(),
+                lang=self.lang,
+                statement_kind="termo",
+                theme=self.theme,
+                width=17.0 * cm,
+            )
+        )
+        self.elements.append(Spacer(1, 0.4 * cm))
+        self.elements.append(
+            Paragraph(
+                f"<font size=7 color='#475569'>SHA-256: {_xml_esc(str(v_hash))} · {_xml_esc(self.verification_url)}</font>",
+                ParagraphStyle("FadaBackHash", fontName="Helvetica", fontSize=7, alignment=TA_CENTER, textColor=colors.HexColor("#475569")),
+            )
+        )
 
         return self.build_pdf()

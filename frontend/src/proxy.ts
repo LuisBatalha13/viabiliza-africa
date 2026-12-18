@@ -2,7 +2,24 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { sanitizeInternalRedirect } from "@/lib/auth/safe-redirect";
 
-const protectedPaths = ["/dashboard", "/admin", "/projects", "/conta", "/financiador", "/escritorio", "/importacoes"];
+const protectedPaths = [
+  "/dashboard",
+  "/admin",
+  "/projects",
+  "/conta",
+  "/financiador",
+  "/escritorio",
+  "/importacoes",
+  "/geo",
+  "/connect",
+  "/investcontrol",
+  "/ipo",
+  "/mercados",
+  "/preferencias",
+  "/academia",
+];
+
+const delegatedAdminPaths = ["/admin", "/admin/financas", "/admin/rh", "/admin/parcerias-agenda"];
 
 interface AccessTokenClaims {
   sub?: string;
@@ -84,7 +101,10 @@ export async function proxy(request: NextRequest) {
     return rawToken ? redirectWithClearedSession(loginUrl) : NextResponse.redirect(loginUrl);
   }
 
-  if (pathname.startsWith("/admin") && role !== "admin") {
+  const isDelegatedCommandRoute = delegatedAdminPaths.some(
+    (p) => pathname === p || (p !== "/admin" && pathname.startsWith(`${p}/`)),
+  );
+  if (pathname.startsWith("/admin") && role !== "admin" && !(isDelegatedCommandRoute && role !== "bank")) {
     return NextResponse.redirect(
       new URL(role === "bank" ? "/financiador" : "/dashboard", request.url),
     );
@@ -132,5 +152,17 @@ export const config = {
     "/escritorio/:path*",
     "/importacoes",
     "/importacoes/:path*",
+    "/geo",
+    "/geo/:path*",
+    "/connect",
+    "/connect/:path*",
+    "/investcontrol",
+    "/investcontrol/:path*",
+    "/ipo",
+    "/ipo/:path*",
+    "/mercados",
+    "/mercados/:path*",
+    "/preferencias",
+    "/academia",
   ],
 };

@@ -155,8 +155,19 @@ def _finalize_erp_canonical(
     }
 
 
+_UNSAFE_XML_DECL_RE = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+
+
 def _parse_saft_ao_xml(raw_bytes: bytes, *, default_company: str, default_period: str, default_ccy: str) -> dict[str, Any]:
-    root = ET.fromstring(raw_bytes)
+    if len(raw_bytes) > 10 * 1024 * 1024:
+        raise ValueError("Ficheiro XML SAF-T excede o limite de 10 MB.")
+    if _UNSAFE_XML_DECL_RE.search(raw_bytes[:65536]):
+        raise ValueError("Declarações DTD/ENTITY não são permitidas no XML SAF-T por segurança.")
+    try:
+        import defusedxml.ElementTree as SafeET  # type: ignore[import-not-found]
+        root = SafeET.fromstring(raw_bytes)
+    except ImportError:
+        root = ET.fromstring(raw_bytes)
     comp = default_company
     period = default_period
     ccy = default_ccy

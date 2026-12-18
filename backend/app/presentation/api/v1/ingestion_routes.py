@@ -495,9 +495,15 @@ def export_wbs_inventory_xlsx(project_id: UUID):
         return _validation_error(exc)
 
     container: Container = ingestion_bp.container  # type: ignore[attr-defined]
-    proj = container.get_project_use_case.execute(actor_id=g.current_user.id, project_id=project_id)
-    p_name = proj.name if hasattr(proj, "name") else str(proj.get("name") or "Projecto")
-    ccy = proj.currency.value if hasattr(getattr(proj, "currency", None), "value") else str(getattr(proj, "currency", None) or (proj.get("currency") if isinstance(proj, dict) else "AOA") or "AOA")
+    detail = container.get_project_use_case.execute(actor_id=g.current_user.id, project_id=project_id)
+    proj_obj = getattr(detail, "project", detail)
+    if isinstance(proj_obj, dict):
+        p_name = str(proj_obj.get("name") or "Projecto")
+        ccy_raw = proj_obj.get("currency")
+    else:
+        p_name = str(getattr(proj_obj, "name", None) or "Projecto")
+        ccy_raw = getattr(proj_obj, "currency", None)
+    ccy = ccy_raw.value if hasattr(ccy_raw, "value") else str(ccy_raw or "AOA")
     payload = build_wbs_erp_export_xlsx(project_name=p_name, currency=ccy, items=data["items"])
     return Response(
         payload,

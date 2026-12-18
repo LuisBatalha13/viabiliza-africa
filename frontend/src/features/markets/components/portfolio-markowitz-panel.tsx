@@ -128,6 +128,10 @@ export function PortfolioMarkowitzPanel() {
     try {
       const [tpl, saved] = await Promise.all([marketsApi.getPortfolioTemplate(), marketsApi.listPortfolios()]);
       setFxUsdAoa(tpl.fx_usd_aoa || 920);
+      const liveRf = typeof tpl.recommended_rf_pct === "number" && Number.isFinite(tpl.recommended_rf_pct)
+        ? tpl.recommended_rf_pct
+        : 12.0;
+      setRfPct(liveRf);
       setHoldings(tpl.default_holdings || []);
       setUniverse(tpl.universe || []);
       if (tpl.universe?.length) {
@@ -148,7 +152,7 @@ export function PortfolioMarkowitzPanel() {
           holdings: tpl.default_holdings,
           objective: "max_sharpe",
           portfolio_value_usd: 1_000_000,
-          rf_pct: 12.0,
+          rf_pct: liveRf,
           max_weight_pct: 45,
           max_state_exposure_pct: 65,
           max_exit_days: 45,

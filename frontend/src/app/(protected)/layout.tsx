@@ -159,7 +159,11 @@ export default function ProtectedLayout({
     if (!isLoading && user?.role === "bank" && pathname === "/dashboard") {
       router.replace("/financiador");
     }
-  }, [isLoading, user?.role, pathname, router]);
+    const hasAdminAccess = user?.role === "admin" || Boolean(user?.admin_scope?.has_admin_access);
+    if (!isLoading && user && pathname.startsWith("/admin") && !hasAdminAccess) {
+      router.replace("/dashboard");
+    }
+  }, [isLoading, user, pathname, router]);
 
   if (isLoading || !user) {
     return (

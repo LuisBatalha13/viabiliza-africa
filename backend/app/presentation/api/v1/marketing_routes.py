@@ -418,12 +418,17 @@ def admin_list_partnerships():
 def admin_create_partnership():
     body = request.get_json(silent=True) or {}
     container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    allowed = container.admin_scope_service.allowed_countries_for(g.current_user, "partnerships")
+    raw_cc = str(body.get("country") or "").strip().upper()
+    if not raw_cc:
+        raw_cc = "AO" if ("ALL" in allowed or "AO" in allowed) else (allowed[0] if allowed else "AO")
     container.admin_scope_service.ensure_access(
-        g.current_user, "partnerships", min_level="operator", country=body.get("country")
+        g.current_user, "partnerships", min_level="operator", country=raw_cc
     )
+    scoped_body = {**body, "country": raw_cc}
     return handle_create_partnership(
         container.partnerships_repository,
-        body,
+        scoped_body,
         created_by=g.current_user.id,
         default_source="admin_marketing",
         allow_public_status=True,
@@ -454,6 +459,12 @@ def admin_update_partnership(partnership_id: UUID):
 @require_admin_scope("partnerships", "director")
 def admin_delete_partnership(partnership_id: UUID):
     container: Container = marketing_bp.container  # type: ignore[attr-defined]
+    cur = container.partnerships_repository.get_partnership(partnership_id)
+    if cur is None:
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+    container.admin_scope_service.ensure_access(
+        g.current_user, "partnerships", min_level="director", country=cur.get("country")
+    )
     if not container.partnerships_repository.delete_partnership(partnership_id):
         return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
     return jsonify({"deleted": True}), 200

@@ -3615,7 +3615,7 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
   background-color: rgba(16, 185, 129, 0.16);
   border-color: rgba(52, 211, 153, 0.34);
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-orange-50"], [class*="bg-orange-100"], [class*="from-amber-50"]):not(.va-light-surface):not(.va-light-surface *) {
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-amber-50"], [class*="bg-amber-100"], [class*="bg-orange-50"], [class*="bg-orange-100"], [class*="from-amber-50"], [class*="from-[#fff8eb]"]):not(.va-light-surface):not(.va-light-surface *) {
   background-color: rgba(245, 158, 11, 0.16);
   background-image: none;
   border-color: rgba(251, 191, 36, 0.34);
@@ -3673,11 +3673,17 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-indigo-9"], [class*="text-indigo-8"], [class*="text-indigo-7"], [class*="text-violet-9"], [class*="text-violet-8"], [class*="text-violet-7"]):not(.va-light-surface *) {
   color: #c4b5fd;
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-[#0B2265]"], [class*="text-[#0a1a2e]"], [class*="text-[#07162c]"]):not(.va-light-surface *):not(.va-preserve-ink) {
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-[#0B2265]"], [class*="text-[#011636]"], [class*="text-[#0059B2]"], [class*="text-[#0a1a2e]"], [class*="text-[#07162c]"]):not(.va-light-surface *):not(.va-preserve-ink) {
   color: #93c5fd;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="text-[#00777f]"]:not(.va-light-surface *):not(.va-preserve-ink) {
+  color: #2dd4bf;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="text-[#047857]"]:not(.va-light-surface *):not(.va-preserve-ink) {
   color: #34d399;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) span[class*="bg-[#0B2265]"]:not(.text-white):not(.va-light-surface *) {
+  background-color: #60a5fa;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg text[fill="#0B2265"]:not(.va-light-surface *) {
   fill: #93c5fd;
@@ -3691,8 +3697,14 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg text[fill="#047857"]:not(.va-light-surface *) {
   fill: #34d399;
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg :is(path, line)[stroke="#0B2265"]:not(.va-light-surface *) {
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg :is(path, line, circle)[stroke="#0B2265"]:not(.va-light-surface *) {
   stroke: #60a5fa;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg circle[fill="#0B2265"]:not(.va-light-surface *) {
+  fill: #60a5fa;
+}
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg line:is([stroke="#e2e8f0"], [stroke="#cbd5e1"]):not(.va-light-surface *) {
+  stroke: rgba(148, 163, 184, 0.28);
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-rose-9"], [class*="text-rose-8"], [class*="text-rose-7"], [class*="text-red-8"], [class*="text-red-7"]):not(.va-light-surface *) {
   color: #fda4af;

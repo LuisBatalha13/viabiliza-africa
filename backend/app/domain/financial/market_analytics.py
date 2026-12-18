@@ -565,7 +565,8 @@ def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = 
     avg_yield = (sum(float(y.get("yield_pct") or 18.5) for y in ao_otnr) / len(ao_otnr)) if ao_otnr else 18.8
     daily_carry = (avg_yield / 100.0) / 252.0
 
-    level = 1095.0 if sess_count == _OHLC_SESSIONS else 620.0
+    # Base 1000.0 consistente em todos os horizontes
+    level = 1000.0
     daily_series: list[dict[str, Any]] = []
     for idx, d_str in enumerate(dates):
         jitter = _stable_unit("iVAB-OT", idx) * 0.0008
@@ -1232,13 +1233,17 @@ def fit_nelson_siegel_curve(
         if str(y.get("country") or "").upper() == cc and str(y.get("currency") or "").upper() == ccy
     ]
     if not subset:
-        subset = [y for y in yields if str(y.get("country") or "").upper() == cc] or list(yields)
+        subset = [y for y in yields if str(y.get("country") or "").upper() == cc]
 
-    # Separar títulos públicos da dívida corporativa no ajuste da curva soberana
+    # Separar títulos públicos da dívida corporativa no ajuste da curva soberana (preserva OT-ME em USD)
     sov_pts = [
         y
         for y in subset
-        if "MCOP" not in str(y.get("issuer") or "") and "OBRIG" not in str(y.get("source_provider") or "").upper()
+        if (
+            "MCOP" not in str(y.get("issuer") or "").upper()
+            and "PRIVAD" not in str(y.get("source_provider") or "").upper()
+            and "CORPORAT" not in str(y.get("source_provider") or "").upper()
+        )
     ]
     fit_pool = sov_pts if len(sov_pts) >= 3 else subset
 

@@ -1019,7 +1019,7 @@ export default function IpoModulePage() {
                       <option value="">{tri(locale, "Pasta Geral (05_Geral — Documento Avulso)", "General Folder (05_Geral — Standalone File)", "Dossier Général (05_Geral — Document Libre)")}</option>
                       {checklistItems.map((it) => (
                         <option key={it.code} value={it.code}>
-                          {it.group} · {tri(locale, it.label_pt, it.label_en, it.label_fr ?? it.label_en)}
+                          {tri(locale, it.group, it.group, (it as { group_fr?: string }).group_fr ?? it.group)} · {tri(locale, it.label_pt, it.label_en, it.label_fr ?? it.label_en)}
                         </option>
                       ))}
                     </select>

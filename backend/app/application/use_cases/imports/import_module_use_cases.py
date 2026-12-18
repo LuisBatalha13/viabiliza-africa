@@ -451,7 +451,8 @@ class EvaluateImportAlertsUseCase:
         if actor is None:
             raise EntityNotFoundError("Utilizador", str(actor_id))
 
-        analysis = self._loader.compute(reveal_entity_details=True)
+        reveal_details = actor.role in (UserRole.ADMIN, UserRole.BANK)
+        analysis = self._loader.compute(reveal_entity_details=reveal_details)
         candidates = list(analysis.get("alert_candidates") or [])
 
         # Também verificar regras personalizadas subscritas por utilizadores

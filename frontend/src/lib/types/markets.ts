@@ -694,6 +694,12 @@ export interface PortfolioHoldingInput {
 
 export interface PortfolioTemplateResponse {
   fx_usd_aoa: number;
+  recommended_rf_pct?: number;
+  rf_benchmarks?: {
+    bna_policy_rate_pct: number;
+    ns_ao_5y_aoa_pct: number;
+    ns_ao_5y_usd_pct: number;
+  };
   default_holdings: PortfolioHoldingInput[];
   universe: Omit<PortfolioHoldingInput, "current_weight_pct">[];
 }

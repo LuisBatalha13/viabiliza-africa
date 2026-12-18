@@ -268,7 +268,7 @@ function AcademiaManualContent() {
 
       {activeTab === "validation-lab" ? (
         <ValidationLabPanel
-          language={manualLang === "pt" ? "pt" : "en"}
+          language={manualLang}
           initialSourceType={initialSourceType}
           initialSourceId={initialSourceId}
         />

@@ -119,7 +119,8 @@ export const validationApi = {
   downloadExcel(validationId: string) {
     return apiBlob(`/validation/runs/${validationId}/audit-workbook.xlsx`);
   },
-  downloadPdf(validationId: string, language: "pt" | "en" = "pt") {
-    return apiBlob(`/validation/runs/${validationId}/report.pdf?language=${language}`);
+  downloadPdf(validationId: string, language: "pt" | "en" | "fr" = "pt") {
+    const apiLang = language === "pt" ? "pt" : "en";
+    return apiBlob(`/validation/runs/${validationId}/report.pdf?language=${apiLang}`);
   },
 };

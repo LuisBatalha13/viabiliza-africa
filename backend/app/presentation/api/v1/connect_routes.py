@@ -4,42 +4,52 @@ from __future__ import annotations
 
 from functools import wraps
 import json
+import re
 from uuid import UUID
 
 from flask import Blueprint, Response, g, jsonify, request
 
 from app.di.container import Container
-from app.domain.exceptions.domain_exceptions import AuthenticationError, ValidationError
+from app.domain.enums.user_role import UserRole
+from app.domain.exceptions.domain_exceptions import AuthenticationError, AuthorizationError, ValidationError
 from app.presentation.api.input_parsers import (
     parse_float_param,
     parse_int_param,
     parse_json_obj_param,
     parse_uuid_param,
 )
-from app.presentation.decorators.rbac import require_auth
+from app.presentation.decorators.rbac import require_auth, require_roles
 
 connect_bp = Blueprint("connect_cost", __name__, url_prefix="/api/v1")
 
 
-def require_auth_or_api_key(fn):
-    """Permite acesso autenticado via JWT Bearer OU via chave API `X-Viabiliza-Api-Key` com metering."""
+def require_auth_or_api_key(fn=None, *, scope: str | None = None):
+    """Permite acesso autenticado via JWT Bearer OU via chave API `X-Viabiliza-Api-Key` com scopes e metering."""
 
-    @wraps(fn)
-    def wrapper(*args, **kwargs):
-        api_key = request.headers.get("X-Viabiliza-Api-Key")
-        container: Container = connect_bp.container  # type: ignore[attr-defined]
-        if api_key:
-            key_rec = container.manage_connect_api_keys_use_case.authenticate_key(api_key)
-            if key_rec is None:
-                raise AuthenticationError("Chave X-Viabiliza-Api-Key inválida ou revogada.")
-            g.api_key_owner_id = UUID(str(key_rec["owner_id"]))
-            g.api_key_record = key_rec
-            return fn(*args, **kwargs)
+    def _decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            api_key = request.headers.get("X-Viabiliza-Api-Key")
+            container: Container = connect_bp.container  # type: ignore[attr-defined]
+            if api_key:
+                key_rec = container.manage_connect_api_keys_use_case.authenticate_key(api_key)
+                if key_rec is None:
+                    raise AuthenticationError("Chave X-Viabiliza-Api-Key inválida ou revogada.")
+                if scope:
+                    granted = {str(s).strip().lower() for s in (key_rec.get("scopes") or []) if str(s).strip()}
+                    if "*" not in granted and scope.lower() not in granted:
+                        raise AuthorizationError(f"Chave API sem permissão para o escopo '{scope}'.")
+                g.api_key_owner_id = UUID(str(key_rec["owner_id"]))
+                g.api_key_record = key_rec
+                return func(*args, **kwargs)
 
-        # Fallback para autenticação JWT padrão executando decorator require_auth
-        return require_auth(fn)(*args, **kwargs)
+            return require_auth(func)(*args, **kwargs)
 
-    return wrapper
+        return wrapper
+
+    if fn is not None and callable(fn):
+        return _decorator(fn)
+    return _decorator
 
 
 def _effective_owner_id() -> UUID:
@@ -109,7 +119,7 @@ def estimate_project_costing():
 
 
 @connect_bp.get("/connect/company/financials")
-@require_auth_or_api_key
+@require_auth_or_api_key(scope="connect:read")
 def get_canonical_company_financials():
     container: Container = connect_bp.container  # type: ignore[attr-defined]
     res = container.get_canonical_company_financials_use_case.execute(owner_id=_effective_owner_id())
@@ -228,7 +238,7 @@ def revoke_connect_api_key(key_id: UUID):
 
 
 @connect_bp.post("/erp/import")
-@require_auth_or_api_key
+@require_auth_or_api_key(scope="erp:write")
 def import_erp_invoice():
     body = request.get_json(silent=True) or {}
     container: Container = connect_bp.container  # type: ignore[attr-defined]
@@ -261,7 +271,7 @@ def get_price_benchmark():
 
 
 @connect_bp.post("/prices/aliases")
-@require_auth
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
 def learn_price_product_alias():
     body = request.get_json(silent=True) or {}
     container: Container = connect_bp.container  # type: ignore[attr-defined]
@@ -329,10 +339,11 @@ def export_vmico_market_pdf():
         display_currency=request.args.get("currency"),
         horizon_months=parse_int_param(request.args.get("months"), "months", default=6, min_val=1, max_val=36) or 6,
     )
+    safe_fname = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(res.get("filename") or "vmico_market.pdf"))
     return Response(
         res["pdf_bytes"],
         mimetype="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{res["filename"]}"'},
+        headers={"Content-Disposition": f'attachment; filename="{safe_fname}"'},
     )
 
 
@@ -340,7 +351,7 @@ def export_vmico_market_pdf():
 
 
 @connect_bp.get("/budget/templates")
-@require_auth_or_api_key
+@require_auth_or_api_key(scope="prices:read")
 def list_vmico_budget_templates():
     container: Container = connect_bp.container  # type: ignore[attr-defined]
     res = container.list_vmico_budget_templates_use_case.execute()
@@ -348,7 +359,7 @@ def list_vmico_budget_templates():
 
 
 @connect_bp.post("/budget/generate")
-@require_auth_or_api_key
+@require_auth_or_api_key(scope="costing:write")
 def generate_vmico_dynamic_budget():
     body = request.get_json(silent=True) or {}
     container: Container = connect_bp.container  # type: ignore[attr-defined]
@@ -369,7 +380,7 @@ def generate_vmico_dynamic_budget():
 
 
 @connect_bp.post("/prices/external/sync")
-@require_auth
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
 def sync_external_benchmarks():
     body = request.get_json(silent=True) or {}
     container: Container = connect_bp.container  # type: ignore[attr-defined]

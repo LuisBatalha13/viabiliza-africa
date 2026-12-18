@@ -182,11 +182,25 @@ class SupabaseSummitRepository:
                 return {"items": [], "total": 0, "migration_required": True}
             raise
 
-    def create_registration(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def create_registration(
+        self,
+        payload: dict[str, Any],
+        *,
+        allow_admin_overrides: bool = False,
+    ) -> dict[str, Any]:
         pass_type = str(payload.get("pass_type") or "delegate_paid").strip().lower()
-        waived = bool(payload.get("fee_waived", pass_type in {"institutional_complimentary", "speaker_vip", "sponsor_rep"}))
-        default_fee = 0.0 if waived else (1000.0 if pass_type == "exhibitor" else 150.0)
-        fee = float(payload.get("fee_usd") if payload.get("fee_usd") is not None else default_fee)
+        complimentary = pass_type in {"institutional_complimentary", "speaker_vip", "sponsor_rep"}
+        if allow_admin_overrides:
+            waived = bool(payload.get("fee_waived", complimentary))
+            default_fee = 0.0 if waived else (1000.0 if pass_type == "exhibitor" else 150.0)
+            fee = max(0.0, float(payload.get("fee_usd") if payload.get("fee_usd") is not None else default_fee))
+            pay_status = "waived" if waived else str(payload.get("payment_status") or "pending")
+            reg_status = str(payload.get("registration_status") or "pending")
+        else:
+            waived = complimentary
+            fee = 0.0 if waived else (1000.0 if pass_type == "exhibitor" else 150.0)
+            pay_status = "waived" if waived else "pending"
+            reg_status = "pending"
         row = {
             "badge_code": _gen_code("VAF28"),
             "full_name": str(payload["full_name"]).strip()[:200],
@@ -201,8 +215,8 @@ class SupabaseSummitRepository:
             "preferred_language": str(payload.get("preferred_language") or "pt").lower()[:2],
             "fee_usd": fee,
             "fee_waived": waived,
-            "payment_status": "waived" if waived else str(payload.get("payment_status") or "pending"),
-            "registration_status": str(payload.get("registration_status") or "pending"),
+            "payment_status": pay_status,
+            "registration_status": reg_status,
             "notes": (str(payload["notes"])[:2000] if payload.get("notes") else None),
         }
         res = self._client.table(self.REG_TABLE).insert(row).execute()
@@ -254,8 +268,39 @@ class SupabaseSummitRepository:
                 return {"items": [], "total": 0, "migration_required": True}
             raise
 
-    def create_project_submission(self, payload: dict[str, Any]) -> dict[str, Any]:
-        scored = compute_summit_project_score(payload)
+    def create_project_submission(
+        self,
+        payload: dict[str, Any],
+        *,
+        allow_admin_overrides: bool = False,
+    ) -> dict[str, Any]:
+        scoring_input = (
+            payload
+            if allow_admin_overrides
+            else {
+                k: v
+                for k, v in payload.items()
+                if k
+                not in {
+                    "score_financial_25",
+                    "score_technical_15",
+                    "score_market_15",
+                    "score_employment_15",
+                    "score_regional_10",
+                    "score_esg_10",
+                    "score_governance_10",
+                    "weighted_score",
+                    "maturity_category",
+                }
+            }
+        )
+        scored = compute_summit_project_score(scoring_input)
+        phase = (
+            payload["pipeline_phase"]
+            if (allow_admin_overrides and payload.get("pipeline_phase") in PIPELINE_PHASES)
+            else "1_identification"
+        )
+        waived = bool(payload.get("fee_waived", False)) if allow_admin_overrides else False
         row = {
             "submission_code": _gen_code("PRJ28"),
             "project_title": str(payload["project_title"]).strip()[:220],
@@ -266,14 +311,10 @@ class SupabaseSummitRepository:
             "sector": str(payload.get("sector") or "manufacturing")[:64],
             "summit_track": str(payload.get("summit_track") or "track_1").lower(),
             "linked_viabiliza_project_id": payload.get("linked_viabiliza_project_id"),
-            "capex_usd": float(payload.get("capex_usd") or 0),
-            "funding_sought_usd": float(payload.get("funding_sought_usd") or 0),
-            "jobs_estimated": int(payload.get("jobs_estimated") or 0),
-            "pipeline_phase": (
-                payload["pipeline_phase"]
-                if payload.get("pipeline_phase") in PIPELINE_PHASES
-                else "1_identification"
-            ),
+            "capex_usd": max(0.0, float(payload.get("capex_usd") or 0)),
+            "funding_sought_usd": max(0.0, float(payload.get("funding_sought_usd") or 0)),
+            "jobs_estimated": max(0, int(payload.get("jobs_estimated") or 0)),
+            "pipeline_phase": phase,
             "score_financial_25": scored["score_financial_25"],
             "score_technical_15": scored["score_technical_15"],
             "score_market_15": scored["score_market_15"],
@@ -284,7 +325,7 @@ class SupabaseSummitRepository:
             "weighted_score": scored["weighted_score"],
             "maturity_category": scored["maturity_category"],
             "dataroom_url": (str(payload["dataroom_url"])[:500] if payload.get("dataroom_url") else None),
-            "fee_waived": bool(payload.get("fee_waived", True)),
+            "fee_waived": waived,
             "summary_description": (str(payload["summary_description"])[:3000] if payload.get("summary_description") else None),
         }
         res = self._client.table(self.PROJ_TABLE).insert(row).execute()
@@ -347,10 +388,24 @@ class SupabaseSummitRepository:
                 return {"items": [], "total": 0, "migration_required": True}
             raise
 
-    def create_sponsor(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def create_sponsor(
+        self,
+        payload: dict[str, Any],
+        *,
+        allow_admin_overrides: bool = False,
+    ) -> dict[str, Any]:
         tier = str(payload.get("tier") or "silver").strip().lower()
-        default_pledge = SPONSOR_TIER_PRICING_USD.get(tier, 0.0)
-        pledged = float(payload.get("pledged_usd") if payload.get("pledged_usd") is not None else default_pledge)
+        default_pledge = SPONSOR_TIER_PRICING_USD.get(tier, 3000.0)
+        if allow_admin_overrides:
+            pledged = max(0.0, float(payload.get("pledged_usd") if payload.get("pledged_usd") is not None else default_pledge))
+            paid = max(0.0, float(payload.get("paid_usd") or 0))
+            stand_code = str(payload["stand_code"])[:32] if payload.get("stand_code") else None
+            sp_status = str(payload.get("status") or "prospect")
+        else:
+            pledged = float(default_pledge)
+            paid = 0.0
+            stand_code = None
+            sp_status = "prospect"
         row = {
             "organization_name": str(payload["organization_name"]).strip()[:200],
             "contact_name": (str(payload["contact_name"])[:200] if payload.get("contact_name") else None),
@@ -358,9 +413,9 @@ class SupabaseSummitRepository:
             "country": str(payload.get("country") or "AO").upper()[:10],
             "tier": tier,
             "pledged_usd": pledged,
-            "paid_usd": float(payload.get("paid_usd") or 0),
-            "stand_code": (str(payload["stand_code"])[:32] if payload.get("stand_code") else None),
-            "status": str(payload.get("status") or "prospect"),
+            "paid_usd": paid,
+            "stand_code": stand_code,
+            "status": sp_status,
             "notes": (str(payload["notes"])[:2000] if payload.get("notes") else None),
         }
         res = self._client.table(self.SPONSORS_TABLE).insert(row).execute()

@@ -546,6 +546,11 @@ class SupabaseCommandCenterRepository:
         rows = get_rows(res)
         return rows[0] if rows else row
 
+    def get_hr_staff(self, staff_id: UUID | str) -> dict[str, Any] | None:
+        res = self._client.table(self.HR_TABLE).select("*").eq("id", str(staff_id)).limit(1).execute()
+        rows = get_rows(res)
+        return rows[0] if rows else None
+
     def update_hr_staff(self, staff_id: UUID | str, patch: dict[str, Any]) -> dict[str, Any] | None:
         res0 = self._client.table(self.HR_TABLE).select("*").eq("id", str(staff_id)).limit(1).execute()
         rows0 = get_rows(res0)

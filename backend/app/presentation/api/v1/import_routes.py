@@ -183,7 +183,7 @@ def export_import_radar_csv():
 
 
 @imports_bp.post("/alerts/evaluate")
-@require_auth
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.BANK)
 def evaluate_import_alerts():
     """Botão de acção: avalia lacunas, pontos cegos e concentrações e envia alertas."""
     body = request.get_json(silent=True) or {}

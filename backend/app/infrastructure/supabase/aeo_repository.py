@@ -159,6 +159,8 @@ class SupabaseAeoRepository(IAeoRepository):
         return rows[: max(1, min(100, limit))]
 
     def create_alert(self, row: dict[str, Any]) -> dict[str, Any]:
+        raw_url = str(row.get("source_url") or "").strip()
+        safe_url = raw_url[:400] if raw_url.startswith(("http://", "https://")) else None
         payload = {
             "country_code": str(row["country_code"]).upper().strip(),
             "category": str(row.get("category") or "fiscal_monetary"),
@@ -168,7 +170,7 @@ class SupabaseAeoRepository(IAeoRepository):
             "summary_pt": str(row["summary_pt"]).strip(),
             "summary_en": str(row.get("summary_en") or row["summary_pt"]).strip(),
             "source_name": str(row.get("source_name") or "Regulador Nacional").strip(),
-            "source_url": row.get("source_url"),
+            "source_url": safe_url,
             "published_date": str(row.get("published_date") or datetime.now(timezone.utc).date().isoformat()),
             "is_active": True,
         }

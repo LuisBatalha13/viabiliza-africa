@@ -50,6 +50,25 @@ def _resolve_requested_country(container: Container, department: str) -> tuple[s
     return (allowed[0] if len(allowed) == 1 else None), allowed
 
 
+def _enforce_post_country_scope(container: Container, department: str, body: dict) -> dict:
+    """Resolve e valida o país num POST delegado para impedir gravação fora do escopo permitido."""
+    payload = dict(body or {})
+    allowed = container.admin_scope_service.allowed_countries_for(g.current_user, department)
+    raw_cc = str(payload.get("country") or "").strip().upper()
+    if not raw_cc:
+        if "ALL" in allowed or "AO" in allowed:
+            raw_cc = "AO"
+        elif allowed:
+            raw_cc = allowed[0]
+        else:
+            raw_cc = "AO"
+    container.admin_scope_service.ensure_access(
+        g.current_user, department, min_level="operator", country=raw_cc
+    )
+    payload["country"] = raw_cc
+    return payload
+
+
 @command_center_bp.get("/my-scope")
 @require_auth
 def get_my_admin_scope():
@@ -242,7 +261,8 @@ def create_agenda_event():
         if not body.get(req_k):
             raise ValidationError(f"Campo obrigatório: {req_k}")
     container: Container = command_center_bp.container  # type: ignore[attr-defined]
-    ev = container.command_center_repository.create_event(body, created_by=g.current_user.id)
+    scoped_body = _enforce_post_country_scope(container, "partnerships", body)
+    ev = container.command_center_repository.create_event(scoped_body, created_by=g.current_user.id)
     return jsonify({"event": ev}), 201
 
 
@@ -438,7 +458,8 @@ def create_internal_finance_entry():
         if body.get(req_k) is None or body.get(req_k) == "":
             raise ValidationError(f"Campo obrigatório: {req_k}")
     container: Container = command_center_bp.container  # type: ignore[attr-defined]
-    entry = container.command_center_repository.create_finance_entry(body, created_by=g.current_user.id)
+    scoped_body = _enforce_post_country_scope(container, "finance", body)
+    entry = container.command_center_repository.create_finance_entry(scoped_body, created_by=g.current_user.id)
     return jsonify({"entry": entry}), 201
 
 
@@ -533,7 +554,8 @@ def create_hr_staff():
         if not body.get(req_k):
             raise ValidationError(f"Campo obrigatório: {req_k}")
     container: Container = command_center_bp.container  # type: ignore[attr-defined]
-    staff = container.command_center_repository.create_hr_staff(body, created_by=g.current_user.id)
+    scoped_body = _enforce_post_country_scope(container, "hr", body)
+    staff = container.command_center_repository.create_hr_staff(scoped_body, created_by=g.current_user.id)
     return jsonify({"staff": staff}), 201
 
 
@@ -542,12 +564,17 @@ def create_hr_staff():
 def update_hr_staff(staff_id: UUID):
     body = request.get_json(silent=True) or {}
     container: Container = command_center_bp.container  # type: ignore[attr-defined]
-    updated = container.command_center_repository.update_hr_staff(staff_id, body)
-    if updated is None:
+    cur = container.command_center_repository.get_hr_staff(staff_id)
+    if cur is None:
         return jsonify({"error": {"code": "not_found", "message": "Colaborador não encontrado."}}), 404
     container.admin_scope_service.ensure_access(
-        g.current_user, "hr", min_level="operator", country=updated.get("country")
+        g.current_user, "hr", min_level="operator", country=cur.get("country")
     )
+    if body.get("country"):
+        container.admin_scope_service.ensure_access(
+            g.current_user, "hr", min_level="operator", country=str(body["country"]).strip().upper()
+        )
+    updated = container.command_center_repository.update_hr_staff(staff_id, body)
     return jsonify({"staff": updated}), 200
 
 
@@ -555,5 +582,11 @@ def update_hr_staff(staff_id: UUID):
 @require_admin_scope("hr", "director")
 def delete_hr_staff(staff_id: UUID):
     container: Container = command_center_bp.container  # type: ignore[attr-defined]
+    cur = container.command_center_repository.get_hr_staff(staff_id)
+    if cur is None:
+        return jsonify({"error": {"code": "not_found", "message": "Colaborador não encontrado."}}), 404
+    container.admin_scope_service.ensure_access(
+        g.current_user, "hr", min_level="director", country=cur.get("country")
+    )
     container.command_center_repository.delete_hr_staff(staff_id)
     return jsonify({"deleted": True}), 200

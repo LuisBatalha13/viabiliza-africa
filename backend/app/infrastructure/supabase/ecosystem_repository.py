@@ -173,15 +173,16 @@ class SupabaseEcosystemRepository:
             if not rows:
                 return None
             c = rows[0]
+            raw_score = c.get("final_score") if c.get("final_score") is not None else c.get("exam_score_pct")
             return {
                 "id": c.get("id"),
                 "certificate_code": c.get("certificate_code"),
                 "verification_hash": c.get("verification_hash"),
                 "program_code": c.get("program_code"),
                 "holder_name": c.get("holder_name"),
-                "holder_order_number": c.get("holder_order_number"),
-                "institution_name": c.get("institution_name"),
-                "exam_score_pct": c.get("exam_score_pct"),
+                "order_license": c.get("order_license") or c.get("holder_order_number"),
+                "institution": c.get("institution") or c.get("institution_name"),
+                "final_score": float(raw_score) if raw_score is not None else None,
                 "status": c.get("status"),
                 "issued_at": c.get("issued_at"),
                 "expires_at": c.get("expires_at"),

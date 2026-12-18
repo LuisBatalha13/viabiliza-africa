@@ -11,6 +11,7 @@ import { Tabs } from "@/components/ui/tabs";
 import { AdminAuditPanel } from "@/features/admin/components/admin-audit-panel";
 import { AdminCustomersPanel } from "@/features/admin/components/admin-customers-panel";
 import { AdminDelegationsPanel } from "@/features/admin/components/admin-delegations-panel";
+import { AdminErrorCockpit } from "@/features/admin/components/admin-error-cockpit";
 import { AdminHrPanel } from "@/features/admin/components/admin-hr-panel";
 import { AdminIntegrationsPanel } from "@/features/admin/components/admin-integrations-panel";
 import { AdminInternalFinancePanel } from "@/features/admin/components/admin-internal-finance-panel";
@@ -37,21 +38,22 @@ import type { AdminDepartmentId, AdminScopeSummary, User } from "@/lib/types/aut
 import { usersApi } from "@/lib/api/users-api";
 
 const TABS = [
-  { id: "overview", dept: "executive" as AdminDepartmentId, labelPt: "Visão geral", labelEn: "Overview", labelFr: "Vue d'ensemble" },
-  { id: "partnerships_agenda", dept: "partnerships" as AdminDepartmentId, labelPt: "Relações & Gantt", labelEn: "Relations & Gantt", labelFr: "Relations & Gantt" },
-  { id: "internal_finance", dept: "finance" as AdminDepartmentId, labelPt: "Finanças Internas", labelEn: "Internal Finance", labelFr: "Finances Internes" },
-  { id: "hr", dept: "hr" as AdminDepartmentId, labelPt: "Recursos Humanos", labelEn: "Human Resources", labelFr: "Ressources Humaines" },
-  { id: "delegations", dept: "executive" as AdminDepartmentId, labelPt: "Direcções & Delegações", labelEn: "Depts & Delegations", labelFr: "Directions & Délégations" },
-  { id: "marketing", dept: "marketing" as AdminDepartmentId, labelPt: "Marketing & Summit", labelEn: "Marketing & Summit", labelFr: "Marketing & Sommet" },
-  { id: "clients", dept: "commercial" as AdminDepartmentId, labelPt: "Clientes", labelEn: "Clients", labelFr: "Clients" },
-  { id: "subscriptions", dept: "commercial" as AdminDepartmentId, labelPt: "Subscrições", labelEn: "Subscriptions", labelFr: "Abonnements" },
-  { id: "payments", dept: "finance" as AdminDepartmentId, labelPt: "Pagamentos", labelEn: "Payments", labelFr: "Paiements" },
-  { id: "plans", dept: "commercial" as AdminDepartmentId, labelPt: "Planos", labelEn: "Plans", labelFr: "Plans" },
-  { id: "promotions", dept: "marketing" as AdminDepartmentId, labelPt: "Promoções", labelEn: "Promotions", labelFr: "Promotions" },
-  { id: "integrations", dept: "tech_ai" as AdminDepartmentId, labelPt: "Integrações", labelEn: "Integrations", labelFr: "Intégrations" },
-  { id: "scraping", dept: "tech_ai" as AdminDepartmentId, labelPt: "Scraping", labelEn: "Scraping", labelFr: "Scraping" },
-  { id: "templates", dept: "tech_ai" as AdminDepartmentId, labelPt: "Templates", labelEn: "Templates", labelFr: "Modèles" },
-  { id: "audit", dept: "executive" as AdminDepartmentId, labelPt: "Auditoria", labelEn: "Audit", labelFr: "Audit" },
+  { id: "overview", dept: "executive" as AdminDepartmentId, superOnly: false, labelPt: "Visão geral", labelEn: "Overview", labelFr: "Vue d'ensemble" },
+  { id: "partnerships_agenda", dept: "partnerships" as AdminDepartmentId, superOnly: false, labelPt: "Relações & Gantt", labelEn: "Relations & Gantt", labelFr: "Relations & Gantt" },
+  { id: "internal_finance", dept: "finance" as AdminDepartmentId, superOnly: false, labelPt: "Finanças Internas", labelEn: "Internal Finance", labelFr: "Finances Internes" },
+  { id: "hr", dept: "hr" as AdminDepartmentId, superOnly: false, labelPt: "Recursos Humanos", labelEn: "Human Resources", labelFr: "Ressources Humaines" },
+  { id: "delegations", dept: "executive" as AdminDepartmentId, superOnly: true, labelPt: "Direcções & Delegações", labelEn: "Depts & Delegations", labelFr: "Directions & Délégations" },
+  { id: "marketing", dept: "marketing" as AdminDepartmentId, superOnly: true, labelPt: "Marketing & Summit", labelEn: "Marketing & Summit", labelFr: "Marketing & Sommet" },
+  { id: "clients", dept: "commercial" as AdminDepartmentId, superOnly: true, labelPt: "Clientes", labelEn: "Clients", labelFr: "Clients" },
+  { id: "subscriptions", dept: "commercial" as AdminDepartmentId, superOnly: true, labelPt: "Subscrições", labelEn: "Subscriptions", labelFr: "Abonnements" },
+  { id: "payments", dept: "finance" as AdminDepartmentId, superOnly: true, labelPt: "Pagamentos", labelEn: "Payments", labelFr: "Paiements" },
+  { id: "plans", dept: "commercial" as AdminDepartmentId, superOnly: true, labelPt: "Planos", labelEn: "Plans", labelFr: "Plans" },
+  { id: "promotions", dept: "marketing" as AdminDepartmentId, superOnly: true, labelPt: "Promoções", labelEn: "Promotions", labelFr: "Promotions" },
+  { id: "integrations", dept: "tech_ai" as AdminDepartmentId, superOnly: true, labelPt: "Integrações", labelEn: "Integrations", labelFr: "Intégrations" },
+  { id: "scraping", dept: "tech_ai" as AdminDepartmentId, superOnly: true, labelPt: "Scraping", labelEn: "Scraping", labelFr: "Scraping" },
+  { id: "templates", dept: "tech_ai" as AdminDepartmentId, superOnly: true, labelPt: "Templates", labelEn: "Templates", labelFr: "Modèles" },
+  { id: "errors", dept: "executive" as AdminDepartmentId, superOnly: true, labelPt: "Telemetria & Erros", labelEn: "Error Cockpit", labelFr: "Erreurs & Logs" },
+  { id: "audit", dept: "executive" as AdminDepartmentId, superOnly: true, labelPt: "Auditoria", labelEn: "Audit", labelFr: "Audit" },
 ] as const;
 
 export type AdminTabId = (typeof TABS)[number]["id"];
@@ -149,7 +151,7 @@ export function AdminSettingsHub() {
     const allowedDepts = new Set(scope?.departments ?? []);
     const isSuper = scope?.is_super_admin ?? true;
     const filtered = TABS.filter(
-      (t) => isSuper || allowedDepts.has("executive") || allowedDepts.has(t.dept),
+      (t) => isSuper || (!t.superOnly && (allowedDepts.has("executive") || allowedDepts.has(t.dept))),
     );
     return filtered.length > 0 ? filtered : [TABS[0]];
   }, [scope]);
@@ -318,6 +320,7 @@ export function AdminSettingsHub() {
       {tab === "integrations" ? <AdminIntegrationsPanel /> : null}
       {tab === "scraping" ? <AdminScrapingPanel /> : null}
       {tab === "templates" ? <AdminTemplatesPanel /> : null}
+      {tab === "errors" ? <AdminErrorCockpit /> : null}
       {tab === "audit" ? <AdminAuditPanel /> : null}
     </div>
   );

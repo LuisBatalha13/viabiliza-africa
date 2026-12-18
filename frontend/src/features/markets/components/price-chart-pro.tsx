@@ -641,7 +641,8 @@ export function PriceChartPro({
                 y={h - padBottom + 4 + (20 - vh)}
                 width={candleWidth}
                 height={vh}
-                fill={b.close >= b.open ? "#a7f3d0" : "#fecdd3"}
+                fill={b.close >= b.open ? "#10b981" : "#f43f5e"}
+                fillOpacity="0.34"
                 rx="1"
               />
             );

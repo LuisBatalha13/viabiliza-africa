@@ -130,15 +130,25 @@ def get_market_company_ohlcv(ticker: str):
 @markets_bp.get("/indices")
 @require_auth
 def get_market_proprietary_indices():
+    """Retorna a família completa de índices proprietários iViabilizA+ (AOA, USD, SADC, OT-NR) & HHI."""
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
     h_u = (request.args.get("horizon") or "60S").strip().upper()
+    target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
     companies = container.market_repository.list_companies()
     yields = container.market_repository.list_sovereign_yields()
+    indices = _build_indices_for_horizon(container.market_repository, companies, yields, h_u)
+    hhi = build_exchange_liquidity_and_hhi(
+        companies,
+        target_ccy=target_ccy,
+        convert_fn=fx_service.convert_amount,
+    )
     return jsonify(
         {
             "horizon": h_u,
-            "indices": _build_indices_for_horizon(container.market_repository, companies, yields, h_u),
+            "display_currency": target_ccy,
+            "indices": indices,
+            "exchange_hhi": hhi,
         }
     ), 200
 
@@ -319,28 +329,6 @@ def apply_aeo_macro_to_ipo(mandate_id: UUID):
         country_code=str(body.get("country_code") or "AO"),
     )
     return jsonify(res), 200
-
-
-@markets_bp.get("/indices")
-@require_auth
-def get_proprietary_indices():
-    """Retorna a família completa de índices proprietários iViabilizA+ (AOA, USD, SADC, OT-NR) & HHI."""
-    container: Container = markets_bp.container  # type: ignore[attr-defined]
-    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
-    target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
-    all_companies = container.market_repository.list_companies()
-    yields = container.market_repository.list_sovereign_yields()
-    indices = build_proprietary_indices(
-        all_companies,
-        yields,
-        convert_fn=fx_service.convert_amount,
-    )
-    hhi = build_exchange_liquidity_and_hhi(
-        all_companies,
-        target_ccy=target_ccy,
-        convert_fn=fx_service.convert_amount,
-    )
-    return jsonify({"display_currency": target_ccy, "indices": indices, "exchange_hhi": hhi}), 200
 
 
 # ── Sprint 3: Watchlist, Alertas Pós-Fecho, Comparador OT-NR PDF & Calculadora BODIVA ──
@@ -786,14 +774,36 @@ def get_market_portfolio_template():
             "daily_volume_usd": 450_000.0 if str(y.get("currency") or "").upper() == "USD" else 320_000.0,
             "state_exposure_pct": 100.0,
             "usd_linked_pct": 100.0 if str(y.get("currency") or "").upper() == "USD" else 0.0,
-            "iac_exempt_eligible": float(y.get("maturity_years") or 3.0) >= 3.0,
+            "iac_exempt_eligible": (
+                str(y.get("country") or "").strip().upper() == "AO"
+                and float(y.get("maturity_years") or 3.0) >= 3.0
+            ),
         }
         for y in yields
     ]
+    ns_aoa = fit_nelson_siegel_curve(yields, country="AO", currency="AOA")
+    ns_usd = fit_nelson_siegel_curve(yields, country="AO", currency="USD")
+    bna_ref = get_bna_reference_rates()
+    bna_policy = float(bna_ref.get("policy_rate_pct") or 19.5)
+    ns_5y_aoa = next(
+        (float(p["ns_yield_pct"]) for p in (ns_aoa.get("curve_points") or []) if abs(float(p.get("maturity_years") or 0) - 5.0) < 0.1),
+        float(ns_aoa.get("median_otnr_yield_pct") or 19.5),
+    )
+    ns_5y_usd = next(
+        (float(p["ns_yield_pct"]) for p in (ns_usd.get("curve_points") or []) if abs(float(p.get("maturity_years") or 0) - 5.0) < 0.1),
+        9.2,
+    )
+    recommended_rf = round(min(25.0, max(5.0, 0.40 * bna_policy + 0.60 * ns_5y_usd)), 2)
     return (
         jsonify(
             {
                 "fx_usd_aoa": fx_usd_aoa,
+                "recommended_rf_pct": recommended_rf,
+                "rf_benchmarks": {
+                    "bna_policy_rate_pct": round(bna_policy, 2),
+                    "ns_ao_5y_aoa_pct": round(ns_5y_aoa, 2),
+                    "ns_ao_5y_usd_pct": round(ns_5y_usd, 2),
+                },
                 "default_holdings": holdings,
                 "universe": universe,
             }
@@ -832,7 +842,10 @@ def _resolve_portfolio_assets(container: Container, data: dict[str, Any], defaul
     if raw_assets:
         if not isinstance(raw_assets, list):
             raise ValidationError("O campo 'holdings' deve ser uma lista de activos.")
-        return [dict(a) for a in raw_assets if isinstance(a, dict)]
+        cleaned = [dict(a) for a in raw_assets if isinstance(a, dict)]
+        if len(cleaned) > 50:
+            raise ValidationError("Máximo de 50 activos por carteira.")
+        return cleaned
     companies = container.market_repository.list_companies()
     yields = container.market_repository.list_sovereign_yields()
     return default_angola_sadc_portfolio_template(companies, yields, fx_usd_aoa=default_fx)
@@ -894,6 +907,47 @@ def delete_user_market_portfolio(portfolio_id: str):
 
 # ── Sprint 6: Backtest SADC, PDF Carteira Markowitz & Centro de Research ──
 
+def _build_asset_monthly_returns(
+    container: Container,
+    assets: list[dict[str, Any]],
+    months: int,
+) -> dict[str, list[float]]:
+    """Extrai retornos mensais reais das séries OHLCV históricas para acções listadas."""
+    horizon = "MAX_IPO" if months > 12 else "1A"
+    out: dict[str, list[float]] = {}
+    for a in assets:
+        if str(a.get("asset_class") or "equity").strip().lower() != "equity":
+            continue
+        code = str(a.get("code") or "").strip().upper()
+        if not code or code in out:
+            continue
+        comp = container.market_repository.get_company_by_ticker(code)
+        if comp is None:
+            continue
+        hist_bars = _safe_list_ohlcv(container.market_repository, code)
+        ohlc = build_company_ohlc_series(
+            comp,
+            target_ccy="USD",
+            convert_fn=fx_service.convert_amount,
+            horizon=horizon,
+            historical_bars=hist_bars,
+        )
+        if len(ohlc) < 30:
+            continue
+        month_closes: dict[str, float] = {}
+        for bar in ohlc:
+            d_str = str(bar.get("date") or "")[:7]
+            close_val = bar.get("close")
+            if d_str and isinstance(close_val, (int, float)) and math.isfinite(float(close_val)) and float(close_val) > 0:
+                month_closes[d_str] = float(close_val)
+        ordered = [month_closes[k] for k in sorted(month_closes.keys())]
+        if len(ordered) >= 3:
+            rets = [(ordered[i] / ordered[i - 1]) - 1.0 for i in range(1, len(ordered)) if ordered[i - 1] > 0]
+            if rets:
+                out[code] = rets[-months:]
+    return out
+
+
 @markets_bp.post("/portfolio/backtest")
 @require_auth
 def backtest_market_portfolio():
@@ -906,14 +960,26 @@ def backtest_market_portfolio():
     assets = _resolve_portfolio_assets(container, data, default_fx)
     months = int(_safe_finite_float(data.get("months"), "months", min_val=6.0, max_val=36.0, default=12.0))
     try:
-        cur_w = [float(a.get("current_weight_pct") or 0.0) for a in assets]
-        opt_w = list(data.get("optimal_weights_pct") or [])
-        if len(opt_w) != len(assets):
+        cur_w = [
+            _safe_finite_float(a.get("current_weight_pct"), "current_weight_pct", min_val=0.0, max_val=100.0, default=0.0)
+            for a in assets
+        ]
+        raw_opt_w = list(data.get("optimal_weights_pct") or [])
+        if raw_opt_w and len(raw_opt_w) == len(assets):
+            opt_w = [_safe_finite_float(w, "optimal_weights_pct", min_val=0.0, max_val=100.0) for w in raw_opt_w]
+        else:
             params = _parse_portfolio_opt_params(data, default_fx)
             params["bootstrap_runs"] = 20
             opt_res = optimize_markowitz_portfolio(assets, **params)
             opt_w = [a["optimal_weight_pct"] for a in opt_res["allocations"]]
-        bt = compute_portfolio_backtest(assets, opt_w, cur_w, months=months)
+        hist_monthly = _build_asset_monthly_returns(container, assets, months)
+        bt = compute_portfolio_backtest(
+            assets,
+            opt_w,
+            cur_w,
+            months=months,
+            asset_monthly_returns=hist_monthly or None,
+        )
     except (ValueError, TypeError) as exc:
         raise ValidationError(str(exc)) from exc
     return jsonify(bt), 200
@@ -934,8 +1000,18 @@ def export_portfolio_markowitz_pdf():
     try:
         optimization = optimize_markowitz_portfolio(assets, **params)
         opt_w = [a["optimal_weight_pct"] for a in optimization["allocations"]]
-        cur_w = [float(a.get("current_weight_pct") or 0.0) for a in assets]
-        bt = compute_portfolio_backtest(assets, opt_w, cur_w, months=12)
+        cur_w = [
+            _safe_finite_float(a.get("current_weight_pct"), "current_weight_pct", min_val=0.0, max_val=100.0, default=0.0)
+            for a in assets
+        ]
+        hist_monthly = _build_asset_monthly_returns(container, assets, 12)
+        bt = compute_portfolio_backtest(
+            assets,
+            opt_w,
+            cur_w,
+            months=12,
+            asset_monthly_returns=hist_monthly or None,
+        )
     except (ValueError, TypeError) as exc:
         raise ValidationError(str(exc)) from exc
 
@@ -981,9 +1057,16 @@ def get_market_research_hub():
 def save_market_research_note():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     _require_markets_terminal_access(container, g.current_user)
-    data = request.get_json(silent=True) or {}
+    data = dict(request.get_json(silent=True) or {})
     if not str(data.get("title") or "").strip() or not str(data.get("thesis_body") or "").strip():
         raise ValidationError("Título e texto da tese analítica são obrigatórios.")
+    if data.get("target_price") not in (None, ""):
+        data["target_price"] = _safe_finite_float(
+            data.get("target_price"),
+            "target_price",
+            min_val=0.0,
+            max_val=1_000_000_000.0,
+        )
     res = container.market_repository.upsert_research_note(g.current_user.id, data)
     return jsonify(res), 201
 

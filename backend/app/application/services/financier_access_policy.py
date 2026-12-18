@@ -84,4 +84,9 @@ class FinancierAccessPolicy:
     ) -> bool:
         if not financing_is_operational(financing):
             return False
+        if actor.role == UserRole.USER and self._capabilities is not None:
+            return (
+                self._capabilities.can(actor, project, ProjectCapability.VIEW_FINANCING.value)
+                and self._capabilities.can(actor, project, ProjectCapability.EDIT_PROJECT.value)
+            )
         return self.can_view_financing(actor, financing, project=project)

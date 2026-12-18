@@ -1325,10 +1325,18 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                         label_en: "NGO / Cooperative / DFI Agency",
                       },
                     ]
-                  ).map((p) => ({
-                    value: p.value,
-                    label: locale === "pt" ? p.label : locale === "fr" ? p.label : p.label_en || p.label,
-                  }))}
+                  ).map((p) => {
+                    const row = p as { value: string; label: string; label_en?: string; label_fr?: string };
+                    return {
+                      value: row.value,
+                      label:
+                        locale === "pt"
+                          ? row.label
+                          : locale === "fr"
+                            ? row.label_fr || row.label_en || row.label
+                            : row.label_en || row.label,
+                    };
+                  })}
                 />
               </div>
               <div className="grid gap-4 md:grid-cols-2">
