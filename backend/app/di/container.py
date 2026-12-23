@@ -1204,6 +1204,7 @@ def build_container(config: Config | None = None) -> Container:
             user_access_enforcement,
             auth_rate_limiter,
             config,
+            admin_scope_service=admin_scope_service,
         ),
         register_user_use_case=RegisterUserUseCase(
             user_repository, access_log_repository, password_hasher
@@ -1221,6 +1222,7 @@ def build_container(config: Config | None = None) -> Container:
             account_role_service,
             user_access_enforcement,
             config,
+            admin_scope_service=admin_scope_service,
         ),
         logout_use_case=LogoutUseCase(user_repository, access_log_repository, token_service),
         get_current_user_use_case=GetCurrentUserUseCase(
@@ -1268,6 +1270,7 @@ def build_container(config: Config | None = None) -> Container:
             auth_rate_limiter,
             user_access_enforcement,
             config,
+            admin_scope_service=admin_scope_service,
         ),
         get_registration_status_use_case=GetRegistrationStatusUseCase(
             user_repository,

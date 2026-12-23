@@ -222,7 +222,7 @@ export const projectsApi = {
     }>("/companies/generate-proforma", "POST", params);
   },
 
-  downloadProformaPdf(payload: { html?: string; invoice_number?: string } | Record<string, unknown>) {
+  downloadProformaPdf(payload: { proforma_data?: Record<string, unknown>; invoice_number?: string } | Record<string, unknown>) {
     return apiBlobPost("/companies/proforma/download-pdf", payload);
   },
 

@@ -41,7 +41,9 @@ def create_app(config: Config | None = None) -> Flask:
     """Application Factory Pattern."""
     app = Flask(__name__)
     cfg = config or Config()
-    if cfg.FLASK_ENV.lower() == "production":
+    if cfg.FLASK_ENV.lower() == "production" or (
+        cfg.FLASK_ENV.lower() != "testing" and cfg.is_hosted_runtime()
+    ):
         cfg.validate()
     app.config["SECRET_KEY"] = cfg.SECRET_KEY
     app.config["DEBUG"] = cfg.DEBUG

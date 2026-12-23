@@ -79,15 +79,32 @@ def generate_company_proforma():
 @automation_bp.post("/companies/proforma/download-pdf")
 @require_auth
 def download_company_proforma_pdf():
-    """Converte HTML da Factura Pró-Forma para PDF de alta fidelidade para entrega bancária."""
+    """Converte Factura Pró-Forma estruturada para PDF bancário (rejeita HTML livre não-estruturado)."""
     body = request.get_json() or {}
-    html = body.get("html")
     container: Container = automation_bp.container  # type: ignore[attr-defined]
+    proforma_data = body.get("proforma_data")
 
-    proforma_data = None
-    if not html:
-        # Se não enviou HTML, gera directamente a partir dos parâmetros
-        proforma_data = container.generate_proforma_invoice_use_case.execute(
+    if isinstance(proforma_data, dict) and proforma_data.get("items"):
+        try:
+            pdf_bytes, normalized = container.generate_proforma_invoice_use_case.render_pdf_from_data(
+                proforma_data
+            )
+        except Exception:
+            return jsonify({"error": {"code": "pdf_render_error", "message": "Erro ao gerar PDF"}}), 500
+        raw_num = str(normalized.get("invoice_number") or "FP-2026")
+    elif body.get("html") and not any(
+        body.get(k) is not None for k in ("sector", "target_budget", "custom_items")
+    ):
+        return jsonify(
+            {
+                "error": {
+                    "code": "validation_error",
+                    "message": "Envio directo de HTML arbitrário desactivado; envie proforma_data estruturado.",
+                }
+            }
+        ), 400
+    else:
+        generated = container.generate_proforma_invoice_use_case.execute(
             sector=body.get("sector") or "agricultura",
             target_budget=body.get("target_budget"),
             client_name=body.get("client_name"),
@@ -98,18 +115,16 @@ def download_company_proforma_pdf():
             custom_items=body.get("custom_items"),
             tax_exempt=body.get("tax_exempt", True),
         )
-        html = proforma_data["html"]
-        filename = f"Factura_ProForma_{proforma_data['invoice_number'].replace('/', '_')}.pdf"
-    else:
-        num = body.get("invoice_number", "FP-2026")
-        filename = f"Factura_ProForma_{str(num).replace('/', '_')}.pdf"
+        raw_num = str(generated.get("invoice_number") or "FP-2026")
+        try:
+            pdf_bytes = container.generate_proforma_invoice_use_case.render_pdf(
+                generated["html"], proforma_data=generated
+            )
+        except Exception:
+            return jsonify({"error": {"code": "pdf_render_error", "message": "Erro ao gerar PDF"}}), 500
 
-    try:
-        pdf_bytes = container.generate_proforma_invoice_use_case.render_pdf(
-            html, proforma_data=proforma_data
-        )
-    except Exception as exc:
-        return jsonify({"error": {"code": "pdf_render_error", "message": str(exc)}}), 500
+    safe_num = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in raw_num) or "FP-2026"
+    filename = f"Factura_ProForma_{safe_num}.pdf"
 
     return send_file(
         BytesIO(pdf_bytes),

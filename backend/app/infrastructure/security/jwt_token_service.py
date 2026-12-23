@@ -19,7 +19,7 @@ class JwtTokenService(ITokenService):
     def create_access_token(self, payload: TokenPayload) -> str:
         now = datetime.now(timezone.utc)
         expires = now + timedelta(minutes=self._config.JWT_ACCESS_TOKEN_EXPIRES_MINUTES)
-        claims = {
+        claims: dict[str, object] = {
             "sub": str(payload.user_id),
             "email": payload.email,
             "role": payload.role,
@@ -27,6 +27,8 @@ class JwtTokenService(ITokenService):
             "exp": expires,
             "type": "access",
         }
+        if payload.admin_departments:
+            claims["admin_depts"] = list(payload.admin_departments)
         return jwt.encode(
             claims,
             self._config.JWT_SECRET_KEY,

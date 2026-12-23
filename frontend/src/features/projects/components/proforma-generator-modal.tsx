@@ -75,6 +75,7 @@ interface ProformaGeneratorModalProps {
     rawText: string;
     totalAmount: number;
     invoiceNumber: string;
+    proformaData: Record<string, unknown>;
   }) => void;
 }
 
@@ -303,8 +304,9 @@ export function ProformaGeneratorModal({
     if (!proformaData) return;
     setDownloadingPdf(true);
     try {
+      const { html: _omitHtml, ...structuredProforma } = proformaData;
       const { blob, filename } = await projectsApi.downloadProformaPdf({
-        html: proformaData.html,
+        proforma_data: structuredProforma,
         invoice_number: proformaData.invoice_number,
       });
       const url = URL.createObjectURL(blob);
@@ -333,6 +335,7 @@ export function ProformaGeneratorModal({
 
   const handleApply = () => {
     if (!proformaData) return;
+    const { html: _omitHtml, ...structuredProforma } = proformaData;
     onApplyProforma({
       filename: `Factura_ProForma_${proformaData.invoice_number.replace("/", "_")}.pdf`,
       extracted: proformaData.extracted,
@@ -340,6 +343,7 @@ export function ProformaGeneratorModal({
       rawText: proformaData.raw_text,
       totalAmount: proformaData.total_amount,
       invoiceNumber: proformaData.invoice_number,
+      proformaData: structuredProforma as Record<string, unknown>,
     });
     toast.success(
       t3(

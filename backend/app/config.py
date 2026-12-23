@@ -232,6 +232,13 @@ class Config:
                     parsed.append(prod_origin)
         object.__setattr__(self, "CORS_ORIGINS", parsed)
 
+    @staticmethod
+    def is_hosted_runtime() -> bool:
+        return any(
+            bool(os.getenv(k))
+            for k in ("VERCEL", "VERCEL_ENV", "RENDER", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT")
+        )
+
     def validate(self) -> None:
         missing = []
         if not self.SUPABASE_URL:
@@ -241,7 +248,11 @@ class Config:
         if missing:
             raise ValueError(f"Variáveis de ambiente obrigatórias em falta: {', '.join(missing)}")
 
-        if self.FLASK_ENV.lower() == "production":
+        env_lower = self.FLASK_ENV.lower()
+        enforce_prod = env_lower == "production" or (
+            env_lower != "testing" and self.is_hosted_runtime()
+        )
+        if enforce_prod:
             weak_secrets = {
                 "dev-secret-key",
                 "jwt-dev",

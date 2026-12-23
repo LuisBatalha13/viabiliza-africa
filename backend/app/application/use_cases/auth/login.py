@@ -27,6 +27,7 @@ class LoginUseCase:
         access_enforcement: UserAccessEnforcementService,
         rate_limiter: AuthRateLimiter,
         config: Config,
+        admin_scope_service=None,
     ) -> None:
         self._users = user_repository
         self._access_logs = access_log_repository
@@ -36,6 +37,7 @@ class LoginUseCase:
         self._access = access_enforcement
         self._rate_limiter = rate_limiter
         self._config = config
+        self._admin_scope = admin_scope_service
 
     def execute(self, input_data: LoginInput) -> AuthOutput:
         email = input_data.email.strip().lower()
@@ -68,10 +70,19 @@ class LoginUseCase:
         user = self._access.enforce(user)
         user = self._account_roles.ensure_analyst_for_subscriber(user)
 
+        depts: tuple[str, ...] = ()
+        if self._admin_scope is not None:
+            try:
+                scope = self._admin_scope.resolve_scope(user)
+                depts = tuple(str(d) for d in (scope.get("departments") or []))
+            except Exception:
+                depts = ()
+
         payload = TokenPayload(
             user_id=user.id,
             email=user.email,
             role=user.role.value,
+            admin_departments=depts,
         )
         access_token = self._tokens.create_access_token(payload)
         refresh_token = self._tokens.create_refresh_token()

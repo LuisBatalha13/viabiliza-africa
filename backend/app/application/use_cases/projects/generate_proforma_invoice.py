@@ -383,3 +383,7 @@ class GenerateProformaInvoiceUseCase:
             return html_to_pdf(html)
         except (RuntimeError, OSError, subprocess.SubprocessError):
             return _html_to_reportlab_fallback(html, proforma_data=proforma_data)
+
+    def render_pdf_from_data(self, proforma_data: dict[str, Any]) -> tuple[bytes, dict[str, Any]]:
+        html, normalized = self._service.render_html_from_data(proforma_data)
+        return self.render_pdf(html, proforma_data=normalized), normalized

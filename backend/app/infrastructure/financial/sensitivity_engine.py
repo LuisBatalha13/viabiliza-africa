@@ -122,6 +122,10 @@ class TornadoSensitivityEngine(ISensitivityEngine):
         self, assumptions: FinancialAssumptions, key: str, shock_pct: float
     ) -> FinancialAssumptions:
         data = assumptions.to_dict()
+        base_rev = float(data.get("annual_revenue_year1") or 0.0)
+        # OPEX implícito (40% da receita) materializado antes do choque para não ignorar a variável
+        if data.get("opex_annual") in (None, ""):
+            data["opex_annual"] = str(round(base_rev * 0.4, 4))
         if key not in data or data[key] is None:
             return assumptions
         val = float(data[key])
@@ -131,4 +135,8 @@ class TornadoSensitivityEngine(ISensitivityEngine):
         else:
             new_val = max(0.0, val * (1 + shock_pct / 100)) if key in ("annual_revenue_year1", "opex_annual", "capex_total") else val * (1 + shock_pct / 100)
         data[key] = str(round(new_val, 4))
-        return FinancialAssumptions.from_dict(data)
+        shocked = FinancialAssumptions.from_dict(data)
+        if base_rev > 0:
+            # Receita de referência preserva a elasticidade do OPEX variável face ao choque de receita
+            object.__setattr__(shocked, "_reference_revenue_year1", base_rev)
+        return shocked

@@ -115,13 +115,14 @@ class FinancialReconciliationEngine:
         ok3 = abs(i0 - expected_i0) <= self.TOLERANCE
         record(3, "Investimento Total (I0) = CAPEX + NFM0", ok3, f"{expected_i0:.2f}", f"{i0:.2f}")
 
-        # 4. Total fontes de financiamento = Necessidade total de financiamento (I0)
-        total_sources = round(debt_0 + eq_0, 2)
+        # 4. Total fontes de financiamento (Dívida + Capital Próprio + Subvenção VGF) = I0
+        vgf_0 = float(getattr(cash_flows, "vgf_grant_amount", 0.0) or 0.0)
+        total_sources = round(debt_0 + eq_0 + vgf_0, 2)
         ok4 = abs(total_sources - i0) <= self.TOLERANCE
         record(4, "Fontes de Financiamento = Investimento Global", ok4, f"{i0:.2f}", f"{total_sources:.2f}")
 
         # 5. Percentagens de financiamento = 100%
-        pct_sum = ((debt_0 / i0) * 100.0 + (eq_0 / i0) * 100.0) if i0 > 0 else 100.0
+        pct_sum = (((debt_0 + eq_0 + vgf_0) / i0) * 100.0) if i0 > 0 else 100.0
         ok5 = abs(pct_sum - 100.0) <= 0.1
         record(5, "Percentagens de Financiamento = 100%", ok5, "100.00%", f"{pct_sum:.2f}%")
 
@@ -296,7 +297,9 @@ class FinancialReconciliationEngine:
         # 22. Coerência CAPM / WACC vs Moeda e Risco Soberano
         from app.domain.catalog.country_packs import compute_capm_wacc
 
-        eff_debt_r = float(summary.get("debt_ratio") or assumptions.debt_ratio or 0.0)
+        eff_debt_r = float(
+            summary.get("debt_ratio") if summary.get("debt_ratio") is not None else (assumptions.debt_ratio or 0.0)
+        )
         capm_res = compute_capm_wacc(
             country_code=getattr(assumptions, "country", None) or "AO",
             currency=currency,

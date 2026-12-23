@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 from decimal import Decimal
+import html as html_lib
 from typing import Any
 
 
@@ -439,6 +440,95 @@ class ProformaGeneratorService:
             },
         }
 
+    @staticmethod
+    def _esc(val: Any) -> str:
+        return html_lib.escape(str(val or ""), quote=True)
+
+    def render_html_from_data(self, proforma_data: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        """Reconstrói HTML escapado e validado exclusivamente a partir de proforma_data estruturado."""
+        raw_supplier = proforma_data.get("supplier") if isinstance(proforma_data.get("supplier"), dict) else {}
+        supplier = {
+            "name": str(raw_supplier.get("name") or "Fornecedor Credenciado Angola, Lda."),
+            "nif": str(raw_supplier.get("nif") or "5417208914"),
+            "address": str(raw_supplier.get("address") or "Luanda, Angola"),
+            "phone": str(raw_supplier.get("phone") or "+244 923 000 000"),
+            "email": str(raw_supplier.get("email") or "comercial@fornecedor.co.ao"),
+            "bank_name": str(raw_supplier.get("bank_name") or "Banco Angolano de Investimentos (BAI)"),
+            "iban": str(raw_supplier.get("iban") or "AO06.0040.0000.0000.0000.0000.0"),
+            "swift": str(raw_supplier.get("swift") or "BAIPAOLU"),
+        }
+        raw_client = proforma_data.get("client") if isinstance(proforma_data.get("client"), dict) else {}
+        client = {
+            "name": str(raw_client.get("name") or "Empresa Promotora do Projecto, Lda."),
+            "tax_id": str(raw_client.get("tax_id") or "N/D"),
+            "address": str(raw_client.get("address") or "Luanda, República de Angola"),
+        }
+        items: list[dict[str, Any]] = []
+        raw_items = proforma_data.get("items") if isinstance(proforma_data.get("items"), list) else []
+        for idx, it in enumerate(raw_items[:200], start=1):
+            if not isinstance(it, dict):
+                continue
+            qty = max(Decimal("0"), Decimal(str(it.get("quantity") or 1)))
+            unit_px = max(Decimal("0"), Decimal(str(it.get("unit_price") or 0)))
+            tot_px = qty * unit_px
+            items.append(
+                {
+                    "ref": str(it.get("ref") or f"ITEM-{idx:02d}"),
+                    "description": str(it.get("description") or "Equipamento / Fornecimento"),
+                    "quantity": float(qty) if qty % 1 else int(qty),
+                    "unit": str(it.get("unit") or "un"),
+                    "unit_price": float(unit_px),
+                    "total_price": float(tot_px),
+                }
+            )
+        subtotal = sum((Decimal(str(it["total_price"])) for it in items), Decimal("0"))
+        try:
+            tax_rate = max(Decimal("0"), min(Decimal("1"), Decimal(str(proforma_data.get("tax_rate", 0)))))
+        except Exception:
+            tax_rate = Decimal("0")
+        tax_amount = subtotal * tax_rate
+        total_amount = subtotal + tax_amount
+        invoice_number = str(proforma_data.get("invoice_number") or f"FP-{datetime.datetime.now().strftime('%Y%m%d')}-01")
+        issue_date = str(proforma_data.get("issue_date") or datetime.datetime.now().strftime("%d/%m/%Y"))
+        validity_days = max(1, min(365, int(proforma_data.get("validity_days") or 90)))
+        due_date = str(proforma_data.get("due_date") or (datetime.datetime.now() + datetime.timedelta(days=validity_days)).strftime("%d/%m/%Y"))
+        tax_note = str(proforma_data.get("tax_note") or "Enquadramento fiscal conforme Código do IVA de Angola.")
+        raw_terms = proforma_data.get("commercial_terms") if isinstance(proforma_data.get("commercial_terms"), list) else []
+        commercial_terms = [str(t) for t in raw_terms[:12]]
+        html = self._render_proforma_html(
+            supplier=supplier,
+            client=client,
+            invoice_number=invoice_number,
+            issue_date=issue_date,
+            due_date=due_date,
+            items=items,
+            subtotal=subtotal,
+            tax_rate=tax_rate,
+            tax_amount=tax_amount,
+            total_amount=total_amount,
+            tax_note=tax_note,
+            commercial_terms=commercial_terms,
+            validity_days=validity_days,
+        )
+        normalized = {
+            **proforma_data,
+            "invoice_number": invoice_number,
+            "issue_date": issue_date,
+            "due_date": due_date,
+            "validity_days": validity_days,
+            "supplier": supplier,
+            "client": client,
+            "items": items,
+            "subtotal": float(subtotal),
+            "tax_rate": float(tax_rate),
+            "tax_amount": float(tax_amount),
+            "total_amount": float(total_amount),
+            "tax_note": tax_note,
+            "commercial_terms": commercial_terms,
+            "html": html,
+        }
+        return html, normalized
+
     def _render_proforma_html(
         self,
         *,
@@ -456,27 +546,28 @@ class ProformaGeneratorService:
         commercial_terms: list[str],
         validity_days: int = 90,
     ) -> str:
+        e = self._esc
         items_rows = ""
         for it in items:
             items_rows += f"""
             <tr>
-                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 11px; color: #475569;">{it['ref']}</td>
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-size: 11px; color: #475569;">{e(it['ref'])}</td>
                 <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; color: #1e293b; font-weight: 500;">
-                    {it['description']}
+                    {e(it['description'])}
                 </td>
-                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-align: center; color: #334155;">{it['quantity']} {it['unit']}</td>
-                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-align: right; font-family: monospace; color: #334155;">{it['unit_price']:,.2f} Kz</td>
-                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-align: right; font-family: monospace; font-weight: 600; color: #0f172a;">{it['total_price']:,.2f} Kz</td>
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-align: center; color: #334155;">{e(it['quantity'])} {e(it['unit'])}</td>
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-align: right; font-family: monospace; color: #334155;">{float(it['unit_price']):,.2f} Kz</td>
+                <td style="padding: 10px 12px; border-bottom: 1px solid #e2e8f0; font-size: 12px; text-align: right; font-family: monospace; font-weight: 600; color: #0f172a;">{float(it['total_price']):,.2f} Kz</td>
             </tr>
             """
 
-        terms_li = "".join(f"<li style='margin-bottom: 4px;'>{t}</li>" for t in commercial_terms)
+        terms_li = "".join(f"<li style='margin-bottom: 4px;'>{e(t)}</li>" for t in commercial_terms)
 
         return f"""<!DOCTYPE html>
 <html lang="pt">
 <head>
     <meta charset="UTF-8">
-    <title>Factura Pró-Forma {invoice_number}</title>
+    <title>Factura Pró-Forma {e(invoice_number)}</title>
     <style>
         @page {{ size: A4; margin: 15mm; }}
         body {{ font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif; color: #0f172a; margin: 0; padding: 20px; line-height: 1.5; font-size: 13px; background: #fff; }}
@@ -510,17 +601,17 @@ class ProformaGeneratorService:
 <body>
     <div class="header">
         <div class="brand">
-            <h1>{supplier['name']}</h1>
-            <p><strong>NIF:</strong> {supplier['nif']} &bull; <strong>Registo Comercial:</strong> Conservatória de Luanda</p>
-            <p>{supplier['address']}</p>
-            <p><strong>Tel:</strong> {supplier['phone']} &bull; <strong>Email:</strong> {supplier['email']}</p>
+            <h1>{e(supplier['name'])}</h1>
+            <p><strong>NIF:</strong> {e(supplier['nif'])} &bull; <strong>Registo Comercial:</strong> Conservatória de Luanda</p>
+            <p>{e(supplier['address'])}</p>
+            <p><strong>Tel:</strong> {e(supplier['phone'])} &bull; <strong>Email:</strong> {e(supplier['email'])}</p>
         </div>
         <div class="invoice-box">
             <h2>FACTURA PRÓ-FORMA</h2>
             <div class="meta">
-                <div><strong>Nº:</strong> {invoice_number}</div>
-                <div><strong>Data:</strong> {issue_date}</div>
-                <div><strong>Validade:</strong> {due_date} ({validity_days} dias)</div>
+                <div><strong>Nº:</strong> {e(invoice_number)}</div>
+                <div><strong>Data:</strong> {e(issue_date)}</div>
+                <div><strong>Validade:</strong> {e(due_date)} ({int(validity_days)} dias)</div>
                 <div style="margin-top: 6px;"><span class="badge-stamp">Candidatura Bancária</span></div>
             </div>
         </div>
@@ -529,15 +620,15 @@ class ProformaGeneratorService:
     <div class="parties">
         <div class="party-col">
             <div class="party-title">Emitente / Fornecedor Credenciado</div>
-            <div class="party-name">{supplier['name']}</div>
-            <div class="party-desc">NIF: {supplier['nif']}</div>
-            <div class="party-desc">{supplier['address']}</div>
+            <div class="party-name">{e(supplier['name'])}</div>
+            <div class="party-desc">NIF: {e(supplier['nif'])}</div>
+            <div class="party-desc">{e(supplier['address'])}</div>
         </div>
         <div class="party-col">
             <div class="party-title">Cliente / Promotor do Projecto</div>
-            <div class="party-name">{client['name']}</div>
-            <div class="party-desc">NIF / BI: {client['tax_id']}</div>
-            <div class="party-desc">{client['address']}</div>
+            <div class="party-name">{e(client['name'])}</div>
+            <div class="party-desc">NIF / BI: {e(client['tax_id'])}</div>
+            <div class="party-desc">{e(client['address'])}</div>
         </div>
     </div>
 
@@ -576,7 +667,7 @@ class ProformaGeneratorService:
     <div class="section-box">
         <h4>Enquadramento Fiscal e Termos de Garantia</h4>
         <p style="margin: 0; font-size: 11px; color: #475569;">
-            {tax_note}
+            {e(tax_note)}
         </p>
     </div>
 
@@ -590,9 +681,9 @@ class ProformaGeneratorService:
     <div class="section-box">
         <h4>Coordenadas Bancárias para Liquidação / Crédito Documentário</h4>
         <div class="bank-details">
-            <div><strong>Banco:</strong> {supplier['bank_name']}</div>
-            <div><strong>IBAN:</strong> {supplier['iban']}</div>
-            <div><strong>SWIFT/BIC:</strong> {supplier['swift']}</div>
+            <div><strong>Banco:</strong> {e(supplier['bank_name'])}</div>
+            <div><strong>IBAN:</strong> {e(supplier['iban'])}</div>
+            <div><strong>SWIFT/BIC:</strong> {e(supplier['swift'])}</div>
         </div>
     </div>
 
