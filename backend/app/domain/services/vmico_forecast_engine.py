@@ -126,19 +126,26 @@ def compute_composite_sector_indices(
         prod_relatives: dict[str, list[float]] = {}
         for code in weights:
             m_map = series_by_prod.get(code) or {}
+            first_obs: tuple[int, float] | None = next(
+                ((idx, float(m_map[ym])) for idx, ym in enumerate(months) if m_map.get(ym) is not None and float(m_map[ym]) > 0),
+                None,
+            )
+            if first_obs is None:
+                continue
+            first_idx, first_val = first_obs
             vals_seq: list[float] = []
             last_known: float | None = None
             for i, ym in enumerate(months):
                 v = m_map.get(ym)
-                if v is not None:
-                    last_known = v
-                    vals_seq.append(v)
+                if v is not None and v > 0:
+                    last_known = float(v)
+                    vals_seq.append(last_known)
                 elif last_known is not None:
                     last_known = last_known * (1.0 + monthly_macro_drift)
                     vals_seq.append(last_known)
                 else:
-                    # Backfill suave caso o item não tenha o primeiro mês
-                    vals_seq.append(100.0 * math.pow(1.0 + monthly_macro_drift, i))
+                    # V-FIN-25: backfill retrospectivo a partir do 1.º preço real (nunca injectar 100.0 em moeda real!)
+                    vals_seq.append(first_val / math.pow(1.0 + monthly_macro_drift, first_idx - i))
             if vals_seq and vals_seq[0] > 0:
                 base_val = vals_seq[0]
                 prod_relatives[code] = [(v / base_val) * 100.0 for v in vals_seq]
