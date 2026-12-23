@@ -224,7 +224,12 @@ def _compute_wacc_capm(
 
     macro = inputs.get("macro") or {}
     tax_rate_pct = _f(macro.get("corporate_tax_rate_pct"), float(pack.get("corporate_tax_rate_pct", 25.0)))
-    kd_default = float(pack.get("prime_rate_pct", 12.0)) if eff_ccy not in ("USD", "EUR") else max(6.5, float(pack.get("rf_usd_pct", 4.25)) + float(pack.get("crp_pct", 3.0)) + 2.0)
+    if eff_ccy == "USD":
+        kd_default = max(6.5, float(pack.get("rf_usd_pct", 4.25)) + float(pack.get("crp_pct", 3.0)) + 2.0)
+    elif eff_ccy == "EUR":
+        kd_default = max(4.5, float(pack.get("rf_eur_pct", 2.60)) + float(pack.get("crp_pct", 3.0)) + 2.0)
+    else:
+        kd_default = float(pack.get("prime_rate_pct", 12.0))
     kd_pre_tax_pct = _f(macro.get("cost_of_debt_pct"), kd_default)
 
     # V-FIN-19: delegar referência Rf/CRP/Beta ao SSoT country_packs coerente com a moeda do fluxo

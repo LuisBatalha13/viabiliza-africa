@@ -107,14 +107,18 @@ function buildHeaders(withAuth: boolean, contentType?: string): HeadersInit {
 }
 
 async function tryRefreshToken(): Promise<boolean> {
+  // V-SEC-07 (dual-mode): envia cookie HttpOnly same-origin + header CSRF, mantendo fallback body
   const refreshToken = tokenStore.getRefreshToken();
-  if (!refreshToken) return false;
 
   if (!refreshPromise) {
     refreshPromise = fetchWithTimeout(`${API_BASE_URL}/auth/refresh`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refreshToken }),
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "viabiliza-web",
+      },
+      body: JSON.stringify(refreshToken ? { refresh_token: refreshToken } : {}),
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("refresh failed");
@@ -183,6 +187,7 @@ export async function apiRequest<T>(
   try {
     response = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
       method,
+      credentials: path.startsWith("/auth/") ? "include" : undefined,
       headers: buildHeaders(withAuth, body ? "application/json" : undefined),
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",

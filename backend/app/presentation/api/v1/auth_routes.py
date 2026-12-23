@@ -1,4 +1,5 @@
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, g, jsonify, make_response, request
+from urllib.parse import urlparse
 from marshmallow import ValidationError as MarshmallowValidationError
 
 from app.application.dto.auth_dto import (
@@ -34,6 +35,63 @@ from app.domain.enums.user_role import UserRole
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/v1/auth")
 
+REFRESH_COOKIE_NAME = "va_refresh_token"
+REFRESH_COOKIE_PATH = "/api/v1/auth"
+REFRESH_COOKIE_MAX_AGE = 60 * 60 * 24 * 7  # 7 dias
+
+
+def _is_https_request() -> bool:
+    proto = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+    return bool(request.is_secure or proto == "https")
+
+
+def _attach_refresh_cookie(payload: dict, status: int):
+    """V-SEC-07 (dual-mode): emite cookie HttpOnly para refresh token sem quebrar clientes JSON."""
+    resp = make_response(jsonify(payload), status)
+    refresh_tok = payload.get("refresh_token") if isinstance(payload, dict) else None
+    if isinstance(refresh_tok, str) and refresh_tok:
+        resp.set_cookie(
+            REFRESH_COOKIE_NAME,
+            refresh_tok,
+            max_age=REFRESH_COOKIE_MAX_AGE,
+            path=REFRESH_COOKIE_PATH,
+            httponly=True,
+            secure=_is_https_request(),
+            samesite="Lax",
+        )
+    return resp
+
+
+def _clear_refresh_cookie(payload: dict, status: int):
+    resp = make_response(jsonify(payload), status)
+    resp.set_cookie(
+        REFRESH_COOKIE_NAME,
+        "",
+        max_age=0,
+        expires=0,
+        path=REFRESH_COOKIE_PATH,
+        httponly=True,
+        secure=_is_https_request(),
+        samesite="Lax",
+    )
+    return resp
+
+
+def _is_cookie_csrf_safe(container: Container) -> bool:
+    """Proteção CSRF para chamadas /refresh autenticadas via cookie HttpOnly."""
+    xrw = (request.headers.get("X-Requested-With") or "").strip().lower()
+    if xrw in ("xmlhttprequest", "viabiliza-web", "fetch"):
+        return True
+    origin = (request.headers.get("Origin") or "").strip()
+    if origin:
+        allowed_origins = {str(o).rstrip("/").lower() for o in (container.config.CORS_ORIGINS or [])}
+        if origin.rstrip("/").lower() in allowed_origins:
+            return True
+        parsed_origin = urlparse(origin)
+        if parsed_origin.netloc and parsed_origin.netloc.lower() == request.host.lower():
+            return True
+    return False
+
 
 def _client_meta() -> dict:
     return {
@@ -58,7 +116,7 @@ def login():
             **_client_meta(),
         )
     )
-    return jsonify(to_dict(result)), 200
+    return _attach_refresh_cookie(to_dict(result), 200)
 
 
 @auth_bp.get("/registration/config")
@@ -124,7 +182,7 @@ def google_auth():
     )
     payload = to_dict(result)
     payload["is_new_user"] = is_new_user
-    return jsonify(payload), 201 if is_new_user else 200
+    return _attach_refresh_cookie(payload, 201 if is_new_user else 200)
 
 
 @auth_bp.post("/signup/request-otp")
@@ -170,7 +228,7 @@ def verify_signup_otp():
             **_client_meta(),
         )
     )
-    return jsonify(to_dict(result)), 201
+    return _attach_refresh_cookie(to_dict(result), 201)
 
 
 @auth_bp.post("/signup/resend-otp")
@@ -212,7 +270,7 @@ def register_user():
             **_client_meta(),
         )
     )
-    return jsonify(to_dict(result)), 201
+    return _attach_refresh_cookie(to_dict(result), 201)
 
 
 @auth_bp.post("/recover-password")
@@ -256,17 +314,42 @@ def reset_password():
 
 @auth_bp.post("/refresh")
 def refresh_token():
-    """Renovar access token."""
+    """Renovar access token (dual-mode: JSON body ou cookie HttpOnly com verificação CSRF)."""
     try:
-        data = RefreshTokenSchema().load(request.get_json() or {})
+        data = RefreshTokenSchema().load(request.get_json(silent=True) or {})
     except MarshmallowValidationError as exc:
         return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
 
     container: Container = auth_bp.container  # type: ignore[attr-defined]
+    body_token = (data.get("refresh_token") or "").strip() if isinstance(data.get("refresh_token"), str) else ""
+    cookie_token = (request.cookies.get(REFRESH_COOKIE_NAME) or "").strip()
+    if body_token:
+        eff_token = body_token
+    elif cookie_token:
+        if not _is_cookie_csrf_safe(container):
+            return jsonify(
+                {
+                    "error": {
+                        "code": "csrf_check_failed",
+                        "message": "Cabeçalho de protecção CSRF ou origem autorizada em falta.",
+                    }
+                }
+            ), 403
+        eff_token = cookie_token
+    else:
+        return jsonify(
+            {
+                "error": {
+                    "code": "validation_error",
+                    "details": {"refresh_token": ["Missing data for required field."]},
+                }
+            }
+        ), 400
+
     result = container.refresh_token_use_case.execute(
-        RefreshTokenInput(refresh_token=data["refresh_token"], **_client_meta())
+        RefreshTokenInput(refresh_token=eff_token, **_client_meta())
     )
-    return jsonify(to_dict(result)), 200
+    return _attach_refresh_cookie(to_dict(result), 200)
 
 
 @auth_bp.post("/logout")
@@ -274,17 +357,18 @@ def refresh_token():
 def logout():
     """Terminar sessão e revogar refresh token."""
     try:
-        data = LogoutSchema().load(request.get_json() or {})
+        data = LogoutSchema().load(request.get_json(silent=True) or {})
     except MarshmallowValidationError as exc:
         return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
 
     container: Container = auth_bp.container  # type: ignore[attr-defined]
+    eff_token = data.get("refresh_token") or request.cookies.get(REFRESH_COOKIE_NAME)
     result = container.logout_use_case.execute(
         user_id=g.current_user.id,
-        refresh_token=data.get("refresh_token"),
+        refresh_token=eff_token,
         **_client_meta(),
     )
-    return jsonify(result), 200
+    return _clear_refresh_cookie(result, 200)
 
 
 @auth_bp.get("/me")
