@@ -38,66 +38,69 @@ def _is_cron_authorized() -> bool:
     return False
 
 
-@cron_bp.route("/sync-all", methods=["GET", "POST"])
-def cron_sync_all():
-    """Executa sincronização automática de cotações JSE/SADC (Yahoo) + indicadores macro AEO (World Bank)."""
-    if not _is_cron_authorized():
-        return jsonify({"error": "Unauthorized cron trigger"}), 401
-
-    container: Container = cron_bp.container  # type: ignore[attr-defined]
-    results: dict[str, Any] = {}
-
+def _run_fx_job(container: Container) -> dict[str, Any]:
     try:
-        results["fx_refresh"] = fx_service.refresh_live_fx_rates(container.fx_rate_repository)
+        return {"fx_refresh": fx_service.refresh_live_fx_rates(container.fx_rate_repository)}
     except Exception as exc:
         current_app.logger.warning("Cron FX refresh failed: %s", exc)
-        results["fx_refresh"] = {"error": "fx_refresh_failed"}
+        return {"fx_refresh": {"error": "fx_refresh_failed"}}
 
+
+def _run_markets_job(container: Container) -> dict[str, Any]:
     try:
         companies = container.market_repository.list_companies()
         updated_m, meta_m = sync_yahoo_delayed_quotes(companies)
         if updated_m:
             container.market_repository.upsert_companies(updated_m)
-        results["markets_sync"] = meta_m
-        results["bodiva_bna_sync"] = sync_bodiva_bna_daily_feed(
+        bodiva_sync = sync_bodiva_bna_daily_feed(
             companies,
             container.market_repository.list_sovereign_yields(),
         )
+        return {"markets_sync": meta_m, "bodiva_bna_sync": bodiva_sync}
     except Exception as exc:
         current_app.logger.warning("Cron markets sync failed: %s", exc)
-        results["markets_sync"] = {"error": "markets_sync_failed"}
+        return {"markets_sync": {"error": "markets_sync_failed"}}
 
+
+def _run_macro_job(container: Container) -> dict[str, Any]:
+    out: dict[str, Any] = {}
     try:
         countries = container.aeo_repository.list_countries()
         updated_a, meta_a = sync_world_bank_indicators(countries)
         if updated_a:
             container.aeo_repository.upsert_countries(updated_a)
-        results["aeo_sync"] = meta_a
+        out["aeo_sync"] = meta_a
     except Exception as exc:
         current_app.logger.warning("Cron AEO sync failed: %s", exc)
-        results["aeo_sync"] = {"error": "aeo_sync_failed"}
-
+        out["aeo_sync"] = {"error": "aeo_sync_failed"}
     try:
         icp_rows, meta_icp = sync_world_bank_icp()
         if icp_rows:
             container.connect_cost_repository.upsert_external_icp_cache(icp_rows)
-        results["vmico_icp_sync"] = meta_icp
+        out["vmico_icp_sync"] = meta_icp
     except Exception as exc:
         current_app.logger.warning("Cron V-MICO ICP sync failed: %s", exc)
-        results["vmico_icp_sync"] = {"error": "vmico_icp_sync_failed"}
+        out["vmico_icp_sync"] = {"error": "vmico_icp_sync_failed"}
+    return out
 
+
+def _run_alerts_job(container: Container) -> dict[str, Any]:
     try:
-        results["markets_alerts_eval"] = evaluate_market_alerts_for_container(container)
+        return {"markets_alerts_eval": evaluate_market_alerts_for_container(container)}
     except Exception as exc:
         current_app.logger.warning("Cron alerts eval failed: %s", exc)
-        results["markets_alerts_eval"] = {"error": "markets_alerts_eval_failed"}
+        return {"markets_alerts_eval": {"error": "markets_alerts_eval_failed"}}
 
+
+def _run_payments_job(container: Container) -> dict[str, Any]:
     try:
-        results["payments_reconcile"] = container.reconcile_pending_appypay_payments_use_case.execute(limit=40)
+        return {"payments_reconcile": container.reconcile_pending_appypay_payments_use_case.execute(limit=40)}
     except Exception as exc:
         current_app.logger.warning("Cron payments reconcile failed: %s", exc)
-        results["payments_reconcile"] = {"error": "payments_reconcile_failed"}
+        return {"payments_reconcile": {"error": "payments_reconcile_failed"}}
 
+
+def _run_agenda_job(container: Container) -> dict[str, Any]:
     try:
         alerts = container.command_center_repository.list_upcoming_alerts(horizon_days=7)
         now_utc = datetime.now(timezone.utc)
@@ -135,9 +138,66 @@ def cron_sync_all():
             if ev.get("id"):
                 container.command_center_repository.mark_alert_sent(ev["id"])
             notified_events += 1
-        results["agenda_alerts"] = {"checked": len(alerts), "notified": notified_events}
+        return {"agenda_alerts": {"checked": len(alerts), "notified": notified_events}}
     except Exception as exc:
         current_app.logger.warning("Cron agenda alerts failed: %s", exc)
-        results["agenda_alerts"] = {"error": "agenda_alerts_failed"}
+        return {"agenda_alerts": {"error": "agenda_alerts_failed"}}
 
-    return jsonify({"status": "ok", **results}), 200
+
+_CRON_JOB_RUNNERS = {
+    "fx": _run_fx_job,
+    "markets": _run_markets_job,
+    "macro": _run_macro_job,
+    "alerts": _run_alerts_job,
+    "payments": _run_payments_job,
+    "agenda": _run_agenda_job,
+}
+
+
+def _dispatch_cron_jobs(job_keys: list[str]):
+    if not _is_cron_authorized():
+        return jsonify({"error": "Unauthorized cron trigger"}), 401
+    container: Container = cron_bp.container  # type: ignore[attr-defined]
+    results: dict[str, Any] = {}
+    for key in job_keys:
+        runner = _CRON_JOB_RUNNERS.get(key)
+        if runner is not None:
+            results.update(runner(container))
+    return jsonify({"status": "ok", "jobs": job_keys, **results}), 200
+
+
+@cron_bp.route("/sync-fx", methods=["GET", "POST"])
+def cron_sync_fx():
+    return _dispatch_cron_jobs(["fx"])
+
+
+@cron_bp.route("/sync-markets", methods=["GET", "POST"])
+def cron_sync_markets():
+    return _dispatch_cron_jobs(["markets", "alerts"])
+
+
+@cron_bp.route("/sync-macro", methods=["GET", "POST"])
+def cron_sync_macro():
+    return _dispatch_cron_jobs(["macro"])
+
+
+@cron_bp.route("/reconcile-payments", methods=["GET", "POST"])
+def cron_reconcile_payments():
+    return _dispatch_cron_jobs(["payments"])
+
+
+@cron_bp.route("/agenda-alerts", methods=["GET", "POST"])
+def cron_agenda_alerts():
+    return _dispatch_cron_jobs(["agenda"])
+
+
+@cron_bp.route("/sync-all", methods=["GET", "POST"])
+def cron_sync_all():
+    """Executa todos os jobs (ou subconjunto via ?jobs=fx,markets,...) mantendo retrocompatibilidade."""
+    raw_jobs = (request.args.get("jobs") or "").strip()
+    if raw_jobs:
+        selected = [j.strip().lower() for j in raw_jobs.split(",") if j.strip().lower() in _CRON_JOB_RUNNERS]
+        if not selected:
+            return jsonify({"error": "Nenhum job cron válido informado."}), 400
+        return _dispatch_cron_jobs(selected)
+    return _dispatch_cron_jobs(list(_CRON_JOB_RUNNERS.keys()))

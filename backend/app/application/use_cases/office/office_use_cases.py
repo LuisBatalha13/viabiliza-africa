@@ -566,42 +566,69 @@ class AdminListOfficesUseCase:
             raise AuthorizationError("Apenas administradores")
 
         summaries = self._office.list_all_summaries(limit=500)
+        summary_by_owner: dict[str, int] = {
+            str(row["owner_id"]): int(row.get("active_members") or 0)
+            for row in summaries
+            if row.get("owner_id")
+        }
+
+        analysts = self._users.find_all(role=UserRole.FINANCIAL, limit=500, offset=0)
+        admins = self._users.find_all(role=UserRole.ADMIN, limit=200, offset=0)
+        users_by_id = {str(u.id): u for u in analysts + admins}
+
+        # Batch único de contagem de projectos por proprietário (elimina N+1 de 500–1.000+ queries)
+        projects_by_owner: dict[str, int] = {}
+        offset = 0
+        while offset < 5000:
+            batch = self._projects.find_all(ProjectFilters(), limit=500, offset=offset)
+            if not batch:
+                break
+            for proj in batch:
+                pid = str(getattr(proj, "owner_id", "") or "")
+                if pid:
+                    projects_by_owner[pid] = projects_by_owner.get(pid, 0) + 1
+            if len(batch) < 500:
+                break
+            offset += 500
+
         items = []
         seen_owners: set[str] = set()
-        for row in summaries:
-            oid = UUID(row["owner_id"])
-            seen_owners.add(row["owner_id"])
-            owner = self._users.find_by_id(oid)
+        for owner_id_str, active_members in summary_by_owner.items():
+            owner = users_by_id.get(owner_id_str)
+            if owner is None:
+                try:
+                    owner = self._users.find_by_id(UUID(owner_id_str))
+                except ValueError:
+                    continue
             if owner is None or owner.role not in (UserRole.FINANCIAL, UserRole.ADMIN):
                 continue
-            owned = self._projects.find_all(ProjectFilters(owner_id=oid), limit=500, offset=0)
+            seen_owners.add(owner_id_str)
             items.append(
                 {
-                    "owner_id": row["owner_id"],
+                    "owner_id": owner_id_str,
                     "owner_name": owner.full_name,
                     "owner_email": owner.email,
-                    "active_members": row["active_members"],
-                    "projects_count": len(owned),
+                    "active_members": active_members,
+                    "projects_count": projects_by_owner.get(owner_id_str, 0),
                 }
             )
 
-        analysts = self._users.find_all(role=UserRole.FINANCIAL, limit=300, offset=0)
-        admins = self._users.find_all(role=UserRole.ADMIN, limit=100, offset=0)
         for fin in analysts + admins:
-            if str(fin.id) in seen_owners:
+            fin_id = str(fin.id)
+            if fin_id in seen_owners:
                 continue
-            owned = self._projects.find_all(ProjectFilters(owner_id=fin.id), limit=500, offset=0)
-            members_cnt = self._office.count_by_owner(fin.id)
-            if fin.role == UserRole.ADMIN and not owned and members_cnt == 0:
+            p_cnt = projects_by_owner.get(fin_id, 0)
+            members_cnt = summary_by_owner.get(fin_id, 0)
+            if fin.role == UserRole.ADMIN and p_cnt == 0 and members_cnt == 0:
                 continue
-            seen_owners.add(str(fin.id))
+            seen_owners.add(fin_id)
             items.append(
                 {
-                    "owner_id": str(fin.id),
+                    "owner_id": fin_id,
                     "owner_name": fin.full_name,
                     "owner_email": fin.email,
                     "active_members": members_cnt,
-                    "projects_count": len(owned),
+                    "projects_count": p_cnt,
                 }
             )
 

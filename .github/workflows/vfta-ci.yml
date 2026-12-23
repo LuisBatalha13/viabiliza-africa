@@ -38,6 +38,7 @@ jobs:
             tests.test_audit_wave3_perf_errors \
             tests.test_audit_wave4_blueprints \
             tests.test_sprint_e6_fin_sadc \
+            tests.test_sprint_e7_perf_cron \
             tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \
