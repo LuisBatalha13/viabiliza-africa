@@ -8,8 +8,11 @@ import type {
   ConnectFeedRecord,
   ContabilizaCompanyItem,
   ContabilizaManifestResponse,
+  ContabilizaSendToIpoResponse,
   ContabilizaSyncResponse,
+  ContabilizaWebhookStatusResponse,
   ErpPayrollBenchmarkItem,
+  ErpQuarantineResponse,
   ErpSyncRunItem,
   PriceHistoryResponse,
   PricesQueryResponse,
@@ -310,5 +313,21 @@ export const connectApi = {
       `/connect/erp/payroll-benchmarks${qs}`,
       "GET",
     );
+  },
+
+  getContabilizaWebhookStatus() {
+    return apiRequest<ContabilizaWebhookStatusResponse>("/connect/erp/contabiliza/webhook-status", "GET");
+  },
+
+  sendContabilizaToIpo(payload: { company_id: string; year: number; exchange_code?: string; sector?: string }) {
+    return apiRequest<ContabilizaSendToIpoResponse>("/connect/erp/contabiliza/send-to-ipo", "POST", payload);
+  },
+
+  listErpQuarantine() {
+    return apiRequest<ErpQuarantineResponse>("/connect/erp/quarantine", "GET");
+  },
+
+  reviewErpQuarantinedPrice(priceId: string, decision: "approve" | "reject") {
+    return apiRequest<{ id: string; decision: string }>(`/connect/erp/quarantine/prices/${priceId}/review`, "POST", { decision });
   },
 };

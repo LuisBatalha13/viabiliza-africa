@@ -484,3 +484,43 @@ export interface ErpPayrollBenchmarkItem {
   validation_status: string;
   created_at: string;
 }
+
+export interface ContabilizaWebhookStatusResponse {
+  provider: string;
+  configured: boolean;
+  webhook_url: string;
+  signature_header: string;
+  algorithm: string;
+  allowed_events: string[];
+  recent_webhook_count: number;
+}
+
+export interface ContabilizaSendToIpoResponse {
+  mandate_id: string;
+  company_name: string;
+  exchange_code: string;
+  country: string;
+  currency: string;
+  historical_years: number;
+}
+
+export interface ErpQuarantinedPriceItem {
+  id: string;
+  product_code: string;
+  product_name: string;
+  country_code: string;
+  province: string;
+  supplier_name: string;
+  price: number;
+  currency: string;
+  unit: string;
+  source_type: string;
+  verified: boolean;
+  collected_at: string;
+}
+
+export interface ErpQuarantineResponse {
+  prices: ErpQuarantinedPriceItem[];
+  sync_runs: ErpSyncRunItem[];
+  totals: { prices: number; sync_runs: number };
+}

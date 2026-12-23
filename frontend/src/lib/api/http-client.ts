@@ -93,12 +93,13 @@ async function parseJsonSafe(response: Response) {
   }
 }
 
-function buildHeaders(withAuth: boolean, contentType?: string): HeadersInit {
+function buildHeaders(withAuth: boolean, contentType?: string, isAuthPath = false): HeadersInit {
   const headers: HeadersInit = {
     "bypass-tunnel-reminder": "true",
     "Accept-Language": activeLocale(),
   };
   if (contentType) headers["Content-Type"] = contentType;
+  if (isAuthPath) headers["X-Requested-With"] = "viabiliza-web";
   if (withAuth) {
     const accessToken = tokenStore.getAccessToken();
     if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
@@ -124,7 +125,7 @@ async function tryRefreshToken(): Promise<boolean> {
         if (!response.ok) throw new Error("refresh failed");
         const data = (await response.json()) as {
           access_token: string;
-          refresh_token: string;
+          refresh_token?: string;
         };
         const role = tokenStore.getRole() ?? "user";
         tokenStore.setSession(data.access_token, data.refresh_token, role);
@@ -188,7 +189,7 @@ export async function apiRequest<T>(
     response = await fetchWithTimeout(`${API_BASE_URL}${path}`, {
       method,
       credentials: path.startsWith("/auth/") ? "include" : undefined,
-      headers: buildHeaders(withAuth, body ? "application/json" : undefined),
+      headers: buildHeaders(withAuth, body ? "application/json" : undefined, path.startsWith("/auth/")),
       body: body ? JSON.stringify(body) : undefined,
       cache: "no-store",
     });
