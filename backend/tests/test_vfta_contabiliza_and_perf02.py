@@ -127,12 +127,16 @@ class TestContabilizaConnectorAndApdGuardrails(unittest.TestCase):
             return_value={
                 "companies": [
                     {"companyId": "c1", "name": "Opt-in SA", "viabilizaEnabled": True},
+                    {"id": "c3", "nome": "Alias Empresa Lda", "nif": "500123456", "moeda": "AOA"},
                     {"companyId": "c2", "name": "Opt-out Lda", "viabilizaEnabled": False},
                 ]
             },
         ):
             rows = conn.list_companies()
-        self.assertEqual([r["companyId"] for r in rows], ["c1"])
+        self.assertEqual([r["companyId"] for r in rows], ["c1", "c3"])
+        self.assertEqual(rows[1]["name"], "Alias Empresa Lda")
+        self.assertEqual(rows[1]["taxId"], "500123456")
+        self.assertEqual(rows[1]["currency"], "AOA")
 
     def test_financial_pack_checks_balance_identity(self):
         balanced = {
