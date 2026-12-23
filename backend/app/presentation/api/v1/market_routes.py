@@ -52,21 +52,28 @@ _LONG_HORIZONS = {"6M", "1A", "YTD", "MAX_IPO", "MAX", "ALL", "IPO"}
 
 def _safe_list_ohlcv(repo: Any, ticker: str) -> list[dict[str, Any]]:
     fn = getattr(repo, "list_ohlcv_history", None)
-    return fn(ticker) if callable(fn) else []
+    if not callable(fn):
+        return []
+    try:
+        return fn(ticker) or []
+    except Exception:
+        return []
 
 
 def _safe_list_ohlcv_bulk(repo: Any, tickers: list[str]) -> dict[str, list[dict[str, Any]]]:
     fn = getattr(repo, "list_ohlcv_history_bulk", None)
-    return fn(tickers) if callable(fn) else {}
+    if not callable(fn):
+        return {}
+    try:
+        return fn(tickers) or {}
+    except Exception:
+        return {}
 
 
 def _build_indices_for_horizon(repo: Any, companies: list[dict[str, Any]], yields: list[dict[str, Any]], horizon: str) -> list[dict[str, Any]]:
     h_u = (horizon or "60S").strip().upper()
-    hist_map = (
-        _safe_list_ohlcv_bulk(repo, [str(c.get("ticker") or "") for c in companies])
-        if h_u in _LONG_HORIZONS
-        else None
-    )
+    # VFTA-DQ-001 / Sprint 12: carregar histórico real em TODOS os horizontes (sem descartar em 5S/1M/60S)
+    hist_map = _safe_list_ohlcv_bulk(repo, [str(c.get("ticker") or "") for c in companies])
     return build_proprietary_indices(
         companies,
         yields,

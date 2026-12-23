@@ -213,17 +213,21 @@ class MarketsLongIpoHistoryTests(unittest.TestCase):
         r1 = client.get("/api/v1/public/markets/companies/BAIAAAAA/ohlcv?horizon=MAX_IPO&currency=AOA")
         self.assertEqual(r1.status_code, 200)
         d1 = r1.get_json()
-        self.assertEqual(d1["ohlc_series"]["horizon"], "MAX_IPO")
-        self.assertEqual(d1["ohlc_series"]["granularity"], "monthly")
+        # V-SEC-15: endpoint público trunca horizontes longos para preview 60S
+        self.assertEqual(d1["ohlc_series"]["horizon"], "60S")
+        self.assertTrue(d1["preview_only"])
 
         r2 = client.get("/api/v1/public/markets/indices?horizon=1A")
         self.assertEqual(r2.status_code, 200)
         d2 = r2.get_json()
-        self.assertEqual(d2["indices"][0]["horizon"], "1A")
-        self.assertEqual(d2["indices"][0]["granularity"], "weekly")
+        self.assertEqual(d2["horizon"], "60S")
+        self.assertTrue(d2["preview_only"])
 
         r3 = client.get("/api/v1/markets/companies/BAIAAAAA/ohlcv?horizon=MAX_IPO")
         self.assertEqual(r3.status_code, 200)
+        d3 = r3.get_json()
+        self.assertEqual(d3["ohlc_series"]["horizon"], "MAX_IPO")
+        self.assertEqual(d3["ohlc_series"]["granularity"], "monthly")
 
 
 if __name__ == "__main__":
