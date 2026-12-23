@@ -155,8 +155,8 @@ export function ProjectReviewModal({
         className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-emerald-100/80 bg-gradient-to-b from-white to-emerald-50/30 shadow-2xl shadow-emerald-900/20 sm:rounded-3xl"
       >
         <header className="relative overflow-hidden border-b border-emerald-100/80 px-6 py-5">
-          <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-emerald-200/40 blur-2xl" />
-          <div className="pointer-events-none absolute -left-6 bottom-0 h-24 w-24 rounded-full bg-teal-200/30 blur-2xl" />
+          
+          
           <div className="relative flex items-start justify-between gap-4">
             <div>
               <Badge variant="success" className="mb-2">
@@ -338,7 +338,7 @@ export function ProjectReviewModal({
           >
             {selectedBank?.logo ? (
               <div className="relative overflow-hidden rounded-xl border border-emerald-100 bg-gradient-to-r from-white via-emerald-50/50 to-teal-50 p-4 sm:col-span-2">
-                <div className="pointer-events-none absolute -right-8 -top-12 h-28 w-28 rounded-full bg-emerald-200/40 blur-2xl" />
+                
                 <div className="relative flex flex-col items-center justify-between gap-4 sm:flex-row">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-700">

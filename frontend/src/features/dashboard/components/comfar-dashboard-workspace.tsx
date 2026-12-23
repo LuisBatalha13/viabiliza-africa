@@ -248,7 +248,7 @@ export function ComfarDashboardWorkspace({
 
       {/* Action-First Hero Banner */}
       <section className="relative overflow-hidden rounded-2xl border border-teal-900/20 bg-gradient-to-br from-[#011636] via-[#0B2D48] to-[#0B4F6C] p-5 text-white shadow-md sm:p-6">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-teal-400/15 blur-2xl" />
+        
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-teal-200">

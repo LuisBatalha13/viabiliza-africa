@@ -172,7 +172,6 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
     <div className="space-y-5">
       {/* Header do Computador de Bordo */}
       <div className="relative overflow-hidden rounded-3xl border border-rose-200/60 bg-gradient-to-br from-[#0B1F3A] via-slate-900 to-rose-950 px-6 py-6 text-white shadow-xl">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-rose-500/20 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-rose-200">

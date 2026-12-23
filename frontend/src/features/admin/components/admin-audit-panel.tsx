@@ -381,7 +381,6 @@ export function AdminAuditPanel() {
         <>
       {/* Hero */}
       <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-[#0B1410] via-[#0F1F18] to-slate-900 px-6 py-6 text-white shadow-xl">
-        <div className="pointer-events-none absolute -bottom-8 left-10 h-32 w-32 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">
