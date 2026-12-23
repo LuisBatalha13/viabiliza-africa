@@ -436,7 +436,10 @@ def get_contabiliza_manifest():
     try:
         manifest = connector.fetch_manifest()
     except ErpConnectorError as exc:
-        return jsonify({"error": {"code": "erp_upstream_error", "message": str(exc)}}), 502
+        from flask import current_app
+
+        current_app.logger.warning("Contabiliza manifest fetch failed: %s", exc)
+        return jsonify({"error": {"code": "erp_upstream_error", "message": "Falha ao contactar o ERP externo."}}), 502
     return jsonify({"provider": "contabiliza", "base_url": cfg["base_url"], "manifest": manifest}), 200
 
 
@@ -460,7 +463,10 @@ def list_contabiliza_companies():
     try:
         companies = connector.list_companies()
     except ErpConnectorError as exc:
-        return jsonify({"error": {"code": "erp_upstream_error", "message": str(exc)}}), 502
+        from flask import current_app
+
+        current_app.logger.warning("Contabiliza companies fetch failed: %s", exc)
+        return jsonify({"error": {"code": "erp_upstream_error", "message": "Falha ao listar empresas do ERP externo."}}), 502
     return jsonify({"provider": "contabiliza", "items": companies, "total": len(companies)}), 200
 
 
@@ -770,7 +776,10 @@ def send_contabiliza_company_to_ipo():
         fin = normalize_financial_pack(connector.fetch_financial_pack(company_id, year))
         val = normalize_valuation_inputs(connector.fetch_valuation_inputs(company_id, year))
     except ErpConnectorError as exc:
-        return jsonify({"error": {"code": "erp_upstream_error", "message": str(exc)}}), 502
+        from flask import current_app
+
+        current_app.logger.warning("Contabiliza send-to-ipo fetch failed: %s", exc)
+        return jsonify({"error": {"code": "erp_upstream_error", "message": "Falha ao obter dados financeiros do ERP externo."}}), 502
 
     canon = fin.get("canonical") or {}
     hist = val.get("historical_series") or []

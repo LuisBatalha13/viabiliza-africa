@@ -102,10 +102,18 @@ def cron_sync_all():
         alerts = container.command_center_repository.list_upcoming_alerts(horizon_days=7)
         now_utc = datetime.now(timezone.utc)
         notified_events = 0
-        admin_users = [
-            u for u in container.user_repository.find_all(limit=100, offset=0)
-            if u.role == UserRole.ADMIN and getattr(u, "is_active", True)
-        ]
+        admin_users = []
+        offset = 0
+        while offset < 2000:
+            batch = container.user_repository.find_all(limit=200, offset=offset)
+            if not batch:
+                break
+            for u in batch:
+                if u.role == UserRole.ADMIN and getattr(u, "is_active", True):
+                    admin_users.append(u)
+            if len(batch) < 200:
+                break
+            offset += 200
         for ev in alerts[:20]:
             last_raw = ev.get("last_alert_sent_at")
             if last_raw:
@@ -129,6 +137,7 @@ def cron_sync_all():
             notified_events += 1
         results["agenda_alerts"] = {"checked": len(alerts), "notified": notified_events}
     except Exception as exc:
-        results["agenda_alerts"] = {"error": f"{type(exc).__name__}: {exc}"}
+        current_app.logger.warning("Cron agenda alerts failed: %s", exc)
+        results["agenda_alerts"] = {"error": "agenda_alerts_failed"}
 
     return jsonify({"status": "ok", **results}), 200

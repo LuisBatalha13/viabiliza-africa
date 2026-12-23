@@ -74,8 +74,15 @@ def generate_company_proforma():
             custom_items=body.get("custom_items"),
             tax_exempt=body.get("tax_exempt", True),
         )
-    except Exception as exc:
+    except ValueError as exc:
         return jsonify({"error": {"code": "proforma_generation_error", "message": str(exc)}}), 400
+    except Exception as exc:
+        from flask import current_app
+
+        current_app.logger.warning("Proforma generation failed: %s", exc)
+        return jsonify(
+            {"error": {"code": "proforma_generation_error", "message": "Erro ao gerar pró-forma."}}
+        ), 400
     return jsonify(result), 200
 
 

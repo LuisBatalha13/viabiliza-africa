@@ -32,4 +32,9 @@ def refresh_fx_rates_endpoint():
         snapshot = refresh_live_fx_rates(container.fx_rate_repository)
         return jsonify(snapshot), 200
     except Exception as exc:
-        return jsonify({"error": {"code": "fx_sync_failed", "message": str(exc)}}), 502
+        from flask import current_app
+
+        current_app.logger.warning("FX live refresh failed: %s", exc)
+        return jsonify(
+            {"error": {"code": "fx_sync_failed", "message": "Não foi possível actualizar as taxas de câmbio."}}
+        ), 502

@@ -1,3 +1,5 @@
+import time
+
 from app.config import Config
 from app.domain.enums.integration_key import IntegrationKey
 from app.domain.repositories.admin_config_repository import IIntegrationSettingsRepository
@@ -28,6 +30,8 @@ def mask_settings(settings: dict) -> dict:
 class IntegrationConfigService:
     """Lê e encripta segredos de integrações da BD com fallback para variáveis de ambiente."""
 
+    _CACHE_TTL_SECONDS = 60.0
+
     def __init__(
         self,
         repository: IIntegrationSettingsRepository,
@@ -35,7 +39,7 @@ class IntegrationConfigService:
     ) -> None:
         self._repo = repository
         self._config = config
-        self._cache: dict[str, dict] = {}
+        self._cache: dict[str, tuple[float, dict]] = {}
 
     def _master_key(self) -> str:
         return self._config.INTEGRATION_ENCRYPTION_KEY or self._config.SECRET_KEY
@@ -65,12 +69,14 @@ class IntegrationConfigService:
         self._cache.clear()
 
     def get_settings(self, key: IntegrationKey, *, masked: bool = False) -> dict:
-        if key.value in self._cache and not masked:
-            settings = self._cache[key.value]
+        now = time.monotonic()
+        cached = self._cache.get(key.value)
+        if cached is not None and not masked and (now - cached[0]) < self._CACHE_TTL_SECONDS:
+            settings = cached[1]
         else:
             settings = self._resolve(key)
             if not masked:
-                self._cache[key.value] = settings
+                self._cache[key.value] = (now, settings)
         return mask_settings(settings) if masked else settings
 
     def get_bfa_config(self) -> tuple[str, str]:
