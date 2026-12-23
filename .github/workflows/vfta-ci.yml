@@ -28,6 +28,7 @@ jobs:
             tests.test_vfta_phase_b_sprints_07_08 \
             tests.test_vfta_phase_c_ivab_canonical \
             tests.test_vfta_phase_de_control_center \
+            tests.test_vfta_priority1_uploads_rpcs_meta \
             tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \

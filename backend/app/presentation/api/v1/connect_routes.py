@@ -131,8 +131,13 @@ def get_canonical_company_financials():
 def standardize_erp_feed():
     container: Container = connect_bp.container  # type: ignore[attr-defined]
     if "file" in request.files:
+        from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
         up = request.files["file"]
-        raw_bytes = up.read()
+        try:
+            raw_bytes = read_upload_bounded(up, max_bytes=10 * 1024 * 1024)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
         if not raw_bytes:
             raise ValidationError("Ficheiro ERP/SAF-T vazio.")
         res = container.standardize_erp_feed_use_case.execute(
@@ -164,8 +169,13 @@ def standardize_erp_feed():
 def standardize_banking_feed():
     container: Container = connect_bp.container  # type: ignore[attr-defined]
     if "file" in request.files:
+        from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
         up = request.files["file"]
-        raw_bytes = up.read()
+        try:
+            raw_bytes = read_upload_bounded(up, max_bytes=10 * 1024 * 1024)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
         if not raw_bytes:
             raise ValidationError("Extracto bancário vazio.")
         res = container.standardize_bank_feed_use_case.execute(

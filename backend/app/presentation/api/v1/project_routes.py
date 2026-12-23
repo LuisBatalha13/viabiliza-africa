@@ -757,8 +757,13 @@ def import_project_historical_financials(project_id: UUID):
 
     if "file" not in request.files:
         return jsonify({"error": {"code": "validation_error", "message": "Ficheiro em falta"}}), 400
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
     file = request.files["file"]
-    raw_bytes = file.read()
+    try:
+        raw_bytes = read_upload_bounded(file, max_bytes=8 * 1024 * 1024)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     years = parse_historical_financials_file(file.filename or "historico.xlsx", raw_bytes)
     latest = years[-1] if years else {}
     return (

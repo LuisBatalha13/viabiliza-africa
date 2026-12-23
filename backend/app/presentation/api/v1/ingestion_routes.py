@@ -189,7 +189,12 @@ def import_excel(project_id: UUID):
             400,
         )
 
-    raw_bytes = file.read()
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
+    try:
+        raw_bytes = read_upload_bounded(file, max_bytes=IExcelParser.MAX_FILE_BYTES)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     if len(raw_bytes) > IExcelParser.MAX_FILE_BYTES:
         return (
             jsonify(

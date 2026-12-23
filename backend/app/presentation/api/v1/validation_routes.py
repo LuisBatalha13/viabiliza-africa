@@ -60,11 +60,17 @@ def reconcile_external_validation_csv(validation_id: UUID):
         return jsonify({"error": {"code": "validation_error", "message": "Ficheiro CSV em falta no pedido."}}), 400
     f = request.files["file"]
     ext_source = str(request.form.get("external_source") or "stata_csv").strip()
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
+    try:
+        csv_bytes = read_upload_bounded(f, max_bytes=6 * 1024 * 1024)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     container: Container = validation_bp.container  # type: ignore[attr-defined]
     updated = container.reconcile_external_validation_csv_use_case.execute(
         user=g.current_user,
         validation_id=validation_id,
-        csv_bytes=f.read(),
+        csv_bytes=csv_bytes,
         external_source=ext_source,
     )
     return jsonify(updated), 200
