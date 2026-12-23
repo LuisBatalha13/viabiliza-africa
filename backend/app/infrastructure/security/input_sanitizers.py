@@ -6,6 +6,10 @@ import re
 
 _POSTGREST_META_RE = re.compile(r'[,().%_*;\\"\'\r\n\0]+')
 _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_DANGEROUS_EXCEL_FORMULA_RE = re.compile(
+    r"^\s*=\s*(?:cmd|powershell|wscript|cscript|mshta|regsvr32|rundll32|hyperlink|importxml|importhtml|importdata|importfeed|importrange|webservice|filterxml|call|register\.id|exec|shell|dde)\b|^\s*=\s*[a-zA-Z0-9_]+\|",
+    re.IGNORECASE,
+)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -23,6 +27,25 @@ def sanitize_spreadsheet_cell(value: object) -> object:
     if isinstance(value, str) and value and value[0] in _FORMULA_PREFIXES:
         return f"'{value}"
     return value
+
+
+def sanitize_workbook_dangerous_formulas(wb: object) -> int:
+    """Neutraliza apenas fórmulas perigosas (DDE/CMD/HYPERLINK/IMPORT*/WEBSERVICE) e prefixos '@'/'\\t'/'\\r'.
+
+    Preserva integralmente fórmulas Excel legítimas (=SUM, =IF, =NPV, =IRR, =AVERAGE, ='Aba'!A1).
+    """
+    sanitized = 0
+    worksheets = getattr(wb, "worksheets", []) or []
+    for ws in worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                val = cell.value
+                if not isinstance(val, str) or not val:
+                    continue
+                if val[0] in ("@", "\t", "\r") or _DANGEROUS_EXCEL_FORMULA_RE.match(val):
+                    cell.value = f"'{val}"
+                    sanitized += 1
+    return sanitized
 
 
 def sanitize_filename(raw: str | None, default: str = "download") -> str:

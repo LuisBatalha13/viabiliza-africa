@@ -19,9 +19,9 @@ from app.domain.catalog.signatory_compliance import (
     build_statement_signatory_rows,
     extract_signatory_profile,
 )
-from app.domain.catalog.signatory_compliance import (
-    build_statement_signatory_rows,
-    extract_signatory_profile,
+from app.infrastructure.security.input_sanitizers import (
+    sanitize_spreadsheet_cell,
+    sanitize_workbook_dangerous_formulas,
 )
 
 
@@ -180,17 +180,42 @@ class IndicatorsExcelExporter:
         self.currency = currency or "AOA"
         self.exchange_rate = fx
         self.assumptions = eff_assump
-        self.cost_items = eff_items
+        self.cost_items = [
+            {
+                k: (
+                    sanitize_spreadsheet_cell(v)
+                    if isinstance(v, str)
+                    and k
+                    in (
+                        "name",
+                        "description",
+                        "category",
+                        "subcategory",
+                        "supplier",
+                        "unit",
+                        "notes",
+                        "cost_center",
+                        "asset_class",
+                        "code",
+                    )
+                    else v
+                )
+                for k, v in it.items()
+            }
+            if isinstance(it, dict)
+            else it
+            for it in eff_items
+        ]
         self.sensitivity = eff_sens
         self.reconciliation = reconciliation or {}
         self.branding = dict(branding) if isinstance(branding, dict) else {}
         self.project_mode = project_mode or "greenfield"
         self.generated_at = analysis_date or datetime.now(timezone.utc)
-        self.project_name = project_name
-        self.company_name = company_name or "—"
+        self.project_name = str(sanitize_spreadsheet_cell(project_name))
+        self.company_name = str(sanitize_spreadsheet_cell(company_name or "—"))
         self.raw_sector = (sector or "").lower().strip()
-        self.sector = (sector or "—").replace("_", " ").title()
-        self.country = country or "—"
+        self.sector = str(sanitize_spreadsheet_cell((sector or "—").replace("_", " ").title()))
+        self.country = str(sanitize_spreadsheet_cell(country or "—"))
         self.hash = calculation_hash
         self.analysis = analysis
         self.summary = analysis.summary or {}
@@ -247,6 +272,7 @@ class IndicatorsExcelExporter:
         self._sheet_financing(fin_ws)
         self._sheet_reconciliation(rec_ws)
         self._sheet_index(idx_ws)
+        sanitize_workbook_dangerous_formulas(wb)
 
         buffer = BytesIO()
         wb.save(buffer)

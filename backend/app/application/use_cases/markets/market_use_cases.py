@@ -105,7 +105,12 @@ class GetMarketsOverviewUseCase:
         target_ccy = fx_service.normalize_currency(display_currency, default="USD")
 
         companies = self._markets.list_companies(exchange_code=exchange_code, sector=sector, query=query)
-        all_companies = self._markets.list_companies()
+        has_filter = bool(
+            (exchange_code and str(exchange_code).strip().upper() != "ALL")
+            or (sector and str(sector).strip().upper() != "ALL")
+            or (query and str(query).strip())
+        )
+        all_companies = self._markets.list_companies() if has_filter else companies
         yields = self._markets.list_sovereign_yields()
 
         enriched_companies: list[dict[str, Any]] = []

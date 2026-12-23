@@ -21,6 +21,7 @@ from app.domain.value_objects.financial_assumptions import FinancialAssumptions
 from app.infrastructure.financial.ipo_valuation_engine import compute_ipo_valuation
 from app.infrastructure.financial.monte_carlo_engine import NumpyMonteCarloEngine
 from app.infrastructure.financial.viability_calculator import ViabilityCalculator
+from app.infrastructure.security.input_sanitizers import sanitize_spreadsheet_cell
 
 LAB1_MODULES: tuple[str, ...] = ("DCF", "MULTIPLES", "NAV", "VENTURE_CAPITAL")
 LAB2_MODULES: tuple[str, ...] = ("NPV", "IRR", "MIRR", "PI", "DSCR", "PAYBACK", "MONTE_CARLO")
@@ -833,7 +834,8 @@ def parse_external_results_csv(raw_bytes: bytes) -> dict[str, float]:
 def build_reproducible_validation_bundle(run: dict[str, Any]) -> tuple[bytes, str]:
     """Gera pacote .zip completo (Lab I + Lab II) com CSVs + scripts Stata (.do), R (.R), EViews (.prg) e Gretl (.inp)."""
     snap = run.get("input_snapshot") or {}
-    company = str(run.get("company_name") or "Empresa")
+    raw_company = str(run.get("company_name") or "Empresa")
+    company = " ".join(raw_company.replace("\r", " ").replace("\n", " ").split()) or "Empresa"
     safe_slug = "".join(c if c.isalnum() else "_" for c in company).strip("_")[:40] or "Empresa"
 
     rev = _f(snap.get("revenue"), 150_000_000)
@@ -892,7 +894,7 @@ def build_reproducible_validation_bundle(run: dict[str, Any]) -> tuple[bytes, st
         ("vc_target_irr", round(vc_irr, 4)),
         ("horizon_years", horizon),
     ):
-        writer.writerow([k, v])
+        writer.writerow([sanitize_spreadsheet_cell(k), sanitize_spreadsheet_cell(v)])
 
     # 1b. Feasibility Cash Flows CSV (Lab II)
     cf_csv_buf = io.StringIO()
