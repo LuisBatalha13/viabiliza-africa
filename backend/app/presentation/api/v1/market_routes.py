@@ -229,11 +229,17 @@ def import_bodiva_bulletin():
     if "file" not in request.files:
         raise ValidationError("Anexe um ficheiro .csv ou .xlsx exportado do portal da BODIVA.")
     up = request.files["file"]
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
+    try:
+        raw_bytes = read_upload_bounded(up, max_bytes=6 * 1024 * 1024)
+    except ValueError as exc:
+        raise ValidationError(str(exc)) from exc
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     res = container.import_bodiva_bulletin_use_case.execute(
         user=g.current_user,
         filename=up.filename or "bodiva_boletim.csv",
-        raw_bytes=up.read(),
+        raw_bytes=raw_bytes,
     )
     return jsonify(res), 200
 

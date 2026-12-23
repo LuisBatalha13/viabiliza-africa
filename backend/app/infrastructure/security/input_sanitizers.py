@@ -30,3 +30,14 @@ def sanitize_filename(raw: str | None, default: str = "download") -> str:
     base = (raw or "").replace("\\", "/").split("/")[-1]
     cleaned = _SAFE_FILENAME_RE.sub("_", base).strip("._")
     return cleaned[:150] or default
+
+
+def read_upload_bounded(file_storage: object, max_bytes: int = 8 * 1024 * 1024) -> bytes:
+    """Lê upload em streaming até max_bytes + 1 para impedir OOM por ficheiros gigantes (V-SEC-25)."""
+    stream = getattr(file_storage, "stream", file_storage)
+    data = stream.read(max_bytes + 1)
+    if len(data) > max_bytes:
+        raise ValueError(
+            f"Ficheiro excede o limite máximo permitido ({max_bytes // (1024 * 1024)} MB)."
+        )
+    return data

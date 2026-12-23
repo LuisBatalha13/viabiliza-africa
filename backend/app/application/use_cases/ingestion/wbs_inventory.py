@@ -588,20 +588,22 @@ def build_wbs_erp_export_xlsx(
             cell.font = hdr_font
             ws.column_dimensions[get_column_letter(idx)].width = 18 if idx not in (3, 4, 9) else 32
         rows = [r for r in items if r.get("selected", True) and r.get("item_kind") == kind]
+        from app.infrastructure.security.input_sanitizers import sanitize_spreadsheet_cell
+
         for r in rows:
             ws.append(
                 [
-                    r.get("code", ""),
-                    r.get("section_code", ""),
-                    r.get("section_title", ""),
-                    r.get("description", ""),
-                    r.get("unit", ""),
+                    sanitize_spreadsheet_cell(r.get("code", "")),
+                    sanitize_spreadsheet_cell(r.get("section_code", "")),
+                    sanitize_spreadsheet_cell(r.get("section_title", "")),
+                    sanitize_spreadsheet_cell(r.get("description", "")),
+                    sanitize_spreadsheet_cell(r.get("unit", "")),
                     float(r.get("quantity") or 0),
                     float(r.get("unit_price") or 0),
                     float(r.get("total_price") or 0),
-                    r.get("price_source_label") or r.get("price_source") or "",
-                    r.get("cost_center") or "",
-                    r.get("asset_class") or "",
+                    sanitize_spreadsheet_cell(r.get("price_source_label") or r.get("price_source") or ""),
+                    sanitize_spreadsheet_cell(r.get("cost_center") or ""),
+                    sanitize_spreadsheet_cell(r.get("asset_class") or ""),
                 ]
             )
         tot_row = ws.max_row + 1
