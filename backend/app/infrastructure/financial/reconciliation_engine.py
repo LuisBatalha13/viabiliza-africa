@@ -202,13 +202,15 @@ class FinancialReconciliationEngine:
             dwc = float(cash_flows.delta_working_capital[idx])
             sust_t = float(sust_arr[idx]) if idx < len(sust_arr) else 0.0
             salv = float(cash_flows.salvage_terminal or 0.0) if idx == len(years) - 1 else 0.0
-            exp_fcff = eb - exp_unlev_taxes[idx] + dep - dwc - sust_t + salv
+            wc_rec = float(getattr(cash_flows, "wc_recovery_terminal", 0.0) or 0.0) if idx == len(years) - 1 else 0.0
+            term_total = salv + wc_rec
+            exp_fcff = eb - exp_unlev_taxes[idx] + dep - dwc - sust_t + term_total
             if abs(exp_fcff - float(cash_flows.free_cash_flow[idx])) > self.TOLERANCE:
                 fc_ok = False
                 break
             prin = float(cash_flows.debt_principal[idx])
             debt_rem = float(cash_flows.debt_balance[idx]) if idx < len(cash_flows.debt_balance) else 0.0
-            salv_eq = max(0.0, salv - debt_rem) if idx == len(years) - 1 else 0.0
+            salv_eq = max(0.0, term_total - debt_rem) if idx == len(years) - 1 else 0.0
             exp_fcfe = float(cash_flows.net_income[idx]) + dep - dwc - sust_t - prin + salv_eq
             if cash_flows.fcfe and abs(exp_fcfe - float(cash_flows.fcfe[idx])) > self.TOLERANCE:
                 fc_ok = False

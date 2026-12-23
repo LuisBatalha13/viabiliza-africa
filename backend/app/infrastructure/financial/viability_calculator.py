@@ -1005,22 +1005,32 @@ class ViabilityCalculator(IFinancialCalculator):
                     w_rate = float(assumptions.discount_rate) / 100.0
                     tv_gordon = fm.gordon_terminal_value(pre_tv_fcff, w_rate, g_rate)
                     terminal_salvage = round(max(non_current_net_t, tv_gordon), 2)
+                    wc_recovery_n = 0.0
                 elif tv_method == "exit_multiple":
                     exit_mult = max(0.5, float(getattr(assumptions, "exit_ebitda_multiple", 5.0) or 5.0))
                     terminal_salvage = round(max(non_current_net_t, ebitda * exit_mult), 2)
+                    wc_recovery_n = 0.0
                 else:
-                    wc_recovery_n = round(max(0.0, net_trade_wc_t + cash_0), 2)
-                    terminal_salvage = round(non_current_net_t + wc_recovery_n, 2)
+                    terminal_salvage = round(non_current_net_t, 2)
+                    wc_recovery_n = (
+                        round(net_trade_wc_t + cash_0, 2)
+                        if bool(getattr(assumptions, "recover_working_capital_at_exit", False))
+                        else 0.0
+                    )
                 cf.salvage_terminal = terminal_salvage
+                cf.wc_recovery_terminal = wc_recovery_n
+                terminal_total = round(terminal_salvage + wc_recovery_n, 2)
                 # Valor Terminal do Accionista deduz dívida remanescente no fecho do horizonte
-                equity_terminal = round(max(0.0, terminal_salvage - closing_debt), 2)
+                equity_terminal = round(max(0.0, terminal_total - closing_debt), 2)
                 cf.salvage_terminal_equity = equity_terminal
             else:
                 terminal_salvage = 0.0
+                wc_recovery_n = 0.0
+                terminal_total = 0.0
                 equity_terminal = 0.0
 
             # FCFF (Fluxo Livre do Projecto, antes do serviço da dívida)
-            fcff_t = round(ebit - unlevered_tax + depreciation - delta_wc - sust_capex_t + terminal_salvage, 2)
+            fcff_t = round(ebit - unlevered_tax + depreciation - delta_wc - sust_capex_t + terminal_total, 2)
 
             # FCFE operacional (tesouraria) e FCFE do accionista (com Valor Terminal líquido da dívida remanescente)
             fcfe_op_t = round(net_income + depreciation - delta_wc - sust_capex_t - principal_pay, 2)
@@ -1131,6 +1141,13 @@ class ViabilityCalculator(IFinancialCalculator):
         fcff = cash_flows.free_cash_flow
         fcfe = cash_flows.fcfe or []
         i0 = cash_flows.global_investment_i0 or (abs(fcff[0]) if fcff else initial_investment)
+        vgf_amt_calc = float(getattr(cash_flows, "vgf_grant_amount", 0.0) or 0.0)
+        private_i0_calc = round(max(0.0, i0 - vgf_amt_calc), 2)
+        capital_base_priv = (
+            private_i0_calc
+            if (vgf_amt_calc > 0 and fcff and abs(abs(fcff[0]) - private_i0_calc) <= 1.0)
+            else i0
+        )
         total_revenue = sum(cash_flows.revenue[1:])
         total_opex = sum(cash_flows.opex[1:])
         total_ebitda = sum(cash_flows.ebitda[1:])
@@ -1206,7 +1223,7 @@ class ViabilityCalculator(IFinancialCalculator):
         )
         avg_annual_net_income = (total_net_income / horizon_years) if horizon_years else 0.0
         roa = fm.safe_div(avg_annual_net_income, avg_assets) * 100
-        roic = fm.safe_div(total_nopat, i0) * 100
+        roic = fm.safe_div(total_nopat, capital_base_priv) * 100
         ebitda_margin = fm.safe_div(total_ebitda, total_revenue) * 100
         net_margin = fm.safe_div(total_net_income, total_revenue) * 100
         gross_margin = fm.safe_div(total_revenue - total_opex, total_revenue) * 100
@@ -1341,8 +1358,8 @@ class ViabilityCalculator(IFinancialCalculator):
             real_cf_series = [fcff[0]] + [
                 fcff[t] / ((1.0 + infl_dec) ** t) for t in range(1, len(fcff))
             ]
-            real_disc_rate = max(-0.95, ((1.0 + rate) / (1.0 + infl_dec)) - 1.0)
-            infl_adj_npv_val = fm.npv(real_disc_rate, real_cf_series)
+            real_disc_rate = ((1.0 + rate) / (1.0 + infl_dec)) - 1.0
+            infl_adj_npv_val = fm.npv(real_disc_rate, real_cf_series) if real_disc_rate > -1.0 else None
         else:
             infl_adj_npv_val = vpl
 
@@ -1365,18 +1382,23 @@ class ViabilityCalculator(IFinancialCalculator):
 
         avg_annual_nopat = (total_nopat / horizon_years) if horizon_years else 0.0
         annual_roe_pct = fm.safe_div(avg_annual_net_income, equity) * 100.0 if equity > 0 else 0.0
-        payout_pct = max(0.0, min(100.0, float(getattr(assumptions, "dividend_payout_pct", 30.0) or 30.0)))
-        retention_ratio = 1.0 - (payout_pct / 100.0)
+        raw_payout = getattr(assumptions, "dividend_payout_pct", None)
+        if raw_payout is None or raw_payout == "":
+            sustainable_growth_val = None
+        else:
+            payout_pct = max(0.0, min(100.0, float(raw_payout)))
+            retention_ratio = 1.0 - (payout_pct / 100.0)
+            sustainable_growth_val = (annual_roe_pct * retention_ratio) if annual_roe_pct else 0.0
 
         # Indicadores complementares
         add("eva", "EVA (Valor Económico Acrescentado)", vpl, ccy, "valor")
-        add("economic_profit", "Lucro Económico Anual", avg_annual_nopat - i0 * rate, ccy, "valor")
+        add("economic_profit", "Lucro Económico Anual", avg_annual_nopat - capital_base_priv * rate, ccy, "valor")
         add("residual_income", "Rendimento Residual Anual", avg_annual_net_income - equity * ke_rate, ccy, "valor")
         add("capital_recovery_factor", "Factor de Recuperação", fm.safe_div(i0, sum(fcff[1:])) if sum(fcff[1:]) else 0, "x", "valor")
         add("annuity_equivalent", "Anuidade Equivalente", fm.safe_div(vpl * rate * (1 + rate) ** horizon_years, ((1 + rate) ** horizon_years - 1)) if horizon_years and rate else 0, ccy, "valor")
         add("investment_turnover", "Giro do Investimento", fm.safe_div(total_revenue, i0), "x", "valor")
         add("profitability_index_adj", "Índice Lucratividade (IL)", pi, "x", "valor")
-        add("sustainable_growth", "Crescimento Sustentável", annual_roe_pct * retention_ratio if annual_roe_pct else 0, "%", "valor")
+        add("sustainable_growth", "Crescimento Sustentável", sustainable_growth_val, "%", "valor")
 
         sec_code = (getattr(assumptions, "sector", None) or "other").lower()
         is_ppp = bool(getattr(assumptions, "is_public_ppp", False)) or sec_code in (

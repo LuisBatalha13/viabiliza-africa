@@ -47,10 +47,17 @@ class JwtTokenService(ITokenService):
             )
             if claims.get("type") != "access":
                 raise AuthenticationError("Token inválido")
+            raw_depts = claims.get("admin_depts")
+            admin_depts = (
+                tuple(str(d) for d in raw_depts if d)
+                if isinstance(raw_depts, (list, tuple))
+                else ()
+            )
             return TokenPayload(
                 user_id=UUID(claims["sub"]),
                 email=claims["email"],
                 role=claims["role"],
+                admin_departments=admin_depts,
             )
         except jwt.ExpiredSignatureError as exc:
             raise AuthenticationError("Token expirado") from exc
