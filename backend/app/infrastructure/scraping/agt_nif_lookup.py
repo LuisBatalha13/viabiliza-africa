@@ -5,16 +5,29 @@ import re
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from html import unescape
-from urllib.parse import urljoin
+from urllib.parse import quote, urljoin
 
 import requests
 
+from app.infrastructure.security.url_validator import validate_public_http_url
+
 logger = logging.getLogger(__name__)
 
+MINFIN_TAXPAYER_API_URL = "https://invoice.minfin.gov.ao/commonServer/common/taxpayer/get"
 AGT_NIF_URL = (
     "https://portaldocontribuinte.minfin.gov.ao/consultar-nif-do-contribuinte"
 )
 AGT_ORIGIN = "https://portaldocontribuinte.minfin.gov.ao"
+
+_SAFE_NIF_RE = re.compile(r"^[A-Z0-9]{5,20}$")
+_SENSITIVE_MINFIN_KEYS = frozenset({"nsrfrdb", "nsrcwfzr"})
+
+_IVA_REGIME_LABELS: dict[str, str] = {
+    "GERAL": "Regime Geral",
+    "SIMP": "Regime Simplificado",
+    "SIMPL": "Regime Simplificado",
+    "EXCL": "Regime de Exclusão",
+}
 
 HEADERS = {
     "User-Agent": (
@@ -148,14 +161,20 @@ class AgtNifLookupService:
 
     def lookup(self, nif: str) -> CompanyLookupResult:
         cleaned = re.sub(r"\s+", "", nif or "").upper()
-        if not cleaned or len(cleaned) < 5:
-            raise ValueError("NIF inválido. Indique o NIF angolano completo.")
+        if not cleaned or not _SAFE_NIF_RE.match(cleaned):
+            raise ValueError("NIF inválido. Indique apenas letras e dígitos do NIF angolano.")
 
         # 1. Cache em memória
         if cleaned in self._cache:
             return self._cache[cleaned]
 
-        # 2. Catálogo de empresas conhecidas
+        # 2. API JSON oficial MINFIN (rápida, estruturada, TLS estrito, sem redirects)
+        minfin_result = self._lookup_minfin_api(cleaned)
+        if minfin_result is not None and minfin_result.company_name:
+            self._cache[cleaned] = minfin_result
+            return minfin_result
+
+        # 3. Catálogo de empresas conhecidas
         if cleaned in KNOWN_ANGOLAN_COMPANIES:
             entry = KNOWN_ANGOLAN_COMPANIES[cleaned]
             cached_res = CompanyLookupResult(
@@ -245,6 +264,83 @@ class AgtNifLookupService:
         raise LookupError(
             "O portal oficial da AGT (MinFin) está temporariamente indisponível. "
             "Por favor, preencha o nome da empresa manualmente para prosseguir."
+        )
+
+    def _lookup_minfin_api(self, nif: str) -> CompanyLookupResult | None:
+        """Consulta a API JSON oficial do MINFIN (invoice.minfin.gov.ao) com TLS estrito e filtro de PII."""
+        url = f"{MINFIN_TAXPAYER_API_URL}/{quote(nif, safe='')}"
+        try:
+            safe_url = validate_public_http_url(url)
+            resp = self._session(verify=True).get(
+                safe_url,
+                headers={"Accept": "application/json", "Accept-Language": "pt-PT,pt;q=0.9"},
+                timeout=6,
+                allow_redirects=False,
+            )
+            if resp.status_code != 200:
+                return None
+            payload = resp.json()
+        except Exception as exc:
+            logger.info("API JSON MINFIN indisponível para NIF %s: %s", nif, exc)
+            return None
+
+        if not isinstance(payload, dict) or not payload.get("success"):
+            return None
+        data = payload.get("data")
+        if not isinstance(data, dict):
+            return None
+
+        company_name = str(
+            data.get("companyName") or data.get("gsmc") or data.get("nameAbb") or ""
+        ).strip()
+        if not company_name:
+            return None
+
+        address = str(data.get("addressDbb") or data.get("nsrdz") or "").strip() or None
+        phone = str(data.get("lxfs") or "").strip() or None
+        email = str(data.get("email") or "").strip() or None
+        regime_code = str(data.get("regimeIva") or "").strip().upper()
+        regime_label = _IVA_REGIME_LABELS.get(regime_code, regime_code or "")
+        cae = str(data.get("hdjy") or "").strip()
+        tap_type = str(data.get("tap_type_code") or "").strip()
+        tax_office = str(data.get("ssswjg") or "").strip()
+        raw_status = str(data.get("hdzt") or "").strip().lower()
+        if raw_status in ("active", "activo", "ativo", "normal", "a"):
+            status_label = "Activo"
+        elif raw_status in ("inactive", "inactivo", "inativo", "suspended", "suspenso"):
+            status_label = "Inactivo"
+        else:
+            status_label = str(data.get("nsrzt") or "Activo").strip() or "Activo"
+
+        activity_parts = [p for p in (f"CAE {cae}" if cae else "", regime_label) if p]
+        activity = " · ".join(activity_parts) if activity_parts else None
+
+        # Exclui explicitamente identificadores pessoais de representantes (BI: nsrfrdb / nsrcwfzr)
+        raw_fields: dict[str, str] = {}
+        for k, v in data.items():
+            if str(k).lower() in _SENSITIVE_MINFIN_KEYS:
+                continue
+            if v is not None and not isinstance(v, (dict, list)):
+                s_val = str(v).strip()
+                if s_val:
+                    raw_fields[str(k)] = s_val
+        if regime_label:
+            raw_fields["regime_iva_label"] = regime_label
+        if tax_office:
+            raw_fields["reparticao_fiscal"] = tax_office
+        if tap_type:
+            raw_fields["tipo_contribuinte"] = tap_type
+
+        return CompanyLookupResult(
+            nif=str(data.get("nif") or nif).strip().upper(),
+            company_name=company_name,
+            address=address,
+            activity=activity,
+            status=status_label,
+            source_url=safe_url,
+            raw_fields=raw_fields,
+            phone=phone,
+            email=email,
         )
 
     def _session(self, *, verify: bool = True) -> requests.Session:
