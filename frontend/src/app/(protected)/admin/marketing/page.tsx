@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminMarketingPanel } from "@/features/admin/components/admin-marketing-panel";
+import { MorningCallEpisodesAdminCard } from "@/features/admin/components/morning-call-episodes-admin-card";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 
@@ -24,6 +25,7 @@ export default function AdminMarketingPage() {
           )}
         </p>
       </div>
+      <MorningCallEpisodesAdminCard />
       <AdminMarketingPanel />
     </div>
   );

@@ -2,34 +2,22 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Activity,
-  ArrowRight,
-  Building2,
-  Calculator,
-  Download,
-  FileSpreadsheet,
-  Network,
-  Plus,
-  RefreshCw,
-  Send,
-  ShieldAlert,
-  TrendingUp,
-} from "lucide-react";
+import { Network } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ApiGatewayTab } from "@/features/connect/components/api-gateway-tab";
 import { ContabilizaErpHubTab } from "@/features/connect/components/contabiliza-erp-hub-tab";
+import { CostDbTab } from "@/features/connect/components/cost-db-tab";
+import { CostingEstimatorTab } from "@/features/connect/components/costing-estimator-tab";
 import { ErpStandardizerTab } from "@/features/connect/components/erp-standardizer-tab";
+import { VmicoObservatoryTab } from "@/features/connect/components/vmico-observatory-tab";
 import {
-  CONNECT_COUNTRIES as COUNTRIES,
   buildDefaultInvoiceLinesJson,
   type ConnectTab,
 } from "@/features/connect/lib/connect-defaults";
@@ -58,7 +46,7 @@ import type {
 import type { IpoMandate } from "@/lib/types/ipo";
 
 export default function ConnectPage() {
-  const { locale, intlLocale } = useI18n();
+  const { locale } = useI18n();
 
   const [tab, setTab] = useState<ConnectTab>("standardizer");
   const [loading, setLoading] = useState(true);
@@ -709,384 +697,55 @@ export default function ConnectPage() {
 
       {/* TAB 2: AFRICA COST INTELLIGENCE DATABASE */}
       {tab === "cost_db" ? (
-        <div className="space-y-4">
-          <Card variant="panel" className="p-3.5">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="flex flex-wrap items-end gap-2.5 text-xs">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "País", "Country", "Pays")}</label>
-                  <select
-                    value={costCountry}
-                    onChange={(e) => {
-                      setCostCountry(e.target.value);
-                      setCostProvince("ALL");
-                    }}
-                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
-                  >
-                    {COUNTRIES.map((c) => (
-                      <option key={c.code} value={c.code}>{tri(locale, c.pt, c.en, c.fr)}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Província / Praça", "Province / City", "Province / Ville")}</label>
-                  <select
-                    value={costProvince}
-                    onChange={(e) => setCostProvince(e.target.value)}
-                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
-                  >
-                    <option value="ALL">{tri(locale, "Todas as Províncias", "All Provinces", "Toutes les Provinces")}</option>
-                    {availableProvinces.map((p) => (
-                      <option key={p} value={p}>{p}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Categoria", "Category", "Catégorie")}</label>
-                  <select
-                    value={costCategory}
-                    onChange={(e) => setCostCategory(e.target.value)}
-                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
-                  >
-                    <option value="all">{tri(locale, "Todas", "All", "Toutes")} ({pricesData?.products?.length ?? 700})</option>
-                    {(pricesData?.categories ?? []).map((cat) => (
-                      <option key={cat.code} value={cat.code}>
-                        {tri(locale, cat.label_pt, cat.label_en, cat.label_fr ?? cat.label_en)}
-                        {pricesData?.categoryCounts?.[cat.code] != null
-                          ? ` (${pricesData.categoryCounts[cat.code]})`
-                          : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Pesquisar Item", "Search Item", "Rechercher Article")}</label>
-                  <input
-                    type="text"
-                    value={costSearch}
-                    onChange={(e) => setCostSearch(e.target.value)}
-                    placeholder={tri(locale, "Cimento, solar, tractor, CFO...", "Cement, solar, tractor, CFO...", "Ciment, solaire, tracteur, DAF...")}
-                    className="h-9 w-48 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Moeda", "Currency", "Devise")}</label>
-                  <select
-                    value={costCurrency}
-                    onChange={(e) => setCostCurrency(e.target.value)}
-                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
-                  >
-                    {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <Button size="sm" onClick={() => setShowContributeModal(true)}>
-                <Plus className="h-3.5 w-3.5" /> {tri(locale, "Registar Cotação Real", "Log Real Quote", "Enregistrer Cotation Réelle")}
-              </Button>
-            </div>
-          </Card>
-
-          <div className="grid gap-4 lg:grid-cols-12">
-            <Card variant="panel" className="lg:col-span-8">
-              <CardHeader
-                title={tri(locale, `Preços de Mercado Verificados (${pricesData?.total ?? 0} referências)`, `Verified Market Prices (${pricesData?.total ?? 0} references)`, `Prix de Marché Vérifiés (${pricesData?.total ?? 0} références)`)}
-                description={tri(locale, "Clique num produto para inspeccionar a série histórica de inflação sectorial à direita.", "Click a product to inspect its historical sector inflation series on the right.", "Cliquez sur un produit pour consulter son historique d'inflation sectorielle à droite.")}
-              />
-              <div className="max-h-[420px] overflow-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                      <th className="p-2 text-left">{tri(locale, "Produto", "Product", "Produit")}</th>
-                      <th className="p-2 text-left">{tri(locale, "Praça", "Market", "Place")}</th>
-                      <th className="p-2 text-right">{tri(locale, "Médio", "Avg", "Moyen")} ({costCurrency})</th>
-                      <th className="p-2 text-right">{tri(locale, "Mín – Máx", "Min – Max", "Min – Max")}</th>
-                      <th className="p-2 text-center">{tri(locale, "Fontes", "Sources", "Sources")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(pricesData?.items ?? [])
-                      .filter((it) => {
-                        const q = costSearch.trim().toLowerCase();
-                        if (!q) return true;
-                        return (
-                          it.product.toLowerCase().includes(q) ||
-                          it.product_code.toLowerCase().includes(q) ||
-                          it.province.toLowerCase().includes(q)
-                        );
-                      })
-                      .map((it) => (
-                      <tr
-                        key={`${it.product_code}-${it.country}-${it.province}`}
-                        onClick={() => setSelectedProduct(it.product_code)}
-                        className={`cursor-pointer border-b border-slate-100 hover:bg-slate-50 ${
-                          selectedProduct === it.product_code ? "bg-amber-50/50" : ""
-                        }`}
-                      >
-                        <td className="p-2">
-                          <p className="font-semibold text-[#0B2265]">{it.product}</p>
-                          <p className="text-[10px] text-slate-500">{it.product_code} · {it.unit}</p>
-                        </td>
-                        <td className="p-2 font-medium">{it.country} · {it.province}</td>
-                        <td className="p-2 text-right font-bold tabular-nums text-slate-900">
-                          {it.averagePrice.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}
-                        </td>
-                        <td className="p-2 text-right text-[11px] tabular-nums text-slate-500">
-                          {it.minimumPrice.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} – {it.maximumPrice.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
-                        </td>
-                        <td className="p-2 text-center">
-                          <Badge variant="info">{it.sources}</Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-
-            <Card variant="panel" className="lg:col-span-4">
-              <CardHeader
-                eyebrow="GET /api/v1/prices/history"
-                title={`${tri(locale, "Histórico:", "History:", "Historique :")} ${priceHistory?.product ?? selectedProduct}`}
-                description={`${tri(locale, "Variação 6 meses", "6-month change", "Variation 6 mois")} (${priceHistory?.currency ?? costCurrency}): ${priceHistory?.periodChangePct ?? 0}%`}
-              />
-              <div className="space-y-2 text-xs">
-                {(priceHistory?.history ?? []).map((pt) => (
-                  <div key={pt.date} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
-                    <span className="font-mono font-semibold text-slate-700">{pt.date}</span>
-                    <span className="font-bold text-[#0B2265] tabular-nums">
-                      {pt.price.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {priceHistory?.currency}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          </div>
-        </div>
+        <CostDbTab
+          costCountry={costCountry}
+          onCostCountryChange={setCostCountry}
+          costProvince={costProvince}
+          onCostProvinceChange={setCostProvince}
+          availableProvinces={availableProvinces}
+          costCategory={costCategory}
+          onCostCategoryChange={setCostCategory}
+          costSearch={costSearch}
+          onCostSearchChange={setCostSearch}
+          costCurrency={costCurrency}
+          onCostCurrencyChange={setCostCurrency}
+          pricesData={pricesData}
+          selectedProduct={selectedProduct}
+          onSelectProduct={setSelectedProduct}
+          priceHistory={priceHistory}
+          onOpenContributeModal={() => setShowContributeModal(true)}
+        />
       ) : null}
 
       {/* TAB 3: DYNAMIC FORMULA BUDGET GENERATOR V-MICO + PARAMETRIC COSTING */}
       {tab === "costing" ? (
-        <div className="space-y-4">
-          <div className="grid gap-4 lg:grid-cols-12">
-            <Card variant="panel" className="space-y-3 lg:col-span-5">
-              <CardHeader
-                eyebrow="POST /api/v1/budget/generate & /project/costing"
-                title={tri(locale, "Gerador Dinâmico de Orçamento V-MICO", "V-MICO Dynamic Budget Generator", "Générateur Dynamique de Budget V-MICO")}
-                description={tri(locale, "Calcula linhas WBS CAPEX/OPEX por fórmulas de capacidade usando os preços vivos validados do V-MICO e injecta directamente num projecto.", "Computes CAPEX/OPEX WBS lines by capacity formulas using live validated V-MICO prices and injects them directly into a project.", "Calcule les lignes WBS CAPEX/OPEX par formules de capacité à partir des prix V-MICO validés et les injecte dans un projet.")}
-              />
-              <div className="space-y-3 text-xs">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Template / Tipologia de Projecto", "Project Template / Typology", "Modèle / Typologie de Projet")}</label>
-                  <select value={cType} onChange={(e) => setCType(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
-                    {budgetTemplates.map((t) => (
-                      <option key={t.template_code} value={t.template_code}>
-                        {tri(locale, t.name_pt, t.name_en, t.name_fr ?? t.name_en)} ({t.template_code})
-                      </option>
-                    ))}
-                    {!budgetTemplates.some((t) => t.template_code === "water_factory") ? (
-                      <option value="water_factory">{tri(locale, "Fábrica de Água & Dessalinização (water_factory)", "Water & Desalination Plant (water_factory)", "Usine d'Eau & Dessalement (water_factory)")}</option>
-                    ) : null}
-                    <option value="warehouse">{tri(locale, "Armazém Logístico & Cadeia de Frio", "Logistics Warehouse & Cold Chain", "Entrepôt Logistique & Chaîne du Froid")}</option>
-                    <option value="clinic">{tri(locale, "Clínica Médica / Centro Diagnóstico", "Medical Clinic / Diagnostic Center", "Clinique Médicale / Centre de Diagnostic")}</option>
-                    <option value="hotel">{tri(locale, "Hotel & Complexo Turístico", "Hotel & Hospitality Resort", "Hôtel & Complexe Touristique")}</option>
-                    <option value="retail_store">{tri(locale, "Supermercado / Centro Comercial", "Supermarket / Retail Center", "Supermarché / Centre Commercial")}</option>
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "País", "Country", "Pays")}</label>
-                    <select value={cCountry} onChange={(e) => setCCountry(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5">
-                      {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{tri(locale, c.pt, c.en, c.fr)}</option>)}
-                    </select>
-                  </div>
-                  <Input label={tri(locale, "Província / Cidade", "Province / City", "Province / Ville")} value={cProvince} onChange={(e) => setCProvince(e.target.value)} />
-                </div>
-                <div className="grid grid-cols-4 gap-2">
-                  <Input label={tri(locale, "Capacidade", "Capacity", "Capacité")} type="number" value={cCapacity} onChange={(e) => setCCapacity(e.target.value)} />
-                  <Input label={tri(locale, "Área (m²)", "Area (m²)", "Surface (m²)")} type="number" value={cArea} onChange={(e) => setCArea(e.target.value)} />
-                  <Input label={tri(locale, "Equipa (nº)", "Staff (qty)", "Équipe (eff.)")} type="number" value={cEmployees} onChange={(e) => setCEmployees(e.target.value)} />
-                  <div>
-                    <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Moeda", "Currency", "Devise")}</label>
-                    <select value={cCurrency} onChange={(e) => setCCurrency(e.target.value)} className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2">
-                      {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button className="w-full" loading={generatingDynamic} onClick={() => void handleGenerateDynamicBudget(false)}>
-                    <Calculator className="h-4 w-4" /> {tri(locale, "Gerar WBS V-MICO", "Generate V-MICO WBS", "Générer WBS V-MICO")}
-                  </Button>
-                  <Button variant="outline" className="w-full" loading={estimatingCost} onClick={() => void handleEstimateCosting()}>
-                    {tri(locale, "Estimar /costing", "Estimate /costing", "Estimer /costing")}
-                  </Button>
-                </div>
-
-                {userProjects.length > 0 ? (
-                  <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                    <label className="block font-semibold text-slate-700">
-                      {tri(locale, "Injectar Itens Directamente num Projecto do Estúdio", "Inject Items Directly into a Studio Project", "Injecter les Lignes dans un Projet du Studio")}
-                    </label>
-                    <select
-                      value={injectProjectId}
-                      onChange={(e) => setInjectProjectId(e.target.value)}
-                      className="h-9 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
-                    >
-                      {userProjects.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.currency} · {p.country})
-                        </option>
-                      ))}
-                    </select>
-                    <Button
-                      size="sm"
-                      className="w-full bg-emerald-700 text-white hover:bg-emerald-600"
-                      loading={injectingBudget}
-                      onClick={() => void handleGenerateDynamicBudget(true)}
-                    >
-                      <Send className="h-3.5 w-3.5" /> {tri(locale, "Gerar & Injectar no Projecto Seleccionado", "Generate & Inject into Selected Project", "Générer & Injecter dans le Projet")}
-                    </Button>
-                  </div>
-                ) : null}
-              </div>
-            </Card>
-
-            <Card variant="panel" className="lg:col-span-7">
-              <CardHeader
-                title={
-                  dynamicBudget
-                    ? `${dynamicBudget.template_name} · ${tri(locale, "Cap.", "Cap.", "Cap.")} ${dynamicBudget.capacity.toLocaleString(intlLocale)} ${dynamicBudget.capacity_unit}`
-                    : costingResult
-                      ? `${costingResult.projectTypeLabel} · ${costingResult.province} (${costingResult.country})`
-                      : tri(locale, "Resultado do Gerador Dinâmico V-MICO", "V-MICO Dynamic Generator Output", "Résultat du Générateur Dynamique V-MICO")
-                }
-                description={
-                  dynamicBudget
-                    ? `${tri(locale, "Praça:", "Market:", "Place :")} ${dynamicBudget.province} (${dynamicBudget.country}) · ${tri(locale, "Factor Regional:", "Regional Factor:", "Facteur Régional :")} ${dynamicBudget.regional_logistics_factor}x · ${tri(locale, "Preços vivos V-MICO", "Live V-MICO prices", "Prix V-MICO en direct")}`
-                    : costingResult
-                      ? `${tri(locale, "Factor Logístico Regional:", "Regional Logistics Factor:", "Facteur Logistique Régional :")} ${costingResult.regionalLogisticsFactor}x · ${tri(locale, "Potência Solar Ref.:", "Ref. Solar Power:", "Puissance Solaire Réf. :")} ${costingResult.estimatedPowerKw} kW`
-                      : tri(locale, "Seleccione um template (ex.: water_factory) e clique em Gerar WBS V-MICO", "Select a template (e.g. water_factory) and click Generate V-MICO WBS", "Sélectionnez un modèle (ex. : water_factory) et cliquez sur Générer WBS V-MICO")
-                }
-              />
-
-              {dynamicBudget ? (
-                <div className="space-y-3">
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    <div className="rounded-xl bg-[#0B2265] p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-amber-300">{tri(locale, "CAPEX Dinâmico V-MICO", "V-MICO Dynamic CAPEX", "CAPEX Dynamique V-MICO")}</p>
-                      <p className="mt-1 text-lg font-bold tabular-nums">
-                        {dynamicBudget.capex_total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
-                      </p>
-                      <p className="text-[10px] text-slate-200">{dynamicBudget.capex_items.length} {tri(locale, "linhas WBS CAP-*", "WBS CAP-* lines", "lignes WBS CAP-*")}</p>
-                    </div>
-                    <div className="rounded-xl bg-emerald-800 p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-emerald-200">{tri(locale, "OPEX Anual (Ano 1)", "Annual OPEX (Year 1)", "OPEX Annuel (An 1)")}</p>
-                      <p className="mt-1 text-lg font-bold tabular-nums">
-                        {dynamicBudget.opex_annual_total.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
-                      </p>
-                      <p className="text-[10px] text-emerald-100">{dynamicBudget.opex_items.length} {tri(locale, "linhas WBS OPE-*", "WBS OPE-* lines", "lignes WBS OPE-*")}</p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="font-semibold uppercase text-slate-500">{tri(locale, "Orçamento Ano 1 Total", "Total Year 1 Budget", "Budget Total An 1")}</p>
-                      <p className="mt-1 text-base font-bold text-slate-900 tabular-nums">
-                        {dynamicBudget.total_first_year_budget.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="max-h-72 space-y-1.5 overflow-y-auto text-xs">
-                    {[...dynamicBudget.capex_items, ...dynamicBudget.opex_items].map((it, idx) => (
-                      <div key={`${it.wbs_code}-${idx}`} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <Badge variant={it.item_type === "capex" ? "info" : "warning"}>{it.item_type.toUpperCase()}</Badge>
-                            <span className="font-mono text-[10px] font-bold text-slate-500">{it.wbs_code}</span>
-                            <strong className="text-slate-900">{it.category}</strong>
-                          </div>
-                          <p className="mt-0.5 text-[11px] text-slate-600">
-                            {it.description} · {it.quantity.toLocaleString(intlLocale)} {it.unit} × {it.unit_price.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} ({it.price_source})
-                          </p>
-                        </div>
-                        <span className="font-bold tabular-nums text-[#0B2265]">
-                          {it.amount.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {dynamicBudget.currency}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex flex-wrap justify-end gap-2">
-                    <Link
-                      href={`/projects/new?sector=${encodeURIComponent(dynamicBudget.sector)}&country=${encodeURIComponent(dynamicBudget.country)}&province=${encodeURIComponent(dynamicBudget.province)}&currency=${encodeURIComponent(dynamicBudget.currency)}&investment_amount=${encodeURIComponent(String(Math.round(dynamicBudget.capex_total)))}&name=${encodeURIComponent(`${dynamicBudget.template_name} (${dynamicBudget.province})`)}`}
-                    >
-                      <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
-                        {tri(locale, "Criar Novo Projecto com Este Orçamento", "Create New Project with This Budget", "Créer un Projet avec ce Budget")} <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ) : !costingResult ? (
-                <div className="flex h-52 flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500">
-                  <Building2 className="mb-2 h-8 w-8 text-[#0B2265]/40" />
-                  {tri(locale, "Gere aqui um orçamento paramétrico auditável por fórmulas (`/budget/generate`) e lance ou injecte num projecto.", "Generate a formula-auditable parametric budget (`/budget/generate`) here and launch or inject into a project.", "Générez ici un budget paramétrique auditable (`/budget/generate`) et injectez-le dans un projet.")}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="grid gap-2.5 sm:grid-cols-4">
-                    <div className="rounded-xl bg-[#0B2265] p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-amber-300">{tri(locale, "CAPEX Total Estimado", "Estimated Total CAPEX", "CAPEX Total Estimé")}</p>
-                      <p className="mt-1 text-lg font-bold tabular-nums">
-                        {(costingResult.capexTotal ?? costingResult.totalCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                      </p>
-                      <p className="text-[10px] text-slate-200">{costingResult.costPerM2.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} / m²</p>
-                    </div>
-                    <div className="rounded-xl bg-emerald-800 p-3 text-white">
-                      <p className="text-[10px] font-semibold uppercase text-emerald-200">{tri(locale, "OPEX Anual (Ano 1)", "Annual OPEX (Year 1)", "OPEX Annuel (An 1)")}</p>
-                      <p className="mt-1 text-lg font-bold tabular-nums">
-                        {(costingResult.opexTotalAnnual ?? costingResult.laborCost).toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                      </p>
-                      <p className="text-[10px] text-emerald-100">{tri(locale, "Pessoal · Energia · Insumos", "Staff · Energy · Inputs", "Personnel · Énergie · Intrants")}</p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">{tri(locale, "Construção Civil", "Civil Works", "Génie Civil")}</p>
-                      <p className="mt-1 font-bold text-slate-900 tabular-nums">
-                        {costingResult.constructionCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                      <p className="text-slate-500">{tri(locale, "Equipamentos & Linhas", "Equipment & Lines", "Équipements & Lignes")}</p>
-                      <p className="mt-1 font-bold text-slate-900 tabular-nums">
-                        {costingResult.equipmentCost.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5 text-xs">
-                    {costingResult.suggestedProjectItems.map((it) => (
-                      <div key={it.category} className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
-                        <span><strong>{it.category}</strong> <span className="text-slate-400">({it.unit})</span></span>
-                        <span className="font-bold tabular-nums text-[#0B2265]">
-                          {it.amount.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {costingResult.currency}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="flex justify-end">
-                    <Link
-                      href={`/projects/new?sector=${encodeURIComponent(costingResult.sectorCode)}&country=${encodeURIComponent(costingResult.country)}&province=${encodeURIComponent(costingResult.province)}&currency=${encodeURIComponent(costingResult.currency)}&investment_amount=${encodeURIComponent(String(Math.round(costingResult.totalCost)))}&name=${encodeURIComponent(`${costingResult.projectTypeLabel} (${costingResult.province})`)}`}
-                    >
-                      <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
-                        {tri(locale, "Criar Projecto com Este Orçamento", "Create Project with This Budget", "Créer un Projet avec ce Budget")} <ArrowRight className="h-3.5 w-3.5" />
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              )}
-            </Card>
-          </div>
-        </div>
+        <CostingEstimatorTab
+          cType={cType}
+          onCTypeChange={setCType}
+          budgetTemplates={budgetTemplates}
+          cCountry={cCountry}
+          onCCountryChange={setCCountry}
+          cProvince={cProvince}
+          onCProvinceChange={setCProvince}
+          cCapacity={cCapacity}
+          onCCapacityChange={setCCapacity}
+          cArea={cArea}
+          onCAreaChange={setCArea}
+          cEmployees={cEmployees}
+          onCEmployeesChange={setCEmployees}
+          cCurrency={cCurrency}
+          onCCurrencyChange={setCCurrency}
+          generatingDynamic={generatingDynamic}
+          estimatingCost={estimatingCost}
+          injectingBudget={injectingBudget}
+          onGenerateDynamicBudget={(inject) => void handleGenerateDynamicBudget(inject)}
+          onEstimateCosting={() => void handleEstimateCosting()}
+          userProjects={userProjects}
+          injectProjectId={injectProjectId}
+          onInjectProjectIdChange={setInjectProjectId}
+          dynamicBudget={dynamicBudget}
+          costingResult={costingResult}
+        />
       ) : null}
 
       {/* TAB 4: API GATEWAY & DEVELOPER KEYS */}
@@ -1104,364 +763,41 @@ export default function ConnectPage() {
 
       {/* TAB 5: OBSERVATÓRIO V-MICO (BENCHMARKS ERP vs NUMBEO vs ICP & FATURAS ERP) */}
       {tab === "vmico" ? (
-        <div className="space-y-4">
-          {/* Filtro & Consulta de Benchmark */}
-          <Card variant="panel" className="p-4">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div className="flex flex-wrap items-end gap-2.5 text-xs">
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Item / Termo Livre (Mapping Engine)", "Item / Free Term (Mapping Engine)", "Article / Terme Libre (Moteur de Mapping)")}</label>
-                  <input
-                    type="text"
-                    value={bmQuery}
-                    onChange={(e) => setBmQuery(e.target.value)}
-                    placeholder={tri(locale, "Ex.: cimento_50kg, cement, diesel, solar...", "E.g. cimento_50kg, cement, diesel, solar...", "Ex. : cimento_50kg, ciment, diesel, solaire...")}
-                    className="h-9 w-64 rounded-lg border border-slate-300 bg-white px-2.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "País", "Country", "Pays")}</label>
-                  <select
-                    value={costCountry}
-                    onChange={(e) => {
-                      setCostCountry(e.target.value);
-                      setCostProvince("ALL");
-                    }}
-                    className="h-9 rounded-lg border border-slate-300 bg-white px-2.5"
-                  >
-                    {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{tri(locale, c.pt, c.en, c.fr)}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Cidade / Província", "City / Province", "Ville / Province")}</label>
-                  <select value={costProvince} onChange={(e) => setCostProvince(e.target.value)} className="h-9 rounded-lg border border-slate-300 bg-white px-2.5">
-                    <option value="ALL">{tri(locale, "Todas", "All", "Toutes")}</option>
-                    {availableProvinces.map((p) => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Moeda", "Currency", "Devise")}</label>
-                  <select value={costCurrency} onChange={(e) => setCostCurrency(e.target.value)} className="h-9 rounded-lg border border-slate-300 bg-white px-2.5">
-                    {["AOA", "USD", "ZAR", "EUR", "MZN"].map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-                <Button size="sm" onClick={() => void loadVmicoBenchmarks()}>
-                  <Activity className="h-3.5 w-3.5" /> {tri(locale, "Consultar Benchmark", "Query Benchmark", "Consulter Benchmark")}
-                </Button>
-                <Button size="sm" variant="outline" loading={exportingPdf} onClick={() => void handleExportVmicoPdf()}>
-                  <Download className="h-3.5 w-3.5" /> {tri(locale, "PDF Mercado V-MICO", "V-MICO Market PDF", "PDF Marché V-MICO")}
-                </Button>
-                <Button size="sm" variant="outline" loading={syncingExternal} onClick={() => void handleSyncExternalBenchmarks()}>
-                  <RefreshCw className="h-3.5 w-3.5" /> {tri(locale, "Sincronizar WB ICP", "Sync WB ICP", "Synchro PCI BM")}
-                </Button>
-              </div>
-              <Badge variant="info">Z-Score · IQR · ICP · Holt-Winters</Badge>
-            </div>
-          </Card>
-
-          {/* Índices Sectoriais Compostos (Base 100) */}
-          {sectorIndices?.indices ? (
-            <div className="grid gap-3 md:grid-cols-3">
-              {(["construction", "industrial", "agriculture"] as const).map((idxKey) => {
-                const idx = sectorIndices.indices[idxKey];
-                if (!idx) return null;
-                return (
-                  <Card key={idxKey} variant="panel" className="p-3.5">
-                    <div className="flex items-center justify-between">
-                      <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, idx.label_pt, idx.label_en, idx.label_fr ?? idx.label_en)}</p>
-                      <Badge variant={idx.cumulative_change_pct >= 0 ? "warning" : "success"}>
-                        {idx.cumulative_change_pct >= 0 ? "+" : ""}
-                        {idx.cumulative_change_pct}%
-                      </Badge>
-                    </div>
-                    <p className="mt-1 text-xl font-extrabold text-[#0B2265] tabular-nums">
-                      {idx.current_index.toFixed(2)} <span className="text-xs font-normal text-slate-500">{tri(locale, "pts (Base 100)", "pts (Base 100)", "pts (Base 100)")}</span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500">
-                      {tri(locale, "Janela:", "Window:", "Fenêtre :")} {sectorIndices.base_month ?? "—"} → {sectorIndices.latest_month ?? "—"} · {sectorIndices.country} ({sectorIndices.currency})
-                    </p>
-                  </Card>
-                );
-              })}
-            </div>
-          ) : null}
-
-          {/* Cards Comparativos do Benchmark Seleccionado */}
-          {bmDetail ? (
-            <div className="grid gap-3 md:grid-cols-5">
-              <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Média ERP Real", "Actual ERP Avg", "Moyenne ERP Réelle")}</p>
-                <p className="mt-1 text-lg font-extrabold text-[#0B2265] tabular-nums">
-                  {bmDetail.erp_average != null
-                    ? `${bmDetail.erp_average.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} ${bmDetail.currency}`
-                    : tri(locale, "Sem faturas ERP", "No ERP invoices", "Aucune facture ERP")}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {bmDetail.erp_min != null ? `Min ${bmDetail.erp_min} · Max ${bmDetail.erp_max}` : bmDetail.product_name}
-                </p>
-              </Card>
-              <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Mercado Validado", "Validated Market", "Marché Validé")}</p>
-                <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
-                  {bmDetail.market_average.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
-                </p>
-                <p className="text-[11px] text-slate-500">{tri(locale, "Mediana:", "Median:", "Médiane :")} {bmDetail.market_median.toLocaleString(intlLocale, { maximumFractionDigits: 2 })}</p>
-              </Card>
-              <Card variant="panel" className="p-3.5">
-                <div className="flex items-center justify-between gap-1">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Referência Numbeo", "Numbeo Reference", "Référence Numbeo")}</p>
-                  <Badge variant={bmDetail.numbeo_source === "numbeo_live_api" ? "success" : "default"}>
-                    {bmDetail.numbeo_source === "numbeo_live_api" ? "API Live" : tri(locale, "Modelo Cidade", "City Model", "Modèle Ville")}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
-                  {bmDetail.numbeo.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
-                </p>
-                <p className="text-[11px] text-slate-500">{tri(locale, "Desvio:", "Deviation:", "Écart :")} {bmDetail.deviation_numbeo != null ? `${bmDetail.deviation_numbeo > 0 ? "+" : ""}${bmDetail.deviation_numbeo}%` : "—"}</p>
-              </Card>
-              <Card variant="panel" className="p-3.5">
-                <div className="flex items-center justify-between gap-1">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Equivalente World Bank ICP", "World Bank ICP Equivalent", "Équivalent PCI Banque Mondiale")}</p>
-                  <Badge variant={bmDetail.icp_source === "wb_icp_live" ? "success" : "default"}>
-                    {bmDetail.icp_source === "wb_icp_live" ? `WB Live ${bmDetail.icp_year ?? ""}` : tri(locale, "Paramétrico", "Parametric", "Paramétrique")}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-lg font-extrabold text-slate-900 tabular-nums">
-                  {bmDetail.icp.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {bmDetail.currency}
-                </p>
-                <p className="text-[11px] text-slate-500">{tri(locale, "Desvio ICP:", "ICP Deviation:", "Écart PCI :")} {bmDetail.deviation_icp != null ? `${bmDetail.deviation_icp > 0 ? "+" : ""}${bmDetail.deviation_icp}%` : "—"}</p>
-              </Card>
-              <Card variant="panel" className="p-3.5">
-                <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Score de Confiança & Qualidade", "Confidence & Quality Score", "Score de Confiance & Qualité")}</p>
-                <p className="mt-1 text-lg font-extrabold text-emerald-700 tabular-nums">
-                  {Math.round(bmDetail.confidence_score * 100)}%
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {bmDetail.valid_count} {tri(locale, "válidas", "valid", "valides")} · {bmDetail.suspect_count} {tri(locale, "suspeitas", "suspect", "suspectes")} · {bmDetail.outlier_count} {tri(locale, "outliers", "outliers", "aberrantes")}
-                </p>
-              </Card>
-            </div>
-          ) : null}
-
-          {/* Grid Importação ERP + Tabela Benchmark Âncora */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            <Card variant="panel" className="space-y-3 lg:col-span-6">
-              <CardHeader
-                eyebrow="POST /api/v1/erp/import"
-                title={tri(locale, "Ingestão de Linhas de Faturas ERP", "ERP Invoice Lines Ingestion", "Ingestion de Lignes de Factures ERP")}
-                description={tri(locale, "Mapeamento semântico de descrições, anonimização de fornecedor e filtro automático Z-Score + IQR.", "Semantic description mapping, supplier anonymization, and automatic Z-Score + IQR filtering.", "Mapping sémantique des libellés, anonymisation fournisseur et filtrage automatique Z-Score + IQR.")}
-              />
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <Input label={tri(locale, "Nº Fatura", "Invoice No.", "N° Facture")} value={invNumber} onChange={(e) => setInvNumber(e.target.value)} />
-                <Input label={tri(locale, "Fornecedor (privado do tenant)", "Supplier (tenant-private)", "Fournisseur (privé)")} value={invSupplier} onChange={(e) => setInvSupplier(e.target.value)} />
-              </div>
-              <div className="text-xs">
-                <label className="mb-1 block font-semibold text-slate-700">{tri(locale, "Linhas da Fatura (`items[]` JSON)", "Invoice Lines (`items[]` JSON)", "Lignes de Facture (`items[]` JSON)")}</label>
-                <textarea
-                  rows={7}
-                  value={invLinesJson}
-                  onChange={(e) => setInvLinesJson(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-slate-950 p-3 font-mono text-[11px] text-emerald-300"
-                />
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Button size="sm" loading={importingInvoice} onClick={() => void handleImportErpInvoice()}>
-                  <FileSpreadsheet className="h-3.5 w-3.5" /> {tri(locale, "Processar Fatura & Alimentar V-MICO", "Process Invoice & Feed V-MICO", "Traiter Facture & Alimenter V-MICO")}
-                </Button>
-                <span className="text-[11px] text-slate-500">{tri(locale, "Histórico privado:", "Private history:", "Historique privé :")} {erpInvoices.length} {tri(locale, "faturas", "invoices", "factures")}</span>
-              </div>
-
-              {lastInvoiceResult ? (
-                <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-                  <div className="flex items-center justify-between font-semibold text-[#0B2265]">
-                    <span>{tri(locale, "Resultado", "Result", "Résultat")} {lastInvoiceResult.invoice_number}</span>
-                    <span>
-                      {lastInvoiceResult.mapped_lines}/{lastInvoiceResult.total_lines} {tri(locale, "mapeadas", "mapped", "mappées")} · {lastInvoiceResult.outliers_flagged} {tri(locale, "outliers", "outliers", "aberrantes")}
-                    </span>
-                  </div>
-                  <div className="max-h-48 space-y-1.5 overflow-y-auto">
-                    {lastInvoiceResult.lines.map((ln, idx) => (
-                      <div key={`${ln.description}-${idx}`} className="flex items-center justify-between rounded bg-white px-2.5 py-1.5">
-                        <div>
-                          <p className="font-semibold text-slate-900">{ln.description}</p>
-                          <p className="text-[10px] text-slate-500">
-                            → {ln.product_code ?? tri(locale, "Não mapeado", "Unmapped", "Non mappé")} ({Math.round(ln.mapping_confidence * 100)}%) · Z={ln.z_score}
-                          </p>
-                        </div>
-                        <Badge
-                          variant={
-                            ln.quality_status === "VALID"
-                              ? "success"
-                              : ln.quality_status === "SUSPECT"
-                                ? "warning"
-                                : "danger"
-                          }
-                        >
-                          {ln.quality_status}
-                        </Badge>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </Card>
-
-            <Card variant="panel" className="lg:col-span-6">
-              <CardHeader
-                eyebrow="GET /api/v1/prices/benchmark"
-                title={`${tri(locale, "Matriz Benchmark", "Benchmark Matrix", "Matrice Benchmark")} ${costCountry} (${costCurrency})`}
-                description={tri(locale, "Clique num item para inspeccionar desvios ERP vs ICP/Numbeo e anomalias detectadas.", "Click any item to inspect ERP vs ICP/Numbeo spreads and detected anomalies.", "Cliquez sur un article pour inspecter les écarts ERP vs PCI/Numbeo et les anomalies.")}
-              />
-              <div className="max-h-[420px] overflow-auto">
-                <table className="w-full border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
-                      <th className="p-2 text-left">{tri(locale, "Item Mestre", "Master Item", "Article Maître")}</th>
-                      <th className="p-2 text-right">{tri(locale, "Mercado", "Market", "Marché")}</th>
-                      <th className="p-2 text-right">Numbeo</th>
-                      <th className="p-2 text-right">{tri(locale, "ICP", "ICP", "PCI")}</th>
-                      <th className="p-2 text-center">{tri(locale, "Confiança", "Confidence", "Confiance")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {bmAnchorList.map((row) => (
-                      <tr
-                        key={`${row.product_code}-${row.country}`}
-                        onClick={() => setBmQuery(row.product_code)}
-                        className={`cursor-pointer border-b border-slate-100 hover:bg-slate-50 ${
-                          bmDetail?.product_code === row.product_code ? "bg-amber-50/60" : ""
-                        }`}
-                      >
-                        <td className="p-2">
-                          <p className="font-semibold text-[#0B2265]">{row.product_name}</p>
-                          <p className="text-[10px] text-slate-500">{row.product_code} · {row.unit}</p>
-                        </td>
-                        <td className="p-2 text-right font-bold tabular-nums">
-                          {row.market_average.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
-                        </td>
-                        <td className="p-2 text-right tabular-nums text-slate-600">
-                          {row.numbeo.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
-                        </td>
-                        <td className="p-2 text-right tabular-nums text-slate-600">
-                          {row.icp.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
-                        </td>
-                        <td className="p-2 text-center">
-                          <Badge variant={row.outlier_count > 0 ? "warning" : "success"}>
-                            {Math.round(row.confidence_score * 100)}%
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {bmDetail?.anomalies && bmDetail.anomalies.length > 0 ? (
-                <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-[11px] text-rose-900">
-                  <div className="flex items-center gap-1.5 font-bold">
-                    <ShieldAlert className="h-3.5 w-3.5" /> {tri(locale, "Anomalias Filtradas", "Filtered Anomalies", "Anomalies Filtrées")} ({bmDetail.anomalies.length})
-                  </div>
-                  <p className="mt-1">
-                    {bmDetail.anomalies.map((a) => `${a.quality_status}: ${a.price} ${a.currency} (Z=${a.z_score})`).join(" · ")}
-                  </p>
-                </div>
-              ) : null}
-            </Card>
-          </div>
-
-          {/* Forecast Engine (Holt-Winters NumPy PriceForecast & SalesForecast) */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            <Card variant="panel" className="space-y-3 lg:col-span-6">
-              <CardHeader
-                eyebrow="GET /api/v1/forecast/price · Holt-Winters Damped"
-                title={`${tri(locale, "Previsão de Preço 6M", "6M Price Forecast", "Prévision Prix 6M")} — ${priceForecast?.product_name ?? bmQuery}`}
-                description={
-                  priceForecast
-                    ? `${tri(locale, "Variação projectada:", "Projected change:", "Variation projetée :")} ${priceForecast.expected_change_pct >= 0 ? "+" : ""}${priceForecast.expected_change_pct}% · ${tri(locale, "Volatilidade residual:", "Residual volatility:", "Volatilité résiduelle :")} ${priceForecast.residual_volatility_pct}%`
-                    : tri(locale, "Banda de confiança 85% calculada em NumPy + âncora inflacionária AEO", "85% confidence band computed in NumPy + AEO inflation anchor", "Bande de confiance à 85% calculée sous NumPy + ancre inflation AEO")
-                }
-              />
-              <div className="space-y-1.5 text-xs">
-                {(priceForecast?.forecast ?? []).map((pt) => (
-                  <div
-                    key={pt.date}
-                    className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
-                  >
-                    <div>
-                      <span className="font-mono font-bold text-[#0B2265]">{pt.date}</span>
-                      <span className="ml-2 text-[10px] text-slate-500">
-                        {tri(locale, "Banda:", "Band:", "Bande :")} {pt.lower_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} – {pt.upper_bound.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold tabular-nums text-slate-900">
-                        {pt.predicted_price.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {priceForecast?.currency}
-                      </span>
-                      <Badge variant="info">{Math.round(pt.confidence * 100)}%</Badge>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-
-            <Card variant="panel" className="space-y-3 lg:col-span-6">
-              <CardHeader
-                eyebrow="POST /api/v1/forecast/sales · SADC Seasonality + AEO GDP"
-                title={tri(locale, "Simulador de Previsão de Vendas (12 Meses)", "Sales Forecast Simulator (12 Months)", "Simulateur de Prévision des Ventes (12 Mois)")}
-                description={tri(locale, "Cruza previsão de preço, rampa comercial, sazonalidade regional e crescimento do PIB AEO.", "Combines price forecast, commercial ramp-up, regional seasonality, and AEO GDP growth.", "Croise prévision des prix, montée en charge, saisonnalité régionale et croissance du PIB AEO.")}
-              />
-              <div className="flex flex-wrap items-end gap-2 text-xs">
-                <Input
-                  label={`${tri(locale, "Volume Base Mensal", "Base Monthly Volume", "Volume Mensuel de Base")} (${bmDetail?.unit ?? tri(locale, "un", "unit", "u")})`}
-                  type="number"
-                  value={salesVolume}
-                  onChange={(e) => setSalesVolume(e.target.value)}
-                />
-                <Button size="sm" loading={loadingSales} onClick={() => void handleSimulateSalesForecast()}>
-                  <TrendingUp className="h-3.5 w-3.5" /> {tri(locale, "Projectar Receita 12M", "Project 12M Revenue", "Projeter Revenus 12M")}
-                </Button>
-              </div>
-              {salesForecast ? (
-                <div className="space-y-2.5 text-xs">
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-lg bg-slate-100 p-2.5">
-                      <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Volume Anual Previsto", "Projected Annual Volume", "Volume Annuel Prévu")}</p>
-                      <p className="text-base font-extrabold text-[#0B2265] tabular-nums">
-                        {salesForecast.total_predicted_volume.toLocaleString(intlLocale, { maximumFractionDigits: 0 })}
-                      </p>
-                    </div>
-                    <div className="rounded-lg bg-emerald-50 p-2.5">
-                      <p className="text-[10px] font-semibold uppercase text-emerald-700">{tri(locale, "Receita Anual Prevista", "Projected Annual Revenue", "Revenu Annuel Prévu")}</p>
-                      <p className="text-base font-extrabold text-emerald-900 tabular-nums">
-                        {salesForecast.total_predicted_revenue.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {salesForecast.currency}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="max-h-44 space-y-1 overflow-y-auto">
-                    {salesForecast.forecast.slice(0, 6).map((sf) => (
-                      <div key={sf.forecast_ym} className="flex items-center justify-between rounded border border-slate-100 px-2.5 py-1.5">
-                        <span className="font-mono font-semibold text-slate-700">
-                          {sf.forecast_ym} <span className="text-[10px] text-slate-400">({sf.predicted_volume.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {tri(locale, "un", "unit", "u")})</span>
-                        </span>
-                        <span className="font-bold tabular-nums text-[#0B2265]">
-                          {sf.predicted_revenue.toLocaleString(intlLocale, { maximumFractionDigits: 0 })} {salesForecast.currency}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="py-6 text-center text-xs text-slate-500">
-                  {tri(
-                    locale,
-                    'Indique o volume mensal estimado e clique em "Projectar Receita 12M" para gerar o SalesForecast.',
-                    'Enter estimated monthly volume and click "Project 12M Revenue" to generate SalesForecast.',
-                    'Indiquez le volume mensuel estimé et cliquez sur « Projeter Revenus 12M » pour générer SalesForecast.',
-                  )}
-                </p>
-              )}
-            </Card>
-          </div>
-        </div>
+        <VmicoObservatoryTab
+          bmQuery={bmQuery}
+          onBmQueryChange={setBmQuery}
+          costCountry={costCountry}
+          onCostCountryChange={setCostCountry}
+          costProvince={costProvince}
+          onCostProvinceChange={setCostProvince}
+          availableProvinces={availableProvinces}
+          costCurrency={costCurrency}
+          onCostCurrencyChange={setCostCurrency}
+          onLoadBenchmarks={() => void loadVmicoBenchmarks()}
+          exportingPdf={exportingPdf}
+          onExportPdf={() => void handleExportVmicoPdf()}
+          syncingExternal={syncingExternal}
+          onSyncExternal={() => void handleSyncExternalBenchmarks()}
+          sectorIndices={sectorIndices}
+          bmDetail={bmDetail}
+          bmAnchorList={bmAnchorList}
+          invNumber={invNumber}
+          onInvNumberChange={setInvNumber}
+          invSupplier={invSupplier}
+          onInvSupplierChange={setInvSupplier}
+          invLinesJson={invLinesJson}
+          onInvLinesJsonChange={setInvLinesJson}
+          importingInvoice={importingInvoice}
+          onImportErpInvoice={() => void handleImportErpInvoice()}
+          erpInvoices={erpInvoices}
+          lastInvoiceResult={lastInvoiceResult}
+          priceForecast={priceForecast}
+          salesVolume={salesVolume}
+          onSalesVolumeChange={setSalesVolume}
+          loadingSales={loadingSales}
+          onSimulateSalesForecast={() => void handleSimulateSalesForecast()}
+          salesForecast={salesForecast}
+        />
       ) : null}
 
       {/* Modal Aplicar Feed Connect ao /ipo */}

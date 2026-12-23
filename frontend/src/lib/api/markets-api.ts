@@ -15,6 +15,9 @@ import type {
   MarketSessionSummaryResponse,
   MarketWatchlistItem,
   MarketsOverviewResponse,
+  MorningCallEpisode,
+  MorningCallEpisodeInput,
+  MorningCallEpisodesResponse,
   NelsonSiegelYieldResponse,
   OrderBookDepthResponse,
   PortfolioBacktestResult,
@@ -395,6 +398,44 @@ export const marketsApi = {
   deleteResearchNote(id: string) {
     return apiRequest<{ deleted: boolean; migration_required: boolean }>(
       `/markets/research/notes/${encodeURIComponent(id)}`,
+      "DELETE",
+    );
+  },
+
+  // Morning Call Original — Episódios Gravados (migração 077)
+  getMorningCallEpisodes(limit = 24) {
+    return apiRequest<MorningCallEpisodesResponse>(
+      `/public/markets/morning-call/episodes?limit=${encodeURIComponent(String(limit))}`,
+      "GET",
+    );
+  },
+
+  adminListMorningCallEpisodes() {
+    return apiRequest<MorningCallEpisodesResponse>(
+      "/markets/admin/morning-call/episodes",
+      "GET",
+    );
+  },
+
+  adminCreateMorningCallEpisode(payload: MorningCallEpisodeInput) {
+    return apiRequest<{ item: MorningCallEpisode; migration_required: boolean }>(
+      "/markets/admin/morning-call/episodes",
+      "POST",
+      payload,
+    );
+  },
+
+  adminUpdateMorningCallEpisode(id: string, payload: Partial<MorningCallEpisodeInput>) {
+    return apiRequest<{ item: MorningCallEpisode; migration_required: boolean }>(
+      `/markets/admin/morning-call/episodes/${encodeURIComponent(id)}`,
+      "PATCH",
+      payload,
+    );
+  },
+
+  adminDeleteMorningCallEpisode(id: string) {
+    return apiRequest<{ deleted: boolean; migration_required: boolean }>(
+      `/markets/admin/morning-call/episodes/${encodeURIComponent(id)}`,
       "DELETE",
     );
   },

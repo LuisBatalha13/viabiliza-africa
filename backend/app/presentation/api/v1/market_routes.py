@@ -41,7 +41,7 @@ from app.domain.financial.portfolio_optimizer import (
 )
 from app.infrastructure.pdf.portfolio_markowitz_pdf import generate_portfolio_markowitz_pdf
 from app.infrastructure.pdf.sovereign_compare_pdf import generate_sovereign_compare_pdf
-from app.presentation.decorators.rbac import require_auth
+from app.presentation.decorators.rbac import require_auth, require_roles
 
 markets_bp = Blueprint("markets", __name__, url_prefix="/api/v1/markets")
 public_markets_bp = Blueprint("public_markets", __name__, url_prefix="/api/v1/public/markets")
@@ -1497,6 +1497,18 @@ def get_public_morning_call_snapshot():
     brent = fetch_brent_crude_quote(timeout=5)
     session = compute_morning_call_session_state()
 
+    episodes: list[dict[str, Any]] = []
+    episodes_migration_required = False
+    list_ep_fn = getattr(container.market_repository, "list_morning_call_episodes", None)
+    if callable(list_ep_fn):
+        try:
+            ep_res = list_ep_fn(published_only=True, limit=12)
+            episodes = list(ep_res.get("items") or [])
+            episodes_migration_required = bool(ep_res.get("migration_required"))
+        except Exception:
+            episodes = []
+            episodes_migration_required = False
+
     def _idx_card(ix: dict[str, Any] | None) -> dict[str, Any] | None:
         if not ix:
             return None
@@ -1536,6 +1548,8 @@ def get_public_morning_call_snapshot():
                 "facebook_url": (os.getenv("MORNING_CALL_FACEBOOK_URL") or "").strip() or None,
                 "live_youtube_url": (os.getenv("MORNING_CALL_LIVE_YOUTUBE_URL") or "").strip() or None,
             },
+            "episodes": episodes,
+            "episodes_migration_required": episodes_migration_required,
             "indicators": {
                 "brent": brent,
                 "usd_aoa": round(usd_aoa, 2) if usd_aoa is not None else None,
@@ -1555,3 +1569,201 @@ def get_public_morning_call_snapshot():
             },
         }
     ), 200
+
+
+_ALLOWED_EPISODE_STATUSES = {"draft", "scheduled", "live", "published", "archived"}
+_YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
+_ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def extract_safe_youtube_video_id(raw_url: str | None) -> str | None:
+    """Extrai ID seguro do YouTube (apenas youtu.be / youtube.com) ou None."""
+    if not raw_url:
+        return None
+    val = str(raw_url).strip()
+    if _YT_ID_RE.match(val):
+        return val
+    try:
+        from urllib.parse import parse_qs, urlparse
+
+        parsed = urlparse(val)
+        if parsed.scheme not in ("https", "http"):
+            return None
+        host = (parsed.hostname or "").lower()
+        vid = ""
+        if host == "youtu.be":
+            vid = parsed.path.lstrip("/").split("/")[0]
+        elif host == "youtube.com" or host.endswith(".youtube.com"):
+            if parsed.path.startswith("/embed/"):
+                vid = parsed.path.split("/embed/", 1)[1].split("/")[0]
+            elif parsed.path.startswith("/live/"):
+                vid = parsed.path.split("/live/", 1)[1].split("/")[0]
+            else:
+                vid = (parse_qs(parsed.query).get("v") or [""])[0]
+        return vid if _YT_ID_RE.match(vid) else None
+    except Exception:
+        return None
+
+
+def sanitize_public_https_url(raw_url: str | None) -> str | None:
+    """Permite apenas URLs HTTPS públicos (rejeita javascript:, http:, loopback/IP privados)."""
+    if not raw_url:
+        return None
+    val = str(raw_url).strip()
+    if not val:
+        return None
+    try:
+        import ipaddress
+        from urllib.parse import urlparse
+
+        parsed = urlparse(val)
+        if parsed.scheme != "https" or not parsed.hostname:
+            raise ValidationError("Apenas URLs HTTPS públicos são permitidos.")
+        host = parsed.hostname.lower()
+        if host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local"):
+            raise ValidationError("URL interno não permitido.")
+        try:
+            ip = ipaddress.ip_address(host)
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                raise ValidationError("Endereço IP não público não permitido.")
+        except ValueError:
+            pass
+        return val[:500]
+    except ValidationError:
+        raise
+    except Exception as exc:
+        raise ValidationError("URL inválido.") from exc
+
+
+def _validate_episode_payload(body: dict[str, Any], *, partial: bool = False) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    if not partial or "episode_number" in body:
+        try:
+            ep_num = int(body.get("episode_number"))
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("Número do episódio inválido (mínimo 1).") from exc
+        if ep_num < 1 or ep_num > 100000:
+            raise ValidationError("Número do episódio deve estar entre 1 e 100000.")
+        out["episode_number"] = ep_num
+
+    if not partial or "title" in body:
+        title = str(body.get("title") or "").strip()[:200]
+        if len(title) < 3:
+            raise ValidationError("Título do episódio deve ter pelo menos 3 caracteres.")
+        out["title"] = title
+
+    if "summary" in body:
+        summary = str(body.get("summary") or "").strip()[:2000]
+        out["summary"] = summary or None
+
+    if not partial or "air_date" in body:
+        air_date = str(body.get("air_date") or "").strip()[:10]
+        if not _ISO_DATE_RE.match(air_date):
+            raise ValidationError("Data de emissão inválida (use AAAA-MM-DD).")
+        out["air_date"] = air_date
+
+    if "duration_minutes" in body:
+        raw_dur = body.get("duration_minutes")
+        if raw_dur in (None, ""):
+            out["duration_minutes"] = None
+        else:
+            try:
+                dur = int(raw_dur)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError("Duração inválida.") from exc
+            if dur < 1 or dur > 240:
+                raise ValidationError("Duração deve estar entre 1 e 240 minutos.")
+            out["duration_minutes"] = dur
+
+    if "youtube_url" in body or "youtube_video_id" in body:
+        raw_yt = body.get("youtube_url")
+        clean_yt_url = sanitize_public_https_url(raw_yt) if raw_yt else None
+        vid = extract_safe_youtube_video_id(body.get("youtube_video_id") or clean_yt_url)
+        if clean_yt_url and not vid:
+            raise ValidationError("Link YouTube inválido: não foi possível extrair o ID do vídeo.")
+        out["youtube_url"] = clean_yt_url
+        out["youtube_video_id"] = vid
+
+    if "linkedin_post_url" in body:
+        out["linkedin_post_url"] = sanitize_public_https_url(body.get("linkedin_post_url"))
+
+    if "facebook_post_url" in body:
+        out["facebook_post_url"] = sanitize_public_https_url(body.get("facebook_post_url"))
+
+    if "chapters" in body and isinstance(body.get("chapters"), list):
+        clean_ch = [str(ch).strip()[:60] for ch in body["chapters"] if str(ch).strip()][:12]
+        if clean_ch:
+            out["chapters"] = clean_ch
+
+    if not partial or "status" in body:
+        status = str(body.get("status") or "draft").strip().lower()
+        if status not in _ALLOWED_EPISODE_STATUSES:
+            raise ValidationError(f"Estado inválido. Permitidos: {sorted(_ALLOWED_EPISODE_STATUSES)}")
+        out["status"] = status
+
+    return out
+
+
+@public_markets_bp.get("/morning-call/episodes")
+def get_public_morning_call_episodes():
+    """Lista pública dos episódios publicados/em directo do Morning Call Original."""
+    container: Container = public_markets_bp.container  # type: ignore[attr-defined]
+    try:
+        limit = min(max(int(request.args.get("limit") or 24), 1), 50)
+    except (TypeError, ValueError):
+        limit = 24
+    res = container.market_repository.list_morning_call_episodes(published_only=True, limit=limit)
+    return jsonify(res), 200
+
+
+@markets_bp.get("/admin/morning-call/episodes")
+@require_roles(UserRole.ADMIN)
+def admin_list_morning_call_episodes():
+    """Lista completa (incl. rascunhos/arquivados) para o painel Admin."""
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    res = container.market_repository.list_morning_call_episodes(published_only=False, limit=100)
+    return jsonify(res), 200
+
+
+@markets_bp.post("/admin/morning-call/episodes")
+@require_roles(UserRole.ADMIN)
+def admin_create_morning_call_episode():
+    """Cria novo episódio do Morning Call Original (apenas ADMIN)."""
+    body = request.get_json(silent=True) or {}
+    payload = _validate_episode_payload(body, partial=False)
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    res = container.market_repository.create_morning_call_episode(
+        payload,
+        created_by=str(g.current_user.id),
+    )
+    if res.get("migration_required"):
+        return jsonify({"error": "Execute a migração 077_morning_call_episodes.sql no Supabase.", "migration_required": True}), 503
+    return jsonify(res), 201
+
+
+@markets_bp.patch("/admin/morning-call/episodes/<uuid:episode_id>")
+@require_roles(UserRole.ADMIN)
+def admin_update_morning_call_episode(episode_id: UUID):
+    """Actualiza episódio do Morning Call Original (apenas ADMIN)."""
+    body = request.get_json(silent=True) or {}
+    payload = _validate_episode_payload(body, partial=True)
+    if not payload:
+        raise ValidationError("Nenhum campo válido enviado para actualização.")
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    res = container.market_repository.update_morning_call_episode(str(episode_id), payload)
+    if res.get("migration_required"):
+        return jsonify({"error": "Execute a migração 077_morning_call_episodes.sql no Supabase.", "migration_required": True}), 503
+    if res.get("item") is None:
+        return jsonify({"error": "Episódio não encontrado."}), 404
+    return jsonify(res), 200
+
+
+@markets_bp.delete("/admin/morning-call/episodes/<uuid:episode_id>")
+@require_roles(UserRole.ADMIN)
+def admin_delete_morning_call_episode(episode_id: UUID):
+    """Remove episódio do Morning Call Original (apenas ADMIN)."""
+    container: Container = markets_bp.container  # type: ignore[attr-defined]
+    res = container.market_repository.delete_morning_call_episode(str(episode_id))
+    if res.get("migration_required"):
+        return jsonify({"error": "Execute a migração 077_morning_call_episodes.sql no Supabase.", "migration_required": True}), 503
+    return jsonify(res), 200

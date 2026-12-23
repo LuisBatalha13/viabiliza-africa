@@ -41,6 +41,7 @@ jobs:
             tests.test_sprint_e7_perf_cron \
             tests.test_sprint_e8_obs_benchmarks \
             tests.test_morning_call_phase1 \
+            tests.test_morning_call_phase2 \
             tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \

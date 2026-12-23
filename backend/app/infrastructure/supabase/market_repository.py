@@ -133,6 +133,7 @@ def _is_missing_sprint3_markets_table(exc: Exception) -> bool:
         or "market_portfolios" in msg
         or "market_research_notes" in msg
         or "market_ohlcv_history" in msg
+        or "morning_call_episodes" in msg
         or "42p01" in msg
         or "pgrst205" in msg
         or "does not exist" in msg
@@ -147,6 +148,7 @@ class SupabaseMarketRepository(IMarketRepository):
     PORTFOLIOS_TABLE = "market_portfolios"
     NOTES_TABLE = "market_research_notes"
     OHLCV_TABLE = "market_ohlcv_history"
+    MORNING_CALL_TABLE = "morning_call_episodes"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -662,4 +664,74 @@ class SupabaseMarketRepository(IMarketRepository):
         except Exception as exc:
             if _is_missing_sprint3_markets_table(exc):
                 return 0
+            raise
+
+    # ── Morning Call Original Episodes (migration 077) ───────────────────────
+    def list_morning_call_episodes(
+        self,
+        *,
+        published_only: bool = True,
+        limit: int = 30,
+    ) -> dict[str, Any]:
+        safe_limit = min(max(int(limit or 30), 1), 100)
+        try:
+            q = (
+                self._client.table(self.MORNING_CALL_TABLE)
+                .select(
+                    "id,episode_number,title,summary,air_date,duration_minutes,"
+                    "youtube_video_id,youtube_url,linkedin_post_url,facebook_post_url,"
+                    "chapters,status,created_at,updated_at"
+                )
+            )
+            if published_only:
+                q = q.in_("status", ["published", "live"])
+            res = q.order("air_date", desc=True).order("episode_number", desc=True).limit(safe_limit).execute()
+            return {"items": get_rows(res), "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"items": [], "migration_required": True}
+            raise
+
+    def create_morning_call_episode(
+        self,
+        payload: dict[str, Any],
+        *,
+        created_by: str | None = None,
+    ) -> dict[str, Any]:
+        row = dict(payload)
+        if created_by:
+            row["created_by"] = str(created_by)
+        try:
+            res = self._client.table(self.MORNING_CALL_TABLE).insert(row).execute()
+            rows = get_rows(res)
+            return {"item": rows[0] if rows else row, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"item": row, "migration_required": True}
+            raise
+
+    def update_morning_call_episode(self, episode_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        patch = dict(payload)
+        patch["updated_at"] = datetime.now(timezone.utc).isoformat()
+        try:
+            res = (
+                self._client.table(self.MORNING_CALL_TABLE)
+                .update(patch)
+                .eq("id", str(episode_id))
+                .execute()
+            )
+            rows = get_rows(res)
+            return {"item": rows[0] if rows else None, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"item": None, "migration_required": True}
+            raise
+
+    def delete_morning_call_episode(self, episode_id: str) -> dict[str, Any]:
+        try:
+            self._client.table(self.MORNING_CALL_TABLE).delete().eq("id", str(episode_id)).execute()
+            return {"deleted": True, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_sprint3_markets_table(exc):
+                return {"deleted": False, "migration_required": True}
             raise

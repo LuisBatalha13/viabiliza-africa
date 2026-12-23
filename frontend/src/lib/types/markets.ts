@@ -931,6 +931,40 @@ export interface MorningCallBrentQuote {
   source_provider: string;
 }
 
+export interface MorningCallEpisode {
+  id: string;
+  episode_number: number;
+  title: string;
+  summary?: string | null;
+  air_date: string;
+  duration_minutes?: number | null;
+  youtube_video_id?: string | null;
+  youtube_url?: string | null;
+  linkedin_post_url?: string | null;
+  facebook_post_url?: string | null;
+  chapters?: string[];
+  status: "draft" | "scheduled" | "live" | "published" | "archived";
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MorningCallEpisodeInput {
+  episode_number: number;
+  title: string;
+  summary?: string | null;
+  air_date: string;
+  duration_minutes?: number | null;
+  youtube_url?: string | null;
+  linkedin_post_url?: string | null;
+  facebook_post_url?: string | null;
+  status: MorningCallEpisode["status"];
+}
+
+export interface MorningCallEpisodesResponse {
+  items: MorningCallEpisode[];
+  migration_required: boolean;
+}
+
 export interface MorningCallSnapshot {
   program_name: string;
   tagline_pt: string;
@@ -959,6 +993,8 @@ export interface MorningCallSnapshot {
     facebook_url: string | null;
     live_youtube_url: string | null;
   };
+  episodes?: MorningCallEpisode[];
+  episodes_migration_required?: boolean;
   indicators: {
     brent: MorningCallBrentQuote | null;
     usd_aoa: number | null;
