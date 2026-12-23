@@ -387,11 +387,26 @@ _FX_HISTORICAL_USD_ANCHORS: dict[str, list[tuple[str, float]]] = {
     "MUR": [("2022-01-03", 43.5), ("2024-06-01", 46.2), ("2026-09-01", 46.4)],
     "MAD": [("2022-01-03", 9.3), ("2024-06-01", 9.9), ("2026-09-01", 9.8)],
     "CVE": [("2022-01-03", 97.5), ("2024-06-01", 102.0), ("2026-09-01", 101.6)],
+    "EUR": [("2022-01-03", 0.88), ("2024-06-01", 0.92), ("2026-09-01", 0.92)],
+}
+
+# Pares indexados oficialmente (VFTA-DQ-001 §8 Regra B): evita ausência de NAD/SZL/LSL/XOF/XAF
+_FX_PEGGED_PROXY: dict[str, str] = {
+    "NAD": "ZAR",
+    "SZL": "ZAR",
+    "LSL": "ZAR",
+    "XOF": "EUR",
+    "XAF": "EUR",
 }
 
 
+def _resolve_fx_anchor_currency(ccy: str) -> str:
+    cu = (ccy or "USD").strip().upper()
+    return _FX_PEGGED_PROXY.get(cu, cu)
+
+
 def _historical_units_per_usd(ccy: str, d_str: str, spot_units_per_usd: float) -> float:
-    """Estima taxa histórica CCY/USD chain-linked em datas passadas, convergindo no spot actual."""
+    """Taxa histórica CCY/USD log-linear limpa (sem ripple/drift sintético), convergindo no spot actual."""
     cu = (ccy or "USD").strip().upper()
     if cu == "USD":
         return 1.0
@@ -404,30 +419,207 @@ def _historical_units_per_usd(ccy: str, d_str: str, spot_units_per_usd: float) -
     if dt >= today_d:
         return spot
 
-    anchors = list(_FX_HISTORICAL_USD_ANCHORS.get(cu) or [])
+    anchor_ccy = _resolve_fx_anchor_currency(cu)
+    anchors = list(_FX_HISTORICAL_USD_ANCHORS.get(anchor_ccy) or [])
     anchors.append((today_d.isoformat(), spot))
     pts = sorted((date.fromisoformat(a_d), max(a_v, 1e-6)) for a_d, a_v in anchors if len(a_d) == 10)
     if dt <= pts[0][0]:
-        base_rate = pts[0][1]
-    else:
-        base_rate = spot
-        for i in range(len(pts) - 1):
-            d0, v0 = pts[i]
-            d1, v1 = pts[i + 1]
-            if d0 <= dt <= d1:
-                span = max((d1 - d0).days, 1)
-                frac = (dt - d0).days / span
-                base_rate = math.exp(math.log(v0) + (math.log(v1) - math.log(v0)) * frac)
-                break
+        return pts[0][1]
+    for i in range(len(pts) - 1):
+        d0, v0 = pts[i]
+        d1, v1 = pts[i + 1]
+        if d0 <= dt <= d1:
+            span = max((d1 - d0).days, 1)
+            frac = (dt - d0).days / span
+            return math.exp(math.log(v0) + (math.log(v1) - math.log(v0)) * frac)
+    return spot
 
-    # Micro-oscilação diária BNA determinística que se anula exactamente na data actual
-    days_ago = max((today_d - dt).days, 0)
-    if days_ago > 0:
-        ripple = _stable_unit(f"FX-USD-{cu}", dt.toordinal()) * 0.0014
-        drift = -0.000045 * min(days_ago, 90) if cu in ("AOA", "ZAR", "NGN", "ZMW") else 0.0
-        taper = min(1.0, days_ago / 5.0)
-        base_rate = max(base_rate * (1.0 + (ripple + drift) * taper), 1e-6)
-    return base_rate
+
+def is_eligible_ivab_equity(comp: dict[str, Any]) -> bool:
+    """Exclui referências pré-IPO / não listadas (ex.: UNTLAAAA PROPRIV) dos índices iVAB v2."""
+    listing_status = str(comp.get("listing_status") or "listed").strip().lower()
+    freshness = str(comp.get("data_freshness") or "").strip().lower()
+    if listing_status in ("pre_ipo_reference", "suspended", "delisted"):
+        return False
+    if freshness == "reference_baseline":
+        return False
+    return float(comp.get("latest_price") or 0.0) > 0.0
+
+
+def _compute_calendar_change_pct(daily_points: list[dict[str, Any]], days_back: int) -> float:
+    """Calcula retorno real sobre datas de calendário (nunca sobre índice fixo de barra semanal/mensal)."""
+    if len(daily_points) < 2:
+        return 0.0
+    last_d = date.fromisoformat(daily_points[-1]["date"][:10])
+    last_v = float(daily_points[-1]["value"])
+    if days_back <= 1:
+        prev_v = float(daily_points[-2]["value"])
+    else:
+        cutoff = last_d - timedelta(days=days_back)
+        prev_v = float(daily_points[0]["value"])
+        for pt in reversed(daily_points[:-1]):
+            if date.fromisoformat(pt["date"][:10]) <= cutoff:
+                prev_v = float(pt["value"])
+                break
+    return round(((last_v / prev_v) - 1.0) * 100.0, 2) if prev_v > 0 else 0.0
+
+
+def compute_canonical_ivab_equity_index(
+    *,
+    code: str,
+    companies: list[dict[str, Any]],
+    target_ccy: str = "AOA",
+    cap_pct: float | None = 20.0,
+    horizon: str = "60S",
+    convert_fn: Callable[[float, str, str], float] | None = None,
+    price_history_by_ticker: dict[str, dict[str, float]] | None = None,
+    base_value: float = 1000.0,
+) -> dict[str, Any]:
+    """Motor canónico único iVAB v2 (Laspeyres com divisor trimestral, invariante por horizonte)."""
+    norm_h = normalize_market_horizon(horizon, default="60S")
+    eligible = [c for c in companies if is_eligible_ivab_equity(c)]
+    if not eligible:
+        return {
+            "code": code,
+            "methodology_version": "VFTA-iVAB-2.0.0",
+            "currency": target_ccy,
+            "horizon": norm_h,
+            "base_value": base_value,
+            "latest_value": base_value,
+            "change_1d_pct": 0.0,
+            "change_30d_pct": 0.0,
+            "weights": [],
+            "series": [],
+            "data_quality_class": "D6",
+        }
+
+    # Determina datas ordenadas exclusivamente a partir das observações reais / fornecidas
+    hist_map = price_history_by_ticker or {}
+    all_dates = sorted({d[:10] for t_map in hist_map.values() for d in t_map.keys() if len(d) >= 10})
+    if not all_dates:
+        all_dates = [date.today().isoformat()]
+
+    # Acções implícitas estáveis (ou shares_outstanding real quando existir em BD 072+)
+    shares_map: dict[str, float] = {}
+    iwf_map: dict[str, float] = {}
+    ccy_map: dict[str, str] = {}
+    for c in eligible:
+        tk = str(c.get("ticker") or "").upper()
+        px = max(float(c.get("latest_price") or 0.0), 1e-6)
+        mcap = max(float(c.get("market_cap") or 0.0), 0.0)
+        sh = c.get("shares_outstanding")
+        shares_map[tk] = float(sh) if sh and float(sh) > 0 else (mcap / px if mcap > 0 else 1.0)
+        ff = c.get("free_float_pct")
+        iwf_map[tk] = (max(0.01, min(100.0, float(ff))) / 100.0) if ff not in (None, "") else 1.0
+        ccy_map[tk] = str(c.get("currency") or "AOA").upper()
+
+    def _px_at(tk: str, d_s: str, fallback: float) -> float | None:
+        t_map = hist_map.get(tk) or {}
+        if d_s in t_map and t_map[d_s] > 0:
+            return float(t_map[d_s])
+        # Carry-forward estrito (nunca look-ahead!)
+        prior = [p_d for p_d in sorted(t_map.keys()) if p_d <= d_s and t_map[p_d] > 0]
+        if prior:
+            return float(t_map[prior[-1]])
+        return fallback if not hist_map else None
+
+    def _cap_factors(active_mcaps: list[tuple[str, float]]) -> dict[str, float]:
+        if not active_mcaps:
+            return {}
+        total = sum(v for _, v in active_mcaps)
+        if total <= 0:
+            return {tk: 1.0 for tk, _ in active_mcaps}
+        if cap_pct is None or cap_pct <= 0:
+            return {tk: 1.0 for tk, _ in active_mcaps}
+        n_act = len(active_mcaps)
+        # Fallback explícito quando n < ceil(100/cap_pct) (evita impossibilidade matemática n * cap < 1)
+        eff_cap = max(cap_pct / 100.0, 1.0 / n_act)
+        raw_w = [v / total for _, v in active_mcaps]
+        capped_w = _apply_weight_cap(raw_w, eff_cap)
+        return {
+            tk: (cw / rw if rw > 0 else 0.0)
+            for (tk, _), rw, cw in zip(active_mcaps, raw_w, capped_w)
+        }
+
+    divisor: float | None = None
+    prev_level = base_value
+    prev_active: set[str] = set()
+    prev_qtr: tuple[int, int] | None = None
+    c_factors: dict[str, float] = {}
+    daily_series: list[dict[str, Any]] = []
+    last_weights: list[dict[str, Any]] = []
+
+    for d_s in all_dates:
+        dt = date.fromisoformat(d_s)
+        qtr = (dt.year, (dt.month - 1) // 3)
+        active_mcaps: list[tuple[str, float]] = []
+        for c in eligible:
+            tk = str(c.get("ticker") or "").upper()
+            px_nat = _px_at(tk, d_s, float(c.get("latest_price") or 0.0))
+            if px_nat is None or px_nat <= 0:
+                continue
+            px_conv = _convert_amount_at_date(px_nat, ccy_map[tk], target_ccy, d_s, convert_fn)
+            ff_mcap = px_conv * shares_map[tk] * iwf_map[tk]
+            active_mcaps.append((tk, ff_mcap))
+        if not active_mcaps:
+            continue
+
+        cur_active = {tk for tk, _ in active_mcaps}
+        rebalance = (divisor is None) or (cur_active != prev_active) or (qtr != prev_qtr and dt.day >= 15)
+        if rebalance:
+            c_factors = _cap_factors(active_mcaps)
+            num_reb = sum(v * c_factors.get(tk, 1.0) for tk, v in active_mcaps)
+            if num_reb > 0:
+                divisor = num_reb / prev_level
+            prev_active = cur_active
+            prev_qtr = qtr
+
+        numerator = sum(v * c_factors.get(tk, 1.0) for tk, v in active_mcaps)
+        level = (numerator / divisor) if (divisor and divisor > 0) else prev_level
+        prev_level = level
+        daily_series.append({"date": d_s, "label": d_s[5:], "value": round(level, 2)})
+
+        if numerator > 0:
+            last_weights = [
+                {"ticker": tk, "weight_pct": round((v * c_factors.get(tk, 1.0) / numerator) * 100.0, 2)}
+                for tk, v in sorted(active_mcaps, key=lambda x: x[1] * c_factors.get(x[0], 1.0), reverse=True)
+            ]
+
+    # Janela de exibição corta APENAS a saída — nunca altera divisor nem latest_value (invariância total!)
+    if norm_h == "5S":
+        sliced = daily_series[-5:]
+    elif norm_h == "1M":
+        sliced = daily_series[-22:]
+    elif norm_h == "60S":
+        sliced = daily_series[-60:]
+    elif norm_h == "6M":
+        sliced = daily_series[-130:]
+    elif norm_h == "1A":
+        sliced = daily_series[-252:]
+    elif norm_h == "YTD":
+        yr_s = f"{date.today().year}-01-01"
+        ytd = [p for p in daily_series if p["date"] >= yr_s]
+        sliced = ytd if ytd else daily_series[-252:]
+    else:
+        sliced = daily_series
+
+    latest_val = daily_series[-1]["value"] if daily_series else base_value
+    return {
+        "code": code,
+        "methodology_version": "VFTA-iVAB-2.0.0",
+        "currency": target_ccy,
+        "cap_pct": cap_pct,
+        "horizon": norm_h,
+        "base_value": base_value,
+        "divisor": round(divisor, 6) if divisor is not None else None,
+        "latest_value": latest_val,
+        "change_1d_pct": _compute_calendar_change_pct(daily_series, 1),
+        "change_30d_pct": _compute_calendar_change_pct(daily_series, 30),
+        "constituents_count": len(last_weights),
+        "weights": last_weights,
+        "series": sliced,
+        "data_quality_class": "D4" if not hist_map else "D1",
+    }
 
 
 def _convert_amount_at_date(
@@ -661,16 +853,26 @@ def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = 
         else (252 if norm_h == "1A" else (130 if norm_h == "6M" else _OHLC_SESSIONS))
     )
     dates = _recent_business_dates(sess_count)
-    ao_otnr = [y for y in yields if y.get("country") == "AO" and y.get("currency") == "AOA"]
+    # V-MKT: excluir Bilhetes do Tesouro (BT) e obrigações corporativas privadas (MCOP/PRIVAD) do iVAB-OT soberano
+    ao_otnr = [
+        y
+        for y in yields
+        if str(y.get("country") or "").upper() == "AO"
+        and str(y.get("currency") or "").upper() == "AOA"
+        and "BT" not in str(y.get("instrument_code") or "").upper()
+        and "MCOP" not in str(y.get("instrument_code") or "").upper()
+        and "PRIVAD" not in str(y.get("instrument_type") or "").upper()
+        and "CORPORATE" not in str(y.get("instrument_type") or "").upper()
+    ]
     avg_yield = (sum(float(y.get("yield_pct") or 18.5) for y in ao_otnr) / len(ao_otnr)) if ao_otnr else 18.8
-    daily_carry = (avg_yield / 100.0) / 252.0
+    # Convenção composta exacta (1 + y)^(1/252) - 1, sem jitter sintético (VFTA-DQ-001)
+    daily_carry = ((1.0 + (avg_yield / 100.0)) ** (1.0 / 252.0)) - 1.0
 
     # Base 1000.0 consistente em todos os horizontes
     level = 1000.0
     daily_series: list[dict[str, Any]] = []
-    for idx, d_str in enumerate(dates):
-        jitter = _stable_unit("iVAB-OT", idx) * 0.0008
-        level = level * (1.0 + daily_carry + jitter)
+    for d_str in dates:
+        level = level * (1.0 + daily_carry)
         daily_series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
 
     if norm_h == "5S":
@@ -846,9 +1048,10 @@ def build_exchange_liquidity_and_hhi(
 def build_ivab_methodology_spec() -> dict[str, Any]:
     """Documento metodológico oficial da família de índices iViabilizA+ (iVAB)."""
     return {
-        "document_id": "VAB-MKT-METH-iVAB-2026.1",
-        "version": "2026.1",
-        "effective_date": "2026-01-01",
+        "document_id": "VAB-MKT-METH-iVAB-2026.2",
+        "document_code": "VAB-MKT-METH-iVAB-2026.2",
+        "version": "2026.2",
+        "effective_date": "2026-12-23",
         "base_date": "2022-01-03",
         "base_value": 1000.0,
         "administrator": "ViabilizA+ Africa Markets Oversight Committee",

@@ -101,7 +101,8 @@ class Wave4MarketsFxAndProvenanceTests(unittest.TestCase):
             r = self.client.get(path)
             self.assertEqual(r.status_code, 200)
             body = r.get_json()
-            self.assertEqual(body["document_id"], "VAB-MKT-METH-iVAB-2026.1")
+            self.assertEqual(body["document_id"], "VAB-MKT-METH-iVAB-2026.2")
+            self.assertEqual(body["document_code"], "VAB-MKT-METH-iVAB-2026.2")
             self.assertIn("fx_policy_pt", body["calculation_principles"])
 
 

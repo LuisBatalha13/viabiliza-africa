@@ -142,13 +142,13 @@ FINANCIAL_FORMULA_REGISTRY: dict[str, FormulaSpec] = {
     ),
     "VFTA-FIN-IVAB-EQ-001": FormulaSpec(
         formula_id="VFTA-FIN-IVAB-EQ-001",
-        name="iVAB Equity Indices (Laspeyres Divisor)",
-        module="app.domain.financial.market_analytics",
-        version="1.0.0",
+        name="iVAB Equity Indices (Laspeyres Divisor v2)",
+        module="app.domain.financial.market_analytics.compute_canonical_ivab_equity_index",
+        version="2.0.0",
         rate_type="daily_index",
         tolerance_abs=1e-9,
         tolerance_rel=None,
-        validation_status="Suspended",
+        validation_status="Validated",
         reference_tests=("VFTA-IVAB-001",),
     ),
 }
