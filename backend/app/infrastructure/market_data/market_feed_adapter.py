@@ -287,6 +287,30 @@ def sync_bodiva_bna_daily_feed(
     }
 
 
+def fetch_brent_crude_quote(timeout: int = 6) -> dict[str, Any] | None:
+    """Consulta cotação real atrasada (15m/EOD) do petróleo Brent (BZ=F) via Yahoo Finance.
+
+    Devolve ``None`` quando indisponível (VFTA-DQ-001: nunca inventar valores sintéticos).
+    """
+    try:
+        px, prev, err, _bars = _fetch_yahoo_chart("BZ=F", timeout=timeout)
+        if err or px is None or px <= 0:
+            return None
+        chg_pct = round(((px - prev) / prev) * 100.0, 2) if (prev is not None and prev > 0) else None
+        return {
+            "symbol": "BZ=F",
+            "label": "BRENT OIL",
+            "price": round(float(px), 2),
+            "prev_close": round(float(prev), 2) if prev is not None else None,
+            "change_pct": chg_pct,
+            "currency": "USD",
+            "freshness": "delayed_15m",
+            "source_provider": "Yahoo Finance (ICE Brent Futures BZ=F)",
+        }
+    except Exception:
+        return None
+
+
 def _extract_rows_from_file(filename: str, raw_bytes: bytes) -> list[list[Any]]:
     ext = (filename or "").lower().rsplit(".", 1)[-1]
     if ext in ("xlsx", "xlsm"):

@@ -1375,3 +1375,183 @@ def get_public_ivab_methodology():
 def get_ivab_methodology():
     """Documento metodológico oficial da família de índices iVAB (autenticado)."""
     return jsonify(build_ivab_methodology_spec()), 200
+
+
+# ── Morning Call Original (08:00–09:15 WAT, dias úteis) ─────────────────────
+
+_LUANDA_TZ_OFFSET_HOURS = 1  # WAT = UTC+1 (sem horário de verão)
+_MORNING_CALL_START_MIN = 8 * 60       # 08:00 WAT
+_MORNING_CALL_END_MIN = 9 * 60 + 15    # 09:15 WAT
+_MORNING_CALL_WHATSAPP = "+244944199133"
+_MORNING_CALL_CHAPTERS_PT = [
+    "Bolsa (BODIVA)",
+    "Petróleo & Gás",
+    "Dívida Pública",
+    "Câmbio",
+    "Agenda",
+    "Nossa Leitura",
+]
+
+
+def compute_morning_call_session_state(now_utc: datetime | None = None) -> dict[str, Any]:
+    """Calcula estado determinístico do Morning Call Original em Africa/Luanda (UTC+1)."""
+    from datetime import timedelta, timezone
+
+    ref_utc = now_utc or datetime.now(timezone.utc)
+    if ref_utc.tzinfo is None:
+        ref_utc = ref_utc.replace(tzinfo=timezone.utc)
+    wat_tz = timezone(timedelta(hours=_LUANDA_TZ_OFFSET_HOURS))
+    local_now = ref_utc.astimezone(wat_tz)
+
+    wd = local_now.weekday()  # 0=Seg .. 6=Dom
+    cur_min = local_now.hour * 60 + local_now.minute
+    is_weekday = wd < 5
+
+    if is_weekday and _MORNING_CALL_START_MIN <= cur_min < _MORNING_CALL_END_MIN:
+        state = "live"
+        next_start = local_now.replace(hour=8, minute=0, second=0, microsecond=0)
+        countdown_seconds = 0
+    else:
+        if is_weekday and cur_min < _MORNING_CALL_START_MIN:
+            state = "pre_market"
+            next_start = local_now.replace(hour=8, minute=0, second=0, microsecond=0)
+        else:
+            state = "post_market" if is_weekday else "weekend"
+            next_day = local_now + timedelta(days=1)
+            while next_day.weekday() >= 5:
+                next_day += timedelta(days=1)
+            next_start = next_day.replace(hour=8, minute=0, second=0, microsecond=0)
+        countdown_seconds = max(0, int((next_start - local_now).total_seconds()))
+
+    return {
+        "state": state,
+        "timezone": "Africa/Luanda",
+        "tz_label": "WAT",
+        "schedule_label": "08:00 – 09:15 WAT",
+        "wat_iso": local_now.isoformat(),
+        "wat_time_label": local_now.strftime("%H:%M:%S WAT"),
+        "air_date": next_start.date().isoformat() if state != "live" else local_now.date().isoformat(),
+        "next_start_iso": next_start.isoformat(),
+        "countdown_seconds": countdown_seconds,
+    }
+
+
+@public_markets_bp.get("/morning-call")
+def get_public_morning_call_snapshot():
+    """Snapshot real (VFTA-DQ-001) para o Viabiliza+Markets Morning Call Original & Modo OBS."""
+    import os
+    from app.infrastructure.market_data.market_feed_adapter import fetch_brent_crude_quote
+
+    container: Container = public_markets_bp.container  # type: ignore[attr-defined]
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
+    fx_snap = fx_service.get_fx_snapshot()
+    rates = fx_snap.get("rates") or {}
+
+    def _rate(ccy: str) -> float | None:
+        raw = rates.get(ccy.upper())
+        try:
+            v = float(raw)
+            return round(v, 4) if v > 0 else None
+        except (TypeError, ValueError):
+            return None
+
+    usd_aoa = _rate("AOA")
+    usd_eur = _rate("EUR")
+    eur_aoa = round(usd_aoa / usd_eur, 2) if (usd_aoa and usd_eur and usd_eur > 0) else None
+
+    companies = container.market_repository.list_companies()
+    yields = container.market_repository.list_sovereign_yields()
+    indices = _build_indices_for_horizon(container.market_repository, companies, yields, "60S")
+    by_code = {str(ix.get("code") or ""): ix for ix in indices}
+    ivab_ao = by_code.get("iVAB-AO")
+    ivab_sadc = by_code.get("iVAB-SADC")
+
+    ao_bt_91 = next(
+        (y for y in yields if str(y.get("instrument_code") or "").upper() == "AO-BT-91D"),
+        None,
+    )
+    ao_otnr_5y = next(
+        (y for y in yields if str(y.get("instrument_code") or "").upper() == "AO-OTNR-5Y"),
+        None,
+    )
+
+    ao_policy_rate: float | None = None
+    ao_inflation: float | None = None
+    try:
+        ao_countries = container.aeo_repository.list_countries() or []
+        ao_row = next(
+            (c for c in ao_countries if str(c.get("country_code") or c.get("code") or "").upper() == "AO"),
+            None,
+        )
+        if ao_row:
+            if ao_row.get("policy_rate_pct") is not None:
+                ao_policy_rate = round(float(ao_row["policy_rate_pct"]), 2)
+            inf_raw = ao_row.get("inflation_pct")
+            if inf_raw is None:
+                inf_raw = ao_row.get("inflation_ref_pct")
+            if inf_raw is not None:
+                ao_inflation = round(float(inf_raw), 2)
+    except Exception:
+        pass
+
+    brent = fetch_brent_crude_quote(timeout=5)
+    session = compute_morning_call_session_state()
+
+    def _idx_card(ix: dict[str, Any] | None) -> dict[str, Any] | None:
+        if not ix:
+            return None
+        return {
+            "code": ix.get("code"),
+            "value": ix.get("latest_value"),
+            "change_1d_pct": ix.get("change_1d_pct"),
+            "currency": ix.get("currency"),
+        }
+
+    sadc_chg = float(ivab_sadc.get("change_1d_pct") or 0.0) if ivab_sadc else None
+    if sadc_chg is None:
+        sadc_sentiment = "—"
+    elif sadc_chg >= 0.25:
+        sadc_sentiment = "Em Alta"
+    elif sadc_chg <= -0.25:
+        sadc_sentiment = "Em Baixa"
+    else:
+        sadc_sentiment = "Estável"
+
+    return jsonify(
+        {
+            "program_name": "Viabiliza+Markets Morning Call Original",
+            "tagline_pt": "O Mercado Angolano & SADC, antes da abertura",
+            "tagline_en": "Angolan & SADC Markets, ahead of the opening bell",
+            "tagline_fr": "Les Marchés Angolais & SADC, avant l'ouverture",
+            "session": session,
+            "chapters": _MORNING_CALL_CHAPTERS_PT,
+            "contact": {
+                "website": "www.viabiliza-africa.com",
+                "whatsapp": _MORNING_CALL_WHATSAPP,
+                "whatsapp_display": "+244 944 199 133",
+            },
+            "social": {
+                "youtube_url": (os.getenv("MORNING_CALL_YOUTUBE_URL") or "").strip() or None,
+                "linkedin_url": (os.getenv("MORNING_CALL_LINKEDIN_URL") or "").strip() or None,
+                "facebook_url": (os.getenv("MORNING_CALL_FACEBOOK_URL") or "").strip() or None,
+                "live_youtube_url": (os.getenv("MORNING_CALL_LIVE_YOUTUBE_URL") or "").strip() or None,
+            },
+            "indicators": {
+                "brent": brent,
+                "usd_aoa": round(usd_aoa, 2) if usd_aoa is not None else None,
+                "eur_aoa": eur_aoa,
+                "fx_updated_at": fx_snap.get("updated_at"),
+                "ivab_ao": _idx_card(ivab_ao),
+                "ivab_sadc": _idx_card(ivab_sadc),
+                "sadc_sentiment": sadc_sentiment,
+                "bna_policy_rate_pct": ao_policy_rate,
+                "ao_inflation_pct": ao_inflation,
+                "ao_bt_91d_pct": round(float(ao_bt_91["yield_pct"]), 2) if (ao_bt_91 and ao_bt_91.get("yield_pct") is not None) else None,
+                "ao_otnr_5y_pct": round(float(ao_otnr_5y["yield_pct"]), 2) if (ao_otnr_5y and ao_otnr_5y.get("yield_pct") is not None) else None,
+            },
+            "data_governance": {
+                "policy": "VFTA-DQ-001",
+                "note": "Indicadores em falta exibem '—' sem recurso a valores fictícios.",
+            },
+        }
+    ), 200
