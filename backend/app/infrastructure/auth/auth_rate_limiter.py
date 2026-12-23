@@ -59,6 +59,30 @@ class AuthRateLimiter:
             self._hits[key].append(now)
 
     def _check_persistent(self, key: str, now: float) -> None:
+        # V-SEC-12: preferir RPC PostgreSQL atómico (migração 073); fallback seguro se ainda não aplicada
+        rpc_fn = getattr(self._supabase, "rpc", None)
+        if callable(rpc_fn):
+            try:
+                rpc_res = rpc_fn(
+                    "check_and_increment_rate_limit",
+                    {
+                        "p_rate_key": key,
+                        "p_max_attempts": self._max,
+                        "p_window_seconds": self._window,
+                    },
+                ).execute()
+                rows = rpc_res.data or []
+                if rows and isinstance(rows[0], dict) and "allowed" in rows[0]:
+                    if not bool(rows[0]["allowed"]):
+                        raise ValidationError(
+                            "Demasiadas tentativas. Aguarde alguns minutos e tente novamente."
+                        )
+                    return
+            except ValidationError:
+                raise
+            except Exception as exc:
+                logger.debug("RPC check_and_increment_rate_limit indisponível, fallback tabela: %s", exc)
+
         window_start = now - self._window
         res = (
             self._supabase.table("auth_rate_limits")

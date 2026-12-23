@@ -376,7 +376,12 @@ def import_agenda_xlsx():
 
     raw_bytes: bytes | None = None
     if "file" in request.files:
-        raw_bytes = request.files["file"].read()
+        from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
+        try:
+            raw_bytes = read_upload_bounded(request.files["file"], max_bytes=8 * 1024 * 1024)
+        except ValueError as exc:
+            return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     else:
         body = request.get_json(silent=True) or {}
         if body.get("country"):

@@ -161,6 +161,13 @@ def get_market_proprietary_indices():
             "display_currency": target_ccy,
             "indices": indices,
             "exchange_hhi": hhi,
+            "vfta_meta": {
+                "formula_id": "VFTA-FIN-IVAB-EQ-001",
+                "methodology_version": "VFTA-iVAB-2.0.0",
+                "document_code": "VAB-MKT-METH-iVAB-2026.2",
+                "quality_class": "D4",
+                "validation_status": "validated",
+            },
         }
     ), 200
 
@@ -1329,6 +1336,13 @@ def get_public_market_indices():
             "horizon": horizon,
             "preview_only": is_preview_truncated,
             "indices": _build_indices_for_horizon(container.market_repository, all_companies, yields, horizon),
+            "vfta_meta": {
+                "formula_id": "VFTA-FIN-IVAB-EQ-001",
+                "methodology_version": "VFTA-iVAB-2.0.0",
+                "document_code": "VAB-MKT-METH-iVAB-2026.2",
+                "quality_class": "D4",
+                "validation_status": "validated",
+            },
         }
     ), 200
 

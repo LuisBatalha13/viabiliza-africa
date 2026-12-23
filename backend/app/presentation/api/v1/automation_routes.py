@@ -42,13 +42,16 @@ def extract_company_document():
             400,
         )
 
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
     container: Container = automation_bp.container  # type: ignore[attr-defined]
     try:
+        file_bytes = read_upload_bounded(file, max_bytes=8 * 1024 * 1024)
         result = container.extract_company_document_use_case.execute(
-            file_bytes=file.read(),
+            file_bytes=file_bytes,
             filename=file.filename,
         )
-    except ValidationError as exc:
+    except (ValidationError, ValueError) as exc:
         return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     return jsonify(result), 200
 

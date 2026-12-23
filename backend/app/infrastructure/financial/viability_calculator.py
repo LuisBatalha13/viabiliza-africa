@@ -1660,6 +1660,18 @@ class ViabilityCalculator(IFinancialCalculator):
             "incremental_payback_years": (cash_flows.expansion_summary or {}).get("incremental_payback_years"),
             "consolidated_min_dscr": (cash_flows.expansion_summary or {}).get("consolidated_min_dscr"),
             "is_expansion_project": bool((cash_flows.expansion_summary or {}).get("is_expansion")),
+            "vfta_meta": {
+                "norm": "VFTA-FIN-001",
+                "formula_versions": {
+                    "npv": "2.0.0",
+                    "irr": "2.0.0",
+                    "payback": "2.0.0",
+                    "wacc": "1.0.0",
+                },
+                "quality_class": "D4",
+                "validation_status": "validated",
+                "irr_multiple_roots": has_multiple_irr,
+            },
         }
 
         return FinancialAnalysisResult(

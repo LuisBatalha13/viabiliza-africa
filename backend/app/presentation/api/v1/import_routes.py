@@ -77,11 +77,17 @@ def bulk_upload_import_statistics():
         return jsonify({"error": {"code": "validation_error", "message": "Ficheiro CSV/XLSX em falta"}}), 400
     f = request.files["file"]
     dry_run = request.args.get("dry_run", "false").lower() == "true"
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
+    try:
+        raw_bytes = read_upload_bounded(f, max_bytes=10 * 1024 * 1024)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     container: Container = imports_bp.container  # type: ignore[attr-defined]
     result = container.bulk_import_statistics_file_use_case.execute(
         actor_id=g.current_user.id,
         filename=f.filename or "ine_import.csv",
-        raw_bytes=f.read(),
+        raw_bytes=raw_bytes,
         dry_run=dry_run,
     )
     return jsonify(result), 200
