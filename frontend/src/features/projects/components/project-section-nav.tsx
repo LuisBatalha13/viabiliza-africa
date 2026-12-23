@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 export type ProjectSection = {
@@ -19,13 +21,14 @@ export function ProjectSectionNav({
   onChange: (id: string) => void;
   dense?: boolean;
 }) {
+  const { locale } = useI18n();
   return (
     <nav
       className={cn(
         "flex flex-wrap gap-1 rounded-lg border border-zinc-200/80 bg-zinc-50/70",
         dense ? "p-0.5" : "rounded-xl p-1",
       )}
-      aria-label="Secções"
+      aria-label={tri(locale, "Secções", "Sections", "Sections")}
     >
       {sections.map((section) => {
         const isActive = active === section.id;

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { Modal } from "@/components/ui/modal";
 import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -37,6 +38,7 @@ function planTier(plan: AdminPlan): string {
 export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Props) {
   const { locale, intlLocale } = useI18n();
   const t3 = (pt: string, en: string, fr: string) => tri(locale, pt, en, fr);
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<AdminPlan | null>(null);
   const [syncing, setSyncing] = useState(false);
@@ -149,7 +151,11 @@ export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Prop
 
   async function handleDelete(plan: AdminPlan) {
     if (plan.code === "free") return;
-    if (!confirm(t3(`Remover ${plan.name}?`, `Delete ${plan.name}?`, `Supprimer ${plan.name} ?`))) return;
+    const confirmed = await confirmAction({
+      message: t3(`Remover ${plan.name}?`, `Delete ${plan.name}?`, `Supprimer ${plan.name} ?`),
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await adminApi.deletePlan(plan.id);
       toast.success(t3("Removido", "Deleted", "Supprimé"));
@@ -362,6 +368,7 @@ export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Prop
           </label>
         </div>
       </Modal>
+      {confirmModalElement}
     </div>
   );
 }

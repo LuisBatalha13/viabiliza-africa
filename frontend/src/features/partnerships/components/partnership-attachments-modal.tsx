@@ -131,7 +131,7 @@ export function PartnershipAttachmentsModal({
         await partnershipsApi.adminDownloadAttachment(att.id, att.file_name);
       }
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao descarregar");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao descarregar", "Download failed", "Échec du téléchargement"));
     }
   }
 
@@ -146,7 +146,7 @@ export function PartnershipAttachmentsModal({
       await loadList();
       onChanged?.();
     } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "Erro ao remover");
+      toast.error(error instanceof ApiError ? error.message : t3("Erro ao remover", "Delete failed", "Échec de la suppression"));
     }
   }
 

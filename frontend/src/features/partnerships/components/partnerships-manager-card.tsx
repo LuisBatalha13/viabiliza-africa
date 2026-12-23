@@ -279,7 +279,11 @@ export function PartnershipsManagerCard({
             />
             <Input
               label={t3("Programa Conjunto", "Joint Program", "Programme Conjoint")}
-              placeholder="Ex.: Certificação EAC / Selo OEAng / Academia"
+              placeholder={t3(
+                "Ex.: Certificação EAC / Selo OEAng / Academia",
+                "E.g.: EAC Certification / OEAng Seal / Academy",
+                "Ex. : Certification EAC / Label OEAng / Académie",
+              )}
               value={programFocus}
               onChange={(e) => setProgramFocus(e.target.value)}
             />
@@ -309,7 +313,11 @@ export function PartnershipsManagerCard({
           <div className="grid gap-3 sm:grid-cols-2">
             <Input
               label={t3("Frase no Feed de Publicidade", "Publicity Feed Tagline", "Slogan Vitrine")}
-              placeholder="Protocolo 3 Anos · Formação & Certificação Nacional"
+              placeholder={t3(
+                "Protocolo 3 Anos · Formação & Certificação Nacional",
+                "3-Year Protocol · Training & National Certification",
+                "Protocole 3 ans · Formation & Certification Nationale",
+              )}
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
             />

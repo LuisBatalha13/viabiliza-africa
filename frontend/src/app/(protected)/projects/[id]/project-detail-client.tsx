@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { Tabs } from "@/components/ui/tabs";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -88,6 +89,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const { t, locale } = useI18n();
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const [projectId] = useState<string>(initialId);
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
@@ -197,7 +199,13 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
   }
 
   async function handleDelete() {
-    if (!project || !confirm(t("projects.deleteConfirm"))) return;
+    if (!project) return;
+    const confirmed = await confirmAction({
+      message: t("projects.deleteConfirm"),
+      confirmLabel: t("common.delete"),
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await projectsApi.delete(project.id);
       toast.success(t("projects.deleted"));
@@ -327,6 +335,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
           ) : null}
         </div>
       </div>
+      {confirmModalElement}
     </div>
   );
 }

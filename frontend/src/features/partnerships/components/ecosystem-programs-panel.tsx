@@ -257,7 +257,9 @@ export function EcosystemProgramsPanel() {
       ) : null}
 
       {loading && !data ? (
-        <p className="py-6 text-center text-xs text-zinc-500">A carregar painel do ecossistema...</p>
+        <p className="py-6 text-center text-xs text-zinc-500">
+          {t3("A carregar painel do ecossistema...", "Loading ecosystem panel...", "Chargement du panneau de l'écosystème...")}
+        </p>
       ) : null}
 
       {tab === "pilot" ? (

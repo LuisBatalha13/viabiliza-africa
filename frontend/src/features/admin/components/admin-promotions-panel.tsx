@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { Card } from "@/components/ui/card";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -30,6 +31,7 @@ const DURATIONS = [3, 4, 5, 6] as const;
 export function AdminPromotionsPanel() {
   const { locale, intlLocale } = useI18n();
   const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [overview, setOverview] = useState<AdminPromotionOverview | null>(null);
@@ -79,13 +81,11 @@ export function AdminPromotionsPanel() {
   }
 
   async function deactivate() {
-    if (
-      !confirm(
-        t3("Terminar a campanha comercial?", "End the commercial campaign?", "Mettre fin à la campagne commerciale ?"),
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      message: t3("Terminar a campanha comercial?", "End the commercial campaign?", "Mettre fin à la campagne commerciale ?"),
+      danger: true,
+    });
+    if (!confirmed) return;
     setActionLoading(true);
     try {
       const data = await adminApi.deactivatePricingPromotion();
@@ -321,6 +321,7 @@ export function AdminPromotionsPanel() {
           "Astuce : synchronisez les plans dans l'onglet Plans après toute modification du catalogue. La migration 025 crée platform_settings.",
         )}
       </p>
+      {confirmModalElement}
     </div>
   );
 }

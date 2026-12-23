@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AnchoredPanel } from "@/components/ui/anchored-panel";
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import {
@@ -67,20 +68,22 @@ function RowActionsMenu({
   locale: string;
 }) {
   const [open, setOpen] = useState(false);
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const router = useRouter();
 
   async function handleDelete() {
-    if (
-      !confirm(
-        tri(
-          locale,
-          "Excluir este projecto?",
-          "Delete this project?",
-          "Supprimer ce projet ?",
-        ),
-      )
-    ) {
+    const confirmed = await confirmAction({
+      message: tri(
+        locale,
+        "Excluir este projecto?",
+        "Delete this project?",
+        "Supprimer ce projet ?",
+      ),
+      confirmLabel: tri(locale, "Excluir", "Delete", "Supprimer"),
+      danger: true,
+    });
+    if (!confirmed) {
       return;
     }
     try {
@@ -192,6 +195,7 @@ function RowActionsMenu({
           </button>
         ) : null}
       </AnchoredPanel>
+      {confirmModalElement}
     </>
   );
 }
