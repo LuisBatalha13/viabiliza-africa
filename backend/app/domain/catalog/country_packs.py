@@ -205,7 +205,7 @@ COUNTRY_PACKS: dict[str, dict[str, Any]] = {
         "erp_pct": 5.00,
         "crp_pct": 2.85,
         "beta_unlevered": 0.95,
-        "prime_rate_pct": 6.50,
+        "prime_rate_pct": 8.00,  # Calibrado >= rf_local_pct (7.60%) para consistência de crédito comercial BWP
         "inflation_ref_pct": 3.8,
     },
     "ZM": {
@@ -1128,6 +1128,10 @@ COUNTRY_PACKS: dict[str, dict[str, Any]] = {
         "inflation_ref_pct": 2.4,
     },
 }
+
+# VFTA-FIN-001: garante referência EUR (DE10Y Bund) uniforme em todos os 29 países
+for _cp in COUNTRY_PACKS.values():
+    _cp.setdefault("rf_eur_pct", DEFAULT_RF_EUR_PCT)
 
 _ALIASES: dict[str, str] = {
     "AO": "AO",

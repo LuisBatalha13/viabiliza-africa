@@ -510,6 +510,8 @@ def compute_institutional_banking_and_investment_metrics(
     loan_n = max(1, min(int(debt_term_years if debt_term_years is not None else 5), max(1, len(cfads_tail))))
     llcr_raw = pfm.llcr(cfads_tail, debt_amount, kd, maturity_years=loan_n)
     llcr = round(llcr_raw, 2) if llcr_raw is not None else None
+    plcr_raw = pfm.plcr(cfads_tail, debt_amount, kd)
+    plcr = round(plcr_raw, 2) if plcr_raw is not None else None
     cap_res = pfm.debt_capacity(
         cfads_tail,
         kd,
@@ -539,6 +541,7 @@ def compute_institutional_banking_and_investment_metrics(
         "eva_avg": eva_avg,
         "eva_series": eva_series,
         "llcr": llcr,
+        "plcr": plcr,
         "icr_avg": icr_avg,
         "icr_min": icr_min,
         "debt_capacity": debt_capacity,

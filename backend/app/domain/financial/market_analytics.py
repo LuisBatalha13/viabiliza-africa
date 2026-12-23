@@ -397,6 +397,7 @@ _FX_PEGGED_PROXY: dict[str, str] = {
     "LSL": "ZAR",
     "XOF": "EUR",
     "XAF": "EUR",
+    "KMF": "EUR",
 }
 
 
@@ -922,13 +923,24 @@ def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = 
     vals = [s["value"] for s in series]
     chg_1d = _compute_calendar_change_pct(daily_series, 1)
     chg_30d = _compute_calendar_change_pct(daily_series, 30)
+    mod_durs = [
+        _bond_duration_and_clean_price(
+            float(y.get("maturity_years") or 3.0),
+            float(y["coupon_pct"]) if y.get("coupon_pct") is not None else float(y.get("yield_pct") or 18.5),
+            float(y.get("yield_pct") or 18.5),
+        )[0]
+        for y in ao_otnr
+    ]
+    avg_mod_dur = round(sum(mod_durs) / len(mod_durs), 2) if mod_durs else None
     return {
         "code": "iVAB-OT",
         "name_pt": "Índice ViabilizA+ Dívida Pública OT-NR (AOA)",
         "name_en": "ViabilizA+ Sovereign OT-NR Index (AOA)",
         "name_fr": "Indice Dette Souveraine OT-NR (AOA)",
         "currency": "AOA",
-        "cap_pct": 20.0,
+        "cap_pct": None,
+        "weighting_methodology": "equal_weight_carry_no_mtm",
+        "avg_modified_duration": avg_mod_dur,
         "horizon": norm_h,
         "granularity": gran,
         "base_value": 1000.0,
