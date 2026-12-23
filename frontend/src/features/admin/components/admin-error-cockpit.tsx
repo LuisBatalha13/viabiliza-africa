@@ -234,7 +234,7 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
           {[
             { label: t3("Incidentes abertos", "Open incidents", "Incidents ouverts"), value: summary.open_count, icon: AlertTriangle, tone: "text-amber-300" },
             { label: t3("Críticos & Altos", "Critical / High", "Critiques / Élevés"), value: summary.critical_high_open, icon: ShieldAlert, tone: "text-rose-300" },
-            { label: t3("Erros em relatórios", "Report errors", "Erreurs de rapport"), value: summary.reports_open, icon: FileWarning, tone: "text-violet-300" },
+            { label: t3("Erros em relatórios", "Report errors", "Erreurs de rapport"), value: summary.reports_open, icon: FileWarning, tone: "text-emerald-300" },
             { label: t3("Registados hoje", "Captured today", "Capturés aujourd'hui"), value: summary.today_count, icon: CheckCircle2, tone: "text-teal-300" },
           ].map((k) => (
             <div key={k.label} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm">
@@ -332,7 +332,7 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
                         <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase", sev.cls)}>
                           {t3(sev.pt, sev.en, sev.fr)}
                         </span>
-                        <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-800">
+                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-800">
                           {modLbl ? t3(modLbl.pt, modLbl.en, modLbl.fr) : item.module}
                         </span>
                         {item.http_status ? (
@@ -426,8 +426,8 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
                       </p>
                       <p className="mt-1 leading-relaxed text-zinc-700">{item.suggested_fix_pt}</p>
                     </div>
-                    <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3 text-xs">
-                      <p className="font-bold uppercase tracking-wider text-indigo-900">
+                    <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/50 p-3 text-xs">
+                      <p className="font-bold uppercase tracking-wider text-emerald-900">
                         {t3("Orientação Pronta para o Cliente", "Ready-to-Send Client Guidance", "Réponse Prête pour le Client")}
                       </p>
                       <p className="mt-1 leading-relaxed text-zinc-700">{item.client_message_pt}</p>

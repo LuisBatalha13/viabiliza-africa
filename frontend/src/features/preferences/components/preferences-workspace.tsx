@@ -558,7 +558,7 @@ export function PreferencesWorkspace() {
 
         <Card className="flex flex-col justify-between space-y-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-violet-500/25 bg-violet-500/10 text-violet-600">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-700">
               <Sparkles className="h-4 w-4" />
             </span>
             <div>

@@ -916,9 +916,9 @@ export function SectorDriversPanel({
               />
             </div>
 
-            <div className="mt-3 rounded-lg border border-indigo-200/80 bg-indigo-50/50 p-3">
+            <div className="mt-3 rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-3">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-900">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
                   {tri(
                     locale,
                     "4. Construção Plurianual, PPP & Análise Custo-Benefício (Governos & Infraestrutura)",
@@ -926,12 +926,12 @@ export function SectorDriversPanel({
                     "4. Construction Pluriannuelle, PPP & Analyse Coûts-Avantages (États & Infrastructures)",
                   )}
                 </p>
-                <label className="flex items-center gap-2 text-xs font-medium text-indigo-950 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs font-medium text-emerald-950 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isPublicPpp}
                     onChange={(e) => setIsPublicPpp(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-indigo-400 text-indigo-700"
+                    className="h-3.5 w-3.5 rounded border-emerald-400 text-emerald-700"
                   />
                   {tri(
                     locale,

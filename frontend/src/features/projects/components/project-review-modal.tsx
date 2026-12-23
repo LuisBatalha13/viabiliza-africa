@@ -305,7 +305,7 @@ export function ProjectReviewModal({
             title={t3("Projecto de investimento", "Investment project", "Projet d'investissement")}
             subtitle={t3("Sector, montante e horizonte", "Sector, capital & horizon", "Secteur, montant et horizon")}
             icon={<Sparkles className="h-5 w-5" />}
-            accent="bg-gradient-to-r from-violet-50/80 to-fuchsia-50/50"
+            accent="bg-gradient-to-r from-emerald-50/80 to-slate-50/50"
             onEdit={handleEdit}
           >
             <Field label={t3("Nome do projecto", "Project name", "Nom du projet")} value={values.name as string} />
