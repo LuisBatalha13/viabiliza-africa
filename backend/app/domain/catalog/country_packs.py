@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+# Referências de taxa livre de risco (moeda forte) para CAPM/WACC — VFTA-FIN-001
+DEFAULT_RF_USD_PCT = 4.25  # US 10Y Treasury
+DEFAULT_RF_EUR_PCT = 2.60  # Euro-area 10Y Bund (BCE / DE10Y)
+
 # Base canónica de 29 países africanos (16 SADC + África Ocidental, Oriental, Central e Norte)
 COUNTRY_PACKS: dict[str, dict[str, Any]] = {
     # ------------------------------------------------------------------
@@ -537,7 +541,8 @@ COUNTRY_PACKS: dict[str, dict[str, Any]] = {
         "depreciation_statute_pt": "Income Tax Act 1993 (RSL)",
         "depreciation_statute_en": "Income Tax Act 1993 (RSL)",
         "depreciation_statute_fr": "Income Tax Act 1993 (RSL)",
-        "rf_usd_pct": 4.25,
+        "rf_usd_pct": DEFAULT_RF_USD_PCT,
+        "rf_eur_pct": DEFAULT_RF_EUR_PCT,
         "rf_local_pct": 9.50,
         "sovereign_10y_yield_pct": 9.50,
         "erp_pct": 5.00,
@@ -1260,6 +1265,7 @@ def get_country_pack(country_code: str | None) -> dict[str, Any]:
     if code in COUNTRY_PACKS:
         pack = dict(COUNTRY_PACKS[code])
         pack.setdefault("official_language", official_lang)
+        pack.setdefault("rf_eur_pct", DEFAULT_RF_EUR_PCT)
         return pack
     return {
         "code": code,
@@ -1290,7 +1296,8 @@ def get_country_pack(country_code: str | None) -> dict[str, Any]:
         "depreciation_statute_pt": f"IAS 16 / Regime Fiscal Nacional ({code})",
         "depreciation_statute_en": f"IAS 16 / National Tax Allowances ({code})",
         "depreciation_statute_fr": f"IAS 16 / Régime fiscal d'amortissement ({code})",
-        "rf_usd_pct": 4.25,
+        "rf_usd_pct": DEFAULT_RF_USD_PCT,
+        "rf_eur_pct": DEFAULT_RF_EUR_PCT,
         "rf_local_pct": 9.50,
         "sovereign_10y_yield_pct": 9.50,
         "erp_pct": 5.00,
@@ -1313,10 +1320,20 @@ def compute_capm_wacc(
     """Calcula Ke, Kd pós-imposto e WACC CAPM coerentes com a moeda do fluxo de caixa."""
     pack = get_country_pack(country_code)
     ccy = (currency or pack["currency"]).strip().upper()
-    is_usd_eur = ccy in ("USD", "EUR")
-    rf_pct = float(pack["rf_usd_pct"] if is_usd_eur else pack["rf_local_pct"])
+    is_usd = ccy == "USD"
+    is_eur = ccy == "EUR"
+    is_hard_ccy = is_usd or is_eur
+    if is_usd:
+        rf_pct = float(pack.get("rf_usd_pct", DEFAULT_RF_USD_PCT))
+        rf_basis = f"USD 10Y Treasury ({rf_pct:.2f}%)"
+    elif is_eur:
+        rf_pct = float(pack.get("rf_eur_pct", DEFAULT_RF_EUR_PCT))
+        rf_basis = f"EUR 10Y Bund ({rf_pct:.2f}%)"
+    else:
+        rf_pct = float(pack["rf_local_pct"])
+        rf_basis = f"{pack['code']} 10Y Sovereign {ccy} ({rf_pct:.2f}%)"
     erp_pct = float(pack["erp_pct"])
-    crp_pct = 0.0 if not is_usd_eur else float(pack["crp_pct"])
+    crp_pct = 0.0 if not is_hard_ccy else float(pack["crp_pct"])
     tax_r = float(tax_rate_pct if tax_rate_pct is not None else pack["corporate_tax_rate_pct"])
     tax_dec = max(0.0, min(0.60, tax_r / 100.0))
     d_pct = max(0.0, min(100.0, float(debt_ratio_pct)))
@@ -1329,8 +1346,8 @@ def compute_capm_wacc(
     wacc_capm = (e_pct / 100.0) * ke_pct + (d_pct / 100.0) * kd_after_tax
     wacc_applied = float(applied_wacc_pct if applied_wacc_pct is not None else wacc_capm)
 
-    sov_yield = float(pack["sovereign_10y_yield_pct"] if not is_usd_eur else pack["rf_usd_pct"])
-    below_sovereign = wacc_applied < (sov_yield + 1.0) and not is_usd_eur
+    sov_yield = float(pack["sovereign_10y_yield_pct"] if not is_hard_ccy else rf_pct)
+    below_sovereign = wacc_applied < (sov_yield + 1.0) and not is_hard_ccy
     below_bounds = wacc_applied < (min(ke_pct, kd_after_tax) - 0.25)
     warning_pt = None
     warning_en = None
@@ -1353,7 +1370,7 @@ def compute_capm_wacc(
         "country_code": pack["code"],
         "currency": ccy,
         "rf_pct": round(rf_pct, 2),
-        "rf_basis": f"USD 10Y Treasury ({rf_pct:.2f}%)" if is_usd_eur else f"{pack['code']} 10Y Sovereign {ccy} ({rf_pct:.2f}%)",
+        "rf_basis": rf_basis,
         "erp_pct": round(erp_pct, 2),
         "crp_pct": round(crp_pct, 2),
         "beta_unlevered": round(beta_u, 2),

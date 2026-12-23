@@ -32,7 +32,7 @@ class ResetPasswordSchema(Schema):
 
 
 class RefreshTokenSchema(Schema):
-    refresh_token = fields.String(required=True)
+    refresh_token = fields.String(required=False, allow_none=True, load_default=None)
 
 
 class LogoutSchema(Schema):

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import logging
 from typing import Any
 from uuid import UUID
 
 from supabase import Client
+
+logger = logging.getLogger(__name__)
 
 from app.domain.catalog.cost_intelligence_seed import (
     get_seed_cost_products,
@@ -296,6 +299,32 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         return len(get_rows(res)) > 0
 
     def record_api_key_usage(self, *, key_hash: str) -> dict[str, Any] | None:
+        current_ym = datetime.now(timezone.utc).strftime("%Y-%m")
+        # V-SEC-18: preferir RPC PostgreSQL atómico (migração 074); fallback seguro se indisponível
+        rpc_fn = getattr(self._client, "rpc", None)
+        if callable(rpc_fn):
+            try:
+                rpc_res = rpc_fn(
+                    "record_connect_api_key_usage_atomic",
+                    {"p_key_hash": key_hash, "p_period_ym": current_ym},
+                ).execute()
+                rpc_rows = getattr(rpc_res, "data", None)
+                if isinstance(rpc_rows, list):
+                    if not rpc_rows:
+                        return None
+                    first = rpc_rows[0]
+                    if (
+                        isinstance(first, dict)
+                        and "quota_exceeded" in first
+                        and "requests_count" in first
+                    ):
+                        return dict(first)
+            except Exception as exc:
+                logger.debug(
+                    "RPC record_connect_api_key_usage_atomic indisponível, fallback tabela: %s",
+                    exc,
+                )
+
         res = (
             self._client.table(self.KEYS_TABLE)
             .select(
@@ -311,7 +340,6 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         if not rows:
             return None
         row = rows[0]
-        current_ym = datetime.now(timezone.utc).strftime("%Y-%m")
         monthly_quota = int(row.get("monthly_quota") or 100)
         stored_ym = str(row.get("quota_period_ym") or current_ym)
         current_count = 0 if stored_ym != current_ym else int(row.get("requests_count") or 0)

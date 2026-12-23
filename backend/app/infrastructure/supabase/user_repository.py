@@ -1,6 +1,9 @@
+import logging
 from uuid import UUID
 
 from supabase import Client
+
+logger = logging.getLogger(__name__)
 
 from app.domain.entities.user import User
 from app.domain.enums.user_role import UserRole
@@ -338,6 +341,31 @@ class SupabaseUserRepository(IUserRepository):
         return row
 
     def increment_signup_otp_attempts(self, otp_id: UUID) -> int:
+        # V-SEC-12: preferir RPC PostgreSQL atómico (migração 074); fallback seguro se indisponível
+        rpc_fn = getattr(self._client, "rpc", None)
+        if callable(rpc_fn):
+            try:
+                rpc_res = rpc_fn(
+                    "increment_signup_otp_attempts_atomic",
+                    {"p_otp_id": str(otp_id)},
+                ).execute()
+                data = getattr(rpc_res, "data", None)
+                if isinstance(data, int) and not isinstance(data, bool):
+                    return data
+                if isinstance(data, list) and len(data) == 1:
+                    item = data[0]
+                    if isinstance(item, int) and not isinstance(item, bool):
+                        return item
+                    if isinstance(item, dict) and "increment_signup_otp_attempts_atomic" in item:
+                        val = item["increment_signup_otp_attempts_atomic"]
+                        if isinstance(val, int) and not isinstance(val, bool):
+                            return val
+            except Exception as exc:
+                logger.debug(
+                    "RPC increment_signup_otp_attempts_atomic indisponível, fallback tabela: %s",
+                    exc,
+                )
+
         row = get_single_row(
             self._client.table(self.OTP_TABLE)
             .select("attempts")
