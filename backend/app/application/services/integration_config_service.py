@@ -8,7 +8,7 @@ from app.infrastructure.security.secret_cipher import (
 )
 
 
-SECRET_KEYS = {"api_key", "password", "api_token", "token"}
+SECRET_KEYS = {"api_key", "password", "api_token", "token", "webhook_secret"}
 
 
 def mask_settings(settings: dict) -> dict:
@@ -105,6 +105,14 @@ class IntegrationConfigService:
         api_token = s.get("api_token") or s.get("token") or self._config.TRELLO_API_TOKEN
         return api_key, api_token
 
+    def get_contabiliza_config(self) -> dict[str, str]:
+        s = self.get_settings(IntegrationKey.CONTABILIZA)
+        return {
+            "base_url": str(s.get("base_url") or self._config.CONTABILIZA_BASE_URL or "https://contabiliza.website").strip().rstrip("/"),
+            "api_key": str(s.get("api_key") or self._config.CONTABILIZA_API_KEY or "").strip(),
+            "webhook_secret": str(s.get("webhook_secret") or self._config.CONTABILIZA_WEBHOOK_SECRET or "").strip(),
+        }
+
     def is_active(self, key: IntegrationKey) -> bool:
         row = self._repo.find_by_key(key)
         return row.is_active if row else True
@@ -128,6 +136,12 @@ class IntegrationConfigService:
                 "password": self._config.SMTP_PASSWORD,
                 "from": self._config.SMTP_FROM,
                 "use_tls": self._config.SMTP_USE_TLS,
+            }
+        if key == IntegrationKey.CONTABILIZA:
+            return {
+                "base_url": self._config.CONTABILIZA_BASE_URL,
+                "api_key": self._config.CONTABILIZA_API_KEY,
+                "webhook_secret": self._config.CONTABILIZA_WEBHOOK_SECRET,
             }
         return {
             "api_key": self._config.TRELLO_API_KEY,
