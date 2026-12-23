@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from copy import copy
+from dataclasses import is_dataclass, replace
 from decimal import Decimal
 from uuid import UUID
 
@@ -98,7 +100,7 @@ class FinancierPortfolioLoader:
             visible.append(f)
         return actor, visible, bank_filter
 
-    def enrich_item(self, f: ProjectFinancing, project: Project) -> dict:
+    def enrich_item(self, f: ProjectFinancing, project: Project, *, persist_status: bool = False) -> dict:
         if not f.is_portfolio_active():
             return {
                 **_financing_output(
@@ -119,7 +121,13 @@ class FinancierPortfolioLoader:
             investment_amount=Decimal(str(project.investment_amount or 0)),
         )
         if status != f.monitoring_status:
-            f = self._financing.update_monitoring_status(f.id, status)
+            if persist_status:
+                f = self._financing.update_monitoring_status(f.id, status)
+            elif is_dataclass(f) and not isinstance(f, type):
+                f = replace(f, monitoring_status=status)
+            else:
+                f = copy(f)
+                f.monitoring_status = status
 
         pending_disb = self._disbursements.count_pending_by_financing(f.id)
         # V-PERF-02: uma única leitura de documentos substitui count_pending + list duplicados
