@@ -353,8 +353,9 @@ class GetInvestControlDashboardUseCase:
 
         approved_capex_delta = float(evm_data["evm"]["approved_capex_changes"])
         approved_opex_delta = float(evm_data["evm"]["approved_opex_changes"])
-        # Reflecte também eventual sobrecusto projectado (EAC - BAC) se positivo
-        eac_over = max(0.0, float(evm_data["evm"]["eac"]) - float(evm_data["evm"]["bac"]))
+        # Reflecte também eventual sobrecusto projectado (EAC - BAC) se positivo e EAC definido
+        raw_eac = evm_data["evm"].get("eac")
+        eac_over = max(0.0, float(raw_eac) - float(evm_data["evm"]["bac"])) if raw_eac is not None else 0.0
         live_impact = simulate_change_order_impact(
             baseline=baseline,
             delta_capex=approved_capex_delta + eac_over,
@@ -372,8 +373,8 @@ class GetInvestControlDashboardUseCase:
             covenants=covenants,
             metrics={
                 "live_dscr": live_dscr,
-                "cpi": float(evm_data["evm"]["cpi"]),
-                "spi": float(evm_data["evm"]["spi"]),
+                "cpi": float(evm_data["evm"]["cpi"]) if evm_data["evm"].get("cpi") is not None else None,
+                "spi": float(evm_data["evm"]["spi"]) if evm_data["evm"].get("spi") is not None else None,
                 "capex_overrun_pct": float(evm_data["evm"]["capex_overrun_pct"]),
                 "liquidity_index": terminal.get("liquidity_index"),
             },

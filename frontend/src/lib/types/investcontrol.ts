@@ -29,11 +29,11 @@ export interface InvestControlEvm {
   committed: number;
   cv: number;
   sv: number;
-  cpi: number;
-  spi: number;
-  eac: number;
-  etc: number;
-  vac: number;
+  cpi: number | null;
+  spi: number | null;
+  eac: number | null;
+  etc: number | null;
+  vac: number | null;
   capex_overrun_pct: number;
   capex_burn_pct: number;
   weighted_physical_pct: number;
@@ -154,8 +154,8 @@ export interface InvestControlDashboardResponse {
     alerts_count: number;
     max_positive_drift_pct: number;
     estimated_eac_exposure_delta: number;
-    projected_eac_with_market_drift: number;
-    projected_cpi_with_market_drift: number;
+    projected_eac_with_market_drift: number | null;
+    projected_cpi_with_market_drift: number | null;
     alerts: Array<{
       product_code: string;
       product_name: string;
@@ -182,9 +182,9 @@ export interface InvestControlPortfolioItem {
   bac: number;
   ac: number;
   ev: number;
-  eac: number;
-  cpi: number;
-  spi: number;
+  eac: number | null;
+  cpi: number | null;
+  spi: number | null;
   weighted_physical_pct: number;
   covenant_breaches: number;
   billing_connected: boolean;

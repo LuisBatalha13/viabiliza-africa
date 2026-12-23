@@ -429,8 +429,8 @@ export function InvestControlProjectTab({
   }
 
   const { baseline, evm } = data;
-  const cpiHealthy = evm.cpi >= 0.95;
-  const spiHealthy = evm.spi >= 0.9;
+  const cpiHealthy = evm.cpi == null ? true : evm.cpi >= 0.95;
+  const spiHealthy = evm.spi == null ? true : evm.spi >= 0.9;
 
   return (
     <div className="space-y-5">
@@ -511,16 +511,16 @@ export function InvestControlProjectTab({
         <div className={cn("rounded-xl border p-3.5", cpiHealthy ? "border-emerald-200 bg-emerald-50/40" : "border-rose-200 bg-rose-50/50")}>
           <p className="text-[11px] font-semibold uppercase text-slate-600">{tri(locale, "CPI (Custo)", "CPI (Cost)", "CPI (Coût)")}</p>
           <p className={cn("mt-1 text-lg font-bold tabular-nums", cpiHealthy ? "text-emerald-800" : "text-rose-800")}>
-            {evm.cpi.toFixed(2)}x
+            {evm.cpi != null ? `${evm.cpi.toFixed(2)}x` : "N/A"}
           </p>
-          <p className="text-[11px] text-slate-600">EAC: {fmt(evm.eac)}</p>
+          <p className="text-[11px] text-slate-600">EAC: {evm.eac != null ? fmt(evm.eac) : "N/A"}</p>
         </div>
         <div className={cn("rounded-xl border p-3.5", spiHealthy ? "border-emerald-200 bg-emerald-50/40" : "border-amber-200 bg-amber-50/50")}>
           <p className="text-[11px] font-semibold uppercase text-slate-600">{tri(locale, "SPI (Prazo)", "SPI (Schedule)", "SPI (Délai)")}</p>
           <p className={cn("mt-1 text-lg font-bold tabular-nums", spiHealthy ? "text-emerald-800" : "text-amber-800")}>
-            {evm.spi.toFixed(2)}x
+            {evm.spi != null ? `${evm.spi.toFixed(2)}x` : "N/A"}
           </p>
-          <p className="text-[11px] text-slate-600">VAC: {fmt(evm.vac)}</p>
+          <p className="text-[11px] text-slate-600">VAC: {evm.vac != null ? fmt(evm.vac) : "N/A"}</p>
         </div>
       </div>
 
@@ -539,7 +539,7 @@ export function InvestControlProjectTab({
             </div>
             <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-amber-900">
               <span>{tri(locale, "Exposição EAC", "EAC Exposure", "Exposition EAC")}: +{fmt(data.vmico_market_alerts.estimated_eac_exposure_delta)}</span>
-              <span>{tri(locale, "CPI Projectado", "Projected CPI", "CPI Projeté")}: {data.vmico_market_alerts.projected_cpi_with_market_drift.toFixed(2)}x</span>
+              <span>{tri(locale, "CPI Projectado", "Projected CPI", "CPI Projeté")}: {data.vmico_market_alerts.projected_cpi_with_market_drift != null ? `${data.vmico_market_alerts.projected_cpi_with_market_drift.toFixed(2)}x` : "N/A"}</span>
               <Link href="/connect" className="underline hover:text-[#0B2265]">
                 {tri(locale, "Abrir V-MICO →", "Open V-MICO →", "Ouvrir V-MICO →")}
               </Link>

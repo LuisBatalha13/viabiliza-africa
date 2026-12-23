@@ -174,11 +174,15 @@ export default function InvestControlTerminalPage() {
                     </div>
                     <div>
                       <p className="text-slate-500">CPI / SPI</p>
-                      <p className="font-bold tabular-nums text-[#0B2265]">{item.cpi.toFixed(2)} / {item.spi.toFixed(2)}</p>
+                      <p className="font-bold tabular-nums text-[#0B2265]">
+                        {item.cpi != null ? item.cpi.toFixed(2) : "—"} / {item.spi != null ? item.spi.toFixed(2) : "—"}
+                      </p>
                     </div>
                     <div>
                       <p className="text-slate-500">{tri(locale, "Físico", "Physical", "Physique")}</p>
-                      <p className="font-bold tabular-nums text-emerald-700">{item.weighted_physical_pct.toFixed(0)}%</p>
+                      <p className="font-bold tabular-nums text-emerald-700">
+                        {(item.weighted_physical_pct ?? 0).toFixed(0)}%
+                      </p>
                     </div>
                   </div>
 
