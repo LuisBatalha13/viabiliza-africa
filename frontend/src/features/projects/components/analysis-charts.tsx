@@ -521,7 +521,7 @@ export function MonteCarloChart({ runs }: { runs: MonteCarloResult[] }) {
           <div key={b.label} className="flex flex-1 flex-col items-center gap-1">
             <span className="text-[9px] font-semibold text-zinc-500">{formatNumber(b.value, undefined, intlLocale)}</span>
             <div
-              className="va-bar-grow w-full origin-bottom rounded-t bg-gradient-to-t from-violet-600 to-teal-400"
+              className="va-bar-grow w-full origin-bottom rounded-t bg-gradient-to-t from-[#047857] to-teal-400"
               style={{ height: `${Math.max(8, (Math.abs(b.value) / max) * 100)}%`, animationDelay: `${i * 40}ms` }}
             />
             <span className="text-[10px] text-zinc-400">{b.label}</span>

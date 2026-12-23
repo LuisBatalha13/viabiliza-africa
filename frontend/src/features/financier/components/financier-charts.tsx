@@ -32,7 +32,7 @@ const themeStyles = {
     gaugeText: "#ffffff",
     gaugeSub: "rgba(45,212,191,0.7)",
     barBg: "rgba(0,0,0,0.25)",
-    trendBg: "from-teal-500/10 to-indigo-500/10",
+    trendBg: "from-teal-500/10 to-slate-500/10",
     card: "border-white/10 bg-white/5 text-white",
     title: "text-teal-100",
     legend: "text-white",
@@ -282,7 +282,7 @@ export function GroupedComparisonChart({
       ))}
       <div className={cn("flex justify-end gap-4 text-[10px] font-semibold uppercase", t.axis)}>
         <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-sm bg-indigo-400" /> {tri(locale, "Financeiro", "Financial", "Financier")}
+          <span className="h-2 w-2 rounded-sm bg-[#0B2265]" /> {tri(locale, "Financeiro", "Financial", "Financier")}
         </span>
         <span className="flex items-center gap-1">
           <span className="h-2 w-2 rounded-sm bg-teal-400" /> {tri(locale, "Físico", "Physical", "Physique")}

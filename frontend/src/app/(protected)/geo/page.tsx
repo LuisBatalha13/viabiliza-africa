@@ -256,7 +256,7 @@ export default function GeoIntelligencePage() {
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-medium text-zinc-500">
             <span>{tri(locale, "Países Activos", "Active Countries", "Pays Actifs")}</span>
-            <Globe2 className="h-4 w-4 text-indigo-600" />
+            <Globe2 className="h-4 w-4 text-emerald-700" />
           </div>
           <p className="mt-2 text-2xl font-bold text-zinc-900">
             {portfolio?.summary.countries_active ?? 0}{" "}
@@ -647,7 +647,7 @@ export default function GeoIntelligencePage() {
         <Card className="p-4">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-              <Layers className="h-4 w-4 text-indigo-600" />
+              <Layers className="h-4 w-4 text-emerald-700" />
               {tri(
                 locale,
                 "Distribuição Geográfica por País Africano",

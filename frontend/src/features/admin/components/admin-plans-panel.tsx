@@ -230,7 +230,7 @@ export function AdminPlansPanel({ plans, subscriberStats = [], onChanged }: Prop
         </div>
 
         {stats ? (
-          <p className="mb-2 text-xs font-semibold text-violet-700">
+          <p className="mb-2 text-xs font-semibold text-emerald-700">
             {stats.active_subscribers} {t3("cliente(s) activo(s)", "active client(s)", "client(s) actif(s)")}
           </p>
         ) : null}

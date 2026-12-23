@@ -138,7 +138,7 @@ function WelcomeCelebrationInner() {
             </div>
 
             <p className="flex items-center gap-1 text-[10px] text-zinc-500">
-              <MessageCircle className="h-3 w-3 text-violet-500" />
+              <MessageCircle className="h-3 w-3 text-emerald-600" />
               {t("onboarding.welcomeChatHint")}
             </p>
           </div>

@@ -43,7 +43,7 @@ export function ChatGreetingBubble({
           "va-chat-greeting-bubble group w-full rounded-2xl border-2 px-3.5 py-2.5 text-left shadow-xl transition hover:scale-[1.03]",
           isCreator
             ? "border-teal-300/80 bg-gradient-to-br from-white via-teal-50 to-emerald-50 shadow-teal-900/15"
-            : "border-amber-300/80 bg-gradient-to-br from-white via-amber-50 to-violet-50 shadow-violet-900/15",
+            : "border-amber-300/80 bg-gradient-to-br from-white via-amber-50 to-emerald-50 shadow-lg",
         )}
       >
         <div className="flex items-center gap-2">
@@ -52,7 +52,7 @@ export function ChatGreetingBubble({
               "va-chat-greeting-emoji flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg shadow-md ring-2",
               isCreator
                 ? "bg-gradient-to-br from-teal-600 to-emerald-600 ring-teal-200"
-                : "bg-violet-600 ring-amber-300",
+                : "bg-[#047857] ring-amber-300",
             )}
           >
             👤
@@ -61,7 +61,7 @@ export function ChatGreetingBubble({
             <p
               className={cn(
                 "flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide",
-                isCreator ? "text-teal-700" : "text-violet-600",
+                isCreator ? "text-teal-700" : "text-emerald-700",
               )}
             >
               {isCreator ? (
@@ -83,7 +83,7 @@ export function ChatGreetingBubble({
         <p
           className={cn(
             "mt-1.5 text-[10px] font-medium leading-snug",
-            isCreator ? "text-teal-800/80" : "text-violet-700/80",
+            isCreator ? "text-teal-800/80" : "text-emerald-800/80",
           )}
         >
           {isCreator ? t("floatingChat.creatorSub") : null}
@@ -91,7 +91,7 @@ export function ChatGreetingBubble({
         <p
           className={cn(
             "mt-1 flex items-center gap-1 text-[10px] font-medium",
-            isCreator ? "text-teal-700/90" : "text-violet-700/80",
+            isCreator ? "text-teal-700/90" : "text-emerald-700/90",
           )}
         >
           <UserRound className="h-3 w-3" />

@@ -82,7 +82,7 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
       value: formatMoney(Number(payments.paid_this_month_amount), payments.paid_currency),
       sub: `${payments.paid_this_month_count} ${t3("transacções", "transactions", "transactions")}`,
       icon: CreditCard,
-      color: "text-violet-600 bg-violet-50",
+      color: "text-emerald-700 bg-emerald-50",
       tab: "payments" as AdminTabId,
     },
     {

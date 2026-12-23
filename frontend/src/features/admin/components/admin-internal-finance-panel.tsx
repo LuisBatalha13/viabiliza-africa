@@ -49,8 +49,8 @@ const CATEGORY_META: Array<{
   icon: typeof Server;
   color: string;
 }> = [
-  { id: "hosting", pt: "Hospedagem & Cloud", en: "Hosting & Cloud", fr: "Hébergement & Cloud", icon: Server, color: "bg-indigo-100 text-indigo-800 border-indigo-200" },
-  { id: "ai_licenses", pt: "Licenças de IA & APIs", en: "AI & API Licenses", fr: "Licences IA & API", icon: Cpu, color: "bg-violet-100 text-violet-800 border-violet-200" },
+  { id: "hosting", pt: "Hospedagem & Cloud", en: "Hosting & Cloud", fr: "Hébergement & Cloud", icon: Server, color: "bg-slate-100 text-slate-800 border-slate-200" },
+  { id: "ai_licenses", pt: "Licenças de IA & APIs", en: "AI & API Licenses", fr: "Licences IA & API", icon: Cpu, color: "bg-emerald-100 text-emerald-800 border-emerald-200" },
   { id: "internet", pt: "Internet & Telecom", en: "Internet & Telecom", fr: "Internet & Télécoms", icon: Wifi, color: "bg-sky-100 text-sky-800 border-sky-200" },
   { id: "water_energy", pt: "Água, Energia & Utilitários", en: "Water & Energy", fr: "Eau & Énergie", icon: Zap, color: "bg-amber-100 text-amber-800 border-amber-200" },
   { id: "rent", pt: "Renda & Escritório", en: "Office Rent", fr: "Loyer & Bureaux", icon: Building, color: "bg-teal-100 text-teal-800 border-teal-200" },

@@ -31,6 +31,11 @@ import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { ContabilizaErpHubTab } from "@/features/connect/components/contabiliza-erp-hub-tab";
+import {
+  CONNECT_COUNTRIES as COUNTRIES,
+  buildDefaultInvoiceLinesJson,
+  type ConnectTab,
+} from "@/features/connect/lib/connect-defaults";
 import { tri } from "@/i18n/tri";
 import { connectApi } from "@/lib/api/connect-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -54,19 +59,6 @@ import type {
   VmicoSectorIndicesResponse,
 } from "@/lib/types/connect";
 import type { IpoMandate } from "@/lib/types/ipo";
-
-type ConnectTab = "standardizer" | "cost_db" | "costing" | "gateway" | "vmico" | "contabiliza";
-
-const COUNTRIES = [
-  { code: "AO", pt: "Angola (AOA)", en: "Angola (AOA)", fr: "Angola (AOA)" },
-  { code: "ZA", pt: "África do Sul (ZAR)", en: "South Africa (ZAR)", fr: "Afrique du Sud (ZAR)" },
-  { code: "MZ", pt: "Moçambique (MZN)", en: "Mozambique (MZN)", fr: "Mozambique (MZN)" },
-  { code: "NA", pt: "Namíbia (NAD)", en: "Namibia (NAD)", fr: "Namibie (NAD)" },
-  { code: "BW", pt: "Botswana (BWP)", en: "Botswana (BWP)", fr: "Botswana (BWP)" },
-  { code: "ZM", pt: "Zâmbia (ZMW)", en: "Zambia (ZMW)", fr: "Zambie (ZMW)" },
-  { code: "NG", pt: "Nigéria (NGN)", en: "Nigeria (NGN)", fr: "Nigeria (NGN)" },
-  { code: "CV", pt: "Cabo Verde (CVE)", en: "Cape Verde (CVE)", fr: "Cap-Vert (CVE)" },
-];
 
 export default function ConnectPage() {
   const { locale, intlLocale } = useI18n();
@@ -154,18 +146,7 @@ export default function ConnectPage() {
   const [lastInvoiceResult, setLastInvoiceResult] = useState<VmicoErpImportResponse | null>(null);
   const [invNumber, setInvNumber] = useState("FA-2026-101");
   const [invSupplier, setInvSupplier] = useState("Armazém Construção Luanda");
-  const [invLinesJson, setInvLinesJson] = useState(
-    JSON.stringify(
-      [
-        { description: "Cimento Portland 50kg", quantity: 120, unit_price: 6200 },
-        { description: "Cimento CEM II", quantity: 80, unit_price: 6350 },
-        { description: "Varão de aço nervurado", quantity: 4, unit_price: 890000 },
-        { description: "Gasoleo Rodoviario", quantity: 500, unit_price: 305 },
-      ],
-      null,
-      2,
-    ),
-  );
+  const [invLinesJson, setInvLinesJson] = useState(() => buildDefaultInvoiceLinesJson(locale));
 
   const loadVmicoBenchmarks = useCallback(async () => {
     try {
