@@ -5,6 +5,7 @@ from marshmallow import Schema, ValidationError as MarshmallowValidationError, f
 
 from app.di.container import Container
 from app.presentation.decorators.rbac import require_auth
+from app.infrastructure.security.input_sanitizers import sanitize_filename
 
 erp_billing_bp = Blueprint("erp_billing", __name__)
 
@@ -79,6 +80,6 @@ def download_agt_export(document_id: UUID):
         result["agt_export_xml"],
         mimetype="application/xml",
         headers={
-            "Content-Disposition": f'attachment; filename="{result["filename"]}"',
+            "Content-Disposition": f'attachment; filename="{sanitize_filename(result.get("filename"))}"',
         },
     )

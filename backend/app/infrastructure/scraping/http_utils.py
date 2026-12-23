@@ -10,6 +10,7 @@ from urllib.parse import quote_plus, urljoin
 import requests
 
 from app.application.services.fx_service import convert_amount, normalize_currency
+from app.infrastructure.security.url_validator import validate_public_http_url
 
 _SCRAPE_CACHE: dict[tuple[str, str, str], tuple[float, list]] = {}
 _CACHE_LOCK = threading.Lock()
@@ -28,7 +29,13 @@ DEFAULT_HEADERS = {
 
 
 def fetch_html(url: str, *, timeout: int = 6) -> str:
-    response = requests.get(url, headers=DEFAULT_HEADERS, timeout=timeout)
+    safe_url = validate_public_http_url(url)
+    response = requests.get(
+        safe_url,
+        headers=DEFAULT_HEADERS,
+        timeout=timeout,
+        allow_redirects=False,
+    )
     response.raise_for_status()
     response.encoding = response.apparent_encoding or "utf-8"
     return response.text
