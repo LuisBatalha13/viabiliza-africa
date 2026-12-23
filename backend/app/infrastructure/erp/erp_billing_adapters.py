@@ -11,6 +11,11 @@ from decimal import Decimal
 from typing import Any
 from uuid import uuid4
 
+from app.infrastructure.erp.connectors.base_connector import (
+    MAX_RESPONSE_BYTES,
+    ErpConnectorError,
+    _SAFE_OPENER,
+)
 from app.infrastructure.security.url_validator import UnsafeOutboundUrlError, validate_public_http_url
 
 
@@ -37,14 +42,19 @@ def _http_json(
         data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(safe_url, data=data, headers=hdrs, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            body = resp.read().decode("utf-8")
+        # Anti-SSRF: bloqueia redirects 301/302/307/308 e limita leitura de resposta
+        with _SAFE_OPENER.open(req, timeout=timeout) as resp:
+            raw = resp.read(MAX_RESPONSE_BYTES + 1)
+            if len(raw) > MAX_RESPONSE_BYTES:
+                raise ErpBillingAdapterError("Resposta do ERP excede o limite máximo permitido.")
+            body = raw.decode("utf-8", errors="replace")
             if not body:
                 return {}
             return json.loads(body)
+    except ErpConnectorError as exc:
+        raise ErpBillingAdapterError(str(exc)) from exc
     except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")[:500]
-        raise ErpBillingAdapterError(f"HTTP {exc.code}: {detail}") from exc
+        raise ErpBillingAdapterError(f"ERP HTTP {exc.code}") from exc
     except urllib.error.URLError as exc:
         raise ErpBillingAdapterError(str(exc)) from exc
 

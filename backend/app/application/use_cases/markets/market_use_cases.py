@@ -183,10 +183,9 @@ class GetMarketsOverviewUseCase:
         }
 
         idx_h = (index_horizon or "60S").strip().upper()
-        history_map = (
-            _repo_list_ohlcv_bulk(self._markets, [str(c.get("ticker") or "") for c in all_companies])
-            if idx_h in ("6M", "1A", "YTD", "MAX_IPO", "MAX", "ALL", "IPO")
-            else None
+        # VFTA-DQ-001 / Sprint 12: carregar histórico real em TODOS os horizontes (paridade com market_routes.py)
+        history_map = _repo_list_ohlcv_bulk(
+            self._markets, [str(c.get("ticker") or "") for c in all_companies]
         )
 
         return {

@@ -34,6 +34,7 @@ jobs:
             tests.test_vfta_contabiliza_and_perf02 \
             tests.test_minfin_nif_api \
             tests.test_erp_ipo_quarantine_vsec07 \
+            tests.test_audit_wave1_p0 \
             tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \
