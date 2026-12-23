@@ -472,15 +472,21 @@ def compute_ipo_valuation(
     eq_psales = round(max(0.0, latest_h["revenue"] * med_psales), 2)
     eq_multiples_avg = round(median([v for v in (eq_ev_ebitda, eq_pe, eq_pbv, eq_ev_rev) if v > 0] or [eq_dcf]), 2)
 
-    # ── NAV (Net Asset Value) ─────────────────────────────────────────────────
+    # ── NAV (Net Asset Value) — V-FIN-18: sem dupla contagem de caixa nem passivo corrente ──
     nav_in = inputs.get("nav") or {}
     tangible_fv = _f(nav_in.get("fair_value_tangible_assets"), latest_h["fixed_assets"] * 1.15)
     intangible_fv = _f(nav_in.get("intangible_assets_value"), latest_h["revenue"] * 0.12)
-    working_cap_fv = _f(nav_in.get("net_working_capital"), max(0.0, latest_h["current_assets"] - latest_h["current_liabilities"]))
     cash_fv = _f(nav_in.get("cash_and_equivalents"), latest_h["cash"])
     liab_fv = _f(nav_in.get("total_liabilities_adjusted"), latest_h["total_liabilities"])
     contingencies = _f(nav_in.get("contingent_liabilities"), 0.0)
-    nav_equity = round(max(0.0, tangible_fv + intangible_fv + working_cap_fv + cash_fv - liab_fv - contingencies), 2)
+    if "net_working_capital" in nav_in and "non_cash_current_assets" not in nav_in:
+        debt_fv = _f(nav_in.get("total_liabilities_adjusted"), latest_h["debt_total"])
+        working_cap_fv = _f(nav_in.get("net_working_capital"), 0.0)
+        nav_equity = round(max(0.0, tangible_fv + intangible_fv + working_cap_fv + cash_fv - debt_fv - contingencies), 2)
+    else:
+        non_cash_ca_fv = _f(nav_in.get("non_cash_current_assets"), latest_h["current_assets"] - latest_h["cash"])
+        working_cap_fv = round(non_cash_ca_fv - latest_h["current_liabilities"], 2)
+        nav_equity = round(max(0.0, tangible_fv + intangible_fv + non_cash_ca_fv + cash_fv - liab_fv - contingencies), 2)
 
     # ── Sum-of-the-Parts (SOTP) ───────────────────────────────────────────────
     raw_segments = inputs.get("sotp_segments") or []

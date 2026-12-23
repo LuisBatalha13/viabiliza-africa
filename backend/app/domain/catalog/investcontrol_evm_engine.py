@@ -365,7 +365,8 @@ def compute_evm_and_wbs_variance(
         else:
             phys = 0.0
         w_ev = round(w_budget * phys / 100.0, 2)
-        w_pv = round(pv_by_wbs[wbs_code] if pv_by_wbs.get(wbs_code, 0.0) > 0 else w_budget * 0.5, 2)
+        # V-FIN-22: nunca inventar PV = 0.5 * BAC para tarefas sem logs/cronograma decorrido
+        w_pv = round(pv_by_wbs[wbs_code] if pv_by_wbs.get(wbs_code, 0.0) > 0 else 0.0, 2)
         ev_from_wbs += w_ev
         pv_from_wbs += w_pv
         weighted_pct_acc += w_budget * phys
@@ -387,19 +388,21 @@ def compute_evm_and_wbs_variance(
     ac_total = round(sum(ac_by_cost.values()), 2)
     committed_total = round(sum(comm_by_cost.values()), 2)
 
-    ev_total = round(max(ev_from_wbs, ev_logs_sum), 2)
-    pv_total = round(pv_logs_sum if pv_logs_sum > 0 else (pv_from_wbs if wbs_rows else round(bac * 0.5, 2)), 2)
+    # V-FIN-21: quando existem tarefas WBS, usar EV acumulado por WBS (evita dupla contagem de logs cumulativos)
+    ev_total = round(ev_from_wbs if wbs_rows else ev_logs_sum, 2)
+    pv_total = round(pv_from_wbs if wbs_rows else pv_logs_sum, 2)
     if bac > 0:
         ev_total = min(bac, ev_total)
 
     cv = round(ev_total - ac_total, 2)
     sv = round(ev_total - pv_total, 2)
-    cpi = round((ev_total / ac_total), 3) if ac_total > 0 else (1.0 if ev_total == 0 else 1.2)
-    spi = round((ev_total / pv_total), 3) if pv_total > 0 else 1.0
-    eac = round((bac / cpi) if cpi > 0 else bac, 2)
-    etc = round(max(0.0, eac - ac_total), 2)
-    vac = round(bac - eac, 2)
-    capex_overrun_pct = round(((eac - orig_bac) / orig_bac * 100.0) if orig_bac > 0 else 0.0, 2)
+    # V-FIN-23: nunca inventar CPI=1.2 nem SPI=1.0 quando o denominador é zero
+    cpi = round((ev_total / ac_total), 3) if ac_total > 0 else None
+    spi = round((ev_total / pv_total), 3) if pv_total > 0 else None
+    eac = round((bac / cpi), 2) if (cpi is not None and cpi > 0) else (round(bac, 2) if ac_total == 0 else None)
+    etc = round(max(0.0, eac - ac_total), 2) if eac is not None else None
+    vac = round(bac - eac, 2) if eac is not None else None
+    capex_overrun_pct = round(((eac - orig_bac) / orig_bac * 100.0) if (eac is not None and orig_bac > 0) else 0.0, 2)
     capex_burn_pct = round((ac_total / bac * 100.0) if bac > 0 else 0.0, 1)
     weighted_physical_pct = round(
         (weighted_pct_acc / tot_wbs_budget) if wbs_rows else ((ev_total / bac * 100.0) if bac > 0 else 0.0),
@@ -561,11 +564,14 @@ def simulate_change_order_impact(
     base_t0 = fcf_series[0] if has_t0 else -capex0
     sim_t0 = min(0.0, base_t0 - float(delta_capex))
     sim_series: list[float] = [round(sim_t0, 2)]
+    # V-FIN-24: aplicar escudo fiscal ao delta OPEX no FCFF e usar CFADS quando disponível no DSCR
+    tax_r = max(0.0, min(0.60, _f(getattr(baseline, "tax_rate_pct", 25.0), 25.0) / 100.0))
+    after_tax_opex_delta = float(delta_opex_annual) * (1.0 - tax_r)
     for i in range(horizon):
         base_f = op_fcf[i] if i < len(op_fcf) else (
-            max(0.0, _f(getattr(baseline, "baseline_revenue_y1", 0)) - _f(getattr(baseline, "baseline_opex_annual", 0))) * 0.75
+            max(0.0, _f(getattr(baseline, "baseline_revenue_y1", 0)) - _f(getattr(baseline, "baseline_opex_annual", 0))) * (1.0 - tax_r)
         )
-        year_fcf = base_f - float(delta_opex_annual)
+        year_fcf = base_f - after_tax_opex_delta
         if i == 0 and delay_penalty > 0:
             year_fcf *= max(0.25, 1.0 - min(0.75, delay_penalty))
         sim_series.append(round(year_fcf, 2))
@@ -579,11 +585,12 @@ def simulate_change_order_impact(
 
     opex0 = _f(getattr(baseline, "baseline_opex_annual", 0))
     target_dscr = max(0.1, _f(getattr(baseline, "target_dscr", 1.35), 1.35))
-    if ebitda_series and ds_series and any(_f(d) > 0 for d in ds_series):
+    cfads_series = [_f(x) for x in (cf_json.get("cfads") or [])] or ebitda_series
+    if cfads_series and ds_series and any(_f(d) > 0 for d in ds_series):
         ratios = []
-        for eb, ds in zip(ebitda_series, ds_series):
+        for cf_base, ds in zip(cfads_series, ds_series):
             if _f(ds) > 0:
-                ratios.append(max(0.0, _f(eb) - float(delta_opex_annual)) / _f(ds))
+                ratios.append(max(0.0, _f(cf_base) - after_tax_opex_delta) / _f(ds))
         sim_dscr = round(min(ratios), 2) if ratios else target_dscr
     else:
         scale = max(0.2, 1.0 - (float(delta_opex_annual) / max(1.0, opex0 + capex0 * 0.2)) - (float(delta_capex) / capex0) * 0.35)

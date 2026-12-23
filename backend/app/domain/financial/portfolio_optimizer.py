@@ -669,7 +669,8 @@ def compute_portfolio_backtest(
 
     for idx in range(1, m_cnt + 1):
         z_common = rng.gauss(0.0, 1.0)
-        z_bm = 0.85 * z_common + 0.15 * rng.gauss(0.0, 1.0)
+        # V-FIN-20: factor ortogonal sqrt(1 - a^2) preserva variância unitária da volatilidade alvo
+        z_bm = 0.85 * z_common + math.sqrt(1.0 - 0.85 * 0.85) * rng.gauss(0.0, 1.0)
         m_bm = max(-0.25, mu_bm + sig_bm * z_bm)
 
         if hist_backed_codes:
@@ -684,13 +685,13 @@ def compute_portfolio_backtest(
                 else:
                     mu_i = rets[i] / 12.0
                     sig_i = (float(a["volatility_pct"]) / 100.0) / sqrt_12
-                    z_i = 0.72 * z_common + 0.28 * rng.gauss(0.0, 1.0)
+                    z_i = 0.72 * z_common + math.sqrt(1.0 - 0.72 * 0.72) * rng.gauss(0.0, 1.0)
                     asset_rets_m.append(max(-0.25, mu_i + sig_i * z_i))
             m_opt = max(-0.25, sum(w_opt[i] * asset_rets_m[i] for i in range(n)))
             m_cur = max(-0.25, sum(w_cur[i] * asset_rets_m[i] for i in range(n)))
         else:
-            z_opt = 0.72 * z_common + 0.28 * rng.gauss(0.0, 1.0)
-            z_cur = 0.78 * z_common + 0.22 * rng.gauss(0.0, 1.0)
+            z_opt = 0.72 * z_common + math.sqrt(1.0 - 0.72 * 0.72) * rng.gauss(0.0, 1.0)
+            z_cur = 0.78 * z_common + math.sqrt(1.0 - 0.78 * 0.78) * rng.gauss(0.0, 1.0)
             m_opt = max(-0.25, mu_opt + sig_opt * z_opt)
             m_cur = max(-0.25, mu_cur + sig_cur * z_cur)
 
