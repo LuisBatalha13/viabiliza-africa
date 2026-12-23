@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/components/providers/locale-provider";
+import { SectorBenchmarksCard } from "@/features/connect/components/sector-benchmarks-card";
 import { tri } from "@/i18n/tri";
 import { connectApi } from "@/lib/api/connect-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -545,6 +546,9 @@ export function ContabilizaErpHubTab() {
           </div>
         )}
       </Card>
+
+      {/* Benchmarks Sectoriais Ponderados (API Sprint E8, k >= 5, zero PII) */}
+      <SectorBenchmarksCard />
     </div>
   );
 }

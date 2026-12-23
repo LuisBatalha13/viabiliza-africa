@@ -8,6 +8,7 @@ import type {
   ConnectFeedRecord,
   ContabilizaCompanyItem,
   ContabilizaManifestResponse,
+  ContabilizaSectorBenchmarksResponse,
   ContabilizaSendToIpoResponse,
   ContabilizaSyncResponse,
   ContabilizaWebhookStatusResponse,
@@ -329,5 +330,13 @@ export const connectApi = {
 
   reviewErpQuarantinedPrice(priceId: string, decision: "approve" | "reject") {
     return apiRequest<{ id: string; decision: string }>(`/connect/erp/quarantine/prices/${priceId}/review`, "POST", { decision });
+  },
+
+  getContabilizaSectorBenchmarks(country?: string) {
+    const qs = country && country !== "ALL" ? `?country=${encodeURIComponent(country)}` : "";
+    return apiRequest<ContabilizaSectorBenchmarksResponse>(
+      `/connect/erp/contabiliza/sector-benchmarks${qs}`,
+      "GET",
+    );
   },
 };
