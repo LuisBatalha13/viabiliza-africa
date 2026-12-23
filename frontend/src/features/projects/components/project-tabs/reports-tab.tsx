@@ -1734,12 +1734,12 @@ export function ReportsTab({ project }: { project: Project }) {
             ) : null}
           </Select>
           {reportType === "academic" && (
-            <label className="flex items-start gap-2.5 rounded-lg border border-indigo-200 bg-indigo-50/70 p-3 text-xs text-indigo-950 sm:col-span-2 cursor-pointer">
+            <label className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-xs text-emerald-950 sm:col-span-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={includeTeacherGuide}
                 onChange={(e) => setIncludeTeacherGuide(e.target.checked)}
-                className="mt-0.5 h-4 w-4 rounded border-indigo-400 text-indigo-700 focus:ring-indigo-600"
+                className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-600"
               />
               <span>
                 <span className="block font-semibold">
@@ -1750,7 +1750,7 @@ export function ReportsTab({ project }: { project: Project }) {
                     "Inclure le Corrigé & Guide Pédagogique Enseignant",
                   )}
                 </span>
-                <span className="mt-0.5 block text-[11px] text-indigo-800">
+                <span className="mt-0.5 block text-[11px] text-emerald-800">
                   {tri(
                     locale,
                     "Desmarque para distribuir a Edição do Estudante (PDF, Word e Slides de Aula) sem revelar as respostas comentadas das 6 questões.",

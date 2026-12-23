@@ -300,6 +300,7 @@ class SmtpEmailService(IEmailService):
                 },
                 json=payload,
                 timeout=SMTP_TIMEOUT_SECONDS,
+                allow_redirects=False,
             )
             if 200 <= resp.status_code < 300:
                 logger.info("Email enviado via Resend API para %s | assunto=%s", to_email, subject)

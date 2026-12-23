@@ -1464,8 +1464,8 @@ export function IngestionTab({
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           {newItem.item_type === "opex" && opexGroupTemplates.length > 0 ? (
-            <div className="sm:col-span-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-2.5 text-xs">
-              <p className="mb-1.5 font-semibold text-indigo-950">
+            <div className="sm:col-span-2 rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2.5 text-xs">
+              <p className="mb-1.5 font-semibold text-emerald-950">
                 {tri(
                   locale,
                   "Bloco Funcional OPEX & Sub-rubricas (Clique para preencher)",
@@ -1488,8 +1488,8 @@ export function IngestionTab({
                     }
                     className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
                       newItem.cost_group === grp.key || newItem.category === grp.label
-                        ? "border-indigo-700 bg-indigo-100 text-indigo-900"
-                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-indigo-50"
+                        ? "border-emerald-700 bg-emerald-100 text-emerald-900"
+                        : "border-zinc-200 bg-white text-zinc-700 hover:bg-emerald-50"
                     }`}
                   >
                     {grp.label}

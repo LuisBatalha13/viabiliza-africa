@@ -95,6 +95,7 @@ class AngolaApiClient:
                 url,
                 timeout=self._timeout,
                 headers={"Accept": "application/json", "User-Agent": "ViabilizA+Africa/1.0"},
+                allow_redirects=False,
             )
             payload = {}
             try:

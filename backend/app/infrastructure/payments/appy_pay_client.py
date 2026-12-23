@@ -92,6 +92,7 @@ class AppyPayClient:
             },
             headers={"Content-Type": "application/x-www-form-urlencoded"},
             timeout=30,
+            allow_redirects=False,
         )
         if response.status_code >= 400:
             raise AppyPayError(
@@ -165,6 +166,7 @@ class AppyPayClient:
                 "Authorization": f"Bearer {token}",
             },
             timeout=30,
+            allow_redirects=False,
         )
         if response.status_code >= 400:
             raise AppyPayError(
@@ -203,6 +205,7 @@ class AppyPayClient:
                 "Authorization": f"Bearer {token}",
             },
             timeout=45,
+            allow_redirects=False,
         )
         if response.status_code == 401:
             token = self.get_access_token(force_refresh=True)
@@ -215,6 +218,7 @@ class AppyPayClient:
                     "Authorization": f"Bearer {token}",
                 },
                 timeout=45,
+                allow_redirects=False,
             )
         if response.status_code >= 400:
             raise AppyPayError(
@@ -230,6 +234,7 @@ class AppyPayClient:
             url,
             headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
             timeout=30,
+            allow_redirects=False,
         )
 
     @staticmethod

@@ -65,14 +65,14 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="space-y-4">
-      <Card className="overflow-hidden border-indigo-100">
-        <div className="border-b border-indigo-100 bg-gradient-to-r from-indigo-50/80 via-white to-violet-50/60 px-5 py-4">
+      <Card className="overflow-hidden border-slate-200">
+        <div className="border-b border-slate-200 bg-gradient-to-r from-emerald-50/60 via-white to-slate-50 px-5 py-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-indigo-700 shadow-sm ring-1 ring-indigo-100">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700 shadow-sm ring-1 ring-emerald-200/70">
               <Layers className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-700">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-700">
                 {t("sectorProfile.moduleLabel")}
               </p>
               <h3 className="mt-1 text-base font-semibold text-zinc-900">{primary.name}</h3>
@@ -212,7 +212,7 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
       {profile.related_modules.length > 0 ? (
         <Card>
           <div className="mb-4 flex items-start gap-2">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             <h2 className="text-lg font-semibold text-zinc-900">{t("sectorProfile.relatedModules")}</h2>
           </div>
           <ul className="divide-y">

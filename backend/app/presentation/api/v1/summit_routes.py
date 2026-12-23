@@ -206,6 +206,11 @@ def summit_public_delegate_register():
         return jsonify({"error": {"code": "validation_error", "message": "Nome completo e e-mail válido obrigatórios."}}), 400
 
     container: Container = summit_bp.container  # type: ignore[attr-defined]
+    limiter = getattr(container, "auth_rate_limiter", None)
+    if limiter is not None:
+        limiter.check("summit_public_register", email)
+        if request.remote_addr:
+            limiter.check("summit_public_register_ip", request.remote_addr)
     try:
         reg = container.summit_repository.create_registration(body)
     except ValueError as exc:
@@ -233,6 +238,11 @@ def summit_public_project_submit():
             400,
         )
     container: Container = summit_bp.container  # type: ignore[attr-defined]
+    limiter = getattr(container, "auth_rate_limiter", None)
+    if limiter is not None:
+        limiter.check("summit_submit_project", promoter_email)
+        if request.remote_addr:
+            limiter.check("summit_submit_project_ip", request.remote_addr)
     sub = container.summit_repository.create_project_submission(body)
     return jsonify({"item": sub}), 201
 
@@ -256,6 +266,11 @@ def summit_public_sponsor_apply():
             400,
         )
     container: Container = summit_bp.container  # type: ignore[attr-defined]
+    limiter = getattr(container, "auth_rate_limiter", None)
+    if limiter is not None:
+        limiter.check("summit_apply_sponsor", email)
+        if request.remote_addr:
+            limiter.check("summit_apply_sponsor_ip", request.remote_addr)
     sp = container.summit_repository.create_sponsor(body)
     return jsonify({"item": sp}), 201
 
