@@ -293,15 +293,23 @@ def fetch_brent_crude_quote(timeout: int = 6) -> dict[str, Any] | None:
     Devolve ``None`` quando indisponível (VFTA-DQ-001: nunca inventar valores sintéticos).
     """
     try:
-        px, prev, err, _bars = _fetch_yahoo_chart("BZ=F", timeout=timeout)
-        if err or px is None or px <= 0:
+        row, _sym, err, _bars = _fetch_single_yahoo_quote(
+            {"ticker": "BZ=F", "yahoo_symbol": "BZ=F", "currency": "USD"},
+            timeout=float(timeout),
+        )
+        if err or not row:
             return None
+        px = float(row.get("latest_price") or 0.0)
+        if px <= 0:
+            return None
+        prev_raw = row.get("prev_close")
+        prev = float(prev_raw) if prev_raw is not None else None
         chg_pct = round(((px - prev) / prev) * 100.0, 2) if (prev is not None and prev > 0) else None
         return {
             "symbol": "BZ=F",
             "label": "BRENT OIL",
-            "price": round(float(px), 2),
-            "prev_close": round(float(prev), 2) if prev is not None else None,
+            "price": round(px, 2),
+            "prev_close": round(prev, 2) if prev is not None else None,
             "change_pct": chg_pct,
             "currency": "USD",
             "freshness": "delayed_15m",

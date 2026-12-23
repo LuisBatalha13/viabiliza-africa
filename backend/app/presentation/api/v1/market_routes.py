@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import csv
 import io
 import math
@@ -1395,8 +1396,6 @@ _MORNING_CALL_CHAPTERS_PT = [
 
 def compute_morning_call_session_state(now_utc: datetime | None = None) -> dict[str, Any]:
     """Calcula estado determinístico do Morning Call Original em Africa/Luanda (UTC+1)."""
-    from datetime import timedelta, timezone
-
     ref_utc = now_utc or datetime.now(timezone.utc)
     if ref_utc.tzinfo is None:
         ref_utc = ref_utc.replace(tzinfo=timezone.utc)
