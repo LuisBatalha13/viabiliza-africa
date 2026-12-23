@@ -92,6 +92,9 @@ def decode_and_validate_attachment(
             "Formato de anexo não suportado. Utilize PDF, PNG, JPEG, WEBP ou DOCX."
         )
 
+    max_b64_len = ((MAX_ATTACHMENT_BYTES * 4) // 3) + 64
+    if len(b64_payload) > max_b64_len:
+        raise ValueError("Anexo excede o limite máximo permitido de 2 MB.")
     try:
         decoded = base64.b64decode(b64_payload, validate=True)
     except Exception as exc:

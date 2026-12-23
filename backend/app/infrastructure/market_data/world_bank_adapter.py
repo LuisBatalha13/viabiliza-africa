@@ -38,7 +38,7 @@ def _fetch_wb_indicator(
     ind_id, (col_name, scale) = item
     url = WB_BASE_URL.format(iso3_list=iso3_str, indicator=ind_id)
     try:
-        resp = requests.get(url, timeout=timeout)
+        resp = requests.get(url, timeout=timeout, allow_redirects=False)
         if resp.status_code != 200:
             return col_name, scale, [], f"{ind_id}: HTTP {resp.status_code}"
         payload = resp.json()
@@ -139,7 +139,7 @@ def _fetch_wb_icp_series(
 ) -> tuple[str, list[dict[str, Any]], str | None]:
     url = WB_ICP_MRNEV_URL.format(iso3_list=iso3_str, indicator=ind_id)
     try:
-        resp = requests.get(url, timeout=timeout)
+        resp = requests.get(url, timeout=timeout, allow_redirects=False)
         if resp.status_code != 200:
             return col_name, [], f"{ind_id}: HTTP {resp.status_code}"
         payload = resp.json()

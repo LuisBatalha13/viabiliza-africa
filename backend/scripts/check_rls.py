@@ -5,7 +5,7 @@ import sys
 from dotenv import load_dotenv
 
 sys.stdout.reconfigure(encoding="utf-8")
-load_dotenv(override=True)
+load_dotenv(override=False)
 db_url = os.getenv("DATABASE_URL")
 
 

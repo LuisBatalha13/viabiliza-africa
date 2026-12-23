@@ -478,7 +478,7 @@ body {
 }
 
 .auth-slide-branded--auth {
-  object-position: 44% center;
+  object-position: left center;
 }
 
 .auth-slide-branded--mobile {
@@ -491,19 +491,19 @@ body {
 
 @media (min-width: 1024px) and (max-width: 1279px) {
   .auth-slide-branded--auth {
-    object-position: 40% center;
+    object-position: left center;
   }
 }
 
 @media (min-width: 1280px) and (max-width: 1535px) {
   .auth-slide-branded--auth {
-    object-position: 42% center;
+    object-position: left center;
   }
 }
 
 @media (min-width: 1536px) {
   .auth-slide-branded--auth {
-    object-position: 38% center;
+    object-position: left center;
   }
 }
 

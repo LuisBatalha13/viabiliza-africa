@@ -62,6 +62,7 @@ def sync_numbeo_city_prices(
             NUMBEO_CITY_PRICES_URL,
             params={"api_key": key, "query": f"{city_clean}, {country_name}"},
             timeout=timeout,
+            allow_redirects=False,
         )
         if resp.status_code != 200:
             return [], {

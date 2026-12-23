@@ -26,6 +26,7 @@ class TrelloClient:
             f"{self.BASE_URL}{path}",
             params={**self._auth_params(), **params},
             timeout=30,
+            allow_redirects=False,
         )
         self._raise_for_status(response)
         return response.json()
@@ -35,6 +36,7 @@ class TrelloClient:
             f"{self.BASE_URL}{path}",
             params={**self._auth_params(), **params},
             timeout=30,
+            allow_redirects=False,
         )
         self._raise_for_status(response)
         return response.json()
@@ -44,6 +46,7 @@ class TrelloClient:
             f"{self.BASE_URL}{path}",
             params={**self._auth_params(), **params},
             timeout=30,
+            allow_redirects=False,
         )
         self._raise_for_status(response)
         return response.json()
@@ -53,6 +56,7 @@ class TrelloClient:
             f"{self.BASE_URL}{path}",
             params={**self._auth_params(), **params},
             timeout=30,
+            allow_redirects=False,
         )
         self._raise_for_status(response)
 

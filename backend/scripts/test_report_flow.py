@@ -4,7 +4,7 @@ from uuid import UUID
 
 sys.path.insert(0, os.getcwd())
 from dotenv import load_dotenv
-load_dotenv(override=True)
+load_dotenv(override=False)
 
 from app.config import Config
 from app.di.container import build_container

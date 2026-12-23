@@ -390,6 +390,8 @@ def import_agenda_xlsx():
         if "," in raw_b64 and raw_b64.startswith("data:"):
             raw_b64 = raw_b64.split(",", 1)[1]
         if raw_b64:
+            if len(raw_b64) > 12_000_000:
+                raise ValidationError("Ficheiro Excel excede o limite máximo permitido (8 MB).")
             try:
                 raw_bytes = base64.b64decode(raw_b64, validate=True)
             except Exception as exc:

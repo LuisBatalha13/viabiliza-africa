@@ -52,6 +52,7 @@ class GoogleTokenVerifier:
                 "grant_type": "authorization_code",
             },
             timeout=15,
+            allow_redirects=False,
         )
         if response.status_code >= 400:
             raise AuthenticationError("Não foi possível validar a conta Google")

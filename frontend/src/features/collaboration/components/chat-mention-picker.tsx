@@ -15,8 +15,8 @@ const ROLE_ICON = {
 
 const ROLE_CLASS = {
   owner: "text-amber-600 bg-amber-50",
-  representative: "text-violet-700 bg-violet-50",
-  collaborator: "text-indigo-600 bg-indigo-50",
+  representative: "text-emerald-800 bg-emerald-50",
+  collaborator: "text-slate-700 bg-slate-100",
   you: "text-zinc-500 bg-zinc-100",
 };
 
@@ -37,7 +37,7 @@ export function ChatMentionPicker({
 
   if (members.length === 0) {
     return (
-      <div className="rounded-xl border border-violet-200 bg-white px-3 py-2 text-xs text-zinc-500 shadow-lg">
+      <div className="rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-zinc-500 shadow-lg">
         {t("floatingChat.mentionEmpty")}
       </div>
     );
@@ -45,10 +45,10 @@ export function ChatMentionPicker({
 
   return (
     <div
-      className="max-h-44 overflow-y-auto rounded-xl border border-violet-200 bg-white py-1 shadow-xl"
+      className="max-h-44 overflow-y-auto rounded-xl border border-emerald-200 bg-white py-1 shadow-xl"
       role="listbox"
     >
-      <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-violet-500">
+      <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700">
         {t("floatingChat.mentionTitle")}
       </p>
       {members.map((member, index) => {
@@ -63,7 +63,7 @@ export function ChatMentionPicker({
             onClick={() => onSelect(member)}
             className={cn(
               "flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition",
-              index === activeIndex ? "bg-violet-100 text-violet-950" : "hover:bg-violet-50",
+              index === activeIndex ? "bg-emerald-100 text-emerald-950" : "hover:bg-emerald-50",
             )}
           >
             <span
@@ -80,7 +80,7 @@ export function ChatMentionPicker({
                 <span className="block truncate text-[10px] text-zinc-500">{member.email}</span>
               ) : null}
             </span>
-            <span className="shrink-0 rounded-md bg-violet-100 px-1.5 py-0.5 font-mono text-[10px] text-violet-700">
+            <span className="shrink-0 rounded-md bg-emerald-100 px-1.5 py-0.5 font-mono text-[10px] text-emerald-800">
               @{member.mentionLabel}
             </span>
           </button>

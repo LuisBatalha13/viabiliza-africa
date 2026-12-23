@@ -262,6 +262,7 @@ def sync_bodiva_bna_daily_feed(
             "https://open.er-api.com/v6/latest/USD",
             headers=_HEADERS,
             timeout=timeout,
+            allow_redirects=False,
         )
         if resp.status_code == 200:
             payload = resp.json() or {}

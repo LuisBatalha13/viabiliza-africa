@@ -2,7 +2,7 @@ import os
 
 from dotenv import load_dotenv
 
-load_dotenv(override=True)
+load_dotenv(override=False)
 
 from app import create_app  # noqa: E402
 from app.config import Config, detect_lan_ip  # noqa: E402
