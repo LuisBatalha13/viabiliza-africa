@@ -368,12 +368,37 @@ class ContabilizaConnector(BaseErpCrmConnector):
         rows = data.get("companies") or data.get("items") or data.get("data") or []
         if not isinstance(rows, list):
             return []
-        # Respeita opt-in explícito: só expõe empresas com viabilizaEnabled != False
-        return [
-            r
-            for r in rows
-            if isinstance(r, dict) and bool(r.get("viabilizaEnabled", True))
-        ]
+        # Respeita opt-in explícito e normaliza aliases comuns de campos (id/companyId, name/nome/legalName)
+        normalized: list[dict[str, Any]] = []
+        for r in rows:
+            if not isinstance(r, dict):
+                continue
+            if r.get("viabilizaEnabled") is False or r.get("viabiliza_enabled") is False:
+                continue
+            cid = str(r.get("companyId") or r.get("company_id") or r.get("id") or r.get("_id") or "").strip()
+            name = str(
+                r.get("name")
+                or r.get("companyName")
+                or r.get("company_name")
+                or r.get("legalName")
+                or r.get("tradeName")
+                or r.get("nome")
+                or r.get("razaoSocial")
+                or cid
+                or "Empresa"
+            ).strip()
+            normalized.append(
+                {
+                    **r,
+                    "companyId": cid,
+                    "name": name,
+                    "taxId": str(r.get("taxId") or r.get("tax_id") or r.get("nif") or "").strip() or None,
+                    "countryCode": str(r.get("countryCode") or r.get("country_code") or r.get("country") or "AO").upper(),
+                    "currency": str(r.get("currency") or r.get("moeda") or "AOA").upper(),
+                    "viabilizaEnabled": bool(r.get("viabilizaEnabled", r.get("viabiliza_enabled", True))),
+                }
+            )
+        return normalized
 
     def fetch_financial_pack(self, company_id: str, year: int) -> dict[str, Any]:
         return safe_erp_get_json(

@@ -406,9 +406,15 @@ export interface ContabilizaManifestResponse {
 }
 
 export interface ContabilizaCompanyItem {
-  companyId: string;
-  name: string;
+  companyId?: string;
+  id?: string;
+  _id?: string;
+  name?: string;
+  companyName?: string;
+  legalName?: string;
+  nome?: string;
   taxId?: string;
+  nif?: string;
   countryCode?: string;
   currency?: string;
   viabilizaEnabled?: boolean;

@@ -27,6 +27,12 @@ const PACK_OPTIONS = [
   { key: "hr_pack", pt: "RH & INSS (k ≥ 5 APD)", en: "HR & INSS (k ≥ 5 APD)", fr: "RH & INSS (k ≥ 5 APD)" },
 ] as const;
 
+const resolveCompanyId = (c: ContabilizaCompanyItem) =>
+  String(c.companyId || c.id || c._id || "").trim();
+
+const resolveCompanyName = (c: ContabilizaCompanyItem) =>
+  String(c.name || c.companyName || c.legalName || c.nome || resolveCompanyId(c) || "Empresa").trim();
+
 export function ContabilizaErpHubTab() {
   const { locale, intlLocale } = useI18n();
   const [manifest, setManifest] = useState<ContabilizaManifestResponse | null>(null);
@@ -53,8 +59,9 @@ export function ContabilizaErpHubTab() {
       if (mRes.status === "fulfilled") setManifest(mRes.value);
       if (cRes.status === "fulfilled") {
         setCompanies(cRes.value.items);
-        if (!selectedCompanyId && cRes.value.items[0]?.companyId) {
-          setSelectedCompanyId(cRes.value.items[0].companyId);
+        const firstId = cRes.value.items[0] ? resolveCompanyId(cRes.value.items[0]) : "";
+        if (!selectedCompanyId && firstId) {
+          setSelectedCompanyId(firstId);
         }
       }
       if (rRes.status === "fulfilled") setSyncRuns(rRes.value.items);
@@ -180,25 +187,33 @@ export function ContabilizaErpHubTab() {
                 )}
               </p>
             ) : (
-              <div className="max-h-40 space-y-1.5 overflow-y-auto">
-                {companies.map((c) => (
-                  <button
-                    key={c.companyId}
-                    type="button"
-                    onClick={() => setSelectedCompanyId(c.companyId)}
-                    className={`flex w-full items-center justify-between rounded-md border px-2.5 py-1.5 text-left transition ${
-                      selectedCompanyId === c.companyId
-                        ? "border-[#0B2265] bg-[#0B2265]/5"
-                        : "border-slate-200 hover:bg-slate-50"
-                    }`}
-                  >
-                    <div>
-                      <div className="font-semibold text-slate-800">{c.name}</div>
-                      <div className="font-mono text-[10px] text-slate-500">{c.companyId}</div>
-                    </div>
-                    <Badge variant="success">{c.currency ?? "AOA"}</Badge>
-                  </button>
-                ))}
+              <div className="max-h-48 space-y-1.5 overflow-y-auto">
+                {companies.map((c, idx) => {
+                  const cid = resolveCompanyId(c);
+                  const cname = resolveCompanyName(c);
+                  const active = Boolean(cid && selectedCompanyId === cid);
+                  return (
+                    <button
+                      key={cid || `${cname}-${idx}`}
+                      type="button"
+                      onClick={() => cid && setSelectedCompanyId(cid)}
+                      className={`flex w-full items-center justify-between gap-3 rounded-md border px-3 py-2 text-left transition ${
+                        active
+                          ? "border-[#0B2265] bg-[#0B2265]/5"
+                          : "border-slate-200 hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-slate-800">{cname}</div>
+                        <div className="truncate font-mono text-[10px] text-slate-500">
+                          {cid || "—"}
+                          {c.taxId || c.nif ? ` · NIF ${c.taxId || c.nif}` : ""}
+                        </div>
+                      </div>
+                      <Badge variant="success">{c.currency ?? "AOA"}</Badge>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
