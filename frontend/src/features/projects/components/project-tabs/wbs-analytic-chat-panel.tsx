@@ -17,6 +17,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
@@ -99,6 +100,7 @@ export function WbsAnalyticChatPanel({
   onCommitted,
 }: WbsAnalyticChatPanelProps) {
   const { locale, intlLocale } = useI18n();
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const lang: "pt" | "en" | "fr" =
     locale === "en" ? "en" : locale === "fr" ? "fr" : "pt";
 
@@ -296,14 +298,16 @@ export function WbsAnalyticChatPanel({
 
     let replaceExisting = false;
     if (existingCostItemsCount > 0) {
-      replaceExisting = window.confirm(
-        tri(
+      replaceExisting = await confirmAction({
+        message: tri(
           locale,
           `O projecto já possui ${existingCostItemsCount} itens de custo. Substituí-los por esta EAC/WBS (${active.length} itens)?`,
           `Project currently has ${existingCostItemsCount} cost items. Replace them with this analytical WBS (${active.length} items)?`,
           `Le projet contient déjà ${existingCostItemsCount} postes de coûts. Les remplacer par ce WBS analytique (${active.length} postes) ?`,
         ),
-      );
+        confirmLabel: tri(locale, "Substituir", "Replace", "Remplacer"),
+        danger: true,
+      });
     }
 
     setCommitting(true);
@@ -726,6 +730,7 @@ export function WbsAnalyticChatPanel({
           </div>
         </div>
       </div>
+      {confirmModalElement}
     </Card>
   );
 }

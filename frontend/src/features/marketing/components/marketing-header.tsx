@@ -124,7 +124,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
         >
           <BrandLogo variant="full" size="md" theme="light" href="/" priority />
 
-          <nav className="hidden items-center md:flex lg:gap-1" aria-label="Navegação principal">
+          <nav className="hidden items-center md:flex lg:gap-1" aria-label={tri(locale, "Navegação principal", "Primary navigation", "Navigation principale")}>
             {navItems.map((item) => (
               <div key={item.href} className="px-3 lg:px-4">
                 <NavLink
@@ -170,7 +170,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
             className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-800 shadow-sm transition hover:bg-zinc-50 md:hidden"
             aria-expanded={mobileOpen}
             aria-controls="landing-mobile-nav"
-            aria-label={mobileOpen ? "Fechar menu" : "Abrir menu"}
+            aria-label={mobileOpen ? tri(locale, "Fechar menu", "Close menu", "Fermer le menu") : tri(locale, "Abrir menu", "Open menu", "Ouvrir le menu")}
             onClick={() => setMobileOpen((o) => !o)}
           >
             {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -193,7 +193,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
             "absolute inset-0 bg-[#0a1a2e]/45 backdrop-blur-sm transition-opacity duration-300",
             mobileOpen ? "opacity-100" : "opacity-0",
           )}
-          aria-label="Fechar menu"
+          aria-label={tri(locale, "Fechar menu", "Close menu", "Fermer le menu")}
           onClick={closeMobile}
         />
         <div
@@ -202,7 +202,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
             mobileOpen ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0",
           )}
         >
-          <nav className="flex flex-col gap-0.5" aria-label="Navegação móvel">
+          <nav className="flex flex-col gap-0.5" aria-label={tri(locale, "Navegação móvel", "Mobile navigation", "Navigation mobile")}>
             {navItems.map((item) => (
               <NavLink
                 key={item.href}

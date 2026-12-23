@@ -7,6 +7,7 @@ import { Bot, Calculator, Database, Download, FileSpreadsheet, FileText, Pencil,
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -82,6 +83,7 @@ export function IngestionTab({
 }) {
   const { user } = useAuth();
   const { t, locale, intlLocale } = useI18n();
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const fileRef = useRef<HTMLInputElement>(null);
 
   function budgetStatusLabel(status: string): string {
@@ -781,14 +783,15 @@ export function IngestionTab({
           ? error.message
           : tri(locale, "Erro na ingestão automática", "Auto ingestion failed", "Échec de l'ingestion automatique");
       if (message.toLowerCase().includes("já tem itens") || message.toLowerCase().includes("already has items")) {
-        const ok = window.confirm(
-          tri(
+        const ok = await confirmAction({
+          message: tri(
             locale,
             "O projecto já tem itens. Substituir pelos itens da ingestão automática?",
             "This project already has items. Replace them with auto-ingestion items?",
             "Ce projet contient déjà des éléments. Les remplacer par ceux de l'ingestion automatique ?",
           ),
-        );
+          danger: true,
+        });
         if (ok) {
           setAutoRunning(false);
           await handleRunAuto(true);
@@ -1791,6 +1794,7 @@ export function IngestionTab({
         legalTableModal={legalTableModal}
         onCloseLegalTable={() => setLegalTableModal(false)}
       />
+      {confirmModalElement}
     </div>
   );
 }

@@ -261,7 +261,7 @@ export function LandingHeroOfficial() {
           type="button"
           onClick={prev}
           className="absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full border border-white/15 bg-white/10 p-2.5 text-white backdrop-blur-md hover:bg-white/20 sm:flex"
-          aria-label="Anterior"
+          aria-label={tri(locale, "Anterior", "Previous", "Précédent")}
         >
           <ChevronLeft className="h-5 w-5" />
         </button>
@@ -269,7 +269,7 @@ export function LandingHeroOfficial() {
           type="button"
           onClick={next}
           className="absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full border border-white/15 bg-white/10 p-2.5 text-white backdrop-blur-md hover:bg-white/20 sm:flex"
-          aria-label="Próximo"
+          aria-label={tri(locale, "Próximo", "Next", "Suivant")}
         >
           <ChevronRight className="h-5 w-5" />
         </button>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 
 function Bone({ className }: { className?: string }) {
@@ -7,8 +9,9 @@ function Bone({ className }: { className?: string }) {
 }
 
 export function DashboardSkeleton() {
+  const { locale } = useI18n();
   return (
-    <div className="mx-auto max-w-[1160px] space-y-4 pb-6" aria-busy="true" aria-label="A carregar dashboard">
+    <div className="mx-auto max-w-[1160px] space-y-4 pb-6" aria-busy="true" aria-label={tri(locale, "A carregar dashboard", "Loading dashboard", "Chargement du tableau de bord")}>
       {/* Hero + KPIs unificados */}
       <div className="relative overflow-visible rounded-2xl pb-1 shadow-lg">
         <div className="absolute inset-0 overflow-hidden rounded-2xl bg-[#071612]" />

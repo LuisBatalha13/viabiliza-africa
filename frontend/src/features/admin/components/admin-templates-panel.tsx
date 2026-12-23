@@ -5,6 +5,7 @@ import { Eye, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { Card } from "@/components/ui/card";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils/cn";
 export function AdminTemplatesPanel() {
   const { locale } = useI18n();
   const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const [items, setItems] = useState<BudgetTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [preview, setPreview] = useState<BudgetTemplate | null>(null);
@@ -49,7 +51,11 @@ export function AdminTemplatesPanel() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm(t3("Remover template?", "Delete template?", "Supprimer le modèle ?"))) return;
+    const confirmed = await confirmAction({
+      message: t3("Remover template?", "Delete template?", "Supprimer le modèle ?"),
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await adminApi.deleteBudgetTemplate(id);
       toast.success(t3("Removido", "Deleted", "Supprimé"));
@@ -131,6 +137,7 @@ export function AdminTemplatesPanel() {
           </div>
         ) : null}
       </Modal>
+      {confirmModalElement}
     </div>
   );
 }

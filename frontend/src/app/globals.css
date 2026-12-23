@@ -3597,8 +3597,8 @@ html[data-theme-mode="dark"] .va-themed-shell header .va-header-pill:hover {
 
 /* Cartões, Fundos Brancos e Superfícies Neutras dentro do Conteúdo Principal, Modais e Drawer */
 html[data-theme-mode="dark"] .va-themed-shell .va-project-panel,
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel)[class*="bg-white"]:not(.va-light-surface),
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="bg-white"]:not(.va-light-surface):not(.va-light-surface *) {
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel)[class*="bg-white"]:not([class*="bg-white/"]):not(.va-light-surface),
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="bg-white"]:not([class*="bg-white/"]):not(.va-light-surface):not(.va-light-surface *) {
   background-color: var(--card);
   border-color: var(--border);
   color: var(--foreground);
@@ -3673,10 +3673,10 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-indigo-9"], [class*="text-indigo-8"], [class*="text-indigo-7"], [class*="text-violet-9"], [class*="text-violet-8"], [class*="text-violet-7"]):not(.va-light-surface *) {
   color: #c4b5fd;
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-[#0B2265]"], [class*="text-[#011636]"], [class*="text-[#0059B2]"], [class*="text-[#0a1a2e]"], [class*="text-[#07162c]"]):not(.va-light-surface *):not(.va-preserve-ink) {
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-[#0B2265]"], [class*="text-[#0B1F3A]"], [class*="text-[#0B4F6C]"], [class*="text-[#011636]"], [class*="text-[#0059B2]"], [class*="text-[#0a1a2e]"], [class*="text-[#07162c]"]):not(.va-light-surface *):not(.va-preserve-ink) {
   color: #93c5fd;
 }
-html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="text-[#00777f]"]:not(.va-light-surface *):not(.va-preserve-ink) {
+html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="text-[#00777f]"], [class*="text-[#115e59]"]):not(.va-light-surface *):not(.va-preserve-ink) {
   color: #2dd4bf;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="text-[#047857]"]:not(.va-light-surface *):not(.va-preserve-ink) {

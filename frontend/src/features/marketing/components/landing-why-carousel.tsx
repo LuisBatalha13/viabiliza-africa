@@ -126,7 +126,7 @@ export function LandingWhyCarousel() {
                       whileHover={{ scale: 1.1, backgroundColor: "#047857", color: "#fff" }}
                       whileTap={{ scale: 0.95 }}
                       className="rounded-full border border-zinc-200 p-2.5"
-                      aria-label="Anterior"
+                      aria-label={tri(locale, "Anterior", "Previous", "Précédent")}
                     >
                       <ChevronLeft className="h-5 w-5" />
                     </motion.button>
@@ -136,7 +136,7 @@ export function LandingWhyCarousel() {
                       whileHover={{ scale: 1.1, backgroundColor: "#047857", color: "#fff" }}
                       whileTap={{ scale: 0.95 }}
                       className="rounded-full border border-zinc-200 p-2.5"
-                      aria-label="Próximo"
+                      aria-label={tri(locale, "Próximo", "Next", "Suivant")}
                     >
                       <ChevronRight className="h-5 w-5" />
                     </motion.button>

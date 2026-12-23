@@ -11,6 +11,7 @@ import { BankInstitutionSelect } from "@/features/financier/components/bank-inst
 import { findAngolanBank } from "@/lib/data/angolan-banks";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
 import { BankLogoBadge } from "@/features/financier/components/bank-logo-badge";
 import { FinancierStatusPill } from "@/features/financier/components/financier-status-pill";
 import { financierApi } from "@/lib/api/financier-api";
@@ -33,7 +34,7 @@ function workflowStep(active: boolean, done: boolean) {
 
 export function ProjectFinancingTab({ project }: { project: Project }) {
   const { user } = useAuth();
-  const { t, formatMoney } = useI18n();
+  const { t, locale, formatMoney } = useI18n();
   const [items, setItems] = useState<FinancingListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
@@ -236,7 +237,7 @@ export function ProjectFinancingTab({ project }: { project: Project }) {
           <p className="mt-1 text-xs text-[var(--muted)]">{t("terminal.integrationSubtitle")}</p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <Input
-              label="ERP / Facturação"
+              label={tri(locale, "ERP / Facturação", "ERP / Invoicing", "ERP / Facturation")}
               value={erpLabel}
               onChange={(e) => setErpLabel(e.target.value)}
               placeholder="Ex.: Primavera, SAP, PHC"

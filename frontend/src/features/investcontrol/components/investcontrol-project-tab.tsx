@@ -34,6 +34,7 @@ import type {
 } from "@/lib/types/investcontrol";
 import type { Project } from "@/lib/types/project";
 import { cn } from "@/lib/utils/cn";
+import { safeFixed } from "@/lib/utils/number-format";
 
 type SubView = "evm" | "variance" | "changes" | "covenants";
 
@@ -442,7 +443,7 @@ export function InvestControlProjectTab({
               {tri(locale, `Baseline v${baseline.version} Congelada`, `Baseline v${baseline.version} Frozen`, `Référentiel v${baseline.version} Figé`)}
             </span>
             <span className="text-[11px] text-slate-300">
-              SHA-256 · {baseline.baseline_hash.slice(0, 12)}…
+              SHA-256 · {(baseline.baseline_hash ?? "").slice(0, 12) || "—"}…
             </span>
             {data.disbursement_blocked_by_covenants ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/90 px-2.5 py-0.5 text-[11px] font-bold text-white">
@@ -454,12 +455,12 @@ export function InvestControlProjectTab({
             Terminal ViabilizA+ InvestControl 360 — {project.name}
           </h2>
           <p className="text-xs text-slate-200">
-            {tri(locale, "Alvo Estudo", "Study Target", "Cible Étude")}: {tri(locale, "VAL", "NPV", "VAN")} {fmt(baseline.target_npv)} · {tri(locale, "TIR", "IRR", "TRI")} {baseline.target_irr_pct.toFixed(1)}% · DSCR {baseline.target_dscr.toFixed(2)}x
+            {tri(locale, "Alvo Estudo", "Study Target", "Cible Étude")}: {tri(locale, "VAL", "NPV", "VAN")} {fmt(baseline.target_npv)} · {tri(locale, "TIR", "IRR", "TRI")} {safeFixed(baseline.target_irr_pct, 1)}% · DSCR {safeFixed(baseline.target_dscr, 2)}x
             {data.live_impact ? (
               <>
                 {"  "}|{"  "}
                 <span className="font-semibold text-amber-200">
-                  {tri(locale, "Pós-Desvios", "Post-Variance", "Post-Écarts")}: {tri(locale, "TIR", "IRR", "TRI")} {data.live_impact.simulated_irr_pct.toFixed(1)}% · DSCR {data.live_impact.live_dscr.toFixed(2)}x
+                  {tri(locale, "Pós-Desvios", "Post-Variance", "Post-Écarts")}: {tri(locale, "TIR", "IRR", "TRI")} {safeFixed(data.live_impact.simulated_irr_pct, 1)}% · DSCR {safeFixed(data.live_impact.live_dscr, 2)}x
                 </span>
               </>
             ) : null}
@@ -501,11 +502,11 @@ export function InvestControlProjectTab({
         <div className="rounded-xl border border-slate-200 bg-white p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "AC (Realizado)", "AC (Actual Cost)", "AC (Coût Réel)")}</p>
           <p className="mt-1 text-lg font-bold tabular-nums text-amber-700">{fmt(evm.ac)}</p>
-          <p className="text-[11px] text-slate-500">{tri(locale, "Queima CAPEX", "CAPEX Burn", "Consommation CAPEX")}: {evm.capex_burn_pct.toFixed(1)}%</p>
+          <p className="text-[11px] text-slate-500">{tri(locale, "Queima CAPEX", "CAPEX Burn", "Consommation CAPEX")}: {safeFixed(evm.capex_burn_pct, 1)}%</p>
         </div>
         <div className="rounded-xl border border-slate-200 bg-white p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Avanço Físico (EV)", "Physical Progress (EV)", "Avancement Physique (VA)")}</p>
-          <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">{evm.weighted_physical_pct.toFixed(1)}%</p>
+          <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">{safeFixed(evm.weighted_physical_pct, 1)}%</p>
           <p className="text-[11px] text-slate-500">EV: {fmt(evm.ev)}</p>
         </div>
         <div className={cn("rounded-xl border p-3.5", cpiHealthy ? "border-emerald-200 bg-emerald-50/40" : "border-rose-200 bg-rose-50/50")}>
@@ -611,12 +612,12 @@ export function InvestControlProjectTab({
                     <span className="font-semibold text-slate-800">
                       {w.wbs_code} · {w.title}
                     </span>
-                    <span className="font-bold tabular-nums text-[#0B2265]">{w.physical_pct.toFixed(0)}%</span>
+                    <span className="font-bold tabular-nums text-[#0B2265]">{safeFixed(w.physical_pct, 0)}%</span>
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                     <div
                       className="h-full rounded-full bg-[#0B2265] transition-[width] duration-200 ease-out"
-                      style={{ width: `${Math.min(100, Math.max(0, w.physical_pct))}%` }}
+                      style={{ width: `${Math.min(100, Math.max(0, Number(w.physical_pct) || 0))}%` }}
                     />
                   </div>
                 </div>
@@ -874,7 +875,7 @@ export function InvestControlProjectTab({
             <div className="text-xs text-slate-700">
               {chgSim ? (
                 <span>
-                  {tri(locale, "VAL Simulado", "Simulated NPV", "VAN Simulée")}: <b>{fmt(chgSim.simulated_npv)}</b> · {tri(locale, "TIR", "IRR", "TRI")}: <b>{chgSim.simulated_irr_pct.toFixed(1)}%</b> ({chgSim.delta_irr_pp >= 0 ? "+" : ""}{chgSim.delta_irr_pp.toFixed(2)} pp) · DSCR: <b>{chgSim.simulated_dscr.toFixed(2)}x</b>
+                  {tri(locale, "VAL Simulado", "Simulated NPV", "VAN Simulée")}: <b>{fmt(chgSim.simulated_npv)}</b> · {tri(locale, "TIR", "IRR", "TRI")}: <b>{safeFixed(chgSim.simulated_irr_pct, 1)}%</b> ({Number(chgSim.delta_irr_pp ?? 0) >= 0 ? "+" : ""}{safeFixed(chgSim.delta_irr_pp, 2)} pp) · DSCR: <b>{safeFixed(chgSim.simulated_dscr, 2)}x</b>
                 </span>
               ) : (
                 <span>

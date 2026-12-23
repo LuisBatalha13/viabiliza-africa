@@ -124,7 +124,7 @@ export function LandingProcessSection() {
               >
                 <Link
                   href="/signup"
-                  aria-label="Ver demonstração"
+                  aria-label={tri(locale, "Ver demonstração", "Watch demo", "Voir la démo")}
                   className="flex h-20 w-20 items-center justify-center rounded-full bg-[#047857] text-white shadow-2xl ring-4 ring-white/20"
                 >
                   <Play className="h-8 w-8 fill-white" />

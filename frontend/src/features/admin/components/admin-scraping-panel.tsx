@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { useConfirmDialog } from "@/components/ui/confirm-modal";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
@@ -20,6 +21,7 @@ import { formatDateTime } from "@/lib/utils/format";
 export function AdminScrapingPanel() {
   const { locale, intlLocale } = useI18n();
   const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
+  const { confirmAction, confirmModalElement } = useConfirmDialog();
   const [items, setItems] = useState<ScrapingSource[]>([]);
   const [logs, setLogs] = useState<Array<{ action?: string; created_at: string; entity_type?: string }>>([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +74,11 @@ export function AdminScrapingPanel() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm(t3("Remover fonte?", "Delete source?", "Supprimer la source ?"))) return;
+    const confirmed = await confirmAction({
+      message: t3("Remover fonte?", "Delete source?", "Supprimer la source ?"),
+      danger: true,
+    });
+    if (!confirmed) return;
     try {
       await adminApi.deleteScrapingSource(id);
       toast.success(t3("Removida", "Deleted", "Supprimée"));
@@ -153,6 +159,7 @@ export function AdminScrapingPanel() {
           <Input label={t3("País ISO (AO, ZA, MZ, SADC)", "Country ISO (AO, ZA, MZ, SADC)", "Pays ISO (AO, ZA, MZ, SADC)")} value={form.country} onChange={(e) => setForm({ ...form, country: e.target.value.toUpperCase() })} maxLength={5} />
         </div>
       </Modal>
+      {confirmModalElement}
     </div>
   );
 }
