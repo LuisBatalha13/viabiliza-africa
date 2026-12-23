@@ -524,3 +524,25 @@ export interface ErpQuarantineResponse {
   sync_runs: ErpSyncRunItem[];
   totals: { prices: number; sync_runs: number };
 }
+
+export interface ContabilizaSectorBenchmarkItem {
+  country_code: string;
+  sector: string;
+  currency: string;
+  sample_entries: number;
+  total_employees_covered: number;
+  weighted_avg_gross_salary: number | null;
+  weighted_avg_inss_employer_pct: number | null;
+  weighted_avg_inss_employee_pct: number | null;
+  weighted_avg_total_personnel_cost: number | null;
+  quality_class: "D3" | "D4" | string;
+}
+
+export interface ContabilizaSectorBenchmarksResponse {
+  provider: string;
+  min_k_anonymity: number;
+  zero_pii_guarantee: boolean;
+  legal_basis: string;
+  total_sectors: number;
+  items: ContabilizaSectorBenchmarkItem[];
+}
