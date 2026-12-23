@@ -880,3 +880,86 @@ def review_erp_quarantined_price(price_id: str):
     container: Container = connect_bp.container  # type: ignore[attr-defined]
     res = container.erp_hub_repository.review_quarantined_price(pid, decision=decision)
     return jsonify(res), 200
+
+
+@connect_bp.get("/connect/erp/contabiliza/sector-benchmarks")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def get_contabiliza_sector_benchmarks():
+    """Agrega benchmarks sectoriais de RH/INSS (k>=5, zero PII — Lei n.º 22/11 APD Angola)."""
+    from app.infrastructure.erp.connectors.contabiliza_connector import MIN_K_ANONYMITY
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    country_filter = (request.args.get("country") or "ALL").strip().upper()
+    rows = container.erp_hub_repository.list_payroll_benchmarks(
+        country_code=country_filter if country_filter != "ALL" else None,
+        only_k_safe=True,
+        limit=100,
+    )
+    buckets: dict[tuple[str, str, str], dict] = {}
+    for row in rows:
+        count = int(row.get("active_employees_count") or 0)
+        if not row.get("k_anonymity_passed") or count < MIN_K_ANONYMITY:
+            continue
+        key = (
+            str(row.get("country_code") or "AO").upper(),
+            str(row.get("sector") or "geral").strip().lower(),
+            str(row.get("currency") or "AOA").upper(),
+        )
+        b = buckets.setdefault(
+            key,
+            {
+                "country_code": key[0],
+                "sector": key[1],
+                "currency": key[2],
+                "sample_entries": 0,
+                "total_employees_covered": 0,
+                "_sal_w": 0.0,
+                "_sal_n": 0,
+                "_inss_emp_w": 0.0,
+                "_inss_emp_n": 0,
+                "_inss_ee_w": 0.0,
+                "_inss_ee_n": 0,
+                "_tot_cost_w": 0.0,
+                "_tot_cost_n": 0,
+            },
+        )
+        b["sample_entries"] += 1
+        b["total_employees_covered"] += count
+        for src_k, w_k, n_k in (
+            ("avg_gross_salary", "_sal_w", "_sal_n"),
+            ("avg_inss_employer_pct", "_inss_emp_w", "_inss_emp_n"),
+            ("avg_inss_employee_pct", "_inss_ee_w", "_inss_ee_n"),
+            ("avg_total_personnel_cost", "_tot_cost_w", "_tot_cost_n"),
+        ):
+            val = row.get(src_k)
+            if val is not None:
+                b[w_k] += float(val) * count
+                b[n_k] += count
+
+    items = []
+    for b in buckets.values():
+        items.append(
+            {
+                "country_code": b["country_code"],
+                "sector": b["sector"],
+                "currency": b["currency"],
+                "sample_entries": b["sample_entries"],
+                "total_employees_covered": b["total_employees_covered"],
+                "weighted_avg_gross_salary": round(b["_sal_w"] / b["_sal_n"], 2) if b["_sal_n"] else None,
+                "weighted_avg_inss_employer_pct": round(b["_inss_emp_w"] / b["_inss_emp_n"], 4) if b["_inss_emp_n"] else None,
+                "weighted_avg_inss_employee_pct": round(b["_inss_ee_w"] / b["_inss_ee_n"], 4) if b["_inss_ee_n"] else None,
+                "weighted_avg_total_personnel_cost": round(b["_tot_cost_w"] / b["_tot_cost_n"], 2) if b["_tot_cost_n"] else None,
+                "quality_class": "D3" if b["sample_entries"] >= 3 else "D4",
+            }
+        )
+    items.sort(key=lambda x: (x["country_code"], -x["total_employees_covered"]))
+    return jsonify(
+        {
+            "provider": "contabiliza",
+            "min_k_anonymity": MIN_K_ANONYMITY,
+            "zero_pii_guarantee": True,
+            "legal_basis": "Lei n.º 22/11 (APD Angola)",
+            "total_sectors": len(items),
+            "items": items,
+        }
+    ), 200

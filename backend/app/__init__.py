@@ -1,4 +1,7 @@
-from flask import Flask, jsonify, request
+import re
+from uuid import uuid4
+
+from flask import Flask, g, jsonify, request
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import Config
@@ -62,8 +65,8 @@ def create_app(config: Config | None = None) -> Flask:
         origins=cfg.CORS_ORIGINS,
         supports_credentials=True,
         methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Terminal-Api-Key", "X-Viabiliza-Api-Key", "X-Summit-Token"],
-        expose_headers=["Content-Disposition"],
+        allow_headers=["Content-Type", "Authorization", "X-Requested-With", "X-Request-ID", "X-Terminal-Api-Key", "X-Viabiliza-Api-Key", "X-Summit-Token"],
+        expose_headers=["Content-Disposition", "X-Request-ID"],
         intercept_exceptions=True,
     )
 
@@ -132,17 +135,34 @@ def create_app(config: Config | None = None) -> Flask:
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)
 
+    _req_id_re = re.compile(r"^[A-Za-z0-9._-]{4,64}$")
+
+    @app.before_request
+    def _attach_correlation_id():
+        incoming = (request.headers.get("X-Request-ID") or "").strip()
+        g.request_id = incoming if _req_id_re.match(incoming) else uuid4().hex[:16]
+
     @app.after_request
     def _apply_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        req_id = getattr(g, "request_id", None)
+        if req_id:
+            response.headers.setdefault("X-Request-ID", req_id)
         if request.path.startswith("/api/v1/auth/"):
             response.headers.setdefault("Cache-Control", "no-store")
         return response
 
     @app.get("/health")
     def health():
-        return jsonify({"status": "ok", "service": "viabiliza-africa-api"}), 200
+        return jsonify(
+            {
+                "status": "ok",
+                "service": "viabiliza-africa-api",
+                "vfta_release": "2026.12",
+                "request_id": getattr(g, "request_id", None),
+            }
+        ), 200
 
     return app
