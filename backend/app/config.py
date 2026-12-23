@@ -126,6 +126,17 @@ class Config:
     BDA_API_URL: str = field(default_factory=lambda: os.getenv("BDA_API_URL", "").strip())
     BDA_API_KEY: str = field(default_factory=lambda: os.getenv("BDA_API_KEY", "").strip())
 
+    # Hub ERP/CRM — Contabiliza (segredos exclusivamente por env/DB cifrada)
+    CONTABILIZA_BASE_URL: str = field(
+        default_factory=lambda: os.getenv("CONTABILIZA_BASE_URL", "https://contabiliza.website").strip()
+    )
+    CONTABILIZA_API_KEY: str = field(
+        default_factory=lambda: os.getenv("CONTABILIZA_API_KEY", "").strip()
+    )
+    CONTABILIZA_WEBHOOK_SECRET: str = field(
+        default_factory=lambda: os.getenv("CONTABILIZA_WEBHOOK_SECRET", "").strip()
+    )
+
     REPORT_SHARE_BASE_URL: str = field(
         default_factory=lambda: _prod_or_local(
             "REPORT_SHARE_BASE_URL",

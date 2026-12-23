@@ -410,3 +410,201 @@ def get_external_benchmarks_status():
         city=request.args.get("city"),
     )
     return jsonify(res), 200
+
+
+# ── Hub Universal ERP/CRM — Conector Contabiliza (read-only + HMAC webhook) ──
+
+
+def _build_contabiliza_connector(container: Container):
+    from app.infrastructure.erp.connectors.contabiliza_connector import ContabilizaConnector
+
+    cfg = container.integration_config_service.get_contabiliza_config()
+    return (
+        ContabilizaConnector(base_url=cfg["base_url"], api_key=cfg["api_key"]),
+        cfg,
+    )
+
+
+@connect_bp.get("/connect/erp/contabiliza/manifest")
+@require_auth
+def get_contabiliza_manifest():
+    """Consulta o manifesto público de auto-descoberta do Contabiliza."""
+    from app.infrastructure.erp.connectors.base_connector import ErpConnectorError
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    connector, cfg = _build_contabiliza_connector(container)
+    try:
+        manifest = connector.fetch_manifest()
+    except ErpConnectorError as exc:
+        return jsonify({"error": {"code": "erp_upstream_error", "message": str(exc)}}), 502
+    return jsonify({"provider": "contabiliza", "base_url": cfg["base_url"], "manifest": manifest}), 200
+
+
+@connect_bp.get("/connect/erp/contabiliza/companies")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def list_contabiliza_companies():
+    """Lista empresas do escritório com consentimento opt-in activo no Contabiliza."""
+    from app.infrastructure.erp.connectors.base_connector import ErpConnectorError
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    connector, cfg = _build_contabiliza_connector(container)
+    if not cfg["api_key"]:
+        return jsonify(
+            {
+                "error": {
+                    "code": "erp_not_configured",
+                    "message": "CONTABILIZA_API_KEY não configurada no servidor.",
+                }
+            }
+        ), 503
+    try:
+        companies = connector.list_companies()
+    except ErpConnectorError as exc:
+        return jsonify({"error": {"code": "erp_upstream_error", "message": str(exc)}}), 502
+    return jsonify({"provider": "contabiliza", "items": companies, "total": len(companies)}), 200
+
+
+@connect_bp.post("/connect/erp/contabiliza/sync")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def sync_contabiliza_packs():
+    """Extrai e normaliza packs do Contabiliza com validação VFTA & anonimização APD (k>=5)."""
+    from datetime import datetime, timezone
+
+    from app.infrastructure.erp.connectors.base_connector import ErpConnectorError
+    from app.infrastructure.erp.connectors.contabiliza_connector import (
+        normalize_financial_pack,
+        normalize_hr_pack_aggregated,
+        normalize_sales_pack_prices,
+        normalize_valuation_inputs,
+    )
+
+    body = request.get_json(silent=True) or {}
+    company_id = str(body.get("company_id") or body.get("companyId") or "").strip()
+    if not company_id:
+        raise ValidationError("Parâmetro 'company_id' obrigatório.")
+    year = parse_int_param(body.get("year"), "year", default=datetime.now(timezone.utc).year, min_val=2000, max_val=2100) or 2026
+    raw_packs = body.get("packs")
+    allowed_packs = ("financial_pack", "valuation_inputs", "sales_pack", "hr_pack")
+    if isinstance(raw_packs, list) and raw_packs:
+        packs = [str(p).strip().lower() for p in raw_packs if str(p).strip().lower() in allowed_packs]
+        if not packs:
+            raise ValidationError(f"Packs inválidos. Permitidos: {', '.join(allowed_packs)}.")
+    else:
+        packs = list(allowed_packs)
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    connector, cfg = _build_contabiliza_connector(container)
+    if not cfg["api_key"]:
+        return jsonify(
+            {
+                "error": {
+                    "code": "erp_not_configured",
+                    "message": "CONTABILIZA_API_KEY não configurada no servidor.",
+                }
+            }
+        ), 503
+
+    results: dict = {}
+    errors: dict = {}
+    for pack in packs:
+        try:
+            if pack == "financial_pack":
+                results[pack] = normalize_financial_pack(connector.fetch_financial_pack(company_id, year))
+            elif pack == "valuation_inputs":
+                results[pack] = normalize_valuation_inputs(connector.fetch_valuation_inputs(company_id, year))
+            elif pack == "sales_pack":
+                results[pack] = normalize_sales_pack_prices(connector.fetch_sales_pack(company_id, year))
+            elif pack == "hr_pack":
+                results[pack] = normalize_hr_pack_aggregated(connector.fetch_hr_pack(company_id, year))
+        except ErpConnectorError as exc:
+            errors[pack] = str(exc)
+
+    if body.get("persist") and "financial_pack" in results:
+        fin = results["financial_pack"]
+        canon = fin.get("canonical") or {}
+        try:
+            container.connect_cost_repository.save_normalized_feed(
+                {
+                    "owner_id": g.current_user.id,
+                    "feed_kind": "erp",
+                    "source_system": "contabiliza",
+                    "company_name": str(canon.get("company") or company_id),
+                    "period_label": str(year),
+                    "currency": str(canon.get("currency") or "AOA"),
+                    "canonical_payload": canon,
+                    "raw_mapping_stats": fin.get("vfta_meta") or {},
+                }
+            )
+        except Exception as exc:
+            errors["persist"] = f"Feed normalizado mas falhou persistência: {type(exc).__name__}"
+
+    status = 200 if results else 502
+    return jsonify(
+        {
+            "provider": "contabiliza",
+            "company_id": company_id,
+            "year": year,
+            "packs": results,
+            "errors": errors,
+        }
+    ), status
+
+
+@connect_bp.post("/connect/webhooks/contabiliza")
+def receive_contabiliza_webhook():
+    """Recebe eventos push do Contabiliza autenticados por HMAC-SHA256 (`X-Contabiliza-Signature`)."""
+    from app.infrastructure.erp.connectors.contabiliza_connector import (
+        ALLOWED_CONTABILIZA_WEBHOOK_EVENTS,
+        payload_sha256,
+        verify_contabiliza_webhook_signature,
+    )
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    cfg = container.integration_config_service.get_contabiliza_config()
+    secret = cfg.get("webhook_secret") or ""
+    if not secret:
+        return jsonify(
+            {
+                "error": {
+                    "code": "webhook_secret_not_configured",
+                    "message": "CONTABILIZA_WEBHOOK_SECRET não configurado (fail-closed).",
+                }
+            }
+        ), 503
+
+    raw_body = request.get_data(cache=True) or b""
+    sig = request.headers.get("X-Contabiliza-Signature")
+    if not verify_contabiliza_webhook_signature(raw_body, sig, secret):
+        return jsonify(
+            {"error": {"code": "invalid_signature", "message": "Assinatura HMAC inválida."}}
+        ), 401
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8")) if raw_body else {}
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return jsonify({"error": {"code": "invalid_json", "message": "Payload JSON inválido."}}), 400
+    if not isinstance(payload, dict):
+        return jsonify({"error": {"code": "invalid_json", "message": "Payload deve ser objecto JSON."}}), 400
+
+    event_name = str(payload.get("event") or payload.get("type") or "").strip().lower()
+    if event_name not in ALLOWED_CONTABILIZA_WEBHOOK_EVENTS:
+        return jsonify(
+            {
+                "error": {
+                    "code": "unsupported_event",
+                    "message": f"Evento não suportado: '{event_name}'.",
+                }
+            }
+        ), 400
+
+    company_id = str(payload.get("companyId") or payload.get("company_id") or "").strip()
+    digest = payload_sha256(payload)
+    return jsonify(
+        {
+            "accepted": True,
+            "provider": "contabiliza",
+            "event": event_name,
+            "company_id": company_id or None,
+            "payload_sha256": digest,
+        }
+    ), 202

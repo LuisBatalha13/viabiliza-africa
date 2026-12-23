@@ -67,6 +67,7 @@ class FinancierPortfolioLoader:
             raise AuthorizationError("Sem acesso ao portal do financiador")
 
         bank_filter = self._policy.portfolio_bank_code(actor)
+        project_cache: dict[UUID, Project] = {}
         if actor.role.value == "admin":
             financings = self._financing.list_all_active()
         elif bank_filter:
@@ -79,15 +80,19 @@ class FinancierPortfolioLoader:
                     ProjectFilters(owner_id=owner_id), limit=200, offset=0
                 )
                 for p in owned:
+                    project_cache[p.id] = p
                     financings.extend(self._financing.find_by_project(p.id))
 
         visible: list[ProjectFinancing] = []
         for f in financings:
             if not f.is_portfolio_active():
                 continue
-            project = self._projects.find_by_id(f.project_id)
+            project = project_cache.get(f.project_id)
             if project is None:
-                continue
+                project = self._projects.find_by_id(f.project_id)
+                if project is None:
+                    continue
+                project_cache[f.project_id] = project
             if not self._policy.can_view_financing(actor, f, project=project):
                 continue
             visible.append(f)
@@ -117,10 +122,12 @@ class FinancierPortfolioLoader:
             f = self._financing.update_monitoring_status(f.id, status)
 
         pending_disb = self._disbursements.count_pending_by_financing(f.id)
-        pending_docs = self._documents.count_pending_by_financing(f.id)
+        # V-PERF-02: uma única leitura de documentos substitui count_pending + list duplicados
+        docs = self._documents.list_by_financing(f.id)
+        pending_docs = sum(1 for d in docs if d.validation_status == "pending")
         pending_meas = sum(
             1
-            for d in self._documents.list_by_financing(f.id)
+            for d in docs
             if d.doc_type == "measurement" and d.validation_status == "pending"
         )
 

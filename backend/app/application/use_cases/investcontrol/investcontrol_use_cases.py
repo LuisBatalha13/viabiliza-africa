@@ -469,12 +469,23 @@ class ListInvestControlPortfolioUseCase:
             raise EntityNotFoundError("Utilizador", str(actor_id))
 
         baselines = self._ic.list_projects_with_active_baseline()
+        project_cache: dict[UUID, object | None] = {}
+        is_admin = actor.role.value == "admin"
         items: list[dict] = []
         for b in baselines:
-            proj = self._projects.find_by_id(b.project_id)
+            if b.project_id in project_cache:
+                proj = project_cache[b.project_id]
+            else:
+                proj = self._projects.find_by_id(b.project_id)
+                project_cache[b.project_id] = proj
             if proj is None or proj.is_deleted:
                 continue
-            is_shared = self._shares.find_by_project_and_user(proj.id, actor_id) is not None
+            # V-PERF-02: evita consulta de partilha quando admin ou proprietário directo
+            is_shared = (
+                False
+                if (is_admin or proj.owner_id == actor_id)
+                else (self._shares.find_by_project_and_user(proj.id, actor_id) is not None)
+            )
             if not self._policy.can_view(actor, proj, is_shared=is_shared):
                 continue
             tasks = self._tasks.find_by_project(proj.id)

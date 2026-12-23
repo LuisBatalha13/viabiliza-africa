@@ -19,6 +19,7 @@ import xml.etree.ElementTree as ET
 from openpyxl import load_workbook
 
 SUPPORTED_ERP_SYSTEMS = (
+    "contabiliza",
     "sap",
     "primavera",
     "sage",

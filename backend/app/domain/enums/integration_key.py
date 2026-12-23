@@ -6,6 +6,7 @@ class IntegrationKey(str, Enum):
     BDA = "bda"
     SMTP = "smtp"
     TRELLO = "trello"
+    CONTABILIZA = "contabiliza"
 
     @classmethod
     def values(cls) -> list[str]:
