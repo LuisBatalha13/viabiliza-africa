@@ -3857,3 +3857,30 @@ html[data-theme-mode="dark"] .va-bottom-nav [class*="text-teal-8"] {
 html[data-theme-resolved="aurora"] .va-themed-shell main :is(.rounded-2xl, .rounded-xl):not(.va-light-surface *) {
   backdrop-filter: blur(12px);
 }
+
+/* ══ Viabiliza Wise-Minimal UI (skill permanente: .agents/skills/viabiliza-wise-minimal-ui) ══ */
+/* Vidro fumado legível em modais no modo escuro / COMFAR 4 */
+html[data-theme-mode="dark"] .va-modal-surface {
+  background-color: rgba(17, 23, 21, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+/* Autofill escuro blindado (Chrome/Edge) em todos os temas escuros */
+html[data-theme-mode="dark"] input:-webkit-autofill,
+html[data-theme-mode="dark"] input:-webkit-autofill:hover,
+html[data-theme-mode="dark"] input:-webkit-autofill:focus,
+html[data-theme-mode="dark"] textarea:-webkit-autofill,
+html[data-theme-mode="dark"] select:-webkit-autofill {
+  -webkit-box-shadow: inset 0 0 0 1000px #161a19;
+  box-shadow: inset 0 0 0 1000px #161a19;
+  -webkit-text-fill-color: #f3f6f4;
+  caret-color: #f3f6f4;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Números financeiros alinhados */
+.va-tabular-money {
+  font-variant-numeric: tabular-nums;
+}

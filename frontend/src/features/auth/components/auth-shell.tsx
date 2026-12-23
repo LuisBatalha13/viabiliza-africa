@@ -61,15 +61,15 @@ export function AuthShell({
         <div className="mx-auto flex w-full max-w-[440px] flex-1 flex-col justify-start sm:max-w-[460px] lg:justify-center">
           <AuthSlideshowMobile />
 
-          <h1 className="shrink-0 font-[family-name:var(--font-auth-display)] text-[1.75rem] font-bold leading-tight text-[#0f172a] sm:text-[2rem] lg:text-[2.125rem]">
+          <h1 className="shrink-0 font-[family-name:var(--font-auth-display)] text-[1.75rem] font-semibold leading-tight tracking-[-0.02em] text-[#111312] sm:text-[2rem] lg:text-[2.125rem]">
             {title}
           </h1>
 
           <Link
             href="/#summit-2028"
-            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-amber-300/60 bg-gradient-to-r from-[#07162c] to-[#044d3c] px-3.5 py-2 text-xs text-white shadow-xs transition hover:opacity-95"
+            className="mt-3 inline-flex items-center gap-2 rounded-xl border border-black/10 bg-[#111413] px-3.5 py-2 text-xs text-white transition-colors duration-150 ease-out hover:bg-[#1b2220]"
           >
-            <span className="rounded-md bg-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-950">
+            <span className="rounded-md bg-[#10B981] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#041A12]">
               Summit 2028
             </span>
             <span className="truncate font-medium">
