@@ -128,7 +128,7 @@ class Config:
 
     # Hub ERP/CRM — Contabiliza (segredos exclusivamente por env/DB cifrada)
     CONTABILIZA_BASE_URL: str = field(
-        default_factory=lambda: os.getenv("CONTABILIZA_BASE_URL", "https://contabiliza.website").strip()
+        default_factory=lambda: os.getenv("CONTABILIZA_BASE_URL", "https://www.contabiliza.website").strip()
     )
     CONTABILIZA_API_KEY: str = field(
         default_factory=lambda: os.getenv("CONTABILIZA_API_KEY", "").strip()

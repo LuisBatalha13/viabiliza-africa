@@ -32,6 +32,7 @@ ALLOWED_CONTABILIZA_WEBHOOK_EVENTS: frozenset[str] = frozenset(
         "invoice.paid",
         "journal.posted",
         "cashflow.low_alert",
+        "tax.deadline",
     }
 )
 
@@ -322,11 +323,14 @@ class ContabilizaConnector(BaseErpCrmConnector):
     def __init__(
         self,
         *,
-        base_url: str = "https://contabiliza.website",
+        base_url: str = "https://www.contabiliza.website",
         api_key: str = "",
         timeout: float = 15.0,
     ) -> None:
-        self._base_url = (base_url or "https://contabiliza.website").strip().rstrip("/")
+        raw_base = (base_url or "https://www.contabiliza.website").strip().rstrip("/")
+        if raw_base.lower() == "https://contabiliza.website":
+            raw_base = "https://www.contabiliza.website"
+        self._base_url = raw_base
         self._api_key = (api_key or "").strip()
         self._timeout = float(timeout)
 

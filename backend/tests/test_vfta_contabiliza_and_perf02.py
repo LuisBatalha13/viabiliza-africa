@@ -70,9 +70,49 @@ class TestMigration075AndConfig(unittest.TestCase):
         )
         svc = IntegrationConfigService(repo, cfg)
         out = svc.get_contabiliza_config()
-        self.assertEqual(out["base_url"], "https://contabiliza.website")
+        self.assertEqual(out["base_url"], "https://www.contabiliza.website")
         self.assertEqual(out["api_key"], "env-test-key")
         self.assertEqual(out["webhook_secret"], "env-wh-secret")
+
+    def test_erp_hub_repository_enforces_k_anonymity_on_insert(self):
+        from app.infrastructure.supabase.erp_hub_repository import SupabaseErpHubRepository
+
+        inserted: list[dict] = []
+
+        class _Tbl:
+            def insert(self, payload):
+                inserted.append(dict(payload))
+                return SimpleNamespace(execute=lambda: SimpleNamespace(data=[payload]))
+
+        repo = SupabaseErpHubRepository(SimpleNamespace(table=lambda _n: _Tbl()))
+        repo.save_payroll_benchmark(
+            country_code="AO",
+            province="Luanda",
+            sector="industria",
+            period_ym="2026-12",
+            currency="AOA",
+            active_employees_count=3,
+            avg_gross_salary=900000.0,
+            avg_total_personnel_cost=972000.0,
+        )
+        self.assertFalse(inserted[-1]["k_anonymity_passed"])
+        self.assertIsNone(inserted[-1]["avg_gross_salary"])
+        self.assertIsNone(inserted[-1]["avg_total_personnel_cost"])
+        self.assertEqual(inserted[-1]["validation_status"], "quarantined")
+
+        repo.save_payroll_benchmark(
+            country_code="AO",
+            province="Luanda",
+            sector="industria",
+            period_ym="2026-12",
+            currency="AOA",
+            active_employees_count=10,
+            avg_gross_salary=450000.0,
+            avg_total_personnel_cost=486000.0,
+        )
+        self.assertTrue(inserted[-1]["k_anonymity_passed"])
+        self.assertEqual(inserted[-1]["avg_gross_salary"], 450000.0)
+        self.assertEqual(inserted[-1]["validation_status"], "pending")
 
 
 class TestContabilizaConnectorAndApdGuardrails(unittest.TestCase):
@@ -347,6 +387,62 @@ class TestVPerf02NoRedundantQueries(unittest.TestCase):
         self.assertEqual(doc_count_calls, 0)  # Sem query count duplicada
         self.assertEqual(doc_list_calls, 1)
         self.assertEqual(item["project_status"], "approved")
+
+
+class TestSprintE3E4ReadRoutes(unittest.TestCase):
+    def test_sync_runs_consents_and_payroll_routes(self):
+        from app import create_app
+        from app.application.interfaces.token_service import TokenPayload
+
+        cfg = Config(
+            SECRET_KEY="a" * 64,
+            JWT_SECRET_KEY="b" * 64,
+            INTEGRATION_ENCRYPTION_KEY="c" * 64,
+            FLASK_ENV="testing",
+            DEBUG=False,
+            SUPABASE_URL="https://example.supabase.co",
+            SUPABASE_SERVICE_ROLE_KEY="key",
+        )
+        dummy_sb = SimpleNamespace(
+            table=lambda _n: SimpleNamespace(
+                select=lambda *_a, **_k: SimpleNamespace(
+                    eq=lambda *_a, **_k: SimpleNamespace(
+                        limit=lambda *_a, **_k: SimpleNamespace(
+                            execute=lambda: SimpleNamespace(data=[])
+                        )
+                    )
+                )
+            )
+        )
+        with patch("app.di.container.create_supabase_client", return_value=dummy_sb):
+            app = create_app(cfg)
+        container = app.extensions["container"]
+        admin = SimpleNamespace(
+            id=uuid4(),
+            email="admin@viabiliza.ao",
+            role=UserRole.ADMIN,
+            is_active=True,
+            admin_depts=(),
+            admin_countries=(),
+        )
+        tok = container.token_service.create_access_token(
+            TokenPayload(user_id=admin.id, email=admin.email, role=admin.role.value)
+        )
+        hdrs = {"Authorization": f"Bearer {tok}"}
+        client = app.test_client()
+        with patch.object(container.user_repository, "find_by_id", return_value=admin), \
+             patch.object(container.erp_hub_repository, "list_sync_runs", return_value=[{"id": "1", "pack_type": "webhook"}]), \
+             patch.object(container.erp_hub_repository, "list_company_consents", return_value=[{"id": "c1", "viabiliza_enabled": True}]), \
+             patch.object(container.erp_hub_repository, "list_payroll_benchmarks", return_value=[{"id": "p1", "k_anonymity_passed": True}]):
+            r_runs = client.get("/api/v1/connect/erp/sync-runs", headers=hdrs)
+            r_cons = client.get("/api/v1/connect/erp/consents", headers=hdrs)
+            r_pay = client.get("/api/v1/connect/erp/payroll-benchmarks", headers=hdrs)
+        self.assertEqual(r_runs.status_code, 200)
+        self.assertEqual(r_runs.get_json()["total"], 1)
+        self.assertEqual(r_cons.status_code, 200)
+        self.assertEqual(r_cons.get_json()["total"], 1)
+        self.assertEqual(r_pay.status_code, 200)
+        self.assertEqual(r_pay.get_json()["k_anonymity_min"], 5)
 
 
 if __name__ == "__main__":

@@ -506,18 +506,61 @@ def sync_contabiliza_packs():
 
     results: dict = {}
     errors: dict = {}
+    sync_runs_saved = 0
     for pack in packs:
         try:
             if pack == "financial_pack":
-                results[pack] = normalize_financial_pack(connector.fetch_financial_pack(company_id, year))
+                norm = normalize_financial_pack(connector.fetch_financial_pack(company_id, year))
             elif pack == "valuation_inputs":
-                results[pack] = normalize_valuation_inputs(connector.fetch_valuation_inputs(company_id, year))
+                norm = normalize_valuation_inputs(connector.fetch_valuation_inputs(company_id, year))
             elif pack == "sales_pack":
-                results[pack] = normalize_sales_pack_prices(connector.fetch_sales_pack(company_id, year))
-            elif pack == "hr_pack":
-                results[pack] = normalize_hr_pack_aggregated(connector.fetch_hr_pack(company_id, year))
+                norm = normalize_sales_pack_prices(connector.fetch_sales_pack(company_id, year))
+            else:
+                norm = normalize_hr_pack_aggregated(connector.fetch_hr_pack(company_id, year))
+            results[pack] = norm
+            meta = norm.get("vfta_meta") or {}
+            v_status = str(meta.get("validation_status") or "ok")
+            run_status = "quarantined" if v_status == "quarantined" else "ok"
+            if container.erp_hub_repository.record_sync_run(
+                provider_code="contabiliza",
+                pack_type=pack,
+                status=run_status,
+                external_company_id=company_id,
+                records_ingested=0 if run_status == "quarantined" else 1,
+                records_quarantined=1 if run_status == "quarantined" else 0,
+                quality_class=str(meta.get("quality_class") or "D3"),
+                payload_sha256=meta.get("payload_sha256"),
+            ):
+                sync_runs_saved += 1
+
+            # Persistência segura de benchmarks agregados de RH (k >= 5 imposto no repo e na BD)
+            if pack == "hr_pack":
+                hr_sum = norm.get("summary") or {}
+                hr_ent = norm.get("entity") or {}
+                raw_active = hr_sum.get("activeEmployees")
+                container.erp_hub_repository.save_payroll_benchmark(
+                    country_code=str(hr_ent.get("country_code") or "AO"),
+                    province=str(body.get("province") or "Luanda"),
+                    sector=str(body.get("sector") or "geral"),
+                    period_ym=f"{year}-{datetime.now(timezone.utc).month:02d}",
+                    currency=str(hr_ent.get("currency") or "AOA"),
+                    active_employees_count=int(raw_active) if raw_active is not None else 0,
+                    avg_gross_salary=hr_sum.get("avgGrossSalary"),
+                    avg_inss_employer_pct=hr_sum.get("inssEmployerPct"),
+                    avg_inss_employee_pct=hr_sum.get("inssEmployeePct"),
+                    avg_total_personnel_cost=hr_sum.get("avgTotalPersonnelCost"),
+                    external_ref_hash=meta.get("payload_sha256"),
+                )
         except ErpConnectorError as exc:
             errors[pack] = str(exc)
+            container.erp_hub_repository.record_sync_run(
+                provider_code="contabiliza",
+                pack_type=pack,
+                status="error",
+                external_company_id=company_id,
+                quality_class="D6",
+                error_summary=str(exc),
+            )
 
     if body.get("persist") and "financial_pack" in results:
         fin = results["financial_pack"]
@@ -545,6 +588,7 @@ def sync_contabiliza_packs():
             "company_id": company_id,
             "year": year,
             "packs": results,
+            "sync_runs_saved": sync_runs_saved,
             "errors": errors,
         }
     ), status
@@ -599,6 +643,16 @@ def receive_contabiliza_webhook():
 
     company_id = str(payload.get("companyId") or payload.get("company_id") or "").strip()
     digest = payload_sha256(payload)
+    container.erp_hub_repository.record_sync_run(
+        provider_code="contabiliza",
+        pack_type="webhook",
+        status="accepted",
+        external_company_id=company_id or None,
+        event_name=event_name,
+        records_ingested=1,
+        quality_class="D3",
+        payload_sha256=digest,
+    )
     return jsonify(
         {
             "accepted": True,
@@ -608,3 +662,44 @@ def receive_contabiliza_webhook():
             "payload_sha256": digest,
         }
     ), 202
+
+
+@connect_bp.get("/connect/erp/sync-runs")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def list_erp_sync_runs():
+    """Lista histórico auditável de sincronizações e webhooks ERP."""
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    provider = request.args.get("provider") or "contabiliza"
+    company_id = request.args.get("company_id") or None
+    limit = parse_int_param(request.args.get("limit"), "limit", default=30, min_val=1, max_val=100) or 30
+    items = container.erp_hub_repository.list_sync_runs(
+        provider_code=None if provider == "all" else provider,
+        external_company_id=company_id,
+        limit=limit,
+    )
+    return jsonify({"items": items, "total": len(items)}), 200
+
+
+@connect_bp.get("/connect/erp/consents")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def list_erp_company_consents():
+    """Lista consentimentos opt-in registados por empresa."""
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    only_enabled = str(request.args.get("only_enabled") or "").lower() in ("1", "true", "yes")
+    items = container.erp_hub_repository.list_company_consents(only_enabled=only_enabled)
+    return jsonify({"items": items, "total": len(items)}), 200
+
+
+@connect_bp.get("/connect/erp/payroll-benchmarks")
+@require_auth_or_api_key(scope="prices:read")
+def list_erp_payroll_benchmarks():
+    """Retorna apenas benchmarks agregados de RH com k-anonimato >= 5 (zero PII)."""
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    country = request.args.get("country") or None
+    limit = parse_int_param(request.args.get("limit"), "limit", default=50, min_val=1, max_val=100) or 50
+    items = container.erp_hub_repository.list_payroll_benchmarks(
+        country_code=country,
+        only_k_safe=True,
+        limit=limit,
+    )
+    return jsonify({"items": items, "total": len(items), "k_anonymity_min": 5}), 200
