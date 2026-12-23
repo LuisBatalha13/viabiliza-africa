@@ -1209,10 +1209,8 @@ class ViabilityCalculator(IFinancialCalculator):
 
         vpl_equity = fm.npv(ke_rate, fcfe) if fcfe else None
         tir_equity = fm.irr(fcfe) if fcfe else None
-
-        # Coerência matemática absoluta Fase 2.2
-        if vpl < 0 and tir is not None and tir > float(assumptions.discount_rate):
-            tir = None
+        fcff_irr_roots = fm.irr_roots(fcff)
+        has_multiple_irr = len(fcff_irr_roots) > 1
 
         roi = fm.safe_div(total_net_income, i0) * 100
         roe = fm.safe_div(total_net_income, equity) * 100
