@@ -24,6 +24,8 @@ jobs:
       - name: Run VFTA security & financial regression tests
         run: |
           python -m unittest \
+            tests.test_vfta_phase_b_sprints_04_05 \
+            tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \
             tests.test_sprint03_security_hardening \

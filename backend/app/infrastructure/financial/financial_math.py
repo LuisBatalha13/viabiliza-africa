@@ -2,38 +2,85 @@
 
 
 def npv(rate: float, cash_flows: list[float]) -> float:
-    if rate <= -1:
-        return 0.0
-    return sum(cf / ((1 + rate) ** t) for t, cf in enumerate(cash_flows))
+    if rate <= -1.0:
+        raise ValueError(f"Taxa de desconto inválida (r <= -100%): {rate}")
+    return sum(cf / ((1.0 + rate) ** t) for t, cf in enumerate(cash_flows))
+
+
+def _bisect_root(
+    cash_flows: list[float],
+    low: float,
+    high: float,
+    npv_low: float,
+    scale: float,
+) -> float | None:
+    tol = max(1e-12, scale * 1e-12)
+    f_low = npv_low
+    for _ in range(120):
+        mid = 0.5 * (low + high)
+        val = npv(mid, cash_flows)
+        if abs(val) <= tol or abs(high - low) <= 1e-12:
+            return mid
+        if val * f_low > 0:
+            low = mid
+            f_low = val
+        else:
+            high = mid
+    mid = 0.5 * (low + high)
+    return mid if abs(npv(mid, cash_flows)) <= max(1e-7, scale * 1e-7) else None
+
+
+def irr_roots(cash_flows: list[float]) -> list[float]:
+    """Encontra todas as raízes reais distintas da TIR (%) em (-99.9%, +10000%], sensível à escala."""
+    if not cash_flows or all(cf >= 0 for cf in cash_flows) or all(cf <= 0 for cf in cash_flows):
+        return []
+    scale = max(abs(float(cf)) for cf in cash_flows)
+    if scale == 0.0:
+        return []
+
+    # Grelha mista: densa em [-0.99, 2.0] + logarítmica até +100.0 (evita perder múltiplas raízes)
+    grid: list[float] = []
+    r = -0.99
+    while r < 2.0:
+        grid.append(round(r, 6))
+        r += 0.01 if r < 1.0 else 0.05
+    r = 2.0
+    while r <= 100.0:
+        grid.append(round(r, 6))
+        r *= 1.15
+
+    roots: list[float] = []
+    tol = max(1e-12, scale * 1e-12)
+    prev_r = grid[0]
+    prev_v = npv(prev_r, cash_flows)
+    if abs(prev_v) <= tol:
+        roots.append(prev_r * 100.0)
+
+    for cur_r in grid[1:]:
+        cur_v = npv(cur_r, cash_flows)
+        if abs(cur_v) <= tol:
+            pct = cur_r * 100.0
+            if not any(abs(pct - ex) < 1e-4 for ex in roots):
+                roots.append(pct)
+        elif prev_v * cur_v < 0:
+            found = _bisect_root(cash_flows, prev_r, cur_r, prev_v, scale)
+            if found is not None:
+                pct = found * 100.0
+                if not any(abs(pct - ex) < 1e-4 for ex in roots):
+                    roots.append(pct)
+        prev_r, prev_v = cur_r, cur_v
+
+    roots.sort()
+    return roots
 
 
 def irr(cash_flows: list[float], guess: float = 0.1) -> float | None:
-    """TIR via método de bissecção com deteção de não-convergência."""
-    if not cash_flows or all(cf >= 0 for cf in cash_flows) or all(cf <= 0 for cf in cash_flows):
+    """TIR (%) via varrimento de grelha + bissecção; aceita TIR negativa e selecciona raiz mais próxima de guess."""
+    roots = irr_roots(cash_flows)
+    if not roots:
         return None
-    # Se o somatório nominal dos fluxos futuros não cobre o investimento inicial (cf[0] < 0),
-    # não existe TIR positiva real economicamente viável (> 0%).
-    if cash_flows[0] < 0 and sum(cash_flows) < 0:
-        return None
-
-    low, high = -0.99, 10.0
-    npv_low = npv(low, cash_flows)
-    npv_high = npv(high, cash_flows)
-    if npv_low * npv_high > 0:
-        return None
-
-    for _ in range(200):
-        mid = (low + high) / 2
-        value = npv(mid, cash_flows)
-        if abs(value) < 1e-6:
-            return mid * 100
-        if value * npv_low > 0:
-            low = mid
-            npv_low = value
-        else:
-            high = mid
-    result = (low + high) / 2
-    return result * 100 if abs(npv(result, cash_flows)) < 1e4 else None
+    target_pct = float(guess) * 100.0
+    return min(roots, key=lambda pct: abs(pct - target_pct))
 
 
 def mirr(cash_flows: list[float], finance_rate: float, reinvest_rate: float) -> float | None:
@@ -50,6 +97,10 @@ def mirr(cash_flows: list[float], finance_rate: float, reinvest_rate: float) -> 
 
 
 def payback_period(cash_flows: list[float]) -> float | None:
+    if not cash_flows:
+        return None
+    if cash_flows[0] >= 0:
+        return 0.0
     cumulative = 0.0
     for t, cf in enumerate(cash_flows):
         prev = cumulative
@@ -63,6 +114,12 @@ def payback_period(cash_flows: list[float]) -> float | None:
 
 
 def discounted_payback(rate: float, cash_flows: list[float]) -> float | None:
+    if not cash_flows:
+        return None
+    if rate <= -1.0:
+        raise ValueError(f"Taxa de desconto inválida (r <= -100%): {rate}")
+    if cash_flows[0] >= 0:
+        return 0.0
     cumulative = 0.0
     for t, cf in enumerate(cash_flows):
         dcf = cf / ((1 + rate) ** t)

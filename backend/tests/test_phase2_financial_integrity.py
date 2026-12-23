@@ -113,9 +113,16 @@ class TestPhase2FinancialIntegrity(unittest.TestCase):
         capex_inv = builder.resolve_investment(project, cost_items, assump.to_dict())
         self.assertAlmostEqual(capex_inv, 33201088.0, places=2)
         cf, res, _ = self._assert_all_20_controls(assump, 7, capex_inv)
+        from app.infrastructure.financial import financial_math as fm
+
         self.assertFalse(res.summary["is_viable"])
         self.assertLess(res.summary["vpl"], 0)
-        self.assertIsNone(res.summary["tir"])
+        # VFTA-FIN-001 (V-FIN-01): TIR negativa matematicamente válida (-33.0415%) é reportada em vez de None
+        raw_irr = fm.irr(cf.free_cash_flow)
+        self.assertIsNotNone(raw_irr)
+        self.assertLess(raw_irr, 0.0)
+        self.assertAlmostEqual(fm.npv(raw_irr / 100.0, cf.free_cash_flow), 0.0, delta=1e-4)
+        self.assertAlmostEqual(res.summary["tir"], round(raw_irr, 4), places=4)
 
     def test_no_fake_liquidity_ratios_when_current_liabilities_zero(self):
         assump = FinancialAssumptions.from_dict(

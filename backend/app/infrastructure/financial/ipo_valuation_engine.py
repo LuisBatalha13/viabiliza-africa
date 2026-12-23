@@ -205,32 +205,54 @@ def _compute_historical_table(raw_years: list[dict[str, Any]], base_rev_hint: fl
     }
 
 
-def _compute_wacc_capm(country: str, inputs: dict[str, Any], debt_total: float, eq_approx: float) -> dict[str, Any]:
-    capm_ref = _COUNTRY_CAPM_DEFAULTS.get((country or "AO").upper(), _COUNTRY_CAPM_DEFAULTS["AO"])
+def _compute_wacc_capm(
+    country: str,
+    inputs: dict[str, Any],
+    debt_total: float,
+    eq_approx: float,
+    currency: str | None = None,
+) -> dict[str, Any]:
+    from app.domain.catalog.country_packs import compute_capm_wacc, get_country_pack
+
+    pack = get_country_pack((country or "AO").upper())
+    eff_ccy = (currency or pack.get("currency") or "USD").strip().upper()
+    eq_base = max(1.0, eq_approx)
+    total_v = max(1.0, eq_base + debt_total)
+    w_e = eq_base / total_v
+    w_d = debt_total / total_v
+    debt_ratio_pct = w_d * 100.0
+
     macro = inputs.get("macro") or {}
-    rf_pct = _f(macro.get("risk_free_rate_pct"), float(capm_ref["rf_pct"]))
-    erp_pct = _f(macro.get("equity_risk_premium_pct"), float(capm_ref["erp_pct"]))
-    crp_pct = _f(macro.get("country_risk_premium_pct"), float(capm_ref["crp_pct"]))
-    beta_u = _f(macro.get("beta_unlevered"), float(capm_ref["beta_unlevered"]))
-    tax_rate_pct = _f(macro.get("corporate_tax_rate_pct"), 25.0)
-    kd_pre_tax_pct = _f(macro.get("cost_of_debt_pct"), max(9.0, rf_pct + crp_pct + 2.5))
-    inflation_pct = _f(macro.get("inflation_pct"), float(capm_ref["inflation_ref_pct"]))
+    tax_rate_pct = _f(macro.get("corporate_tax_rate_pct"), float(pack.get("corporate_tax_rate_pct", 25.0)))
+    kd_default = float(pack.get("prime_rate_pct", 12.0)) if eff_ccy not in ("USD", "EUR") else max(6.5, float(pack.get("rf_usd_pct", 4.25)) + float(pack.get("crp_pct", 3.0)) + 2.0)
+    kd_pre_tax_pct = _f(macro.get("cost_of_debt_pct"), kd_default)
+
+    # V-FIN-19: delegar referência Rf/CRP/Beta ao SSoT country_packs coerente com a moeda do fluxo
+    base_capm = compute_capm_wacc(
+        country_code=country or "AO",
+        currency=eff_ccy,
+        debt_ratio_pct=debt_ratio_pct,
+        interest_rate_pct=kd_pre_tax_pct,
+        tax_rate_pct=tax_rate_pct,
+    )
+    rf_pct = _f(macro.get("risk_free_rate_pct"), float(base_capm["rf_pct"]))
+    erp_pct = _f(macro.get("equity_risk_premium_pct"), float(base_capm["erp_pct"]))
+    crp_pct = _f(macro.get("country_risk_premium_pct"), float(base_capm["crp_pct"]))
+    beta_u = _f(macro.get("beta_unlevered"), float(base_capm["beta_unlevered"]))
+    inflation_pct = _f(macro.get("inflation_pct"), float(pack.get("inflation_ref_pct", 10.0)))
     gdp_growth_pct = _f(macro.get("gdp_growth_pct"), 4.2)
 
-    eq_base = max(1.0, eq_approx)
     d_e = max(0.0, debt_total / eq_base)
     beta_levered = round(beta_u * (1.0 + (1.0 - tax_rate_pct / 100.0) * d_e), 3)
     ke_pct = round(rf_pct + beta_levered * erp_pct + crp_pct, 2)
     kd_after_tax_pct = round(kd_pre_tax_pct * (1.0 - tax_rate_pct / 100.0), 2)
 
-    total_v = max(1.0, eq_base + debt_total)
-    w_e = eq_base / total_v
-    w_d = debt_total / total_v
     wacc_calc = round(w_e * ke_pct + w_d * kd_after_tax_pct, 2)
     wacc_pct = _f(macro.get("wacc_override_pct"), wacc_calc)
-    wacc_pct = max(5.0, min(35.0, wacc_pct))
+    wacc_pct = max(0.5, min(60.0, wacc_pct))
 
     return {
+        "currency": eff_ccy,
         "risk_free_rate_pct": rf_pct,
         "equity_risk_premium_pct": erp_pct,
         "country_risk_premium_pct": crp_pct,
@@ -271,7 +293,7 @@ def compute_ipo_valuation(
     latest_h = hist["latest"]
     net_debt = round(latest_h["debt_total"] - latest_h["cash"], 2)
 
-    wacc_data = _compute_wacc_capm(country, inputs, latest_h["debt_total"], latest_h["equity"] * 2.5)
+    wacc_data = _compute_wacc_capm(country, inputs, latest_h["debt_total"], latest_h["equity"] * 2.5, currency=currency)
     wacc = wacc_data["wacc_pct"] / 100.0
 
     # ── Projecções Financeiras (5 a 10 anos) & DCF ──────────────────────────────
