@@ -20,10 +20,11 @@ export const tokenStore = {
     if (typeof window === "undefined") return null;
     return localStorage.getItem(USER_ROLE_KEY);
   },
-  setSession(accessToken: string, refreshToken: string, role: string) {
+  setSession(accessToken: string, _refreshToken: string | undefined | null, role: string) {
     if (typeof window === "undefined") return;
     localStorage.setItem(ACCESS_KEY, accessToken);
-    localStorage.setItem(REFRESH_KEY, refreshToken);
+    // V-SEC-07 Fase 2: nunca persistir refresh_token em localStorage (apenas cookie HttpOnly)
+    localStorage.removeItem(REFRESH_KEY);
     localStorage.setItem(USER_ROLE_KEY, role);
     const suffix = cookieSuffix(604800);
     document.cookie = `va_access_token=${encodeURIComponent(accessToken)}${suffix}`;

@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Building2, CheckCircle2, History, RefreshCw, ShieldCheck, Users } from "lucide-react";
+import { Building2, CheckCircle2, Copy, History, RefreshCw, ShieldAlert, ShieldCheck, TrendingUp, Users, Webhook, XCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +17,9 @@ import type {
   ContabilizaCompanyItem,
   ContabilizaManifestResponse,
   ContabilizaSyncResponse,
+  ContabilizaWebhookStatusResponse,
   ErpPayrollBenchmarkItem,
+  ErpQuarantineResponse,
   ErpSyncRunItem,
 } from "@/lib/types/connect";
 
@@ -39,22 +42,28 @@ export function ContabilizaErpHubTab() {
   const [companies, setCompanies] = useState<ContabilizaCompanyItem[]>([]);
   const [syncRuns, setSyncRuns] = useState<ErpSyncRunItem[]>([]);
   const [payroll, setPayroll] = useState<ErpPayrollBenchmarkItem[]>([]);
+  const [webhookStatus, setWebhookStatus] = useState<ContabilizaWebhookStatusResponse | null>(null);
+  const [quarantine, setQuarantine] = useState<ErpQuarantineResponse | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [selectedCompanyId, setSelectedCompanyId] = useState("");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [selectedPacks, setSelectedPacks] = useState<string[]>(PACK_OPTIONS.map((p) => p.key));
   const [syncing, setSyncing] = useState(false);
+  const [sendingIpo, setSendingIpo] = useState(false);
   const [lastSync, setLastSync] = useState<ContabilizaSyncResponse | null>(null);
+  const [createdMandateId, setCreatedMandateId] = useState<string | null>(null);
 
   const loadHub = useCallback(async () => {
     setLoading(true);
     try {
-      const [mRes, cRes, rRes, pRes] = await Promise.allSettled([
+      const [mRes, cRes, rRes, pRes, wRes, qRes] = await Promise.allSettled([
         connectApi.getContabilizaManifest(),
         connectApi.listContabilizaCompanies(),
         connectApi.listErpSyncRuns({ provider: "contabiliza", limit: 25 }),
         connectApi.listErpPayrollBenchmarks(),
+        connectApi.getContabilizaWebhookStatus(),
+        connectApi.listErpQuarantine(),
       ]);
       if (mRes.status === "fulfilled") setManifest(mRes.value);
       if (cRes.status === "fulfilled") {
@@ -66,10 +75,55 @@ export function ContabilizaErpHubTab() {
       }
       if (rRes.status === "fulfilled") setSyncRuns(rRes.value.items);
       if (pRes.status === "fulfilled") setPayroll(pRes.value.items);
+      if (wRes.status === "fulfilled") setWebhookStatus(wRes.value);
+      if (qRes.status === "fulfilled") setQuarantine(qRes.value);
     } finally {
       setLoading(false);
     }
   }, [selectedCompanyId]);
+
+  const handleSendToIpo = async () => {
+    if (!selectedCompanyId.trim()) {
+      toast.error(tri(locale, "Seleccione uma empresa primeiro.", "Select a company first.", "Sélectionnez d'abord une entreprise."));
+      return;
+    }
+    setSendingIpo(true);
+    try {
+      const res = await connectApi.sendContabilizaToIpo({
+        company_id: selectedCompanyId.trim(),
+        year: Number(year) || new Date().getFullYear(),
+        exchange_code: "BODIVA",
+      });
+      setCreatedMandateId(res.mandate_id);
+      toast.success(
+        tri(
+          locale,
+          `Mandato IPO criado para ${res.company_name} (${res.historical_years} ano(s)).`,
+          `IPO mandate created for ${res.company_name} (${res.historical_years} year(s)).`,
+          `Mandat IPO créé pour ${res.company_name} (${res.historical_years} an(s)).`,
+        ),
+      );
+      void loadHub();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Falha ao enviar para IPO.", "Failed to send to IPO.", "Échec de l'envoi vers IPO."));
+    } finally {
+      setSendingIpo(false);
+    }
+  };
+
+  const handleReviewPrice = async (priceId: string, decision: "approve" | "reject") => {
+    try {
+      await connectApi.reviewErpQuarantinedPrice(priceId, decision);
+      toast.success(
+        decision === "approve"
+          ? tri(locale, "Preço aprovado e publicado.", "Price approved and published.", "Prix approuvé et publié.")
+          : tri(locale, "Preço rejeitado e removido da quarentena.", "Price rejected and removed.", "Prix rejeté et supprimé."),
+      );
+      void loadHub();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : tri(locale, "Falha na revisão (requer ADMIN).", "Review failed (ADMIN required).", "Échec (ADMIN requis)."));
+    }
+  };
 
   useEffect(() => {
     void loadHub();
@@ -267,12 +321,30 @@ export function ContabilizaErpHubTab() {
             })}
           </div>
 
-          <Button onClick={() => void handleSync()} disabled={syncing} className="w-full">
-            <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-            {syncing
-              ? tri(locale, "A sincronizar...", "Syncing...", "Synchronisation...")
-              : tri(locale, "Executar Sincronização Segura", "Run Safe Sync", "Lancer la Synchronisation")}
-          </Button>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button onClick={() => void handleSync()} disabled={syncing} className="w-full">
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+              {syncing
+                ? tri(locale, "A sincronizar...", "Syncing...", "Synchronisation...")
+                : tri(locale, "Executar Sincronização Segura", "Run Safe Sync", "Lancer la Synchronisation")}
+            </Button>
+            <Button variant="secondary" onClick={() => void handleSendToIpo()} disabled={sendingIpo} className="w-full">
+              <TrendingUp className="mr-1.5 h-3.5 w-3.5" />
+              {sendingIpo
+                ? tri(locale, "A enviar...", "Sending...", "Envoi...")
+                : tri(locale, "Enviar para IPO & Valuation", "Send to IPO & Valuation", "Envoyer vers IPO & Valorisation")}
+            </Button>
+          </div>
+          {createdMandateId ? (
+            <div className="flex items-center justify-between rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-xs">
+              <span className="font-mono tabular-nums text-emerald-900">
+                {tri(locale, "Mandato criado:", "Mandate created:", "Mandat créé:")} {createdMandateId.slice(0, 8)}…
+              </span>
+              <Link href="/ipo" className="font-semibold text-emerald-800 underline underline-offset-2">
+                {tri(locale, "Abrir IPO & Valuation", "Open IPO & Valuation", "Ouvrir IPO & Valorisation")}
+              </Link>
+            </div>
+          ) : null}
 
           {lastSync ? (
             <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 text-xs">
@@ -297,6 +369,92 @@ export function ContabilizaErpHubTab() {
               ) : null}
             </div>
           ) : null}
+        </Card>
+      </div>
+
+      {/* Webhook Push & Quarentena D6 (Wise-minimal, tabular-nums) */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card variant="panel" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Webhook className="h-4 w-4 text-[#0B2265]" />
+              <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+                {tri(locale, "Webhook Push HMAC-SHA256", "HMAC-SHA256 Push Webhook", "Webhook Push HMAC-SHA256")}
+              </h3>
+            </div>
+            <Badge variant={webhookStatus?.configured ? "success" : "warning"}>
+              {webhookStatus?.configured
+                ? tri(locale, "Secret configurado", "Secret configured", "Secret configuré")
+                : tri(locale, "Pendente", "Pending", "En attente")}
+            </Badge>
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
+            <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-slate-700">
+              {webhookStatus?.webhook_url ?? "https://api.viabiliza-africa.com/api/v1/connect/webhooks/contabiliza"}
+            </code>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const u = webhookStatus?.webhook_url ?? "https://api.viabiliza-africa.com/api/v1/connect/webhooks/contabiliza";
+                void navigator.clipboard?.writeText(u);
+                toast.success(tri(locale, "URL copiada.", "URL copied.", "URL copiée."));
+              }}
+            >
+              <Copy className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+          <div className="flex items-center justify-between text-xs text-slate-600">
+            <span>Header: <code className="font-mono">X-Contabiliza-Signature</code></span>
+            <span className="font-mono tabular-nums font-semibold">
+              {tri(locale, "Eventos recebidos:", "Events received:", "Événements reçus:")} {webhookStatus?.recent_webhook_count ?? 0}
+            </span>
+          </div>
+        </Card>
+
+        <Card variant="panel" className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-amber-600" />
+              <h3 className="text-sm font-semibold tracking-tight text-slate-900">
+                {tri(locale, "Fila de Revisão — Quarentena D6", "D6 Quarantine Review Queue", "File de Révision — Quarantaine D6")}
+              </h3>
+            </div>
+            <Badge variant={(quarantine?.totals.prices ?? 0) > 0 ? "warning" : "default"}>
+              {quarantine?.totals.prices ?? 0} {tri(locale, "preço(s)", "price(s)", "prix")}
+            </Badge>
+          </div>
+          {!quarantine || quarantine.prices.length === 0 ? (
+            <p className="text-xs text-slate-500">
+              {tri(
+                locale,
+                `Sem preços D6 pendentes de aprovação (${quarantine?.totals.sync_runs ?? 0} registo(s) em quarentena no histórico de sync).`,
+                `No pending D6 prices to review (${quarantine?.totals.sync_runs ?? 0} quarantined sync record(s)).`,
+                `Aucun prix D6 en attente (${quarantine?.totals.sync_runs ?? 0} sync en quarantaine).`,
+              )}
+            </p>
+          ) : (
+            <div className="max-h-44 space-y-1.5 overflow-y-auto">
+              {quarantine.prices.map((px) => (
+                <div key={px.id} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+                  <div className="min-w-0">
+                    <div className="truncate font-semibold text-slate-800">{px.product_name}</div>
+                    <div className="font-mono tabular-nums text-[11px] text-slate-500">
+                      {fmtNum(px.price)} {px.currency}/{px.unit} · {px.country_code}/{px.province}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 gap-1.5">
+                    <Button size="sm" variant="secondary" onClick={() => void handleReviewPrice(px.id, "approve")}>
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => void handleReviewPrice(px.id, "reject")}>
+                      <XCircle className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       </div>
 

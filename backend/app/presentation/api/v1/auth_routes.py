@@ -46,9 +46,15 @@ def _is_https_request() -> bool:
 
 
 def _attach_refresh_cookie(payload: dict, status: int):
-    """V-SEC-07 (dual-mode): emite cookie HttpOnly para refresh token sem quebrar clientes JSON."""
-    resp = make_response(jsonify(payload), status)
+    """V-SEC-07 Fase 2: emite cookie HttpOnly e omite refresh_token do JSON para clientes web."""
     refresh_tok = payload.get("refresh_token") if isinstance(payload, dict) else None
+    out_payload = dict(payload) if isinstance(payload, dict) else payload
+    is_web_cookie_client = (
+        (request.headers.get("X-Requested-With") or "").strip().lower() == "viabiliza-web"
+    )
+    if is_web_cookie_client and isinstance(out_payload, dict) and isinstance(refresh_tok, str) and refresh_tok:
+        out_payload.pop("refresh_token", None)
+    resp = make_response(jsonify(out_payload), status)
     if isinstance(refresh_tok, str) and refresh_tok:
         resp.set_cookie(
             REFRESH_COOKIE_NAME,

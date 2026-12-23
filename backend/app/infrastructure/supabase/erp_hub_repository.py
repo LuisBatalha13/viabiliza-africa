@@ -198,3 +198,78 @@ class SupabaseErpHubRepository:
         except Exception as exc:
             logger.debug("Falha ao listar cost_payroll_benchmarks: %s", exc)
             return []
+
+    def count_webhook_runs(self, *, provider_code: str = "contabiliza") -> int:
+        try:
+            res = (
+                self._client.table(self.SYNC_RUNS_TABLE)
+                .select("id", count="exact")
+                .eq("provider_code", provider_code.strip().lower())
+                .eq("pack_type", "webhook")
+                .execute()
+            )
+            return int(getattr(res, "count", None) or len(get_rows(res)))
+        except Exception as exc:
+            logger.debug("Falha ao contar webhooks em erp_sync_runs: %s", exc)
+            return 0
+
+    def list_quarantined_sync_runs(self, *, limit: int = 30) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 100))
+        try:
+            res = (
+                self._client.table(self.SYNC_RUNS_TABLE)
+                .select(
+                    "id, provider_code, external_company_id, pack_type, status, "
+                    "records_quarantined, quality_class, payload_sha256, error_summary, created_at"
+                )
+                .eq("status", "quarantined")
+                .order("created_at", desc=True)
+                .limit(safe_limit)
+                .execute()
+            )
+            return get_rows(res)
+        except Exception as exc:
+            logger.debug("Falha ao listar sync_runs em quarentena: %s", exc)
+            return []
+
+    def list_quarantined_prices(self, *, limit: int = 50) -> list[dict[str, Any]]:
+        safe_limit = max(1, min(int(limit), 100))
+        try:
+            res = (
+                self._client.table("cost_market_prices")
+                .select(
+                    "id, product_code, product_name, country_code, province, "
+                    "supplier_name, price, currency, unit, source_type, verified, collected_at"
+                )
+                .eq("verified", False)
+                .order("collected_at", desc=True)
+                .limit(safe_limit)
+                .execute()
+            )
+            return get_rows(res)
+        except Exception as exc:
+            logger.debug("Falha ao listar preços em quarentena: %s", exc)
+            return []
+
+    def review_quarantined_price(self, price_id: UUID, *, decision: str) -> dict[str, Any] | None:
+        act = decision.strip().lower()
+        if act not in ("approve", "reject"):
+            raise ValueError("Decisão inválida. Use 'approve' ou 'reject'.")
+        if act == "approve":
+            res = (
+                self._client.table("cost_market_prices")
+                .update({"verified": True})
+                .eq("id", str(price_id))
+                .execute()
+            )
+            rows = get_rows(res)
+            return {"id": str(price_id), "decision": "approved", "verified": True, "updated": len(rows) > 0}
+        res = (
+            self._client.table("cost_market_prices")
+            .delete()
+            .eq("id", str(price_id))
+            .eq("verified", False)
+            .execute()
+        )
+        rows = get_rows(res)
+        return {"id": str(price_id), "decision": "rejected", "deleted": len(rows) > 0}

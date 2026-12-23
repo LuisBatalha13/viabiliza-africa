@@ -97,9 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(me);
       writeCachedUserProfile(me);
       const token = tokenStore.getAccessToken();
-      const refresh = tokenStore.getRefreshToken();
-      if (token && refresh) {
-        tokenStore.setSession(token, refresh, me.role);
+      if (token) {
+        tokenStore.setSession(token, undefined, me.role);
       }
       setHasSession(true);
     } catch {

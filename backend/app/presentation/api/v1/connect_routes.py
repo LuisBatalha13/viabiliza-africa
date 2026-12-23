@@ -703,3 +703,171 @@ def list_erp_payroll_benchmarks():
         limit=limit,
     )
     return jsonify({"items": items, "total": len(items), "k_anonymity_min": 5}), 200
+
+
+@connect_bp.get("/connect/erp/contabiliza/webhook-status")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def get_contabiliza_webhook_status():
+    """Estado não-secreto da configuração do webhook HMAC Contabiliza."""
+    from app.infrastructure.erp.connectors.contabiliza_connector import (
+        ALLOWED_CONTABILIZA_WEBHOOK_EVENTS,
+    )
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    cfg = container.integration_config_service.get_contabiliza_config()
+    recent_count = container.erp_hub_repository.count_webhook_runs(provider_code="contabiliza")
+    return jsonify(
+        {
+            "provider": "contabiliza",
+            "configured": bool(cfg.get("webhook_secret")),
+            "webhook_url": "https://api.viabiliza-africa.com/api/v1/connect/webhooks/contabiliza",
+            "signature_header": "X-Contabiliza-Signature",
+            "algorithm": "HMAC-SHA256",
+            "allowed_events": sorted(ALLOWED_CONTABILIZA_WEBHOOK_EVENTS),
+            "recent_webhook_count": recent_count,
+        }
+    ), 200
+
+
+@connect_bp.post("/connect/erp/contabiliza/send-to-ipo")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def send_contabiliza_company_to_ipo():
+    """Extrai packs D3 do Contabiliza no servidor e cria rascunho em IPO & Valuation."""
+    from datetime import datetime, timezone
+
+    from app.infrastructure.erp.connectors.base_connector import ErpConnectorError
+    from app.infrastructure.erp.connectors.contabiliza_connector import (
+        normalize_financial_pack,
+        normalize_valuation_inputs,
+    )
+
+    body = request.get_json(silent=True) or {}
+    company_id = str(body.get("company_id") or body.get("companyId") or "").strip()
+    if not company_id:
+        raise ValidationError("Parâmetro 'company_id' obrigatório.")
+    year = parse_int_param(
+        body.get("year"),
+        "year",
+        default=datetime.now(timezone.utc).year,
+        min_val=2000,
+        max_val=2100,
+    ) or 2026
+    exchange_code = str(body.get("exchange_code") or "BODIVA").strip().upper()[:16]
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    connector, cfg = _build_contabiliza_connector(container)
+    if not cfg["api_key"]:
+        return jsonify(
+            {
+                "error": {
+                    "code": "erp_not_configured",
+                    "message": "CONTABILIZA_API_KEY não configurada no servidor.",
+                }
+            }
+        ), 503
+
+    try:
+        fin = normalize_financial_pack(connector.fetch_financial_pack(company_id, year))
+        val = normalize_valuation_inputs(connector.fetch_valuation_inputs(company_id, year))
+    except ErpConnectorError as exc:
+        return jsonify({"error": {"code": "erp_upstream_error", "message": str(exc)}}), 502
+
+    canon = fin.get("canonical") or {}
+    hist = val.get("historical_series") or []
+    dcf = val.get("dcf_summary") or {}
+    company_name = str(canon.get("company") or body.get("company_name") or company_id).strip()
+    country_code = str(canon.get("country_code") or "AO").upper()
+    currency = str(canon.get("currency") or "AOA").upper()
+
+    ipo_history = [
+        {
+            "year": int(row["year"]) if row.get("year") is not None else year,
+            "revenue": float(row.get("revenue") or 0.0),
+            "ebitda": float(row.get("ebitda") or 0.0),
+            "ebit": float(row.get("ebit") or 0.0),
+            "net_income": float(row.get("netIncome") or 0.0),
+            "operating_cash_flow": float(row.get("operatingCashFlow") or 0.0),
+            "capex": float(row.get("capex") or 0.0),
+            "free_cash_flow": float(row.get("freeCashFlow") or 0.0),
+            "cash": float(row.get("cashBalance") or 0.0),
+            "equity": float(row.get("totalEquity") or 0.0),
+            "debt": float(row.get("totalDebt") or 0.0),
+        }
+        for row in hist
+        if isinstance(row, dict)
+    ]
+
+    mandate = container.ipo_mandate_repository.create(
+        owner_id=g.current_user.id,
+        company_name=company_name,
+        exchange_code=exchange_code,
+        country=country_code,
+        currency=currency,
+        sector=str(body.get("sector") or "services"),
+        historical_financials=ipo_history,
+        valuation_inputs={
+            "source_system": "contabiliza",
+            "external_company_id": company_id,
+            "base_year": dcf.get("base_year") or year,
+            "latest_free_cash_flow": dcf.get("latest_free_cash_flow"),
+            "latest_ebitda": dcf.get("latest_ebitda") or canon.get("ebitda"),
+            "latest_net_debt": dcf.get("latest_net_debt") if dcf.get("latest_net_debt") is not None else canon.get("net_debt"),
+            "latest_equity_book_value": dcf.get("latest_equity_book_value") or canon.get("equity"),
+            "vfta_meta": fin.get("vfta_meta") or {},
+        },
+        status="structuring",
+    )
+
+    container.erp_hub_repository.record_sync_run(
+        provider_code="contabiliza",
+        pack_type="valuation_inputs",
+        status="ok",
+        external_company_id=company_id,
+        records_ingested=max(1, len(ipo_history)),
+        quality_class=str((val.get("vfta_meta") or {}).get("quality_class") or "D3"),
+        payload_sha256=(val.get("vfta_meta") or {}).get("payload_sha256"),
+    )
+
+    return jsonify(
+        {
+            "mandate_id": str(mandate.id),
+            "company_name": mandate.company_name,
+            "exchange_code": mandate.exchange_code,
+            "country": mandate.country,
+            "currency": mandate.currency,
+            "historical_years": len(ipo_history),
+            "vfta_meta": val.get("vfta_meta") or {},
+        }
+    ), 201
+
+
+@connect_bp.get("/connect/erp/quarantine")
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL)
+def list_erp_quarantine():
+    """Lista fila de revisão D6 (preços não verificados + sync_runs em quarentena)."""
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    prices = container.erp_hub_repository.list_quarantined_prices(limit=50)
+    sync_runs = container.erp_hub_repository.list_quarantined_sync_runs(limit=30)
+    return jsonify(
+        {
+            "prices": prices,
+            "sync_runs": sync_runs,
+            "totals": {"prices": len(prices), "sync_runs": len(sync_runs)},
+        }
+    ), 200
+
+
+@connect_bp.post("/connect/erp/quarantine/prices/<price_id>/review")
+@require_roles(UserRole.ADMIN)
+def review_erp_quarantined_price(price_id: str):
+    """Aprova ou rejeita um preço em quarentena D6 (exclusivo ADMIN)."""
+    pid = parse_uuid_param(price_id, "price_id")
+    if pid is None:
+        raise ValidationError("price_id inválido.")
+    body = request.get_json(silent=True) or {}
+    decision = str(body.get("decision") or "").strip().lower()
+    if decision not in ("approve", "reject"):
+        raise ValidationError("Decisão inválida. Use 'approve' ou 'reject'.")
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    res = container.erp_hub_repository.review_quarantined_price(pid, decision=decision)
+    return jsonify(res), 200
