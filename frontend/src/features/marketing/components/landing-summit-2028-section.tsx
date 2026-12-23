@@ -148,8 +148,6 @@ export function LandingSummit2028Section() {
       id="summit-2028"
       className="relative overflow-hidden bg-gradient-to-br from-[#07162c] via-[#0a233d] to-[#044d3c] py-16 text-white sm:py-20"
     >
-      <div className="pointer-events-none absolute -left-24 top-10 h-80 w-80 rounded-full bg-emerald-500/15 blur-3xl" />
-      <div className="pointer-events-none absolute -right-24 bottom-10 h-80 w-80 rounded-full bg-[#c6a43f]/15 blur-3xl" />
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
         {/* Cabeçalho Oficial do Anúncio */}

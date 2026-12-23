@@ -59,7 +59,7 @@ export function BrandPageLoader({
           />
           <div
             aria-hidden
-            className="brand-loader-glow pointer-events-none absolute left-1/2 top-1/3 h-64 w-64 -translate-x-1/2 rounded-full bg-teal-500/10 blur-3xl"
+            className="brand-loader-glow pointer-events-none hidden"
           />
         </>
       ) : null}

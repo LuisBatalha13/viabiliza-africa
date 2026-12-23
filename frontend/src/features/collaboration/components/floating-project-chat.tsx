@@ -269,7 +269,6 @@ export function FloatingProjectChat() {
           aria-label={t("floatingChat.title")}
         >
           <header className="va-chat-header relative overflow-hidden px-4 py-3.5 text-white">
-            <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-amber-400/25 blur-2xl" />
 
             <div className="relative flex items-start justify-between gap-2">
               <div className="min-w-0">

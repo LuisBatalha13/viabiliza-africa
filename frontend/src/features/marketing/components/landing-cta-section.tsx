@@ -28,20 +28,6 @@ export function LandingCtaSection() {
         transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
         className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#064e3b] via-[#047857] to-[#0a1a2e] px-8 py-14 text-center text-white shadow-2xl sm:px-16"
       >
-        {!reduce && (
-          <>
-            <motion.div
-              className="pointer-events-none absolute -left-20 -top-20 h-64 w-64 rounded-full bg-emerald-400/20 blur-3xl"
-              animate={{ x: [0, 30, 0], y: [0, -20, 0] }}
-              transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
-            />
-            <motion.div
-              className="pointer-events-none absolute -bottom-16 -right-16 h-56 w-56 rounded-full bg-[#c6a43f]/20 blur-3xl"
-              animate={{ x: [0, -25, 0], y: [0, 15, 0] }}
-              transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
-            />
-          </>
-        )}
         <div className="relative mx-auto flex max-w-lg flex-col items-center">
           <motion.div
             initial={{ opacity: 0, y: 16 }}

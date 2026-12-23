@@ -30,8 +30,6 @@ export function DashboardHeroBanner({
       className="va-glass-card va-dash-enter va-hero-glow relative overflow-hidden p-4"
       style={{ animationDelay: `${delay}ms` }}
     >
-      <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-teal-400/10 blur-3xl va-hero-orb" />
-      <div className="pointer-events-none absolute -bottom-12 left-1/3 h-32 w-32 rounded-full bg-emerald-400/8 blur-2xl va-hero-orb-delayed" />
 
       <div className="relative flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 space-y-1.5">

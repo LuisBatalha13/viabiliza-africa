@@ -49,8 +49,7 @@ export function ProjectCard({
       style={{ animationDelay: `${80 + index * 50}ms` }}
     >
       <article className="relative h-full rounded-[11px] bg-white p-4">
-        <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-teal-400/10 blur-2xl transition duration-500 group-hover:bg-teal-400/20" />
-
+  
         <div className="relative flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="mb-2 flex h-9 w-9 items-center justify-center rounded-lg bg-[var(--accent-soft)] text-[var(--primary)] transition duration-300 group-hover:scale-110">

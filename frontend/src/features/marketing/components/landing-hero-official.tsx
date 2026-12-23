@@ -162,14 +162,6 @@ export function LandingHeroOfficial() {
 
         {!reduce && (
           <>
-            <motion.div
-              className="pointer-events-none absolute -top-16 right-[12%] z-[3] h-72 w-72 rounded-full bg-emerald-500/25 blur-3xl"
-              animate={floatLoop(9)}
-            />
-            <motion.div
-              className="pointer-events-none absolute bottom-8 left-[8%] z-[3] h-56 w-56 rounded-full bg-[#c6a43f]/15 blur-3xl"
-              animate={floatLoop(11, 0.5)}
-            />
             {PARTICLES.map((p) => (
               <motion.span
                 key={p.id}
