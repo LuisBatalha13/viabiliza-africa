@@ -144,12 +144,18 @@ def import_mandate_historical_financials(mandate_id: UUID):
     if "file" not in request.files:
         return jsonify({"error": {"code": "validation_error", "message": "Ficheiro Excel (.xlsx) ou CSV em falta"}}), 400
     f = request.files["file"]
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
+    try:
+        raw_bytes = read_upload_bounded(f, max_bytes=8 * 1024 * 1024)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     container: Container = ipo_bp.container  # type: ignore[attr-defined]
     result = container.import_historical_financials_use_case.execute(
         user=g.current_user,
         mandate_id=mandate_id,
         filename=f.filename or "historico.xlsx",
-        raw_bytes=f.read(),
+        raw_bytes=raw_bytes,
     )
     return jsonify(result), 200
 
@@ -168,6 +174,12 @@ def upload_mandate_dataroom_file(mandate_id: UUID):
     if "file" not in request.files:
         return jsonify({"error": {"code": "validation_error", "message": "Ficheiro em falta no pedido"}}), 400
     f = request.files["file"]
+    from app.infrastructure.security.input_sanitizers import read_upload_bounded
+
+    try:
+        raw_bytes = read_upload_bounded(f, max_bytes=12 * 1024 * 1024)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     checklist_code = request.form.get("checklist_code")
     folder = request.form.get("folder")
     container: Container = ipo_bp.container  # type: ignore[attr-defined]
@@ -176,7 +188,7 @@ def upload_mandate_dataroom_file(mandate_id: UUID):
         mandate_id=mandate_id,
         filename=f.filename or "documento.pdf",
         content_type=f.mimetype or "application/pdf",
-        raw_bytes=f.read(),
+        raw_bytes=raw_bytes,
         checklist_code=checklist_code,
         folder=folder,
     )
