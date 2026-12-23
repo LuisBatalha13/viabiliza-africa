@@ -8,6 +8,7 @@ from uuid import UUID
 
 from supabase import Client
 
+from app.infrastructure.security.input_sanitizers import sanitize_postgrest_term
 from app.infrastructure.supabase.response_helpers import get_rows
 
 VALID_CATEGORIES = frozenset(
@@ -91,10 +92,11 @@ class SupabaseMarketingRepository:
             if summit_only:
                 q = q.eq("summit_interest", True)
             if search and search.strip():
-                term = search.strip()
-                q = q.or_(
-                    f"full_name.ilike.%{term}%,email.ilike.%{term}%,organization.ilike.%{term}%"
-                )
+                term = sanitize_postgrest_term(search)
+                if term:
+                    q = q.or_(
+                        f"full_name.ilike.%{term}%,email.ilike.%{term}%,organization.ilike.%{term}%"
+                    )
             res = q.range(offset, offset + limit - 1).execute()
             rows = get_rows(res)
             total = int(getattr(res, "count", None) or len(rows))

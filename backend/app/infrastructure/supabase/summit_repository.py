@@ -15,6 +15,7 @@ from app.domain.catalog.summit_2028_framework import (
     SUMMIT_ROLE_DEFINITIONS,
     compute_summit_project_score,
 )
+from app.infrastructure.security.input_sanitizers import sanitize_postgrest_term
 from app.infrastructure.supabase.response_helpers import get_rows
 
 
@@ -172,7 +173,9 @@ class SupabaseSummitRepository:
                 q = q.eq("country", country.upper())
             if search and search.strip():
                 t = search.strip()
-                q = q.or_(f"full_name.ilike.%{t}%,email.ilike.%{t}%,organization.ilike.%{t}%,badge_code.ilike.%{t}%")
+                t = sanitize_postgrest_term(search)
+                if t:
+                    q = q.or_(f"full_name.ilike.%{t}%,email.ilike.%{t}%,organization.ilike.%{t}%,badge_code.ilike.%{t}%")
             res = q.range(offset, offset + limit - 1).execute()
             rows = get_rows(res)
             total = int(getattr(res, "count", None) or len(rows))

@@ -77,8 +77,10 @@ def validate_public_http_url(raw_url: str, *, require_https: bool = False) -> st
                 _assert_public_ip(resolved_ip)
             except ValueError:
                 continue
-    except OSError:
-        # Em caso de indisponibilidade temporária de DNS local, mantém validações sintáticas e de esquema/host acima.
-        pass
+    except OSError as exc:
+        # V-SEC-21: fail-closed em falha de resolução DNS (evita bypass / DNS rebinding)
+        raise UnsafeOutboundUrlError(
+            f"Não foi possível resolver o anfitrião externo com segurança: {host}"
+        ) from exc
 
     return cleaned

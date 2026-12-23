@@ -137,7 +137,8 @@ def register_error_handlers(app: Flask) -> None:
         if exc.code == "PGRST205":
             message = http_msg("pgrst205", lang)
         else:
-            message = exc.message if lang == "pt" and exc.message else http_msg("database_error", lang)
+            # V-SEC-26: nunca expor exc.message bruto do PostgreSQL/PostgREST ao cliente
+            message = http_msg("database_error", lang)
         _record_error_safely(
             app,
             http_status=500,

@@ -12,6 +12,7 @@ from app.domain.enums.project_status import ProjectStatus
 from app.domain.exceptions.domain_exceptions import EntityNotFoundError
 from app.domain.repositories.project_repository import IProjectRepository, ProjectFilters
 from app.infrastructure.supabase.project_mappers import map_project_row
+from app.infrastructure.security.input_sanitizers import sanitize_postgrest_term
 from app.infrastructure.supabase.response_helpers import get_rows, get_single_row
 
 
@@ -130,8 +131,9 @@ class SupabaseProjectRepository(IProjectRepository):
         if filters.owner_id is not None:
             query = query.eq("owner_id", str(filters.owner_id))
         if filters.search:
-            term = filters.search.strip()
-            query = query.or_(f"name.ilike.%{term}%,company_name.ilike.%{term}%")
+            term = sanitize_postgrest_term(filters.search)
+            if term:
+                query = query.or_(f"name.ilike.%{term}%,company_name.ilike.%{term}%")
         if only_ids:
             query = query.in_("id", [str(pid) for pid in only_ids])
         response = query.order("created_at", desc=True).limit(2000).execute()
@@ -164,8 +166,9 @@ class SupabaseProjectRepository(IProjectRepository):
         if filters.owner_id is not None:
             query = query.eq("owner_id", str(filters.owner_id))
         if filters.search:
-            term = filters.search.strip()
-            query = query.or_(f"name.ilike.%{term}%,company_name.ilike.%{term}%")
+            term = sanitize_postgrest_term(filters.search)
+            if term:
+                query = query.or_(f"name.ilike.%{term}%,company_name.ilike.%{term}%")
 
         response = query.order("created_at", desc=True).range(offset, offset + limit - 1).execute()
         return [map_project_row(row) for row in get_rows(response)]
@@ -184,8 +187,9 @@ class SupabaseProjectRepository(IProjectRepository):
         if filters.owner_id is not None:
             query = query.eq("owner_id", str(filters.owner_id))
         if filters.search:
-            term = filters.search.strip()
-            query = query.or_(f"name.ilike.%{term}%,company_name.ilike.%{term}%")
+            term = sanitize_postgrest_term(filters.search)
+            if term:
+                query = query.or_(f"name.ilike.%{term}%,company_name.ilike.%{term}%")
 
         response = query.execute()
         return response.count or 0

@@ -303,8 +303,15 @@ class IngestMarketPriceUseCase:
                 "unit": payload.get("unit") or (prod["unit"] if prod else "Unidade"),
                 "source_type": str(payload.get("source_type") or "user_proforma"),
                 "verified": user.role in (UserRole.ADMIN, UserRole.FINANCIAL) and qa.quality_status == "VALID",
-                "confidence_level": 0.90 if qa.quality_status == "VALID" else 0.45,
-                "quality_status": qa.quality_status,
+                "confidence_level": (
+                    0.90
+                    if (user.role in (UserRole.ADMIN, UserRole.FINANCIAL) and qa.quality_status == "VALID")
+                    else 0.45
+                ),
+                # V-SEC-19 / VFTA-DQ-001: contribuições de utilizadores comuns entram em quarentena (PENDING)
+                "quality_status": (
+                    qa.quality_status if user.role in (UserRole.ADMIN, UserRole.FINANCIAL) else "PENDING"
+                ),
                 "z_score": qa.z_score,
             }
         )
@@ -575,6 +582,25 @@ class ManageConnectApiKeysUseCase:
                     "Revogue uma chave existente ou actualize em /planos."
                 )
 
+        allowed_scopes = {
+            "prices:read",
+            "prices:write",
+            "costing:write",
+            "connect:read",
+            "erp:read",
+            "erp:write",
+            "markets:read",
+        }
+        requested_scopes = scopes if scopes is not None else ["prices:read", "costing:write", "connect:read"]
+        if not isinstance(requested_scopes, list) or not requested_scopes:
+            raise ValidationError("Lista de 'scopes' inválida ou vazia.")
+        normalized_scopes = [str(s).strip().lower() for s in requested_scopes if str(s).strip()]
+        invalid_scopes = [s for s in normalized_scopes if s not in allowed_scopes]
+        if invalid_scopes:
+            raise ValidationError(
+                f"Scope(s) de API não permitidos: {', '.join(invalid_scopes)}."
+            )
+
         plain_key = f"vbz_live_{secrets.token_urlsafe(24)}"
         key_hash = hashlib.sha256(plain_key.encode("utf-8")).hexdigest()
         record = self._repo.create_api_key(
@@ -583,7 +609,7 @@ class ManageConnectApiKeysUseCase:
                 "key_name": key_name.strip(),
                 "key_prefix": plain_key[:16],
                 "key_hash": key_hash,
-                "scopes": scopes or ["prices:read", "costing:write", "connect:read"],
+                "scopes": normalized_scopes,
                 "monthly_quota": monthly_quota,
                 "quota_period_ym": datetime.now(timezone.utc).strftime("%Y-%m"),
             }

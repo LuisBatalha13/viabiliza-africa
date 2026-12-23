@@ -7,6 +7,7 @@ from app.application.services.integration_config_service import IntegrationConfi
 from app.config import Config
 from app.domain.enums.bank_code import BankCode
 from app.domain.exceptions.domain_exceptions import ValidationError
+from app.infrastructure.security.url_validator import UnsafeOutboundUrlError, validate_public_http_url
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +52,18 @@ class BankApiClient:
             headers["Authorization"] = f"Bearer {api_key}"
 
         try:
-            response = requests.post(url, json=payload, headers=headers, timeout=60)
+            safe_url = validate_public_http_url(url)
+        except UnsafeOutboundUrlError as exc:
+            raise ValidationError(f"Endpoint bancário bloqueado por política de segurança: {exc}") from exc
+
+        try:
+            response = requests.post(
+                safe_url,
+                json=payload,
+                headers=headers,
+                timeout=60,
+                allow_redirects=False,
+            )
             if not response.ok:
                 raise ValidationError(
                     f"Erro API {bank.value.upper()} ({response.status_code}): {response.text[:200]}"
