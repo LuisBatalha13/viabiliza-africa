@@ -52,19 +52,27 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         self._client = client
         self._seeded_checked = False
 
-    def _fetch_all(self, query_builder, *, page_size: int = 1000) -> list[dict[str, Any]]:
-        """Pagina automaticamente acima do limite padrão de 1000 linhas do PostgREST."""
+    def _fetch_all(
+        self,
+        query_builder,
+        *,
+        page_size: int = 1000,
+        max_rows: int = 5000,
+    ) -> list[dict[str, Any]]:
+        """Pagina acima do limite padrão de 1000 linhas do PostgREST com tecto anti-OOM (V-PERF-02)."""
         rows: list[dict[str, Any]] = []
         offset = 0
-        for _ in range(50):
-            res = query_builder.range(offset, offset + page_size - 1).execute()
+        eff_limit = max(1, min(int(max_rows), 10000))
+        while offset < eff_limit:
+            batch_size = min(page_size, eff_limit - offset)
+            res = query_builder.range(offset, offset + batch_size - 1).execute()
             batch = get_rows(res)
             if not batch:
                 break
             rows.extend(batch)
-            if len(batch) < page_size:
+            if len(batch) < batch_size:
                 break
-            offset += page_size
+            offset += batch_size
         return rows
 
     def _ensure_seeded(self) -> None:

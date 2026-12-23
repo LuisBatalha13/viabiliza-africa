@@ -30,6 +30,7 @@ jobs:
             tests.test_vfta_phase_de_control_center \
             tests.test_vfta_priority1_uploads_rpcs_meta \
             tests.test_vfta_rpcs_and_rf_eur \
+            tests.test_vfta_excel_formulas_perf \
             tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \

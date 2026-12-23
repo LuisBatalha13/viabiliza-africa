@@ -14,6 +14,8 @@ import openpyxl
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
+from app.infrastructure.security.input_sanitizers import sanitize_spreadsheet_cell
+
 _NAVY_FILL = PatternFill("solid", fgColor="0B2265")
 _SUB_FILL = PatternFill("solid", fgColor="1E3A8A")
 _GOLD_FILL = PatternFill("solid", fgColor="FEF3C7")
@@ -60,8 +62,11 @@ def generate_validation_audit_workbook(run: dict[str, Any]) -> bytes:
     wb = openpyxl.Workbook()
     snap = run.get("input_snapshot") or {}
     viab = run.get("viabiliza_result") or {}
-    company = str(run.get("company_name") or "Empresa Modelo SA")
+    raw_company = str(run.get("company_name") or "Empresa Modelo SA")
+    company = " ".join(raw_company.replace("\r", " ").replace("\n", " ").split()) or "Empresa Modelo SA"
     currency = str(snap.get("currency") or run.get("currency") or "AOA")
+    safe_company = str(sanitize_spreadsheet_cell(company))
+    safe_currency = str(sanitize_spreadsheet_cell(currency))
     horizon = max(5, min(10, int(_f(snap.get("projection_years"), 5))))
 
     rev0 = _f(snap.get("revenue"), 150_000_000.0)
@@ -96,7 +101,7 @@ def generate_validation_audit_workbook(run: dict[str, Any]) -> bytes:
     ws1 = wb.active
     ws1.title = "01_Resumo_Certificacao"
     ws1.merge_cells("A1:F1")
-    ws1["A1"] = f"VIABILIZA+ ÁFRICA · EXCEL NATIVE AUDIT WORKBOOK — {company}"
+    ws1["A1"] = sanitize_spreadsheet_cell(f"VIABILIZA+ ÁFRICA · EXCEL NATIVE AUDIT WORKBOOK — {safe_company}")
     ws1["A1"].fill = _NAVY_FILL
     ws1["A1"].font = _FONT_TITLE
     ws1["A1"].alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -107,18 +112,18 @@ def generate_validation_audit_workbook(run: dict[str, Any]) -> bytes:
     overall_acc = float(run.get("overall_accuracy") or 0.0)
 
     ws1["A3"] = "Audit ID"
-    ws1["B3"] = str(run.get("validation_id") or "LIVE")
+    ws1["B3"] = sanitize_spreadsheet_cell(str(run.get("validation_id") or "LIVE"))
     ws1["C3"] = "Certification Tier"
-    ws1["D3"] = tier
+    ws1["D3"] = sanitize_spreadsheet_cell(tier)
     ws1["E3"] = "Platform Accuracy"
     ws1["F3"] = overall_acc / 100.0
     ws1["F3"].number_format = "0.00%"
     _style_range(ws1, 1, 3, 6, 3, fill=_GOLD_FILL, font=_FONT_BOLD)
 
     ws1["A4"] = "Currency"
-    ws1["B4"] = currency
+    ws1["B4"] = safe_currency
     ws1["C4"] = "Status"
-    ws1["D4"] = cert_status
+    ws1["D4"] = sanitize_spreadsheet_cell(cert_status)
     ws1["E4"] = "Formula Check"
     ws1["F4"] = '=IF(AVERAGE(E7:E14)<=0.05,"EXCEL MATCH PASS","REVIEW")'
     _style_range(ws1, 1, 4, 6, 4, fill=_SLATE_FILL, font=_FONT_BOLD)
@@ -247,7 +252,7 @@ def generate_validation_audit_workbook(run: dict[str, Any]) -> bytes:
     ]
     for rr, lbl, formula in val_formulas:
         ws2.cell(row=rr, column=1, value=lbl).font = _FONT_BOLD
-        ws2.cell(row=rr, column=2, value=currency).font = _FONT_MUTED
+        ws2.cell(row=rr, column=2, value=safe_currency).font = _FONT_MUTED
         c = ws2.cell(row=rr, column=3, value=formula)
         c.font = _FONT_FORMULA
         c.number_format = "#,##0.00"
