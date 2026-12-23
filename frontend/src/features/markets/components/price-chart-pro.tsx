@@ -397,9 +397,9 @@ export function PriceChartPro({
               setPendingPoint(null);
               setDrawTool((prev) => (prev === "hline" ? "none" : "hline"));
             }}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors duration-150 ease-out ${
               drawTool === "hline"
-                ? "bg-violet-700 text-white"
+                ? "bg-[#0B2265] text-white"
                 : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
             }`}
             title={t3("Clique no gráfico para fixar nível horizontal de suporte/resistência", "Click chart to place horizontal S/R line", "Cliquez pour fixer un support/résistance")}
@@ -413,9 +413,9 @@ export function PriceChartPro({
               setPendingPoint(null);
               setDrawTool((prev) => (prev === "trendline" ? "none" : "trendline"));
             }}
-            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors duration-150 ease-out ${
               drawTool === "trendline"
-                ? "bg-indigo-700 text-white"
+                ? "bg-[#047857] text-white"
                 : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-100"
             }`}
             title={t3("Clique 2 pontos no gráfico para traçar linha de tendência", "Click 2 chart points to draw trendline", "Cliquez 2 points pour tracer une tendance")}
