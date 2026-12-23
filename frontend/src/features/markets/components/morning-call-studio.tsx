@@ -1,0 +1,453 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, ExternalLink, Maximize2, MessageCircle, Play, Radio, RefreshCw, Tv } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
+import { marketsApi } from "@/lib/api/markets-api";
+import type { MorningCallSnapshot } from "@/lib/types/markets";
+import { safeFixed, safeLocale } from "@/lib/utils/number-format";
+
+const DEFAULT_CHAPTERS = [
+  "Bolsa (BODIVA)",
+  "Petróleo & Gás",
+  "Dívida Pública",
+  "Câmbio",
+  "Agenda",
+  "Nossa Leitura",
+];
+
+function extractSafeYoutubeEmbedId(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.toLowerCase();
+    let id = "";
+    if (host === "youtu.be") {
+      id = parsed.pathname.replace("/", "").trim();
+    } else if (host.endsWith("youtube.com")) {
+      if (parsed.pathname.startsWith("/embed/")) {
+        id = parsed.pathname.split("/embed/")[1]?.split("/")[0] ?? "";
+      } else if (parsed.pathname.startsWith("/live/")) {
+        id = parsed.pathname.split("/live/")[1]?.split("/")[0] ?? "";
+      } else {
+        id = parsed.searchParams.get("v") ?? "";
+      }
+    }
+    return /^[A-Za-z0-9_-]{6,20}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function computeClientWatState(nowMs: number) {
+  // Africa/Luanda (WAT) = UTC+1 fixed (no DST)
+  const watMs = nowMs + 3600_000;
+  const wat = new Date(watMs);
+  const wd = wat.getUTCDay(); // 0=Sun .. 6=Sat
+  const isWeekday = wd >= 1 && wd <= 5;
+  const curMin = wat.getUTCHours() * 60 + wat.getUTCMinutes();
+  const startMin = 8 * 60;      // 08:00 WAT
+  const endMin = 9 * 60 + 15;   // 09:15 WAT
+
+  let state: "pre_market" | "live" | "post_market" | "weekend";
+  let targetWat = new Date(watMs);
+  if (isWeekday && curMin >= startMin && curMin < endMin) {
+    state = "live";
+  } else if (isWeekday && curMin < startMin) {
+    state = "pre_market";
+    targetWat.setUTCHours(8, 0, 0, 0);
+  } else {
+    state = isWeekday ? "post_market" : "weekend";
+    do {
+      targetWat.setUTCDate(targetWat.getUTCDate() + 1);
+    } while (targetWat.getUTCDay() === 0 || targetWat.getUTCDay() === 6);
+    targetWat.setUTCHours(8, 0, 0, 0);
+  }
+
+  const countdownSec = state === "live" ? 0 : Math.max(0, Math.floor((targetWat.getTime() - watMs) / 1000));
+  const hh = String(Math.floor(countdownSec / 3600)).padStart(2, "0");
+  const mm = String(Math.floor((countdownSec % 3600) / 60)).padStart(2, "0");
+  const ss = String(countdownSec % 60).padStart(2, "0");
+  const clock = `${String(wat.getUTCHours()).padStart(2, "0")}:${String(wat.getUTCMinutes()).padStart(2, "0")}:${String(wat.getUTCSeconds()).padStart(2, "0")} WAT`;
+
+  const day = wat.getUTCDate();
+  const monthsPt = [
+    "JANEIRO", "FEVEREIRO", "MARÇO", "ABRIL", "MAIO", "JUNHO",
+    "JULHO", "AGOSTO", "SETEMBRO", "OUTUBRO", "NOVEMBRO", "DEZEMBRO",
+  ];
+  const dateLabel = `${day} ${monthsPt[wat.getUTCMonth()]} ${wat.getUTCFullYear()}`;
+  const countdownText = Number(hh) > 0 ? `${hh}:${mm}:${ss}` : `${mm}:${ss}`;
+
+  return { state, countdownText, clock, dateLabel, isLive: state === "live" };
+}
+
+function DeltaPill({ value }: { value: number | null | undefined }) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return null;
+  const pos = value > 0;
+  const neg = value < 0;
+  const cls = pos ? "text-[#34D399]" : neg ? "text-rose-400" : "text-slate-300";
+  const sign = pos ? "+" : "";
+  return <span className={`font-semibold tabular-nums ${cls}`}>({sign}{safeFixed(value, 2)}%)</span>;
+}
+
+function SidePattern() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none hidden w-10 shrink-0 border-x border-[#C6A43F]/20 opacity-45 xl:block"
+      style={{
+        backgroundImage:
+          "repeating-linear-gradient(45deg, rgba(198,164,63,0.22) 0, rgba(198,164,63,0.22) 2px, transparent 2px, transparent 14px), repeating-linear-gradient(-45deg, rgba(198,164,63,0.16) 0, rgba(198,164,63,0.16) 2px, transparent 2px, transparent 14px)",
+      }}
+    />
+  );
+}
+
+export function MorningCallStudio() {
+  const { locale, intlLocale } = useI18n();
+  const searchParams = useSearchParams();
+  const isBroadcast = searchParams.get("broadcast") === "1";
+
+  const [snapshot, setSnapshot] = useState<MorningCallSnapshot | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  const loadSnapshot = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await marketsApi.getMorningCallSnapshot();
+      setSnapshot(res);
+    } catch {
+      // Keep previous real data; never fabricate synthetic fallback values (VFTA-DQ-001)
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadSnapshot();
+    const poll = setInterval(() => void loadSnapshot(), 60_000);
+    return () => clearInterval(poll);
+  }, [loadSnapshot]);
+
+  useEffect(() => {
+    const tick = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(tick);
+  }, []);
+
+  const wat = useMemo(() => computeClientWatState(nowMs), [nowMs]);
+  const ind = snapshot?.indicators;
+
+  const youtubeUrl =
+    snapshot?.social.youtube_url ||
+    process.env.NEXT_PUBLIC_MORNING_CALL_YOUTUBE_URL ||
+    null;
+  const linkedinUrl =
+    snapshot?.social.linkedin_url ||
+    process.env.NEXT_PUBLIC_MORNING_CALL_LINKEDIN_URL ||
+    null;
+  const facebookUrl =
+    snapshot?.social.facebook_url ||
+    process.env.NEXT_PUBLIC_MORNING_CALL_FACEBOOK_URL ||
+    null;
+  const liveEmbedId = extractSafeYoutubeEmbedId(
+    snapshot?.social.live_youtube_url ||
+      process.env.NEXT_PUBLIC_MORNING_CALL_LIVE_YOUTUBE_URL ||
+      null,
+  );
+  const whatsappDisplay = snapshot?.contact.whatsapp_display || "+244 944 199 133";
+  const whatsappHref = `https://wa.me/${(snapshot?.contact.whatsapp || "244944199133").replace(/[^\d]/g, "")}`;
+
+  const chapters = snapshot?.chapters?.length ? snapshot.chapters : DEFAULT_CHAPTERS;
+
+  const tickerItems = [
+    `iVAB-AO: ${ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}`,
+    `BRENT OIL: ${ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}`,
+    `USD/AOA: ${ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
+    `EUR/AOA: ${ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
+    `INFLAÇÃO AO: ${ind?.ao_inflation_pct != null ? `${safeFixed(ind.ao_inflation_pct, 1)}%` : "—"}`,
+    `T-BILLS 91D: ${ind?.ao_bt_91d_pct != null ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%` : "—"}`,
+    `iVAB-SADC: ${ind?.ivab_sadc?.value != null ? `${safeLocale(ind.ivab_sadc.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}`,
+  ];
+
+  return (
+    <div
+      className={
+        isBroadcast
+          ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#07162c] text-white"
+          : "min-h-screen bg-[#07162c] text-white"
+      }
+    >
+      {/* Top Broadcast Header */}
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#C6A43F]/40 bg-[#0a1d3a] px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3">
+          {!isBroadcast ? (
+            <Link
+              href="/mercados"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-slate-200 transition-colors hover:bg-white/10"
+              aria-label={tri(locale, "Voltar aos Mercados", "Back to Markets", "Retour aux Marchés")}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          ) : null}
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-base font-bold tracking-tight text-white">Viabiliza+Markets</span>
+              <span className="h-4 w-px bg-[#C6A43F]/50" />
+              <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#E6C86E]">
+                Morning Call Original
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-300">
+              {tri(locale, "Plataforma Viabiliza+Africa · Angola & SADC", "Viabiliza+Africa Platform · Angola & SADC", "Plateforme Viabiliza+Africa · Angola & SADC")}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 text-xs">
+          <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/60 bg-rose-950/70 px-3 py-1 font-semibold uppercase tracking-wider text-rose-100">
+            <span className={`h-2 w-2 rounded-full ${wat.isLive ? "bg-rose-500" : "bg-amber-400"}`} />
+            {wat.isLive
+              ? tri(locale, "EM DIRECTO · 08:00–09:15 WAT", "LIVE · 08:00–09:15 WAT", "EN DIRECT · 08:00–09:15 WAT")
+              : tri(locale, "DIAS ÚTEIS · 08:00–09:15 WAT", "WEEKDAYS · 08:00–09:15 WAT", "JOURS OUVRABLES · 08:00–09:15 WAT")}
+          </div>
+          <span className="hidden font-mono tabular-nums text-slate-200 sm:inline">
+            {wat.dateLabel} · {wat.clock}
+          </span>
+          {!isBroadcast ? (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void loadSnapshot()}
+                disabled={loading}
+                className="border-white/20 bg-white/5 text-white hover:bg-white/10"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              </Button>
+              <Link
+                href="/bolsa/morning-call?broadcast=1"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A43F]/60 bg-[#C6A43F]/15 px-3 py-1.5 text-xs font-semibold text-[#F4E3A1] transition-colors hover:bg-[#C6A43F]/25"
+              >
+                <Maximize2 className="h-3.5 w-3.5" />
+                {tri(locale, "Modo OBS 16:9", "OBS 16:9 Mode", "Mode OBS 16:9")}
+              </Link>
+            </>
+          ) : null}
+        </div>
+      </header>
+
+      {/* Main Broadcast Canvas */}
+      <div className="relative flex flex-1 overflow-hidden">
+        <SidePattern />
+
+        <main
+          className="relative flex flex-1 flex-col items-center justify-center px-4 py-8 sm:px-8"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 50% 45%, rgba(16, 185, 129, 0.12), transparent 55%), linear-gradient(rgba(198,164,63,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(198,164,63,0.06) 1px, transparent 1px)",
+            backgroundSize: "100% 100%, 48px 48px, 48px 48px",
+          }}
+        >
+          <div className="grid w-full max-w-6xl items-center gap-6 lg:grid-cols-12">
+            {/* Left 3 Indicator Cards */}
+            <div className="space-y-3 lg:col-span-3">
+              <div className="rounded-xl border border-[#C6A43F]/30 bg-[#0d2240]/90 p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">• BRENT OIL (BZ=F)</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">
+                  {ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}{" "}
+                  <span className="text-xs"><DeltaPill value={ind?.brent?.change_pct} /></span>
+                </p>
+                <p className="mt-0.5 text-[10px] text-slate-400">
+                  {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#C6A43F]/30 bg-[#0d2240]/90 p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">• USD / AOA</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">
+                  {ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#C6A43F]/30 bg-[#0d2240]/90 p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">• EUR / AOA</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">
+                  {ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                </p>
+              </div>
+            </div>
+
+            {/* Center Countdown / Live Player */}
+            <div className="flex flex-col items-center text-center lg:col-span-6">
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#E6C86E]">
+                {tri(
+                  locale,
+                  "O MERCADO ANGOLANO & SADC, ANTES DA ABERTURA",
+                  "ANGOLAN & SADC MARKETS, BEFORE THE BELL",
+                  "LES MARCHÉS ANGOLAIS & SADC, AVANT L'OUVERTURE",
+                )}
+              </p>
+
+              {wat.isLive && liveEmbedId ? (
+                <div className="mt-4 aspect-video w-full overflow-hidden rounded-2xl border border-[#C6A43F]/50 bg-black shadow-2xl">
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${liveEmbedId}?autoplay=0&rel=0`}
+                    title="Viabiliza+Markets Morning Call Original Live"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="h-full w-full"
+                  />
+                </div>
+              ) : (
+                <div className="relative mt-5 flex h-56 w-56 flex-col items-center justify-center rounded-full border-2 border-[#C6A43F]/70 bg-[#081931]/90 shadow-2xl sm:h-64 sm:w-64">
+                  <div className="pointer-events-none absolute inset-2 rounded-full border border-dashed border-[#C6A43F]/40" />
+                  <p className="text-xs font-medium text-slate-200">
+                    {wat.isLive
+                      ? tri(locale, "Sessão em directo", "Live session", "Session en direct")
+                      : tri(locale, "Começa em", "Starts in", "Démarre dans")}
+                  </p>
+                  {wat.isLive ? (
+                    <div className="mt-2 flex flex-col items-center gap-1.5">
+                      <Radio className="h-10 w-10 text-rose-400" />
+                      <span className="text-xl font-bold tracking-wider text-white">EM DIRECTO</span>
+                    </div>
+                  ) : (
+                    <p className="mt-1 font-mono text-4xl font-extrabold tracking-tight tabular-nums text-[#FFF7DA] sm:text-5xl">
+                      {wat.countdownText}
+                    </p>
+                  )}
+                  <p className="mt-2 text-[10px] font-semibold uppercase tracking-widest text-[#E6C86E]">
+                    08:00 – 09:15 WAT
+                  </p>
+                </div>
+              )}
+
+              {/* Chapters Pill Bar */}
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 rounded-full border border-[#C6A43F]/50 bg-[#0a1d3a]/90 px-4 py-1.5 text-[11px] font-medium text-[#F4E3A1]">
+                {chapters.map((ch, idx) => (
+                  <span key={ch} className="inline-flex items-center gap-2.5">
+                    {idx > 0 ? <span className="h-1 w-1 rounded-full bg-[#C6A43F]" /> : null}
+                    {ch}
+                  </span>
+                ))}
+              </div>
+
+              {/* Social & Recording Links (hidden in clean OBS mode) */}
+              {!isBroadcast ? (
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                  {youtubeUrl ? (
+                    <a
+                      href={youtubeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-500"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      {tri(locale, "Sessões Gravadas (YouTube)", "Recorded Sessions (YouTube)", "Sessions Enregistrées (YouTube)")}
+                    </a>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs text-slate-300">
+                      <Tv className="h-3.5 w-3.5 text-[#E6C86E]" />
+                      {tri(locale, "YouTube Live (link público em configuração)", "YouTube Live (public URL pending)", "YouTube Live (lien public en attente)")}
+                    </span>
+                  )}
+                  {linkedinUrl ? (
+                    <a
+                      href={linkedinUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-white hover:bg-white/10"
+                    >
+                      LinkedIn <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
+                  {facebookUrl ? (
+                    <a
+                      href={facebookUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-white hover:bg-white/10"
+                    >
+                      Facebook <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
+                  <a
+                    href={whatsappHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-3 py-2 text-xs font-semibold text-emerald-200 transition-colors hover:bg-emerald-900/70"
+                  >
+                    <MessageCircle className="h-3.5 w-3.5" />
+                    WhatsApp {whatsappDisplay}
+                  </a>
+                </div>
+              ) : null}
+            </div>
+
+            {/* Right 3 Indicator Cards */}
+            <div className="space-y-3 lg:col-span-3">
+              <div className="rounded-xl border border-[#C6A43F]/30 bg-[#0d2240]/90 p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">• iVAB-AO (BODIVA)</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">
+                  {ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}{" "}
+                  <span className="text-xs"><DeltaPill value={ind?.ivab_ao?.change_1d_pct} /></span>
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#C6A43F]/30 bg-[#0d2240]/90 p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  {ind?.bna_policy_rate_pct != null
+                    ? "• TAXA BNA"
+                    : ind?.ao_bt_91d_pct != null
+                      ? "• T-BILLS 91D (AO)"
+                      : "• TAXA BNA / BT-91D"}
+                </p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">
+                  {ind?.bna_policy_rate_pct != null
+                    ? `${safeFixed(ind.bna_policy_rate_pct, 2)}%`
+                    : ind?.ao_bt_91d_pct != null
+                      ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%`
+                      : "—"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#C6A43F]/30 bg-[#0d2240]/90 p-3.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">• SADC MARKETS (iVAB-SADC)</p>
+                <p className="mt-1 text-lg font-bold tabular-nums text-white">
+                  {ind?.sadc_sentiment ?? "—"}{" "}
+                  <span className="text-xs"><DeltaPill value={ind?.ivab_sadc?.change_1d_pct} /></span>
+                </p>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <SidePattern />
+      </div>
+
+      {/* Bottom Episode Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C6A43F]/40 bg-[#091a33] px-4 py-2 text-xs sm:px-6">
+        <span className="font-semibold text-[#F4E3A1]">
+          Viabiliza+Markets Morning Call Original · {tri(locale, "Análise Diária de Mercados, Câmbio e Dívida Pública", "Daily Markets, FX & Sovereign Debt Briefing", "Briefing Quotidien Marchés, Change & Dette")}
+        </span>
+        <span className="font-mono tabular-nums text-slate-300">
+          {snapshot?.session.air_date ?? wat.dateLabel} · {snapshot?.data_governance.policy ?? "VFTA-DQ-001"}
+        </span>
+      </div>
+
+      {/* Bottom Live Ticker */}
+      <footer className="flex flex-wrap items-center justify-between gap-3 bg-[#050f1e] px-4 py-1.5 text-[11px] sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums text-slate-200">
+          {tickerItems.map((item) => (
+            <span key={item}>• {item}</span>
+          ))}
+        </div>
+        <div className="rounded-sm bg-[#C6A43F] px-3 py-0.5 text-[11px] font-bold text-[#07162c]">
+          www.viabiliza-africa.com | WhatsApp: {whatsappDisplay}
+        </div>
+      </footer>
+    </div>
+  );
+}

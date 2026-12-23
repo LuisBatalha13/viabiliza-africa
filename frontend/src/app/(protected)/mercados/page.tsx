@@ -687,6 +687,13 @@ export default function MercadosPage() {
               {label}
             </button>
           ))}
+          <Link
+            href="/bolsa/morning-call"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A43F]/60 bg-[#07162c] px-3.5 py-2 text-xs font-semibold text-[#F4E3A1] transition-colors hover:bg-[#0B2265]"
+          >
+            <span className="h-2 w-2 rounded-full bg-rose-500" />
+            Morning Call 08:00 WAT
+          </Link>
         </div>
 
         <Button

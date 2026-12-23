@@ -64,6 +64,13 @@ export const marketsApi = {
     );
   },
 
+  getMorningCallSnapshot() {
+    return apiRequest<import("@/lib/types/markets").MorningCallSnapshot>(
+      "/public/markets/morning-call",
+      "GET",
+    );
+  },
+
   getCompanyOhlcv(ticker: string, horizon: MarketChartHorizon = "MAX_IPO", currency = "AOA") {
     return apiRequest<{ ticker: string; ohlc_series: CompanyOhlcSeries }>(
       `/markets/companies/${encodeURIComponent(ticker)}/ohlcv?horizon=${encodeURIComponent(horizon)}&currency=${encodeURIComponent(currency)}`,

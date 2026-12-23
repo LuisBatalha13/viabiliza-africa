@@ -912,3 +912,68 @@ export interface MarketResearchHubResponse {
   user_notes: MarketResearchNote[];
   notes_migration_required: boolean;
 }
+
+export interface MorningCallIndexCard {
+  code: string;
+  value: number | null;
+  change_1d_pct: number | null;
+  currency: string;
+}
+
+export interface MorningCallBrentQuote {
+  symbol: string;
+  label: string;
+  price: number;
+  prev_close: number | null;
+  change_pct: number | null;
+  currency: string;
+  freshness: string;
+  source_provider: string;
+}
+
+export interface MorningCallSnapshot {
+  program_name: string;
+  tagline_pt: string;
+  tagline_en: string;
+  tagline_fr: string;
+  session: {
+    state: "pre_market" | "live" | "post_market" | "weekend";
+    timezone: string;
+    tz_label: string;
+    schedule_label: string;
+    wat_iso: string;
+    wat_time_label: string;
+    air_date: string;
+    next_start_iso: string;
+    countdown_seconds: number;
+  };
+  chapters: string[];
+  contact: {
+    website: string;
+    whatsapp: string;
+    whatsapp_display: string;
+  };
+  social: {
+    youtube_url: string | null;
+    linkedin_url: string | null;
+    facebook_url: string | null;
+    live_youtube_url: string | null;
+  };
+  indicators: {
+    brent: MorningCallBrentQuote | null;
+    usd_aoa: number | null;
+    eur_aoa: number | null;
+    fx_updated_at: string | null;
+    ivab_ao: MorningCallIndexCard | null;
+    ivab_sadc: MorningCallIndexCard | null;
+    sadc_sentiment: string;
+    bna_policy_rate_pct: number | null;
+    ao_inflation_pct: number | null;
+    ao_bt_91d_pct: number | null;
+    ao_otnr_5y_pct: number | null;
+  };
+  data_governance: {
+    policy: string;
+    note: string;
+  };
+}
