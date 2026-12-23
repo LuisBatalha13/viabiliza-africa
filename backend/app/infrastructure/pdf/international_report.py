@@ -4587,6 +4587,10 @@ class InternationalReportPdf(PdfReportBuilder):
         rev_arr = cf.get("revenue") or []
         opx_arr = cf.get("opex") or []
         fcff_arr = cf.get("free_cash_flow") or cf.get("fcff") or cf.get("fcf") or []
+        raw_tax_pct = assump.get("tax_rate")
+        if raw_tax_pct is None:
+            raw_tax_pct = getattr(self.data.project, "tax_rate", None)
+        tax_rate_dec = max(0.0, min(0.60, self._safe_num(raw_tax_pct, 25.0) / 100.0))
 
         def _shock_npv(r_shock: float, o_shock: float) -> float:
             npv = -i0
@@ -4595,7 +4599,7 @@ class InternationalReportPdf(PdfReportBuilder):
                 r_base = self._safe_num(rev_arr[idx] if idx < len(rev_arr) else 0.0)
                 o_base = self._safe_num(opx_arr[idx] if idx < len(opx_arr) else 0.0)
                 delta_ebitda = (r_base * r_shock) - (o_base * o_shock)
-                adj_fcff = base_fcff + delta_ebitda * 0.75
+                adj_fcff = base_fcff + delta_ebitda * (1.0 - tax_rate_dec)
                 npv += adj_fcff / ((1.0 + wacc) ** pos)
             return npv
 

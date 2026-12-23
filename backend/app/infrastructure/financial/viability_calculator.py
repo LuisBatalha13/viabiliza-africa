@@ -1457,11 +1457,13 @@ class ViabilityCalculator(IFinancialCalculator):
             debt_amount=debt,
         )
         llcr_rep = None if is_unlevered else adv_vuiff["llcr"]
+        plcr_rep = None if is_unlevered else adv_vuiff.get("plcr")
         icr_min_rep = None if is_unlevered else adv_vuiff["icr_min"]
         icr_avg_rep = None if is_unlevered else adv_vuiff["icr_avg"]
         collateral_rep = None if is_unlevered else adv_vuiff["collateral_coverage"]
 
         add("llcr", "LLCR (Loan Life Coverage Ratio)", llcr_rep, "x", "risco")
+        add("plcr", "PLCR (Project Life Coverage Ratio)", plcr_rep, "x", "risco")
         add("icr_min", "ICR Mínimo (Cobertura de Juros EBIT)", icr_min_rep, "x", "liquidez")
         add("debt_capacity", "Capacidade Máx. Dívida (1.25x)", adv_vuiff["debt_capacity"], ccy, "liquidez")
         add("collateral_coverage", "Cobertura de Garantias (Activos)", collateral_rep, "x", "risco")
