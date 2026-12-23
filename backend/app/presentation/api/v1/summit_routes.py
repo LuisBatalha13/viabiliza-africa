@@ -178,6 +178,11 @@ def summit_staff_login():
         return jsonify({"error": {"code": "validation_error", "message": "Credenciais inválidas."}}), 400
 
     container: Container = summit_bp.container  # type: ignore[attr-defined]
+    limiter = getattr(container, "auth_rate_limiter", None)
+    if limiter is not None:
+        limiter.check("summit_login", email)
+        if request.remote_addr:
+            limiter.check("summit_login_ip", request.remote_addr)
     member = container.summit_repository.find_team_member_by_email(email)
     if member is None or not member.get("is_active", True):
         return jsonify({"error": {"code": "invalid_credentials", "message": "Credenciais de acesso Summit inválidas ou conta desactivada."}}), 401
@@ -201,7 +206,10 @@ def summit_public_delegate_register():
         return jsonify({"error": {"code": "validation_error", "message": "Nome completo e e-mail válido obrigatórios."}}), 400
 
     container: Container = summit_bp.container  # type: ignore[attr-defined]
-    reg = container.summit_repository.create_registration(body)
+    try:
+        reg = container.summit_repository.create_registration(body)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     return jsonify({"item": reg}), 201
 
 
@@ -370,13 +378,13 @@ def summit_create_team_member():
     email = str(body.get("email") or "").strip().lower()
     full_name = str(body.get("full_name") or "").strip()
     password = str(body.get("password") or "")
-    if not _EMAIL_RE.match(email) or len(full_name) < 2 or len(password) < 6:
+    if not _EMAIL_RE.match(email) or len(full_name) < 2 or len(password) < 12:
         return (
             jsonify(
                 {
                     "error": {
                         "code": "validation_error",
-                        "message": "E-mail válido, nome completo e senha (>= 6 caracteres) são obrigatórios.",
+                        "message": "E-mail válido, nome completo e senha (>= 12 caracteres) são obrigatórios.",
                     }
                 }
             ),
@@ -411,8 +419,8 @@ def summit_update_team_member(member_id: UUID):
     patch = dict(body)
     if "password" in patch and patch["password"]:
         raw_pw = str(patch.pop("password"))
-        if len(raw_pw) < 6:
-            return jsonify({"error": {"code": "validation_error", "message": "A nova senha deve ter pelo menos 6 caracteres."}}), 400
+        if len(raw_pw) < 12:
+            return jsonify({"error": {"code": "validation_error", "message": "A nova senha deve ter pelo menos 12 caracteres."}}), 400
         patch["password_hash"] = container.password_hasher.hash(raw_pw)
     else:
         patch.pop("password", None)

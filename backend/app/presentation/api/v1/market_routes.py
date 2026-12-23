@@ -116,7 +116,9 @@ def get_market_company_ohlcv(ticker: str):
         request.args.get("currency") or str(comp.get("currency") or "AOA"),
         default="AOA",
     )
-    horizon = request.args.get("horizon") or "60S"
+    horizon = (request.args.get("horizon") or "60S").strip().upper()
+    if horizon not in ("5S", "1M", "60S"):
+        _require_markets_terminal_access(container, g.current_user)
     hist_bars = _safe_list_ohlcv(container.market_repository, norm)
     ohlc = build_company_ohlc_series(
         comp,
@@ -135,6 +137,8 @@ def get_market_proprietary_indices():
     container: Container = markets_bp.container  # type: ignore[attr-defined]
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
     h_u = (request.args.get("horizon") or "60S").strip().upper()
+    if h_u not in ("5S", "1M", "60S"):
+        _require_markets_terminal_access(container, g.current_user)
     target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
     companies = container.market_repository.list_companies()
     yields = container.market_repository.list_sovereign_yields()
@@ -1278,7 +1282,12 @@ def get_public_market_company_ohlcv(ticker: str):
         return jsonify({"error": {"code": "not_found", "message": f"Emitente {norm} não encontrado."}}), 404
     src_ccy = str(comp.get("currency") or "AOA")
     target_ccy = fx_service.normalize_currency(request.args.get("currency") or src_ccy, default=src_ccy)
-    horizon = request.args.get("horizon") or "60S"
+    horizon = (request.args.get("horizon") or "60S").strip().upper()
+    # V-SEC-15: preview público limitado a horizontes curtos (5S/1M/60S); séries históricas completas exigem terminal pago
+    is_preview_truncated = False
+    if horizon not in ("5S", "1M", "60S"):
+        horizon = "60S"
+        is_preview_truncated = True
     hist_bars = _safe_list_ohlcv(container.market_repository, norm)
     ohlc = build_company_ohlc_series(
         comp,
@@ -1287,7 +1296,7 @@ def get_public_market_company_ohlcv(ticker: str):
         horizon=horizon,
         historical_bars=hist_bars,
     )
-    return jsonify({"ticker": norm, "ohlc_series": ohlc}), 200
+    return jsonify({"ticker": norm, "ohlc_series": ohlc, "preview_only": is_preview_truncated}), 200
 
 
 @public_markets_bp.get("/indices")
@@ -1296,11 +1305,16 @@ def get_public_market_indices():
     container: Container = public_markets_bp.container  # type: ignore[attr-defined]
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
     horizon = (request.args.get("horizon") or "60S").strip().upper()
+    is_preview_truncated = False
+    if horizon not in ("5S", "1M", "60S"):
+        horizon = "60S"
+        is_preview_truncated = True
     all_companies = container.market_repository.list_companies()
     yields = container.market_repository.list_sovereign_yields()
     return jsonify(
         {
             "horizon": horizon,
+            "preview_only": is_preview_truncated,
             "indices": _build_indices_for_horizon(container.market_repository, all_companies, yields, horizon),
         }
     ), 200

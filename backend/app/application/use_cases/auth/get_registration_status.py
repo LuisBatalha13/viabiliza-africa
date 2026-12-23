@@ -24,14 +24,8 @@ class GetRegistrationStatusUseCase:
             self._rate_limiter.check("reg_status_ip", ip_address)
 
         user = self._users.find_by_email(normalized)
-        if user is None:
-            return {"status": "unknown", "can_sign_in": False}
+        if user is None or not user.is_active:
+            # V-SEC-09: não distinguir 'unknown' vs 'pending_approval' nem vazar 'role'
+            return {"status": "unavailable", "can_sign_in": False}
 
-        if user.is_active:
-            return {
-                "status": "active",
-                "can_sign_in": True,
-                "role": user.role.value,
-            }
-
-        return {"status": "pending_approval", "can_sign_in": False}
+        return {"status": "active", "can_sign_in": True}

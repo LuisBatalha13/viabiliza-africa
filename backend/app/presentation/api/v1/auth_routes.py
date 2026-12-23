@@ -37,7 +37,7 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/v1/auth")
 
 def _client_meta() -> dict:
     return {
-        "ip_address": request.headers.get("X-Forwarded-For", request.remote_addr),
+        "ip_address": request.remote_addr,
         "user_agent": request.headers.get("User-Agent"),
     }
 
@@ -80,7 +80,7 @@ def registration_status():
     container: Container = auth_bp.container  # type: ignore[attr-defined]
     result = container.get_registration_status_use_case.execute(
         email=email,
-        ip_address=request.headers.get("X-Forwarded-For", request.remote_addr),
+        ip_address=request.remote_addr,
     )
     return jsonify(result), 200
 
@@ -158,6 +158,9 @@ def verify_signup_otp():
         return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
 
     container: Container = auth_bp.container  # type: ignore[attr-defined]
+    if request.remote_addr:
+        container.auth_rate_limiter.check("verify_otp_ip", request.remote_addr)
+    container.auth_rate_limiter.check("verify_otp_email", data["email"])
     result = container.verify_signup_otp_use_case.execute(
         SignupOtpVerifyInput(
             email=data["email"],
@@ -179,6 +182,9 @@ def resend_signup_otp():
         return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
 
     container: Container = auth_bp.container  # type: ignore[attr-defined]
+    if request.remote_addr:
+        container.auth_rate_limiter.check("resend_otp_ip", request.remote_addr)
+    container.auth_rate_limiter.check("resend_otp_email", data["email"])
     result = container.resend_signup_otp_use_case.execute(
         SignupOtpResendInput(email=data["email"], **_client_meta())
     )
@@ -218,6 +224,9 @@ def recover_password():
         return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
 
     container: Container = auth_bp.container  # type: ignore[attr-defined]
+    if request.remote_addr:
+        container.auth_rate_limiter.check("recover_pw_ip", request.remote_addr)
+    container.auth_rate_limiter.check("recover_pw_email", data["email"])
     result = container.recover_password_use_case.execute(
         PasswordRecoveryInput(email=data["email"], **_client_meta())
     )
@@ -233,6 +242,8 @@ def reset_password():
         return jsonify({"error": {"code": "validation_error", "details": exc.messages}}), 400
 
     container: Container = auth_bp.container  # type: ignore[attr-defined]
+    if request.remote_addr:
+        container.auth_rate_limiter.check("reset_pw_ip", request.remote_addr)
     result = container.reset_password_use_case.execute(
         ResetPasswordInput(
             token=data["token"],

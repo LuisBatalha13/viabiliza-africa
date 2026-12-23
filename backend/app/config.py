@@ -66,7 +66,7 @@ class Config:
     JWT_ALGORITHM: str = "HS256"
 
     PASSWORD_RESET_TOKEN_EXPIRES_HOURS: int = field(
-        default_factory=lambda: int(os.getenv("PASSWORD_RESET_TOKEN_EXPIRES_HOURS", "24"))
+        default_factory=lambda: int(os.getenv("PASSWORD_RESET_TOKEN_EXPIRES_HOURS", "1"))
     )
     SIGNUP_OTP_EXPIRES_MINUTES: int = field(
         default_factory=lambda: int(os.getenv("SIGNUP_OTP_EXPIRES_MINUTES", "10"))

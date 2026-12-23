@@ -158,8 +158,8 @@ class CreateAeoAlertUseCase:
         self._aeo = aeo_repository
 
     def execute(self, *, user: User, payload: dict[str, Any]) -> dict[str, Any]:
-        if user.role not in (UserRole.ADMIN, UserRole.FINANCIAL, UserRole.BANK):
-            raise ValidationError("Apenas Administradores, Consultores e Bancos podem publicar alertas regulatórios.")
+        if user.role != UserRole.ADMIN:
+            raise AuthorizationError("Apenas Administradores podem publicar alertas regulatórios globais.")
         if not payload.get("title_pt") or not payload.get("summary_pt"):
             raise ValidationError("Título e resumo do alerta regulatório são obrigatórios.")
         return self._aeo.create_alert(payload)
