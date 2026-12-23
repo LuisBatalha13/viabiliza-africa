@@ -29,16 +29,17 @@ class RecoverPasswordUseCase:
         self._config = config
 
     def execute(self, input_data: PasswordRecoveryInput) -> dict:
+        generic_response = {
+            "message": (
+                "Se o endereço existir e estiver activo, enviaremos um link seguro "
+                "para redefinir a palavra-passe."
+            )
+        }
         email = input_data.email.strip().lower()
         user = self._users.find_by_email(email)
 
-        if user is None:
-            raise ValidationError("Não existe nenhuma conta registada com este email.")
-
-        if not user.is_active:
-            raise ValidationError(
-                "Conta aguarda aprovação ou foi desactivada. Contacte o suporte."
-            )
+        if user is None or not user.is_active:
+            return generic_response
 
         raw_token = secrets.token_urlsafe(32)
         token_hash = self._tokens.hash_token(raw_token)
@@ -60,9 +61,4 @@ class RecoverPasswordUseCase:
             metadata={"email": email},
         )
 
-        return {
-            "message": (
-                "Enviámos um link seguro para o seu email. "
-                "Siga as instruções para redefinir a palavra-passe."
-            )
-        }
+        return generic_response

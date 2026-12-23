@@ -43,6 +43,7 @@ class GoogleAuthUseCase:
         rate_limiter: AuthRateLimiter,
         access_enforcement: UserAccessEnforcementService,
         config: Config,
+        admin_scope_service=None,
     ) -> None:
         self._users = user_repository
         self._subs_repo = subscription_repository
@@ -56,6 +57,7 @@ class GoogleAuthUseCase:
         self._rate_limiter = rate_limiter
         self._access = access_enforcement
         self._config = config
+        self._admin_scope = admin_scope_service
 
     def execute(self, input_data: GoogleAuthInput) -> tuple[AuthOutput, bool]:
         if input_data.credential:
@@ -170,10 +172,18 @@ class GoogleAuthUseCase:
         return user
 
     def _issue_tokens(self, user) -> AuthOutput:
+        depts: tuple[str, ...] = ()
+        if self._admin_scope is not None:
+            try:
+                scope = self._admin_scope.resolve_scope(user)
+                depts = tuple(str(d) for d in (scope.get("departments") or []))
+            except Exception:
+                depts = ()
         payload = TokenPayload(
             user_id=user.id,
             email=user.email,
             role=user.role.value,
+            admin_departments=depts,
         )
         access_token = self._tokens.create_access_token(payload)
         refresh_token = self._tokens.create_refresh_token()

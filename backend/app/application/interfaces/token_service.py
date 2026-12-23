@@ -16,6 +16,7 @@ class TokenPayload:
     user_id: UUID
     email: str
     role: str
+    admin_departments: tuple[str, ...] = ()
 
 
 class ITokenService(ABC):

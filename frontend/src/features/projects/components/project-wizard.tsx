@@ -180,6 +180,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   const [dossierFiles, setDossierFiles] = useState<Record<string, DossierFileEntry>>({});
   const [showProformaModal, setShowProformaModal] = useState(false);
   const [proformaHtml, setProformaHtml] = useState<string | null>(null);
+  const [proformaPayload, setProformaPayload] = useState<Record<string, unknown> | null>(null);
   const [downloadingProformaPdf, setDownloadingProformaPdf] = useState(false);
   const lastSearchedNif = useRef<string | null>(project?.company_tax_id ?? null);
 
@@ -508,6 +509,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
       rawText: string;
       totalAmount: number;
       invoiceNumber: string;
+      proformaData: Record<string, unknown>;
     }) => {
       setDossierFiles((prev) => ({
         ...prev,
@@ -519,6 +521,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
         },
       }));
       setProformaHtml(data.html);
+      setProformaPayload(data.proformaData);
 
       if (data.totalAmount && data.totalAmount > 0) {
         form.setValue("investment_amount", String(data.totalAmount), { shouldValidate: true });
@@ -528,15 +531,23 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
   );
 
   const handleDownloadProformaPdf = useCallback(async () => {
-    if (!proformaHtml) return;
+    if (!proformaPayload && !proformaHtml) return;
     setDownloadingProformaPdf(true);
     try {
-      const { blob, filename } = await projectsApi.downloadProformaPdf({
-        html: proformaHtml,
-        invoice_number: dossierFiles["proforma"]?.filename?.includes("FP-")
-          ? dossierFiles["proforma"].filename.replace(".pdf", "")
-          : "FP-2026",
-      });
+      const { blob, filename } = await projectsApi.downloadProformaPdf(
+        proformaPayload
+          ? {
+              proforma_data: proformaPayload,
+              invoice_number: dossierFiles["proforma"]?.filename?.includes("FP-")
+                ? dossierFiles["proforma"].filename.replace(".pdf", "")
+                : "FP-2026",
+            }
+          : {
+              target_budget: Number(form.getValues("investment_amount")) || undefined,
+              client_name: form.getValues("company_name") || undefined,
+              client_tax_id: form.getValues("company_tax_id") || undefined,
+            },
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;

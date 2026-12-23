@@ -1,4 +1,5 @@
 from flask import Flask, jsonify, request
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.config import Config
 from app.di.container import Container, build_container
@@ -41,8 +42,13 @@ def create_app(config: Config | None = None) -> Flask:
     """Application Factory Pattern."""
     app = Flask(__name__)
     cfg = config or Config()
-    if cfg.FLASK_ENV.lower() == "production":
+    if cfg.FLASK_ENV.lower() == "production" or (
+        cfg.FLASK_ENV.lower() != "testing" and cfg.is_hosted_runtime()
+    ):
         cfg.validate()
+    if cfg.is_hosted_runtime():
+        # Confia apenas no último salto do proxy (Render/Vercel) evitando spoofing de X-Forwarded-For (V-SEC-11)
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # type: ignore[method-assign]
     app.config["SECRET_KEY"] = cfg.SECRET_KEY
     app.config["DEBUG"] = cfg.DEBUG
     app.config.setdefault("MAX_CONTENT_LENGTH", 25 * 1024 * 1024)

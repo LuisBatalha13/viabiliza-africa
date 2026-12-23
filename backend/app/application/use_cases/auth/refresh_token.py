@@ -23,6 +23,7 @@ class RefreshTokenUseCase:
         account_role_service: AccountRoleService,
         access_enforcement: UserAccessEnforcementService,
         config: Config,
+        admin_scope_service=None,
     ) -> None:
         self._users = user_repository
         self._access_logs = access_log_repository
@@ -30,6 +31,7 @@ class RefreshTokenUseCase:
         self._account_roles = account_role_service
         self._access = access_enforcement
         self._config = config
+        self._admin_scope = admin_scope_service
 
     def execute(self, input_data: RefreshTokenInput) -> AuthOutput:
         token_hash = self._tokens.hash_token(input_data.refresh_token)
@@ -43,10 +45,19 @@ class RefreshTokenUseCase:
 
         self._users.revoke_refresh_token(token_hash)
 
+        depts: tuple[str, ...] = ()
+        if self._admin_scope is not None:
+            try:
+                scope = self._admin_scope.resolve_scope(user)
+                depts = tuple(str(d) for d in (scope.get("departments") or []))
+            except Exception:
+                depts = ()
+
         payload = TokenPayload(
             user_id=user.id,
             email=user.email,
             role=user.role.value,
+            admin_departments=depts,
         )
         access_token = self._tokens.create_access_token(payload)
         new_refresh = self._tokens.create_refresh_token()

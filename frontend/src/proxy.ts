@@ -19,13 +19,21 @@ const protectedPaths = [
   "/academia",
 ];
 
-const delegatedAdminPaths = ["/admin", "/admin/financas", "/admin/rh", "/admin/parcerias-agenda"];
+const delegatedAdminDeptMap: Record<string, string> = {
+  "/admin/financas": "finance",
+  "/admin/rh": "hr",
+  "/admin/parcerias-agenda": "partnerships",
+  "/admin/instituicoes": "partnerships",
+  "/admin/marketing": "partnerships",
+  "/admin/delegacoes": "any",
+};
 
 interface AccessTokenClaims {
   sub?: string;
   role?: string;
   exp?: number;
   type?: string;
+  admin_depts?: string[];
 }
 
 function base64UrlToBytes(input: string): Uint8Array {
@@ -44,27 +52,32 @@ async function verifyAccessToken(token: string): Promise<AccessTokenClaims | nul
     if (parts.length !== 3) return null;
 
     const [headerB64, payloadB64, sigB64] = parts;
-    const secret = process.env.JWT_SECRET_KEY;
+    const headerJson = new TextDecoder().decode(base64UrlToBytes(headerB64));
+    const header = JSON.parse(headerJson) as { alg?: string; typ?: string };
+    if (header.alg !== "HS256") return null;
 
-    if (secret && typeof crypto !== "undefined" && crypto.subtle) {
-      const encoder = new TextEncoder();
-      const key = await crypto.subtle.importKey(
-        "raw",
-        encoder.encode(secret),
-        { name: "HMAC", hash: "SHA-256" },
-        false,
-        ["verify"],
-      );
-      const sigBytes = base64UrlToBytes(sigB64);
-      const dataBytes = encoder.encode(`${headerB64}.${payloadB64}`);
-      const valid = await crypto.subtle.verify(
-        "HMAC",
-        key,
-        sigBytes.buffer as ArrayBuffer,
-        dataBytes,
-      );
-      if (!valid) return null;
+    const secret = process.env.JWT_SECRET_KEY;
+    if (!secret || typeof crypto === "undefined" || !crypto.subtle) {
+      return null;
     }
+
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey(
+      "raw",
+      encoder.encode(secret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["verify"],
+    );
+    const sigBytes = base64UrlToBytes(sigB64);
+    const dataBytes = encoder.encode(`${headerB64}.${payloadB64}`);
+    const valid = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      sigBytes.buffer as ArrayBuffer,
+      dataBytes,
+    );
+    if (!valid) return null;
 
     const payloadJson = new TextDecoder().decode(base64UrlToBytes(payloadB64));
     const claims = JSON.parse(payloadJson) as AccessTokenClaims;
@@ -101,10 +114,18 @@ export async function proxy(request: NextRequest) {
     return rawToken ? redirectWithClearedSession(loginUrl) : NextResponse.redirect(loginUrl);
   }
 
-  const isDelegatedCommandRoute = delegatedAdminPaths.some(
-    (p) => pathname === p || (p !== "/admin" && pathname.startsWith(`${p}/`)),
+  const matchedDelegatedEntry = Object.entries(delegatedAdminDeptMap).find(
+    ([prefix]) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
-  if (pathname.startsWith("/admin") && role !== "admin" && !(isDelegatedCommandRoute && role !== "bank")) {
+  const signedDepts = Array.isArray(claims?.admin_depts) ? claims.admin_depts : [];
+  const hasSignedDelegatedAccess = Boolean(
+    matchedDelegatedEntry &&
+      role !== "bank" &&
+      (matchedDelegatedEntry[1] === "any"
+        ? signedDepts.length > 0
+        : signedDepts.includes(matchedDelegatedEntry[1])),
+  );
+  if (pathname.startsWith("/admin") && role !== "admin" && !hasSignedDelegatedAccess) {
     return NextResponse.redirect(
       new URL(role === "bank" ? "/financiador" : "/dashboard", request.url),
     );

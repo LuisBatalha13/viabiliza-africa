@@ -17,10 +17,31 @@ telemetry_bp = Blueprint("telemetry", __name__, url_prefix="/api/v1/telemetry")
 @telemetry_bp.post("/client-error")
 def report_client_error():
     """Recebe excepções de UI / navegador para visibilidade imediata no Computador de Bordo."""
-    body = request.get_json(silent=True) or {}
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"error": {"code": "validation_error", "message": "Corpo JSON inválido."}}), 400
     msg = str(body.get("message") or "").strip()
     if not msg:
         return jsonify({"recorded": False}), 200
+
+    raw_status = body.get("http_status")
+    if raw_status in (None, ""):
+        http_status = 500
+    else:
+        try:
+            http_status = int(raw_status)
+        except (TypeError, ValueError):
+            return jsonify({"error": {"code": "validation_error", "message": "Campo 'http_status' deve ser um inteiro entre 100 e 599."}}), 400
+        if http_status < 100 or http_status > 599:
+            return jsonify({"error": {"code": "validation_error", "message": "Campo 'http_status' fora do intervalo 100..599."}}), 400
+
+    container: Container = telemetry_bp.container  # type: ignore[attr-defined]
+    rate_limiter = getattr(container, "auth_rate_limiter", None)
+    if rate_limiter is not None and request.remote_addr:
+        try:
+            rate_limiter.check("telemetry_ip", request.remote_addr)
+        except Exception:
+            return jsonify({"error": {"code": "rate_limited", "message": "Demasiados eventos de telemetria. Aguarde."}}), 429
 
     page_path = str(body.get("page_path") or "/")[:300]
     module = infer_module_from_path(page_path, explicit_module=body.get("module") or "frontend")
@@ -29,14 +50,13 @@ def report_client_error():
 
     diagnosis = diagnose_error(
         module="frontend" if module == "system" else module,
-        http_status=int(body.get("http_status") or 500),
+        http_status=http_status,
         error_code=str(body.get("code") or "client_runtime_error")[:60],
         error_message=msg,
         endpoint=page_path,
         exc_type=str(body.get("error_name") or "ClientError"),
     )
 
-    container: Container = telemetry_bp.container  # type: ignore[attr-defined]
     current_user = getattr(g, "current_user", None)
     try:
         container.error_telemetry_repository.record_event(
@@ -49,7 +69,7 @@ def report_client_error():
                 "module": module,
                 "error_category": diagnosis["error_category"],
                 "severity": diagnosis["severity"],
-                "http_status": body.get("http_status") or 500,
+                "http_status": http_status,
                 "http_method": "CLIENT",
                 "endpoint": page_path,
                 "error_code": str(body.get("code") or "client_runtime_error")[:60],

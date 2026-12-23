@@ -197,9 +197,14 @@ class SupabaseSummitRepository:
             pay_status = "waived" if waived else str(payload.get("payment_status") or "pending")
             reg_status = str(payload.get("registration_status") or "pending")
         else:
-            waived = complimentary
-            fee = 0.0 if waived else (1000.0 if pass_type == "exhibitor" else 150.0)
-            pay_status = "waived" if waived else "pending"
+            # V-SEC-14: allowlist estrita no registo público — impede auto-selecção de passes isentos (fee_usd=0)
+            if pass_type not in {"delegate_paid", "exhibitor"}:
+                raise ValueError(
+                    "Tipo de passe inválido para inscrição pública. Passes institucionais ou VIP exigem convite da equipa Summit."
+                )
+            waived = False
+            fee = 1000.0 if pass_type == "exhibitor" else 150.0
+            pay_status = "pending"
             reg_status = "pending"
         row = {
             "badge_code": _gen_code("VAF28"),

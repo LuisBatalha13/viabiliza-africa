@@ -37,16 +37,26 @@ from app.presentation.serializers import to_dict
 admin_bp = Blueprint("admin", __name__, url_prefix="/api/v1/admin")
 
 
+from app.domain.exceptions.domain_exceptions import ValidationError
+
+
 def _client_meta() -> dict:
     return {
-        "ip_address": request.headers.get("X-Forwarded-For", request.remote_addr),
+        "ip_address": request.remote_addr,
         "user_agent": request.headers.get("User-Agent"),
     }
 
 
 def _parse_pagination() -> tuple[int, int]:
-    limit = min(int(request.args.get("limit", 50)), 100)
-    offset = max(int(request.args.get("offset", 0)), 0)
+    raw_limit = request.args.get("limit", "50")
+    raw_offset = request.args.get("offset", "0")
+    try:
+        parsed_limit = int(raw_limit)
+        parsed_offset = int(raw_offset)
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Parâmetros 'limit' e 'offset' devem ser números inteiros válidos.") from exc
+    limit = max(1, min(parsed_limit, 100))
+    offset = max(parsed_offset, 0)
     return limit, offset
 
 

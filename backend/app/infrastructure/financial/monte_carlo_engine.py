@@ -115,6 +115,9 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         data = base.to_dict()
         if data.get("capex_total") is None and fallback_capex > 0:
             data["capex_total"] = str(fallback_capex)
+        base_rev = float(data.get("annual_revenue_year1") or 0.0)
+        if data.get("opex_annual") in (None, ""):
+            data["opex_annual"] = str(round(base_rev * 0.4, 4))
 
         corr_draws: dict[str, float] = {}
         if distribution == "correlated_normal":
@@ -154,4 +157,7 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         sample_amount("opex_annual")
         sample_amount("capex_total")
 
-        return FinancialAssumptions.from_dict(data)
+        sampled = FinancialAssumptions.from_dict(data)
+        if base_rev > 0:
+            object.__setattr__(sampled, "_reference_revenue_year1", base_rev)
+        return sampled

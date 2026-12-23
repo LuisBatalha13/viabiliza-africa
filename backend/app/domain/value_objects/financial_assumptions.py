@@ -77,6 +77,9 @@ class FinancialAssumptions:
     tax_loss_carryforward_years: int = 5
     year1_ramp_months: int = 0
     cap_table: list[dict] = field(default_factory=list)
+    # VFTA Gate 0 — Opções explícitas sem constantes arbitrárias
+    recover_working_capital_at_exit: bool = False
+    dividend_payout_pct: Decimal | None = None
 
     def to_dict(self) -> dict:
         data = {
@@ -109,6 +112,8 @@ class FinancialAssumptions:
             "economic_benefit_multiplier": str(self.economic_benefit_multiplier),
             "use_legal_depreciation_table": self.use_legal_depreciation_table,
             "terminal_value_method": self.terminal_value_method,
+            "recover_working_capital_at_exit": self.recover_working_capital_at_exit,
+            "dividend_payout_pct": str(self.dividend_payout_pct) if self.dividend_payout_pct is not None else None,
             "perpetuity_growth_rate": str(self.perpetuity_growth_rate),
             "exit_ebitda_multiple": str(self.exit_ebitda_multiple),
             "project_mode": self.project_mode,
@@ -276,6 +281,12 @@ class FinancialAssumptions:
             tax_loss_carryforward_years=max(0, min(20, opt_int("tax_loss_carryforward_years", 5))),
             year1_ramp_months=max(0, min(12, opt_int("year1_ramp_months", 0))),
             cap_table=list(data["cap_table"]) if isinstance(data.get("cap_table"), list) else [],
+            recover_working_capital_at_exit=opt_bool("recover_working_capital_at_exit", False),
+            dividend_payout_pct=(
+                Decimal(str(data["dividend_payout_pct"]))
+                if data.get("dividend_payout_pct") not in (None, "")
+                else None
+            ),
         )
 
 
@@ -310,6 +321,7 @@ class CashFlowProjection:
     nfm_initial: float = 0.0
     global_investment_i0: float = 0.0
     salvage_terminal: float = 0.0
+    wc_recovery_terminal: float = 0.0
     salvage_terminal_equity: float = 0.0
     vgf_grant_amount: float = 0.0
     construction_years: int = 0
@@ -351,6 +363,7 @@ class CashFlowProjection:
             "nfm_initial": self.nfm_initial,
             "global_investment_i0": self.global_investment_i0,
             "salvage_terminal": self.salvage_terminal,
+            "wc_recovery_terminal": self.wc_recovery_terminal,
             "salvage_terminal_equity": self.salvage_terminal_equity,
             "vgf_grant_amount": self.vgf_grant_amount,
             "construction_years": self.construction_years,

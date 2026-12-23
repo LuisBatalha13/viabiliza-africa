@@ -19,7 +19,7 @@ class JwtTokenService(ITokenService):
     def create_access_token(self, payload: TokenPayload) -> str:
         now = datetime.now(timezone.utc)
         expires = now + timedelta(minutes=self._config.JWT_ACCESS_TOKEN_EXPIRES_MINUTES)
-        claims = {
+        claims: dict[str, object] = {
             "sub": str(payload.user_id),
             "email": payload.email,
             "role": payload.role,
@@ -27,6 +27,8 @@ class JwtTokenService(ITokenService):
             "exp": expires,
             "type": "access",
         }
+        if payload.admin_departments:
+            claims["admin_depts"] = list(payload.admin_departments)
         return jwt.encode(
             claims,
             self._config.JWT_SECRET_KEY,
@@ -45,10 +47,17 @@ class JwtTokenService(ITokenService):
             )
             if claims.get("type") != "access":
                 raise AuthenticationError("Token inválido")
+            raw_depts = claims.get("admin_depts")
+            admin_depts = (
+                tuple(str(d) for d in raw_depts if d)
+                if isinstance(raw_depts, (list, tuple))
+                else ()
+            )
             return TokenPayload(
                 user_id=UUID(claims["sub"]),
                 email=claims["email"],
                 role=claims["role"],
+                admin_departments=admin_depts,
             )
         except jwt.ExpiredSignatureError as exc:
             raise AuthenticationError("Token expirado") from exc

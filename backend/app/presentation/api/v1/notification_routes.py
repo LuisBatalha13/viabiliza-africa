@@ -109,11 +109,21 @@ def chat_stream(project_id: UUID):
     """SSE — novas mensagens e presença (fallback auth via query token)."""
     container: Container = notifications_bp.container  # type: ignore[attr-defined]
     after_id = request.args.get("after_id")
+    initial_last_id: UUID | None = None
+    if after_id:
+        try:
+            initial_last_id = UUID(str(after_id).strip())
+        except (ValueError, TypeError):
+            return jsonify({"error": {"code": "validation_error", "message": "Parâmetro 'after_id' inválido (UUID esperado)."}}), 400
+
+    # V-PERF-01: limitar hold de conexão em workers sync (máx ~10s em vez de 240s)
+    # para não esgotar workers Gunicorn; EventSource reconecta automaticamente com Last-Event-ID / after_id.
+    max_polls = 5
+    poll_interval_s = 2
 
     def generate():
-        last_id = UUID(after_id) if after_id else None
-        idle = 0
-        while idle < 120:
+        last_id = initial_last_id
+        for poll_idx in range(max_polls):
             result = container.poll_chat_use_case.execute(
                 actor_id=g.current_user.id,
                 project_id=project_id,
@@ -124,11 +134,10 @@ def chat_stream(project_id: UUID):
                     if last_id is None or msg["id"] != str(last_id):
                         last_id = UUID(msg["id"])
                 yield f"data: {json.dumps(result)}\n\n"
-                idle = 0
-            else:
-                idle += 1
-                yield f": keepalive\n\n"
-            time.sleep(2)
+                return
+            yield ": keepalive\n\n"
+            if poll_idx < max_polls - 1:
+                time.sleep(poll_interval_s)
 
     return Response(
         stream_with_context(generate()),

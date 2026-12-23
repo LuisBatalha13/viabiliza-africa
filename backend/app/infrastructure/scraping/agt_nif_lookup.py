@@ -8,9 +8,6 @@ from html import unescape
 from urllib.parse import urljoin
 
 import requests
-import urllib3
-
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 logger = logging.getLogger(__name__)
 
@@ -211,18 +208,10 @@ class AgtNifLookupService:
             except Exception as e:
                 logger.warning("Falha ao consultar histórico local de NIF: %s", e)
 
-        # 4. Tentativa de busca em tempo real no portal da AGT (TLS estrito com fallback controlado)
+        # 4. Tentativa de busca em tempo real no portal da AGT (TLS estrito obrigatório)
         try:
             session = self._session(verify=True)
-            try:
-                page = session.get(AGT_NIF_URL, timeout=8)
-            except requests.exceptions.SSLError as ssl_exc:
-                logger.warning(
-                    "Certificado SSL da AGT falhou validação estrita (%s); a tentar fallback TLS controlado.",
-                    ssl_exc,
-                )
-                session = self._session(verify=False)
-                page = session.get(AGT_NIF_URL, timeout=8)
+            page = session.get(AGT_NIF_URL, timeout=8)
             page.raise_for_status()
             form = self._discover_form(page.text)
             if form:
