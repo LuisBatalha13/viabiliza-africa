@@ -196,7 +196,6 @@ export function NelsonSiegelPanel() {
                   const cy = toY(inst.observed_yield_pct);
                   const isCorp = inst.segment === "Corporativa";
                   const isHovered = hoveredInstCode === inst.instrument_code;
-                  const isRef5Y = Math.abs(inst.maturity_years - 5.0) <= 0.3;
                   return (
                     <g
                       key={inst.instrument_code}
@@ -204,21 +203,11 @@ export function NelsonSiegelPanel() {
                       onMouseEnter={() => setHoveredInstCode(inst.instrument_code)}
                       onMouseLeave={() => setHoveredInstCode(null)}
                     >
-                      {isRef5Y ? (
-                        <circle
-                          cx={cx}
-                          cy={cy}
-                          r={6}
-                          fill={isCorp ? "#a855f7" : "#f59e0b"}
-                          opacity="0.4"
-                          className="va-beacon-ring"
-                        />
-                      ) : null}
                       <circle
                         cx={cx}
                         cy={cy}
                         r={isHovered ? 6.5 : isCorp ? 4.8 : 4.2}
-                        fill={isCorp ? "#a855f7" : "#f59e0b"}
+                        fill={isCorp ? "#047857" : "#f59e0b"}
                         stroke="#0B2265"
                         strokeWidth={isHovered ? "2" : "1.2"}
                       />
@@ -246,7 +235,7 @@ export function NelsonSiegelPanel() {
                 <span className="h-2.5 w-2.5 rounded-full bg-amber-500 border border-[#0B2265]" /> {t3("Títulos Públicos (BT / OT)", "Government Debt (TB / OT)", "Dette Souveraine")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-purple-500 border border-[#0B2265]" /> {t3("Dívida Corporativa (MCOP)", "Corporate Bonds", "Obligations Privées")}
+                <span className="h-2.5 w-2.5 rounded-full bg-emerald-700 border border-[#0B2265]" /> {t3("Dívida Corporativa (MCOP)", "Corporate Bonds", "Obligations Privées")}
               </span>
             </div>
           </div>
@@ -273,7 +262,7 @@ export function NelsonSiegelPanel() {
                   <td className="p-2.5">
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-[#0B2265]">{inst.instrument_code}</span>
-                      <Badge className={inst.segment === "Corporativa" ? "bg-violet-100 text-violet-800" : "bg-slate-100 text-slate-700"}>
+                      <Badge className={inst.segment === "Corporativa" ? "bg-emerald-50 text-emerald-800 border border-emerald-200/70" : "bg-slate-100 text-slate-700"}>
                         {inst.segment === "Corporativa"
                           ? t3("Corporativa", "Corporate", "Corporate")
                           : t3("Soberana", "Sovereign", "Souverain")}
@@ -281,11 +270,11 @@ export function NelsonSiegelPanel() {
                     </div>
                     <p className="text-[10px] text-slate-500">{inst.issuer}</p>
                   </td>
-                  <td className="p-2.5 text-right font-mono">{inst.maturity_years}{t3("A", "Y", "A")}</td>
-                  <td className="p-2.5 text-right font-mono">{inst.coupon_pct.toFixed(2)}%</td>
-                  <td className="p-2.5 text-right font-mono font-bold text-[#0B2265]">{inst.observed_yield_pct.toFixed(2)}%</td>
-                  <td className="p-2.5 text-right font-mono text-slate-600">{inst.fitted_ns_yield_pct.toFixed(2)}%</td>
-                  <td className={`p-2.5 text-right font-mono font-semibold ${inst.spread_vs_curve_bps >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
+                  <td className="p-2.5 text-right font-mono tabular-nums">{inst.maturity_years}{t3("A", "Y", "A")}</td>
+                  <td className="p-2.5 text-right font-mono tabular-nums">{inst.coupon_pct.toFixed(2)}%</td>
+                  <td className="p-2.5 text-right font-mono tabular-nums font-bold text-[#0B2265]">{inst.observed_yield_pct.toFixed(2)}%</td>
+                  <td className="p-2.5 text-right font-mono tabular-nums text-slate-600">{inst.fitted_ns_yield_pct.toFixed(2)}%</td>
+                  <td className={`p-2.5 text-right font-mono tabular-nums font-semibold ${inst.spread_vs_curve_bps >= 0 ? "text-emerald-700" : "text-rose-600"}`}>
                     {inst.spread_vs_curve_bps >= 0 ? "+" : ""}{inst.spread_vs_curve_bps} bps
                   </td>
                   <td className={`p-2.5 text-right font-mono font-semibold ${inst.spread_vs_median_bps >= 0 ? "text-amber-700" : "text-sky-700"}`}>
