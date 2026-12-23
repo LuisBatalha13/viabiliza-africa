@@ -471,6 +471,7 @@ from app.application.use_cases.markets.aeo_use_cases import (
 )
 from app.domain.repositories.connect_cost_repository import IConnectCostRepository
 from app.infrastructure.supabase.connect_cost_repository import SupabaseConnectCostRepository
+from app.infrastructure.supabase.erp_hub_repository import SupabaseErpHubRepository
 from app.application.use_cases.connect.connect_cost_use_cases import (
     ApplyConnectFeedToIpoUseCase,
     EstimateProjectCostingUseCase,
@@ -827,6 +828,7 @@ class Container:
 
     # ViabilizA+ Connect & Africa Cost Intelligence Platform (ACIP)
     connect_cost_repository: IConnectCostRepository
+    erp_hub_repository: SupabaseErpHubRepository
     query_prices_use_case: QueryPricesUseCase
     query_price_history_use_case: QueryPriceHistoryUseCase
     ingest_market_price_use_case: IngestMarketPriceUseCase
@@ -1078,6 +1080,7 @@ def build_container(config: Config | None = None) -> Container:
     market_repository = SupabaseMarketRepository(supabase)
     aeo_repository = SupabaseAeoRepository(supabase)
     connect_cost_repository = SupabaseConnectCostRepository(supabase)
+    erp_hub_repository = SupabaseErpHubRepository(supabase)
     ipo_entitlement_service = IpoEntitlementService(subscription_repository, subscription_service)
     erp_billing_entitlement_service = ErpBillingEntitlementService(
         subscription_repository,
@@ -2310,6 +2313,7 @@ def build_container(config: Config | None = None) -> Container:
             ipo_entitlement_service,
         ),
         connect_cost_repository=connect_cost_repository,
+        erp_hub_repository=erp_hub_repository,
         query_prices_use_case=QueryPricesUseCase(connect_cost_repository, fx_rate_repository),
         query_price_history_use_case=QueryPriceHistoryUseCase(connect_cost_repository, fx_rate_repository),
         ingest_market_price_use_case=IngestMarketPriceUseCase(connect_cost_repository, fx_rate_repository),

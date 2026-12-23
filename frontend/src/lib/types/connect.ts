@@ -385,3 +385,96 @@ export interface VmicoDynamicBudgetResponse {
     skipped_duplicates: number;
   } | null;
 }
+
+export interface ContabilizaManifestResponse {
+  provider: string;
+  base_url: string;
+  manifest: {
+    ecosystem?: string;
+    version?: string;
+    compliance?: string;
+    webhookEvents?: string[];
+    connectedPartners?: Array<{
+      code?: string;
+      name?: string;
+      role?: string;
+      recommendedScopes?: string[];
+      endpoints?: string[];
+    }>;
+    [key: string]: unknown;
+  };
+}
+
+export interface ContabilizaCompanyItem {
+  companyId: string;
+  name: string;
+  taxId?: string;
+  countryCode?: string;
+  currency?: string;
+  viabilizaEnabled?: boolean;
+}
+
+export interface ContabilizaSyncPackMeta {
+  source_id: string;
+  pack_type: string;
+  quality_class: string;
+  validation_status: string;
+  transformation_version?: string;
+  payload_sha256?: string;
+}
+
+export interface ContabilizaSyncResponse {
+  provider: string;
+  company_id: string;
+  year: number;
+  sync_runs_saved?: number;
+  packs: Record<
+    string,
+    {
+      canonical?: Record<string, unknown>;
+      summary?: Record<string, unknown>;
+      dcf_summary?: Record<string, unknown>;
+      historical_series?: Array<Record<string, unknown>>;
+      k_anonymity_passed?: boolean;
+      suppressed_for_k_anonymity?: boolean;
+      pii_stripped?: boolean;
+      vfta_meta?: ContabilizaSyncPackMeta;
+    }
+  >;
+  errors: Record<string, string>;
+}
+
+export interface ErpSyncRunItem {
+  id: string;
+  provider_code: string;
+  external_company_id: string | null;
+  pack_type: string;
+  event_name: string | null;
+  status: string;
+  records_ingested: number;
+  records_quarantined: number;
+  quality_class: string;
+  dataset_version: string;
+  payload_sha256: string | null;
+  error_summary: string | null;
+  created_at: string;
+}
+
+export interface ErpPayrollBenchmarkItem {
+  id: string;
+  source_id: string;
+  country_code: string;
+  province: string;
+  sector: string;
+  period_ym: string;
+  currency: string;
+  active_employees_count: number;
+  k_anonymity_passed: boolean;
+  avg_gross_salary: number | null;
+  avg_inss_employer_pct: number | null;
+  avg_inss_employee_pct: number | null;
+  avg_total_personnel_cost: number | null;
+  quality_class: string;
+  validation_status: string;
+  created_at: string;
+}

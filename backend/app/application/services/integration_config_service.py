@@ -107,8 +107,11 @@ class IntegrationConfigService:
 
     def get_contabiliza_config(self) -> dict[str, str]:
         s = self.get_settings(IntegrationKey.CONTABILIZA)
+        raw_base = str(s.get("base_url") or self._config.CONTABILIZA_BASE_URL or "https://www.contabiliza.website").strip().rstrip("/")
+        if raw_base.lower() == "https://contabiliza.website":
+            raw_base = "https://www.contabiliza.website"
         return {
-            "base_url": str(s.get("base_url") or self._config.CONTABILIZA_BASE_URL or "https://contabiliza.website").strip().rstrip("/"),
+            "base_url": raw_base,
             "api_key": str(s.get("api_key") or self._config.CONTABILIZA_API_KEY or "").strip(),
             "webhook_secret": str(s.get("webhook_secret") or self._config.CONTABILIZA_WEBHOOK_SECRET or "").strip(),
         }

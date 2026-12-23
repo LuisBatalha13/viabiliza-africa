@@ -30,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
+import { ContabilizaErpHubTab } from "@/features/connect/components/contabiliza-erp-hub-tab";
 import { tri } from "@/i18n/tri";
 import { connectApi } from "@/lib/api/connect-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -54,7 +55,7 @@ import type {
 } from "@/lib/types/connect";
 import type { IpoMandate } from "@/lib/types/ipo";
 
-type ConnectTab = "standardizer" | "cost_db" | "costing" | "gateway" | "vmico";
+type ConnectTab = "standardizer" | "cost_db" | "costing" | "gateway" | "vmico" | "contabiliza";
 
 const COUNTRIES = [
   { code: "AO", pt: "Angola (AOA)", en: "Angola (AOA)", fr: "Angola (AOA)" },
@@ -680,6 +681,7 @@ export default function ConnectPage() {
             ["costing", tri(locale, "3. Orçamentador Paramétrico (/project/costing)", "3. Parametric Costing (/project/costing)", "3. Chiffrage Paramétrique (/project/costing)")],
             ["gateway", tri(locale, "4. API Gateway & Chaves B2B", "4. API Gateway & B2B Keys", "4. API Gateway & Clés B2B")],
             ["vmico", tri(locale, "5. Observatório V-MICO (Benchmarks & Faturas ERP)", "5. V-MICO Observatory (Benchmarks & ERP Invoices)", "5. Observatoire V-MICO (Benchmarks & Factures ERP)")],
+            ["contabiliza", tri(locale, "6. Contabiliza ERP Hub (Sync & APD)", "6. Contabiliza ERP Hub (Sync & APD)", "6. Contabiliza ERP Hub (Sync & APD)")],
           ] as const
         ).map(([k, lbl]) => (
           <button
@@ -694,6 +696,9 @@ export default function ConnectPage() {
           </button>
         ))}
       </div>
+
+      {/* TAB 6: CONTABILIZA ERP HUB */}
+      {tab === "contabiliza" ? <ContabilizaErpHubTab /> : null}
 
       {/* TAB 1: ERP & BANKING DATA STANDARDIZER */}
       {tab === "standardizer" ? (

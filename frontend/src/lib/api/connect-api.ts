@@ -6,6 +6,11 @@ import type {
   ConnectApiKeyItem,
   ConnectCompanyFinancialsResponse,
   ConnectFeedRecord,
+  ContabilizaCompanyItem,
+  ContabilizaManifestResponse,
+  ContabilizaSyncResponse,
+  ErpPayrollBenchmarkItem,
+  ErpSyncRunItem,
   PriceHistoryResponse,
   PricesQueryResponse,
   ProjectCostingResponse,
@@ -266,5 +271,44 @@ export const connectApi = {
       icp: { provider: string; synced_countries: number; errors?: string[]; synced_at?: string };
       numbeo: { configured: boolean; synced_items: number; reason?: string };
     }>("/prices/external/sync", "POST", payload ?? { country: "AO", city: "Luanda" });
+  },
+
+  getContabilizaManifest() {
+    return apiRequest<ContabilizaManifestResponse>("/connect/erp/contabiliza/manifest", "GET");
+  },
+
+  listContabilizaCompanies() {
+    return apiRequest<{ provider: string; items: ContabilizaCompanyItem[]; total: number }>(
+      "/connect/erp/contabiliza/companies",
+      "GET",
+    );
+  },
+
+  syncContabilizaPacks(payload: {
+    company_id: string;
+    year: number;
+    packs?: string[];
+    persist?: boolean;
+    province?: string;
+    sector?: string;
+  }) {
+    return apiRequest<ContabilizaSyncResponse>("/connect/erp/contabiliza/sync", "POST", payload);
+  },
+
+  listErpSyncRuns(params?: { provider?: string; company_id?: string; limit?: number }) {
+    const qs = new URLSearchParams();
+    if (params?.provider) qs.set("provider", params.provider);
+    if (params?.company_id) qs.set("company_id", params.company_id);
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return apiRequest<{ items: ErpSyncRunItem[]; total: number }>(`/connect/erp/sync-runs${suffix}`, "GET");
+  },
+
+  listErpPayrollBenchmarks(country?: string) {
+    const qs = country && country !== "ALL" ? `?country=${encodeURIComponent(country)}` : "";
+    return apiRequest<{ items: ErpPayrollBenchmarkItem[]; total: number; k_anonymity_min: number }>(
+      `/connect/erp/payroll-benchmarks${qs}`,
+      "GET",
+    );
   },
 };
