@@ -226,7 +226,7 @@ export function FloatingProjectChat() {
           key={i}
           className={cn(
             "va-chat-mention rounded px-0.5 font-semibold",
-            isMine ? "bg-white/20 text-amber-200" : "bg-amber-100 text-violet-800",
+            isMine ? "bg-white/20 text-amber-200" : "bg-amber-100 text-emerald-900",
           )}
         >
           {part.value}
@@ -243,9 +243,9 @@ export function FloatingProjectChat() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="va-chat-preview pointer-events-auto max-w-[min(100vw-5rem,18rem)] rounded-2xl border border-violet-200/80 bg-white/95 px-3.5 py-2.5 text-left shadow-xl shadow-violet-900/15 backdrop-blur-md transition hover:scale-[1.02]"
+          className="va-chat-preview pointer-events-auto max-w-[min(100vw-5rem,18rem)] rounded-2xl border border-emerald-200/80 bg-white/95 px-3.5 py-2.5 text-left shadow-xl backdrop-blur-md transition-transform hover:scale-[1.02]"
         >
-          <p className="text-[10px] font-bold uppercase tracking-wide text-violet-600">
+          <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">
             {t("floatingChat.newMessage")}
           </p>
           <p className="mt-0.5 line-clamp-2 text-xs leading-snug text-zinc-700">{preview}</p>
@@ -264,13 +264,12 @@ export function FloatingProjectChat() {
 
       {open ? (
         <div
-          className="va-floating-chat-panel pointer-events-auto flex w-[min(100vw-2rem,26rem)] flex-col overflow-hidden rounded-2xl border-2 border-violet-300/50 bg-white shadow-2xl shadow-violet-900/20 sm:w-[26rem]"
+          className="va-floating-chat-panel pointer-events-auto flex w-[min(100vw-2rem,26rem)] flex-col overflow-hidden rounded-2xl border border-emerald-700/30 bg-white shadow-2xl sm:w-[26rem]"
           role="dialog"
           aria-label={t("floatingChat.title")}
         >
           <header className="va-chat-header relative overflow-hidden px-4 py-3.5 text-white">
             <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-amber-400/25 blur-2xl" />
-            <div className="pointer-events-none absolute -bottom-6 left-0 h-24 w-24 rounded-full bg-fuchsia-400/20 blur-2xl" />
 
             <div className="relative flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -279,7 +278,7 @@ export function FloatingProjectChat() {
                     <Bot className="h-4 w-4 text-amber-300" />
                   </span>
                   <div>
-                    <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-violet-100">
+                    <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100">
                       {t("floatingChat.title")}
                       <span
                         className={cn(
@@ -302,7 +301,7 @@ export function FloatingProjectChat() {
                   </div>
                 </div>
                 {activeProject?.company_name ? (
-                  <p className="mt-1 truncate pl-10 text-xs text-violet-100/90">
+                  <p className="mt-1 truncate pl-10 text-xs text-emerald-100/90">
                     {activeProject.company_name}
                   </p>
                 ) : null}
@@ -325,24 +324,24 @@ export function FloatingProjectChat() {
                     type="button"
                     title={t("floatingChat.mentionMember", { name: member.name })}
                     onClick={() => handleSelectMember(member)}
-                    className="flex max-w-[7rem] items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-violet-50 transition hover:border-amber-300/50 hover:bg-white/20"
+                    className="flex max-w-[7rem] items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-50 transition-colors hover:border-amber-300/50 hover:bg-white/20"
                   >
                     <span className="truncate">@{member.mentionLabel}</span>
                   </button>
                 ))}
                 {projectMembers.length > 6 ? (
-                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-violet-100">
+                  <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-emerald-100">
                     +{projectMembers.length - 6}
                   </span>
                 ) : null}
               </div>
             ) : membersLoading ? (
-              <p className="relative mt-2 text-[10px] text-violet-200/80">
+              <p className="relative mt-2 text-[10px] text-emerald-100/80">
                 {t("floatingChat.membersLoading")}
               </p>
             ) : null}
 
-            <p className="relative mt-2 flex items-start gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] leading-snug text-violet-50">
+            <p className="relative mt-2 flex items-start gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] leading-snug text-emerald-50">
               <Zap className="mt-0.5 h-3 w-3 shrink-0 text-amber-300" />
               {contextHint}
             </p>
@@ -375,14 +374,14 @@ export function FloatingProjectChat() {
           </header>
 
           {activeProjectId && quickReplies.length > 0 ? (
-            <div className="flex gap-1.5 overflow-x-auto border-b border-violet-100 bg-violet-50/60 px-3 py-2">
+            <div className="flex gap-1.5 overflow-x-auto border-b border-slate-200 bg-slate-50 px-3 py-2">
               {quickReplies.map((reply) => (
                 <button
                   key={reply}
                   type="button"
                   disabled={sending}
                   onClick={() => void sendMessage(reply)}
-                  className="shrink-0 rounded-full border border-violet-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-violet-800 shadow-sm transition hover:border-amber-300 hover:bg-amber-50 hover:text-violet-900 disabled:opacity-50"
+                  className="shrink-0 rounded-full border border-emerald-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-800 shadow-sm transition-colors hover:border-amber-300 hover:bg-amber-50 hover:text-emerald-900 disabled:opacity-50"
                 >
                   {reply}
                 </button>
@@ -396,8 +395,8 @@ export function FloatingProjectChat() {
           >
             {!activeProjectId ? (
               <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-                <MessageCircle className="mb-2 h-10 w-10 text-violet-300" />
-                <p className="text-sm font-semibold text-violet-900">{t("floatingChat.selectProject")}</p>
+                <MessageCircle className="mb-2 h-10 w-10 text-emerald-300" />
+                <p className="text-sm font-semibold text-emerald-900">{t("floatingChat.selectProject")}</p>
                 {projects.length === 0 ? (
                   <p className="mt-1 text-xs text-zinc-500">{t("floatingChat.noProjects")}</p>
                 ) : null}
@@ -408,10 +407,10 @@ export function FloatingProjectChat() {
               </div>
             ) : messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-                <Bot className="mb-2 h-10 w-10 text-violet-400" />
+                <Bot className="mb-2 h-10 w-10 text-emerald-600" />
                 <p className="text-sm font-medium text-zinc-700">{t("floatingChat.emptyTitle")}</p>
                 <p className="mt-1 text-xs text-zinc-500">{t("floatingChat.sendHint")}</p>
-                <p className="mt-2 text-[11px] font-medium text-violet-600">{t("floatingChat.mentionHint")}</p>
+                <p className="mt-2 text-[11px] font-medium text-emerald-700">{t("floatingChat.mentionHint")}</p>
               </div>
             ) : (
               groupedMessages.map(({ msg, showDate, dateLabel }, index) => {
@@ -423,7 +422,7 @@ export function FloatingProjectChat() {
                     style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
                   >
                     {showDate ? (
-                      <p className="my-1 text-center text-[10px] font-medium text-violet-400">
+                      <p className="my-1 text-center text-[10px] font-medium text-slate-400">
                         {dateLabel}
                       </p>
                     ) : null}
@@ -432,8 +431,8 @@ export function FloatingProjectChat() {
                         className={cn(
                           "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ring-2 ring-white",
                           isMine
-                            ? "bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white"
-                            : "bg-gradient-to-br from-amber-100 to-violet-100 text-violet-800",
+                            ? "bg-[#047857] text-white"
+                            : "bg-gradient-to-br from-amber-100 to-emerald-100 text-emerald-900",
                         )}
                       >
                         {msg.user_name.charAt(0).toUpperCase()}
@@ -442,18 +441,18 @@ export function FloatingProjectChat() {
                         className={cn(
                           "max-w-[80%] rounded-2xl px-3 py-2 text-sm shadow-md",
                           isMine
-                            ? "rounded-tr-md bg-gradient-to-br from-violet-600 to-indigo-600 text-white"
-                            : "rounded-tl-md border border-violet-100 bg-white text-zinc-800",
+                            ? "rounded-tr-md bg-[#047857] text-white"
+                            : "rounded-tl-md border border-slate-200 bg-white text-zinc-800",
                         )}
                         style={!isMine ? { borderLeftWidth: 3, borderLeftColor: "#f59e0b" } : undefined}
                       >
                         {!isMine ? (
-                          <p className="mb-0.5 text-[10px] font-bold text-violet-700">{msg.user_name}</p>
+                          <p className="mb-0.5 text-[10px] font-bold text-emerald-800">{msg.user_name}</p>
                         ) : null}
                         <p className="leading-relaxed whitespace-pre-wrap break-words">
                           {renderMessageContent(msg.content, isMine)}
                         </p>
-                        <p className={cn("mt-1 text-[10px]", isMine ? "text-violet-200" : "text-zinc-400")}>
+                        <p className={cn("mt-1 text-[10px]", isMine ? "text-emerald-100" : "text-zinc-400")}>
                           {formatDateTime(msg.created_at, intlLocale)}
                         </p>
                       </div>
@@ -464,21 +463,21 @@ export function FloatingProjectChat() {
             )}
             {sending ? (
               <div className="flex gap-2">
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-violet-100 text-[10px] font-bold text-violet-700">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-800">
                   …
                 </span>
-                <div className="rounded-2xl rounded-tl-md border border-violet-100 bg-white px-3 py-2">
+                <div className="rounded-2xl rounded-tl-md border border-slate-200 bg-white px-3 py-2">
                   <div className="flex gap-1">
-                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-violet-400" />
-                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-violet-400 [animation-delay:0.15s]" />
-                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-violet-400 [animation-delay:0.3s]" />
+                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-500" />
+                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-500 [animation-delay:0.15s]" />
+                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-500 [animation-delay:0.3s]" />
                   </div>
                 </div>
               </div>
             ) : null}
           </div>
 
-          <footer className="border-t border-violet-100 bg-white p-3">
+          <footer className="border-t border-slate-200 bg-white p-3">
             {showMentionPicker ? (
               <div className="relative mb-2">
                 <ChatMentionPicker
@@ -495,7 +494,7 @@ export function FloatingProjectChat() {
                 type="button"
                 disabled={!activeProjectId || projectMembers.length === 0}
                 onClick={() => insertAtCursor("@")}
-                className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-200 bg-violet-50 text-violet-700 transition hover:bg-violet-100 disabled:opacity-40"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-emerald-800 transition-colors hover:bg-emerald-50 disabled:opacity-40"
                 title={t("floatingChat.mentionHint")}
                 aria-label={t("floatingChat.mentionHint")}
               >
@@ -505,7 +504,7 @@ export function FloatingProjectChat() {
                 type="button"
                 disabled={!activeProjectId || projectMembers.length === 0 || sending}
                 onClick={() => insertAtCursor(buildMentionAllText(projectMembers))}
-                className="flex items-center gap-1 rounded-lg border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700 transition hover:bg-violet-100 disabled:opacity-40"
+                className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[10px] font-bold text-emerald-800 transition-colors hover:bg-emerald-50 disabled:opacity-40"
               >
                 <Users className="h-3 w-3" />
                 {t("floatingChat.mentionAll")}
@@ -554,7 +553,7 @@ export function FloatingProjectChat() {
                 }}
                 disabled={!activeProjectId || sending}
                 placeholder={t("collaboration.messagePlaceholder")}
-                className="max-h-24 min-h-[2.75rem] flex-1 resize-none rounded-xl border-2 border-violet-100 bg-violet-50/40 px-3 py-2 text-sm outline-none transition focus:border-violet-400 focus:bg-white focus:ring-2 focus:ring-violet-400/20 disabled:opacity-50"
+                className="max-h-24 min-h-[2.75rem] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none transition-colors focus:border-emerald-600 focus:bg-white focus:ring-2 focus:ring-emerald-600/20 disabled:opacity-50"
               />
               <button
                 type="button"
@@ -564,7 +563,7 @@ export function FloatingProjectChat() {
                   "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg transition",
                   draft.trim()
                     ? "va-chat-send-ready bg-gradient-to-br from-amber-500 to-orange-500 shadow-amber-500/30 hover:from-amber-400 hover:to-orange-400"
-                    : "bg-violet-300 shadow-none",
+                    : "bg-slate-300 shadow-none",
                   "disabled:cursor-not-allowed disabled:opacity-40",
                 )}
                 aria-label={t("floatingChat.send")}
@@ -589,7 +588,7 @@ export function FloatingProjectChat() {
           "va-floating-chat-fab pointer-events-auto relative flex h-[3.75rem] w-[3.75rem] items-center justify-center rounded-full text-white transition-all duration-300 hover:scale-110 active:scale-95",
           open
             ? "bg-slate-800 shadow-lg hover:bg-slate-900"
-            : "va-floating-chat-fab--idle bg-gradient-to-br from-violet-600 via-indigo-600 to-fuchsia-600 shadow-xl shadow-violet-900/40",
+            : "va-floating-chat-fab--idle bg-gradient-to-br from-[#0F1F18] via-[#047857] to-[#0B2265] shadow-xl",
           unread > 0 && !open && "va-floating-chat-fab--pulse",
           justReceived && !open && "va-floating-chat-fab--bounce",
         )}

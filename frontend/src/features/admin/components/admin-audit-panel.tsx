@@ -61,7 +61,7 @@ const DATE_RANGES: { id: AuditDateRange; labelPt: string; labelEn: string; label
 
 const CATEGORY_COLORS: Record<AuditCategory, string> = {
   all: "bg-zinc-400",
-  reports: "bg-violet-500",
+  reports: "bg-emerald-600",
   budgets: "bg-amber-500",
   ingestion: "bg-cyan-500",
   system: "bg-slate-500",
@@ -233,7 +233,7 @@ export function AdminAuditPanel() {
               <div
                 className={cn(
                   "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold",
-                  actor ? "bg-gradient-to-br from-violet-100 to-teal-100 text-violet-800" : "bg-zinc-100 text-zinc-500",
+                  actor ? "bg-gradient-to-br from-emerald-100 to-teal-100 text-emerald-800" : "bg-zinc-100 text-zinc-500",
                 )}
               >
                 {initials}
@@ -364,7 +364,7 @@ export function AdminAuditPanel() {
           className={cn(
             "inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition",
             auditTab === "activity"
-              ? "bg-violet-950 text-white shadow-sm"
+              ? "bg-[#0F1F18] text-white shadow-sm"
               : "text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900",
           )}
         >
@@ -380,12 +380,11 @@ export function AdminAuditPanel() {
       ) : (
         <>
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-violet-200/60 bg-gradient-to-br from-violet-950 via-indigo-950 to-slate-900 px-6 py-6 text-white shadow-xl">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-fuchsia-500/20 blur-3xl" />
+      <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-[#0B1410] via-[#0F1F18] to-slate-900 px-6 py-6 text-white shadow-xl">
         <div className="pointer-events-none absolute -bottom-8 left-10 h-32 w-32 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-violet-200">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">
               <Activity className="h-4 w-4" />
               {t3("Auditoria inteligente", "Smart audit", "Audit intelligent")}
               {liveMode ? (
@@ -398,7 +397,7 @@ export function AdminAuditPanel() {
             <h2 className="mt-1 text-2xl font-bold">
               {t3("Trilho global de actividade", "Global activity trail", "Journal global d'activité")}
             </h2>
-            <p className="mt-1 max-w-xl text-sm text-violet-100/80">
+            <p className="mt-1 max-w-xl text-sm text-emerald-100/80">
               {t3(
                 "Todas as acções dos clientes nos projectos — relatórios, orçamentos, ingestão e sistema.",
                 "Every client action across projects — reports, budgets, ingestion and system events.",
@@ -443,7 +442,7 @@ export function AdminAuditPanel() {
                 onClick={() => setView("timeline")}
                 className={cn(
                   "flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                  view === "timeline" ? "bg-white text-violet-900" : "text-white/80 hover:text-white",
+                  view === "timeline" ? "bg-white text-emerald-900" : "text-white/80 hover:text-white",
                 )}
               >
                 <GitCommitHorizontal className="h-3.5 w-3.5" />
@@ -454,7 +453,7 @@ export function AdminAuditPanel() {
                 onClick={() => setView("table")}
                 className={cn(
                   "flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                  view === "table" ? "bg-white text-violet-900" : "text-white/80 hover:text-white",
+                  view === "table" ? "bg-white text-emerald-900" : "text-white/80 hover:text-white",
                 )}
               >
                 <LayoutList className="h-3.5 w-3.5" />
@@ -476,11 +475,11 @@ export function AdminAuditPanel() {
               className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                <s.icon className="h-5 w-5 text-violet-200" />
+                <s.icon className="h-5 w-5 text-emerald-300" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{s.value}</p>
-                <p className="text-xs text-violet-100/70">{s.label}</p>
+                <p className="text-xs text-emerald-100/70">{s.label}</p>
               </div>
             </div>
           ))}
@@ -515,7 +514,7 @@ export function AdminAuditPanel() {
               <div key={day.key} className="flex flex-1 flex-col items-center gap-1.5">
                 <span className="text-[10px] font-semibold text-zinc-500">{day.count || ""}</span>
                 <div
-                  className="va-audit-spark-bar w-full origin-bottom rounded-t-md bg-gradient-to-t from-violet-600 to-teal-400"
+                  className="va-audit-spark-bar w-full origin-bottom rounded-t-md bg-gradient-to-t from-emerald-700 to-teal-400"
                   style={{
                     height: `${Math.max(8, (day.count / maxDaily) * 72)}px`,
                     animationDelay: `${i * 60}ms`,
@@ -577,7 +576,7 @@ export function AdminAuditPanel() {
             ) : (
               topActors.map((actor, i) => (
                 <div key={actor.id} className="flex items-center gap-3 px-4 py-3">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-100 text-xs font-bold text-violet-700">
+                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800">
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -606,7 +605,7 @@ export function AdminAuditPanel() {
                 className={cn(
                   "rounded-full px-3 py-1 text-xs font-semibold transition",
                   category === c.id
-                    ? "bg-violet-600 text-white shadow-md shadow-violet-600/30"
+                    ? "bg-[#047857] text-white shadow-sm"
                     : "bg-zinc-100 text-zinc-600 hover:bg-zinc-200",
                 )}
               >
@@ -623,7 +622,7 @@ export function AdminAuditPanel() {
                   onClick={() => setDateRange(r.id)}
                   className={cn(
                     "rounded-lg px-2.5 py-1 text-[11px] font-semibold transition",
-                    dateRange === r.id ? "bg-white text-violet-700 shadow-sm" : "text-zinc-500 hover:text-zinc-700",
+                    dateRange === r.id ? "bg-white text-emerald-800 shadow-sm" : "text-zinc-500 hover:text-zinc-700",
                   )}
                 >
                   {t3(r.labelPt, r.labelEn, r.labelFr)}
@@ -688,12 +687,12 @@ export function AdminAuditPanel() {
         </Card>
       ) : view === "timeline" ? (
         <div className="relative space-y-8">
-          <div className="pointer-events-none absolute bottom-0 left-3 top-0 w-px bg-gradient-to-b from-violet-300 via-teal-300 to-transparent" />
+          <div className="pointer-events-none absolute bottom-0 left-3 top-0 w-px bg-gradient-to-b from-emerald-300 via-teal-300 to-transparent" />
           {grouped.map((group) => (
             <section key={group.key}>
               <div className="mb-4 flex items-center gap-3 pl-8">
-                <h3 className="text-sm font-bold capitalize text-violet-700">{group.label}</h3>
-                <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+                <h3 className="text-sm font-bold capitalize text-emerald-800">{group.label}</h3>
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                   {group.items.length}
                 </span>
               </div>
@@ -720,7 +719,7 @@ export function AdminAuditPanel() {
                   const tone = getAuditToneClasses(meta.tone);
                   const Icon = meta.icon;
                   return (
-                    <tr key={entry.id} className="border-b border-zinc-100 transition hover:bg-violet-50/40">
+                    <tr key={entry.id} className="border-b border-zinc-100 transition-colors hover:bg-emerald-50/40">
                       <td className="whitespace-nowrap px-4 py-3 text-zinc-600">
                         {formatRelativeTime(entry.created_at, locale)}
                       </td>

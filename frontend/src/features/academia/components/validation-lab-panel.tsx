@@ -391,7 +391,7 @@ export function ValidationLabPanel({
   return (
     <div className="space-y-5">
       {/* Architecture Intro Banner */}
-      <Card variant="panel" className="border-indigo-200 bg-gradient-to-r from-slate-900 via-[#0B2265] to-indigo-950 p-5 text-white">
+      <Card variant="panel" className="border-emerald-900/20 bg-gradient-to-r from-[#0B1410] via-[#0F1F18] to-[#0B2265] p-5 text-white">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -636,7 +636,7 @@ export function ValidationLabPanel({
             {/* Module Toggles grouped by Lab I and Lab II */}
             <div className="space-y-2.5 border-t border-slate-100 pt-3">
               <div>
-                <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-indigo-800">
+                <div className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
                   {tri(locale, "Validation Lab I · Valuation", "Validation Lab I · Valuation", "Validation Lab I · Valorisation")}
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -723,7 +723,7 @@ export function ValidationLabPanel({
                       onClick={() => void handleSelectHistoryRun(r.validation_id)}
                       className={`w-full rounded-lg border px-3 py-2 text-left transition ${
                         selected
-                          ? "border-[#0B2265] bg-indigo-50/70"
+                          ? "border-[#0B2265] bg-emerald-50/70"
                           : "border-slate-200 bg-white hover:bg-slate-50"
                       }`}
                     >
@@ -774,10 +774,10 @@ export function ValidationLabPanel({
             <>
               {/* Consolidated 3-Column Headline Scorecard: Section A, Section B, Overall Platform */}
               <div className="grid gap-3 md:grid-cols-3">
-                <Card variant="panel" className="border-indigo-200 bg-indigo-50/40 p-4">
-                  <div className="flex items-center justify-between text-[11px] font-bold uppercase text-indigo-900">
+                <Card variant="panel" className="border-emerald-200 bg-emerald-50/40 p-4">
+                  <div className="flex items-center justify-between text-[11px] font-bold uppercase text-emerald-900">
                     <span>{tri(locale, "Secção A · Valuation", "Section A · Valuation", "Section A · Valorisation")}</span>
-                    <TrendingUp className="h-4 w-4 text-indigo-700" />
+                    <TrendingUp className="h-4 w-4 text-emerald-700" />
                   </div>
                   <div className="mt-1.5 text-2xl font-extrabold text-[#0B2265]">
                     {secA ? `${secA.accuracy_pct.toFixed(2)}%` : "—"}
@@ -1007,7 +1007,7 @@ export function ValidationLabPanel({
                                 className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                                   isFeas
                                     ? "bg-emerald-100 text-emerald-800"
-                                    : "bg-indigo-100 text-indigo-800"
+                                    : "bg-slate-100 text-slate-800"
                                 }`}
                               >
                                 <Layers className="h-2.5 w-2.5" />
@@ -1022,7 +1022,7 @@ export function ValidationLabPanel({
                             <td className="p-2 text-right text-slate-700">
                               {fmtVal(row.reference_value, row.metric_name, intlLocale, locale)}
                             </td>
-                            <td className="p-2 text-right font-semibold text-indigo-700">
+                            <td className="p-2 text-right font-semibold tabular-nums text-emerald-700">
                               {fmtVal(row.external_value, row.metric_name, intlLocale, locale)}
                             </td>
                             <td className="p-2 text-right text-slate-600">{row.variance_pct.toFixed(2)}%</td>
@@ -1046,11 +1046,11 @@ export function ValidationLabPanel({
               </Card>
 
               {/* Triple Validation CSV Upload Card */}
-              <Card variant="panel" className="border-dashed border-indigo-300 bg-indigo-50/40 p-4">
+              <Card variant="panel" className="border-dashed border-emerald-300 bg-emerald-50/40 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-[#0B2265]">
-                      <Code2 className="h-4 w-4 text-indigo-600" />
+                      <Code2 className="h-4 w-4 text-emerald-700" />
                       {tri(
                         locale,
                         "Validação Tripla: Reconciliar com CSV Gerado no Stata / R / EViews / Gretl",

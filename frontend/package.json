@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/features/projects/components/__tests__/sprint-p2.test.ts"
+    "test": "node --test src/features/projects/components/__tests__/sprint-p2.test.ts tests/proxy-auth.test.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.4.0",
