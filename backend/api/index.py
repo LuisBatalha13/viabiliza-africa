@@ -10,7 +10,7 @@ for p in [os.getcwd(), str(Path(__file__).resolve().parent), str(Path(__file__).
         sys.path.insert(0, p)
 
 from dotenv import load_dotenv
-load_dotenv(override=True)
+load_dotenv(override=False)
 
 # Top-level declarations for Vercel AST scanner
 app = Flask(__name__)

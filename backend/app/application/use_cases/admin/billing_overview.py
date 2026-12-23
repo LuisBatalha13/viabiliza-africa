@@ -30,7 +30,16 @@ class GetBillingOverviewUseCase:
         in_7 = now + timedelta(days=7)
         in_30 = now + timedelta(days=30)
 
-        subs = self._subs.find_subscriptions(limit=500, offset=0)
+        subs = []
+        offset = 0
+        while offset < 10_000:
+            batch = self._subs.find_subscriptions(limit=500, offset=offset)
+            if not batch:
+                break
+            subs.extend(batch)
+            if len(batch) < 500:
+                break
+            offset += 500
         active = trial = expired = cancelled = expiring_7 = expiring_30 = 0
         for sub in subs:
             if sub.status.value == "active":

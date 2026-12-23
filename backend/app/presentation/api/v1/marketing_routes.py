@@ -325,8 +325,13 @@ def admin_send_marketing_campaign():
                 repo.mark_contact_contacted(str(rec["id"]))
             delivery_results.append({"contact_id": rec.get("id"), "email": to_email, "status": outcome, "error": None})
         except Exception as exc:
+            from flask import current_app
+
+            current_app.logger.warning("Marketing campaign send failed for %s: %s", to_email, exc)
             failed_count += 1
-            delivery_results.append({"contact_id": rec.get("id"), "email": to_email, "status": "failed", "error": str(exc)[:300]})
+            delivery_results.append(
+                {"contact_id": rec.get("id"), "email": to_email, "status": "failed", "error": "delivery_failed"}
+            )
 
     total_ok = sent_count + simulated_count
     status = "sent" if failed_count == 0 else ("partial" if total_ok > 0 else "failed")

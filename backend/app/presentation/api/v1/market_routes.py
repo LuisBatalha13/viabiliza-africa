@@ -217,6 +217,12 @@ def _enforce_sync_cooldown(user, *, scope: str) -> None:
     if prev is not None and (now - prev) < _SYNC_COOLDOWN_SEC:
         wait_s = int(_SYNC_COOLDOWN_SEC - (now - prev)) + 1
         raise ValidationError(f"Aguarde {wait_s}s antes de nova sincronização manual de mercado.")
+    if len(_LAST_SYNC_BY_USER) >= 512:
+        cutoff = now - 3600.0
+        for stale_k in [k for k, ts in _LAST_SYNC_BY_USER.items() if ts < cutoff]:
+            _LAST_SYNC_BY_USER.pop(stale_k, None)
+        if len(_LAST_SYNC_BY_USER) >= 512:
+            _LAST_SYNC_BY_USER.pop(next(iter(_LAST_SYNC_BY_USER)), None)
     _LAST_SYNC_BY_USER[key] = now
 
 
@@ -937,19 +943,30 @@ def _build_asset_monthly_returns(
     assets: list[dict[str, Any]],
     months: int,
 ) -> dict[str, list[float]]:
-    """Extrai retornos mensais reais das séries OHLCV históricas para acções listadas."""
+    """Extrai retornos mensais reais em lote (sem N+1) das séries OHLCV históricas para acções listadas."""
     horizon = "MAX_IPO" if months > 12 else "1A"
+    equity_codes = list(
+        dict.fromkeys(
+            str(a.get("code") or "").strip().upper()
+            for a in assets
+            if str(a.get("asset_class") or "equity").strip().lower() == "equity"
+            and str(a.get("code") or "").strip()
+        )
+    )
+    if not equity_codes:
+        return {}
+    comp_by_ticker = {
+        str(c.get("ticker") or "").strip().upper(): c
+        for c in (container.market_repository.list_companies() or [])
+        if c.get("ticker")
+    }
+    ohlcv_bulk = _safe_list_ohlcv_bulk(container.market_repository, equity_codes)
     out: dict[str, list[float]] = {}
-    for a in assets:
-        if str(a.get("asset_class") or "equity").strip().lower() != "equity":
-            continue
-        code = str(a.get("code") or "").strip().upper()
-        if not code or code in out:
-            continue
-        comp = container.market_repository.get_company_by_ticker(code)
+    for code in equity_codes:
+        comp = comp_by_ticker.get(code)
         if comp is None:
             continue
-        hist_bars = _safe_list_ohlcv(container.market_repository, code)
+        hist_bars = ohlcv_bulk.get(code) or []
         ohlc = build_company_ohlc_series(
             comp,
             target_ccy="USD",

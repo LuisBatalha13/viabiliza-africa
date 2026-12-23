@@ -435,12 +435,14 @@ class ProcessAppyPayWebhookUseCase:
             try:
                 authoritative_charge = self._appy.get_charge(str(lookup_charge_id))
             except AppyPayError as exc:
+                import logging
+
+                logging.getLogger(__name__).warning("AppyPay charge verification failed for %s: %s", lookup_charge_id, exc)
                 if not hmac_verified:
                     return {
                         "received": True,
                         "processed": False,
                         "reason": "unverified_appypay_charge",
-                        "detail": str(exc),
                     }
 
         source_payload = authoritative_charge if authoritative_charge is not None else payload
