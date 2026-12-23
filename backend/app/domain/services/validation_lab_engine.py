@@ -573,7 +573,7 @@ def execute_validation_comparison(
         if norm.get("risk_free_pct") is not None:
             v_inputs["macro"]["risk_free_rate_pct"] = norm["risk_free_pct"]
         if norm.get("beta") is not None:
-            v_inputs["macro"]["beta"] = norm["beta"]
+            v_inputs["macro"]["beta_unlevered"] = norm["beta"]
         if norm.get("crp_pct") is not None:
             v_inputs["macro"]["country_risk_premium_pct"] = norm["crp_pct"]
 

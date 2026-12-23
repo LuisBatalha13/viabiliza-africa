@@ -54,18 +54,36 @@ def verify_public_certificate(code_or_hash: str):
     return jsonify({"valid": cert.get("status") == "issued", "certificate": cert}), 200
 
 
+_PUBLIC_COHORT_FIELDS = (
+    "id",
+    "university_name",
+    "cohort_code",
+    "course_name",
+    "country",
+    "student_seats_total",
+    "status",
+    "start_date",
+    "end_date",
+)
+
+
 @ecosystem_bp.get("/ecosystem/academia/overview")
 @require_auth
 def get_academia_ecosystem_overview():
-    """Resumo para docentes e estudantes na página Academia (Turmas Universitárias & Programas)."""
+    """Resumo para docentes e estudantes na página Academia (sem PII de docentes/notas internas)."""
     container: Container = ecosystem_bp.container  # type: ignore[attr-defined]
     cohorts = container.ecosystem_repository.list_cohorts()
     certs = container.ecosystem_repository.list_certifications()
+    safe_cohorts = [
+        {k: c.get(k) for k in _PUBLIC_COHORT_FIELDS if k in c}
+        for c in (cohorts.get("items") or [])
+        if isinstance(c, dict)
+    ]
     return (
         jsonify(
             {
                 "migration_required": bool(cohorts.get("migration_required") or certs.get("migration_required")),
-                "cohorts": cohorts.get("items") or [],
+                "cohorts": safe_cohorts,
                 "certifications_count": certs.get("total", 0),
                 "programs": CERTIFICATION_PROGRAMS,
             }

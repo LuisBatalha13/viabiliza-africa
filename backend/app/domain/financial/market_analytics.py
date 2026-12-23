@@ -790,7 +790,7 @@ def _build_weighted_equity_index(
                 company_bars.append(conv_bars)
             else:
                 company_bars.append(raw_bars)
-        series = []
+        daily_series = []
         for idx, d_str in enumerate(dates):
             level = 0.0
             for c_idx, b_list in enumerate(company_bars):
@@ -798,17 +798,20 @@ def _build_weighted_equity_index(
                 cur_px = float(b_list[idx]["close"])
                 rel = (cur_px / base_px) * 1000.0
                 level += eff_weights[c_idx] * rel
-            series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
+            daily_series.append({"date": d_str, "label": d_str[5:], "value": round(level, 2)})
         if norm_h == "5S":
-            series = series[-5:]
+            series = daily_series[-5:]
         elif norm_h == "1M":
-            series = series[-22:]
+            series = daily_series[-22:]
+        else:
+            series = daily_series
 
     latest = series[-1]["value"]
-    prev1 = series[-2]["value"] if len(series) >= 2 else latest
-    prev30 = series[max(0, len(series) - 22)]["value"]
     first = series[0]["value"]
     vals = [s["value"] for s in series]
+    # Variações 1D e 30D calculadas SEMPRE sobre a série diária real (nunca sobre barras semanais/mensais)
+    chg_1d = _compute_calendar_change_pct(daily_series, 1)
+    chg_30d = _compute_calendar_change_pct(daily_series, 30)
 
     weights_out = [
         {
@@ -834,8 +837,8 @@ def _build_weighted_equity_index(
         "granularity": gran,
         "base_value": 1000.0,
         "latest_value": latest,
-        "change_1d_pct": round(((latest / prev1) - 1.0) * 100.0, 2) if prev1 else 0.0,
-        "change_30d_pct": round(((latest / prev30) - 1.0) * 100.0, 2) if prev30 else 0.0,
+        "change_1d_pct": chg_1d,
+        "change_30d_pct": chg_30d,
         "change_period_pct": round(((latest / first) - 1.0) * 100.0, 2) if first else 0.0,
         "high_period": round(max(vals), 2),
         "low_period": round(min(vals), 2),
@@ -843,6 +846,21 @@ def _build_weighted_equity_index(
         "weights": weights_out,
         "series": series,
     }
+
+
+def is_sovereign_bond(y: dict[str, Any], *, exclude_tbills: bool = False) -> bool:
+    """Predicado SSoT para distinguir dívida pública soberana de emissões corporativas (e BT opcionalmente)."""
+    code = str(y.get("instrument_code") or "").upper()
+    issuer = str(y.get("issuer") or "").upper()
+    itype = str(y.get("instrument_type") or "").upper()
+    provider = str(y.get("source_provider") or "").upper()
+    if exclude_tbills and "BT" in code:
+        return False
+    if "MCOP" in code or "MCOP" in issuer:
+        return False
+    if "PRIVAD" in itype or "CORPORAT" in itype or "PRIVAD" in provider or "CORPORAT" in provider:
+        return False
+    return True
 
 
 def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = "60S") -> dict[str, Any]:
@@ -853,16 +871,13 @@ def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = 
         else (252 if norm_h == "1A" else (130 if norm_h == "6M" else _OHLC_SESSIONS))
     )
     dates = _recent_business_dates(sess_count)
-    # V-MKT: excluir Bilhetes do Tesouro (BT) e obrigações corporativas privadas (MCOP/PRIVAD) do iVAB-OT soberano
+    # V-MKT: excluir Bilhetes do Tesouro (BT) e obrigações corporativas privadas (MCOP/PRIVAD) via predicado SSoT
     ao_otnr = [
         y
         for y in yields
         if str(y.get("country") or "").upper() == "AO"
         and str(y.get("currency") or "").upper() == "AOA"
-        and "BT" not in str(y.get("instrument_code") or "").upper()
-        and "MCOP" not in str(y.get("instrument_code") or "").upper()
-        and "PRIVAD" not in str(y.get("instrument_type") or "").upper()
-        and "CORPORATE" not in str(y.get("instrument_type") or "").upper()
+        and is_sovereign_bond(y, exclude_tbills=True)
     ]
     avg_yield = (sum(float(y.get("yield_pct") or 18.5) for y in ao_otnr) / len(ao_otnr)) if ao_otnr else 18.8
     # Convenção composta exacta (1 + y)^(1/252) - 1, sem jitter sintético (VFTA-DQ-001)
@@ -903,10 +918,10 @@ def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = 
         series = [b_map[k] for k in b_order]
 
     latest = series[-1]["value"]
-    prev1 = series[-2]["value"] if len(series) >= 2 else latest
-    prev30 = series[max(0, len(series) - 22)]["value"]
     first = series[0]["value"]
     vals = [s["value"] for s in series]
+    chg_1d = _compute_calendar_change_pct(daily_series, 1)
+    chg_30d = _compute_calendar_change_pct(daily_series, 30)
     return {
         "code": "iVAB-OT",
         "name_pt": "Índice ViabilizA+ Dívida Pública OT-NR (AOA)",
@@ -918,8 +933,8 @@ def _build_sovereign_otnr_index(yields: list[dict[str, Any]], *, horizon: str = 
         "granularity": gran,
         "base_value": 1000.0,
         "latest_value": latest,
-        "change_1d_pct": round(((latest / prev1) - 1.0) * 100.0, 2) if prev1 else 0.0,
-        "change_30d_pct": round(((latest / prev30) - 1.0) * 100.0, 2) if prev30 else 0.0,
+        "change_1d_pct": chg_1d,
+        "change_30d_pct": chg_30d,
         "change_period_pct": round(((latest / first) - 1.0) * 100.0, 2) if first else 0.0,
         "high_period": round(max(vals), 2),
         "low_period": round(min(vals), 2),
@@ -937,63 +952,117 @@ def build_proprietary_indices(
     convert_fn: Callable[[float, str, str], float] | None = None,
     horizon: str | None = None,
     history_by_ticker: dict[str, list[dict[str, Any]]] | None = None,
+    canonical_only: bool = False,
 ) -> list[dict[str, Any]]:
     """Calcula a família completa de índices proprietários iViabilizA+ (Angola + SADC + OT-NR)."""
     bodiva = [c for c in companies if str(c.get("exchange_code") or "").upper() == "BODIVA"]
     sadc_universe = list(companies)
     norm_h = normalize_market_horizon(horizon, default="60S")
 
-    return [
-        _build_weighted_equity_index(
-            code="iVAB-AO",
-            name_pt="Índice ViabilizA+ BODIVA Total Cap (AOA)",
-            name_en="ViabilizA+ BODIVA Total Cap Index (AOA)",
-            name_fr="Indice ViabilizA+ BODIVA Cap Total (AOA)",
-            currency="AOA",
-            constituents=bodiva,
-            cap_pct=None,
-            convert_fn=convert_fn,
-            horizon=norm_h,
-            history_by_ticker=history_by_ticker,
-        ),
-        _build_weighted_equity_index(
-            code="iVAB-AO20",
-            name_pt="Índice ViabilizA+ BODIVA Capped 20% (AOA)",
-            name_en="ViabilizA+ BODIVA Capped 20% Index (AOA)",
-            name_fr="Indice ViabilizA+ BODIVA Plafonné 20% (AOA)",
-            currency="AOA",
-            constituents=bodiva,
-            cap_pct=20.0,
-            convert_fn=convert_fn,
-            horizon=norm_h,
-            history_by_ticker=history_by_ticker,
-        ),
-        _build_weighted_equity_index(
-            code="iVAB-AO20-USD",
-            name_pt="Índice ViabilizA+ BODIVA Capped 20% (USD)",
-            name_en="ViabilizA+ BODIVA Capped 20% Index (USD)",
-            name_fr="Indice ViabilizA+ BODIVA Plafonné 20% (USD)",
-            currency="USD",
-            constituents=bodiva,
-            cap_pct=20.0,
-            convert_fn=convert_fn,
-            horizon=norm_h,
-            history_by_ticker=history_by_ticker,
-        ),
-        _build_weighted_equity_index(
-            code="iVAB-SADC",
-            name_pt="Índice Pan-Africano ViabilizA+ SADC Capped 15% (USD)",
-            name_en="ViabilizA+ Pan-African SADC Capped 15% Index (USD)",
-            name_fr="Indice Panafricain SADC Plafonné 15% (USD)",
-            currency="USD",
-            constituents=sadc_universe,
-            cap_pct=15.0,
-            convert_fn=convert_fn,
-            horizon=norm_h,
-            history_by_ticker=history_by_ticker,
-        ),
-        _build_sovereign_otnr_index(yields, horizon=norm_h),
-    ]
+    if canonical_only:
+        hist_date_map: dict[str, dict[str, float]] = {}
+        for tk, rows in (history_by_ticker or {}).items():
+            t_key = str(tk or "").upper()
+            for r in rows or []:
+                sd = str(r.get("session_date") or "")[:10]
+                cl = float(r.get("close") or 0.0)
+                if len(sd) == 10 and cl > 0:
+                    hist_date_map.setdefault(t_key, {})[sd] = cl
+        return [
+            compute_canonical_ivab_equity_index(
+                code="iVAB-AO",
+                companies=bodiva,
+                target_ccy="AOA",
+                cap_pct=None,
+                horizon=norm_h,
+                convert_fn=convert_fn,
+                price_history_by_ticker=hist_date_map,
+            ),
+            compute_canonical_ivab_equity_index(
+                code="iVAB-AO20",
+                companies=bodiva,
+                target_ccy="AOA",
+                cap_pct=20.0,
+                horizon=norm_h,
+                convert_fn=convert_fn,
+                price_history_by_ticker=hist_date_map,
+            ),
+            compute_canonical_ivab_equity_index(
+                code="iVAB-AO20-USD",
+                companies=bodiva,
+                target_ccy="USD",
+                cap_pct=20.0,
+                horizon=norm_h,
+                convert_fn=convert_fn,
+                price_history_by_ticker=hist_date_map,
+            ),
+            compute_canonical_ivab_equity_index(
+                code="iVAB-SADC",
+                companies=sadc_universe,
+                target_ccy="USD",
+                cap_pct=15.0,
+                horizon=norm_h,
+                convert_fn=convert_fn,
+                price_history_by_ticker=hist_date_map,
+            ),
+            _build_sovereign_otnr_index(yields, horizon=norm_h),
+        ]
+
+    bodiva_eligible_count = sum(1 for c in bodiva if is_eligible_ivab_equity(c))
+    sadc_eligible_count = sum(1 for c in sadc_universe if is_eligible_ivab_equity(c))
+    ao_idx = _build_weighted_equity_index(
+        code="iVAB-AO",
+        name_pt="Índice ViabilizA+ BODIVA Total Cap (AOA)",
+        name_en="ViabilizA+ BODIVA Total Cap Index (AOA)",
+        name_fr="Indice ViabilizA+ BODIVA Cap Total (AOA)",
+        currency="AOA",
+        constituents=bodiva,
+        cap_pct=None,
+        convert_fn=convert_fn,
+        horizon=norm_h,
+        history_by_ticker=history_by_ticker,
+    )
+    ao20_idx = _build_weighted_equity_index(
+        code="iVAB-AO20",
+        name_pt="Índice ViabilizA+ BODIVA Capped 20% (AOA)",
+        name_en="ViabilizA+ BODIVA Capped 20% Index (AOA)",
+        name_fr="Indice ViabilizA+ BODIVA Plafonné 20% (AOA)",
+        currency="AOA",
+        constituents=bodiva,
+        cap_pct=20.0,
+        convert_fn=convert_fn,
+        horizon=norm_h,
+        history_by_ticker=history_by_ticker,
+    )
+    ao20_usd_idx = _build_weighted_equity_index(
+        code="iVAB-AO20-USD",
+        name_pt="Índice ViabilizA+ BODIVA Capped 20% (USD)",
+        name_en="ViabilizA+ BODIVA Capped 20% Index (USD)",
+        name_fr="Indice ViabilizA+ BODIVA Plafonné 20% (USD)",
+        currency="USD",
+        constituents=bodiva,
+        cap_pct=20.0,
+        convert_fn=convert_fn,
+        horizon=norm_h,
+        history_by_ticker=history_by_ticker,
+    )
+    sadc_idx = _build_weighted_equity_index(
+        code="iVAB-SADC",
+        name_pt="Índice Pan-Africano ViabilizA+ SADC Capped 15% (USD)",
+        name_en="ViabilizA+ Pan-African SADC Capped 15% Index (USD)",
+        name_fr="Indice Panafricain SADC Plafonné 15% (USD)",
+        currency="USD",
+        constituents=sadc_universe,
+        cap_pct=15.0,
+        convert_fn=convert_fn,
+        horizon=norm_h,
+        history_by_ticker=history_by_ticker,
+    )
+    for eq in (ao_idx, ao20_idx, ao20_usd_idx):
+        eq["eligible_v2_count"] = bodiva_eligible_count
+    sadc_idx["eligible_v2_count"] = sadc_eligible_count
+
+    return [ao_idx, ao20_idx, ao20_usd_idx, sadc_idx, _build_sovereign_otnr_index(yields, horizon=norm_h)]
 
 
 def build_exchange_liquidity_and_hhi(
@@ -1742,16 +1811,8 @@ def fit_nelson_siegel_curve(
     if not subset:
         subset = [y for y in yields if str(y.get("country") or "").upper() == cc]
 
-    # Separar títulos públicos da dívida corporativa no ajuste da curva soberana (preserva OT-ME em USD)
-    sov_pts = [
-        y
-        for y in subset
-        if (
-            "MCOP" not in str(y.get("issuer") or "").upper()
-            and "PRIVAD" not in str(y.get("source_provider") or "").upper()
-            and "CORPORAT" not in str(y.get("source_provider") or "").upper()
-        )
-    ]
+    # Separar títulos públicos da dívida corporativa via predicado SSoT (preserva BT e OT-ME em USD)
+    sov_pts = [y for y in subset if is_sovereign_bond(y, exclude_tbills=False)]
     fit_pool = sov_pts if len(sov_pts) >= 3 else subset
 
     obs = [
@@ -1795,9 +1856,10 @@ def fit_nelson_siegel_curve(
     b0, b1, b2, tau_opt = best_params
     rmse_pct = math.sqrt(best_sse / max(len(obs), 1)) if obs else 0.0
 
+    from app.domain.financial.project_finance_math import nelson_siegel_yield
+
     def _eval_ns(m: float) -> float:
-        l0, l1, l2 = _ns_loadings(m, tau_opt)
-        return round(b0 * l0 + b1 * l1 + b2 * l2, 3)
+        return round(nelson_siegel_yield(max(m, 0.05), b0, b1, b2, max(tau_opt, 0.25)), 3)
 
     ot_yields = [
         float(y.get("yield_pct") or 0.0)
@@ -1816,7 +1878,7 @@ def fit_nelson_siegel_curve(
         cp = float(y["coupon_pct"]) if y.get("coupon_pct") is not None else 0.0
         fitted_y = _eval_ns(mat)
         mod_dur, ind_px = _bond_duration_and_clean_price(mat, cp, obs_y)
-        is_corp = "MCOP" in str(y.get("issuer") or "") or "PRIVAD" in str(y.get("source_provider") or "").upper()
+        is_corp = not is_sovereign_bond(y, exclude_tbills=False)
         instruments_out.append(
             {
                 "instrument_code": y.get("instrument_code"),

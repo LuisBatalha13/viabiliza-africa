@@ -362,11 +362,16 @@ def _compute_dual_currency_summary(
     debt_initial: float,
 ) -> dict:
     """Split Moeda Local vs Moeda Forte USD/EUR (padrão UNIDO COMFAR III)."""
-    fx_rate = max(1.0, float(getattr(assumptions, "exchange_rate_local_per_usd", 915) or 915))
-    rev_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_revenue_share_pct", 0) or 0))) / 100.0
-    cap_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_capex_share_pct", 50) or 50))) / 100.0
-    opex_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_opex_share_pct", 25) or 25))) / 100.0
-    debt_s = max(0.0, min(100.0, float(getattr(assumptions, "fx_debt_share_pct", 40) or 40))) / 100.0
+    raw_fx = getattr(assumptions, "exchange_rate_local_per_usd", None)
+    fx_rate = max(1e-6, float(raw_fx if raw_fx is not None else 915.0))
+    raw_rev_s = getattr(assumptions, "fx_revenue_share_pct", None)
+    raw_cap_s = getattr(assumptions, "fx_capex_share_pct", None)
+    raw_opex_s = getattr(assumptions, "fx_opex_share_pct", None)
+    raw_debt_s = getattr(assumptions, "fx_debt_share_pct", None)
+    rev_s = max(0.0, min(100.0, float(raw_rev_s if raw_rev_s is not None else 0.0))) / 100.0
+    cap_s = max(0.0, min(100.0, float(raw_cap_s if raw_cap_s is not None else 50.0))) / 100.0
+    opex_s = max(0.0, min(100.0, float(raw_opex_s if raw_opex_s is not None else 25.0))) / 100.0
+    debt_s = max(0.0, min(100.0, float(raw_debt_s if raw_debt_s is not None else 40.0))) / 100.0
     is_usd_base = (currency or "AOA").strip().upper() in ("USD", "EUR")
     div = 1.0 if is_usd_base else fx_rate
 
@@ -428,21 +433,25 @@ def _compute_ecba_evaluation(
     """Análise Económica Custo-Benefício (ECBA) com Preços-Sombra UNIDO IPPA Módulo 5."""
     country_code = getattr(assumptions, "country", None) or "AO"
     defaults = get_ecba_conversion_factors(country_code)
-    scf = float(getattr(assumptions, "ecba_scf", None) or defaults["scf"])
-    swr = float(getattr(assumptions, "ecba_swr", None) or defaults["swr"])
-    ser_pct = float(
-        getattr(assumptions, "ecba_ser_premium_pct", None)
-        if getattr(assumptions, "ecba_ser_premium_pct", None) is not None
-        else defaults["ser_premium_pct"]
-    )
+    raw_scf = getattr(assumptions, "ecba_scf", None)
+    raw_swr = getattr(assumptions, "ecba_swr", None)
+    scf = float(raw_scf if raw_scf is not None else defaults["scf"])
+    swr = float(raw_swr if raw_swr is not None else defaults["swr"])
+    raw_ser = getattr(assumptions, "ecba_ser_premium_pct", None)
+    ser_pct = float(raw_ser if raw_ser is not None else defaults["ser_premium_pct"])
     ser_factor = 1.0 + (ser_pct / 100.0)
     social_rate = defaults["social_discount_rate_pct"] / 100.0
-    ext_annual = float(getattr(assumptions, "ecba_externalities_annual", 0) or 0)
-    econ_mult = max(1.0, float(getattr(assumptions, "economic_benefit_multiplier", 1.35) or 1.35))
+    raw_ext = getattr(assumptions, "ecba_externalities_annual", None)
+    raw_mult = getattr(assumptions, "economic_benefit_multiplier", None)
+    ext_annual = float(raw_ext if raw_ext is not None else 0.0)
+    econ_mult = max(1.0, float(raw_mult if raw_mult is not None else 1.35))
 
-    cap_fx_s = max(0.0, min(1.0, float(getattr(assumptions, "fx_capex_share_pct", 50) or 50) / 100.0))
-    rev_fx_s = max(0.0, min(1.0, float(getattr(assumptions, "fx_revenue_share_pct", 0) or 0) / 100.0))
-    opex_fx_s = max(0.0, min(1.0, float(getattr(assumptions, "fx_opex_share_pct", 25) or 25) / 100.0))
+    raw_cap_fx = getattr(assumptions, "fx_capex_share_pct", None)
+    raw_rev_fx = getattr(assumptions, "fx_revenue_share_pct", None)
+    raw_opex_fx = getattr(assumptions, "fx_opex_share_pct", None)
+    cap_fx_s = max(0.0, min(1.0, float(raw_cap_fx if raw_cap_fx is not None else 50.0) / 100.0))
+    rev_fx_s = max(0.0, min(1.0, float(raw_rev_fx if raw_rev_fx is not None else 0.0) / 100.0))
+    opex_fx_s = max(0.0, min(1.0, float(raw_opex_fx if raw_opex_fx is not None else 25.0) / 100.0))
     sec_prof = SECTOR_ECONOMIC_PROFILES.get(sec_code, SECTOR_ECONOMIC_PROFILES["services"])
     payroll_share = float(sec_prof.get("payroll_opex_share", 0.28))
     unskilled_share = max(0.0, min(1.0 - opex_fx_s, payroll_share * 0.65))
@@ -961,7 +970,8 @@ class ViabilityCalculator(IFinancialCalculator):
             )
 
         # Reporte FIFO de Prejuízos Fiscais (EBT alavancado e EBIT unlevered)
-        carry_yrs = max(0, int(getattr(assumptions, "tax_loss_carryforward_years", 5) or 5))
+        raw_carry_yrs = getattr(assumptions, "tax_loss_carryforward_years", None)
+        carry_yrs = max(0, int(raw_carry_yrs if raw_carry_yrs is not None else 5))
         lev_taxes, _lev_offsets, nol_pools = fm.apply_tax_loss_carryforward(
             ebt_series, tax, carry_yrs, includes_year_zero=True
         )
@@ -1001,13 +1011,15 @@ class ViabilityCalculator(IFinancialCalculator):
                 if tv_method == "gordon_growth":
                     steady_reinvest = max(sust_capex_t, depreciation)
                     pre_tv_fcff = ebit - unlevered_tax + depreciation - delta_wc - steady_reinvest
-                    g_rate = float(getattr(assumptions, "perpetuity_growth_rate", 2.5) or 2.5) / 100.0
+                    raw_g_rate = getattr(assumptions, "perpetuity_growth_rate", None)
+                    g_rate = float(raw_g_rate if raw_g_rate is not None else 2.5) / 100.0
                     w_rate = float(assumptions.discount_rate) / 100.0
                     tv_gordon = fm.gordon_terminal_value(pre_tv_fcff, w_rate, g_rate)
                     terminal_salvage = round(max(non_current_net_t, tv_gordon), 2)
                     wc_recovery_n = 0.0
                 elif tv_method == "exit_multiple":
-                    exit_mult = max(0.5, float(getattr(assumptions, "exit_ebitda_multiple", 5.0) or 5.0))
+                    raw_exit_mult = getattr(assumptions, "exit_ebitda_multiple", None)
+                    exit_mult = max(0.5, float(raw_exit_mult if raw_exit_mult is not None else 5.0))
                     terminal_salvage = round(max(non_current_net_t, ebitda * exit_mult), 2)
                     wc_recovery_n = 0.0
                 else:
@@ -1182,15 +1194,15 @@ class ViabilityCalculator(IFinancialCalculator):
             country_code=getattr(assumptions, "country", None) or "AO",
             currency=ccy,
             debt_ratio_pct=eff_debt_ratio,
-            interest_rate_pct=float(assumptions.interest_rate or 0.0),
-            tax_rate_pct=float(assumptions.tax_rate or 25.0),
+            interest_rate_pct=float(assumptions.interest_rate if assumptions.interest_rate is not None else 0.0),
+            tax_rate_pct=float(assumptions.tax_rate if assumptions.tax_rate is not None else 25.0),
             applied_wacc_pct=float(assumptions.discount_rate),
         )
         # Taxa de desconto própria do accionista (Ke): em projecto alavancado nunca inferior ao Ke CAPM / implícito
         if debt <= 0.0 or eff_debt_ratio < 1e-6:
             ke_pct = float(assumptions.discount_rate)
         else:
-            kd_at_pct = float(assumptions.interest_rate or 0.0) * (1.0 - tax_rate_f)
+            kd_at_pct = float(assumptions.interest_rate if assumptions.interest_rate is not None else 0.0) * (1.0 - tax_rate_f)
             w_d_frac = eff_debt_ratio / 100.0
             w_e_frac = max(0.01, 1.0 - w_d_frac)
             implied_ke = (float(assumptions.discount_rate) - w_d_frac * kd_at_pct) / w_e_frac
@@ -1250,7 +1262,7 @@ class ViabilityCalculator(IFinancialCalculator):
         cash_ratio = round(cash_last / curr_liab, 4) if curr_liab > 0 else None
 
         # Break-even real em % da receita média (separa custos variáveis vs fixos quando disponíveis)
-        opex_rows_list = getattr(cash_flows, "opex_breakdown", None) or []
+        opex_rows_list = getattr(cash_flows, "opex_by_group", None) or []
         variable_opex_total = sum(
             sum(float(v) for v in (row.get("series") or [])[1:])
             for row in opex_rows_list
@@ -1437,8 +1449,8 @@ class ViabilityCalculator(IFinancialCalculator):
             cfads=cash_flows.cfads,
             debt_balance=cash_flows.debt_balance,
             discount_rate_pct=float(assumptions.discount_rate),
-            debt_interest_rate_pct=float(assumptions.interest_rate or 10.0),
-            tax_rate_pct=float(assumptions.tax_rate or 25.0),
+            debt_interest_rate_pct=float(assumptions.interest_rate if assumptions.interest_rate is not None else 10.0),
+            tax_rate_pct=float(assumptions.tax_rate if assumptions.tax_rate is not None else 25.0),
             debt_term_years=int(assumptions.loan_term_years or horizon_years),
             initial_investment=i0,
             capex_total=cash_flows.capex_initial,

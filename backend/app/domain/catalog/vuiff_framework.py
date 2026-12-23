@@ -488,9 +488,9 @@ def compute_institutional_banking_and_investment_metrics(
     debt_amount: float,
 ) -> dict[str, Any]:
     """Calcula métricas avançadas VUIFF para Financiamento Bancário e Análise de Investimento."""
-    wacc = max(0.001, float(discount_rate_pct or 12.0) / 100.0)
-    kd = max(0.001, float(debt_interest_rate_pct or 10.0) / 100.0)
-    tax_dec = max(0.0, min(0.50, float(tax_rate_pct or 25.0) / 100.0))
+    wacc = max(0.001, float(discount_rate_pct if discount_rate_pct is not None else 12.0) / 100.0)
+    kd = max(0.0, float(debt_interest_rate_pct if debt_interest_rate_pct is not None else 10.0) / 100.0)
+    tax_dec = max(0.0, min(0.50, float(tax_rate_pct if tax_rate_pct is not None else 25.0) / 100.0))
 
     mirr_val = fm.mirr(free_cash_flow, finance_rate=wacc, reinvest_rate=wacc) if len(free_cash_flow) >= 2 else None
 
@@ -503,23 +503,20 @@ def compute_institutional_banking_and_investment_metrics(
     eva_series = [round(nopat - cap_charge, 2) for nopat in nopat_list]
     eva_avg = round(sum(eva_series) / len(eva_series), 2) if eva_series else 0.0
 
-    # LLCR = PV(CFADS durante o prazo da dívida, descontado a Kd) / Dívida Inicial
-    loan_n = max(1, min(int(debt_term_years or 5), max(1, len(cfads) - 1)))
-    if debt_amount > 0 and len(cfads) > 1:
-        pv_cfads = sum(
-            _f(cfads[t]) / ((1.0 + kd) ** t)
-            for t in range(1, min(len(cfads), loan_n + 1))
-        )
-        llcr = round(pv_cfads / debt_amount, 2)
-        debt_capacity = round(max(0.0, pv_cfads / 1.25), 2)  # capacidade a 1.25x DSCR IFC
-    else:
-        llcr = None
-        # Capacidade indicativa de endividamento assumindo Kd = 10% sobre horizonte
-        pv_cfads_unlev = sum(
-            _f(cfads[t]) / ((1.0 + kd) ** t)
-            for t in range(1, len(cfads))
-        )
-        debt_capacity = round(max(0.0, pv_cfads_unlev / 1.25), 2)
+    # LLCR e Capacidade de Dívida delegados ao SSoT project_finance_math (VFTA-FIN-001)
+    from app.domain.financial import project_finance_math as pfm
+
+    cfads_tail = [_f(x) for x in cfads[1:]] if len(cfads) > 1 else []
+    loan_n = max(1, min(int(debt_term_years if debt_term_years is not None else 5), max(1, len(cfads_tail))))
+    llcr_raw = pfm.llcr(cfads_tail, debt_amount, kd, maturity_years=loan_n)
+    llcr = round(llcr_raw, 2) if llcr_raw is not None else None
+    cap_res = pfm.debt_capacity(
+        cfads_tail,
+        kd,
+        loan_n if debt_amount > 0 else len(cfads_tail),
+        target_dscr=1.25,
+    )
+    debt_capacity = round(max(0.0, float(cap_res["max_debt"])), 2)
 
     # ICR = EBIT / Juros (mínimo e médio nos anos com juros > 0)
     icr_vals = [

@@ -120,42 +120,59 @@ def compute_pip_cpm_schedule(
                 nodes[succ]["predecessors"].append(pred)
                 in_degree[succ] += 1
 
-    # Topological Order (Kahn)
-    queue: deque[str] = deque(tid for tid in order_keys if in_degree[tid] == 0)
-    topo: list[str] = []
-    while queue:
-        u = queue.popleft()
-        topo.append(u)
-        for v in nodes[u]["successors"]:
-            in_degree[v] -= 1
-            if in_degree[v] == 0:
-                queue.append(v)
+    # Delegar forward/backward pass determinístico ao SSoT project_finance_math.critical_path_method
+    from app.domain.financial.project_finance_math import critical_path_method
 
-    if len(topo) < len(order_keys):
-        # Fallback defensivo caso exista alguma aresta inconsistente
-        seen = set(topo)
-        topo.extend(tid for tid in order_keys if tid not in seen)
-
-    # Forward Pass
-    for u in topo:
-        preds = nodes[u]["predecessors"]
-        es = max((nodes[p]["early_finish"] for p in preds), default=0.0)
-        ef = es + nodes[u]["expected_days"]
-        nodes[u]["early_start"] = round(es, 2)
-        nodes[u]["early_finish"] = round(ef, 2)
-
-    project_duration = max((n["early_finish"] for n in nodes.values()), default=0.0)
-
-    # Backward Pass
-    for u in reversed(topo):
-        succs = nodes[u]["successors"]
-        lf = min((nodes[s]["late_start"] for s in succs), default=project_duration)
-        ls = lf - nodes[u]["expected_days"]
-        slack = ls - nodes[u]["early_start"]
-        nodes[u]["late_finish"] = round(lf, 2)
-        nodes[u]["late_start"] = round(ls, 2)
-        nodes[u]["slack_days"] = round(max(0.0, slack), 2)
-        nodes[u]["is_critical"] = abs(slack) < 0.05
+    cpm_payload = [
+        {
+            "id": tid,
+            "duration": nodes[tid]["expected_days"],
+            "depends_on": nodes[tid]["predecessors"],
+        }
+        for tid in order_keys
+    ]
+    try:
+        cpm_res = critical_path_method(cpm_payload)
+        project_duration = float(cpm_res["project_duration"])
+        topo = list(cpm_res["tasks"].keys())
+        for tid, info in cpm_res["tasks"].items():
+            nodes[tid]["early_start"] = round(float(info["es"]), 2)
+            nodes[tid]["early_finish"] = round(float(info["ef"]), 2)
+            nodes[tid]["late_start"] = round(float(info["ls"]), 2)
+            nodes[tid]["late_finish"] = round(float(info["lf"]), 2)
+            slack = float(info["total_float"])
+            nodes[tid]["slack_days"] = round(max(0.0, slack), 2)
+            nodes[tid]["is_critical"] = abs(slack) < 0.05
+    except ValueError:
+        # Fallback defensivo caso exista ciclo em dados legados
+        queue: deque[str] = deque(tid for tid in order_keys if in_degree[tid] == 0)
+        topo = []
+        while queue:
+            u = queue.popleft()
+            topo.append(u)
+            for v in nodes[u]["successors"]:
+                in_degree[v] -= 1
+                if in_degree[v] == 0:
+                    queue.append(v)
+        if len(topo) < len(order_keys):
+            seen = set(topo)
+            topo.extend(tid for tid in order_keys if tid not in seen)
+        for u in topo:
+            preds = nodes[u]["predecessors"]
+            es = max((nodes[p]["early_finish"] for p in preds), default=0.0)
+            ef = es + nodes[u]["expected_days"]
+            nodes[u]["early_start"] = round(es, 2)
+            nodes[u]["early_finish"] = round(ef, 2)
+        project_duration = max((n["early_finish"] for n in nodes.values()), default=0.0)
+        for u in reversed(topo):
+            succs = nodes[u]["successors"]
+            lf = min((nodes[s]["late_start"] for s in succs), default=project_duration)
+            ls = lf - nodes[u]["expected_days"]
+            slack = ls - nodes[u]["early_start"]
+            nodes[u]["late_finish"] = round(lf, 2)
+            nodes[u]["late_start"] = round(ls, 2)
+            nodes[u]["slack_days"] = round(max(0.0, slack), 2)
+            nodes[u]["is_critical"] = abs(slack) < 0.05
 
     critical_items = [nodes[u] for u in topo if nodes[u]["is_critical"]]
     critical_var = sum(n["variance_days"] for n in critical_items)

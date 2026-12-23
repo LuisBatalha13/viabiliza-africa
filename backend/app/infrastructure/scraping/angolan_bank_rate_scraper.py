@@ -322,8 +322,6 @@ BANK_RATE_SOURCES: dict[str, list[dict]] = {
 
             "prefer_sectors": (),
 
-            "verify_ssl": False,
-
         },
 
     ],
@@ -536,12 +534,11 @@ class AngolanBankRateScraper:
 
     ) -> BankRateQuote | None:
 
-        verify = source.get("verify_ssl", True)
+        from app.infrastructure.security.url_validator import validate_public_http_url
 
+        safe_url = validate_public_http_url(source["url"])
         response = requests.get(
-
-            source["url"], headers=HEADERS, timeout=35, verify=verify
-
+            safe_url, headers=HEADERS, timeout=35, verify=True, allow_redirects=False
         )
 
         response.raise_for_status()
