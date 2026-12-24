@@ -2,6 +2,7 @@ import numpy as np
 
 from app.application.interfaces.financial_calculator import IFinancialCalculator
 from app.application.interfaces.monte_carlo_engine import IMonteCarloEngine, MonteCarloResult
+from app.domain.financial.empirical_calibration import ensure_positive_semidefinite
 from app.domain.value_objects.financial_assumptions import FinancialAssumptions
 from app.infrastructure.financial import financial_math as fm
 
@@ -40,6 +41,7 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         variable_std_devs: dict[str, float] | None = None,
         seed: int | None = None,
         distribution: str = "normal",
+        correlation_matrix: list[list[float]] | None = None,
     ) -> MonteCarloResult:
         if iterations < self.MIN_ITERATIONS or iterations > self.MAX_ITERATIONS:
             raise ValueError(
@@ -50,6 +52,16 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         if dist_mode not in ("normal", "triangular", "correlated_normal"):
             dist_mode = "normal"
 
+        cholesky_factor = self._CORR_CHOLESKY
+        if correlation_matrix is not None:
+            cand = np.asarray(correlation_matrix, dtype=float)
+            if cand.shape == (3, 3) and np.all(np.isfinite(cand)):
+                psd = ensure_positive_semidefinite(cand)
+                stds_d = np.sqrt(np.clip(np.diag(psd), 1e-12, None))
+                norm_corr = psd / np.outer(stds_d, stds_d)
+                np.fill_diagonal(norm_corr, 1.0)
+                cholesky_factor = np.linalg.cholesky(ensure_positive_semidefinite(norm_corr))
+
         stds = {**self.DEFAULT_STDS, **(variable_std_devs or {})}
         resolved_seed = int(seed) if seed is not None else int(np.random.SeedSequence().entropy % (2**31 - 1))
         rng = np.random.default_rng(resolved_seed)
@@ -59,7 +71,14 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         vary_capex = "capex_total" in stds and stds["capex_total"] > 0
 
         for _ in range(iterations):
-            sim = self._sample_assumptions(assumptions, stds, rng, fallback_capex=base_capex, distribution=dist_mode)
+            sim = self._sample_assumptions(
+                assumptions,
+                stds,
+                rng,
+                fallback_capex=base_capex,
+                distribution=dist_mode,
+                cholesky_factor=cholesky_factor,
+            )
             sim_rate = float(sim.discount_rate) / 100
             sim_inv = float(sim.capex_total) if (vary_capex and sim.capex_total is not None) else initial_investment
             cf = self._calculator.build_cash_flows(sim, horizon_years, sim_inv)
@@ -111,6 +130,7 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         *,
         fallback_capex: float = 0.0,
         distribution: str = "normal",
+        cholesky_factor: np.ndarray | None = None,
     ) -> FinancialAssumptions:
         data = base.to_dict()
         if data.get("capex_total") is None and fallback_capex > 0:
@@ -122,7 +142,8 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         corr_draws: dict[str, float] = {}
         if distribution == "correlated_normal":
             z = rng.normal(0.0, 1.0, size=3)
-            corr = self._CORR_CHOLESKY @ z
+            chol = cholesky_factor if cholesky_factor is not None else self._CORR_CHOLESKY
+            corr = chol @ z
             corr_draws = {
                 "revenue_growth_rate": float(corr[0]),
                 "opex_growth_rate": float(corr[1]),

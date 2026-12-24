@@ -15,6 +15,8 @@ import math
 import random
 from typing import Any
 
+from app.domain.financial.empirical_calibration import calibrate_covariance_and_correlation
+
 
 _SQRT_252 = math.sqrt(252.0)
 _Z_99 = 2.326347874
@@ -425,6 +427,7 @@ def optimize_markowitz_portfolio(
     max_exit_days: float = 45.0,
     fx_usd_aoa: float = 920.0,
     bootstrap_runs: int = 100,
+    empirical_series_by_asset: dict[str, list[float]] | None = None,
 ) -> dict[str, Any]:
     """Executa optimização de Markowitz, gera fronteira de 20 pontos e bootstrap de estabilidade."""
     if not assets:
@@ -436,7 +439,26 @@ def optimize_markowitz_portfolio(
         raise ValueError("A optimização de fronteira eficiente requer pelo menos 2 activos distintos.")
 
     rets = [a["expected_return_pct"] / 100.0 for a in clean_assets]
+    cov_source = "heuristic_class_correlation"
     cov = _build_covariance(clean_assets)
+    calibration_meta: dict[str, Any] | None = None
+    if isinstance(empirical_series_by_asset, dict) and empirical_series_by_asset:
+        matched_series = {
+            str(a["code"]): empirical_series_by_asset[str(a["code"])]
+            for a in clean_assets
+            if str(a["code"]) in empirical_series_by_asset
+        }
+        if len(matched_series) == n:
+            cal = calibrate_covariance_and_correlation(matched_series)
+            if cal.get("available"):
+                cov = cal["covariance_matrix"]
+                cov_source = "empirical_ledoit_wolf_psd"
+                calibration_meta = {
+                    "n_obs": cal["n_obs"],
+                    "shrinkage": cal["shrinkage"],
+                    "periods_per_year": cal["periods_per_year"],
+                    "correlation_matrix": cal["correlation_matrix"],
+                }
     rf = max(0.0, min(40.0, float(rf_pct))) / 100.0
     max_w = max(1.0 / n + 0.02, min(0.95, float(max_weight_pct) / 100.0))
     state_exps = [float(a["state_exposure_pct"]) for a in clean_assets]
@@ -587,6 +609,8 @@ def optimize_markowitz_portfolio(
 
     return {
         "objective": objective,
+        "covariance_source": cov_source,
+        "empirical_calibration": calibration_meta,
         "portfolio_value_usd": round(portfolio_value_usd, 2),
         "rf_pct": round(rf * 100.0, 2),
         "fx_usd_aoa": round(fx_usd_aoa, 2),

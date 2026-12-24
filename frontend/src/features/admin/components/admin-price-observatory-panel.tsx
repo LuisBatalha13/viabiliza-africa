@@ -1,0 +1,337 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Database, Play, RefreshCw, ShieldAlert } from "lucide-react";
+import { toast } from "sonner";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { useI18n } from "@/components/providers/locale-provider";
+import { tri } from "@/i18n/tri";
+import { adminApi } from "@/lib/api/admin-api";
+import { ApiError } from "@/lib/api/http-client";
+
+type ObservatoryOverview = Awaited<ReturnType<typeof adminApi.priceObservatoryOverview>>;
+
+export function AdminPriceObservatoryPanel() {
+  const { locale } = useI18n();
+  const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
+
+  const [data, setData] = useState<ObservatoryOverview | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [collecting, setCollecting] = useState(false);
+
+  const [filterCountry, setFilterCountry] = useState("ALL");
+  const [filterStatus, setFilterStatus] = useState("all");
+
+  const [provider, setProvider] = useState<"apify_jumia" | "reef_api">("apify_jumia");
+  const [country, setCountry] = useState("NG");
+  const [query, setQuery] = useState("arroz 5kg");
+  const [maxItems, setMaxItems] = useState("15");
+  const [lastCollectMsg, setLastCollectMsg] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await adminApi.priceObservatoryOverview({
+        country: filterCountry,
+        status: filterStatus,
+        limit: 40,
+      });
+      setData(res);
+    } catch (error) {
+      toast.error(
+        error instanceof ApiError
+          ? error.message
+          : t3("Erro ao carregar observatório de preços", "Failed to load price observatory", "Échec du chargement de l'observatoire"),
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [filterCountry, filterStatus, t3]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function handleCollect() {
+    setCollecting(true);
+    setLastCollectMsg(null);
+    try {
+      const res = await adminApi.collectPriceObservatory({
+        provider,
+        country,
+        query: query.trim(),
+        max_items: Math.max(1, Math.min(50, parseInt(maxItems, 10) || 15)),
+      });
+      if (res.ok) {
+        const msg = t3(
+          `Recolha OK (${res.provider} · ${res.country}): ${res.stats?.raw_count ?? 0} raw · ${res.inserted_raw ?? 0} gravadas · ${res.stats?.quarantined_count ?? 0} quarentena · ${res.canonical_upserted ?? 0} canónicos.`,
+          `Collection OK (${res.provider} · ${res.country}): ${res.stats?.raw_count ?? 0} raw · ${res.inserted_raw ?? 0} saved · ${res.stats?.quarantined_count ?? 0} quarantined · ${res.canonical_upserted ?? 0} canonical.`,
+          `Collecte OK (${res.provider} · ${res.country}): ${res.stats?.raw_count ?? 0} bruts · ${res.inserted_raw ?? 0} enregistrés · ${res.stats?.quarantined_count ?? 0} quarantaine · ${res.canonical_upserted ?? 0} canoniques.`,
+        );
+        setLastCollectMsg(msg);
+        toast.success(msg);
+        await load();
+      } else {
+        const errTxt = res.error ?? "collection_failed";
+        setLastCollectMsg(errTxt);
+        toast.error(errTxt);
+      }
+    } catch (error) {
+      const msg = error instanceof ApiError ? error.message : t3("Falha na recolha", "Collection failed", "Échec de la collecte");
+      setLastCollectMsg(msg);
+      toast.error(msg);
+    } finally {
+      setCollecting(false);
+    }
+  }
+
+  const countries = data?.supported_apify_countries ?? ["AO", "CI", "EG", "GH", "KE", "MA", "NG", "SN", "UG"];
+  const ints = data?.integrations ?? {};
+
+  return (
+    <Card className="space-y-4 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
+            <Database className="h-4 w-4 text-emerald-700" />
+            {t3(
+              "Observatório Pan-Africano de Preços (SQL 079 · VFTA-DQ-001)",
+              "Pan-African Price Observatory (SQL 079 · VFTA-DQ-001)",
+              "Observatoire Pan-Africain des Prix (SQL 079 · VFTA-DQ-001)",
+            )}
+          </h3>
+          <p className="text-xs text-zinc-500">
+            {t3(
+              "Pipeline append-only RAW → STAGING → Quarentena IQR → Canónicos (Mediana / P25–P75 / k ≥ 5).",
+              "Append-only pipeline RAW → STAGING → IQR Quarantine → Canonical (Median / P25–P75 / k ≥ 5).",
+              "Pipeline append-only RAW → STAGING → Quarantaine IQR → Canoniques (Médiane / P25–P75 / k ≥ 5).",
+            )}
+          </p>
+        </div>
+        <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
+          <RefreshCw className="h-3.5 w-3.5" />
+          {t3("Actualizar", "Refresh", "Actualiser")}
+        </Button>
+      </div>
+
+      {/* Estado booleano das integrações (zero valores secretos) */}
+      <div className="flex flex-wrap gap-1.5">
+        {(
+          [
+            ["apify_jumia", "Apify Jumia"],
+            ["reef_api", "ReefAPI"],
+            ["google_maps", "Google Maps"],
+            ["contabiliza", "Contabiliza ERP"],
+            ["trello_alerts", "Trello SLA"],
+            ["numbeo", "Numbeo"],
+          ] as const
+        ).map(([k, lbl]) => (
+          <Badge key={k} variant={ints[k] ? "success" : "default"}>
+            {lbl}: {ints[k] ? "ON" : "OFF"}
+          </Badge>
+        ))}
+      </div>
+
+      {/* KPIs */}
+      <div className="grid gap-2.5 sm:grid-cols-4">
+        {[
+          [t3("Observações Raw", "Raw Observations", "Observations Brutes"), data?.summary?.raw_total ?? 0, "text-zinc-900"],
+          [t3("Validadas", "Validated", "Validées"), data?.summary?.validated_total ?? 0, "text-emerald-700"],
+          [t3("Quarentena IQR", "IQR Quarantined", "Quarantaine IQR"), data?.summary?.quarantined_total ?? 0, "text-amber-700"],
+          [t3("Séries Canónicas", "Canonical Aggregates", "Agrégats Canoniques"), data?.summary?.canonical_aggregates_total ?? 0, "text-teal-800"],
+        ].map(([label, val, cls]) => (
+          <div key={String(label)} className="rounded-lg border border-zinc-200 bg-zinc-50/70 px-3 py-2">
+            <p className="text-[11px] text-zinc-500">{label}</p>
+            <p className={`text-lg font-bold tabular-nums ${cls}`}>{val}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Recolha Manual / Teste Live */}
+      <div className="rounded-lg border border-emerald-200/80 bg-emerald-50/50 p-3">
+        <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
+          {t3("Recolha Manual & Diagnóstico Live", "Manual Collection & Live Diagnostic", "Collecte Manuelle & Diagnostic Live")}
+        </p>
+        <div className="grid gap-2 sm:grid-cols-5">
+          <label className="block space-y-1 text-xs font-medium text-zinc-700">
+            <span>{t3("Fonte", "Provider", "Source")}</span>
+            <select
+              value={provider}
+              onChange={(e) => setProvider(e.target.value as "apify_jumia" | "reef_api")}
+              className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900"
+            >
+              <option value="apify_jumia">Apify Jumia (D6)</option>
+              <option value="reef_api">ReefAPI (D6)</option>
+            </select>
+          </label>
+          <label className="block space-y-1 text-xs font-medium text-zinc-700">
+            <span>{t3("País", "Country", "Pays")}</span>
+            <select
+              value={country}
+              onChange={(e) => setCountry(e.target.value)}
+              className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900"
+            >
+              {countries.map((cc) => (
+                <option key={cc} value={cc}>
+                  {cc}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="sm:col-span-2">
+            <Input
+              label={t3("Termo de pesquisa", "Search query", "Terme de recherche")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="arroz 5kg"
+            />
+          </div>
+          <Input
+            label={t3("Máx. itens", "Max items", "Max articles")}
+            type="number"
+            min={1}
+            max={50}
+            value={maxItems}
+            onChange={(e) => setMaxItems(e.target.value)}
+          />
+        </div>
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] text-zinc-600">{lastCollectMsg ?? ""}</p>
+          <Button size="sm" onClick={() => void handleCollect()} loading={collecting}>
+            <Play className="h-3.5 w-3.5" />
+            {t3("Executar recolha & normalizar", "Run collection & normalize", "Lancer collecte & normaliser")}
+          </Button>
+        </div>
+      </div>
+
+      {/* Filtros + Tabela Raw */}
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold text-zinc-800">
+            {t3("Observações Recentes (price_observations_raw)", "Recent Observations (price_observations_raw)", "Observations Récentes (price_observations_raw)")}
+          </p>
+          <div className="flex items-center gap-2">
+            <select
+              value={filterCountry}
+              onChange={(e) => setFilterCountry(e.target.value)}
+              className="h-8 rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-800"
+            >
+              <option value="ALL">{t3("Todos países", "All countries", "Tous pays")}</option>
+              {countries.map((cc) => (
+                <option key={cc} value={cc}>
+                  {cc}
+                </option>
+              ))}
+            </select>
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="h-8 rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-800"
+            >
+              <option value="all">{t3("Todos estados", "All statuses", "Tous statuts")}</option>
+              <option value="validated">validated</option>
+              <option value="quarantined">quarantined</option>
+            </select>
+          </div>
+        </div>
+
+        {(data?.raw_observations ?? []).length === 0 ? (
+          <div className="flex items-center gap-2 rounded-md border border-zinc-200 bg-zinc-50 px-3 py-3 text-xs text-zinc-600">
+            <ShieldAlert className="h-4 w-4 text-zinc-400" />
+            {t3(
+              "Ainda sem observações gravadas. Clica em 'Executar recolha & normalizar' acima para testar Apify/ReefAPI ao vivo.",
+              "No observations recorded yet. Click 'Run collection & normalize' above to test Apify/ReefAPI live.",
+              "Aucune observation enregistrée. Cliquez sur 'Lancer collecte & normaliser' ci-dessus pour tester Apify/ReefAPI.",
+            )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto rounded-md border border-zinc-200">
+            <table className="min-w-full divide-y divide-zinc-200 text-xs">
+              <thead className="bg-zinc-50 text-[11px] text-zinc-500">
+                <tr>
+                  <th className="px-2.5 py-2 text-left font-semibold">{t3("País", "Country", "Pays")}</th>
+                  <th className="px-2.5 py-2 text-left font-semibold">{t3("Produto", "Product", "Produit")}</th>
+                  <th className="px-2.5 py-2 text-left font-semibold">{t3("Fonte", "Source", "Source")}</th>
+                  <th className="px-2.5 py-2 text-right font-semibold">{t3("Unit. Local", "Local/Unit", "Unit. Local")}</th>
+                  <th className="px-2.5 py-2 text-right font-semibold">USD/Unit</th>
+                  <th className="px-2.5 py-2 text-center font-semibold">{t3("Estado", "Status", "Statut")}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 bg-white">
+                {(data?.raw_observations ?? []).map((row) => (
+                  <tr key={row.observation_hash}>
+                    <td className="px-2.5 py-1.5 font-semibold text-zinc-800">{row.country}</td>
+                    <td className="max-w-[260px] truncate px-2.5 py-1.5 text-zinc-800" title={row.raw_name}>
+                      {row.raw_name}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-zinc-500">
+                      {row.quality_class} · {row.source_id.replace("_SCRAPER", "").replace("_AGGREGATOR", "")}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-zinc-800">
+                      {Number(row.unit_price_local).toLocaleString(undefined, { maximumFractionDigits: 2 })} {row.currency}/{row.base_unit}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums font-medium text-teal-800">
+                      ${Number(row.unit_price_usd).toFixed(2)}/{row.base_unit}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-center">
+                      <Badge variant={row.validation_status === "validated" ? "success" : "warning"}>
+                        {row.validation_status}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Agregados Canónicos */}
+      {(data?.canonical_aggregates ?? []).length > 0 ? (
+        <div className="space-y-2 border-t border-zinc-100 pt-3">
+          <p className="text-xs font-semibold text-zinc-800">
+            {t3("Agregados Canónicos Mensais (Mediana & P25–P75)", "Monthly Canonical Aggregates (Median & P25–P75)", "Agrégats Canoniques Mensuels (Médiane & P25–P75)")}
+          </p>
+          <div className="overflow-x-auto rounded-md border border-zinc-200">
+            <table className="min-w-full divide-y divide-zinc-200 text-xs">
+              <thead className="bg-zinc-50 text-[11px] text-zinc-500">
+                <tr>
+                  <th className="px-2.5 py-2 text-left font-semibold">{t3("País", "Country", "Pays")}</th>
+                  <th className="px-2.5 py-2 text-left font-semibold">{t3("Chave Normalizada", "Normalized Key", "Clé Normalisée")}</th>
+                  <th className="px-2.5 py-2 text-right font-semibold">N</th>
+                  <th className="px-2.5 py-2 text-right font-semibold">{t3("Mediana USD", "Median USD", "Médiane USD")}</th>
+                  <th className="px-2.5 py-2 text-right font-semibold">P25–P75 USD</th>
+                  <th className="px-2.5 py-2 text-center font-semibold">k ≥ 5</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 bg-white">
+                {(data?.canonical_aggregates ?? []).map((agg, idx) => (
+                  <tr key={`${agg.country}-${agg.normalized_key}-${idx}`}>
+                    <td className="px-2.5 py-1.5 font-semibold text-zinc-800">{agg.country}</td>
+                    <td className="max-w-[260px] truncate px-2.5 py-1.5 text-zinc-700">{agg.normalized_key}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-zinc-600">{agg.n_obs}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold text-emerald-700">
+                      ${Number(agg.median_price_usd).toFixed(2)}/{agg.base_unit}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-zinc-500">
+                      ${Number(agg.p25_price_usd).toFixed(2)}–${Number(agg.p75_price_usd).toFixed(2)}
+                    </td>
+                    <td className="px-2.5 py-1.5 text-center">
+                      <Badge variant={agg.suppressed_k5 ? "warning" : "success"}>
+                        {agg.suppressed_k5 ? "masked" : "open"}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
+    </Card>
+  );
+}

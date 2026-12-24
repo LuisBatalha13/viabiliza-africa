@@ -12,6 +12,7 @@ import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { AdminPriceObservatoryPanel } from "@/features/admin/components/admin-price-observatory-panel";
 import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
 import type { ScrapingSource } from "@/lib/types/admin";
@@ -92,6 +93,7 @@ export function AdminScrapingPanel() {
 
   return (
     <div className="space-y-6">
+      <AdminPriceObservatoryPanel />
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-semibold">{t3("Fontes de scraping", "Scraping sources", "Sources de scraping")}</h2>
         <Button size="sm" onClick={() => setOpen(true)}>

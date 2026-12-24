@@ -202,6 +202,70 @@ export const adminApi = {
     return apiRequest<{ item: SystemErrorEvent }>(`/admin/error-telemetry/${errorId}`, "PATCH", payload);
   },
 
+  priceObservatoryOverview(params?: { country?: string; status?: string; source_id?: string; limit?: number }) {
+    return apiRequest<{
+      available: boolean;
+      summary: {
+        raw_total: number;
+        validated_total: number;
+        quarantined_total: number;
+        canonical_aggregates_total: number;
+      };
+      raw_observations: Array<{
+        observation_hash: string;
+        source_id: string;
+        country: string;
+        category: string;
+        raw_name: string;
+        observation_date: string;
+        currency: string;
+        raw_price: number;
+        base_unit: string;
+        unit_price_local: number;
+        unit_price_usd: number;
+        quality_class: string;
+        validation_status: string;
+        quarantine_reason?: string | null;
+      }>;
+      canonical_aggregates: Array<{
+        country: string;
+        category: string;
+        normalized_key: string;
+        base_unit: string;
+        period_month: string;
+        n_obs: number;
+        median_price_usd: number;
+        p25_price_usd: number;
+        p75_price_usd: number;
+        median_price_local: number;
+        currency: string;
+        quality_class: string;
+        suppressed_k5: boolean;
+      }>;
+      integrations: Record<string, boolean>;
+      supported_apify_countries: string[];
+    }>(`/admin/price-observatory/overview${buildQuery(params ?? {})}`, "GET");
+  },
+
+  collectPriceObservatory(payload: {
+    provider: "apify_jumia" | "reef_api";
+    country: string;
+    query: string;
+    max_items?: number;
+    endpoint_path?: string;
+  }) {
+    return apiRequest<{
+      ok: boolean;
+      provider?: string;
+      country?: string;
+      query?: string;
+      stats?: Record<string, number>;
+      inserted_raw?: number;
+      canonical_upserted?: number;
+      error?: string;
+    }>("/admin/price-observatory/collect", "POST", payload);
+  },
+
   marketingOverview() {
     return apiRequest<MarketingOverview>("/admin/marketing/overview", "GET");
   },
