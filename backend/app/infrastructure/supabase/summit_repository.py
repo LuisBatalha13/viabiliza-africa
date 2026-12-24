@@ -41,6 +41,8 @@ class SupabaseSummitRepository:
     REG_TABLE = "summit_registrations"
     PROJ_TABLE = "summit_project_submissions"
     SPONSORS_TABLE = "summit_sponsors_partners"
+    _TEAM_COLS = "assigned_tracks,country,created_at,created_by,department,email,full_name,id,is_active,last_login_at,password_hash,permissions,summit_role,updated_at"
+    _PROJ_COLS = "capex_usd,committee_notes,country,created_at,dataroom_url,evaluated_at,evaluated_by,fee_waived,funding_sought_usd,id,jobs_estimated,linked_viabiliza_project_id,maturity_category,mou_committed_usd,organization,pipeline_phase,pitch_slot,project_title,promoter_email,promoter_name,score_employment_15,score_esg_10,score_financial_25,score_governance_10,score_market_15,score_regional_10,score_technical_15,sector,submission_code,summary_description,summit_track,updated_at,weighted_score"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -51,7 +53,7 @@ class SupabaseSummitRepository:
         if not clean:
             return None
         try:
-            res = self._client.table(self.TEAM_TABLE).select("*").eq("email", clean).limit(1).execute()
+            res = self._client.table(self.TEAM_TABLE).select(self._TEAM_COLS).eq("email", clean).limit(1).execute()
             rows = get_rows(res)
             return rows[0] if rows else None
         except Exception as exc:
@@ -61,7 +63,7 @@ class SupabaseSummitRepository:
 
     def find_team_member_by_id(self, member_id: UUID | str) -> dict[str, Any] | None:
         try:
-            res = self._client.table(self.TEAM_TABLE).select("*").eq("id", str(member_id)).limit(1).execute()
+            res = self._client.table(self.TEAM_TABLE).select(self._TEAM_COLS).eq("id", str(member_id)).limit(1).execute()
             rows = get_rows(res)
             return rows[0] if rows else None
         except Exception as exc:
@@ -347,7 +349,7 @@ class SupabaseSummitRepository:
         *,
         evaluator_id: str | None = None,
     ) -> dict[str, Any] | None:
-        existing_res = self._client.table(self.PROJ_TABLE).select("*").eq("id", str(sub_id)).limit(1).execute()
+        existing_res = self._client.table(self.PROJ_TABLE).select(self._PROJ_COLS).eq("id", str(sub_id)).limit(1).execute()
         existing_rows = get_rows(existing_res)
         if not existing_rows:
             return None

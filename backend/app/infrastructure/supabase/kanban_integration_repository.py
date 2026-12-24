@@ -26,6 +26,7 @@ def _map_row(row: dict) -> ProjectKanbanIntegration:
 
 class SupabaseKanbanIntegrationRepository(IKanbanIntegrationRepository):
     TABLE = "project_kanban_integrations"
+    _COLS = "board_url,created_at,external_board_id,id,list_map,metadata,project_id,provider,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -33,7 +34,7 @@ class SupabaseKanbanIntegrationRepository(IKanbanIntegrationRepository):
     def find_by_project(self, project_id: UUID) -> ProjectKanbanIntegration | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .limit(1)
             .execute()

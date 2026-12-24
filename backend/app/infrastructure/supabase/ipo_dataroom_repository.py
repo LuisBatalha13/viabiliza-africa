@@ -42,6 +42,7 @@ def _map_row(row: dict) -> IpoDataroomFile:
 
 class SupabaseIpoDataroomRepository(IIpoDataroomRepository):
     TABLE = "ipo_dataroom_files"
+    _COLS = "checklist_code,content_type,created_at,file_base64,filename,folder,id,mandate_id,owner_id,sha256_hash,size_bytes,storage_path,uploaded_by_email"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -118,7 +119,7 @@ class SupabaseIpoDataroomRepository(IIpoDataroomRepository):
         return [_map_row(r) for r in get_rows(res)]
 
     def find_by_id(self, file_id: UUID) -> tuple[IpoDataroomFile, bytes] | None:
-        res = self._client.table(self.TABLE).select("*").eq("id", str(file_id)).execute()
+        res = self._client.table(self.TABLE).select(self._COLS).eq("id", str(file_id)).execute()
         row = get_single_row(res)
         if not row:
             return None

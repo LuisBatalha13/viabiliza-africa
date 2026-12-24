@@ -13,6 +13,7 @@ from app.infrastructure.supabase.response_helpers import get_rows, get_single_ro
 
 class SupabaseAuditTrailRepository(IAuditTrailRepository):
     TABLE = "audit_trail"
+    _COLS = "action,actor_id,created_at,data_hash,entity_id,entity_type,id,ip_address,metadata,previous_hash,project_id"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -57,7 +58,7 @@ class SupabaseAuditTrailRepository(IAuditTrailRepository):
     ) -> list[AuditTrailEntry]:
         query = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
         )
         if entity_type:
@@ -123,7 +124,7 @@ class SupabaseAuditTrailRepository(IAuditTrailRepository):
         limit: int = 50,
         offset: int = 0,
     ) -> list[AuditTrailEntry]:
-        query = self._client.table(self.TABLE).select("*")
+        query = self._client.table(self.TABLE).select(self._COLS)
         query = self._apply_global_filters(
             query,
             project_id=project_id,

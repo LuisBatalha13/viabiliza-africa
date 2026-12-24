@@ -44,6 +44,7 @@ class SupabaseMarketingRepository:
     CONTACTS_TABLE = "marketing_contacts"
     CAMPAIGNS_TABLE = "marketing_campaigns"
     LOGS_TABLE = "marketing_email_logs"
+    _CONTACTS_COLS = "category,country,created_at,created_by,email,full_name,id,last_contacted_at,notes,organization,phone,preferred_language,role_title,source,status,summit_interest,summit_track,tags,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -111,7 +112,7 @@ class SupabaseMarketingRepository:
         if not clean:
             return None
         try:
-            res = self._client.table(self.CONTACTS_TABLE).select("*").eq("email", clean).limit(1).execute()
+            res = self._client.table(self.CONTACTS_TABLE).select(self._CONTACTS_COLS).eq("email", clean).limit(1).execute()
             rows = get_rows(res)
             return rows[0] if rows else None
         except Exception as exc:
@@ -208,7 +209,7 @@ class SupabaseMarketingRepository:
         if "tags" in patch and isinstance(patch["tags"], list):
             clean["tags"] = patch["tags"]
         if not clean:
-            res = self._client.table(self.CONTACTS_TABLE).select("*").eq("id", str(contact_id)).limit(1).execute()
+            res = self._client.table(self.CONTACTS_TABLE).select(self._CONTACTS_COLS).eq("id", str(contact_id)).limit(1).execute()
             rows = get_rows(res)
             return rows[0] if rows else None
         res = self._client.table(self.CONTACTS_TABLE).update(clean).eq("id", str(contact_id)).execute()

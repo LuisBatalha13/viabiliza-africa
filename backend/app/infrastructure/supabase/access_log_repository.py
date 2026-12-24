@@ -14,6 +14,7 @@ class SupabaseAccessLogRepository(IAccessLogRepository):
     """Implementação concreta do repositório de logs via Supabase."""
 
     TABLE = "access_logs"
+    _COLS = "action,created_at,id,ip_address,metadata,user_agent,user_id"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -50,7 +51,7 @@ class SupabaseAccessLogRepository(IAccessLogRepository):
         limit: int = 50,
         offset: int = 0,
     ) -> list[AccessLog]:
-        query = self._client.table(self.TABLE).select("*")
+        query = self._client.table(self.TABLE).select(self._COLS)
         if user_id is not None:
             query = query.eq("user_id", str(user_id))
         if action is not None:

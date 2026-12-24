@@ -13,6 +13,8 @@ from app.infrastructure.supabase.response_helpers import get_rows
 class SupabaseValidationLabRepository:
     RUNS_TABLE = "validation_runs"
     DETAILS_TABLE = "validation_details"
+    _RUNS_COLS = "certification_status,company_name,created_at,external_result,grade_label,input_snapshot,model_types,overall_accuracy,owner_id,reference_engine,reference_result,source_id,source_type,validation_date,validation_id,viabiliza_result"
+    _DETAILS_COLS = "accuracy_pct,external_value,id,metric_name,model_type,passed,reference_value,tolerance_pct,validation_id,variance_pct,viabiliza_value"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -60,7 +62,7 @@ class SupabaseValidationLabRepository:
     def list_runs(self, *, owner_id: UUID, limit: int = 30) -> list[dict[str, Any]]:
         res = (
             self._client.table(self.RUNS_TABLE)
-            .select("*")
+            .select(self._RUNS_COLS)
             .eq("owner_id", str(owner_id))
             .order("validation_date", desc=True)
             .limit(limit)
@@ -71,7 +73,7 @@ class SupabaseValidationLabRepository:
     def get_run(self, validation_id: UUID) -> dict[str, Any] | None:
         res = (
             self._client.table(self.RUNS_TABLE)
-            .select("*")
+            .select(self._RUNS_COLS)
             .eq("validation_id", str(validation_id))
             .limit(1)
             .execute()
@@ -82,7 +84,7 @@ class SupabaseValidationLabRepository:
         run = dict(rows[0])
         det_res = (
             self._client.table(self.DETAILS_TABLE)
-            .select("*")
+            .select(self._DETAILS_COLS)
             .eq("validation_id", str(validation_id))
             .execute()
         )

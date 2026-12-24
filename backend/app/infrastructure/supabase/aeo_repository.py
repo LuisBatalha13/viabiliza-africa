@@ -58,12 +58,14 @@ def _normalize_country(row: dict[str, Any]) -> dict[str, Any]:
 class SupabaseAeoRepository(IAeoRepository):
     COUNTRIES_TABLE = "aeo_country_profiles"
     ALERTS_TABLE = "aeo_regulatory_alerts"
+    _COUNTRIES_COLS = "central_bank,cit_rate_pct,country_code,country_name_en,country_name_pt,country_risk_premium_pct,created_at,currency,electricity_access_pct,esg_score,exports_gdp_pct,external_debt_gdp_pct,fdi_gdp_pct,fiscal_balance_gdp_pct,gdp_growth_pct,gdp_usd_billions,governance_score,id,imports_gdp_pct,inflation_pct,internet_users_pct,iso3_code,last_synced_at,policy_rate_pct,policy_scores,public_debt_gdp_pct,region_group,reserves_months_imports,scenarios,source_provider,tax_revenue_gdp_pct,top_reforms,updated_at,vat_rate_pct"
+    _ALERTS_COLS = "category,country_code,created_at,id,impact_level,is_active,published_date,source_name,source_url,summary_en,summary_pt,title_en,title_pt"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def _ensure_countries_seeded(self) -> list[dict[str, Any]]:
-        res = self._client.table(self.COUNTRIES_TABLE).select("*").order("gdp_usd_billions", desc=True).execute()
+        res = self._client.table(self.COUNTRIES_TABLE).select(self._COUNTRIES_COLS).order("gdp_usd_billions", desc=True).execute()
         rows = get_rows(res)
         if not rows:
             rows = self.upsert_countries(get_seed_aeo_countries())
@@ -72,7 +74,7 @@ class SupabaseAeoRepository(IAeoRepository):
     def _ensure_alerts_seeded(self) -> list[dict[str, Any]]:
         res = (
             self._client.table(self.ALERTS_TABLE)
-            .select("*")
+            .select(self._ALERTS_COLS)
             .eq("is_active", True)
             .order("published_date", desc=True)
             .execute()
@@ -95,7 +97,7 @@ class SupabaseAeoRepository(IAeoRepository):
         cc = (country_code or "").strip().upper()
         if not cc:
             return None
-        res = self._client.table(self.COUNTRIES_TABLE).select("*").eq("country_code", cc).limit(1).execute()
+        res = self._client.table(self.COUNTRIES_TABLE).select(self._COUNTRIES_COLS).eq("country_code", cc).limit(1).execute()
         rows = get_rows(res)
         if rows:
             return _normalize_country(rows[0])

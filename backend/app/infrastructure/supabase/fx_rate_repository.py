@@ -13,12 +13,13 @@ from app.infrastructure.supabase.response_helpers import get_rows
 
 class SupabaseFxRateRepository(IFxRateRepository):
     TABLE = "fx_rates"
+    _COLS = "currency_code,source,units_per_usd,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def list_all(self) -> list[dict[str, Any]]:
-        res = self._client.table(self.TABLE).select("*").order("currency_code").execute()
+        res = self._client.table(self.TABLE).select(self._COLS).order("currency_code").execute()
         return get_rows(res)
 
     def upsert_many(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
