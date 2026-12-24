@@ -81,6 +81,7 @@ def _clean_payload(fields: dict) -> dict:
 
 class SupabaseOfficeClientCompanyRepository(IOfficeClientCompanyRepository):
     TABLE = "office_client_companies"
+    _COLS = "company_activity,company_address,company_email,company_municipality,company_name,company_phone,company_province,company_tax_id,company_website,country,created_at,currency,id,notes,owner_id,promoter_type,rep_email,rep_full_name,rep_id_number,rep_phone,rep_role,sector,status,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -104,7 +105,7 @@ class SupabaseOfficeClientCompanyRepository(IOfficeClientCompanyRepository):
     def find_by_id(self, client_id: UUID) -> OfficeClientCompany | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(client_id))
             .limit(1)
             .execute()
@@ -115,7 +116,7 @@ class SupabaseOfficeClientCompanyRepository(IOfficeClientCompanyRepository):
     def find_by_owner(
         self, owner_id: UUID, *, include_archived: bool = False
     ) -> list[OfficeClientCompany]:
-        query = self._client.table(self.TABLE).select("*").eq("owner_id", str(owner_id))
+        query = self._client.table(self.TABLE).select(self._COLS).eq("owner_id", str(owner_id))
         if not include_archived:
             query = query.eq("status", "active")
         response = query.order("company_name").execute()
@@ -129,7 +130,7 @@ class SupabaseOfficeClientCompanyRepository(IOfficeClientCompanyRepository):
             return None
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("owner_id", str(owner_id))
             .ilike("company_tax_id", nif)
             .eq("status", "active")

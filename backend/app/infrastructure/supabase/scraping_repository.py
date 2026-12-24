@@ -15,6 +15,8 @@ class SupabaseScrapingRepository(IScrapingRepository):
     JOBS = "scraping_jobs"
     RESULTS = "scraping_results"
     SOURCES = "scraping_sources"
+    _JOBS_COLS = "completed_at,created_at,created_by,error_message,id,project_id,results_count,search_query,sources,status"
+    _RESULTS_COLS = "currency,data_hash,id,is_selected,job_id,price,product_name,product_url,project_id,scraped_at,selected_for_item_id,source,supplier_name"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -66,7 +68,7 @@ class SupabaseScrapingRepository(IScrapingRepository):
 
     def find_job_by_id(self, job_id: UUID) -> ScrapingJob | None:
         response = (
-            self._client.table(self.JOBS).select("*").eq("id", str(job_id)).limit(1).execute()
+            self._client.table(self.JOBS).select(self._JOBS_COLS).eq("id", str(job_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return map_scraping_job(row) if row else None
@@ -74,7 +76,7 @@ class SupabaseScrapingRepository(IScrapingRepository):
     def find_jobs_by_project(self, project_id: UUID) -> list[ScrapingJob]:
         response = (
             self._client.table(self.JOBS)
-            .select("*")
+            .select(self._JOBS_COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .execute()
@@ -90,7 +92,7 @@ class SupabaseScrapingRepository(IScrapingRepository):
     def find_results_by_job(self, job_id: UUID) -> list[ScrapingResult]:
         response = (
             self._client.table(self.RESULTS)
-            .select("*")
+            .select(self._RESULTS_COLS)
             .eq("job_id", str(job_id))
             .order("price", desc=False)
             .execute()
@@ -100,7 +102,7 @@ class SupabaseScrapingRepository(IScrapingRepository):
     def find_result_by_id(self, result_id: UUID) -> ScrapingResult | None:
         response = (
             self._client.table(self.RESULTS)
-            .select("*")
+            .select(self._RESULTS_COLS)
             .eq("id", str(result_id))
             .limit(1)
             .execute()

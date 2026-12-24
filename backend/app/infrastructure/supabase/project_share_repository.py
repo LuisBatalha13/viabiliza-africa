@@ -13,6 +13,7 @@ class SupabaseProjectShareRepository(IProjectShareRepository):
     """Implementação Supabase do repositório de partilhas."""
 
     TABLE = "project_shares"
+    _COLS = "capabilities,created_at,id,job_title,office_member_id,permission,project_id,shared_by,user_id"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -22,7 +23,7 @@ class SupabaseProjectShareRepository(IProjectShareRepository):
     ) -> ProjectShare | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .eq("user_id", str(user_id))
             .limit(1)
@@ -34,7 +35,7 @@ class SupabaseProjectShareRepository(IProjectShareRepository):
     def find_by_project(self, project_id: UUID) -> list[ProjectShare]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=False)
             .execute()
@@ -150,7 +151,7 @@ class SupabaseProjectShareRepository(IProjectShareRepository):
     def find_by_office_member(self, office_member_id: UUID) -> list[ProjectShare]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("office_member_id", str(office_member_id))
             .execute()
         )
