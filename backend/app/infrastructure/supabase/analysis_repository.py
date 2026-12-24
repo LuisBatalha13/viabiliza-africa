@@ -58,6 +58,7 @@ class SupabaseFinancialAssumptionsRepository(IFinancialAssumptionsRepository):
 
 class SupabaseFinancialAnalysisRepository(IFinancialAnalysisRepository):
     TABLE = "financial_analyses"
+    _COLS = "id,project_id,assumptions,cash_flows,indicators,indicators_count,calculation_hash,created_by,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -65,7 +66,7 @@ class SupabaseFinancialAnalysisRepository(IFinancialAnalysisRepository):
     def find_by_id(self, analysis_id: UUID) -> FinancialAnalysis | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(analysis_id))
             .limit(1)
             .execute()
@@ -76,7 +77,7 @@ class SupabaseFinancialAnalysisRepository(IFinancialAnalysisRepository):
     def find_by_project(self, project_id: UUID, *, limit: int = 20) -> list[FinancialAnalysis]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .limit(limit)
@@ -111,6 +112,7 @@ class SupabaseFinancialAnalysisRepository(IFinancialAnalysisRepository):
 
 class SupabaseMonteCarloRepository(IMonteCarloRepository):
     TABLE = "monte_carlo_simulations"
+    _COLS = "id,project_id,iterations,parameters,results,analysis_id,created_by,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -118,7 +120,7 @@ class SupabaseMonteCarloRepository(IMonteCarloRepository):
     def find_by_id(self, simulation_id: UUID) -> MonteCarloSimulation | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(simulation_id))
             .limit(1)
             .execute()
@@ -129,7 +131,7 @@ class SupabaseMonteCarloRepository(IMonteCarloRepository):
     def find_by_project(self, project_id: UUID, *, limit: int = 10) -> list[MonteCarloSimulation]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .limit(limit)
@@ -162,6 +164,7 @@ class SupabaseMonteCarloRepository(IMonteCarloRepository):
 
 class SupabaseSensitivityRepository(ISensitivityRepository):
     TABLE = "sensitivity_analyses"
+    _COLS = "id,project_id,variables,results,analysis_id,created_by,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -169,7 +172,7 @@ class SupabaseSensitivityRepository(ISensitivityRepository):
     def find_by_id(self, analysis_id: UUID) -> SensitivityAnalysis | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(analysis_id))
             .limit(1)
             .execute()
@@ -180,7 +183,7 @@ class SupabaseSensitivityRepository(ISensitivityRepository):
     def find_by_project(self, project_id: UUID, *, limit: int = 10) -> list[SensitivityAnalysis]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .limit(limit)
@@ -211,12 +214,13 @@ class SupabaseSensitivityRepository(ISensitivityRepository):
 
 class SupabaseSectorBenchmarkRepository(ISectorBenchmarkRepository):
     TABLE = "sector_benchmarks"
+    _COLS = "id,sector,country,metric_key,metric_label,average_value,unit,source,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_by_sector(self, sector: str, *, country: str | None = None) -> list[SectorBenchmark]:
-        query = self._client.table(self.TABLE).select("*").eq("sector", sector)
+        query = self._client.table(self.TABLE).select(self._COLS).eq("sector", sector)
         if country:
             query = query.eq("country", country)
         else:
