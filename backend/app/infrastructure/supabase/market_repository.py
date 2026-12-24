@@ -150,11 +150,35 @@ class SupabaseMarketRepository(IMarketRepository):
     OHLCV_TABLE = "market_ohlcv_history"
     MORNING_CALL_TABLE = "morning_call_episodes"
 
+    _COMPANY_COLS = (
+        "id,ticker,isin,company_name,exchange_code,country,currency,sector,yahoo_symbol,"
+        "latest_price,prev_close,change_pct,day_high,day_low,volume,market_cap,enterprise_value,"
+        "revenue_ttm,ebitda_ttm,net_income_ttm,net_debt,total_equity,ev_ebitda,ev_revenue,"
+        "pe_ratio,pbv_ratio,peg_ratio,psales_ratio,roe_pct,ebitda_margin_pct,dividend_yield_pct,"
+        "beta,data_freshness,source_provider,price_history,annual_financials,description,"
+        "quote_updated_at,ipo_date,ipo_price,listing_status,shares_outstanding,free_float_pct,"
+        "quality_class,validation_status,created_at,updated_at"
+    )
+    _YIELD_COLS = (
+        "id,instrument_code,country,exchange_code,currency,issuer,maturity_years,"
+        "yield_pct,coupon_pct,source_provider,as_of_date,updated_at"
+    )
+    _WATCHLIST_COLS = "id,user_id,ticker,notes,created_at"
+    _ALERT_COLS = (
+        "id,user_id,target_code,alert_type,threshold_value,is_active,"
+        "trigger_count,last_triggered_at,created_at,updated_at"
+    )
+    _PORTFOLIO_COLS = (
+        "id,user_id,name,objective,base_currency,target_value_usd,"
+        "holdings,constraints,last_snapshot,created_at,updated_at"
+    )
+    _NOTE_COLS = "id,user_id,ticker,stance,target_price,title,thesis_body,created_at,updated_at"
+
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def _ensure_companies_seeded(self) -> list[dict[str, Any]]:
-        res = self._client.table(self.COMPANIES_TABLE).select("*").order("exchange_code").order("market_cap", desc=True).execute()
+        res = self._client.table(self.COMPANIES_TABLE).select(self._COMPANY_COLS).order("exchange_code").order("market_cap", desc=True).execute()
         rows = get_rows(res)
         seeds = get_seed_market_companies()
         if not rows:
@@ -164,12 +188,12 @@ class SupabaseMarketRepository(IMarketRepository):
             missing = [s for s in seeds if str(s.get("ticker") or "").upper() not in existing_tickers]
             if missing:
                 self.upsert_companies(missing)
-                res2 = self._client.table(self.COMPANIES_TABLE).select("*").order("exchange_code").order("market_cap", desc=True).execute()
+                res2 = self._client.table(self.COMPANIES_TABLE).select(self._COMPANY_COLS).order("exchange_code").order("market_cap", desc=True).execute()
                 rows = get_rows(res2)
         return [_normalize_company_row(r) for r in rows]
 
     def _ensure_yields_seeded(self) -> list[dict[str, Any]]:
-        res = self._client.table(self.YIELDS_TABLE).select("*").order("country").order("maturity_years").execute()
+        res = self._client.table(self.YIELDS_TABLE).select(self._YIELD_COLS).order("country").order("maturity_years").execute()
         rows = get_rows(res)
         seeds = get_seed_sovereign_yields()
         if not rows:
@@ -179,7 +203,7 @@ class SupabaseMarketRepository(IMarketRepository):
             missing = [s for s in seeds if str(s.get("instrument_code") or "").upper() not in existing_codes]
             if missing:
                 self.upsert_sovereign_yields(missing)
-                res2 = self._client.table(self.YIELDS_TABLE).select("*").order("country").order("maturity_years").execute()
+                res2 = self._client.table(self.YIELDS_TABLE).select(self._YIELD_COLS).order("country").order("maturity_years").execute()
                 rows = get_rows(res2)
         return [_normalize_yield_row(r) for r in rows]
 
@@ -213,7 +237,7 @@ class SupabaseMarketRepository(IMarketRepository):
         tk = (ticker or "").strip().upper()
         if not tk:
             return None
-        res = self._client.table(self.COMPANIES_TABLE).select("*").eq("ticker", tk).limit(1).execute()
+        res = self._client.table(self.COMPANIES_TABLE).select(self._COMPANY_COLS).eq("ticker", tk).limit(1).execute()
         rows = get_rows(res)
         row = rows[0] if rows else None
         if row is None:
@@ -312,7 +336,7 @@ class SupabaseMarketRepository(IMarketRepository):
         try:
             res = (
                 self._client.table(self.WATCHLIST_TABLE)
-                .select("*")
+                .select(self._WATCHLIST_COLS)
                 .eq("user_id", str(user_id))
                 .order("created_at", desc=True)
                 .limit(200)
@@ -345,7 +369,7 @@ class SupabaseMarketRepository(IMarketRepository):
 
     def list_price_alerts(self, *, user_id: Any = None, active_only: bool = False) -> dict[str, Any]:
         try:
-            q = self._client.table(self.ALERTS_TABLE).select("*").order("created_at", desc=True).limit(300)
+            q = self._client.table(self.ALERTS_TABLE).select(self._ALERT_COLS).order("created_at", desc=True).limit(300)
             if user_id is not None:
                 q = q.eq("user_id", str(user_id))
             if active_only:
@@ -399,7 +423,7 @@ class SupabaseMarketRepository(IMarketRepository):
         try:
             res = (
                 self._client.table(self.PORTFOLIOS_TABLE)
-                .select("*")
+                .select(self._PORTFOLIO_COLS)
                 .eq("user_id", str(user_id))
                 .order("updated_at", desc=True)
                 .limit(50)
@@ -479,7 +503,7 @@ class SupabaseMarketRepository(IMarketRepository):
         try:
             q = (
                 self._client.table(self.NOTES_TABLE)
-                .select("*")
+                .select(self._NOTE_COLS)
                 .eq("user_id", str(user_id))
                 .order("updated_at", desc=True)
                 .limit(100)

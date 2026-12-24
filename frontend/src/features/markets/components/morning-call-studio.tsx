@@ -220,8 +220,16 @@ export function MorningCallStudio() {
   const whatsappDisplay = snapshot?.contact.whatsapp_display || "+244 944 199 133";
   const whatsappHref = `https://wa.me/${(snapshot?.contact.whatsapp || "244944199133").replace(/[^\d]/g, "")}`;
 
-  const chapters = snapshot?.chapters?.length ? snapshot.chapters : DEFAULT_CHAPTERS;
   const episodes = snapshot?.episodes ?? [];
+  const featuredEpisode = snapshot?.featured_episode ?? null;
+  const chapters = featuredEpisode?.chapters?.length
+    ? featuredEpisode.chapters
+    : snapshot?.chapters?.length
+      ? snapshot.chapters
+      : DEFAULT_CHAPTERS;
+  const featuredEmbedId = extractSafeYoutubeEmbedId(
+    featuredEpisode?.youtube_video_id || featuredEpisode?.youtube_url || null,
+  );
   const selectedEmbedId = extractSafeYoutubeEmbedId(
     selectedEpisode?.youtube_video_id || selectedEpisode?.youtube_url || null,
   );
@@ -548,10 +556,12 @@ export function MorningCallStudio() {
       {/* Bottom Episode Strip */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#C6A43F]/40 bg-[#091a33] px-4 py-2 text-xs sm:px-6">
         <span className="font-semibold text-[#F4E3A1]">
-          Viabiliza+Markets Morning Call Original · {tri(locale, "Análise Diária de Mercados, Câmbio e Dívida Pública", "Daily Markets, FX & Sovereign Debt Briefing", "Briefing Quotidien Marchés, Change & Dette")}
+          {featuredEpisode
+            ? `EP. ${featuredEpisode.episode_number} — ${featuredEpisode.title}`
+            : `Viabiliza+Markets Morning Call Original · ${tri(locale, "Análise Diária de Mercados, Câmbio e Dívida Pública", "Daily Markets, FX & Sovereign Debt Briefing", "Briefing Quotidien Marchés, Change & Dette")}`}
         </span>
         <span className="font-mono tabular-nums text-slate-300">
-          {snapshot?.session.air_date ?? wat.dateLabel} · {snapshot?.data_governance.policy ?? "VFTA-DQ-001"}
+          {featuredEpisode?.air_date ?? snapshot?.session.air_date ?? wat.dateLabel} · {snapshot?.data_governance.policy ?? "VFTA-DQ-001"}
         </span>
       </div>
 
@@ -591,6 +601,40 @@ export function MorningCallStudio() {
               </a>
             ) : null}
           </div>
+
+          {featuredEpisode ? (
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#C6A43F]/50 bg-[#0d2240]/95 p-5">
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                  <span className="rounded-full bg-[#C6A43F] px-2.5 py-0.5 font-bold uppercase tracking-wider text-[#07162c]">
+                    {featuredEpisode.status === "live"
+                      ? tri(locale, "EM DIRECTO AGORA", "LIVE NOW", "EN DIRECT")
+                      : tri(locale, "EMISSÃO EM DESTAQUE", "FEATURED EPISODE", "ÉPISODE À LA UNE")}
+                  </span>
+                  <span className="font-mono text-[#F4E3A1] tabular-nums">
+                    EP. {featuredEpisode.episode_number} · {featuredEpisode.air_date}
+                  </span>
+                  {featuredEpisode.duration_minutes ? (
+                    <span className="font-mono text-slate-300 tabular-nums">{featuredEpisode.duration_minutes} min</span>
+                  ) : null}
+                </div>
+                <h3 className="text-lg font-bold text-white">{featuredEpisode.title}</h3>
+                {featuredEpisode.summary ? (
+                  <p className="max-w-3xl text-xs text-slate-300">{featuredEpisode.summary}</p>
+                ) : null}
+              </div>
+              {featuredEmbedId ? (
+                <Button
+                  size="sm"
+                  onClick={() => setSelectedEpisode(featuredEpisode)}
+                  className="bg-rose-600 text-white hover:bg-rose-500"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {tri(locale, "Assistir agora", "Watch now", "Regarder")}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
 
           {episodes.length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/15 bg-[#0a1d3a]/60 px-6 py-10 text-center text-sm text-slate-300">
