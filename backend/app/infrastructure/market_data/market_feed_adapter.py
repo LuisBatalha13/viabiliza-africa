@@ -217,6 +217,7 @@ def _fetch_single_yahoo_quote(
                 prev_val = float(raw_cp) * scale
 
         row = _recalculate_multiples_from_price(comp, px, prev_val)
+        row["quote_currency"] = quote_currency.strip().upper()
         if meta.get("regularMarketDayHigh"):
             row["day_high"] = round(float(meta["regularMarketDayHigh"]) * scale, 4)
         if meta.get("regularMarketDayLow"):
@@ -308,6 +309,129 @@ def sync_bodiva_bna_daily_feed(
         "as_of_date": today_iso,
         "synced_at": now_iso,
     }
+
+
+_ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
+    {
+        "key": "brent",
+        "symbol": "BZ=F",
+        "label_pt": "BRENT",
+        "label_en": "BRENT",
+        "unit": "USD/bbl",
+        "source_provider": "Yahoo Finance (ICE Brent BZ=F)",
+    },
+    {
+        "key": "gas",
+        "symbol": "NG=F",
+        "label_pt": "GÁS LNG",
+        "label_en": "NAT GAS",
+        "unit": "USD/MMBtu",
+        "source_provider": "Yahoo Finance (Henry Hub NG=F)",
+    },
+    {
+        "key": "coffee",
+        "symbol": "KC=F",
+        "label_pt": "CAFÉ",
+        "label_en": "COFFEE",
+        "unit": "USD/lb",
+        "source_provider": "Yahoo Finance (Coffee Futures KC=F)",
+    },
+    {
+        "key": "gold",
+        "symbol": "GC=F",
+        "label_pt": "OURO",
+        "label_en": "GOLD",
+        "unit": "USD/oz",
+        "source_provider": "Yahoo Finance (COMEX Gold GC=F)",
+    },
+    {
+        "key": "copper",
+        "symbol": "HG=F",
+        "label_pt": "COBRE",
+        "label_en": "COPPER",
+        "unit": "USD/lb",
+        "source_provider": "Yahoo Finance (COMEX Copper HG=F)",
+    },
+)
+
+
+def _fetch_single_commodity(spec: dict[str, str], timeout: float) -> dict[str, Any]:
+    sym = spec["symbol"]
+    base: dict[str, Any] = {
+        "key": spec["key"],
+        "symbol": sym,
+        "label": spec["label_pt"],
+        "label_pt": spec["label_pt"],
+        "label_en": spec["label_en"],
+        "unit": spec["unit"],
+        "currency": "USD",
+        "price": None,
+        "prev_close": None,
+        "change_pct": None,
+        "freshness": "unavailable",
+        "quality_class": "D6",
+        "source_provider": spec["source_provider"],
+    }
+    try:
+        row, _tk, err, _bars = _fetch_single_yahoo_quote(
+            {"ticker": sym, "yahoo_symbol": sym, "currency": "USD"},
+            timeout=timeout,
+            chart_range="5d",
+        )
+        if err or not row:
+            return base
+        px = float(row.get("latest_price") or 0.0)
+        if px <= 0:
+            return base
+        prev_raw = row.get("prev_close")
+        prev = float(prev_raw) if prev_raw is not None else None
+        # Normalizar USX (cêntimos de USD) -> USD (ex.: KC=F Café retorna USX ~293.8 -> $2.94/lb)
+        raw_ccy = str(row.get("quote_currency") or "").strip().upper()
+        if raw_ccy == "USX" or (sym == "KC=F" and px > 50.0):
+            px /= 100.0
+            if prev is not None:
+                prev /= 100.0
+        chg_pct = round(((px - prev) / prev) * 100.0, 2) if (prev is not None and prev > 0) else None
+        base.update(
+            {
+                "price": round(px, 2),
+                "prev_close": round(prev, 2) if prev is not None else None,
+                "change_pct": chg_pct,
+                "freshness": "delayed_15m",
+                "quality_class": "D2",
+            }
+        )
+        return base
+    except Exception:
+        return base
+
+
+def fetch_angola_export_commodities(timeout: float = 5.0) -> list[dict[str, Any]]:
+    """Obtém cotações reais atrasadas (15m/EOD) das principais commodities de exportação de Angola.
+
+    VFTA-DQ-001: diamantes brutos não têm contrato futuro público líquido no Yahoo Finance,
+    pelo que são listados honestamente com ``price=None`` e nota metodológica (nunca inventados).
+    """
+    with ThreadPoolExecutor(max_workers=len(_ANGOLA_EXPORT_COMMODITIES)) as pool:
+        results = list(pool.map(lambda sp: _fetch_single_commodity(sp, timeout), _ANGOLA_EXPORT_COMMODITIES))
+    results.append(
+        {
+            "key": "diamonds",
+            "symbol": "DIAMOND-RAW",
+            "label": "DIAMANTES",
+            "label_pt": "DIAMANTES",
+            "label_en": "DIAMONDS",
+            "unit": "USD/ct",
+            "currency": "USD",
+            "price": None,
+            "prev_close": None,
+            "change_pct": None,
+            "freshness": "otc_only",
+            "quality_class": "D6",
+            "source_provider": "Endiama / Kimberley Process (OTC — sem feed público)",
+        }
+    )
+    return results
 
 
 def fetch_brent_crude_quote(timeout: int = 6) -> dict[str, Any] | None:

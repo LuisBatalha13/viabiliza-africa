@@ -25,13 +25,14 @@ from app.infrastructure.supabase.response_helpers import get_rows, get_single_ro
 
 class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
     TABLE = "kanban_tasks"
+    _COLS = "id,project_id,title,description,assignee_id,due_date,status,position,created_by,created_at,updated_at,external_id,provider,wbs_code,duration_days,optimistic_days,most_likely_days,pessimistic_days,raci_responsible,raci_accountable,raci_consulted,raci_informed,phase_gate,budget_allocation"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_by_id(self, task_id: UUID) -> KanbanTask | None:
         response = (
-            self._client.table(self.TABLE).select("*").eq("id", str(task_id)).limit(1).execute()
+            self._client.table(self.TABLE).select(self._COLS).eq("id", str(task_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return map_kanban_task(row) if row else None
@@ -39,7 +40,7 @@ class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
     def find_by_external_id(self, project_id: UUID, external_id: str) -> KanbanTask | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .eq("external_id", external_id)
             .limit(1)
@@ -53,7 +54,7 @@ class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
     ) -> list[KanbanTask]:
         query = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("status")
             .order("position")
@@ -213,6 +214,7 @@ class SupabaseKanbanTaskRepository(IKanbanTaskRepository):
 
 class SupabaseTaskDependencyRepository(ITaskDependencyRepository):
     TABLE = "task_dependencies"
+    _COLS = "id,project_id,predecessor_task_id,successor_task_id,created_by,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -220,7 +222,7 @@ class SupabaseTaskDependencyRepository(ITaskDependencyRepository):
     def find_by_id(self, dependency_id: UUID) -> TaskDependency | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(dependency_id))
             .limit(1)
             .execute()
@@ -231,7 +233,7 @@ class SupabaseTaskDependencyRepository(ITaskDependencyRepository):
     def find_by_project(self, project_id: UUID) -> list[TaskDependency]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at")
             .execute()
@@ -241,7 +243,7 @@ class SupabaseTaskDependencyRepository(ITaskDependencyRepository):
     def find_predecessors(self, task_id: UUID) -> list[TaskDependency]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("successor_task_id", str(task_id))
             .execute()
         )
@@ -250,7 +252,7 @@ class SupabaseTaskDependencyRepository(ITaskDependencyRepository):
     def find_successors(self, task_id: UUID) -> list[TaskDependency]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("predecessor_task_id", str(task_id))
             .execute()
         )
@@ -291,6 +293,7 @@ class SupabaseTaskDependencyRepository(ITaskDependencyRepository):
 
 class SupabaseChatMessageRepository(IChatMessageRepository):
     TABLE = "project_chat_messages"
+    _COLS = "id,project_id,sender_id,content,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -300,7 +303,7 @@ class SupabaseChatMessageRepository(IChatMessageRepository):
     ) -> list[ChatMessage]:
         query = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .limit(min(limit, 100))
@@ -319,7 +322,7 @@ class SupabaseChatMessageRepository(IChatMessageRepository):
     ) -> list[ChatMessage]:
         query = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=False)
             .limit(min(limit, 100))
@@ -360,6 +363,7 @@ class SupabaseChatMessageRepository(IChatMessageRepository):
 
 class SupabaseChatReadStateRepository(IChatReadStateRepository):
     TABLE = "project_chat_read_state"
+    _COLS = "user_id,project_id,last_read_message_id,last_read_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -396,6 +400,7 @@ class SupabaseChatReadStateRepository(IChatReadStateRepository):
 
 class SupabaseProjectPresenceRepository(IProjectPresenceRepository):
     TABLE = "project_presence"
+    _COLS = "user_id,project_id,last_seen_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client

@@ -79,6 +79,7 @@ def _map_activity(row: dict) -> FinancingPortalActivity:
 
 class SupabaseFinancingDisbursementRepository(IFinancingDisbursementRepository):
     TABLE = "financing_disbursement"
+    _COLS = "id,financing_id,requested_amount,approved_amount,paid_amount,currency,status,purpose,requested_by,reviewed_by,requested_at,decided_at,paid_at,notes,created_at,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -109,7 +110,7 @@ class SupabaseFinancingDisbursementRepository(IFinancingDisbursementRepository):
     def find_by_id(self, disbursement_id: UUID) -> FinancingDisbursement | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(disbursement_id))
             .limit(1)
             .execute()
@@ -120,7 +121,7 @@ class SupabaseFinancingDisbursementRepository(IFinancingDisbursementRepository):
     def list_by_financing(self, financing_id: UUID) -> list[FinancingDisbursement]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("financing_id", str(financing_id))
             .order("requested_at", desc=True)
             .execute()
@@ -133,7 +134,7 @@ class SupabaseFinancingDisbursementRepository(IFinancingDisbursementRepository):
         ids = [str(i) for i in financing_ids]
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .in_("financing_id", ids)
             .order("requested_at", desc=True)
             .execute()
@@ -146,7 +147,7 @@ class SupabaseFinancingDisbursementRepository(IFinancingDisbursementRepository):
         if not financing_ids:
             return []
         ids = [str(i) for i in financing_ids]
-        query = self._client.table(self.TABLE).select("*").in_("financing_id", ids)
+        query = self._client.table(self.TABLE).select(self._COLS).in_("financing_id", ids)
         if status:
             query = query.eq("status", status)
         response = query.order("requested_at", desc=True).execute()
@@ -201,6 +202,7 @@ class SupabaseFinancingDisbursementRepository(IFinancingDisbursementRepository):
 
 class SupabaseFinancingDocumentRepository(IFinancingDocumentRepository):
     TABLE = "financing_document"
+    _COLS = "id,financing_id,doc_type,title,file_ref,validation_status,uploaded_by,validated_by,validated_at,notes,created_at,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -231,7 +233,7 @@ class SupabaseFinancingDocumentRepository(IFinancingDocumentRepository):
     def find_by_id(self, document_id: UUID) -> FinancingDocument | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(document_id))
             .limit(1)
             .execute()
@@ -242,7 +244,7 @@ class SupabaseFinancingDocumentRepository(IFinancingDocumentRepository):
     def list_by_financing(self, financing_id: UUID) -> list[FinancingDocument]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("financing_id", str(financing_id))
             .order("created_at", desc=True)
             .execute()
@@ -255,7 +257,7 @@ class SupabaseFinancingDocumentRepository(IFinancingDocumentRepository):
         ids = [str(i) for i in financing_ids]
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .in_("financing_id", ids)
             .order("created_at", desc=True)
             .execute()
@@ -298,6 +300,7 @@ class SupabaseFinancingDocumentRepository(IFinancingDocumentRepository):
 
 class SupabaseFinancingActivityRepository(IFinancingActivityRepository):
     TABLE = "financing_portal_activity"
+    _COLS = "id,bank_code,financing_id,project_id,actor_id,actor_name,action,summary,metadata,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -333,7 +336,7 @@ class SupabaseFinancingActivityRepository(IFinancingActivityRepository):
     def list_by_bank(self, bank_code: str, *, limit: int = 50) -> list[FinancingPortalActivity]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("bank_code", bank_code.lower())
             .order("created_at", desc=True)
             .limit(limit)
@@ -344,7 +347,7 @@ class SupabaseFinancingActivityRepository(IFinancingActivityRepository):
     def list_by_financing(self, financing_id: UUID, *, limit: int = 50) -> list[FinancingPortalActivity]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("financing_id", str(financing_id))
             .order("created_at", desc=True)
             .limit(limit)

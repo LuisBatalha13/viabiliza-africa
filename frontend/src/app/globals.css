@@ -56,6 +56,34 @@ body {
   }
 }
 
+@keyframes va-ticker-marquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.va-ticker-track {
+  display: flex;
+  width: max-content;
+  animation-name: va-ticker-marquee;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.va-ticker-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .va-ticker-track {
+    animation: none;
+  }
+}
+
 @keyframes auth-rise {
   from {
     opacity: 0;

@@ -920,6 +920,22 @@ export interface MorningCallIndexCard {
   currency: string;
 }
 
+export interface MorningCallCommodityQuote {
+  key: string;
+  symbol: string;
+  label: string;
+  label_pt: string;
+  label_en: string;
+  unit: string;
+  currency: string;
+  price: number | null;
+  prev_close: number | null;
+  change_pct: number | null;
+  freshness: string;
+  quality_class: string;
+  source_provider: string;
+}
+
 export interface MorningCallBrentQuote {
   symbol: string;
   label: string;
@@ -998,6 +1014,7 @@ export interface MorningCallSnapshot {
   episodes_migration_required?: boolean;
   indicators: {
     brent: MorningCallBrentQuote | null;
+    commodities?: MorningCallCommodityQuote[];
     usd_aoa: number | null;
     eur_aoa: number | null;
     fx_updated_at: string | null;
