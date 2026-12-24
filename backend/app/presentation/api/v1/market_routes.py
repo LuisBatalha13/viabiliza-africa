@@ -1384,6 +1384,9 @@ _LUANDA_TZ_OFFSET_HOURS = 1  # WAT = UTC+1 (sem horário de verão)
 _MORNING_CALL_START_MIN = 8 * 60       # 08:00 WAT
 _MORNING_CALL_END_MIN = 9 * 60 + 15    # 09:15 WAT
 _MORNING_CALL_WHATSAPP = "+244944199133"
+_MORNING_CALL_DEFAULT_YOUTUBE_URL = "https://www.youtube.com/@BatalhaEconomics"
+_MORNING_CALL_DEFAULT_LINKEDIN_URL = "https://www.linkedin.com/in/lu%C3%ADs-j-j-batalha-035036169/"
+_MORNING_CALL_DEFAULT_FACEBOOK_URL = "https://www.facebook.com/viabilizaafrica"
 _MORNING_CALL_CHAPTERS_PT = [
     "Bolsa (BODIVA)",
     "Petróleo & Gás",
@@ -1542,9 +1545,9 @@ def get_public_morning_call_snapshot():
                 "whatsapp_display": "+244 944 199 133",
             },
             "social": {
-                "youtube_url": (os.getenv("MORNING_CALL_YOUTUBE_URL") or "").strip() or None,
-                "linkedin_url": (os.getenv("MORNING_CALL_LINKEDIN_URL") or "").strip() or None,
-                "facebook_url": (os.getenv("MORNING_CALL_FACEBOOK_URL") or "").strip() or None,
+                "youtube_url": (os.getenv("MORNING_CALL_YOUTUBE_URL") or "").strip() or _MORNING_CALL_DEFAULT_YOUTUBE_URL,
+                "linkedin_url": (os.getenv("MORNING_CALL_LINKEDIN_URL") or "").strip() or _MORNING_CALL_DEFAULT_LINKEDIN_URL,
+                "facebook_url": (os.getenv("MORNING_CALL_FACEBOOK_URL") or "").strip() or _MORNING_CALL_DEFAULT_FACEBOOK_URL,
                 "live_youtube_url": (os.getenv("MORNING_CALL_LIVE_YOUTUBE_URL") or "").strip() or None,
             },
             "episodes": episodes,
