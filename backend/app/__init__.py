@@ -27,6 +27,7 @@ from app.presentation.api.v1.import_routes import imports_bp
 from app.presentation.api.v1.ipo_routes import ipo_bp
 from app.presentation.api.v1.fx_routes import fx_bp
 from app.presentation.api.v1.market_routes import markets_bp, public_markets_bp
+from app.presentation.api.v1.industrias_routes import industrias_bp, public_industrias_bp
 from app.presentation.api.v1.academia_routes import academia_bp
 from app.presentation.api.v1.connect_routes import connect_bp
 from app.presentation.api.v1.cron_routes import cron_bp
@@ -90,6 +91,8 @@ def create_app(config: Config | None = None) -> Flask:
     fx_bp.container = container  # type: ignore[attr-defined]
     markets_bp.container = container  # type: ignore[attr-defined]
     public_markets_bp.container = container  # type: ignore[attr-defined]
+    industrias_bp.container = container  # type: ignore[attr-defined]
+    public_industrias_bp.container = container  # type: ignore[attr-defined]
     connect_bp.container = container  # type: ignore[attr-defined]
     cron_bp.container = container  # type: ignore[attr-defined]
     telemetry_bp.container = container  # type: ignore[attr-defined]
@@ -120,6 +123,8 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(fx_bp)
     app.register_blueprint(markets_bp)
     app.register_blueprint(public_markets_bp)
+    app.register_blueprint(industrias_bp)
+    app.register_blueprint(public_industrias_bp)
     app.register_blueprint(academia_bp)
     app.register_blueprint(connect_bp)
     app.register_blueprint(cron_bp)
