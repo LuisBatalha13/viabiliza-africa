@@ -46,6 +46,7 @@ def _map_row(row: dict) -> ProjectFinancing:
 
 class SupabaseProjectFinancingRepository(IProjectFinancingRepository):
     TABLE = "project_financing"
+    _COLS = "id,project_id,bank_code,submission_id,decision,approved_amount,currency,interest_rate_pct,term_months,disbursed_amount,monitoring_status,notes,decided_by,decision_at,is_active,created_at,updated_at,workflow_status,submitted_by,bank_decided_by,bank_decided_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -91,7 +92,7 @@ class SupabaseProjectFinancingRepository(IProjectFinancingRepository):
     def find_by_id(self, financing_id: UUID) -> ProjectFinancing | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(financing_id))
             .limit(1)
             .execute()
@@ -100,7 +101,7 @@ class SupabaseProjectFinancingRepository(IProjectFinancingRepository):
         return _map_row(row) if row else None
 
     def find_by_project(self, project_id: UUID, *, active_only: bool = True) -> list[ProjectFinancing]:
-        query = self._client.table(self.TABLE).select("*").eq("project_id", str(project_id))
+        query = self._client.table(self.TABLE).select(self._COLS).eq("project_id", str(project_id))
         if active_only:
             query = query.eq("is_active", True)
         response = query.order("decision_at", desc=True).execute()
@@ -115,7 +116,7 @@ class SupabaseProjectFinancingRepository(IProjectFinancingRepository):
     ) -> list[ProjectFinancing]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("bank_code", bank_code.lower())
             .eq("is_active", True)
             .eq("workflow_status", "active")
@@ -135,7 +136,7 @@ class SupabaseProjectFinancingRepository(IProjectFinancingRepository):
     ) -> list[ProjectFinancing]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("bank_code", bank_code.lower())
             .eq("is_active", True)
             .eq("workflow_status", "pending_bank")
@@ -149,7 +150,7 @@ class SupabaseProjectFinancingRepository(IProjectFinancingRepository):
     def list_all_pending(self, *, limit: int = 100, offset: int = 0) -> list[ProjectFinancing]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("is_active", True)
             .eq("workflow_status", "pending_bank")
             .eq("decision", "pending")
@@ -162,7 +163,7 @@ class SupabaseProjectFinancingRepository(IProjectFinancingRepository):
     def list_all_active(self, *, limit: int = 200, offset: int = 0) -> list[ProjectFinancing]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("is_active", True)
             .eq("workflow_status", "active")
             .in_("decision", ["approved", "conditional"])

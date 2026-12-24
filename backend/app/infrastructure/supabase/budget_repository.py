@@ -25,13 +25,16 @@ class SupabaseBudgetRepository(IBudgetRepository):
     BUDGETS = "budgets"
     BUDGET_ITEMS = "budget_items"
     PROFORMA = "proforma_invoices"
+    _BUDGET_COLS = "id,project_id,budget_number,title,total_amount,currency,status,verification_hash,qr_code_data,qr_code_image,created_by,approved_by,approved_at,created_at,updated_at"
+    _ITEM_COLS = "id,budget_id,cost_item_id,item_type,category,description,quantity,unit,unit_price,total_amount,item_hash,supplier_name,line_order"
+    _PROFORMA_COLS = "id,budget_id,project_id,invoice_number,client_name,client_tax_id,total_amount,currency,verification_hash,notes,created_by,issued_at,qr_code_data,qr_code_image"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_by_id(self, budget_id: UUID) -> Budget | None:
         response = (
-            self._client.table(self.BUDGETS).select("*").eq("id", str(budget_id)).limit(1).execute()
+            self._client.table(self.BUDGETS).select(self._BUDGET_COLS).eq("id", str(budget_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return map_budget(row) if row else None
@@ -39,7 +42,7 @@ class SupabaseBudgetRepository(IBudgetRepository):
     def find_by_project(self, project_id: UUID) -> list[Budget]:
         response = (
             self._client.table(self.BUDGETS)
-            .select("*")
+            .select(self._BUDGET_COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .execute()
@@ -49,7 +52,7 @@ class SupabaseBudgetRepository(IBudgetRepository):
     def find_by_verification_hash(self, verification_hash: str) -> Budget | None:
         response = (
             self._client.table(self.BUDGETS)
-            .select("*")
+            .select(self._BUDGET_COLS)
             .eq("verification_hash", verification_hash)
             .limit(1)
             .execute()
@@ -122,7 +125,7 @@ class SupabaseBudgetRepository(IBudgetRepository):
     def get_budget_items(self, budget_id: UUID) -> list[BudgetItem]:
         response = (
             self._client.table(self.BUDGET_ITEMS)
-            .select("*")
+            .select(self._ITEM_COLS)
             .eq("budget_id", str(budget_id))
             .order("line_order", desc=False)
             .execute()
@@ -207,7 +210,7 @@ class SupabaseBudgetRepository(IBudgetRepository):
     def find_proforma_by_id(self, invoice_id: UUID) -> ProformaInvoice | None:
         response = (
             self._client.table(self.PROFORMA)
-            .select("*")
+            .select(self._PROFORMA_COLS)
             .eq("id", str(invoice_id))
             .limit(1)
             .execute()
@@ -218,7 +221,7 @@ class SupabaseBudgetRepository(IBudgetRepository):
     def find_proformas_by_project(self, project_id: UUID) -> list[ProformaInvoice]:
         response = (
             self._client.table(self.PROFORMA)
-            .select("*")
+            .select(self._PROFORMA_COLS)
             .eq("project_id", str(project_id))
             .order("issued_at", desc=True)
             .execute()
