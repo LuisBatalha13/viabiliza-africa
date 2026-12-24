@@ -64,6 +64,10 @@ class SupabaseCommandCenterRepository:
     ASSIGNMENTS_TABLE = "admin_staff_assignments"
     FINANCE_TABLE = "internal_finance_entries"
     HR_TABLE = "internal_hr_staff"
+    _AGENDA_COLS = "id,partnership_id,country,department,institution_acronym,institution_name,title,objective,period_label,start_date,end_date,meeting_datetime,location_or_link,confirmation_status,confirmed_by,confirmed_by_name,confirmed_at,confirmation_note,is_opening_priority,priority_tier,alert_days_before,last_alert_sent_at,import_batch_id,created_by,created_at,updated_at"
+    _ASSIGN_COLS = "id,user_id,department,country_scope,access_level,job_title,is_active,notes,assigned_by,created_at,updated_at"
+    _FIN_COLS = "id,country,entry_type,category,vendor_name,description,cost_center,amount,currency,amount_usd,due_date,paid_date,status,payment_reference,receipt_b64,receipt_mime,approved_by,created_by,notes,created_at,updated_at"
+    _HR_COLS = "id,country,full_name,email,phone,department,role_title,contract_type,monthly_salary,currency,salary_usd,start_date,status,user_id,notes,created_by,created_at,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -73,7 +77,7 @@ class SupabaseCommandCenterRepository:
     # ------------------------------------------------------------------
     def list_assignments(self, *, user_id: UUID | str | None = None, department: str | None = None) -> dict[str, Any]:
         try:
-            q = self._client.table(self.ASSIGNMENTS_TABLE).select("*").order("created_at", desc=True)
+            q = self._client.table(self.ASSIGNMENTS_TABLE).select(self._ASSIGN_COLS).order("created_at", desc=True)
             if user_id:
                 q = q.eq("user_id", str(user_id))
             if department and department in VALID_DEPARTMENT_IDS:
@@ -89,7 +93,7 @@ class SupabaseCommandCenterRepository:
         try:
             res = (
                 self._client.table(self.ASSIGNMENTS_TABLE)
-                .select("*")
+                .select(self._ASSIGN_COLS)
                 .eq("user_id", str(user_id))
                 .eq("is_active", True)
                 .execute()
@@ -167,7 +171,7 @@ class SupabaseCommandCenterRepository:
 
     def get_event(self, event_id: UUID | str) -> dict[str, Any] | None:
         try:
-            res = self._client.table(self.AGENDA_TABLE).select("*").eq("id", str(event_id)).limit(1).execute()
+            res = self._client.table(self.AGENDA_TABLE).select(self._AGENDA_COLS).eq("id", str(event_id)).limit(1).execute()
             rows = get_rows(res)
             return rows[0] if rows else None
         except Exception as exc:
@@ -369,7 +373,7 @@ class SupabaseCommandCenterRepository:
             raise
 
     def get_finance_entry(self, entry_id: UUID | str) -> dict[str, Any] | None:
-        res = self._client.table(self.FINANCE_TABLE).select("*").eq("id", str(entry_id)).limit(1).execute()
+        res = self._client.table(self.FINANCE_TABLE).select(self._FIN_COLS).eq("id", str(entry_id)).limit(1).execute()
         rows = get_rows(res)
         return rows[0] if rows else None
 
@@ -547,12 +551,12 @@ class SupabaseCommandCenterRepository:
         return rows[0] if rows else row
 
     def get_hr_staff(self, staff_id: UUID | str) -> dict[str, Any] | None:
-        res = self._client.table(self.HR_TABLE).select("*").eq("id", str(staff_id)).limit(1).execute()
+        res = self._client.table(self.HR_TABLE).select(self._HR_COLS).eq("id", str(staff_id)).limit(1).execute()
         rows = get_rows(res)
         return rows[0] if rows else None
 
     def update_hr_staff(self, staff_id: UUID | str, patch: dict[str, Any]) -> dict[str, Any] | None:
-        res0 = self._client.table(self.HR_TABLE).select("*").eq("id", str(staff_id)).limit(1).execute()
+        res0 = self._client.table(self.HR_TABLE).select(self._HR_COLS).eq("id", str(staff_id)).limit(1).execute()
         rows0 = get_rows(res0)
         if not rows0:
             return None
