@@ -93,7 +93,7 @@ def fetch_jumia_prices_via_apify(
 
     normalized = normalize_and_validate_price_batch(
         mapped,
-        source_id=f"APIFY_JUMIA_{cc}",
+        source_id="APIFY_JUMIA_SCRAPER",
         country=cc,
         currency=ccy,
         quality_class="D6",
