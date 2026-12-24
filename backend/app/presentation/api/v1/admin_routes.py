@@ -694,11 +694,12 @@ def admin_price_observatory_collect():
     sb = getattr(getattr(container, "market_repository", None), "_client", None)
     res = collect_prices_for_observatory(
         sb,
-        provider=str(body.get("provider") or "apify_jumia"),
+        provider=str(body.get("provider") or "reef_api"),
         country=str(body.get("country") or "NG"),
         query=str(body.get("query") or ""),
-        max_items=int(body.get("max_items") or 15),
-        endpoint_path=str(body.get("endpoint_path") or "products/search"),
+        max_items=int(body.get("max_items") or 20),
+        endpoint_path=str(body.get("endpoint_path") or ""),
+        engine=str(body.get("engine") or "jumia"),
     )
     status_code = 200 if res.get("ok") else (400 if res.get("configured", True) else 503)
     return jsonify(res), status_code
