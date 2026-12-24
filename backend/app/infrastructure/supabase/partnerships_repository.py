@@ -112,6 +112,7 @@ def decode_and_validate_attachment(
 class SupabasePartnershipsRepository:
     PARTNERSHIPS_TABLE = "institutional_partnerships"
     ATTACHMENTS_TABLE = "partnership_attachments"
+    _PARTNERSHIPS_COLS = "acronym,address,contact_email,contact_name,contact_phone,country,created_at,created_by,ecosystem_role,id,institution_name,logo_data_uri,notes,owner_department,partner_type,priority_tier,program_focus,protocol_expires_at,protocol_signed_at,protocol_years,show_in_public_feed,source,status,strategic_benefit,tagline,updated_at,website_url"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -183,7 +184,7 @@ class SupabasePartnershipsRepository:
 
     def get_partnership(self, partnership_id: UUID | str) -> dict[str, Any] | None:
         try:
-            res = self._client.table(self.PARTNERSHIPS_TABLE).select("*").eq("id", str(partnership_id)).limit(1).execute()
+            res = self._client.table(self.PARTNERSHIPS_TABLE).select(self._PARTNERSHIPS_COLS).eq("id", str(partnership_id)).limit(1).execute()
             rows = get_rows(res)
             return rows[0] if rows else None
         except Exception as exc:

@@ -31,6 +31,7 @@ def _map(row: dict) -> UserNotification:
 
 class SupabaseNotificationRepository(INotificationRepository):
     TABLE = "user_notifications"
+    _COLS = "body,created_at,href,id,is_read,metadata,project_id,title,type,user_id"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -40,7 +41,7 @@ class SupabaseNotificationRepository(INotificationRepository):
     ) -> list[UserNotification]:
         query = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("user_id", str(user_id))
             .order("created_at", desc=True)
             .range(offset, offset + limit - 1)

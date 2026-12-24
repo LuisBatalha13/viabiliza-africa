@@ -36,6 +36,7 @@ def _map(row: dict) -> RegistrationInvite:
 
 class SupabaseRegistrationInviteRepository(IRegistrationInviteRepository):
     TABLE = "user_registration_invites"
+    _COLS = "capabilities,consumed_at,consumed_by,created_at,email,expires_at,id,invited_by,job_title,office_member_id,permission,project_id,role,source"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -44,7 +45,7 @@ class SupabaseRegistrationInviteRepository(IRegistrationInviteRepository):
         now = datetime.now(timezone.utc).isoformat()
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("email", email.lower())
             .is_("consumed_at", "null")
             .gt("expires_at", now)
@@ -101,7 +102,7 @@ class SupabaseRegistrationInviteRepository(IRegistrationInviteRepository):
         now = datetime.now(timezone.utc).isoformat()
         existing = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("email", normalized)
             .eq("project_id", str(project_id))
             .eq("source", "project_share")
@@ -123,7 +124,7 @@ class SupabaseRegistrationInviteRepository(IRegistrationInviteRepository):
             invite_id = rows[0]["id"]
             self._client.table(self.TABLE).update(payload).eq("id", invite_id).execute()
             refetch = (
-                self._client.table(self.TABLE).select("*").eq("id", invite_id).limit(1).execute()
+                self._client.table(self.TABLE).select(self._COLS).eq("id", invite_id).limit(1).execute()
             )
             ref_rows = get_rows(refetch)
             if not ref_rows:

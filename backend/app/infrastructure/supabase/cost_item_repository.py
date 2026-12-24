@@ -15,13 +15,14 @@ from app.infrastructure.supabase.response_helpers import get_rows, get_single_ro
 
 class SupabaseCostItemRepository(ICostItemRepository):
     TABLE = "cost_items"
+    _COLS = "category,created_at,created_by,currency,data_hash,description,id,item_type,metadata,project_id,quantity,scraping_result_id,source,supplier_name,supplier_nif,supplier_url,total_amount,unit,unit_price,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_by_id(self, item_id: UUID) -> CostItem | None:
         response = (
-            self._client.table(self.TABLE).select("*").eq("id", str(item_id)).limit(1).execute()
+            self._client.table(self.TABLE).select(self._COLS).eq("id", str(item_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return map_cost_item(row) if row else None
@@ -29,7 +30,7 @@ class SupabaseCostItemRepository(ICostItemRepository):
     def find_by_project(
         self, project_id: UUID, *, item_type: CostItemType | None = None
     ) -> list[CostItem]:
-        query = self._client.table(self.TABLE).select("*").eq("project_id", str(project_id))
+        query = self._client.table(self.TABLE).select(self._COLS).eq("project_id", str(project_id))
         if item_type:
             query = query.eq("item_type", item_type.value)
         response = query.order("created_at", desc=False).execute()
