@@ -23,6 +23,9 @@ class FinancialAssumptions:
     amortization_system: str = "price"                # price | sac
     loan_term_years: int | None = None
     grace_period_years: int = 0
+    balloon_pct: Decimal = Decimal("0")               # % bullet final (0..80)
+    moratorium_type: str = "interest_only"            # interest_only | full_moratorium
+    step_up_pct: Decimal = Decimal("0")               # % crescimento anual amort. SAC (0..25)
     nfm_stock_days: int = 30
     nfm_receivable_days: int = 15
     nfm_payable_days: int = 30
@@ -76,6 +79,7 @@ class FinancialAssumptions:
     # P0 — Reporte de Prejuízos Fiscais, Ramp-Up Mensal Ano 1 & Cap Table
     tax_loss_carryforward_years: int = 5
     year1_ramp_months: int = 0
+    year1_seasonality_weights: list[float] | None = None
     cap_table: list[dict] = field(default_factory=list)
     # VFTA Gate 0 — Opções explícitas sem constantes arbitrárias
     recover_working_capital_at_exit: bool = False
@@ -152,6 +156,14 @@ class FinancialAssumptions:
             data["tax_loss_carryforward_years"] = int(self.tax_loss_carryforward_years)
         if self.year1_ramp_months > 0:
             data["year1_ramp_months"] = int(self.year1_ramp_months)
+        if self.balloon_pct != Decimal("0"):
+            data["balloon_pct"] = str(self.balloon_pct)
+        if self.moratorium_type != "interest_only":
+            data["moratorium_type"] = self.moratorium_type
+        if self.step_up_pct != Decimal("0"):
+            data["step_up_pct"] = str(self.step_up_pct)
+        if isinstance(self.year1_seasonality_weights, list) and len(self.year1_seasonality_weights) == 12:
+            data["year1_seasonality_weights"] = [float(x) for x in self.year1_seasonality_weights]
         if isinstance(self.cap_table, list) and self.cap_table:
             data["cap_table"] = list(self.cap_table)
         if self.baseline_revenue_growth_pct != Decimal("0"):
@@ -211,6 +223,16 @@ class FinancialAssumptions:
             if isinstance(raw_dep_series, list) and raw_dep_series
             else None
         )
+        raw_seasonality = data.get("year1_seasonality_weights")
+        seasonality_weights: list[float] | None = None
+        if isinstance(raw_seasonality, list) and len(raw_seasonality) == 12:
+            parsed_s = [max(0.0, float(x)) for x in raw_seasonality]
+            if sum(parsed_s) > 0:
+                seasonality_weights = parsed_s
+        raw_mor = str(data.get("moratorium_type") or "interest_only").strip().lower()
+        mor_type = "full_moratorium" if raw_mor == "full_moratorium" else "interest_only"
+        raw_balloon = dec("balloon_pct", "0")
+        raw_step_up = dec("step_up_pct", "0")
         return cls(
             annual_revenue_year1=dec("annual_revenue_year1"),
             revenue_growth_rate=dec("revenue_growth_rate", "8"),
@@ -229,6 +251,9 @@ class FinancialAssumptions:
             amortization_system=str(data.get("amortization_system") or "price").lower(),
             loan_term_years=int(lt) if lt not in (None, "") else None,
             grace_period_years=opt_int("grace_period_years", 0),
+            balloon_pct=max(Decimal("0"), min(Decimal("80"), raw_balloon)),
+            moratorium_type=mor_type,
+            step_up_pct=max(Decimal("0"), min(Decimal("25"), raw_step_up)),
             nfm_stock_days=opt_int("nfm_stock_days", 30),
             nfm_receivable_days=opt_int("nfm_receivable_days", 15),
             nfm_payable_days=opt_int("nfm_payable_days", 30),
@@ -280,6 +305,7 @@ class FinancialAssumptions:
             operational_notes=[str(x) for x in data["operational_notes"]] if isinstance(data.get("operational_notes"), list) else [],
             tax_loss_carryforward_years=max(0, min(20, opt_int("tax_loss_carryforward_years", 5))),
             year1_ramp_months=max(0, min(12, opt_int("year1_ramp_months", 0))),
+            year1_seasonality_weights=seasonality_weights,
             cap_table=list(data["cap_table"]) if isinstance(data.get("cap_table"), list) else [],
             recover_working_capital_at_exit=opt_bool("recover_working_capital_at_exit", False),
             dividend_payout_pct=(

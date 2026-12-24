@@ -180,6 +180,36 @@ _COUNTRY_DEP_REGIME: dict[str, dict[str, str]] = {
         "statute_en": "Income Tax Act 24 of 1981 (NamRA Section 17 — Capital & Wear-and-Tear Allowances)",
         "statute_fr": "Income Tax Act 24 de 1981 (NamRA Sec. 17 — Dotations aux amortissements)",
     },
+    "BW": {
+        "statute_pt": "Income Tax Act (Cap. 52:01), Section 41 (BURS — Annual & Initial Allowances)",
+        "statute_en": "Income Tax Act (Cap. 52:01), Section 41 (BURS — Annual & Initial Allowances)",
+        "statute_fr": "Income Tax Act (Cap. 52:01), Sec. 41 (BURS — Dotations annuelles et initiales)",
+    },
+    "ZM": {
+        "statute_pt": "Income Tax Act (Cap. 323), Section 33 & Fifth Schedule (ZRA — Capital & Wear-and-Tear)",
+        "statute_en": "Income Tax Act (Cap. 323), Section 33 & Fifth Schedule (ZRA — Capital Allowances)",
+        "statute_fr": "Income Tax Act (Cap. 323), Sec. 33 & 5e Annexe (ZRA — Dotations fiscales)",
+    },
+    "TZ": {
+        "statute_pt": "Income Tax Act (Cap. 332, R.E. 2023), Section 17 & Third Schedule (TRA — Asset Pools)",
+        "statute_en": "Income Tax Act (Cap. 332, R.E. 2023), Section 17 & Third Schedule (TRA — Asset Pools)",
+        "statute_fr": "Income Tax Act (Cap. 332, R.E. 2023), Sec. 17 & 3e Annexe (TRA — Amortissements)",
+    },
+    "NG": {
+        "statute_pt": "Companies Income Tax Act (CITA), Second Schedule (FIRS — Qualifying Capital Expenditure)",
+        "statute_en": "Companies Income Tax Act (CITA), Second Schedule (FIRS — Capital Allowances)",
+        "statute_fr": "Companies Income Tax Act (CITA), 2e Annexe (FIRS — Dotations sur immobilisations)",
+    },
+    "KE": {
+        "statute_pt": "Income Tax Act (Cap. 470), Second Schedule (KRA — Investment Allowances)",
+        "statute_en": "Income Tax Act (Cap. 470), Second Schedule (KRA — Investment Allowances)",
+        "statute_fr": "Income Tax Act (Cap. 470), 2e Annexe (KRA — Déductions d'investissement)",
+    },
+    "GH": {
+        "statute_pt": "Income Tax Act, 2015 (Act 896), Section 14 & Third Schedule (GRA — Capital Allowances)",
+        "statute_en": "Income Tax Act, 2015 (Act 896), Section 14 & Third Schedule (GRA — Capital Allowances)",
+        "statute_fr": "Income Tax Act, 2015 (Act 896), Sec. 14 & 3e Annexe (GRA — Dotations fiscales)",
+    },
 }
 
 _ALIASES = {
@@ -196,6 +226,24 @@ _ALIASES = {
     "NA": "NA",
     "NAMIBIA": "NA",
     "NAMÍBIA": "NA",
+    "BW": "BW",
+    "BOTSWANA": "BW",
+    "ZM": "ZM",
+    "ZAMBIA": "ZM",
+    "ZÂMBIA": "ZM",
+    "TZ": "TZ",
+    "TANZANIA": "TZ",
+    "TANZÂNIA": "TZ",
+    "NG": "NG",
+    "NIGERIA": "NG",
+    "NIGÉRIA": "NG",
+    "KE": "KE",
+    "KENYA": "KE",
+    "QUÉNIA": "KE",
+    "QUENIA": "KE",
+    "GH": "GH",
+    "GHANA": "GH",
+    "GANA": "GH",
 }
 
 
@@ -298,6 +346,36 @@ def _accelerated_weights(
                 "33.33% p.a. — 3 yrs (Decree 72/2013 AT)",
                 "33,33% par an — 3 ans (Décret 72/2013 AT)",
             )
+    elif country_code == "ZM":
+        if class_code == "buildings_commercial":
+            return (
+                [0.02] * 50,
+                "2% ao ano — 50 anos (ZRA Cap. 323, 5th Schedule)",
+                "2% p.a. — 50 yrs (ZRA Cap. 323, Fifth Schedule)",
+                "2% par an — 50 ans (ZRA Cap. 323, 5e Annexe)",
+            )
+        if class_code == "buildings_industrial":
+            return (
+                [0.05] * 20,
+                "5% ao ano — 20 anos (ZRA Cap. 323, 5th Schedule)",
+                "5% p.a. — 20 yrs (ZRA Cap. 323, Fifth Schedule)",
+                "5% par an — 20 ans (ZRA Cap. 323, 5e Annexe)",
+            )
+        if class_code in ("machinery_industrial", "equipment_general", "vehicles_heavy", "vehicles_light", "furniture", "it_software"):
+            return (
+                [0.25] * 4,
+                "25% ao ano — 4 anos (ZRA Cap. 323, 5th Schedule)",
+                "25% p.a. — 4 yrs (ZRA Cap. 323, Fifth Schedule)",
+                "25% par an — 4 ans (ZRA Cap. 323, 5e Annexe)",
+            )
+    elif country_code == "BW":
+        if class_code == "buildings_commercial":
+            return (
+                [0.025] * 40,
+                "2,5% ao ano — 40 anos (BURS Cap. 52:01 Sec. 41)",
+                "2.5% p.a. — 40 yrs (BURS Cap. 52:01 Sec. 41)",
+                "2,5% par an — 40 ans (BURS Cap. 52:01 Sec. 41)",
+            )
     return (None, None, None, None)
 
 
@@ -321,6 +399,18 @@ def _country_legal_note(c_spec: dict[str, Any], country_code: str) -> tuple[str,
             tag_pt = "NamRA Sec. 17"
             tag_en = "NamRA Sec. 17"
             tag_fr = "NamRA Sec. 17"
+        elif country_code == "BW":
+            tag_pt = tag_en = tag_fr = "BURS Cap. 52:01 Sec. 41"
+        elif country_code == "ZM":
+            tag_pt = tag_en = tag_fr = "ZRA Cap. 323 5th Sch."
+        elif country_code == "TZ":
+            tag_pt = tag_en = tag_fr = "TRA Cap. 332 3rd Sch."
+        elif country_code == "NG":
+            tag_pt = tag_en = tag_fr = "CITA 2nd Sch. (FIRS)"
+        elif country_code == "KE":
+            tag_pt = tag_en = tag_fr = "KRA Cap. 470 2nd Sch."
+        elif country_code == "GH":
+            tag_pt = tag_en = tag_fr = "GRA Act 896 3rd Sch."
         note_pt = note_pt.replace("Art. 5.º DP 207/15 / IAS 16", tag_pt).replace("DP 207/15", tag_pt)
         note_en = note_en.replace("DP 207/15 / IAS 16", tag_en).replace("Statutory Table", tag_en)
         note_fr = note_fr.replace("Art. 5 DP 207/15 / IAS 16", tag_fr).replace("Tableau Légal", tag_fr)

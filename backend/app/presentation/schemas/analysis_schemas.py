@@ -19,6 +19,12 @@ class FinancialAssumptionsSchema(Schema):
     amortization_system = fields.String(required=False, validate=validate.OneOf(["price", "sac"]))
     loan_term_years = fields.Integer(required=False, allow_none=True)
     grace_period_years = fields.Integer(required=False)
+    balloon_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=80))
+    moratorium_type = fields.String(
+        required=False,
+        validate=validate.OneOf(["interest_only", "full_moratorium"]),
+    )
+    step_up_pct = fields.Decimal(required=False, validate=validate.Range(min=0, max=25))
     nfm_stock_days = fields.Integer(required=False)
     nfm_receivable_days = fields.Integer(required=False)
     nfm_payable_days = fields.Integer(required=False)
@@ -69,6 +75,12 @@ class FinancialAssumptionsSchema(Schema):
     operational_notes = fields.List(fields.String(), required=False, allow_none=True)
     tax_loss_carryforward_years = fields.Integer(required=False, validate=validate.Range(min=0, max=20))
     year1_ramp_months = fields.Integer(required=False, validate=validate.Range(min=0, max=12))
+    year1_seasonality_weights = fields.List(
+        fields.Float(validate=validate.Range(min=0)),
+        required=False,
+        allow_none=True,
+        validate=validate.Length(equal=12),
+    )
     cap_table = fields.List(fields.Dict(), required=False, allow_none=True)
 
 
