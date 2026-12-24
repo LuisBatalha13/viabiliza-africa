@@ -23,7 +23,7 @@ from urllib.parse import quote
 from openpyxl import load_workbook
 import requests
 
-YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range=5y&interval=1d"
+YAHOO_CHART_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}?range={range}&interval=1d"
 _HEADERS = {"User-Agent": "ViabilizaAfrica-Markets/1.0 (Institutional Terminal)"}
 _YAHOO_SYMBOL_RE = re.compile(r"^[A-Za-z0-9.\-=^]{1,24}$")
 _MAX_FETCH_BYTES = 6 * 1024 * 1024
@@ -113,16 +113,19 @@ def _recalculate_multiples_from_price(company: dict[str, Any], new_price: float,
 def _fetch_single_yahoo_quote(
     comp: dict[str, Any],
     timeout: float,
+    *,
+    chart_range: str = "5y",
 ) -> tuple[dict[str, Any] | None, str | None, str | None, list[dict[str, Any]]]:
     symbol = (comp.get("yahoo_symbol") or "").strip()
     if not symbol:
         return None, None, None, []
     if not _YAHOO_SYMBOL_RE.fullmatch(symbol):
         return None, None, f"{symbol}: invalid_symbol", []
+    safe_range = chart_range if chart_range in ("1d", "5d", "1mo", "1y", "5y") else "5y"
     try:
         safe_sym = quote(symbol, safe=".-=^")
         resp = requests.get(
-            YAHOO_CHART_URL.format(symbol=safe_sym),
+            YAHOO_CHART_URL.format(symbol=safe_sym, range=safe_range),
             headers=_HEADERS,
             timeout=timeout,
             allow_redirects=False,
@@ -147,16 +150,6 @@ def _fetch_single_yahoo_quote(
         px = float(raw_price) * scale
         if px <= 0:
             return None, None, f"{symbol}: non_positive_price", []
-        prev = meta.get("chartPreviousClose") or meta.get("previousClose")
-        prev_val = float(prev) * scale if prev else None
-
-        row = _recalculate_multiples_from_price(comp, px, prev_val)
-        if meta.get("regularMarketDayHigh"):
-            row["day_high"] = round(float(meta["regularMarketDayHigh"]) * scale, 4)
-        if meta.get("regularMarketDayLow"):
-            row["day_low"] = round(float(meta["regularMarketDayLow"]) * scale, 4)
-        if meta.get("regularMarketVolume"):
-            row["volume"] = round(float(meta["regularMarketVolume"]), 2)
 
         timestamps = res0.get("timestamp") or []
         indicators = res0.get("indicators") or {}
@@ -170,7 +163,7 @@ def _fetch_single_yahoo_quote(
 
         hist: list[dict[str, Any]] = []
         ohlcv_by_date: dict[str, dict[str, Any]] = {}
-        ticker_u = str(row["ticker"]).upper()
+        ticker_u = str(comp.get("ticker") or symbol).strip().upper()
         for idx, ts in enumerate(timestamps):
             cl = closes[idx] if idx < len(closes) else None
             if cl is None or float(cl) <= 0:
@@ -200,6 +193,36 @@ def _fetch_single_yahoo_quote(
                 "provenance": "yahoo_5y",
                 "source_provider": "Yahoo Finance 5Y Chart Feed (Delayed 15m/EOD)",
             }
+
+        # VFTA-DQ-001: calcular variação 1D real (nunca usar chartPreviousClose de range=5y como fecho anterior!)
+        prev_val: float | None = None
+        for meta_key in ("regularMarketPreviousClose", "previousClose"):
+            raw_m = meta.get(meta_key)
+            if raw_m is not None:
+                cand = float(raw_m) * scale
+                if cand > 0:
+                    prev_val = cand
+                    break
+        if prev_val is None and ohlcv_by_date:
+            ordered_dates = sorted(ohlcv_by_date.keys())
+            if len(ordered_dates) >= 2:
+                prev_val = float(ohlcv_by_date[ordered_dates[-2]]["close"])
+            elif len(ordered_dates) == 1:
+                only_close = float(ohlcv_by_date[ordered_dates[0]]["close"])
+                if abs(only_close - px) > 1e-6:
+                    prev_val = only_close
+        if prev_val is None and safe_range in ("1d", "5d"):
+            raw_cp = meta.get("chartPreviousClose")
+            if raw_cp is not None and float(raw_cp) > 0:
+                prev_val = float(raw_cp) * scale
+
+        row = _recalculate_multiples_from_price(comp, px, prev_val)
+        if meta.get("regularMarketDayHigh"):
+            row["day_high"] = round(float(meta["regularMarketDayHigh"]) * scale, 4)
+        if meta.get("regularMarketDayLow"):
+            row["day_low"] = round(float(meta["regularMarketDayLow"]) * scale, 4)
+        if meta.get("regularMarketVolume"):
+            row["volume"] = round(float(meta["regularMarketVolume"]), 2)
         if hist:
             row["price_history"] = hist[-60:]
 
@@ -296,6 +319,7 @@ def fetch_brent_crude_quote(timeout: int = 6) -> dict[str, Any] | None:
         row, _sym, err, _bars = _fetch_single_yahoo_quote(
             {"ticker": "BZ=F", "yahoo_symbol": "BZ=F", "currency": "USD"},
             timeout=float(timeout),
+            chart_range="5d",
         )
         if err or not row:
             return None

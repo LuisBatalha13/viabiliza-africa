@@ -7,7 +7,7 @@ from unittest.mock import MagicMock, patch
 
 from flask import Flask
 
-from app.infrastructure.market_data.market_feed_adapter import fetch_brent_crude_quote
+from app.infrastructure.market_data.market_feed_adapter import _fetch_single_yahoo_quote, fetch_brent_crude_quote
 from app.presentation.api.v1.market_routes import compute_morning_call_session_state, public_markets_bp
 
 
@@ -46,6 +46,49 @@ class TestMorningCallPhase1(unittest.TestCase):
         self.assertEqual(q["symbol"], "BZ=F")
         self.assertEqual(q["price"], 73.5)
         self.assertEqual(q["change_pct"], 2.08)
+        self.assertEqual(mock_fetch.call_args.kwargs.get("chart_range"), "5d")
+
+    @patch("app.infrastructure.market_data.market_feed_adapter.requests.get")
+    def test_yahoo_adapter_prefers_previous_close_over_5y_chart_previous_close(self, mock_get: MagicMock) -> None:
+        resp = MagicMock()
+        resp.status_code = 200
+        resp.content = b"{}"
+        resp.json.return_value = {
+            "chart": {
+                "result": [
+                    {
+                        "meta": {
+                            "currency": "USD",
+                            "regularMarketPrice": 87.95,
+                            "previousClose": 87.10,
+                            "chartPreviousClose": 76.85,
+                        },
+                        "timestamp": [1766448000, 1766534400],
+                        "indicators": {
+                            "quote": [
+                                {
+                                    "open": [86.8, 87.2],
+                                    "high": [87.5, 88.1],
+                                    "low": [86.5, 87.0],
+                                    "close": [87.10, 87.95],
+                                    "volume": [1000, 1200],
+                                }
+                            ]
+                        },
+                    }
+                ]
+            }
+        }
+        mock_get.return_value = resp
+        row, _tk, err, _bars = _fetch_single_yahoo_quote(
+            {"ticker": "BZ=F", "yahoo_symbol": "BZ=F", "currency": "USD"},
+            timeout=4,
+            chart_range="5y",
+        )
+        self.assertIsNone(err)
+        assert row is not None
+        self.assertAlmostEqual(row["prev_close"], 87.10, places=2)
+        self.assertAlmostEqual(row["change_pct"], 0.98, places=2)
 
     @patch("app.infrastructure.market_data.market_feed_adapter.fetch_brent_crude_quote")
     @patch("app.presentation.api.v1.market_routes.fx_service.ensure_db_fx_loaded")
@@ -85,6 +128,9 @@ class TestMorningCallPhase1(unittest.TestCase):
         self.assertEqual(body["indicators"]["bna_policy_rate_pct"], 19.5)
         self.assertEqual(body["indicators"]["ao_bt_91d_pct"], 18.25)
         self.assertTrue(body["episodes_migration_required"])
+        self.assertEqual(body["social"]["youtube_url"], "https://www.youtube.com/@BatalhaEconomics")
+        self.assertEqual(body["social"]["linkedin_url"], "https://www.linkedin.com/in/lu%C3%ADs-j-j-batalha-035036169/")
+        self.assertEqual(body["social"]["facebook_url"], "https://www.facebook.com/viabilizaafrica")
 
 
 if __name__ == "__main__":

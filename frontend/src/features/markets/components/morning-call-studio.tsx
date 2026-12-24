@@ -367,7 +367,7 @@ export function MorningCallStudio() {
                       rel="noreferrer"
                       className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/5 px-3 py-2 text-xs font-medium text-white hover:bg-white/10"
                     >
-                      LinkedIn <ExternalLink className="h-3 w-3" />
+                      LinkedIn (Founder &amp; CEO) <ExternalLink className="h-3 w-3" />
                     </a>
                   ) : null}
                   {facebookUrl ? (
@@ -443,13 +443,13 @@ export function MorningCallStudio() {
       </div>
 
       {/* Bottom Live Ticker */}
-      <footer className="flex flex-wrap items-center justify-between gap-3 bg-[#050f1e] px-4 py-1.5 text-[11px] sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono tabular-nums text-slate-200">
+      <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-[#050f1e] px-4 py-1.5 text-[10px] sm:px-6 lg:flex-nowrap lg:text-[11px]">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-200 lg:flex-nowrap lg:overflow-hidden lg:whitespace-nowrap">
           {tickerItems.map((item) => (
-            <span key={item}>• {item}</span>
+            <span key={item} className="shrink-0">• {item}</span>
           ))}
         </div>
-        <div className="rounded-sm bg-[#C6A43F] px-3 py-0.5 text-[11px] font-bold text-[#07162c]">
+        <div className="shrink-0 whitespace-nowrap rounded-sm bg-[#C6A43F] px-3 py-0.5 text-[10px] font-bold text-[#07162c] lg:text-[11px]">
           www.viabiliza-africa.com | WhatsApp: {whatsappDisplay}
         </div>
       </footer>
