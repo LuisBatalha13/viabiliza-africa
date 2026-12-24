@@ -11,6 +11,7 @@ import { tri } from "@/i18n/tri";
 import { projectsApi } from "@/lib/api/projects-api";
 import type { SectorKpiItem } from "@/lib/types/project";
 import type { OperationalTemplateSpec, RevenueStreamInput, SectorFieldSpec } from "@/lib/types/sector-profile";
+import { Year1SeasonalityEditor } from "@/features/projects/components/year1-seasonality-editor";
 
 interface SectorDriversPanelProps {
   projectId?: string;
@@ -173,6 +174,17 @@ export function SectorDriversPanel({
   const [gracePeriodYears, setGracePeriodYears] = useState(() =>
     String(initialAssumptions?.grace_period_years ?? 0),
   );
+  const [balloonPct, setBalloonPct] = useState(() =>
+    String(initialAssumptions?.balloon_pct ?? 0),
+  );
+  const [moratoriumType, setMoratoriumType] = useState<"interest_only" | "full_moratorium">(() =>
+    String(initialAssumptions?.moratorium_type || "interest_only").toLowerCase() === "full_moratorium"
+      ? "full_moratorium"
+      : "interest_only",
+  );
+  const [stepUpPct, setStepUpPct] = useState(() =>
+    String(initialAssumptions?.step_up_pct ?? 0),
+  );
   const [nfmStockDays, setNfmStockDays] = useState(() =>
     String(initialAssumptions?.nfm_stock_days ?? 30),
   );
@@ -223,6 +235,16 @@ export function SectorDriversPanel({
   const [year1RampMonths, setYear1RampMonths] = useState(() =>
     String(initialAssumptions?.year1_ramp_months ?? 0),
   );
+  const [useSeasonality, setUseSeasonality] = useState<boolean>(() => {
+    const raw = initialAssumptions?.year1_seasonality_weights;
+    return Array.isArray(raw) && raw.length === 12;
+  });
+  const [seasonalityWeights, setSeasonalityWeights] = useState<string[]>(() => {
+    const raw = initialAssumptions?.year1_seasonality_weights;
+    return Array.isArray(raw) && raw.length === 12
+      ? raw.map((x) => String(x))
+      : Array.from({ length: 12 }, () => "1");
+  });
   const [sectorKpis, setSectorKpis] = useState<SectorKpiItem[]>([]);
 
   useEffect(() => {
@@ -231,6 +253,13 @@ export function SectorDriversPanel({
     );
     setLoanTermYears(String(initialAssumptions?.loan_term_years ?? 5));
     setGracePeriodYears(String(initialAssumptions?.grace_period_years ?? 0));
+    setBalloonPct(String(initialAssumptions?.balloon_pct ?? 0));
+    setMoratoriumType(
+      String(initialAssumptions?.moratorium_type || "interest_only").toLowerCase() === "full_moratorium"
+        ? "full_moratorium"
+        : "interest_only",
+    );
+    setStepUpPct(String(initialAssumptions?.step_up_pct ?? 0));
     setNfmStockDays(String(initialAssumptions?.nfm_stock_days ?? 30));
     setNfmReceivableDays(String(initialAssumptions?.nfm_receivable_days ?? 15));
     setNfmPayableDays(String(initialAssumptions?.nfm_payable_days ?? 30));
@@ -253,6 +282,12 @@ export function SectorDriversPanel({
     setUseLegalDepreciationTable(Boolean(initialAssumptions?.use_legal_depreciation_table ?? false));
     setTaxCarryforwardYears(String(initialAssumptions?.tax_loss_carryforward_years ?? 5));
     setYear1RampMonths(String(initialAssumptions?.year1_ramp_months ?? 0));
+    const rawSeas = initialAssumptions?.year1_seasonality_weights;
+    const hasSeas = Array.isArray(rawSeas) && rawSeas.length === 12;
+    setUseSeasonality(hasSeas);
+    setSeasonalityWeights(
+      hasSeas ? rawSeas.map((x) => String(x)) : Array.from({ length: 12 }, () => "1"),
+    );
     setRevenueStreams(
       Array.isArray(initialAssumptions?.revenue_streams)
         ? (initialAssumptions.revenue_streams as RevenueStreamInput[])
@@ -416,6 +451,9 @@ export function SectorDriversPanel({
       amortization_system: amortizationSystem,
       loan_term_years: Math.max(1, parseIntOr(loanTermYears, 5)),
       grace_period_years: Math.max(0, parseIntOr(gracePeriodYears, 0)),
+      balloon_pct: Math.max(0, Math.min(80, parseNumOr(balloonPct, 0))),
+      moratorium_type: moratoriumType,
+      step_up_pct: Math.max(0, Math.min(25, parseNumOr(stepUpPct, 0))),
       nfm_stock_days: Math.max(0, parseIntOr(nfmStockDays, 30)),
       nfm_receivable_days: Math.max(0, parseIntOr(nfmReceivableDays, 15)),
       nfm_payable_days: Math.max(0, parseIntOr(nfmPayableDays, 30)),
@@ -431,6 +469,12 @@ export function SectorDriversPanel({
       use_legal_depreciation_table: useLegalDepreciationTable,
       tax_loss_carryforward_years: Math.max(0, Math.min(20, parseIntOr(taxCarryforwardYears, 5))),
       year1_ramp_months: Math.max(0, Math.min(12, parseIntOr(year1RampMonths, 0))),
+      year1_seasonality_weights: useSeasonality
+        ? (() => {
+            const parsed = seasonalityWeights.map((w) => Math.max(0, parseNumOr(w, 0)));
+            return parsed.length === 12 && parsed.reduce((a, b) => a + b, 0) > 0 ? parsed : null;
+          })()
+        : null,
       operational_drivers,
       revenue_streams: revenueStreams,
       operational_notes: parsedNotes,
@@ -804,6 +848,35 @@ export function SectorDriversPanel({
                 value={gracePeriodYears}
                 onChange={(e) => setGracePeriodYears(e.target.value)}
               />
+              <label className="block space-y-1 text-xs font-medium text-zinc-700">
+                <span>{tri(locale, "Tipo Carência", "Moratorium", "Type Différé")}</span>
+                <select
+                  value={moratoriumType}
+                  onChange={(e) => setMoratoriumType(e.target.value as "interest_only" | "full_moratorium")}
+                  className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-xs text-zinc-900 focus:border-emerald-600 focus:outline-none"
+                >
+                  <option value="interest_only">{tri(locale, "Só Juros", "Interest-Only", "Intérêts seuls")}</option>
+                  <option value="full_moratorium">{tri(locale, "Total (Capitaliza)", "Full (Capitalized)", "Total (Capitalisé)")}</option>
+                </select>
+              </label>
+              <Input
+                label={tri(locale, "Balloon (%)", "Balloon (%)", "Ballon (%)")}
+                type="number"
+                min={0}
+                max={80}
+                step="5"
+                value={balloonPct}
+                onChange={(e) => setBalloonPct(e.target.value)}
+              />
+              <Input
+                label={tri(locale, "Step-up SAC (%)", "SAC Step-up (%)", "Progression SAC (%)")}
+                type="number"
+                min={0}
+                max={25}
+                step="1"
+                value={stepUpPct}
+                onChange={(e) => setStepUpPct(e.target.value)}
+              />
               <Input
                 label={tri(locale, "Stocks (dias)", "Stock (days)", "Stocks (jours)")}
                 type="number"
@@ -850,6 +923,13 @@ export function SectorDriversPanel({
                 onChange={(e) => setTaxCarryforwardYears(e.target.value)}
               />
             </div>
+            <Year1SeasonalityEditor
+              locale={locale}
+              enabled={useSeasonality}
+              weights={seasonalityWeights}
+              onToggle={setUseSeasonality}
+              onChangeWeights={setSeasonalityWeights}
+            />
             <label className="mt-2.5 flex items-center gap-2 text-xs font-medium text-teal-900 cursor-pointer">
               <input
                 type="checkbox"

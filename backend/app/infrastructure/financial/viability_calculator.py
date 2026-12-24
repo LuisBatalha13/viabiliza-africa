@@ -932,11 +932,15 @@ class ViabilityCalculator(IFinancialCalculator):
                 sched = amort_schedule[year - 1]
                 interest = sched["interest"]
                 principal_pay = sched["principal"]
+                sched_payment = sched["payment"]
                 closing_debt = sched["closing_balance"]
             else:
                 interest = 0.0
                 principal_pay = 0.0
+                sched_payment = 0.0
                 closing_debt = prev_debt
+            # Juros capitalizados (full_moratorium / PIK): não saem de caixa no período
+            pik_interest = max(0.0, round(principal_pay + interest - sched_payment, 2))
 
             prev_debt = closing_debt
             ebt = round(ebit - interest, 2)
@@ -963,6 +967,8 @@ class ViabilityCalculator(IFinancialCalculator):
                     "ebit": ebit,
                     "interest": interest,
                     "principal_pay": principal_pay,
+                    "sched_payment": sched_payment,
+                    "pik_interest": pik_interest,
                     "closing_debt": closing_debt,
                     "ebt": ebt,
                     "inv_t": inv_t,
@@ -998,6 +1004,8 @@ class ViabilityCalculator(IFinancialCalculator):
             ebit = item["ebit"]
             interest = item["interest"]
             principal_pay = item["principal_pay"]
+            sched_payment = item["sched_payment"]
+            pik_interest = item["pik_interest"]
             closing_debt = item["closing_debt"]
             ebt = item["ebt"]
             inv_t = item["inv_t"]
@@ -1053,12 +1061,14 @@ class ViabilityCalculator(IFinancialCalculator):
             fcff_t = round(ebit - unlevered_tax + depreciation - delta_wc - sust_capex_t + terminal_total, 2)
 
             # FCFE operacional (tesouraria) e FCFE do accionista (com Valor Terminal líquido da dívida remanescente)
-            fcfe_op_t = round(net_income + depreciation - delta_wc - sust_capex_t - principal_pay, 2)
+            fcfe_op_t = round(
+                net_income + depreciation - delta_wc - sust_capex_t - principal_pay + pik_interest, 2
+            )
             fcfe_t = round(fcfe_op_t + equity_terminal, 2)
 
             # CFADS (Fase 1.3): EBITDA - Imposto_Industrial - ΔNFM - CAPEX manutenção
             cfads_t = round(ebitda - tax_amt - delta_wc - sust_capex_t, 2)
-            debt_service_t = round(principal_pay + interest, 2)
+            debt_service_t = round(sched_payment, 2)
             dscr_t = round(cfads_t / debt_service_t, 4) if debt_service_t > 0 else None
 
             cash_ledger = round(cash_ledger + fcfe_op_t, 2)

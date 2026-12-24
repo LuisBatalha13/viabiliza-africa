@@ -69,6 +69,10 @@ const ASSUMP_SPECS: Array<{
   { key: "debt_ratio", label_pt: "Alavancagem Dívida (%)", label_en: "Debt Ratio (%)", label_fr: "Ratio d'Endettement (%)" },
   { key: "tax_loss_carryforward_years", label_pt: "Reporte Prejuízos (anos)", label_en: "Tax Loss Carryforward (yrs)", label_fr: "Report Déficitaire (ans)" },
   { key: "year1_ramp_months", label_pt: "Ramp-up Ano 1 (meses)", label_en: "Year-1 Ramp-up (months)", label_fr: "Montée en charge An 1 (mois)" },
+  { key: "balloon_pct", label_pt: "Parcela Balloon (%)", label_en: "Balloon Payment (%)", label_fr: "Échéance Ballon (%)" },
+  { key: "moratorium_type", label_pt: "Tipo de Carência", label_en: "Moratorium Type", label_fr: "Type de Différé" },
+  { key: "step_up_pct", label_pt: "Step-up SAC (%)", label_en: "SAC Step-up (%)", label_fr: "Progression SAC (%)" },
+  { key: "year1_seasonality_weights", label_pt: "Sazonalidade M1–M12", label_en: "M1–M12 Seasonality", label_fr: "Saisonnalité M1–M12" },
   { key: "terminal_value_method", label_pt: "Método Valor Terminal", label_en: "Terminal Value Method", label_fr: "Méthode Valeur Terminale" },
 ];
 
@@ -117,9 +121,16 @@ export function computeAnalysisDiff(
 
   const bAssump = baseline.assumptions ?? {};
   const cAssump = current.assumptions ?? {};
+  const formatAssump = (raw: unknown): string => {
+    if (raw === undefined || raw === null) return "—";
+    if (Array.isArray(raw)) {
+      return raw.length === 12 ? raw.map((x) => Number(x).toFixed(0)).join("/") : raw.join(", ");
+    }
+    return String(raw);
+  };
   const assumptions: AnalysisAssumptionDelta[] = ASSUMP_SPECS.map((spec) => {
-    const bv = bAssump[spec.key] !== undefined && bAssump[spec.key] !== null ? String(bAssump[spec.key]) : "—";
-    const cv = cAssump[spec.key] !== undefined && cAssump[spec.key] !== null ? String(cAssump[spec.key]) : "—";
+    const bv = formatAssump(bAssump[spec.key]);
+    const cv = formatAssump(cAssump[spec.key]);
     return {
       key: spec.key,
       label_pt: spec.label_pt,
