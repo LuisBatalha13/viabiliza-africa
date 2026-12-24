@@ -5,6 +5,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { tri } from "@/i18n/tri";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
+import { AnalysisAipexWowPanel } from "./analysis-aipex-wow-panel";
 import type { BenchmarkComparison, FinancialAnalysis } from "@/lib/types/analysis";
 import type { Project } from "@/lib/types/project";
 import { formatIndicatorValue, formatNumber } from "@/lib/utils/format";
@@ -40,6 +41,12 @@ export function AnalysisDetailSection({
 }: AnalysisDetailSectionProps) {
   return (
     <div className="grid gap-4 xl:grid-cols-2">
+      <AnalysisAipexWowPanel
+        latest={latest}
+        currency={project.currency}
+        locale={locale}
+        intlLocale={intlLocale}
+      />
       {latest?.cash_flows?.years?.length ? (
         <Card variant="panel">
           <CardHeader

@@ -378,7 +378,15 @@ def compute_economic_impact_metrics(
         ),
         "national_economy_pt": trilingue(
             lang,
-            prof["national_economy_pt"],
+            (
+                prof["national_economy_pt"]
+                if (country or "AO").strip().upper() == "AO"
+                else (
+                    f"Em {c_pack.get('name_pt') or c_pack.get('name') or country}, o sector de {sector_label} integra as prioridades nacionais de "
+                    "diversificação económica, substituição de importações, preservação de divisas e "
+                    "criação de emprego formal qualificado no espaço africano e SADC."
+                )
+            ),
             f"Across African and SADC markets, {sector_label} is prioritized to strengthen domestic supply resilience, "
             "replace costly imports, preserve foreign exchange reserves and expand formal skilled employment.",
             f"Sur les marchés africains et de la SADC, le secteur « {sector_label} » est prioritaire pour renforcer la résilience "

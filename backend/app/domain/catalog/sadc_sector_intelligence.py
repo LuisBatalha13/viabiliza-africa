@@ -448,6 +448,102 @@ SADC_COUNTRY_SECTOR_CATALOG: dict[str, dict[str, Any]] = {
             "health": (["Produção regional de vacinas/fármacos (Polo Pasteur Dakar) e clínicas"], "Polo médico de referência na UEMOA."),
         },
     ),
+    "CI": _entry(
+        "CI", "Côte d'Ivoire", "XOF", "CEPICI", "https://cepici.gouv.ci/", is_sadc=False,
+        promoted={
+            "agroindustry": (["Processamento local de cacau, caju, óleo de palma e borracha"], "Incentivos do Código de Investimento CEPICI e transformação agrícola."),
+            "energy": (["Energia solar, biomassa de cacau e reforço da rede UEMOA"], "Hub energético da África Ocidental."),
+            "manufacturing": (["Materiais de construção, embalagens e têxteis"], "Zonas industriais de Abidjan (PK24) e San-Pédro."),
+        },
+        structural={
+            "ports_maritime": (["Porto Autónomo de Abidjan e San-Pédro"], "Escoamento regional Burkina/Mali."),
+            "technology": (["Fintech UEMOA, pagamentos digitais e logística inteligente"], "Crescimento urbano de Abidjan."),
+        },
+    ),
+    "CM": _entry(
+        "CM", "Cameroon", "XAF", "API Cameroun", "https://investincameroon.net/", is_sadc=False,
+        promoted={
+            "agroindustry": (["Cacau, café, madeira certificada e agroalimentar CEMAC"], "Lei de incentivos ao investimento privado (isenções fiscais de instalação)."),
+            "energy": (["Hidroelectricidade (Nachtigal/Sanaga) e solar distribuído"], "Défice energético industrial CEMAC."),
+            "mining": (["Ferro (Mbalam), bauxite e materiais industriais"], "Diversificação não-petrolífera."),
+        },
+        structural={
+            "ports_maritime": (["Porto de águas profundas de Kribi e Douala"], "Corredor estratégico Chade/RCA."),
+            "transport": (["Corredores ferroviários e logística de frio"], "Integração regional CEMAC."),
+        },
+    ),
+    "CV": _entry(
+        "CV", "Cabo Verde", "CVE", "Cabo Verde TradeInvest", "https://cvtradeinvest.com/", is_sadc=False,
+        promoted={
+            "tourism": (["Turismo sustentável, resorts eco e turismo de negócios"], "Paridade fixa CVE/EUR e segurança jurídica."),
+            "fisheries": (["Economia azul, aquacultura e conservação de pescado"], "Cluster marítimo do Mindelo."),
+            "energy": (["Solar, eólica e dessalinização renovável"], "Meta de transição energética >50% renovável."),
+        },
+        structural={
+            "technology": (["TechPark Cabo Verde, cabos submarinos e BPO lusófono"], "Hub digital atlântico."),
+            "ports_maritime": (["Transbordo marítimo e estaleiros de São Vicente"], "Posição geoestratégica Europa–África–Américas."),
+        },
+    ),
+    "ET": _entry(
+        "ET", "Ethiopia", "ETB", "EIC Ethiopia", "https://www.investethiopia.gov.et/", is_sadc=False,
+        promoted={
+            "manufacturing": (["Parques industriais têxteis, couro e farmacêutica"], "Acesso ao mercado de >120M habitantes."),
+            "agroindustry": (["Café especial, cereais, horticultura e laticínios"], "Transformação de valor acrescentado agrícola."),
+            "energy": (["Hidroelectricidade, geotermia e exportação eléctrica regional"], "Energia de baixo custo na África Oriental."),
+        },
+        structural={
+            "transport": (["Corredor ferroviário Adis Abeba–Djibouti e logística seca"], "Acesso marítimo estratégico."),
+            "technology": (["Telecomunicações, fintech e serviços digitais"], "Liberalização recente do sector."),
+        },
+    ),
+    "GA": _entry(
+        "GA", "Gabon", "XAF", "ANPI-Gabon", "https://www.investingabon.ga/", is_sadc=False,
+        promoted={
+            "manufacturing": (["Transformação de madeira certificada (GSEZ Nkok)"], "ZEE Nkok com benefícios fiscais CEMAC."),
+            "mining": (["Manganês, ferro e processamento metalúrgico local"], "Adição de valor antes da exportação."),
+            "agroindustry": (["Óleo de palma, avicultura e segurança alimentar"], "Redução de importações alimentares."),
+        },
+        structural={
+            "ports_maritime": (["Porto de Owendo e terminais especializados"], "Escoamento florestal e mineral."),
+            "energy": (["Hidroelectricidade e gás para indústria"], "Fiabilidade energética industrial."),
+        },
+    ),
+    "GH": _entry(
+        "GH", "Ghana", "GHS", "GIPC Ghana", "https://gipc.gov.gh/", is_sadc=False,
+        promoted={
+            "agroindustry": (["Cacau processado, frutas, arroz e proteína avícola"], "Estratégia industrialização local e AfCFTA (sede em Acra)."),
+            "mining": (["Ouro, bauxite e lítio com refinação local"], "Novas cadeias de valor de minerais críticos."),
+            "technology": (["Fintech, hubs tecnológicos de Acra e serviços digitais"], "Ecossistema anglófono em forte expansão."),
+        },
+        structural={
+            "ports_maritime": (["Portos de Tema e Takoradi"], "Corredor África Ocidental."),
+            "energy": (["Gás-to-power, solar comercial e eficiência energética"], "Estabilidade industrial."),
+        },
+    ),
+    "MA": _entry(
+        "MA", "Morocco", "MAD", "AMDIE", "https://morocconow.com/", is_sadc=False,
+        promoted={
+            "manufacturing": (["Automóvel, aeronáutica e componentes eléctricos"], "Plataforma industrial África–Europa (Tanger Med)."),
+            "energy": (["Energia solar (Noor), eólica e hidrogénio verde"], "Liderança continental em renováveis."),
+            "agroindustry": (["Fertilizantes (fosfatos), citrinos e irrigação inteligente"], "Segurança alimentar africana."),
+        },
+        structural={
+            "ports_maritime": (["Tanger Med e futuro porto Dakhla Atlantique"], "Principal hub logístico atlântico/mediterrâneo."),
+            "tourism": (["Hotelaria, ecoturismo e infraestruturas Copa 2030"], "Crescimento acelerado de receitas externas."),
+        },
+    ),
+    "UG": _entry(
+        "UG", "Uganda", "UGX", "UIA Uganda", "https://www.ugandainvest.go.ug/", is_sadc=False,
+        promoted={
+            "agroindustry": (["Café, lacticínios, açúcar e processamento de grãos"], "Exportação regional para EAC/RDC."),
+            "energy": (["Hidroelectricidade, solar rural e mini-redes"], "Integração da rede África Oriental."),
+            "mining": (["Ouro, calcário, fosfatos e minerais industriais"], "Substituição de importações de cimento/fertilizantes."),
+        },
+        structural={
+            "roads_bridges": (["Corredores rodoviários para Mombasa e Dar es Salaam"], "Ligação logística interior-costa."),
+            "technology": (["Mobile money, agritech e serviços BPO"], "Base demográfica jovem e crescente."),
+        },
+    ),
 }
 
 # Agências pan-africanas fora da SADC para coerência continental completa

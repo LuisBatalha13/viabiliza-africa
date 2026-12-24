@@ -238,9 +238,23 @@ export interface CashFlowProjection {
   capex_initial?: number;
   nfm_initial?: number;
   global_investment_i0?: number;
+  monthly_year1?: MonthlyYear1Row[];
+  opex_by_group?: Record<string, unknown>;
   expansion_summary?: ExpansionSummary | null;
   dual_currency_summary?: DualCurrencySummary | null;
   ecba_summary?: EcbaSummary | null;
+}
+
+export interface MonthlyYear1Row {
+  month: string;
+  month_index: number;
+  revenue: number;
+  opex: number;
+  ebitda: number;
+  tax: number;
+  debt_service: number;
+  net_cash_flow: number;
+  closing_cash: number;
 }
 
 export interface ScenarioResult {

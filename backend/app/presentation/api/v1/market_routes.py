@@ -1127,15 +1127,28 @@ def delete_market_research_note(note_id: str):
     return jsonify(res), 200
 
 
+_PUBLIC_SNAPSHOT_CACHE: dict[tuple[str, str, str], tuple[float, dict[str, Any]]] = {}
+_PUBLIC_SNAPSHOT_TTL_SEC = 60.0
+
+
 @public_markets_bp.get("/snapshot")
 def get_public_markets_snapshot():
     """Snapshot público para a landing independente /markets e rotas SEO /bolsa (sem autenticação)."""
     container: Container = public_markets_bp.container  # type: ignore[attr-defined]
-    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
     target_ccy = fx_service.normalize_currency(request.args.get("currency") or "AOA", default="AOA")
     ex_filter = (request.args.get("exchange") or "").strip().upper()
     if ex_filter in ("", "ALL"):
         ex_filter = ""
+    index_horizon_early = (request.args.get("index_horizon") or request.args.get("horizon") or "60S").strip().upper()
+    cache_key = (target_ccy, ex_filter, index_horizon_early)
+    now_mono = time.monotonic()
+    cached_entry = _PUBLIC_SNAPSHOT_CACHE.get(cache_key)
+    if cached_entry is not None and (now_mono - cached_entry[0]) < _PUBLIC_SNAPSHOT_TTL_SEC:
+        resp = jsonify(cached_entry[1])
+        resp.headers["Cache-Control"] = "public, max-age=30, s-maxage=60"
+        return resp, 200
+
+    fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
 
     all_companies = container.market_repository.list_companies()
     yields = container.market_repository.list_sovereign_yields()
@@ -1210,31 +1223,32 @@ def get_public_markets_snapshot():
 
     index_horizon = (request.args.get("index_horizon") or request.args.get("horizon") or "60S").strip().upper()
 
-    return (
-        jsonify(
-            {
-                "display_currency": target_ccy,
-                "fx_snapshot": fx_service.get_fx_snapshot(),
-                "exchanges": exchanges_summary,
-                "indices": _build_indices_for_horizon(
-                    container.market_repository,
-                    all_companies,
-                    yields,
-                    index_horizon,
-                ),
-                "bodiva_companies": bodiva_rows,
-                "companies": filtered,
-                "sovereign_yields": yields,
-                "standalone_plans": standalone_plans,
-                "disclaimer": (
-                    "Dados consolidados a partir de boletins oficiais pós-fecho (BODIVA / BNA) e feeds pan-africanos "
-                    "(JSE/SADC) exclusivamente para análise quantitativa e benchmarking. Não constitui recomendação "
-                    "personalizada de investimento nem execução de ordens."
-                ),
-            }
+    snapshot_payload = {
+        "display_currency": target_ccy,
+        "fx_snapshot": fx_service.get_fx_snapshot(),
+        "exchanges": exchanges_summary,
+        "indices": _build_indices_for_horizon(
+            container.market_repository,
+            all_companies,
+            yields,
+            index_horizon,
         ),
-        200,
-    )
+        "bodiva_companies": bodiva_rows,
+        "companies": filtered,
+        "sovereign_yields": yields,
+        "standalone_plans": standalone_plans,
+        "disclaimer": (
+            "Dados consolidados a partir de boletins oficiais pós-fecho (BODIVA / BNA) e feeds pan-africanos "
+            "(JSE/SADC) exclusivamente para análise quantitativa e benchmarking. Não constitui recomendação "
+            "personalizada de investimento nem execução de ordens."
+        ),
+    }
+    if len(_PUBLIC_SNAPSHOT_CACHE) > 64:
+        _PUBLIC_SNAPSHOT_CACHE.clear()
+    _PUBLIC_SNAPSHOT_CACHE[cache_key] = (now_mono, snapshot_payload)
+    resp = jsonify(snapshot_payload)
+    resp.headers["Cache-Control"] = "public, max-age=30, s-maxage=60"
+    return resp, 200
 
 
 @public_markets_bp.get("/companies/<string:ticker>")
