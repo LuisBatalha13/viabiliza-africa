@@ -313,5 +313,11 @@ def generate_portfolio_markowitz_pdf(
         )
     )
 
-    doc.build(story)
+    from app.infrastructure.pdf.market_pdf_chrome import (
+        compute_short_sha256,
+        make_institutional_canvas_factory,
+    )
+
+    sig_hash = compute_short_sha256(f"markowitz|{portfolio_name}|{cur.get('volatility_pct', 0)}|{opt.get('sharpe_ratio', 0)}")
+    doc.build(story, canvasmaker=make_institutional_canvas_factory(f"Optimização Markowitz · {portfolio_name}", sig_hash))
     return buf.getvalue(), "viabiliza_portfolio_markowitz_report.pdf"

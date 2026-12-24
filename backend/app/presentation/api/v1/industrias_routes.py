@@ -409,3 +409,242 @@ def excel_commit():
         if _is_missing_table_error(exc):
             return jsonify({"error": "Execute a migração 078_viabiliza_industrias_dst001.sql no Supabase.", "migration_required": True}), 503
         return jsonify({"error": "Falha ao persistir lote DST 001/2026."}), 500
+
+
+@industrias_bp.get("/validation-panel")
+@require_roles(UserRole.ADMIN)
+def get_validation_panel():
+    """Painel persistido das 20h00 (lê ind_empresas + ind_dados_brutos + ind_dados_validados)."""
+    dataset_env = (request.args.get("dataset_env") or "sandbox").strip().lower()
+    if dataset_env not in ("sandbox", "production"):
+        return jsonify({"error": "dataset_env inválido."}), 400
+    ref_date_str = (request.args.get("date") or "").strip()
+
+    container: Container = industrias_bp.container  # type: ignore[attr-defined]
+    client = _get_supabase_client(container)
+    if client is None:
+        return jsonify({"error": "Cliente Supabase indisponível.", "migration_required": True}), 503
+
+    try:
+        emp_res = (
+            client.table("ind_empresas")
+            .select("id_empresa,codigo_externo,sector,subsector_cae,provincia,peso_intra_sector,data_entrada,data_saida,estado")
+            .eq("dataset_env", dataset_env)
+            .execute()
+        )
+        raw_q = (
+            client.table("ind_dados_brutos")
+            .select("id,data_referencia,id_empresa,tipo_registo,producao_qtd,unidade,var_diaria_pct,vendas_valor,capacidade_pct,paragem_sim_nao,motivo_paragem,quality_class,hora_rececao")
+            .eq("dataset_env", dataset_env)
+        )
+        if ref_date_str:
+            raw_q = raw_q.eq("data_referencia", ref_date_str)
+        raw_res = raw_q.order("data_referencia", desc=False).limit(2000).execute()
+
+        val_q = (
+            client.table("ind_dados_validados")
+            .select("data_referencia,id_empresa,vintage,var_validada_pct,capacidade_validada,incluida_indice,semaforo,flags_json,motivo_exclusao,data_hora_validacao")
+            .eq("dataset_env", dataset_env)
+        )
+        if ref_date_str:
+            val_q = val_q.eq("data_referencia", ref_date_str)
+        val_res = val_q.limit(2000).execute()
+
+        return jsonify(
+            {
+                "dataset_env": dataset_env,
+                "date": ref_date_str or None,
+                "companies": emp_res.data or [],
+                "raw_observations": raw_res.data or [],
+                "validated_rows": val_res.data or [],
+            }
+        ), 200
+    except Exception as exc:
+        if _is_missing_table_error(exc):
+            return jsonify({"error": "Migração 078 pendente.", "migration_required": True}), 503
+        return jsonify({"error": "Falha ao carregar painel de validação 20h00."}), 500
+
+
+@industrias_bp.post("/close-day")
+@require_roles(UserRole.ADMIN)
+def close_day_vintage():
+    """Fecha o dia, calcula vintage imutável e grava em ind_series_temporais + ind_audit_log."""
+    body = request.get_json(silent=True) or {}
+    dataset_env = str(body.get("dataset_env") or "sandbox").strip().lower()
+    vintage = str(body.get("vintage") or "provisorio").strip().lower()
+    quality_class = str(body.get("quality_class") or ("D5" if dataset_env == "sandbox" else "D3")).strip().upper()
+    if dataset_env not in ("sandbox", "production"):
+        return jsonify({"error": "dataset_env inválido."}), 400
+    if vintage not in _ALLOWED_VINTAGES:
+        return jsonify({"error": "vintage inválido."}), 400
+    if dataset_env == "production" and quality_class == "D5":
+        return jsonify({"error": "Dados simulados (D5) são proibidos em production."}), 422
+
+    from app.domain.financial.industrias_index_engine import IndustryCompany, RawObservation
+
+    container: Container = industrias_bp.container  # type: ignore[attr-defined]
+    client = _get_supabase_client(container)
+    if client is None:
+        return jsonify({"error": "Cliente Supabase indisponível.", "migration_required": True}), 503
+
+    try:
+        emp_res = (
+            client.table("ind_empresas")
+            .select("id_empresa,codigo_externo,sector,subsector_cae,provincia,peso_intra_sector,data_entrada,data_saida,estado")
+            .eq("dataset_env", dataset_env)
+            .execute()
+        )
+        emp_rows = emp_res.data or []
+        id_to_code = {r["id_empresa"]: r["codigo_externo"] for r in emp_rows}
+        companies = [
+            IndustryCompany(
+                codigo_externo=r["codigo_externo"],
+                sector=r["sector"],
+                subsector_cae=r["subsector_cae"],
+                provincia=r["provincia"],
+                peso_intra_sector=float(r["peso_intra_sector"]),
+                data_entrada=date.fromisoformat(str(r["data_entrada"])[:10]),
+                data_saida=date.fromisoformat(str(r["data_saida"])[:10]) if r.get("data_saida") else None,
+                estado=r["estado"],
+            )
+            for r in emp_rows
+        ]
+        raw_res = (
+            client.table("ind_dados_brutos")
+            .select("data_referencia,id_empresa,producao_qtd,unidade,var_diaria_pct,vendas_valor,capacidade_pct,paragem_sim_nao,motivo_paragem,tipo_registo,hora_rececao")
+            .eq("dataset_env", dataset_env)
+            .order("hora_rececao", desc=False)
+            .limit(5000)
+            .execute()
+        )
+        observations = [
+            RawObservation(
+                data_referencia=date.fromisoformat(str(r["data_referencia"])[:10]),
+                codigo_externo=id_to_code[r["id_empresa"]],
+                producao_qtd=float(r["producao_qtd"]) if r.get("producao_qtd") is not None else None,
+                unidade=r.get("unidade") or "unit",
+                var_diaria_pct=float(r["var_diaria_pct"]) if r.get("var_diaria_pct") is not None else None,
+                vendas_valor=float(r["vendas_valor"]) if r.get("vendas_valor") is not None else None,
+                capacidade_pct=float(r["capacidade_pct"]) if r.get("capacidade_pct") is not None else None,
+                paragem_sim_nao=bool(r.get("paragem_sim_nao")),
+                motivo_paragem=r.get("motivo_paragem"),
+                tipo_registo=r.get("tipo_registo") or "original",
+            )
+            for r in (raw_res.data or [])
+            if r.get("id_empresa") in id_to_code
+        ]
+        if not companies or not observations:
+            return jsonify({"error": "Sem empresas ou observações brutas para fechar o dia."}), 422
+
+        calc = compute_series_chain(
+            companies,
+            observations,
+            vintage=vintage,
+            dataset_env=dataset_env,
+            quality_class=quality_class,
+            auto_restart_rule=True,
+        )
+        series_rows = [
+            {
+                "dataset_env": dataset_env,
+                "data": row["data"],
+                "vintage": vintage,
+                "base_label": row["base_label"],
+                "methodology_version": row["methodology_version"],
+                "dataset_version": "dst001-v1",
+                "quality_class": quality_class,
+                "indice_geral": row["indice_geral"],
+                "indice_primario": row["indice_primario"],
+                "indice_secundario": row["indice_secundario"],
+                "indice_terciario": row["indice_terciario"],
+                "var_diaria_pct": row["var_diaria_pct"],
+                "var_semanal_pct": row["var_semanal_pct"],
+                "var_mensal_pct": row["var_mensal_pct"],
+                "var_homologa_pct": row["var_homologa_pct"],
+                "capacidade_media": row["capacidade_media"],
+                "n_empresas_respondentes": row["n_empresas_respondentes"],
+                "n_empresas_activas": row["n_empresas_activas"],
+                "taxa_resposta": row["taxa_resposta"],
+                "suprimido_k5": row["suprimido_k5"],
+                "hash_snapshot": row["hash_snapshot"],
+            }
+            for row in calc["series"]
+        ]
+        client.table("ind_series_temporais").insert(series_rows).execute()
+        client.table("ind_audit_log").insert(
+            {
+                "dataset_env": dataset_env,
+                "actor_user_id": str(g.current_user.id),
+                "action": "close_day_vintage",
+                "target_table": "ind_series_temporais",
+                "target_id": vintage,
+                "reason": str(body.get("reason") or f"Fecho de dia DST 001/2026 ({vintage})"),
+                "metadata_json": {"rows_published": len(series_rows), "quality_class": quality_class},
+            }
+        ).execute()
+        return jsonify({"ok": True, "vintage": vintage, "dataset_env": dataset_env, "rows_published": len(series_rows), "latest": calc["series"][-1]}), 201
+    except Exception as exc:
+        if _is_missing_table_error(exc):
+            return jsonify({"error": "Migração 078 pendente.", "migration_required": True}), 503
+        if "duplicate key" in str(exc).lower() or "23505" in str(exc):
+            return jsonify({"error": "Este vintage já foi publicado (imutável segundo DST 001/2026). Use um novo vintage."}), 409
+        return jsonify({"error": "Falha ao fechar o dia."}), 500
+
+
+@industrias_bp.get("/ine-comparison")
+@require_roles(UserRole.ADMIN)
+def list_ine_comparison():
+    """Lista tabela E_COMPARACAO_OFICIAL (Viabiliza Mensal vs INE IPI)."""
+    container: Container = industrias_bp.container  # type: ignore[attr-defined]
+    client = _get_supabase_client(container)
+    if client is None:
+        return jsonify({"error": "Cliente Supabase indisponível.", "migration_required": True}), 503
+    try:
+        res = (
+            client.table("ind_comparacao_oficial")
+            .select("mes_referencia,indice_viabiliza_mensal,ipi_ine_primeira_pub,ipi_ine_revisto,diferenca_pontos,data_publicacao_ine,source_reference,updated_at")
+            .order("mes_referencia", desc=True)
+            .limit(60)
+            .execute()
+        )
+        return jsonify({"items": res.data or []}), 200
+    except Exception as exc:
+        if _is_missing_table_error(exc):
+            return jsonify({"error": "Migração 078 pendente.", "migration_required": True}), 503
+        return jsonify({"error": "Falha ao ler comparação INE."}), 500
+
+
+@industrias_bp.post("/ine-comparison")
+@require_roles(UserRole.ADMIN)
+def upsert_ine_comparison():
+    """Regista ou actualiza comparação mensal Viabiliza vs INE IPI (E_COMPARACAO_OFICIAL)."""
+    body = request.get_json(silent=True) or {}
+    mes_ref = str(body.get("mes_referencia") or "").strip()[:10]
+    if not mes_ref:
+        return jsonify({"error": "mes_referencia obrigatório (YYYY-MM-01)."}), 400
+    viab_m = body.get("indice_viabiliza_mensal")
+    ine_pub = body.get("ipi_ine_primeira_pub")
+    ine_rev = body.get("ipi_ine_revisto")
+    ref_ine = ine_rev if ine_rev is not None else ine_pub
+    diff_pts = (float(viab_m) - float(ref_ine)) if (viab_m is not None and ref_ine is not None) else None
+
+    container: Container = industrias_bp.container  # type: ignore[attr-defined]
+    client = _get_supabase_client(container)
+    if client is None:
+        return jsonify({"error": "Cliente Supabase indisponível.", "migration_required": True}), 503
+    try:
+        row = {
+            "mes_referencia": mes_ref,
+            "indice_viabiliza_mensal": float(viab_m) if viab_m is not None else None,
+            "ipi_ine_primeira_pub": float(ine_pub) if ine_pub is not None else None,
+            "ipi_ine_revisto": float(ine_rev) if ine_rev is not None else None,
+            "diferenca_pontos": round(diff_pts, 6) if diff_pts is not None else None,
+            "data_publicacao_ine": body.get("data_publicacao_ine") or None,
+            "source_reference": str(body.get("source_reference") or "")[:300] or None,
+        }
+        client.table("ind_comparacao_oficial").upsert(row, on_conflict="mes_referencia").execute()
+        return jsonify({"ok": True, "item": row}), 200
+    except Exception as exc:
+        if _is_missing_table_error(exc):
+            return jsonify({"error": "Migração 078 pendente.", "migration_required": True}), 503
+        return jsonify({"error": "Falha ao gravar comparação INE."}), 500

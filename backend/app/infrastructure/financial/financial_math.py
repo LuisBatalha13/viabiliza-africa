@@ -148,8 +148,19 @@ def build_amortization_schedule(
     *,
     system: str = "price",
     grace_years: int = 0,
+    balloon_pct: float = 0.0,
+    moratorium_type: str = "interest_only",
+    step_up_pct: float = 0.0,
 ) -> list[dict[str, float]]:
-    """Gera tabela bancária de amortização (Sistema Price ou SAC) para t=1..term_years."""
+    """Gera tabela bancária de amortização (Price ou SAC) para t=1..term_years.
+
+    Suporta:
+    - ``grace_years`` com ``moratorium_type``:
+        - ``"interest_only"`` (default): paga juros durante a carência, principal = 0.
+        - ``"full_moratorium"``: capitaliza juros no saldo devedor durante a carência.
+    - ``balloon_pct`` (0..80%): parcela *bullet* liquidada no último ano.
+    - ``step_up_pct`` (0..25%): crescimento anual opcional da amortização SAC.
+    """
     if principal <= 0 or term_years <= 0:
         return [
             {
@@ -168,34 +179,57 @@ def build_amortization_schedule(
     grace = max(0, min(grace_years, max(0, term_years - 1)))
     repay_years = max(1, term_years - grace)
     sys_mode = (system or "price").lower().strip()
+    mor_mode = (moratorium_type or "interest_only").lower().strip()
+    b_pct = max(0.0, min(float(balloon_pct or 0.0), 80.0)) / 100.0
+    su_pct = max(0.0, min(float(step_up_pct or 0.0), 25.0)) / 100.0
+
+    balloon_target = round(balance * b_pct, 2)
+    amortizable_start = max(0.0, balance - balloon_target)
+
+    # Calcula juros capitalizados se carência for full_moratorium
+    effective_amort_base = amortizable_start
+    if mor_mode == "full_moratorium" and grace > 0 and annual_rate > 0:
+        accrued_bal = balance * ((1.0 + annual_rate) ** grace)
+        effective_amort_base = max(0.0, accrued_bal - balloon_target)
 
     pmt_price = 0.0
     if sys_mode != "sac":
         if annual_rate > 0:
-            pmt_price = balance * (annual_rate * ((1 + annual_rate) ** repay_years)) / (((1 + annual_rate) ** repay_years) - 1)
+            pmt_price = effective_amort_base * (annual_rate * ((1 + annual_rate) ** repay_years)) / (((1 + annual_rate) ** repay_years) - 1)
+            pmt_price += balloon_target * annual_rate
         else:
-            pmt_price = balance / repay_years
+            pmt_price = effective_amort_base / repay_years
 
-    sac_principal = balance / repay_years
+    sac_weights = [(1.0 + su_pct) ** k for k in range(repay_years)]
+    sac_w_sum = sum(sac_weights) or 1.0
 
     for t in range(1, term_years + 1):
         opening = round(balance, 2)
         interest_r = round(opening * max(0.0, annual_rate), 2)
         if t <= grace:
-            amort_r = 0.0
+            if mor_mode == "full_moratorium":
+                amort_r = 0.0
+                payment_r = 0.0
+                closing_r = round(opening + interest_r, 2)
+            else:
+                amort_r = 0.0
+                payment_r = interest_r
+                closing_r = opening
+        elif t == term_years:
+            amort_r = opening
+            payment_r = round(amort_r + interest_r, 2)
+            closing_r = 0.0
         elif sys_mode == "sac":
-            if t == term_years:
-                amort_r = opening
-            else:
-                amort_r = min(opening, round(sac_principal, 2))
+            rep_idx = t - grace - 1
+            step_amt = effective_amort_base * (sac_weights[rep_idx] / sac_w_sum)
+            amort_r = min(max(0.0, opening - balloon_target), round(step_amt, 2))
+            payment_r = round(amort_r + interest_r, 2)
+            closing_r = max(0.0, round(opening - amort_r, 2))
         else:
-            if t == term_years:
-                amort_r = opening
-            else:
-                amort_r = min(opening, max(0.0, round(pmt_price - interest_r, 2)))
+            amort_r = min(max(0.0, opening - balloon_target), max(0.0, round(pmt_price - interest_r, 2)))
+            payment_r = round(amort_r + interest_r, 2)
+            closing_r = max(0.0, round(opening - amort_r, 2))
 
-        payment_r = round(amort_r + interest_r, 2)
-        closing_r = max(0.0, round(opening - amort_r, 2))
         schedule.append(
             {
                 "year": t,
@@ -208,6 +242,70 @@ def build_amortization_schedule(
         )
         balance = closing_r
     return schedule
+
+
+def compute_vat_working_capital_impact(
+    revenues: list[float],
+    opex: list[float],
+    capex_by_year: list[float],
+    *,
+    vat_rate_pct: float = 14.0,
+    recoverable: bool = True,
+    refund_lag_days: int = 60,
+) -> list[dict[str, float]]:
+    """Calcula impacto de IVA/VAT (saída, entrada, crédito fiscal e capital de giro)."""
+    rate = max(0.0, float(vat_rate_pct)) / 100.0
+    lag_frac = min(1.0, max(0.0, float(refund_lag_days) / 365.0))
+    n = max(len(revenues), len(opex), len(capex_by_year))
+    out: list[dict[str, float]] = []
+    for i in range(n):
+        rev = float(revenues[i]) if i < len(revenues) else 0.0
+        ox = float(opex[i]) if i < len(opex) else 0.0
+        cx = float(capex_by_year[i]) if i < len(capex_by_year) else 0.0
+        out_vat = round(rev * rate, 2) if recoverable else 0.0
+        in_vat = round((ox + cx) * rate, 2)
+        if recoverable:
+            net_payable = round(out_vat - in_vat, 2)
+            refund_pending = round(abs(net_payable) * lag_frac, 2) if net_payable < 0 else 0.0
+            non_recoverable_cost = 0.0
+        else:
+            net_payable = 0.0
+            refund_pending = 0.0
+            non_recoverable_cost = in_vat
+        out.append(
+            {
+                "year": i,
+                "output_vat": out_vat,
+                "input_vat": in_vat,
+                "net_vat_payable": net_payable,
+                "vat_wc_tie_up": refund_pending,
+                "non_recoverable_vat_cost": non_recoverable_cost,
+            }
+        )
+    return out
+
+
+def build_replacement_capex_series(
+    horizon_years: int,
+    asset_schedules: list[dict[str, Any]],
+) -> list[float]:
+    """Gera série anual (t=0..horizon) de CAPEX de substituição por classe de activo.
+
+    Cada item em ``asset_schedules`` aceita ``{"name", "cost", "cycle_years"}``
+    (ex.: TI a cada 3 anos, Frota a cada 5 anos, Geradores a cada 7 anos).
+    """
+    h = max(0, int(horizon_years))
+    series = [0.0] * (h + 1)
+    for asset in asset_schedules or []:
+        cost = max(0.0, float(asset.get("cost") or 0.0))
+        cycle = int(asset.get("cycle_years") or 0)
+        if cost <= 0 or cycle <= 0:
+            continue
+        yr = cycle
+        while yr <= h:
+            series[yr] = round(series[yr] + cost, 2)
+            yr += cycle
+    return series
 
 
 def safe_div(a: float, b: float, default: float = 0.0) -> float:

@@ -35,6 +35,15 @@ def list_public_plans():
     return resp, 200
 
 
+@subscriptions_bp.get("/plans/payment-methods")
+def list_country_payment_methods():
+    """Lista os meios de pagamento elegíveis e activos para o país (P2.1 Pan-África)."""
+    from app.infrastructure.payments.panafrican_payment_gateway import list_payment_methods_for_country
+
+    country = (request.args.get("country") or "AO").strip().upper()
+    return jsonify(list_payment_methods_for_country(country)), 200
+
+
 @subscriptions_bp.get("/plans/checkout-preview")
 def checkout_preview():
     try:

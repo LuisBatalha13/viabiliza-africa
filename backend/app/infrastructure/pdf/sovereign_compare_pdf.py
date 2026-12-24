@@ -193,7 +193,13 @@ def generate_sovereign_compare_pdf(
         )
     )
 
-    doc.build(story)
+    from app.infrastructure.pdf.market_pdf_chrome import (
+        compute_short_sha256,
+        make_institutional_canvas_factory,
+    )
+
+    sig_hash = compute_short_sha256(f"sovereign|{bm_code}|{len(comparison.get('items') or [])}|{summary.get('avg_yield_pct', 0)}")
+    doc.build(story, canvasmaker=make_institutional_canvas_factory("Comparação Soberana · Dívida Pública", sig_hash))
     date_tag = datetime.now(timezone.utc).strftime("%Y%m%d")
     prefix = tr(
         "Viabiliza_Markets_Comparacao_Soberana",
