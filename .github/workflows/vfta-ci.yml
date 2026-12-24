@@ -48,6 +48,7 @@ jobs:
             tests.test_price_pipeline_and_excel_irr \
             tests.test_quant_recs_1_to_6 \
             tests.test_wizard_debt_seasonality_and_depr \
+            tests.test_price_obs_and_sla_cron \
             tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \

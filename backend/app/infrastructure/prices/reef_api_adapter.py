@@ -79,7 +79,7 @@ def fetch_reef_prices(
 
     normalized = normalize_and_validate_price_batch(
         mapped,
-        source_id=f"REEF_API_{country.upper()}",
+        source_id="REEF_API_AGGREGATOR",
         country=country,
         currency=currency,
         quality_class="D6",

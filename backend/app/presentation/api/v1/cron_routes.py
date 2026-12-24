@@ -10,9 +10,16 @@ from typing import Any
 from flask import Blueprint, current_app, g, jsonify, request
 
 from app.application.services import fx_service
+from app.application.services.market_alert_evaluator import evaluate_market_alerts_for_container
+from app.application.services.price_observatory_service import (
+    get_integrations_status,
+    persist_price_batch_to_observatory,
+    run_source_sla_check,
+)
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
-from app.application.services.market_alert_evaluator import evaluate_market_alerts_for_container
+from app.infrastructure.prices.apify_jumia_adapter import fetch_jumia_prices_via_apify
+from app.infrastructure.prices.reef_api_adapter import fetch_reef_prices
 from app.infrastructure.market_data.market_feed_adapter import (
     sync_bodiva_bna_daily_feed,
     sync_yahoo_delayed_quotes,
@@ -144,6 +151,57 @@ def _run_agenda_job(container: Container) -> dict[str, Any]:
         return {"agenda_alerts": {"error": "agenda_alerts_failed"}}
 
 
+def _get_sb_client(container: Container) -> Any:
+    return getattr(getattr(container, "market_repository", None), "_client", None)
+
+
+def _run_sla_job(container: Container) -> dict[str, Any]:
+    try:
+        return {"source_sla": run_source_sla_check(_get_sb_client(container), send_trello=True)}
+    except Exception as exc:
+        current_app.logger.warning("Cron source SLA check failed: %s", exc)
+        return {"source_sla": {"error": "source_sla_failed"}}
+
+
+def _run_prices_job(container: Container) -> dict[str, Any]:
+    """Recolhe preços Apify/ReefAPI apenas quando as respectivas chaves existem (fail-closed)."""
+    sb = _get_sb_client(container)
+    out: dict[str, Any] = {}
+    if (os.getenv("APIFY_API_TOKEN") or "").strip():
+        try:
+            batch = fetch_jumia_prices_via_apify(country="NG", search_query="arroz 5kg", max_items=15)
+            if batch.get("ok"):
+                out["apify_jumia"] = {
+                    **batch.get("stats", {}),
+                    **persist_price_batch_to_observatory(sb, batch),
+                }
+            else:
+                out["apify_jumia"] = {"ok": False, "error": batch.get("error")}
+        except Exception as exc:
+            current_app.logger.warning("Cron Apify price sync failed: %s", exc)
+            out["apify_jumia"] = {"error": "apify_price_sync_failed"}
+    else:
+        out["apify_jumia"] = {"skipped": True, "reason": "APIFY_API_TOKEN não configurada"}
+
+    if (os.getenv("REEF_API_KEY") or "").strip():
+        try:
+            batch = fetch_reef_prices(endpoint_path="products/search", query="cement", country="AO", currency="USD")
+            if batch.get("ok"):
+                out["reef_api"] = {
+                    **batch.get("stats", {}),
+                    **persist_price_batch_to_observatory(sb, batch),
+                }
+            else:
+                out["reef_api"] = {"ok": False, "error": batch.get("error")}
+        except Exception as exc:
+            current_app.logger.warning("Cron ReefAPI price sync failed: %s", exc)
+            out["reef_api"] = {"error": "reef_price_sync_failed"}
+    else:
+        out["reef_api"] = {"skipped": True, "reason": "REEF_API_KEY não configurada"}
+
+    return {"price_observatory": out}
+
+
 _CRON_JOB_RUNNERS = {
     "fx": _run_fx_job,
     "markets": _run_markets_job,
@@ -151,6 +209,8 @@ _CRON_JOB_RUNNERS = {
     "alerts": _run_alerts_job,
     "payments": _run_payments_job,
     "agenda": _run_agenda_job,
+    "sla": _run_sla_job,
+    "prices": _run_prices_job,
 }
 
 
@@ -189,6 +249,23 @@ def cron_reconcile_payments():
 @cron_bp.route("/agenda-alerts", methods=["GET", "POST"])
 def cron_agenda_alerts():
     return _dispatch_cron_jobs(["agenda"])
+
+
+@cron_bp.route("/check-sla", methods=["GET", "POST"])
+def cron_check_sla():
+    return _dispatch_cron_jobs(["sla"])
+
+
+@cron_bp.route("/sync-prices", methods=["GET", "POST"])
+def cron_sync_prices():
+    return _dispatch_cron_jobs(["prices"])
+
+
+@cron_bp.route("/integrations-status", methods=["GET"])
+def cron_integrations_status():
+    if not _is_cron_authorized():
+        return jsonify({"error": "Unauthorized cron trigger"}), 401
+    return jsonify(get_integrations_status()), 200
 
 
 @cron_bp.route("/sync-all", methods=["GET", "POST"])
