@@ -132,6 +132,10 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     LOG_TABLE = "execution_progress_log"
     CHANGE_TABLE = "execution_change_request"
     COV_TABLE = "execution_covenant_rule"
+    _BASE_COLS = "id,project_id,version,is_active,approval_source,approved_by,approved_at,currency,baseline_capex_total,baseline_opex_annual,baseline_revenue_y1,target_npv,target_irr_pct,target_payback_years,target_dscr,capex_items_json,opex_items_json,revenue_items_json,wbs_tasks_json,cashflow_forecast_json,baseline_hash,notes,created_at,updated_at"
+    _LOG_COLS = "id,project_id,baseline_id,task_id,wbs_code,cost_code,cost_group,period_label,physical_pct,planned_value,earned_value,committed_amount,actual_cost,revenue_actual,evidence_ref,notes,logged_by,logged_at,created_at,updated_at"
+    _CHANGE_COLS = "id,project_id,baseline_id,request_type,title,justification,wbs_code,cost_code,delta_capex,delta_opex_annual,delta_days,simulated_npv,simulated_irr_pct,simulated_dscr,status,requested_by,decided_by,decided_at,decision_notes,created_at,updated_at"
+    _COV_COLS = "id,project_id,code,title,metric_key,operator,threshold_value,blocks_disbursement,status,last_evaluated_value,last_evaluated_at,created_at,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -139,7 +143,7 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     def get_active_baseline(self, project_id: UUID) -> ExecutionBaseline | None:
         res = (
             self._client.table(self.BASE_TABLE)
-            .select("*")
+            .select(self._BASE_COLS)
             .eq("project_id", str(project_id))
             .eq("is_active", True)
             .order("version", desc=True)
@@ -152,7 +156,7 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     def list_baselines(self, project_id: UUID) -> list[ExecutionBaseline]:
         res = (
             self._client.table(self.BASE_TABLE)
-            .select("*")
+            .select(self._BASE_COLS)
             .eq("project_id", str(project_id))
             .order("version", desc=True)
             .execute()
@@ -219,7 +223,7 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     def list_progress_logs(self, project_id: UUID, *, limit: int = 200) -> list[ExecutionProgressLog]:
         res = (
             self._client.table(self.LOG_TABLE)
-            .select("*")
+            .select(self._LOG_COLS)
             .eq("project_id", str(project_id))
             .order("logged_at", desc=True)
             .limit(limit)
@@ -274,7 +278,7 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     def list_change_requests(self, project_id: UUID) -> list[ExecutionChangeRequest]:
         res = (
             self._client.table(self.CHANGE_TABLE)
-            .select("*")
+            .select(self._CHANGE_COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .execute()
@@ -284,7 +288,7 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     def get_change_request(self, change_id: UUID) -> ExecutionChangeRequest | None:
         res = (
             self._client.table(self.CHANGE_TABLE)
-            .select("*")
+            .select(self._CHANGE_COLS)
             .eq("id", str(change_id))
             .limit(1)
             .execute()
@@ -362,7 +366,7 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     def list_covenants(self, project_id: UUID) -> list[ExecutionCovenantRule]:
         res = (
             self._client.table(self.COV_TABLE)
-            .select("*")
+            .select(self._COV_COLS)
             .eq("project_id", str(project_id))
             .order("code")
             .execute()
@@ -422,7 +426,7 @@ class SupabaseInvestControlRepository(IInvestControlRepository):
     def list_projects_with_active_baseline(self) -> list[ExecutionBaseline]:
         res = (
             self._client.table(self.BASE_TABLE)
-            .select("*")
+            .select(self._BASE_COLS)
             .eq("is_active", True)
             .order("approved_at", desc=True)
             .execute()

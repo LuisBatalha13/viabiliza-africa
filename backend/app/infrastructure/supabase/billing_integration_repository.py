@@ -31,13 +31,14 @@ def _map(row: dict) -> ProjectBillingIntegration:
 
 
 class SupabaseProjectBillingIntegrationRepository(IProjectBillingIntegrationRepository):
+    _COLS = "id,project_id,erp_label,connection_status,api_key_hint,api_key_hash,last_sync_at,last_hash,latest_snapshot,created_at,updated_at"
     def __init__(self, client: Client) -> None:
         self._db = client
 
     def find_by_project(self, project_id: UUID) -> ProjectBillingIntegration | None:
         row = get_single_row(
             self._db.table("project_billing_integration")
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .limit(1)
         )
@@ -46,7 +47,7 @@ class SupabaseProjectBillingIntegrationRepository(IProjectBillingIntegrationRepo
     def find_by_api_key_hash(self, api_key_hash: str) -> ProjectBillingIntegration | None:
         row = get_single_row(
             self._db.table("project_billing_integration")
-            .select("*")
+            .select(self._COLS)
             .eq("api_key_hash", api_key_hash)
             .limit(1)
         )
@@ -57,7 +58,7 @@ class SupabaseProjectBillingIntegrationRepository(IProjectBillingIntegrationRepo
             return {}
         ids = [str(i) for i in project_ids]
         rows = get_rows(
-            self._db.table("project_billing_integration").select("*").in_("project_id", ids)
+            self._db.table("project_billing_integration").select(self._COLS).in_("project_id", ids)
         )
         return {UUID(r["project_id"]): _map(r) for r in rows}
 
@@ -84,14 +85,14 @@ class SupabaseProjectBillingIntegrationRepository(IProjectBillingIntegrationRepo
         if existing is None:
             payload.setdefault("connection_status", "integrating")
             row = get_single_row(
-                self._db.table("project_billing_integration").insert(payload).select("*")
+                self._db.table("project_billing_integration").insert(payload).select(self._COLS)
             )
         else:
             row = get_single_row(
                 self._db.table("project_billing_integration")
                 .update(payload)
                 .eq("project_id", str(project_id))
-                .select("*")
+                .select(self._COLS)
             )
         return _map(row)
 
@@ -123,13 +124,13 @@ class SupabaseProjectBillingIntegrationRepository(IProjectBillingIntegrationRepo
         }
         if existing is None:
             row = get_single_row(
-                self._db.table("project_billing_integration").insert(upsert_payload).select("*")
+                self._db.table("project_billing_integration").insert(upsert_payload).select(self._COLS)
             )
         else:
             row = get_single_row(
                 self._db.table("project_billing_integration")
                 .update(upsert_payload)
                 .eq("project_id", str(project_id))
-                .select("*")
+                .select(self._COLS)
             )
         return _map(row)
