@@ -218,9 +218,17 @@ class TestDST001RoutesSecurity(unittest.TestCase):
 
         sbx = client.post("/api/v1/markets/industrias/sandbox/analyze", json={"n_days": 8})
         self.assertEqual(sbx.status_code, 200)
-        self.assertTrue(sbx.get_json()["sandbox_mode"])
-        self.assertEqual(sbx.get_json()["quality_class"], "D5")
-        self.assertFalse(sbx.get_json()["persisted_to_production"])
+        sbx_body = sbx.get_json()
+        self.assertTrue(sbx_body["sandbox_mode"])
+        self.assertEqual(sbx_body["quality_class"], "D5")
+        self.assertFalse(sbx_body["persisted_to_production"])
+        self.assertIn("SANDBOX", sbx_body.get("social_brief_text", ""))
+        self.assertIn("Luis José João Batalha", sbx_body.get("social_brief_text", ""))
+
+        pdf_resp = client.post("/api/v1/markets/industrias/sandbox/report.pdf", json={"n_days": 8})
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertTrue(pdf_resp.data.startswith(b"%PDF-"))
+        self.assertGreater(len(pdf_resp.data), 1500)
 
         blocked_d5 = client.post(
             "/api/v1/markets/industrias/excel/commit",

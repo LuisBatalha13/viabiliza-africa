@@ -120,6 +120,10 @@ class SupabaseImportRepository(IImportRepository):
     STATS_TABLE = "import_statistics"
     RULES_TABLE = "import_alert_rules"
     ALERTS_TABLE = "import_alerts"
+    _CATS_COLS = "code,created_at,default_conversion_rate,is_applicable,mapped_sectors,name_en,name_pt,primary_upstream_sectors,secondary_downstream_sectors,sort_order"
+    _STATS_COLS = "category_code,continent_share,created_at,created_by,data_status,exchange_rate_bna,hs_code,id,import_value_aoa,import_value_usd,origin_country_top5,period,period_date,period_type,product_label,source,source_document,structure_pct,updated_at,yoy_growth"
+    _ALERTS_COLS = "acknowledged_at,acknowledged_by,alert_type,category_code,commodity_tag,created_at,dedup_key,id,metrics,province,recommendation,severity,status,summary,title,triggered_by,updated_at"
+    _RULES_COLS = "category_code,created_at,id,is_active,notify_in_app,province,rule_type,threshold_value,updated_at,user_id"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -127,7 +131,7 @@ class SupabaseImportRepository(IImportRepository):
     def list_categories(self) -> list[IneImportCategory]:
         res = (
             self._client.table(self.CATS_TABLE)
-            .select("*")
+            .select(self._CATS_COLS)
             .order("sort_order")
             .execute()
         )
@@ -143,7 +147,7 @@ class SupabaseImportRepository(IImportRepository):
     ) -> list[ImportStatistic]:
         query = (
             self._client.table(self.STATS_TABLE)
-            .select("*")
+            .select(self._STATS_COLS)
             .order("period_date", desc=True)
             .limit(limit)
         )
@@ -264,7 +268,7 @@ class SupabaseImportRepository(IImportRepository):
     ) -> list[ImportAlert]:
         query = (
             self._client.table(self.ALERTS_TABLE)
-            .select("*")
+            .select(self._ALERTS_COLS)
             .order("created_at", desc=True)
             .limit(limit)
         )
@@ -291,7 +295,7 @@ class SupabaseImportRepository(IImportRepository):
     ) -> tuple[ImportAlert, bool]:
         existing = get_single_row(
             self._client.table(self.ALERTS_TABLE)
-            .select("*")
+            .select(self._ALERTS_COLS)
             .eq("dedup_key", dedup_key)
             .limit(1)
             .execute()
@@ -359,7 +363,7 @@ class SupabaseImportRepository(IImportRepository):
     ) -> list[ImportAlertRule]:
         query = (
             self._client.table(self.RULES_TABLE)
-            .select("*")
+            .select(self._RULES_COLS)
             .order("created_at", desc=True)
         )
         if user_id:

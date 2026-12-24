@@ -1,4 +1,4 @@
-import { apiBlob, apiRequest, apiUpload } from "@/lib/api/http-client";
+import { apiBlob, apiBlobPost, apiRequest, apiUpload } from "@/lib/api/http-client";
 
 export type IndustriasVintage = "provisorio" | "semanal_definitivo" | "mensal_fechado";
 export type IndustriasEnv = "sandbox" | "production";
@@ -118,6 +118,7 @@ export interface IndustriasSandboxResponse extends IndustriasChainResult {
   sandbox_mode: boolean;
   simulated_data: boolean;
   warning_banner: string;
+  social_brief_text?: string;
   persisted_to_production: boolean;
   alert_summary: {
     verde: number;
@@ -204,6 +205,14 @@ export const industriasApi = {
       },
       true,
     );
+  },
+
+  sandboxReportPdf(params: { n_days?: number; auto_restart_rule?: boolean; rebase_to_base_month_mean?: boolean }) {
+    return apiBlobPost("/markets/industrias/sandbox/report.pdf", {
+      n_days: params.n_days ?? 12,
+      auto_restart_rule: params.auto_restart_rule ?? true,
+      rebase_to_base_month_mean: params.rebase_to_base_month_mean ?? false,
+    });
   },
 
   excelCommit(file: File, datasetEnv: IndustriasEnv, qualityClass: IndustriasQualityClass) {

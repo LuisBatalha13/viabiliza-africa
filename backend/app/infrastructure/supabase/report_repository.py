@@ -71,6 +71,7 @@ class FileReportStorage:
 
 class SupabaseReportRepository(IReportRepository):
     TABLE = "reports"
+    _COLS = "created_at,currency,file_size_bytes,generated_by,id,language,metadata,pdf_storage_path,project_id,qr_code_data,qr_code_image,report_type,title,verification_hash"
     STORAGE_BUCKET = os.getenv("SUPABASE_REPORTS_BUCKET", "reports").strip() or "reports"
 
     def __init__(self, client: Client, storage: FileReportStorage | None = None) -> None:
@@ -122,7 +123,7 @@ class SupabaseReportRepository(IReportRepository):
 
     def find_by_id(self, report_id: UUID) -> Report | None:
         response = (
-            self._client.table(self.TABLE).select("*").eq("id", str(report_id)).limit(1).execute()
+            self._client.table(self.TABLE).select(self._COLS).eq("id", str(report_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return _map_report(row) if row else None
@@ -130,7 +131,7 @@ class SupabaseReportRepository(IReportRepository):
     def find_by_project(self, project_id: UUID, *, limit: int = 20) -> list[Report]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .limit(limit)
@@ -141,7 +142,7 @@ class SupabaseReportRepository(IReportRepository):
     def find_by_verification_hash(self, verification_hash: str) -> Report | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("verification_hash", verification_hash)
             .limit(1)
             .execute()
@@ -208,13 +209,14 @@ class SupabaseReportRepository(IReportRepository):
 
 class SupabaseReportShareRepository(IReportShareRepository):
     TABLE = "report_share_links"
+    _COLS = "created_at,created_by,expires_at,id,report_id,token"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_by_token(self, token: str) -> ReportShareLink | None:
         response = (
-            self._client.table(self.TABLE).select("*").eq("token", token).limit(1).execute()
+            self._client.table(self.TABLE).select(self._COLS).eq("token", token).limit(1).execute()
         )
         row = get_single_row(response)
         if not row:
@@ -256,6 +258,7 @@ class SupabaseReportShareRepository(IReportShareRepository):
 
 class SupabaseBankSubmissionRepository(IBankSubmissionRepository):
     TABLE = "bank_report_submissions"
+    _COLS = "bank_code,created_at,external_ref,id,project_id,report_id,request_payload,response_payload,status,submitted_by"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -300,7 +303,7 @@ class SupabaseBankSubmissionRepository(IBankSubmissionRepository):
     def find_by_project(self, project_id: UUID, *, limit: int = 20) -> list[BankReportSubmission]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .order("created_at", desc=True)
             .limit(limit)
