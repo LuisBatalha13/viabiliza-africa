@@ -31,6 +31,7 @@ def _map_row(row: dict) -> AnalystOfficeMember:
 
 class SupabaseAnalystOfficeRepository(IAnalystOfficeRepository):
     TABLE = "analyst_office_members"
+    _COLS = "created_at,email,full_name,id,job_title,notes,owner_id,status,updated_at,user_id"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -62,7 +63,7 @@ class SupabaseAnalystOfficeRepository(IAnalystOfficeRepository):
     def find_by_id(self, member_id: UUID) -> AnalystOfficeMember | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(member_id))
             .limit(1)
             .execute()
@@ -71,7 +72,7 @@ class SupabaseAnalystOfficeRepository(IAnalystOfficeRepository):
         return _map_row(row) if row else None
 
     def find_by_owner(self, owner_id: UUID, *, include_archived: bool = False) -> list[AnalystOfficeMember]:
-        query = self._client.table(self.TABLE).select("*").eq("owner_id", str(owner_id))
+        query = self._client.table(self.TABLE).select(self._COLS).eq("owner_id", str(owner_id))
         if not include_archived:
             query = query.eq("status", "active")
         response = query.order("full_name").execute()
@@ -80,7 +81,7 @@ class SupabaseAnalystOfficeRepository(IAnalystOfficeRepository):
     def find_by_owner_and_email(self, owner_id: UUID, email: str) -> AnalystOfficeMember | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("owner_id", str(owner_id))
             .eq("email", email.strip().lower())
             .eq("status", "active")

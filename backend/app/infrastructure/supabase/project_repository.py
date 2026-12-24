@@ -74,6 +74,7 @@ class SupabaseProjectRepository(IProjectRepository):
 
     TABLE = "projects"
     SHARES_TABLE = "project_shares"
+    _COLS = "aipex_incentives,bank_branch,bank_code,bank_rate_label,bank_rate_source_url,bankable_dossier,client_company_id,commodity_tags,company_activity,company_address,company_email,company_latitude,company_longitude,company_municipality,company_name,company_phone,company_province,company_tax_id,company_website,core_values,country,created_at,currency,deleted_at,description,discount_rate,financing_type,geo_telemetry,geocode_source,geocode_verified,has_approved_budget,hs_code,id,investment_amount,loan_term_months,matched_import_categories,mission,name,opportunity_profile,owner_id,project_horizon_years,project_mode,promoter_type,rep_email,rep_full_name,rep_id_number,rep_phone,rep_role,risk_register,sector,status,strategic_generated_at,study_tier,swot_analysis,updated_at,vim_stage,viri_assessment,vision"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -81,7 +82,7 @@ class SupabaseProjectRepository(IProjectRepository):
     def find_by_id(self, project_id: UUID, *, include_deleted: bool = False) -> Project | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("id", str(project_id))
             .limit(1)
             .execute()
@@ -101,7 +102,7 @@ class SupabaseProjectRepository(IProjectRepository):
             return []
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .in_("id", [str(pid) for pid in project_ids])
             .execute()
         )
@@ -153,7 +154,7 @@ class SupabaseProjectRepository(IProjectRepository):
         limit: int = 20,
         offset: int = 0,
     ) -> list[Project]:
-        query = self._client.table(self.TABLE).select("*")
+        query = self._client.table(self.TABLE).select(self._COLS)
 
         if not filters.include_deleted:
             query = query.is_("deleted_at", "null")

@@ -93,6 +93,7 @@ def _clean_payload(fields: dict) -> dict:
 
 class SupabaseIpoMandateRepository(IIpoMandateRepository):
     TABLE = "ipo_mandates"
+    _COLS = "auditor_name,client_company_id,company_name,country,created_at,currency,exchange_code,historical_financials,id,is_fintech,last_calculated_at,last_valuation_result,lead_coordinator,legal_advisor,listing_segment,owner_id,project_id,readiness_checklist,sector,status,updated_at,valuation_inputs"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -110,7 +111,7 @@ class SupabaseIpoMandateRepository(IIpoMandateRepository):
     def list_by_owner(self, owner_id: UUID) -> list[IpoMandate]:
         res = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("owner_id", str(owner_id))
             .neq("status", "archived")
             .order("updated_at", desc=True)
@@ -119,14 +120,14 @@ class SupabaseIpoMandateRepository(IIpoMandateRepository):
         return [_map_row(r) for r in get_rows(res)]
 
     def find_by_id(self, mandate_id: UUID) -> IpoMandate | None:
-        res = self._client.table(self.TABLE).select("*").eq("id", str(mandate_id)).execute()
+        res = self._client.table(self.TABLE).select(self._COLS).eq("id", str(mandate_id)).execute()
         row = get_single_row(res)
         return _map_row(row) if row else None
 
     def find_by_project_id(self, project_id: UUID, *, owner_id: UUID | None = None) -> IpoMandate | None:
         q = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("project_id", str(project_id))
             .neq("status", "archived")
         )
