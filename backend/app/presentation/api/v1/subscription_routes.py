@@ -1,3 +1,4 @@
+import time
 from uuid import UUID
 
 from flask import Blueprint, g, jsonify, request
@@ -13,12 +14,25 @@ from app.presentation.schemas.subscription_schemas import (
 
 subscriptions_bp = Blueprint("subscriptions", __name__, url_prefix="/api/v1")
 
+_PUBLIC_PLANS_CACHE: dict[str, object] = {"ts": 0.0, "payload": None}
+_PUBLIC_PLANS_TTL_SEC = 300.0
+
 
 @subscriptions_bp.get("/plans")
 def list_public_plans():
+    now = time.monotonic()
+    cached = _PUBLIC_PLANS_CACHE.get("payload")
+    if cached is not None and (now - float(_PUBLIC_PLANS_CACHE.get("ts") or 0.0)) < _PUBLIC_PLANS_TTL_SEC:
+        resp = jsonify(cached)
+        resp.headers["Cache-Control"] = "public, max-age=60, s-maxage=300"
+        return resp, 200
     container: Container = subscriptions_bp.container  # type: ignore[attr-defined]
     result = container.list_public_plans_use_case.execute()
-    return jsonify(result), 200
+    _PUBLIC_PLANS_CACHE["payload"] = result
+    _PUBLIC_PLANS_CACHE["ts"] = now
+    resp = jsonify(result)
+    resp.headers["Cache-Control"] = "public, max-age=60, s-maxage=300"
+    return resp, 200
 
 
 @subscriptions_bp.get("/plans/checkout-preview")

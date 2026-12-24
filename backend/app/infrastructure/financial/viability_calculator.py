@@ -1132,8 +1132,9 @@ class ViabilityCalculator(IFinancialCalculator):
         cf.expansion_summary = _compute_expansion_summary(
             assumptions, cf, horizon_years, tax, disc_dec, equity_capital, debt
         )
+        _proj_ccy = (getattr(assumptions, "currency", None) or "AOA").strip().upper() or "AOA"
         cf.dual_currency_summary = _compute_dual_currency_summary(
-            assumptions, cf, "AOA", debt
+            assumptions, cf, _proj_ccy, debt
         )
         return cf
 
