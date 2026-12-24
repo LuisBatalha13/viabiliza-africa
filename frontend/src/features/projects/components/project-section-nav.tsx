@@ -38,7 +38,7 @@ export function ProjectSectionNav({
             type="button"
             onClick={() => onChange(section.id)}
             className={cn(
-              "inline-flex items-center gap-1 rounded-lg font-medium transition-all duration-200",
+              "inline-flex items-center gap-1 rounded-lg font-medium transition-colors duration-200",
               dense ? "px-2 py-1 text-xs" : "gap-1.5 px-3 py-2 text-sm",
               isActive
                 ? "bg-white text-teal-800 shadow-sm ring-1 ring-teal-100"

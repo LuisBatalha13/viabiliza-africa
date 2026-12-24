@@ -29,7 +29,7 @@ export function FormStepper({ steps, currentStep, className }: FormStepperProps)
       <div className="relative mb-8 hidden md:block">
         <div className="absolute left-0 right-0 top-5 h-0.5 bg-zinc-200" />
         <div
-          className="absolute left-0 top-5 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500 ease-out"
+          className="absolute left-0 top-5 h-0.5 bg-gradient-to-r from-emerald-500 to-teal-500 transition-[width,background-color,opacity] duration-500 ease-out"
           style={{ width: `${progress}%` }}
         />
         <ol className="relative flex justify-between">
@@ -40,7 +40,7 @@ export function FormStepper({ steps, currentStep, className }: FormStepperProps)
               <li key={step.id} className="flex flex-col items-center gap-2">
                 <div
                   className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-full border-2 bg-white shadow-sm transition-all duration-300",
+                    "flex h-10 w-10 items-center justify-center rounded-full border-2 bg-white shadow-sm transition-colors duration-300",
                     done && "border-emerald-500 bg-emerald-500 text-white",
                     active && "border-emerald-500 bg-white text-emerald-700 ring-4 ring-emerald-100",
                     !done && !active && "border-zinc-200 text-zinc-400",
@@ -81,7 +81,7 @@ export function FormStepper({ steps, currentStep, className }: FormStepperProps)
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-zinc-200">
           <div
-            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-all duration-500"
+            className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 transition-[width,background-color,opacity] duration-500"
             style={{ width: `${((currentStep + 1) / steps.length) * 100}%` }}
           />
         </div>

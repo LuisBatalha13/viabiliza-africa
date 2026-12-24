@@ -111,24 +111,25 @@ def _map_subscription(row: dict) -> UserSubscription:
 
 class SupabaseScrapingSourceAdminRepository(IScrapingSourceAdminRepository):
     TABLE = "scraping_sources"
+    _COLS = "id,code,name,base_url,is_active,description,country,config,created_at,updated_at,updated_by"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_all(self) -> list[ScrapingSourceConfig]:
-        response = self._client.table(self.TABLE).select("*").order("name").execute()
+        response = self._client.table(self.TABLE).select(self._COLS).order("name").execute()
         return [_map_scraping_source(r) for r in get_rows(response)]
 
     def find_by_id(self, source_id: UUID) -> ScrapingSourceConfig | None:
         response = (
-            self._client.table(self.TABLE).select("*").eq("id", str(source_id)).limit(1).execute()
+            self._client.table(self.TABLE).select(self._COLS).eq("id", str(source_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return _map_scraping_source(row) if row else None
 
     def find_by_code(self, code: str) -> ScrapingSourceConfig | None:
         response = (
-            self._client.table(self.TABLE).select("*").eq("code", code).limit(1).execute()
+            self._client.table(self.TABLE).select(self._COLS).eq("code", code).limit(1).execute()
         )
         row = get_single_row(response)
         return _map_scraping_source(row) if row else None
@@ -204,18 +205,19 @@ class SupabaseScrapingSourceAdminRepository(IScrapingSourceAdminRepository):
 
 class SupabaseIntegrationSettingsRepository(IIntegrationSettingsRepository):
     TABLE = "integration_settings"
+    _COLS = "id,integration_key,settings,is_active,updated_by,updated_at,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_all(self) -> list[IntegrationSetting]:
-        response = self._client.table(self.TABLE).select("*").order("integration_key").execute()
+        response = self._client.table(self.TABLE).select(self._COLS).order("integration_key").execute()
         return [_map_integration(r) for r in get_rows(response)]
 
     def find_by_key(self, key: IntegrationKey) -> IntegrationSetting | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("integration_key", key.value)
             .limit(1)
             .execute()
@@ -256,12 +258,13 @@ class SupabaseIntegrationSettingsRepository(IIntegrationSettingsRepository):
 
 class SupabaseBudgetTemplateRepository(IBudgetTemplateRepository):
     TABLE = "budget_templates"
+    _COLS = "id,code,name,template_type,header_html,footer_html,logo_url,primary_color,fields,is_default,is_active,created_by,created_at,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
 
     def find_all(self, *, active_only: bool = False) -> list[BudgetTemplate]:
-        query = self._client.table(self.TABLE).select("*").order("name")
+        query = self._client.table(self.TABLE).select(self._COLS).order("name")
         if active_only:
             query = query.eq("is_active", True)
         response = query.execute()
@@ -269,13 +272,13 @@ class SupabaseBudgetTemplateRepository(IBudgetTemplateRepository):
 
     def find_by_id(self, template_id: UUID) -> BudgetTemplate | None:
         response = (
-            self._client.table(self.TABLE).select("*").eq("id", str(template_id)).limit(1).execute()
+            self._client.table(self.TABLE).select(self._COLS).eq("id", str(template_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return _map_template(row) if row else None
 
     def find_default(self, template_type: BudgetTemplateType | None = None) -> BudgetTemplate | None:
-        query = self._client.table(self.TABLE).select("*").eq("is_default", True).eq("is_active", True)
+        query = self._client.table(self.TABLE).select(self._COLS).eq("is_default", True).eq("is_active", True)
         response = query.limit(1).execute()
         row = get_single_row(response)
         if not row:
@@ -384,6 +387,8 @@ class SupabaseBudgetTemplateRepository(IBudgetTemplateRepository):
 
 class SupabaseSubscriptionRepository(ISubscriptionRepository):
     PLANS = "subscription_plans"
+    _PLAN_COLS = "id,code,name,description,price_monthly,price_yearly,currency,max_projects,max_users,max_monte_carlo_iterations,features,is_active,display_order,created_at,updated_at"
+    _SUB_COLS = "id,user_id,plan_id,status,starts_at,ends_at,created_by,created_at,updated_at"
     SUBS = "user_subscriptions"
     PROJECTS = "projects"
 
@@ -391,7 +396,7 @@ class SupabaseSubscriptionRepository(ISubscriptionRepository):
         self._client = client
 
     def find_all_plans(self, *, active_only: bool = False) -> list[SubscriptionPlan]:
-        query = self._client.table(self.PLANS).select("*").order("display_order")
+        query = self._client.table(self.PLANS).select(self._PLAN_COLS).order("display_order")
         if active_only:
             query = query.eq("is_active", True)
         response = query.execute()
@@ -399,14 +404,14 @@ class SupabaseSubscriptionRepository(ISubscriptionRepository):
 
     def find_plan_by_id(self, plan_id: UUID) -> SubscriptionPlan | None:
         response = (
-            self._client.table(self.PLANS).select("*").eq("id", str(plan_id)).limit(1).execute()
+            self._client.table(self.PLANS).select(self._PLAN_COLS).eq("id", str(plan_id)).limit(1).execute()
         )
         row = get_single_row(response)
         return _map_plan(row) if row else None
 
     def find_plan_by_code(self, code: str) -> SubscriptionPlan | None:
         response = (
-            self._client.table(self.PLANS).select("*").eq("code", code).limit(1).execute()
+            self._client.table(self.PLANS).select(self._PLAN_COLS).eq("code", code).limit(1).execute()
         )
         row = get_single_row(response)
         return _map_plan(row) if row else None
@@ -470,7 +475,7 @@ class SupabaseSubscriptionRepository(ISubscriptionRepository):
     def find_active_subscription(self, user_id: UUID) -> UserSubscription | None:
         response = (
             self._client.table(self.SUBS)
-            .select("*")
+            .select(self._SUB_COLS)
             .eq("user_id", str(user_id))
             .eq("status", SubscriptionStatus.ACTIVE.value)
             .order("starts_at", desc=True)
@@ -494,7 +499,7 @@ class SupabaseSubscriptionRepository(ISubscriptionRepository):
         limit: int = 50,
         offset: int = 0,
     ) -> list[UserSubscription]:
-        query = self._client.table(self.SUBS).select("*").order("created_at", desc=True)
+        query = self._client.table(self.SUBS).select(self._SUB_COLS).order("created_at", desc=True)
         if user_id:
             query = query.eq("user_id", str(user_id))
         if status:

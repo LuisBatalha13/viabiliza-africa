@@ -453,7 +453,7 @@ export function AdminMarketingPanel() {
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-amber-500 transition-all"
+                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-amber-500 transition-[width,background-color,opacity]"
                       style={{ width: `${Math.max(pct, row.current > 0 ? 4 : 0)}%` }}
                     />
                   </div>

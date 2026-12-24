@@ -452,7 +452,7 @@ export function ProformaGeneratorModal({
                     setTargetBudget(p.value);
                     void handleGenerate(p.value);
                   }}
-                  className={`text-[10px] px-2 py-0.5 rounded-full border transition-all ${
+                  className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${
                     Math.abs(targetBudget - p.value) < 1000
                       ? "bg-teal-700 text-white border-teal-700 font-semibold"
                       : "bg-white text-zinc-600 border-zinc-200 hover:border-teal-400"

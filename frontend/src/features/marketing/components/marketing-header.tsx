@@ -48,7 +48,7 @@ function NavLink({
       {label}
       <span
         className={cn(
-          "absolute bottom-0 left-0 h-0.5 rounded-full bg-gradient-to-r from-[#047857] to-[#c6a43f] transition-all duration-300",
+          "absolute bottom-0 left-0 h-0.5 rounded-full bg-gradient-to-r from-[#047857] to-[#c6a43f] transition-[width,background-color,opacity] duration-300",
           active ? "w-full opacity-100" : "w-0 opacity-0 group-hover:w-full group-hover:opacity-100",
         )}
         aria-hidden
@@ -198,7 +198,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
         />
         <div
           className={cn(
-            "landing-mobile-panel absolute left-0 right-0 top-16 border-b border-zinc-200 bg-white px-4 pb-6 pt-3 shadow-xl transition-all duration-300 ease-out",
+            "landing-mobile-panel absolute left-0 right-0 top-16 border-b border-zinc-200 bg-white px-4 pb-6 pt-3 shadow-xl transition-[transform,opacity,box-shadow,background-color] duration-300 ease-out",
             mobileOpen ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0",
           )}
         >

@@ -48,6 +48,19 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     EXTERNAL_ICP_TABLE = "external_icp_country_cache"
     EXTERNAL_NUMBEO_TABLE = "external_numbeo_cache"
 
+    _PRODUCT_COLS = "id,product_code,name_pt,name_en,category,unit,base_price_aoa,specs,created_at,updated_at,subcategory,item_type,brand,country_origin,active"
+    _PRICE_COLS = "id,product_code,product_name,country_code,province,supplier_name,price,currency,unit,source_type,verified,collected_at,created_at,city,item_type,quantity,exchange_rate,price_usd,buyer,project_id,invoice_reference,confidence_level,quality_status,z_score"
+    _HISTORY_COLS = "id,product_code,country_code,province,period_ym,average_price,minimum_price,maximum_price,currency,sample_count"
+    _FEED_COLS = "id,owner_id,feed_kind,source_system,company_name,period_label,currency,canonical_payload,raw_mapping_stats,created_at"
+    _ALIAS_COLS = "id,alias_normalized,raw_example,product_code,source_system,confidence,created_at"
+    _INVOICE_COLS = "id,owner_id,company_id,company_name,source_system,invoice_number,supplier,country_code,province,city,invoice_date,currency,total_amount,mapped_lines_count,published_observations_count,created_at"
+    _INVOICE_LINE_COLS = "id,invoice_id,product_code,raw_sku,description,quantity,unit,unit_price,net_amount,mapping_confidence,quality_status,z_score,created_at"
+    _BENCHMARK_COLS = "id,product_code,country_code,city,currency,erp_avg,erp_min,erp_max,numbeo_avg,icp_equivalent,market_avg,market_median,market_std_dev,deviation_numbeo,deviation_icp,valid_count,outlier_count,confidence_score,last_update,icp_source,icp_year,numbeo_source"
+    _BUDGET_TPL_COLS = "id,template_code,name_pt,name_en,sector,project_type,project_size,default_capacity,capacity_unit,default_area_m2,default_employees,is_active,created_at"
+    _BUDGET_LINE_COLS = "id,template_id,item_type,wbs_code,category,description,product_code,quantity_formula,unit_cost_formula,unit,cost_center,asset_class,sort_order,created_at"
+    _EXT_ICP_COLS = "country_code,iso3_code,ppp_gdp,ppp_private,wb_exchange_rate,price_level_ratio,private_price_level_ratio,data_year,source_provider,synced_at"
+    _EXT_NUMBEO_COLS = "id,country_code,city,product_code,numbeo_item_name,price_local,currency,contributors,source_provider,synced_at"
+
     def __init__(self, client: Client) -> None:
         self._client = client
         self._seeded_checked = False
@@ -107,7 +120,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
 
     def list_products(self, *, category: str | None = None) -> list[dict[str, Any]]:
         self._ensure_seeded()
-        q = self._client.table(self.PRODUCTS_TABLE).select("*").order("category").order("name_pt")
+        q = self._client.table(self.PRODUCTS_TABLE).select(self._PRODUCT_COLS).order("category").order("name_pt")
         if category and category.lower() != "all":
             q = q.eq("category", category.lower().strip())
         rows = self._fetch_all(q)
@@ -127,7 +140,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         prods = self.list_products(category=category)
         allowed_codes = {p["product_code"] for p in prods}
 
-        q = self._client.table(self.PRICES_TABLE).select("*").order("collected_at", desc=True)
+        q = self._client.table(self.PRICES_TABLE).select(self._PRICE_COLS).order("collected_at", desc=True)
         if country_code and country_code.upper() != "ALL":
             q = q.eq("country_code", country_code.upper().strip())
         if product_code:
@@ -221,7 +234,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         self._ensure_seeded()
         q = (
             self._client.table(self.HISTORY_TABLE)
-            .select("*")
+            .select(self._HISTORY_COLS)
             .eq("product_code", product_code.strip().lower())
             .order("period_ym")
         )
@@ -255,7 +268,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     def list_normalized_feeds(self, *, owner_id: UUID, feed_kind: str | None = None) -> list[dict[str, Any]]:
         q = (
             self._client.table(self.FEEDS_TABLE)
-            .select("*")
+            .select(self._FEED_COLS)
             .eq("owner_id", str(owner_id))
             .order("created_at", desc=True)
             .limit(40)
@@ -398,7 +411,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
 
     def list_product_aliases(self) -> list[dict[str, Any]]:
         try:
-            res = self._client.table(self.ALIASES_TABLE).select("*").order("created_at", desc=True).limit(1000).execute()
+            res = self._client.table(self.ALIASES_TABLE).select(self._ALIAS_COLS).order("created_at", desc=True).limit(1000).execute()
             return get_rows(res)
         except Exception as exc:
             if self._is_missing_vmico_table(exc):
@@ -488,7 +501,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         try:
             h_res = (
                 self._client.table(self.INVOICES_TABLE)
-                .select("*")
+                .select(self._INVOICE_COLS)
                 .eq("owner_id", str(owner_id))
                 .order("created_at", desc=True)
                 .limit(limit)
@@ -502,7 +515,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
             if ids:
                 l_res = (
                     self._client.table(self.INVOICE_LINES_TABLE)
-                    .select("*")
+                    .select(self._INVOICE_LINE_COLS)
                     .in_("invoice_id", ids)
                     .execute()
                 )
@@ -558,7 +571,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         product_code: str | None = None,
     ) -> list[dict[str, Any]]:
         try:
-            q = self._client.table(self.BENCHMARKS_TABLE).select("*").order("last_update", desc=True)
+            q = self._client.table(self.BENCHMARKS_TABLE).select(self._BENCHMARK_COLS).order("last_update", desc=True)
             if country_code and country_code.upper() != "ALL":
                 q = q.eq("country_code", country_code.upper().strip())
             if product_code:
@@ -617,7 +630,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
     def list_budget_templates(self) -> list[dict[str, Any]]:
         seed = get_seed_budget_templates()
         try:
-            res_t = self._client.table(self.BUDGET_TEMPLATES_TABLE).select("*").order("template_code").execute()
+            res_t = self._client.table(self.BUDGET_TEMPLATES_TABLE).select(self._BUDGET_TPL_COLS).order("template_code").execute()
             tpls = get_rows(res_t)
             if not tpls:
                 for tpl in seed:
@@ -635,9 +648,9 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
                         ]
                         self._client.table(self.BUDGET_LINES_TABLE).insert(line_rows).execute()
                 tpls = get_rows(
-                    self._client.table(self.BUDGET_TEMPLATES_TABLE).select("*").order("template_code").execute()
+                    self._client.table(self.BUDGET_TEMPLATES_TABLE).select(self._BUDGET_TPL_COLS).order("template_code").execute()
                 )
-            res_l = self._client.table(self.BUDGET_LINES_TABLE).select("*").order("sort_order").execute()
+            res_l = self._client.table(self.BUDGET_LINES_TABLE).select(self._BUDGET_LINE_COLS).order("sort_order").execute()
             lines_by_tid: dict[str, list[dict[str, Any]]] = {}
             for ln in get_rows(res_l):
                 lines_by_tid.setdefault(str(ln["template_id"]), []).append(ln)
@@ -664,7 +677,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
 
     def list_external_icp_cache(self) -> list[dict[str, Any]]:
         try:
-            res = self._client.table(self.EXTERNAL_ICP_TABLE).select("*").order("country_code").execute()
+            res = self._client.table(self.EXTERNAL_ICP_TABLE).select(self._EXT_ICP_COLS).order("country_code").execute()
             return get_rows(res)
         except Exception as exc:
             if self._is_missing_vmico_table(exc):
@@ -690,7 +703,7 @@ class SupabaseConnectCostRepository(IConnectCostRepository):
         self, *, country_code: str | None = None, city: str | None = None
     ) -> list[dict[str, Any]]:
         try:
-            q = self._client.table(self.EXTERNAL_NUMBEO_TABLE).select("*")
+            q = self._client.table(self.EXTERNAL_NUMBEO_TABLE).select(self._EXT_NUMBEO_COLS)
             if country_code and country_code.upper() != "ALL":
                 q = q.eq("country_code", country_code.upper().strip())
             if city and city.lower() not in ("all", "todas"):

@@ -308,7 +308,7 @@ export function BankableDossierTab({ project }: { project: Project }) {
             <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-zinc-100">
               <div
                 className={cn(
-                  "h-full rounded-full transition-all duration-500",
+                  "h-full rounded-full transition-[width,background-color,opacity] duration-500",
                   diag.bankability_index.overall_score_pct >= 80
                     ? "bg-emerald-600"
                     : diag.bankability_index.overall_score_pct >= 60

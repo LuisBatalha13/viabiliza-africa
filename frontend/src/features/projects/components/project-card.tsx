@@ -42,7 +42,7 @@ export function ProjectCard({
     <Link
       href={`/projects/${project.id}`}
       className={cn(
-        "va-dash-enter group relative block overflow-hidden rounded-xl border bg-gradient-to-br p-[1px] transition-all duration-300",
+        "va-dash-enter group relative block overflow-hidden rounded-xl border bg-gradient-to-br p-[1px] transition-[background-color,border-color,color,box-shadow,transform] duration-300",
         "hover:-translate-y-1 hover:shadow-lg hover:shadow-teal-500/10",
         highlight ? "va-row-highlight ring-2 ring-teal-400/40" : accent,
       )}

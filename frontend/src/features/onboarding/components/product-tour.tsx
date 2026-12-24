@@ -49,7 +49,7 @@ export function ProductTour() {
       />
       {rect ? (
         <div
-          className="pointer-events-none absolute z-[101] rounded-xl ring-4 ring-teal-400 ring-offset-2 ring-offset-white transition-all duration-300"
+          className="pointer-events-none absolute z-[101] rounded-xl ring-4 ring-teal-400 ring-offset-2 ring-offset-white transition-[transform,opacity,box-shadow,background-color] duration-300"
           style={{
             top: rect.top - 6,
             left: rect.left - 6,

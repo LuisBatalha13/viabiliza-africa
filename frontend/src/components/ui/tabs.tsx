@@ -51,7 +51,7 @@ export function Tabs({
             data-tour={`tab-${tab.id}`}
             onClick={() => onChange(tab.id)}
             className={cn(
-              "shrink-0 whitespace-nowrap rounded-lg font-medium transition-all duration-200",
+              "shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors duration-200",
               dense ? "px-2.5 py-1.5 text-xs" : "px-3.5 py-2 text-sm",
               active === tab.id
                 ? "bg-teal-600 text-white shadow-sm shadow-teal-600/25"
@@ -81,7 +81,7 @@ export function Tabs({
       className="relative flex max-w-full overflow-x-auto no-scrollbar scroll-smooth flex-nowrap sm:flex-wrap gap-1 border-b border-[var(--border)]"
     >
       <span
-        className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[var(--primary)] transition-all duration-300 ease-out"
+        className="pointer-events-none absolute bottom-0 h-0.5 rounded-full bg-[var(--primary)] transition-[width,background-color,opacity] duration-300 ease-out"
         style={{ left: indicator.left, width: indicator.width }}
       />
       {tabs.map((tab) => (

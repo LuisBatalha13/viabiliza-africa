@@ -550,7 +550,7 @@ export function AdminAuditPanel() {
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
                       <div
-                        className={cn("h-full rounded-full transition-all duration-700", CATEGORY_COLORS[row.category])}
+                        className={cn("h-full rounded-full transition-[width,background-color,opacity] duration-700", CATEGORY_COLORS[row.category])}
                         style={{ width: `${row.pct}%` }}
                       />
                     </div>

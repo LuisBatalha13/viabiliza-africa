@@ -75,7 +75,7 @@ export function WizardDossierStep({
       </header>
 
       <div className="grid gap-4 md:grid-cols-3">
-        <div className="flex flex-col justify-between rounded-xl border border-emerald-100 bg-white p-5 shadow-sm transition-all hover:border-emerald-300">
+        <div className="flex flex-col justify-between rounded-xl border border-emerald-100 bg-white p-5 shadow-sm transition-[background-color,border-color,color,box-shadow,transform] hover:border-emerald-300">
           <div className="space-y-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
               <Building2 className="h-6 w-6" />
@@ -143,7 +143,7 @@ export function WizardDossierStep({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-teal-100 bg-white p-5 shadow-sm transition-all hover:border-teal-300">
+        <div className="flex flex-col justify-between rounded-xl border border-teal-100 bg-white p-5 shadow-sm transition-[background-color,border-color,color,box-shadow,transform] hover:border-teal-300">
           <div className="space-y-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-teal-50 text-teal-700">
               <Coins className="h-6 w-6" />
@@ -240,7 +240,7 @@ export function WizardDossierStep({
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-sky-100 bg-white p-5 shadow-sm transition-all hover:border-sky-300">
+        <div className="flex flex-col justify-between rounded-xl border border-sky-100 bg-white p-5 shadow-sm transition-[background-color,border-color,color,box-shadow,transform] hover:border-sky-300">
           <div className="space-y-3">
             <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-sky-50 text-sky-700">
               <TrendingUp className="h-6 w-6" />

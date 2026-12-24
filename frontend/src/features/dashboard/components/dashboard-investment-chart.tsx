@@ -86,7 +86,7 @@ export function DashboardInvestmentChart({ metrics, enterDelay = 0 }: { metrics:
                 key={key}
                 type="button"
                 onClick={() => setMode(key)}
-                className={`rounded px-3 py-1 transition-all duration-200 ${
+                className={`rounded px-3 py-1 transition-colors duration-200 ${
                   mode === key
                     ? "va-nav-pill-active shadow-sm"
                     : "text-[var(--muted)] hover:text-[var(--foreground)]"
@@ -107,7 +107,7 @@ export function DashboardInvestmentChart({ metrics, enterDelay = 0 }: { metrics:
             key={item.key}
             type="button"
             onClick={() => setView(item.key)}
-            className={`rounded px-3 py-1 transition-all duration-200 ${
+            className={`rounded px-3 py-1 transition-colors duration-200 ${
               view === item.key
                 ? "bg-[var(--accent-soft)] font-semibold text-[#115e59]"
                 : "text-[var(--muted)] hover:text-[var(--foreground)]"

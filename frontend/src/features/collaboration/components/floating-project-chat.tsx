@@ -584,7 +584,7 @@ export function FloatingProjectChat() {
           setOpen(!open);
         }}
         className={cn(
-          "va-floating-chat-fab pointer-events-auto relative flex h-[3.75rem] w-[3.75rem] items-center justify-center rounded-full text-white transition-all duration-300 hover:scale-110 active:scale-95",
+          "va-floating-chat-fab pointer-events-auto relative flex h-[3.75rem] w-[3.75rem] items-center justify-center rounded-full text-white transition-[transform,opacity,box-shadow,background-color] duration-300 hover:scale-110 active:scale-95",
           open
             ? "bg-slate-800 shadow-lg hover:bg-slate-900"
             : "va-floating-chat-fab--idle bg-gradient-to-br from-[#0F1F18] via-[#047857] to-[#0B2265] shadow-xl",

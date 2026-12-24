@@ -89,7 +89,7 @@ function MinimalDonutChart({
                 strokeWidth={hovered === i ? strokeW + 3 : strokeW}
                 strokeDasharray={`${seg.dash.toFixed(2)} ${circumference.toFixed(2)}`}
                 strokeDashoffset={seg.offset.toFixed(2)}
-                className="cursor-pointer transition-all"
+                className="cursor-pointer transition-[opacity,transform,background-color,border-color]"
                 opacity={hovered !== null && hovered !== i ? 0.55 : 1}
                 onMouseEnter={() => setHovered(i)}
                 onMouseLeave={() => setHovered(null)}
