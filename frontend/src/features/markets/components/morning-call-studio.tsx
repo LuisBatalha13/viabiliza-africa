@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ExternalLink, Maximize2, MessageCircle, Play, Radio, RefreshCw, Tv, X } from "lucide-react";
+import { ArrowLeft, ExternalLink, Maximize2, MessageCircle, Music, Play, Radio, RefreshCw, Tv, Volume2, VolumeX, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { createMorningCallThemeEngine, type MorningCallAudioController } from "@/features/markets/lib/morning-call-audio";
 import { marketsApi } from "@/lib/api/markets-api";
 import type { MorningCallEpisode, MorningCallSnapshot } from "@/lib/types/markets";
 import { safeFixed, safeLocale } from "@/lib/utils/number-format";
@@ -117,6 +118,61 @@ export function MorningCallStudio() {
   const [loading, setLoading] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [selectedEpisode, setSelectedEpisode] = useState<MorningCallEpisode | null>(null);
+  const [themePlaying, setThemePlaying] = useState(false);
+  const [themeVolume, setThemeVolume] = useState(0.65);
+  const [goingLiveCue, setGoingLiveCue] = useState(false);
+  const audioRef = useRef<MorningCallAudioController | null>(null);
+  const cueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const engine = createMorningCallThemeEngine(process.env.NEXT_PUBLIC_MORNING_CALL_THEME_URL || null);
+    audioRef.current = engine;
+    if (searchParams.get("audio") === "1") {
+      void engine.start(0.65).then(() => setThemePlaying(engine.isPlaying()));
+    }
+    return () => {
+      if (cueTimerRef.current) clearTimeout(cueTimerRef.current);
+      engine.dispose();
+      audioRef.current = null;
+    };
+  }, [searchParams]);
+
+  const toggleTheme = useCallback(async () => {
+    const engine = audioRef.current;
+    if (!engine) return;
+    if (engine.isPlaying()) {
+      engine.stop();
+      setThemePlaying(false);
+    } else {
+      await engine.start(themeVolume);
+      setThemePlaying(engine.isPlaying());
+    }
+  }, [themeVolume]);
+
+  const triggerGoLive = useCallback(() => {
+    const engine = audioRef.current;
+    if (engine) {
+      engine.fadeOutToLiveSting(2.4);
+      setThemePlaying(false);
+    }
+    setGoingLiveCue(true);
+    if (cueTimerRef.current) clearTimeout(cueTimerRef.current);
+    cueTimerRef.current = setTimeout(() => setGoingLiveCue(false), 3800);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const target = ev.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      if (ev.key === "m" || ev.key === "M") {
+        void toggleTheme();
+      } else if (ev.key === "f" || ev.key === "F") {
+        triggerGoLive();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleTheme, triggerGoLive]);
 
   const loadSnapshot = useCallback(async () => {
     setLoading(true);
@@ -171,13 +227,13 @@ export function MorningCallStudio() {
   );
 
   const tickerItems = [
-    `iVAB-AO: ${ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}`,
-    `BRENT OIL: ${ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}`,
+    `iVAB-AO: ${ind?.ivab_ao?.value != null ? safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 }) : "—"}`,
+    `BRENT: ${ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}`,
     `USD/AOA: ${ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
     `EUR/AOA: ${ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
-    `INFLAÇÃO AO: ${ind?.ao_inflation_pct != null ? `${safeFixed(ind.ao_inflation_pct, 1)}%` : "—"}`,
-    `T-BILLS 91D: ${ind?.ao_bt_91d_pct != null ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%` : "—"}`,
-    `iVAB-SADC: ${ind?.ivab_sadc?.value != null ? `${safeLocale(ind.ivab_sadc.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}`,
+    `INFL. AO: ${ind?.ao_inflation_pct != null ? `${safeFixed(ind.ao_inflation_pct, 1)}%` : "—"}`,
+    `BT-91D: ${ind?.ao_bt_91d_pct != null ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%` : "—"}`,
+    `iVAB-SADC: ${ind?.ivab_sadc?.value != null ? safeLocale(ind.ivab_sadc.value, intlLocale, { maximumFractionDigits: 2 }) : "—"}`,
   ];
 
   return (
@@ -341,9 +397,65 @@ export function MorningCallStudio() {
                 ))}
               </div>
 
-              {/* Social & Recording Links (hidden in clean OBS mode) */}
+              {/* Opening Transition Cue (triggered on "Iniciar Emissão" / key F) */}
+              {goingLiveCue ? (
+                <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#E6C86E] bg-[#C6A43F]/20 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-[#FFF7DA]">
+                  <Radio className="h-3.5 w-3.5 text-rose-400" />
+                  {tri(
+                    locale,
+                    "NO AR · GRÁFICOS, NOTÍCIAS & CONVIDADOS",
+                    "ON AIR · CHARTS, NEWS & GUESTS",
+                    "À L'ANTENNE · GRAPHIQUES & INVITÉS",
+                  )}
+                </div>
+              ) : null}
+
+              {/* Broadcast Audio Console + Social Links (hidden in clean OBS mode; shortcuts M / F active in OBS too) */}
               {!isBroadcast ? (
-                <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+                <>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-[#C6A43F]/30 bg-[#0a1d3a]/90 px-3 py-2 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => void toggleTheme()}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+                        themePlaying
+                          ? "bg-[#C6A43F] text-[#07162c] hover:bg-[#d8b753]"
+                          : "border border-[#C6A43F]/50 bg-[#C6A43F]/15 text-[#F4E3A1] hover:bg-[#C6A43F]/25"
+                      }`}
+                    >
+                      {themePlaying ? <Volume2 className="h-3.5 w-3.5" /> : <Music className="h-3.5 w-3.5" />}
+                      {themePlaying
+                        ? tri(locale, "Trilha em Reprodução (Parar · M)", "Theme Playing (Stop · M)", "Thème en Cours (Stop · M)")
+                        : tri(locale, "Trilha de Abertura (M)", "Opening Theme (M)", "Thème d'Ouverture (M)")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={triggerGoLive}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 font-semibold text-white transition-colors hover:bg-rose-500"
+                    >
+                      <Radio className="h-3.5 w-3.5" />
+                      {tri(locale, "Iniciar Emissão (Fade-out · F)", "Go Live (Fade-out · F)", "Démarrer (Fade-out · F)")}
+                    </button>
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-300">
+                      {themeVolume <= 0.01 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={themeVolume}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setThemeVolume(v);
+                          audioRef.current?.setVolume(v);
+                        }}
+                        aria-label={tri(locale, "Volume da trilha sonora", "Theme volume", "Volume du thème")}
+                        className="h-1.5 w-20 accent-[#C6A43F]"
+                      />
+                    </label>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                   {youtubeUrl ? (
                     <a
                       href={youtubeUrl}
@@ -389,7 +501,8 @@ export function MorningCallStudio() {
                     <MessageCircle className="h-3.5 w-3.5" />
                     WhatsApp {whatsappDisplay}
                   </a>
-                </div>
+                  </div>
+                </>
               ) : null}
             </div>
 
@@ -443,13 +556,13 @@ export function MorningCallStudio() {
       </div>
 
       {/* Bottom Live Ticker */}
-      <footer className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 bg-[#050f1e] px-4 py-1.5 text-[10px] sm:px-6 lg:flex-nowrap lg:text-[11px]">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums text-slate-200 lg:flex-nowrap lg:overflow-hidden lg:whitespace-nowrap">
+      <footer className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 bg-[#050f1e] px-3 py-1.5 text-[10px] sm:px-5 lg:flex-nowrap">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-slate-200 lg:flex-nowrap lg:whitespace-nowrap">
           {tickerItems.map((item) => (
             <span key={item} className="shrink-0">• {item}</span>
           ))}
         </div>
-        <div className="shrink-0 whitespace-nowrap rounded-sm bg-[#C6A43F] px-3 py-0.5 text-[10px] font-bold text-[#07162c] lg:text-[11px]">
+        <div className="shrink-0 whitespace-nowrap rounded-sm bg-[#C6A43F] px-2.5 py-0.5 text-[10px] font-bold text-[#07162c]">
           www.viabiliza-africa.com | WhatsApp: {whatsappDisplay}
         </div>
       </footer>
