@@ -73,7 +73,7 @@ def _build_scurve_drawing(
     lp.lines[2].strokeWidth = 2.0
     lp.xValueAxis.valueMin = 0
     lp.xValueAxis.valueMax = max(1, len(pts) - 1)
-    lp.xValueAxis.valueStep = 1
+    lp.xValueAxis.valueStep = max(1, (len(pts) + 9) // 10)
     lp.xValueAxis.labelTextFormat = lambda idx: str(pts[int(round(idx))].get("period") or "") if 0 <= int(round(idx)) < len(pts) else ""
     lp.xValueAxis.labels.fontSize = 7.2
     lp.yValueAxis.valueMin = 0

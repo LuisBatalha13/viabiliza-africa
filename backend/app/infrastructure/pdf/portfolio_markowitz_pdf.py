@@ -150,8 +150,8 @@ def generate_portfolio_markowitz_pdf(
         ],
         [
             "VaR 99% (10d) / CVaR 99% (10d)",
-            f"-{cur_var.get('var_99_10d_pct', 0):.2f}% / -{cur_var.get('cvar_99_10d_pct', 0):.2f}%",
-            f"-{opt_var.get('var_99_10d_pct', 0):.2f}% / -{opt_var.get('cvar_99_10d_pct', 0):.2f}%",
+            f"-{abs(float(cur_var.get('var_99_10d_pct', 0))):.2f}% / -{abs(float(cur_var.get('cvar_99_10d_pct', 0))):.2f}%",
+            f"-{abs(float(opt_var.get('var_99_10d_pct', 0))):.2f}% / -{abs(float(opt_var.get('cvar_99_10d_pct', 0))):.2f}%",
         ],
         [
             tr("Liquidez (Ponderada / Gargalo)", "Liquidity (Weighted / Bottleneck)", "Liquidité (Moy. / Goulot)"),
@@ -293,9 +293,9 @@ def generate_portfolio_markowitz_pdf(
         story.append(
             Paragraph(
                 tr(
-                    f"Retorno acumulado 12M Ótima: +{bs.get('optimal_total_return_pct', 0):.2f}% | Atual: +{bs.get('current_total_return_pct', 0):.2f}% | Benchmark: +{bs.get('benchmark_total_return_pct', 0):.2f}% | Alpha: {bs.get('alpha_vs_benchmark_pp', 0):+.2f} p.p. | Max Drawdown Ótima: -{bs.get('optimal_max_drawdown_pct', 0):.2f}%.",
-                    f"12M Optimal Cumulative Return: +{bs.get('optimal_total_return_pct', 0):.2f}% | Current: +{bs.get('current_total_return_pct', 0):.2f}% | Benchmark: +{bs.get('benchmark_total_return_pct', 0):.2f}% | Alpha: {bs.get('alpha_vs_benchmark_pp', 0):+.2f} p.p. | Max Drawdown Optimal: -{bs.get('optimal_max_drawdown_pct', 0):.2f}%.",
-                    f"Rendement 12M Optimal : +{bs.get('optimal_total_return_pct', 0):.2f}% | Actuel : +{bs.get('current_total_return_pct', 0):.2f}% | Benchmark : +{bs.get('benchmark_total_return_pct', 0):.2f}% | Alpha : {bs.get('alpha_vs_benchmark_pp', 0):+.2f} p.p.",
+                    f"Retorno acumulado 12M Ótima: {float(bs.get('optimal_total_return_pct', 0)):+.2f}% | Atual: {float(bs.get('current_total_return_pct', 0)):+.2f}% | Benchmark: {float(bs.get('benchmark_total_return_pct', 0)):+.2f}% | Alpha: {float(bs.get('alpha_vs_benchmark_pp', 0)):+.2f} p.p. | Max Drawdown Ótima: -{abs(float(bs.get('optimal_max_drawdown_pct', 0))):.2f}%.",
+                    f"12M Optimal Cumulative Return: {float(bs.get('optimal_total_return_pct', 0)):+.2f}% | Current: {float(bs.get('current_total_return_pct', 0)):+.2f}% | Benchmark: {float(bs.get('benchmark_total_return_pct', 0)):+.2f}% | Alpha: {float(bs.get('alpha_vs_benchmark_pp', 0)):+.2f} p.p. | Max Drawdown Optimal: -{abs(float(bs.get('optimal_max_drawdown_pct', 0))):.2f}%.",
+                    f"Rendement 12M Optimal : {float(bs.get('optimal_total_return_pct', 0)):+.2f}% | Actuel : {float(bs.get('current_total_return_pct', 0)):+.2f}% | Benchmark : {float(bs.get('benchmark_total_return_pct', 0)):+.2f}% | Alpha : {float(bs.get('alpha_vs_benchmark_pp', 0)):+.2f} p.p.",
                 ),
                 body_style,
             )

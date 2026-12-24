@@ -263,18 +263,21 @@ class PitchDeckPptxGenerator:
             tf.word_wrap = True
             p1 = tf.paragraphs[0]
             p1.text = f"{num_label}  |  {title}"
+            p1.font.name = "Calibri"
             p1.font.bold = True
             p1.font.size = Pt(20)
             p1.font.color.rgb = c_white
             p2 = tf.add_paragraph()
             p2.text = subtitle
+            p2.font.name = "Calibri"
             p2.font.size = Pt(11)
             p2.font.color.rgb = RGBColor(220, 232, 245)
 
             ft = slide.shapes.add_textbox(Inches(0.55), Inches(7.12), Inches(12.2), Inches(0.3))
             ftf = ft.text_frame
             fp = ftf.paragraphs[0]
-            fp.text = f"ViabilizA+ {_t('África', 'Africa', 'Afrique')}  ·  {p.name} ({p.company_name or _t('Promotor', 'Sponsor', 'Promoteur')})  ·  {_t('Moeda', 'Currency', 'Devise')}: {currency}  ·  {_t('Slide', 'Slide', 'Diapo')} {num_label}/12"
+            fp.text = f"ViabilizA+ {_t('África', 'Africa', 'Afrique')}  ·  {p.name} ({p.company_name or _t('Promotor', 'Sponsor', 'Promoteur')})  ·  {_t('Moeda', 'Currency', 'Devise')}: {currency}  ·  {_t('Slide', 'Slide', 'Diapo')} {num_label}/__TOTAL_SLIDES__"
+            fp.font.name = "Calibri"
             fp.font.size = Pt(9.5)
             fp.font.color.rgb = c_muted
 
@@ -1239,6 +1242,17 @@ class PitchDeckPptxGenerator:
             qnp.alignment = PP_ALIGN.CENTER
             qnp.font.size = Pt(11)
             qnp.font.color.rgb = c_muted
+
+        total_slides = str(len(prs.slides))
+        for _sl in prs.slides:
+            for _sh in _sl.shapes:
+                if _sh.has_text_frame:
+                    for _p in _sh.text_frame.paragraphs:
+                        if "__TOTAL_SLIDES__" in _p.text:
+                            _p.text = _p.text.replace("__TOTAL_SLIDES__", total_slides)
+                            _p.font.name = "Calibri"
+                            _p.font.size = Pt(9.5)
+                            _p.font.color.rgb = c_muted
 
         out = io.BytesIO()
         prs.save(out)

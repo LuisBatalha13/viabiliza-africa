@@ -217,11 +217,17 @@ class _InstitutionalDocxBuilder:
         normal.font.size = Pt(10)
         normal.font.color.rgb = self.text_dark_rgb
 
-        # Cabeçalho & Rodapé nas páginas seguintes
+        # Cabeçalho & Rodapé nas páginas seguintes (suporta white-label + campos XML PAGE/NUMPAGES)
+        _branding = getattr(self.data, "branding", None) or {}
+        _brand_name = (
+            (_branding.get("company_name") or _branding.get("name"))
+            if isinstance(_branding, dict)
+            else (getattr(_branding, "company_name", None) or getattr(_branding, "name", None))
+        ) or "VIABILIZA+ ÁFRICA"
         hdr = sec.header.paragraphs[0]
         hdr.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         hr = hdr.add_run(
-            f"VIABILIZA+ ÁFRICA · {self.data.project.name} ({self.report_type.label(self.lang)})"
+            f"{str(_brand_name).upper()} · {self.data.project.name} ({self.report_type.label(self.lang)})"
         )
         hr.font.size = Pt(8)
         hr.font.color.rgb = self.text_muted_rgb
@@ -230,13 +236,25 @@ class _InstitutionalDocxBuilder:
         ftr.alignment = WD_ALIGN_PARAGRAPH.CENTER
         fr = ftr.add_run(
             self._t(
-                f"Documento Confidencial · Gerado em {datetime.now().strftime('%d/%m/%Y')} · Verificação: {self.verification_url}",
-                f"Confidential Document · Generated on {datetime.now().strftime('%Y-%m-%d')} · Verification: {self.verification_url}",
-                f"Document Confidentiel · Généré le {datetime.now().strftime('%d/%m/%Y')} · Vérification : {self.verification_url}",
+                f"Documento Confidencial · Gerado em {datetime.now().strftime('%d/%m/%Y')} · Verificação: {self.verification_url}  |  Pág. ",
+                f"Confidential Document · Generated on {datetime.now().strftime('%Y-%m-%d')} · Verification: {self.verification_url}  |  Page ",
+                f"Document Confidentiel · Généré le {datetime.now().strftime('%d/%m/%Y')} · Vérification : {self.verification_url}  |  Page ",
             )
         )
         fr.font.size = Pt(8)
         fr.font.color.rgb = self.text_muted_rgb
+        for _fld in ("PAGE", " / ", "NUMPAGES"):
+            if _fld == " / ":
+                _sep = ftr.add_run(" / ")
+                _sep.font.size = Pt(8)
+                _sep.font.color.rgb = self.text_muted_rgb
+            else:
+                _r = ftr.add_run()
+                _r.font.size = Pt(8)
+                _r.font.color.rgb = self.text_muted_rgb
+                _r._r.append(parse_xml(f'<w:fldChar {nsdecls("w")} w:fldCharType="begin"/>'))
+                _r._r.append(parse_xml(f'<w:instrText {nsdecls("w")} xml:space="preserve"> {_fld} </w:instrText>'))
+                _r._r.append(parse_xml(f'<w:fldChar {nsdecls("w")} w:fldCharType="end"/>'))
 
     @staticmethod
     def _set_cell_bg(cell, hex_color: str) -> None:
