@@ -139,3 +139,144 @@ def run_source_sla_check(sb_client: Any, *, send_trello: bool = True) -> dict[st
     report = evaluate_source_slas(res.data or [])
     trello_out = dispatch_trello_sla_alert(report) if (send_trello and report["breached_count"] > 0) else {"sent": False, "reason": "no_breaches_or_disabled"}
     return {"ok": True, **report, "trello_alert": trello_out}
+
+
+def get_price_observatory_overview(
+    sb_client: Any,
+    *,
+    country: str | None = None,
+    status: str | None = None,
+    source_id: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Resumo administrativo do Observatório de Preços Pan-Africano (SQL 079)."""
+    from app.infrastructure.prices.apify_jumia_adapter import JUMIA_COUNTRY_DOMAINS
+
+    lim = max(1, min(int(limit or 50), 100))
+    if sb_client is None:
+        return {
+            "available": False,
+            "error": "supabase_client_unavailable",
+            "integrations": get_integrations_status()["integrations"],
+            "supported_apify_countries": sorted(JUMIA_COUNTRY_DOMAINS.keys()),
+        }
+
+    raw_q = sb_client.table("price_observations_raw").select(",".join(_RAW_COLUMNS))
+    agg_q = sb_client.table("price_canonical_aggregates").select(
+        "country,category,normalized_key,base_unit,period_month,n_obs,median_price_usd,"
+        "p25_price_usd,p75_price_usd,median_price_local,currency,quality_class,suppressed_k5,updated_at"
+    )
+    if country and country.strip().upper() != "ALL":
+        cc = country.strip().upper()
+        raw_q = raw_q.eq("country", cc)
+        agg_q = agg_q.eq("country", cc)
+    if status and status.strip().lower() != "all":
+        raw_q = raw_q.eq("validation_status", status.strip().lower())
+    if source_id and source_id.strip().upper() != "ALL":
+        raw_q = raw_q.eq("source_id", source_id.strip().upper())
+
+    raw_res = raw_q.order("ingestion_timestamp", desc=True).limit(lim).execute()
+    agg_res = agg_q.order("updated_at", desc=True).limit(lim).execute()
+    raw_rows = raw_res.data or []
+    agg_rows = agg_res.data or []
+
+    def _safe_count(tbl: str, col: str | None = None, val: str | None = None) -> int:
+        try:
+            q = sb_client.table(tbl).select("id", count="exact")
+            if col and val:
+                q = q.eq(col, val)
+            return int(q.limit(1).execute().count or 0)
+        except Exception:
+            return 0
+
+    return {
+        "available": True,
+        "summary": {
+            "raw_total": _safe_count("price_observations_raw"),
+            "validated_total": _safe_count("price_observations_raw", "validation_status", "validated"),
+            "quarantined_total": _safe_count("price_observations_raw", "validation_status", "quarantined"),
+            "canonical_aggregates_total": _safe_count("price_canonical_aggregates"),
+        },
+        "raw_observations": raw_rows,
+        "canonical_aggregates": agg_rows,
+        "integrations": get_integrations_status()["integrations"],
+        "supported_apify_countries": sorted(JUMIA_COUNTRY_DOMAINS.keys()),
+    }
+
+
+def collect_prices_for_observatory(
+    sb_client: Any,
+    *,
+    provider: str,
+    country: str,
+    query: str,
+    max_items: int = 15,
+    endpoint_path: str = "products/search",
+) -> dict[str, Any]:
+    """Dispara recolha manual (Apify Jumia ou ReefAPI) e persiste no SQL 079 com diagnóstico."""
+    from app.infrastructure.prices.apify_jumia_adapter import (
+        JUMIA_COUNTRY_DOMAINS,
+        fetch_jumia_prices_via_apify,
+    )
+    from app.infrastructure.prices.reef_api_adapter import fetch_reef_prices
+
+    prov = (provider or "apify_jumia").strip().lower()
+    cc = (country or "NG").strip().upper()
+    q = (query or "").strip()[:100]
+    if not q:
+        return {"ok": False, "error": "Indique um termo de pesquisa (ex.: arroz 5kg, cement)."}
+
+    if prov == "apify_jumia":
+        if cc not in JUMIA_COUNTRY_DOMAINS:
+            return {
+                "ok": False,
+                "provider": prov,
+                "error": f"País '{cc}' não suportado pela Jumia. Use: {', '.join(sorted(JUMIA_COUNTRY_DOMAINS))}.",
+            }
+        batch = fetch_jumia_prices_via_apify(
+            country=cc,
+            search_query=q,
+            max_items=max(1, min(int(max_items or 15), 50)),
+            timeout=50.0,
+        )
+    elif prov == "reef_api":
+        batch = fetch_reef_prices(
+            endpoint_path=endpoint_path or "products/search",
+            query=q,
+            country=cc,
+            currency="USD",
+            timeout=25.0,
+        )
+    else:
+        return {"ok": False, "error": f"Provider inválido: {prov}"}
+
+    if not batch.get("ok"):
+        return {
+            "ok": False,
+            "provider": prov,
+            "configured": bool(batch.get("configured", False)),
+            "status": batch.get("status"),
+            "error": batch.get("error") or "collection_failed",
+        }
+
+    persisted = persist_price_batch_to_observatory(sb_client, batch)
+    if sb_client is not None and persisted.get("inserted_raw", 0) > 0:
+        sid = "APIFY_JUMIA_SCRAPER" if prov == "apify_jumia" else "REEF_API_AGGREGATOR"
+        try:
+            sb_client.table("data_sources").update(
+                {
+                    "last_successful_sync": datetime.now(timezone.utc).isoformat(),
+                    "validation_status": "active",
+                }
+            ).eq("source_id", sid).execute()
+        except Exception:
+            pass
+
+    return {
+        "ok": True,
+        "provider": prov,
+        "country": cc,
+        "query": q,
+        "stats": batch.get("stats", {}),
+        **persisted,
+    }

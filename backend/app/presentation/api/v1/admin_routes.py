@@ -662,3 +662,43 @@ def update_error_telemetry_status(error_id: UUID):
     if updated is None:
         return jsonify({"error": {"code": "not_found", "message": "Incidente não encontrado"}}), 404
     return jsonify({"item": updated}), 200
+
+
+@admin_bp.get("/price-observatory/overview")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_overview():
+    """Observatório Pan-Africano de Preços (SQL 079) — resumo, raw, canónicos e estado das APIs."""
+    from app.application.services.price_observatory_service import get_price_observatory_overview
+
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    sb = getattr(getattr(container, "market_repository", None), "_client", None)
+    limit = max(1, min(int(request.args.get("limit") or 50), 100))
+    data = get_price_observatory_overview(
+        sb,
+        country=request.args.get("country"),
+        status=request.args.get("status"),
+        source_id=request.args.get("source_id"),
+        limit=limit,
+    )
+    return jsonify(data), 200
+
+
+@admin_bp.post("/price-observatory/collect")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_collect():
+    """Dispara recolha manual (Apify Jumia / ReefAPI) com diagnóstico imediato e persistência SQL 079."""
+    from app.application.services.price_observatory_service import collect_prices_for_observatory
+
+    body = request.get_json(silent=True) or {}
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    sb = getattr(getattr(container, "market_repository", None), "_client", None)
+    res = collect_prices_for_observatory(
+        sb,
+        provider=str(body.get("provider") or "apify_jumia"),
+        country=str(body.get("country") or "NG"),
+        query=str(body.get("query") or ""),
+        max_items=int(body.get("max_items") or 15),
+        endpoint_path=str(body.get("endpoint_path") or "products/search"),
+    )
+    status_code = 200 if res.get("ok") else (400 if res.get("configured", True) else 503)
+    return jsonify(res), status_code
