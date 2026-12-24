@@ -42,6 +42,11 @@ jobs:
             tests.test_sprint_e8_obs_benchmarks \
             tests.test_morning_call_phase1 \
             tests.test_morning_call_phase2 \
+            tests.test_dst001_industrias \
+            tests.test_aipex_p0_reports_polish \
+            tests.test_aipex_p2_upgrade \
+            tests.test_price_pipeline_and_excel_irr \
+            tests.test_quant_recs_1_to_6 \
             tests.test_financial_engine_comprehensive \
             tests.test_gate0_vfta_regressions \
             tests.test_sprint02_security_p0 \
@@ -53,6 +58,12 @@ jobs:
             tests.test_p0_valuation_and_tax_upgrades \
             tests.test_summit_2028_portal \
             tests.test_wave1_p0_security_and_runtime -v
+      - name: Guard against wildcard select('*') regressions
+        run: |
+          if grep -rn '\.select("\*")' app/; then
+            echo "ERROR: Found forbidden .select(\"*\") in backend/app/"
+            exit 1
+          fi
 
   frontend-edge-auth:
     runs-on: ubuntu-latest
@@ -70,3 +81,5 @@ jobs:
         run: npm ci
       - name: Run proxy.ts edge security tests
         run: node --test tests/proxy-auth.test.mjs
+      - name: TypeScript check (tsc --noEmit)
+        run: node node_modules/typescript/bin/tsc --noEmit

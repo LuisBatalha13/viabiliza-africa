@@ -667,12 +667,17 @@ def _build_year1_monthly_treasury(
     ramp_months: int,
     is_construction_y1: bool,
     opex_by_group: list[dict],
+    seasonality_weights: list[float] | None = None,
 ) -> list[dict]:
-    """Constrói mapa mensal de tesouraria do Ano 1 (M1..M12) com rampa e prazos de recebimento/pagamento."""
+    """Constrói mapa mensal de tesouraria do Ano 1 (M1..M12) com sazonalidade, rampa e prazos."""
     var_y1 = sum(g["y1_amount"] for g in opex_by_group if g.get("cost_behavior") == "variable")
     fix_y1 = max(0.0, opex_y1 - var_y1)
     if is_construction_y1:
         weights = [0.0] * 12
+    elif seasonality_weights and len(seasonality_weights) == 12 and sum(max(0.0, float(x)) for x in seasonality_weights) > 0:
+        clean_s = [max(0.0, float(x)) for x in seasonality_weights]
+        tot_s = sum(clean_s)
+        weights = [x / tot_s for x in clean_s]
     elif ramp_months and ramp_months > 0:
         ramp = max(1, min(12, int(ramp_months)))
         raw_w = [min(1.0, (m + 1) / ramp) for m in range(12)]
@@ -790,6 +795,9 @@ class ViabilityCalculator(IFinancialCalculator):
             loan_term,
             system=amort_system,
             grace_years=grace_years,
+            balloon_pct=float(getattr(assumptions, "balloon_pct", 0.0) or 0.0),
+            moratorium_type=str(getattr(assumptions, "moratorium_type", "interest_only") or "interest_only"),
+            step_up_pct=float(getattr(assumptions, "step_up_pct", 0.0) or 0.0),
         )
 
         salvage_target = round(capex_total * salvage_pct, 2)
@@ -1126,6 +1134,7 @@ class ViabilityCalculator(IFinancialCalculator):
             ramp_months=int(getattr(assumptions, "year1_ramp_months", 0) or 0),
             is_construction_y1=(constr_yrs >= 1),
             opex_by_group=opex_rows,
+            seasonality_weights=getattr(assumptions, "year1_seasonality_weights", None),
         )
 
         disc_dec = float(assumptions.discount_rate) / 100.0
