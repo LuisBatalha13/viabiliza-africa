@@ -15,12 +15,12 @@ from reportlab.platypus import (
     HRFlowable,
     Image,
     PageBreak,
-    Paragraph,
     SimpleDocTemplate,
     Spacer,
     Table,
     TableStyle,
 )
+from app.infrastructure.pdf.report_themes import Paragraph
 
 from app.application.dto.report_data import ReportDataBundle
 from app.application.services.report_data_aggregator import ReportDataAggregator

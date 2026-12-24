@@ -26,11 +26,11 @@ from app.infrastructure.security.input_sanitizers import (
 
 
 class IndicatorsExcelExporter:
-    """Exportação Excel no modelo institucional ViabilizA+ (11 planilhas).
+    """Exportação Excel no modelo institucional ViabilizA+ (12 planilhas).
 
     Estrutura alinhada a ViabilizA_Estudo_Viabilidade:
     Índice · CAPEX · OPEX · DRE · Cash Flow · Balanço · KPIs ·
-    Viabilidade · Sensibilidade · Financiamento · Premissas
+    Viabilidade · Sensibilidade · Financiamento · Premissas · Reconciliação
     """
 
     BRAND = "VIABILIZA+ ÁFRICA"
@@ -102,11 +102,17 @@ class IndicatorsExcelExporter:
                 except (TypeError, ValueError):
                     pass
 
+        _AFRICA_CCY_TOKENS = (
+            "AOA", "KZ", "USD", "EUR", "ZAR", "MZN", "NAD", "BWP", "ZMW",
+            "XOF", "XAF", "KES", "NGN", "GHS", "EGP", "MAD", "TZS", "UGX",
+            "RWF", "CDF", "CVE", "STN", "SZL", "LSL", "SCR", "MWK", "MGA",
+            "KMF", "ETB",
+        )
         scaled_inds = []
         for ind in analysis.indicators:
             u = str(getattr(ind, "unit", "") or "").upper()
             v = getattr(ind, "value", None)
-            if v is not None and any(cur in u for cur in ("AOA", "KZ", "USD", "EUR", "ZAR", "MZN", "NAD", "BWP", "ZMW")):
+            if v is not None and any(cur in u for cur in _AFRICA_CCY_TOKENS):
                 try:
                     v = round(float(v) * fx, 2)
                 except (TypeError, ValueError):
@@ -121,9 +127,14 @@ class IndicatorsExcelExporter:
                 )
             )
 
+        scaled_by_cat: dict[str, list[IndicatorResult]] = {}
+        for ind in scaled_inds:
+            cat = str(getattr(ind, "category", "") or "other")
+            scaled_by_cat.setdefault(cat, []).append(ind)
+
         scaled_analysis = FinancialAnalysisResult(
             indicators=scaled_inds,
-            indicators_by_category=dict(analysis.indicators_by_category or {}),
+            indicators_by_category=scaled_by_cat if scaled_by_cat else dict(analysis.indicators_by_category or {}),
             cash_flows=cf_copy,
             summary=sum_copy,
         )
@@ -146,8 +157,24 @@ class IndicatorsExcelExporter:
                 except (TypeError, ValueError):
                     pass
 
+        _SENS_MONEY_KEYS = {"base_npv", "low_npv", "high_npv", "impact", "npv_low", "npv_high", "npv", "delta_npv"}
+
+        def _scale_sens(obj: Any) -> Any:
+            if isinstance(obj, dict):
+                out_d = {}
+                for sk, sv in obj.items():
+                    if sk in _SENS_MONEY_KEYS and isinstance(sv, (int, float)):
+                        out_d[sk] = round(float(sv) * fx, 2)
+                    else:
+                        out_d[sk] = _scale_sens(sv)
+                return out_d
+            if isinstance(obj, list):
+                return [_scale_sens(el) for el in obj]
+            return obj
+
+        scaled_sens = _scale_sens(sensitivity or {}) if sensitivity else {}
         scaled_inv = round(float(investment_amount) * fx, 2) if investment_amount is not None else None
-        return scaled_analysis, scaled_items, dict(sensitivity or {}), scaled_assump, scaled_inv
+        return scaled_analysis, scaled_items, scaled_sens, scaled_assump, scaled_inv
 
     def export(
         self,
@@ -272,6 +299,32 @@ class IndicatorsExcelExporter:
         self._sheet_financing(fin_ws)
         self._sheet_reconciliation(rec_ws)
         self._sheet_index(idx_ws)
+        # Institucionalização de impressão & navegação nas 12 folhas (landscape fit-to-width + footer Pág X/N + cores de separador)
+        _tab_colors = {
+            idx_ws: "0F2B46",
+            assump_ws: "1E3A5F",
+            capex_ws: "059669",
+            opex_ws: "0D9488",
+            dre_ws: "0F2B46",
+            cf_ws: "047857",
+            bal_ws: "0F2B46",
+            kpi_ws: "C6A43F",
+            viab_ws: "C6A43F",
+            sens_ws: "D97706",
+            fin_ws: "334155",
+            rec_ws: "059669",
+        }
+        _page_lbl = self._t("Página &P de &N", "Page &P of &N", "Page &P sur &N")
+        for _ws in wb.worksheets:
+            _ws.sheet_properties.tabColor = _tab_colors.get(_ws, "475569")
+            _ws.page_setup.orientation = _ws.ORIENTATION_LANDSCAPE
+            _ws.page_setup.paperSize = _ws.PAPERSIZE_A4
+            _ws.sheet_properties.pageSetUpPr.fitToPage = True
+            _ws.page_setup.fitToWidth = 1
+            _ws.page_setup.fitToHeight = 0
+            _ws.oddFooter.left.text = f"ViabilizA+ — {project_name}"
+            _ws.oddFooter.center.text = _page_lbl
+            _ws.oddFooter.right.text = f"{currency}"
         sanitize_workbook_dangerous_formulas(wb)
 
         buffer = BytesIO()

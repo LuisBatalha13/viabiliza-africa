@@ -381,6 +381,7 @@ class PdfReportBuilder:
             c.company_name = p.company_name or ""
             c.company_tax_id = p.company_tax_id
             c.currency = self.currency
+            c.country = (p.country or "AO").upper()
             c.sector = p.sector
             c.promoter_type = getattr(p, "promoter_type", None)
             c.normative_label = self._cover_normative
