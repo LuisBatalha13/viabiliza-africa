@@ -994,6 +994,7 @@ export interface MorningCallSnapshot {
     live_youtube_url: string | null;
   };
   episodes?: MorningCallEpisode[];
+  featured_episode?: MorningCallEpisode | null;
   episodes_migration_required?: boolean;
   indicators: {
     brent: MorningCallBrentQuote | null;

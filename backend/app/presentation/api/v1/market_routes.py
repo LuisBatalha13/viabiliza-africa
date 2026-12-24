@@ -1501,15 +1501,20 @@ def get_public_morning_call_snapshot():
 
     episodes: list[dict[str, Any]] = []
     episodes_migration_required = False
+    featured_episode: dict[str, Any] | None = None
     list_ep_fn = getattr(container.market_repository, "list_morning_call_episodes", None)
     if callable(list_ep_fn):
         try:
             ep_res = list_ep_fn(published_only=True, limit=12)
             episodes = list(ep_res.get("items") or [])
             episodes_migration_required = bool(ep_res.get("migration_required"))
+            featured_episode = next((e for e in episodes if e.get("status") == "live"), None) or (
+                episodes[0] if episodes else None
+            )
         except Exception:
             episodes = []
             episodes_migration_required = False
+            featured_episode = None
 
     def _idx_card(ix: dict[str, Any] | None) -> dict[str, Any] | None:
         if not ix:
@@ -1551,6 +1556,7 @@ def get_public_morning_call_snapshot():
                 "live_youtube_url": (os.getenv("MORNING_CALL_LIVE_YOUTUBE_URL") or "").strip() or None,
             },
             "episodes": episodes,
+            "featured_episode": featured_episode,
             "episodes_migration_required": episodes_migration_required,
             "indicators": {
                 "brent": brent,

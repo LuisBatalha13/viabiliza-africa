@@ -107,7 +107,13 @@ class TestMorningCallPhase1(unittest.TestCase):
             {"instrument_code": "AO-BT-91D", "yield_pct": 18.25}
         ]
         mock_market_repo.list_ohlcv_history_bulk.return_value = {}
-        mock_market_repo.list_morning_call_episodes.return_value = {"items": [], "migration_required": True}
+        mock_market_repo.list_morning_call_episodes.return_value = {
+            "items": [
+                {"id": "2", "episode_number": 32, "title": "Fecho BODIVA & Câmbio", "status": "published"},
+                {"id": "1", "episode_number": 33, "title": "Edição Especial OPEP", "status": "live"},
+            ],
+            "migration_required": False,
+        }
         mock_aeo_repo = MagicMock()
         mock_aeo_repo.list_countries.return_value = [
             {"country_code": "AO", "policy_rate_pct": 19.5, "inflation_pct": 24.1}
@@ -127,7 +133,9 @@ class TestMorningCallPhase1(unittest.TestCase):
         self.assertEqual(body["indicators"]["usd_aoa"], 912.5)
         self.assertEqual(body["indicators"]["bna_policy_rate_pct"], 19.5)
         self.assertEqual(body["indicators"]["ao_bt_91d_pct"], 18.25)
-        self.assertTrue(body["episodes_migration_required"])
+        self.assertFalse(body["episodes_migration_required"])
+        self.assertIsNotNone(body["featured_episode"])
+        self.assertEqual(body["featured_episode"]["episode_number"], 33)
         self.assertEqual(body["social"]["youtube_url"], "https://www.youtube.com/@BatalhaEconomics")
         self.assertEqual(body["social"]["linkedin_url"], "https://www.linkedin.com/in/lu%C3%ADs-j-j-batalha-035036169/")
         self.assertEqual(body["social"]["facebook_url"], "https://www.facebook.com/viabilizaafrica")

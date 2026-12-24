@@ -20,6 +20,11 @@ class SupabaseUserRepository(IUserRepository):
     RESET_TOKENS_TABLE = "password_reset_tokens"
     REFRESH_TOKENS_TABLE = "refresh_tokens"
     OTP_TABLE = "email_otp_codes"
+    _USER_COLS = (
+        "id,email,full_name,role,is_active,password_hash,email_verified,"
+        "google_id,auth_provider,preferred_currency,bank_code,created_at,updated_at"
+    )
+    _OTP_COLS = "id,email,purpose,code_hash,full_name,password_hash,attempts,expires_at,consumed_at,created_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -27,7 +32,7 @@ class SupabaseUserRepository(IUserRepository):
     def find_by_id(self, user_id: UUID) -> User | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._USER_COLS)
             .eq("id", str(user_id))
             .limit(1)
             .execute()
@@ -42,7 +47,7 @@ class SupabaseUserRepository(IUserRepository):
             return {}
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._USER_COLS)
             .in_("id", [str(uid) for uid in user_ids])
             .execute()
         )
@@ -51,7 +56,7 @@ class SupabaseUserRepository(IUserRepository):
     def find_by_google_id(self, google_id: str) -> User | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._USER_COLS)
             .eq("google_id", google_id)
             .limit(1)
             .execute()
@@ -64,7 +69,7 @@ class SupabaseUserRepository(IUserRepository):
     def find_by_email(self, email: str) -> User | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._USER_COLS)
             .eq("email", email.lower())
             .limit(1)
             .execute()
@@ -82,7 +87,7 @@ class SupabaseUserRepository(IUserRepository):
         limit: int = 50,
         offset: int = 0,
     ) -> list[User]:
-        query = self._client.table(self.TABLE).select("*")
+        query = self._client.table(self.TABLE).select(self._USER_COLS)
         if role is not None:
             query = query.eq("role", role.value)
         if is_active is not None:
@@ -324,7 +329,7 @@ class SupabaseUserRepository(IUserRepository):
 
         response = (
             self._client.table(self.OTP_TABLE)
-            .select("*")
+            .select(self._OTP_COLS)
             .eq("email", email.strip().lower())
             .eq("purpose", "signup")
             .is_("consumed_at", "null")
