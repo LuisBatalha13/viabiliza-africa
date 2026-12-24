@@ -37,6 +37,7 @@ def _map_payment(row: dict) -> dict:
 
 class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
     TABLE = "subscription_payments"
+    _COLS = "amount,appypay_charge_id,appypay_status,billing_cycle,created_at,currency,description,error_message,id,merchant_transaction_id,paid_at,payment_method,phone_number,plan_code,raw_response,reference_entity,reference_number,status,subscription_id,updated_at,user_id"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -74,7 +75,7 @@ class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
         return _map_payment(row)
 
     def find_by_id(self, payment_id: UUID, *, user_id: UUID | None = None) -> dict | None:
-        query = self._client.table(self.TABLE).select("*").eq("id", str(payment_id))
+        query = self._client.table(self.TABLE).select(self._COLS).eq("id", str(payment_id))
         if user_id:
             query = query.eq("user_id", str(user_id))
         response = query.limit(1).execute()
@@ -146,7 +147,7 @@ class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
     def find_latest_for_user(self, user_id: UUID) -> dict | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("user_id", str(user_id))
             .order("created_at", desc=True)
             .limit(1)
@@ -158,7 +159,7 @@ class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
     def find_by_merchant_transaction_id(self, merchant_transaction_id: str) -> dict | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("merchant_transaction_id", merchant_transaction_id)
             .limit(1)
             .execute()
@@ -169,7 +170,7 @@ class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
     def find_by_charge_id(self, appypay_charge_id: str) -> dict | None:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .eq("appypay_charge_id", appypay_charge_id)
             .limit(1)
             .execute()
@@ -180,7 +181,7 @@ class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
     def find_pending_reconciliation(self, *, limit: int = 40) -> list[dict]:
         response = (
             self._client.table(self.TABLE)
-            .select("*")
+            .select(self._COLS)
             .in_("status", ["pending", "processing"])
             .order("created_at", desc=True)
             .limit(limit)

@@ -7,8 +7,10 @@ import {
   Activity,
   AlertTriangle,
   ArrowLeft,
+  Copy,
   Download,
   FileSpreadsheet,
+  FileText,
   FlaskConical,
   Play,
   Radio,
@@ -143,6 +145,33 @@ export function IndustriasWorkspace() {
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleDownloadSandboxPdf() {
+    setBusy(true);
+    try {
+      const { blob, filename } = await industriasApi.sandboxReportPdf({
+        n_days: nDays,
+        auto_restart_rule: autoRestart,
+        rebase_to_base_month_mean: rebaseMean,
+      });
+      triggerBlobDownload(blob, filename);
+      toast.success("Boletim PDF (08h47 WAT · Sandbox D5) descarregado.");
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : "Falha ao gerar PDF.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleCopySocialBrief() {
+    if (!sandbox?.social_brief_text) return;
+    try {
+      await navigator.clipboard.writeText(sandbox.social_brief_text);
+      toast.success("Texto pronto para WhatsApp / TikTok copiado!");
+    } catch {
+      toast.error("Não foi possível copiar automaticamente.");
     }
   }
 
@@ -502,8 +531,22 @@ export function IndustriasWorkspace() {
 
                 <Card className="space-y-3 p-5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-sm font-bold text-zinc-900">Série Sandbox — Geral &amp; 3 Sectores</h3>
-                    <Badge variant="warning">D5 · SIMULATED</Badge>
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-bold text-zinc-900">Série Sandbox — Geral &amp; 3 Sectores</h3>
+                      <Badge variant="warning">D5 · SIMULATED</Badge>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void handleDownloadSandboxPdf()}>
+                        <FileText className="h-3.5 w-3.5" />
+                        PDF 1 pág. (08h47)
+                      </Button>
+                      {sandbox.social_brief_text ? (
+                        <Button type="button" size="sm" variant="outline" onClick={() => void handleCopySocialBrief()}>
+                          <Copy className="h-3.5 w-3.5" />
+                          Copiar WhatsApp/TikTok
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                   <IndustriasIndexChart series={sandbox.series} baseLabel={sandbox.base_label} />
                 </Card>

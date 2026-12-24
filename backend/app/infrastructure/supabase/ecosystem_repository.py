@@ -36,6 +36,10 @@ class SupabaseEcosystemRepository:
     CERT_TABLE = "professional_certifications"
     COHORT_TABLE = "academic_cohorts"
     LEDGER_TABLE = "joint_training_revenue_ledger"
+    _PILOT_COLS = "actual_value,completed_at,created_at,due_date,id,metric_key,month_phase,notes,partnership_id,status,target_value,title,updated_at"
+    _CERT_COLS = "certificate_code,country,created_at,created_by,expires_at,final_score,holder_email,holder_name,id,issued_at,linked_project_id,notes,order_license,partnership_id,program_code,status,updated_at,verification_hash"
+    _COHORT_COLS = "cohort_code,country,course_name,created_at,created_by,id,internships_placed_count,lecturer_email,lecturer_name,notes,partnership_id,research_outputs_count,status,student_seats_total,student_seats_used,university_name,updated_at"
+    _LEDGER_COLS = "created_by,currency,description,fund_allocation_note,fund_amount,fund_share_pct,gross_amount,id,partner_amount,partner_share_pct,partnership_id,recorded_at,revenue_stream,viabiliza_amount,viabiliza_share_pct"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -43,7 +47,7 @@ class SupabaseEcosystemRepository:
     # ── 1. Plano Piloto 90 Dias ─────────────────────────────────────────────
     def list_pilot_milestones(self, *, partnership_id: UUID | str | None = None) -> dict[str, Any]:
         try:
-            q = self._client.table(self.PILOT_TABLE).select("*").order("created_at", desc=False).limit(200)
+            q = self._client.table(self.PILOT_TABLE).select(self._PILOT_COLS).order("created_at", desc=False).limit(200)
             if partnership_id:
                 q = q.eq("partnership_id", str(partnership_id))
             rows = get_rows(q.execute())
@@ -96,7 +100,7 @@ class SupabaseEcosystemRepository:
     # ── 2. Certificações Profissionais (EAC / CCI / OEAng / Academia) ──────
     def list_certifications(self, *, program_code: str | None = None) -> dict[str, Any]:
         try:
-            q = self._client.table(self.CERT_TABLE).select("*").order("issued_at", desc=True).limit(200)
+            q = self._client.table(self.CERT_TABLE).select(self._CERT_COLS).order("issued_at", desc=True).limit(200)
             if program_code and program_code in CERTIFICATION_PROGRAMS:
                 q = q.eq("program_code", program_code)
             rows = get_rows(q.execute())
@@ -168,7 +172,7 @@ class SupabaseEcosystemRepository:
         try:
             col = "verification_hash" if len(token) == 64 else "certificate_code"
             val = token.lower() if len(token) == 64 else token.upper()
-            res = self._client.table(self.CERT_TABLE).select("*").eq(col, val).limit(1).execute()
+            res = self._client.table(self.CERT_TABLE).select(self._CERT_COLS).eq(col, val).limit(1).execute()
             rows = get_rows(res)
             if not rows:
                 return None
@@ -196,7 +200,7 @@ class SupabaseEcosystemRepository:
     # ── 3. Turmas Académicas Universitárias ────────────────────────────────
     def list_cohorts(self) -> dict[str, Any]:
         try:
-            res = self._client.table(self.COHORT_TABLE).select("*").order("created_at", desc=True).limit(200).execute()
+            res = self._client.table(self.COHORT_TABLE).select(self._COHORT_COLS).order("created_at", desc=True).limit(200).execute()
             rows = get_rows(res)
             return {"items": rows, "total": len(rows), "migration_required": False}
         except Exception as exc:
@@ -243,7 +247,7 @@ class SupabaseEcosystemRepository:
     # ── 4. Receita Partilhada (EXCLUSIVO Formação & Certificação) + Fundo 10% ─
     def list_revenue_splits(self, *, partnership_id: UUID | str | None = None) -> dict[str, Any]:
         try:
-            q = self._client.table(self.LEDGER_TABLE).select("*").order("recorded_at", desc=True).limit(250)
+            q = self._client.table(self.LEDGER_TABLE).select(self._LEDGER_COLS).order("recorded_at", desc=True).limit(250)
             if partnership_id:
                 q = q.eq("partnership_id", str(partnership_id))
             rows = get_rows(q.execute())

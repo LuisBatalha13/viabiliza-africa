@@ -318,6 +318,12 @@ export function MorningCallStudio() {
                 <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
               </Button>
               <Link
+                href="/bolsa/industrias"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/10"
+              >
+                {tri(locale, "Índice Indústrias (08h47)", "Industries Index (08:47)", "Indice Industries (08h47)")}
+              </Link>
+              <Link
                 href="/bolsa/morning-call?broadcast=1"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A43F]/60 bg-[#C6A43F]/15 px-3 py-1.5 text-xs font-semibold text-[#F4E3A1] transition-colors hover:bg-[#C6A43F]/25"
               >

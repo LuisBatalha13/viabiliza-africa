@@ -35,6 +35,10 @@ from app.infrastructure.industrias.industrias_excel_service import (
     generate_dst001_template_xlsx,
     parse_and_validate_excel_bytes,
 )
+from app.infrastructure.industrias.industrias_report_service import (
+    build_social_brief_text,
+    generate_industrias_one_page_pdf,
+)
 from app.infrastructure.industrias.industrias_sandbox_service import run_sandbox_analysis
 from app.presentation.decorators.rbac import require_roles
 
@@ -223,8 +227,55 @@ def sandbox_analyze():
     )
     if upload_meta is not None:
         result["upload_meta"] = upload_meta
+    result["social_brief_text"] = build_social_brief_text(result)
     result["persisted_to_production"] = False
     return jsonify(result), 200
+
+
+@industrias_bp.post("/sandbox/report.pdf")
+@require_roles(UserRole.ADMIN)
+def sandbox_report_pdf():
+    """Gera boletim PDF institucional de 1 página (08h47 WAT) em modo Sandbox D5."""
+    auto_restart = True
+    rebase_mean = False
+    n_days = 12
+    companies = None
+    observations = None
+
+    if request.files.get("file") is not None:
+        raw, file_name, err = _extract_uploaded_excel()
+        if err or raw is None:
+            return jsonify({"ok": False, "error": err}), 400
+        parsed = parse_and_validate_excel_bytes(raw, file_name=file_name)
+        if not parsed.get("ok"):
+            return jsonify(_serialize_preview_for_json(parsed)), 422
+        companies = parsed["companies"]
+        observations = parsed["observations"]
+        auto_restart = str(request.form.get("auto_restart_rule", "true")).lower() != "false"
+        rebase_mean = str(request.form.get("rebase_to_base_month_mean", "false")).lower() == "true"
+    else:
+        body = request.get_json(silent=True) or {}
+        try:
+            n_days = max(3, min(int(body.get("n_days", 12)), 60))
+        except (TypeError, ValueError):
+            n_days = 12
+        auto_restart = bool(body.get("auto_restart_rule", True))
+        rebase_mean = bool(body.get("rebase_to_base_month_mean", False))
+
+    result = run_sandbox_analysis(
+        companies,
+        observations,
+        n_days=n_days,
+        auto_restart_rule=auto_restart,
+        rebase_to_base_month_mean=rebase_mean,
+    )
+    pdf_bytes = generate_industrias_one_page_pdf(result)
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name="Viabiliza_Industrias_DST001_Boletim_08h47_SANDBOX_D5.pdf",
+    )
 
 
 @industrias_bp.post("/excel/commit")
