@@ -2762,6 +2762,11 @@ class IndicatorsExcelExporter:
             if fcff_r
             else vpl
         )
+        tir_formula = (
+            f"=IFERROR(IRR('{cf_t}'!C{fcff_r}:{cf_last_ltr}{fcff_r})*100,\"n.c.\")"
+            if fcff_r
+            else tir_disp
+        )
 
         ke_pct_val = self._opt_num(self.summary.get("cost_of_equity_ke_pct"))
         vpl_eq_val = self._opt_num(self.summary.get("vpl_equity"))
@@ -2774,7 +2779,7 @@ class IndicatorsExcelExporter:
             (self._t("Investimento Global (I₀ = CAPEX + NFM₀)", "Global Investment (I₀)", "Investissement Global (I₀ = CAPEX + BFR₀)"), self._t("Base descontada no Ano 0 (FCFF[0])", "Discounted Year-0 capital outflow", "Sortie de capital actualisée à l’Année 0 (FCFF[0])"), f"=C{capex_r}+C{nfm_r}", "money", "—", "OK", f"C{capex_r} + C{nfm_r}"),
             (self._t("WACC (Custo de Capital)", "WACC (Cost of Capital)", "WACC (Coût du Capital)"), self._financial_meaning("wacc"), wacc_link, "pct", f"{wacc:.2f}%", "OK", self._kpi_formula_hint("wacc")),
             (self._t("VPL", "NPV", "VAN"), self._financial_meaning("vpl"), vpl_formula, "money", "> 0", status_ok(vpl > 0), self._kpi_formula_hint("vpl")),
-            (self._t("TIR", "IRR", "TRI"), self._financial_meaning("tir"), tir_disp, "pct" if tir is not None else "text", f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc), self._kpi_formula_hint("tir")),
+            (self._t("TIR", "IRR", "TRI"), self._financial_meaning("tir"), tir_formula, "pct", f"> WACC ({wacc:.2f}%)", status_ok(tir is not None and tir > wacc), self._kpi_formula_hint("tir")),
             (self._t("Payback Simples", "Simple Payback", "Délai de Récupération Simple"), self._financial_meaning("payback"), pb_disp, "text", f"<= {self.horizon} {yr_unit}", status_ok(payback is not None and payback <= self.horizon), self._kpi_formula_hint("payback")),
             (self._t("Payback Descontado", "Discounted Payback", "Délai de Récupération Actualisé"), self._t("Recuperação do investimento a valor actual (WACC)", "Present-value investment recovery", "Récupération de l’investissement en valeur actuelle (WACC)"), dpb_disp, "text", f"<= {self.horizon} {yr_unit}", status_ok(dpayback is not None and dpayback <= self.horizon), self._kpi_formula_hint("payback_discounted")),
             (self._t("ROI Acumulado", "Cumulative ROI", "ROI Cumulé"), self._financial_meaning("roi"), round(float(roi), 2), "pct", "> 0%", status_ok(roi > 0), self._kpi_formula_hint("roi")),
