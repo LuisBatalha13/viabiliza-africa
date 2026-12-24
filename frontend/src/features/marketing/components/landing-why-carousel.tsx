@@ -151,7 +151,7 @@ export function LandingWhyCarousel() {
                 key={i}
                 type="button"
                 onClick={() => go(i)}
-                className={`h-2 rounded-full transition-all duration-300 ${
+                className={`h-2 rounded-full transition-colors duration-300 ${
                   i === index ? "w-8 bg-[#047857]" : "w-2 bg-zinc-300 hover:bg-[#047857]/40"
                 }`}
                 aria-label={`${tri(locale, "Razão", "Reason", "Raison")} ${i + 1}`}

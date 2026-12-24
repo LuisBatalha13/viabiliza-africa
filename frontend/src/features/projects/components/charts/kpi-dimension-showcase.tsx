@@ -447,7 +447,7 @@ function DimensionVisualCard({
                   <div className="mt-1.5 flex items-center gap-2">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-zinc-200/80">
                       <div
-                        className="h-full rounded-full transition-all"
+                        className="h-full rounded-full transition-[width,background-color,opacity]"
                         style={{ width: `${rawWidth.toFixed(1)}%`, backgroundColor: barColor }}
                       />
                     </div>

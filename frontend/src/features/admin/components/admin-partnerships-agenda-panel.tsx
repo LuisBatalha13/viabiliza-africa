@@ -700,7 +700,7 @@ export function AdminPartnershipsAgendaPanel({
                     <div className="relative h-8 rounded-lg border border-slate-200/80 bg-white">
                       <div
                         className={cn(
-                          "absolute top-1.5 flex h-5 items-center overflow-hidden rounded-md px-2 text-[10px] font-bold text-white shadow-sm transition-all",
+                          "absolute top-1.5 flex h-5 items-center overflow-hidden rounded-md px-2 text-[10px] font-bold text-white shadow-sm transition-[opacity,transform,background-color,border-color]",
                           meta.barClass,
                         )}
                         style={{ left: `${leftPct}%`, width: `${widthPct}%` }}

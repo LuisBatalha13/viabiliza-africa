@@ -416,7 +416,7 @@ export function ComfarDashboardWorkspace({
                       <div className="mt-3 space-y-1.5">
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
                           <div
-                            className="h-full rounded-full bg-teal-600 transition-all"
+                            className="h-full rounded-full bg-teal-600 transition-[width,background-color,opacity]"
                             style={{ width: `${pct}%` }}
                           />
                         </div>

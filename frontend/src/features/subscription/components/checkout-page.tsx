@@ -127,7 +127,7 @@ function MethodCard({
     <button
       type="button"
       onClick={onSelect}
-      className={`group w-full rounded-2xl border p-5 text-left transition-all duration-300 ${
+      className={`group w-full rounded-2xl border p-5 text-left transition-[background-color,border-color,color,box-shadow,transform] duration-300 ${
         selected
           ? "border-[#00C896] bg-gradient-to-br from-[#f0fdf9] via-white to-white shadow-lg ring-2 ring-[#00C896]/30"
           : "border-zinc-200 bg-white hover:border-zinc-300 hover:shadow-md"

@@ -101,7 +101,7 @@ export function ScenarioCompareChart({
               </div>
               <div className="h-2.5 overflow-hidden rounded-full bg-zinc-100">
                 <div
-                  className={cn("h-full rounded-full transition-all duration-700", colors[i % colors.length])}
+                  className={cn("h-full rounded-full transition-[width,background-color,opacity] duration-700", colors[i % colors.length])}
                   style={{ width: `${Math.min(100, (Math.abs(row.npv) / maxAbs) * 100)}%` }}
                 />
               </div>

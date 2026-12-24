@@ -159,7 +159,7 @@ export function AnimatedAreaChart({
               fill="#fff"
               stroke="#0d9488"
               strokeWidth="2"
-              className={`transition-all duration-200 ${ready ? "va-point-in" : "opacity-0"}`}
+              className={`transition-opacity duration-200 ${ready ? "va-point-in" : "opacity-0"}`}
               style={{ animationDelay: `${i * 80 + 400}ms` }}
             />
             {hovered === i ? (

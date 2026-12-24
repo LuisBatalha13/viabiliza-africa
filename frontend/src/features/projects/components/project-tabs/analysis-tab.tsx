@@ -1250,7 +1250,7 @@ export function AnalysisTab({
                           <span className="w-32 shrink-0 truncate text-zinc-600">{item.label}</span>
                           <div className="h-5 flex-1 rounded-full bg-zinc-100">
                             <div
-                              className="h-full rounded-full bg-teal-500/75 transition-all"
+                              className="h-full rounded-full bg-teal-500/75 transition-[width,background-color,opacity]"
                               style={{ width: `${width}%` }}
                             />
                           </div>

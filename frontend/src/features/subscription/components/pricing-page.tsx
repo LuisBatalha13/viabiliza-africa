@@ -85,7 +85,7 @@ function PlanCard({
 
   return (
     <article
-      className={`pricing-card animate-pricing-rise relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm transition-all duration-500 hover:-translate-y-2 hover:shadow-xl ${
+      className={`pricing-card animate-pricing-rise relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm transition-[background-color,border-color,color,box-shadow,transform] duration-500 hover:-translate-y-2 hover:shadow-xl ${
         popular
           ? "border-[#00777f] bg-gradient-to-b from-[#eef8f9] to-white shadow-[0_20px_50px_-20px_rgba(0,119,127,0.35)]"
           : "border-zinc-200"
@@ -172,7 +172,7 @@ function PlanCard({
         type="button"
         disabled={isCurrent}
         onClick={() => onSelect(plan)}
-        className={`group flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold transition-all duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
+        className={`group flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold transition-colors duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
           popular
             ? "bg-gradient-to-r from-[#00777f] to-[#ffa900] text-white shadow-lg hover:opacity-95"
             : contactOnly
@@ -347,7 +347,7 @@ export function PricingPage() {
                 key={p}
                 type="button"
                 onClick={() => setPeriod(p)}
-                className={`rounded-full px-4 py-2 text-sm font-semibold transition-all duration-300 sm:px-5 ${
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors duration-300 sm:px-5 ${
                   period === p ? "bg-[#011636] text-white shadow-md" : "text-zinc-600 hover:text-zinc-900"
                 }`}
               >
@@ -361,7 +361,7 @@ export function PricingPage() {
                 key={c}
                 type="button"
                 onClick={() => setCurrency(c)}
-                className={`rounded-full px-5 py-2 text-sm font-semibold transition-all duration-300 ${
+                className={`rounded-full px-5 py-2 text-sm font-semibold transition-colors duration-300 ${
                   currency === c ? "bg-[#00777f] text-white shadow-md" : "text-zinc-600 hover:text-zinc-900"
                 }`}
               >

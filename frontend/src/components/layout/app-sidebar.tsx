@@ -219,7 +219,7 @@ function SidebarLink({
       href={item.href}
       data-tour={item.href === "/projects" ? "nav-projects" : undefined}
       className={cn(
-        "flex items-center rounded-lg py-2.5 text-[13px] font-semibold transition-all duration-200",
+        "flex items-center rounded-lg py-2.5 text-[13px] font-semibold transition-colors duration-200",
         collapsed ? "justify-center px-2" : "gap-2.5 px-2.5",
         active
           ? "va-nav-active font-semibold text-teal-900"

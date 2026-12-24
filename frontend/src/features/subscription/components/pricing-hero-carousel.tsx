@@ -315,7 +315,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
               aria-selected={i === active}
               aria-label={`${tri(locale, "Slide", "Slide", "Diapo")} ${i + 1}: ${pick(s.badge, locale)}`}
               onClick={() => goTo(i, i > active ? "next" : "prev")}
-              className={`rounded-full transition-all duration-500 ${
+              className={`rounded-full transition-colors duration-500 ${
                 i === active ? "h-2.5 w-8 bg-[#0a1a2e]" : "h-2.5 w-2.5 bg-zinc-300 hover:bg-zinc-400"
               }`}
             />

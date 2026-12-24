@@ -56,7 +56,7 @@ function WelcomeCelebrationInner() {
     >
       <div
         className={cn(
-          "pointer-events-auto w-full overflow-hidden rounded-2xl border border-teal-200/70 bg-white/95 shadow-xl shadow-teal-950/10 backdrop-blur-sm transition-all duration-300",
+          "pointer-events-auto w-full overflow-hidden rounded-2xl border border-teal-200/70 bg-white/95 shadow-xl shadow-teal-950/10 backdrop-blur-sm transition-[background-color,border-color,color,box-shadow,transform] duration-300",
           expanded ? "va-welcome-card--enter" : "max-h-14",
         )}
       >
