@@ -1,5 +1,9 @@
 """Funções matemáticas financeiras puras."""
 
+from __future__ import annotations
+
+from typing import Any
+
 
 def npv(rate: float, cash_flows: list[float]) -> float:
     if rate <= -1.0:
