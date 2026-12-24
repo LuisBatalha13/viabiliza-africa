@@ -7,13 +7,16 @@ from app.domain.repositories.erp_billing_repository import IAccountErpBillingRep
 
 
 class SupabaseAccountErpBillingRepository(IAccountErpBillingRepository):
+    _CONN_COLS = "id,user_id,provider_code,connection_status,config,auto_fiscal_on_payment,last_test_at,last_error,created_at,updated_at"
+    _FISCAL_COLS = "id,user_id,payment_id,provider_code,status,external_ref,document_payload,agt_export_xml,error_message,issued_at,created_at,updated_at"
+    _PAY_COLS = "id,user_id,plan_code,billing_cycle,amount,currency,payment_method,status,merchant_transaction_id,appypay_charge_id,appypay_status,phone_number,reference_entity,reference_number,description,raw_response,error_message,paid_at,created_at,updated_at,subscription_id"
     def __init__(self, client: Client) -> None:
         self._db = client
 
     def get_connection(self, user_id: UUID) -> dict | None:
         res = (
             self._db.table("account_erp_billing_connections")
-            .select("*")
+            .select(self._CONN_COLS)
             .eq("user_id", str(user_id))
             .limit(1)
             .execute()
@@ -45,11 +48,11 @@ class SupabaseAccountErpBillingRepository(IAccountErpBillingRepository):
                 self._db.table("account_erp_billing_connections")
                 .update(payload)
                 .eq("user_id", str(user_id))
-                .select("*")
+                .select(self._CONN_COLS)
                 .execute()
             )
         else:
-            res = self._db.table("account_erp_billing_connections").insert(payload).select("*").execute()
+            res = self._db.table("account_erp_billing_connections").insert(payload).select(self._CONN_COLS).execute()
         rows = res.data or []
         if not rows:
             raise RuntimeError("Falha ao gravar ligação ERP")
@@ -70,7 +73,7 @@ class SupabaseAccountErpBillingRepository(IAccountErpBillingRepository):
             self._db.table("account_erp_billing_connections")
             .update(payload)
             .eq("user_id", str(user_id))
-            .select("*")
+            .select(self._CONN_COLS)
             .execute()
         )
         rows = res.data or []
@@ -100,7 +103,7 @@ class SupabaseAccountErpBillingRepository(IAccountErpBillingRepository):
             "error_message": error_message,
             "issued_at": issued_at.isoformat() if issued_at else None,
         }
-        res = self._db.table("subscription_fiscal_documents").insert(payload).select("*").execute()
+        res = self._db.table("subscription_fiscal_documents").insert(payload).select(self._FISCAL_COLS).execute()
         rows = res.data or []
         if not rows:
             raise RuntimeError("Falha ao criar documento fiscal")
@@ -109,7 +112,7 @@ class SupabaseAccountErpBillingRepository(IAccountErpBillingRepository):
     def find_fiscal_by_payment(self, payment_id: UUID) -> dict | None:
         res = (
             self._db.table("subscription_fiscal_documents")
-            .select("*")
+            .select(self._FISCAL_COLS)
             .eq("payment_id", str(payment_id))
             .limit(1)
             .execute()
@@ -120,7 +123,7 @@ class SupabaseAccountErpBillingRepository(IAccountErpBillingRepository):
     def list_fiscal_documents(self, user_id: UUID, *, limit: int = 20) -> list[dict]:
         res = (
             self._db.table("subscription_fiscal_documents")
-            .select("*")
+            .select(self._FISCAL_COLS)
             .eq("user_id", str(user_id))
             .order("created_at", desc=True)
             .limit(limit)
@@ -131,7 +134,7 @@ class SupabaseAccountErpBillingRepository(IAccountErpBillingRepository):
     def get_fiscal_document(self, user_id: UUID, document_id: UUID) -> dict | None:
         res = (
             self._db.table("subscription_fiscal_documents")
-            .select("*")
+            .select(self._FISCAL_COLS)
             .eq("user_id", str(user_id))
             .eq("id", str(document_id))
             .limit(1)

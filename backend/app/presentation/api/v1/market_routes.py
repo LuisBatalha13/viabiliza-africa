@@ -1442,7 +1442,10 @@ def compute_morning_call_session_state(now_utc: datetime | None = None) -> dict[
 def get_public_morning_call_snapshot():
     """Snapshot real (VFTA-DQ-001) para o Viabiliza+Markets Morning Call Original & Modo OBS."""
     import os
-    from app.infrastructure.market_data.market_feed_adapter import fetch_brent_crude_quote
+    from app.infrastructure.market_data.market_feed_adapter import (
+        fetch_angola_export_commodities,
+        fetch_brent_crude_quote,
+    )
 
     container: Container = public_markets_bp.container  # type: ignore[attr-defined]
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
@@ -1496,7 +1499,13 @@ def get_public_morning_call_snapshot():
     except Exception:
         pass
 
-    brent = fetch_brent_crude_quote(timeout=5)
+    commodities: list[dict[str, Any]] = []
+    try:
+        commodities = fetch_angola_export_commodities(timeout=4.5) or []
+    except Exception:
+        commodities = []
+    brent_from_list = next((c for c in commodities if c.get("key") == "brent" and c.get("price") is not None), None)
+    brent = brent_from_list or fetch_brent_crude_quote(timeout=5)
     session = compute_morning_call_session_state()
 
     episodes: list[dict[str, Any]] = []
@@ -1560,6 +1569,7 @@ def get_public_morning_call_snapshot():
             "episodes_migration_required": episodes_migration_required,
             "indicators": {
                 "brent": brent,
+                "commodities": commodities,
                 "usd_aoa": round(usd_aoa, 2) if usd_aoa is not None else None,
                 "eur_aoa": eur_aoa,
                 "fx_updated_at": fx_snap.get("updated_at"),

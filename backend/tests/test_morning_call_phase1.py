@@ -7,7 +7,11 @@ from unittest.mock import MagicMock, patch
 
 from flask import Flask
 
-from app.infrastructure.market_data.market_feed_adapter import _fetch_single_yahoo_quote, fetch_brent_crude_quote
+from app.infrastructure.market_data.market_feed_adapter import (
+    _fetch_single_yahoo_quote,
+    fetch_angola_export_commodities,
+    fetch_brent_crude_quote,
+)
 from app.presentation.api.v1.market_routes import compute_morning_call_session_state, public_markets_bp
 
 
@@ -90,6 +94,7 @@ class TestMorningCallPhase1(unittest.TestCase):
         self.assertAlmostEqual(row["prev_close"], 87.10, places=2)
         self.assertAlmostEqual(row["change_pct"], 0.98, places=2)
 
+    @patch("app.infrastructure.market_data.market_feed_adapter.fetch_angola_export_commodities")
     @patch("app.infrastructure.market_data.market_feed_adapter.fetch_brent_crude_quote")
     @patch("app.presentation.api.v1.market_routes.fx_service.ensure_db_fx_loaded")
     @patch("app.presentation.api.v1.market_routes.fx_service.get_fx_snapshot")
@@ -98,9 +103,15 @@ class TestMorningCallPhase1(unittest.TestCase):
         mock_fx: MagicMock,
         _mock_load: MagicMock,
         mock_brent: MagicMock,
+        mock_commodities: MagicMock,
     ) -> None:
         mock_fx.return_value = {"rates": {"AOA": 912.5, "EUR": 0.92}, "updated_at": "2026-12-24T00:00:00Z"}
         mock_brent.return_value = {"symbol": "BZ=F", "price": 73.5, "change_pct": 1.2, "currency": "USD"}
+        mock_commodities.return_value = [
+            {"key": "brent", "symbol": "BZ=F", "price": 73.5, "change_pct": 1.2, "currency": "USD"},
+            {"key": "coffee", "symbol": "KC=F", "price": 2.94, "change_pct": 0.5, "currency": "USD"},
+            {"key": "diamonds", "symbol": "DIAMOND-RAW", "price": None, "freshness": "otc_only"},
+        ]
         mock_market_repo = MagicMock()
         mock_market_repo.list_companies.return_value = []
         mock_market_repo.list_sovereign_yields.return_value = [
@@ -130,6 +141,7 @@ class TestMorningCallPhase1(unittest.TestCase):
         body = resp.get_json()
         self.assertEqual(body["contact"]["whatsapp_display"], "+244 944 199 133")
         self.assertEqual(body["indicators"]["brent"]["price"], 73.5)
+        self.assertEqual(len(body["indicators"]["commodities"]), 3)
         self.assertEqual(body["indicators"]["usd_aoa"], 912.5)
         self.assertEqual(body["indicators"]["bna_policy_rate_pct"], 19.5)
         self.assertEqual(body["indicators"]["ao_bt_91d_pct"], 18.25)
@@ -139,6 +151,27 @@ class TestMorningCallPhase1(unittest.TestCase):
         self.assertEqual(body["social"]["youtube_url"], "https://www.youtube.com/@BatalhaEconomics")
         self.assertEqual(body["social"]["linkedin_url"], "https://www.linkedin.com/in/lu%C3%ADs-j-j-batalha-035036169/")
         self.assertEqual(body["social"]["facebook_url"], "https://www.facebook.com/viabilizaafrica")
+
+    @patch("app.infrastructure.market_data.market_feed_adapter._fetch_single_yahoo_quote")
+    def test_angola_export_commodities_normalizes_coffee_usx_and_marks_diamonds_otc(
+        self,
+        mock_fetch: MagicMock,
+    ) -> None:
+        def _side_effect(comp: dict, timeout: float = 5.0, chart_range: str = "5d"):
+            sym = comp["yahoo_symbol"]
+            if sym == "KC=F":
+                return ({"latest_price": 294.0, "prev_close": 290.0, "quote_currency": "USX"}, sym, None, [])
+            if sym == "BZ=F":
+                return ({"latest_price": 87.8, "prev_close": 90.0, "quote_currency": "USD"}, sym, None, [])
+            return ({"latest_price": 100.0, "prev_close": 99.0, "quote_currency": "USD"}, sym, None, [])
+
+        mock_fetch.side_effect = _side_effect
+        items = fetch_angola_export_commodities(timeout=3.0)
+        by_key = {x["key"]: x for x in items}
+        self.assertEqual(by_key["coffee"]["price"], 2.94)
+        self.assertEqual(by_key["coffee"]["prev_close"], 2.90)
+        self.assertIsNone(by_key["diamonds"]["price"])
+        self.assertEqual(by_key["diamonds"]["freshness"], "otc_only")
 
 
 if __name__ == "__main__":

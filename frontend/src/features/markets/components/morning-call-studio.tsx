@@ -118,6 +118,10 @@ export function MorningCallStudio() {
   const [loading, setLoading] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [selectedEpisode, setSelectedEpisode] = useState<MorningCallEpisode | null>(null);
+  const [tickerSpeed, setTickerSpeed] = useState<"0.5" | "1">(() =>
+    searchParams.get("speed") === "1" ? "1" : "0.5",
+  );
+  const [tickPulse, setTickPulse] = useState(false);
   const [themePlaying, setThemePlaying] = useState(false);
   const [themeVolume, setThemeVolume] = useState(0.65);
   const [goingLiveCue, setGoingLiveCue] = useState(false);
@@ -179,6 +183,8 @@ export function MorningCallStudio() {
     try {
       const res = await marketsApi.getMorningCallSnapshot();
       setSnapshot(res);
+      setTickPulse(true);
+      setTimeout(() => setTickPulse(false), 900);
     } catch {
       // Keep previous real data; never fabricate synthetic fallback values (VFTA-DQ-001)
     } finally {
@@ -188,7 +194,7 @@ export function MorningCallStudio() {
 
   useEffect(() => {
     void loadSnapshot();
-    const poll = setInterval(() => void loadSnapshot(), 60_000);
+    const poll = setInterval(() => void loadSnapshot(), 30_000);
     return () => clearInterval(poll);
   }, [loadSnapshot]);
 
@@ -234,9 +240,21 @@ export function MorningCallStudio() {
     selectedEpisode?.youtube_video_id || selectedEpisode?.youtube_url || null,
   );
 
+  const commodities = ind?.commodities ?? [];
+  const tickerDurationSec = tickerSpeed === "1" ? 32 : 64;
+
+  const commodityTickerItems = commodities.map((c) => {
+    const lbl = locale === "en" ? c.label_en : c.label_pt;
+    if (c.price == null) return `${lbl}: — (OTC)`;
+    const chg = c.change_pct != null ? ` (${c.change_pct > 0 ? "+" : ""}${safeFixed(c.change_pct, 2)}%)` : "";
+    return `${lbl}: $${safeFixed(c.price, 2)}${chg}`;
+  });
+
   const tickerItems = [
     `iVAB-AO: ${ind?.ivab_ao?.value != null ? safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 }) : "—"}`,
-    `BRENT: ${ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}`,
+    ...(commodityTickerItems.length > 0
+      ? commodityTickerItems
+      : [`BRENT: ${ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}`]),
     `USD/AOA: ${ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
     `EUR/AOA: ${ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
     `INFL. AO: ${ind?.ao_inflation_pct != null ? `${safeFixed(ind.ao_inflation_pct, 1)}%` : "—"}`,
@@ -461,6 +479,21 @@ export function MorningCallStudio() {
                         className="h-1.5 w-20 accent-[#C6A43F]"
                       />
                     </label>
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/5 p-0.5 text-[10px] font-semibold">
+                      <span className="px-1.5 text-slate-400">Ticker</span>
+                      {(["0.5", "1"] as const).map((sp) => (
+                        <button
+                          key={sp}
+                          type="button"
+                          onClick={() => setTickerSpeed(sp)}
+                          className={`rounded px-2 py-0.5 transition-colors ${
+                            tickerSpeed === sp ? "bg-[#C6A43F] text-[#07162c]" : "text-slate-300 hover:bg-white/10"
+                          }`}
+                        >
+                          {sp}x
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
@@ -548,6 +581,34 @@ export function MorningCallStudio() {
               </div>
             </div>
           </div>
+
+          {/* Angola Export Commodities Strip (Brent, Gás LNG, Café, Ouro, Cobre, Diamantes) */}
+          {commodities.length > 0 ? (
+            <div className="mt-5 grid w-full max-w-6xl grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {commodities.map((c) => {
+                const lbl = locale === "en" ? c.label_en : c.label_pt;
+                return (
+                  <div
+                    key={c.key}
+                    className={`rounded-lg border px-2.5 py-2 transition-colors ${
+                      tickPulse && c.price != null
+                        ? "border-[#34D399]/70 bg-[#102b4f]"
+                        : "border-[#C6A43F]/25 bg-[#0a1d3a]/80"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#E6C86E]">{lbl}</span>
+                      <span className="text-[9px] font-mono text-slate-400">{c.price != null ? c.unit : "OTC"}</span>
+                    </div>
+                    <p className="mt-0.5 text-sm font-bold tabular-nums text-white">
+                      {c.price != null ? `$${safeFixed(c.price, 2)}` : "—"}{" "}
+                      <span className="text-[10px]"><DeltaPill value={c.change_pct} /></span>
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          ) : null}
         </main>
 
         <SidePattern />
@@ -565,14 +626,25 @@ export function MorningCallStudio() {
         </span>
       </div>
 
-      {/* Bottom Live Ticker */}
-      <footer className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 bg-[#050f1e] px-3 py-1.5 text-[10px] sm:px-5 lg:flex-nowrap">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono tabular-nums text-slate-200 lg:flex-nowrap lg:whitespace-nowrap">
-          {tickerItems.map((item) => (
-            <span key={item} className="shrink-0">• {item}</span>
-          ))}
+      {/* Bottom Live Marquee Ticker (0.5x / 1x, seamless loop, pauses on hover) */}
+      <footer className="flex items-center gap-2 overflow-hidden bg-[#050f1e] py-1.5 pl-2 pr-3 text-[10px] sm:pr-5">
+        <div className="relative flex-1 overflow-hidden">
+          <div
+            className="va-ticker-track font-mono tabular-nums text-slate-200"
+            style={{ animationDuration: `${tickerDurationSec}s` }}
+          >
+            {[0, 1].map((dup) => (
+              <div key={dup} className="flex shrink-0 items-center gap-5 pr-5" aria-hidden={dup === 1}>
+                {tickerItems.map((item) => (
+                  <span key={`${dup}-${item}`} className="whitespace-nowrap">
+                    • {item}
+                  </span>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="shrink-0 whitespace-nowrap rounded-sm bg-[#C6A43F] px-2.5 py-0.5 text-[10px] font-bold text-[#07162c]">
+        <div className="z-10 shrink-0 whitespace-nowrap rounded-sm bg-[#C6A43F] px-2.5 py-0.5 text-[10px] font-bold text-[#07162c]">
           www.viabiliza-africa.com | WhatsApp: {whatsappDisplay}
         </div>
       </footer>
