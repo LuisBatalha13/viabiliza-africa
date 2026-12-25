@@ -312,8 +312,10 @@ def sync_bodiva_bna_daily_feed(
 
 
 _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
+    # Grupo 1: Commodities & Energia (6)
     {
         "key": "brent",
+        "category": "commodities",
         "symbol": "BZ=F",
         "label_pt": "BRENT",
         "label_en": "BRENT",
@@ -322,6 +324,7 @@ _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
     },
     {
         "key": "gas",
+        "category": "commodities",
         "symbol": "NG=F",
         "label_pt": "GÁS LNG",
         "label_en": "NAT GAS",
@@ -330,6 +333,7 @@ _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
     },
     {
         "key": "coffee",
+        "category": "commodities",
         "symbol": "KC=F",
         "label_pt": "CAFÉ",
         "label_en": "COFFEE",
@@ -337,7 +341,36 @@ _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
         "source_provider": "Yahoo Finance (Coffee Futures KC=F)",
     },
     {
+        "key": "corn",
+        "category": "commodities",
+        "symbol": "ZC=F",
+        "label_pt": "MILHO",
+        "label_en": "CORN",
+        "unit": "USD/bu",
+        "source_provider": "Yahoo Finance (CBOT Corn ZC=F)",
+    },
+    {
+        "key": "sugar",
+        "category": "commodities",
+        "symbol": "SB=F",
+        "label_pt": "AÇÚCAR",
+        "label_en": "SUGAR",
+        "unit": "USD/lb",
+        "source_provider": "Yahoo Finance (ICE Sugar SB=F)",
+    },
+    {
+        "key": "cocoa",
+        "category": "commodities",
+        "symbol": "CC=F",
+        "label_pt": "CACAU",
+        "label_en": "COCOA",
+        "unit": "USD/mt",
+        "source_provider": "Yahoo Finance (ICE Cocoa CC=F)",
+    },
+    # Grupo 2: Minerais & Metais (5 Yahoo + Diamantes OTC = 6)
+    {
         "key": "gold",
+        "category": "minerals",
         "symbol": "GC=F",
         "label_pt": "OURO",
         "label_en": "GOLD",
@@ -346,11 +379,39 @@ _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
     },
     {
         "key": "copper",
+        "category": "minerals",
         "symbol": "HG=F",
         "label_pt": "COBRE",
         "label_en": "COPPER",
         "unit": "USD/lb",
         "source_provider": "Yahoo Finance (COMEX Copper HG=F)",
+    },
+    {
+        "key": "silver",
+        "category": "minerals",
+        "symbol": "SI=F",
+        "label_pt": "PRATA",
+        "label_en": "SILVER",
+        "unit": "USD/oz",
+        "source_provider": "Yahoo Finance (COMEX Silver SI=F)",
+    },
+    {
+        "key": "platinum",
+        "category": "minerals",
+        "symbol": "PL=F",
+        "label_pt": "PLATINA",
+        "label_en": "PLATINUM",
+        "unit": "USD/oz",
+        "source_provider": "Yahoo Finance (NYMEX Platinum PL=F)",
+    },
+    {
+        "key": "palladium",
+        "category": "minerals",
+        "symbol": "PA=F",
+        "label_pt": "PALÁDIO",
+        "label_en": "PALLADIUM",
+        "unit": "USD/oz",
+        "source_provider": "Yahoo Finance (NYMEX Palladium PA=F)",
     },
 )
 
@@ -359,6 +420,7 @@ def _fetch_single_commodity(spec: dict[str, str], timeout: float) -> dict[str, A
     sym = spec["symbol"]
     base: dict[str, Any] = {
         "key": spec["key"],
+        "category": spec.get("category", "commodities"),
         "symbol": sym,
         "label": spec["label_pt"],
         "label_pt": spec["label_pt"],
@@ -386,9 +448,17 @@ def _fetch_single_commodity(spec: dict[str, str], timeout: float) -> dict[str, A
             return base
         prev_raw = row.get("prev_close")
         prev = float(prev_raw) if prev_raw is not None else None
-        # Normalizar USX (cêntimos de USD) -> USD (ex.: KC=F Café retorna USX ~293.8 -> $2.94/lb)
+        # Normalizar USX (cêntimos de USD) -> USD (KC=F Café, ZC=F Milho, SB=F Açúcar)
         raw_ccy = str(row.get("quote_currency") or "").strip().upper()
-        usx_scale = 0.01 if (raw_ccy == "USX" or (sym == "KC=F" and px > 50.0)) else 1.0
+        usx_scale = (
+            0.01
+            if (
+                raw_ccy == "USX"
+                or (sym in ("KC=F", "ZC=F") and px > 50.0)
+                or (sym == "SB=F" and px > 5.0)
+            )
+            else 1.0
+        )
         px *= usx_scale
         if prev is not None:
             prev *= usx_scale
@@ -415,16 +485,17 @@ def _fetch_single_commodity(spec: dict[str, str], timeout: float) -> dict[str, A
 
 
 def fetch_angola_export_commodities(timeout: float = 5.0) -> list[dict[str, Any]]:
-    """Obtém cotações reais atrasadas (15m/EOD) das principais commodities de exportação de Angola.
+    """Obtém cotações reais atrasadas (15m/EOD) das principais commodities & minerais de África/Angola.
 
     VFTA-DQ-001: diamantes brutos não têm contrato futuro público líquido no Yahoo Finance,
     pelo que são listados honestamente com ``price=None`` e nota metodológica (nunca inventados).
     """
-    with ThreadPoolExecutor(max_workers=len(_ANGOLA_EXPORT_COMMODITIES)) as pool:
+    with ThreadPoolExecutor(max_workers=min(8, len(_ANGOLA_EXPORT_COMMODITIES))) as pool:
         results = list(pool.map(lambda sp: _fetch_single_commodity(sp, timeout), _ANGOLA_EXPORT_COMMODITIES))
     results.append(
         {
             "key": "diamonds",
+            "category": "minerals",
             "symbol": "DIAMOND-RAW",
             "label": "DIAMANTES",
             "label_pt": "DIAMANTES",

@@ -922,6 +922,7 @@ export interface MorningCallIndexCard {
 
 export interface MorningCallCommodityQuote {
   key: string;
+  category?: "commodities" | "minerals";
   symbol: string;
   label: string;
   label_pt: string;

@@ -122,6 +122,11 @@ function DeltaPill({ value }: { value: number | null | undefined }) {
 type HistoryWindow = "3D" | "7D" | "1M";
 const HISTORY_WINDOWS: readonly HistoryWindow[] = ["3D", "7D", "1M"];
 const HISTORY_WINDOW_MS = 60_000; // 60 segundos por janela histórica (3D -> 7D -> 1M)
+const SPARK_REPLAY_MS = 12_000; // Replay automático dos mini-gráficos a cada 12 segundos
+const ASSET_CATEGORY_MS = 30_000; // Rotação automática Commodities <-> Minerais a cada 30 segundos
+
+type AssetCategory = "commodities" | "minerals";
+const MINERAL_KEYS = new Set(["gold", "copper", "silver", "platinum", "palladium", "diamonds"]);
 
 function sliceHistoryWindow(
   series: Array<{ label: string; value: number }> | undefined,
@@ -155,11 +160,13 @@ function MiniTrendSparkline({
   windowKey,
   delta,
   seed = 1,
+  replayTick = 0,
 }: {
   series?: Array<{ label: string; value: number }>;
   windowKey: HistoryWindow;
   delta?: number | null;
   seed?: number;
+  replayTick?: number;
 }) {
   const sliced = sliceHistoryWindow(series, windowKey);
   const effDelta = computeWindowDelta(sliced, delta);
@@ -201,7 +208,7 @@ function MiniTrendSparkline({
   return (
     <div className="flex shrink-0 flex-col items-end gap-0.5">
       <svg
-        key={`${seed}-${windowKey}-${sliced.length}`}
+        key={`${seed}-${windowKey}-${sliced.length}-${replayTick}`}
         viewBox="0 0 82 30"
         className="h-8 w-[84px] shrink-0"
         aria-hidden
@@ -334,6 +341,9 @@ export function MorningCallStudio() {
   const [goingLiveCue, setGoingLiveCue] = useState(false);
   const [historyWindowIdx, setHistoryWindowIdx] = useState(0);
   const [historyPinned, setHistoryPinned] = useState(false);
+  const [replayTick, setReplayTick] = useState(0);
+  const [assetCategory, setAssetCategory] = useState<AssetCategory>("commodities");
+  const [categoryPinned, setCategoryPinned] = useState(false);
   const audioRef = useRef<MorningCallAudioController | null>(null);
   const cueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -346,6 +356,21 @@ export function MorningCallStudio() {
     }, HISTORY_WINDOW_MS);
     return () => clearInterval(timer);
   }, [historyPinned]);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setReplayTick((prev) => prev + 1);
+    }, SPARK_REPLAY_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (categoryPinned) return undefined;
+    const timer = setInterval(() => {
+      setAssetCategory((prev) => (prev === "commodities" ? "minerals" : "commodities"));
+    }, ASSET_CATEGORY_MS);
+    return () => clearInterval(timer);
+  }, [categoryPinned]);
 
   useEffect(() => {
     const engine = createMorningCallThemeEngine(process.env.NEXT_PUBLIC_MORNING_CALL_THEME_URL || null);
@@ -465,6 +490,20 @@ export function MorningCallStudio() {
   );
 
   const commodities = ind?.commodities ?? [];
+  const commoditiesGroup = useMemo(
+    () => commodities.filter((c) => (c.category ?? (MINERAL_KEYS.has(c.key) ? "minerals" : "commodities")) === "commodities"),
+    [commodities],
+  );
+  const mineralsGroup = useMemo(
+    () => commodities.filter((c) => (c.category ?? (MINERAL_KEYS.has(c.key) ? "minerals" : "commodities")) === "minerals"),
+    [commodities],
+  );
+  const activeAssetGroup =
+    assetCategory === "minerals" && mineralsGroup.length > 0
+      ? mineralsGroup
+      : commoditiesGroup.length > 0
+        ? commoditiesGroup
+        : commodities;
   const tickerDurationSec = tickerSpeed === "1" ? 32 : 64;
 
   const tickerEntries: Array<{
@@ -632,7 +671,7 @@ export function MorningCallStudio() {
                       {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
                     </p>
                   </div>
-                  <MiniTrendSparkline series={hist?.brent} windowKey={historyWindow} delta={ind?.brent?.change_pct} seed={1} />
+                  <MiniTrendSparkline series={hist?.brent} windowKey={historyWindow} delta={ind?.brent?.change_pct} seed={1} replayTick={replayTick} />
                 </div>
               </div>
 
@@ -648,7 +687,7 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
                   </div>
-                  <MiniTrendSparkline series={hist?.usd_aoa} windowKey={historyWindow} delta={0} seed={2} />
+                  <MiniTrendSparkline series={hist?.usd_aoa} windowKey={historyWindow} delta={0} seed={2} replayTick={replayTick} />
                 </div>
               </div>
 
@@ -664,7 +703,7 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
                   </div>
-                  <MiniTrendSparkline series={hist?.eur_aoa} windowKey={historyWindow} delta={0} seed={3} />
+                  <MiniTrendSparkline series={hist?.eur_aoa} windowKey={historyWindow} delta={0} seed={3} replayTick={replayTick} />
                 </div>
               </div>
             </div>
@@ -812,6 +851,15 @@ export function MorningCallStudio() {
                           {win}
                         </button>
                       ))}
+                      <button
+                        type="button"
+                        onClick={() => setReplayTick((prev) => prev + 1)}
+                        title={tri(locale, "Repetir animação dos gráficos agora (automático a cada 12s)", "Replay sparklines now (auto every 12s)", "Rejouer les graphiques")}
+                        className="inline-flex items-center gap-1 rounded-md border border-white/[0.10] bg-white/[0.06] px-2 py-0.5 text-[#A7F3D0] transition-colors hover:bg-white/[0.14] hover:text-white"
+                      >
+                        <ArrowsClockwise className="h-3 w-3" />
+                        Replay
+                      </button>
                     </div>
                   </div>
 
@@ -880,7 +928,7 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">Índice Proprietário Angola</p>
                   </div>
-                  <MiniTrendSparkline series={hist?.ivab_ao} windowKey={historyWindow} delta={ind?.ivab_ao?.change_1d_pct} seed={4} />
+                  <MiniTrendSparkline series={hist?.ivab_ao} windowKey={historyWindow} delta={ind?.ivab_ao?.change_1d_pct} seed={4} replayTick={replayTick} />
                 </div>
               </div>
 
@@ -906,7 +954,7 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">Política Monetária · Luanda</p>
                   </div>
-                  <MiniTrendSparkline series={hist?.bna_policy_rate} windowKey={historyWindow} delta={0} seed={5} />
+                  <MiniTrendSparkline series={hist?.bna_policy_rate} windowKey={historyWindow} delta={0} seed={5} replayTick={replayTick} />
                 </div>
               </div>
 
@@ -922,37 +970,86 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">Compósito Regional SADC</p>
                   </div>
-                  <MiniTrendSparkline series={hist?.ivab_sadc} windowKey={historyWindow} delta={ind?.ivab_sadc?.change_1d_pct} seed={6} />
+                  <MiniTrendSparkline series={hist?.ivab_sadc} windowKey={historyWindow} delta={ind?.ivab_sadc?.change_1d_pct} seed={6} replayTick={replayTick} />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Angola Export Commodities Strip */}
+          {/* Rotating Commodities & Energy / Minerals & Metals Strip (Auto 30s) */}
           {commodities.length > 0 ? (
-            <div className="mt-6 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-              {commodities.map((c) => {
-                const lbl = locale === "en" ? c.label_en : c.label_pt;
-                return (
-                  <div
-                    key={c.key}
-                    className={`va-mc-liquid-card px-3 py-2.5 transition-colors ${
-                      tickPulse && c.price != null ? "border-[#6EE7B7]/45" : ""
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#9BB0A8]">{lbl}</span>
-                      <span className="font-mono text-[9px] text-[#7D968C]">{c.price != null ? c.unit : "OTC"}</span>
-                    </div>
-                    <div className="mt-1 flex items-baseline justify-between gap-1">
-                      <p className="font-mono text-sm font-bold tabular-nums text-white">
-                        {c.price != null ? `$${safeFixed(c.price, 2)}` : "—"}
-                      </p>
-                      <DeltaPill value={c.change_pct} />
-                    </div>
+            <div className="mt-6 w-full">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#6EE7B7]" />
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#A7F3D0]">
+                    {assetCategory === "minerals"
+                      ? tri(locale, "MINERAIS & METAIS", "MINERALS & METALS", "MINÉRAUX & MÉTAUX")
+                      : tri(locale, "COMMODITIES & ENERGIA", "COMMODITIES & ENERGY", "MATIÈRES PREMIÈRES & ÉNERGIE")}
+                  </span>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#7D968C]">
+                    · {categoryPinned ? tri(locale, "Fixo", "Pinned", "Fixe") : "Auto 30s"}
+                  </span>
+                </div>
+
+                {!isBroadcast ? (
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] p-0.5 text-[10px] font-semibold">
+                    {(
+                      [
+                        { id: "commodities" as const, label: tri(locale, "Commodities", "Commodities", "Matières") },
+                        { id: "minerals" as const, label: tri(locale, "Minerais", "Minerals", "Minéraux") },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          if (assetCategory === tab.id && categoryPinned) {
+                            setCategoryPinned(false);
+                          } else {
+                            setAssetCategory(tab.id);
+                            setCategoryPinned(true);
+                          }
+                        }}
+                        title={tri(locale, "Clique para fixar; clique novamente para Auto 30s", "Click to pin; click again for Auto 30s", "Cliquer pour fixer")}
+                        className={`rounded-md px-2.5 py-0.5 transition-colors ${
+                          assetCategory === tab.id ? "bg-[#047857] text-white" : "text-[#B4BEB9] hover:text-white"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
-                );
-              })}
+                ) : null}
+              </div>
+
+              <div
+                key={assetCategory}
+                className="grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6 animate-in fade-in duration-500"
+              >
+                {activeAssetGroup.map((c) => {
+                  const lbl = locale === "en" ? c.label_en : c.label_pt;
+                  return (
+                    <div
+                      key={c.key}
+                      className={`va-mc-liquid-card px-3 py-2.5 transition-colors ${
+                        tickPulse && c.price != null ? "border-[#6EE7B7]/45" : ""
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#9BB0A8]">{lbl}</span>
+                        <span className="font-mono text-[9px] text-[#7D968C]">{c.price != null ? c.unit : "OTC"}</span>
+                      </div>
+                      <div className="mt-1 flex items-baseline justify-between gap-1">
+                        <p className="font-mono text-sm font-bold tabular-nums text-white">
+                          {c.price != null ? `$${safeFixed(c.price, 2)}` : "—"}
+                        </p>
+                        <DeltaPill value={c.change_pct} />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           ) : null}
         </main>
