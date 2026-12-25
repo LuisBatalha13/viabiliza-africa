@@ -20,6 +20,7 @@ import {
 
 import { AeoObservatoryPanel } from"@/features/markets/components/aeo-observatory-panel";
 import { LiveMarketsTickerBar } from"@/features/markets/components/live-ticker-bar";
+import { MarketsTerminalBentoOverview } from"@/features/markets/components/markets-terminal-bento-overview";
 import { MarketSessionAndTreemap } from"@/features/markets/components/market-session-and-treemap";
 import { NelsonSiegelPanel } from"@/features/markets/components/nelson-siegel-panel";
 import { PortfolioMarkowitzPanel } from"@/features/markets/components/portfolio-markowitz-panel";
@@ -520,7 +521,7 @@ export default function MercadosPage() {
             </p>
           </div>
           <Link
-            href="/planos?tab=markets"className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#0B2265] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#102E7A]">
+            href="/planos?tab=markets"className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#047857] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#065f46]">
             {tri(locale,"Desbloquear Markets","Unlock Markets","Débloquer Markets")}
           </Link>
         </div>
@@ -531,33 +532,33 @@ export default function MercadosPage() {
         <button
           type="button"onClick={() => setPillar("capitals")}
           className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
-            pillar ==="capitals"?"border-[#0B2265] bg-[#111312] text-white shadow-sm":"border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}
+            pillar ==="capitals"?"border-white/[0.12] bg-[#0F1312] text-white shadow-sm":"va-bento-card text-[#111312] hover:border-[#047857]/40"}`}
         >
           <div>
-            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="capitals"?"text-amber-300":"text-amber-700"}`}>
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="capitals"?"text-[#6EE7B7]":"text-[#047857]"}`}>
               {tri(locale,"Pilar 1 · Mercados de Capitais","Pillar 1 · Capital Markets","Pilier 1 · Marchés de Capitaux")}
             </p>
             <p className="mt-0.5 text-sm font-bold">
               {tri(locale,"Acções BODIVA + SADC, Comps & Renda Fixa Soberana","BODIVA + SADC Equities, Comps & Sovereign Debt","Actions BODIVA + SADC, Comps & Dette Souveraine")}
             </p>
           </div>
-          <CandlestickChart className={`h-6 w-6 shrink-0 ${pillar ==="capitals"?"text-amber-300":"text-[#0B2265]"}`} />
+          <CandlestickChart className={`h-6 w-6 shrink-0 ${pillar ==="capitals"?"text-[#6EE7B7]":"text-[#047857]"}`} />
         </button>
 
         <button
           type="button"onClick={() => setPillar("aeo")}
           className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
-            pillar ==="aeo"?"border-[#0B2265] bg-[#111312] text-white shadow-sm":"border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}
+            pillar ==="aeo"?"border-white/[0.12] bg-[#0F1312] text-white shadow-sm":"va-bento-card text-[#111312] hover:border-[#047857]/40"}`}
         >
           <div>
-            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="aeo"?"text-amber-300":"text-amber-700"}`}>
+            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="aeo"?"text-[#6EE7B7]":"text-[#047857]"}`}>
               {tri(locale,"Pilar 2 · Observatório Económico (AEO)","Pillar 2 · Economic Observatory (AEO)","Pilier 2 · Observatoire Économique (AEO)")}
             </p>
             <p className="mt-0.5 text-sm font-bold">
               {tri(locale,"Policy Intelligence Engine (10 Índices), Simulador & Cenários","Policy Intelligence Engine (10 Indices), Simulator & Scenarios","Policy Intelligence Engine (10 Indices), Simulateur & Scénarios")}
             </p>
           </div>
-          <Globe2 className={`h-6 w-6 shrink-0 ${pillar ==="aeo"?"text-amber-300":"text-[#0B2265]"}`} />
+          <Globe2 className={`h-6 w-6 shrink-0 ${pillar ==="aeo"?"text-[#6EE7B7]":"text-[#047857]"}`} />
         </button>
       </div>
 
@@ -662,7 +663,15 @@ export default function MercadosPage() {
 
       {/* TAB 1: MARKET BOARD */}
       {tab ==="board"? (
-        <Card variant="panel">
+        <div className="space-y-4">
+          {overview ? (
+            <MarketsTerminalBentoOverview
+              overview={overview}
+              displayCurrency={displayCurrency}
+              onSelectTicker={(tk) => void handleOpenCompany(tk)}
+            />
+          ) : null}
+          <Card variant="panel">
           <CardHeader
             title={tri(locale,"Monitor de Acções Cotadas (Angola + SADC)","Listed Equities Monitor (Angola + SADC)","Moniteur d'Actions Cotées (Angola + SADC)")}
             description={tri(
@@ -781,6 +790,7 @@ export default function MercadosPage() {
             </table>
           </div>
         </Card>
+        </div>
       ) : null}
 
       {/* TAB 1B: ÍNDICES PROPRIETÁRIOS & LIQUIDEZ / CONCENTRAÇÃO HHI */}
