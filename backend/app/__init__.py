@@ -39,6 +39,7 @@ from app.presentation.api.v1.marketing_routes import marketing_bp
 from app.presentation.api.v1.summit_routes import summit_bp
 from app.presentation.api.v1.ecosystem_routes import ecosystem_bp
 from app.presentation.api.v1.command_center_routes import command_center_bp
+from app.presentation.api.v1.customs_routes import customs_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
 
@@ -136,6 +137,7 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(summit_bp)
     app.register_blueprint(ecosystem_bp)
     app.register_blueprint(command_center_bp)
+    app.register_blueprint(customs_bp)
 
     register_error_handlers(app)
     register_auth_middleware(app, container.token_service, container.user_repository)

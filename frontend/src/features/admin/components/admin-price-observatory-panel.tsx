@@ -26,10 +26,11 @@ export function AdminPriceObservatoryPanel() {
   const [filterCountry, setFilterCountry] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("all");
 
-  const [provider, setProvider] = useState<"apify_jumia" | "reef_api">("apify_jumia");
+  const [provider, setProvider] = useState<"apify_jumia" | "reef_api">("reef_api");
+  const [reefEngine, setReefEngine] = useState<"jumia" | "takealot" | "shoprite" | "jiji" | "alibaba">("jumia");
   const [country, setCountry] = useState("NG");
-  const [query, setQuery] = useState("arroz 5kg");
-  const [maxItems, setMaxItems] = useState("15");
+  const [query, setQuery] = useState("rice 5kg");
+  const [maxItems, setMaxItems] = useState("20");
   const [lastCollectMsg, setLastCollectMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -62,9 +63,10 @@ export function AdminPriceObservatoryPanel() {
     try {
       const res = await adminApi.collectPriceObservatory({
         provider,
+        engine: provider === "reef_api" ? reefEngine : undefined,
         country,
         query: query.trim(),
-        max_items: Math.max(1, Math.min(50, parseInt(maxItems, 10) || 15)),
+        max_items: Math.max(1, Math.min(50, parseInt(maxItems, 10) || 20)),
       });
       if (res.ok) {
         const msg = t3(
@@ -76,7 +78,7 @@ export function AdminPriceObservatoryPanel() {
         toast.success(msg);
         await load();
       } else {
-        const errTxt = res.error ?? "collection_failed";
+        const errTxt = res.detail ? `${res.error ?? "error"}: ${res.detail}` : (res.error ?? "collection_failed");
         setLastCollectMsg(errTxt);
         toast.error(errTxt);
       }
@@ -89,7 +91,15 @@ export function AdminPriceObservatoryPanel() {
     }
   }
 
-  const countries = data?.supported_apify_countries ?? ["AO", "CI", "EG", "GH", "KE", "MA", "NG", "SN", "UG"];
+  const countries = Array.from(
+    new Set([
+      ...(data?.supported_apify_countries ?? ["AO", "CI", "EG", "GH", "KE", "MA", "NG", "SN", "UG"]),
+      "ZA",
+      "TZ",
+      "MZ",
+      "CN",
+    ]),
+  ).sort();
   const ints = data?.integrations ?? {};
 
   return (
@@ -156,7 +166,7 @@ export function AdminPriceObservatoryPanel() {
         <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-emerald-900">
           {t3("Recolha Manual & Diagnóstico Live", "Manual Collection & Live Diagnostic", "Collecte Manuelle & Diagnostic Live")}
         </p>
-        <div className="grid gap-2 sm:grid-cols-5">
+        <div className="grid gap-2 sm:grid-cols-6">
           <label className="block space-y-1 text-xs font-medium text-zinc-700">
             <span>{t3("Fonte", "Provider", "Source")}</span>
             <select
@@ -164,10 +174,33 @@ export function AdminPriceObservatoryPanel() {
               onChange={(e) => setProvider(e.target.value as "apify_jumia" | "reef_api")}
               className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900"
             >
-              <option value="apify_jumia">Apify Jumia (D6)</option>
               <option value="reef_api">ReefAPI (D6)</option>
+              <option value="apify_jumia">Apify Jumia (D6)</option>
             </select>
           </label>
+          {provider === "reef_api" ? (
+            <label className="block space-y-1 text-xs font-medium text-zinc-700">
+              <span>{t3("Motor", "Engine", "Moteur")}</span>
+              <select
+                value={reefEngine}
+                onChange={(e) => {
+                  const next = e.target.value as typeof reefEngine;
+                  setReefEngine(next);
+                  if (next === "takealot" || next === "shoprite") setCountry("ZA");
+                  else if (next === "alibaba") setCountry("CN");
+                  else if (next === "jiji") setCountry("TZ");
+                  else setCountry("NG");
+                }}
+                className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900"
+              >
+                <option value="jumia">Jumia (8 países)</option>
+                <option value="takealot">Takealot (ZA)</option>
+                <option value="shoprite">Shoprite (ZA)</option>
+                <option value="jiji">Jiji (5 países)</option>
+                <option value="alibaba">Alibaba B2B FOB</option>
+              </select>
+            </label>
+          ) : null}
           <label className="block space-y-1 text-xs font-medium text-zinc-700">
             <span>{t3("País", "Country", "Pays")}</span>
             <select

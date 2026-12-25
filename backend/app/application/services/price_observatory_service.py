@@ -211,7 +211,8 @@ def collect_prices_for_observatory(
     country: str,
     query: str,
     max_items: int = 15,
-    endpoint_path: str = "products/search",
+    endpoint_path: str = "",
+    engine: str = "jumia",
 ) -> dict[str, Any]:
     """Dispara recolha manual (Apify Jumia ou ReefAPI) e persiste no SQL 079 com diagnóstico."""
     from app.infrastructure.prices.apify_jumia_adapter import (
@@ -220,11 +221,11 @@ def collect_prices_for_observatory(
     )
     from app.infrastructure.prices.reef_api_adapter import fetch_reef_prices
 
-    prov = (provider or "apify_jumia").strip().lower()
+    prov = (provider or "reef_api").strip().lower()
     cc = (country or "NG").strip().upper()
     q = (query or "").strip()[:100]
     if not q:
-        return {"ok": False, "error": "Indique um termo de pesquisa (ex.: arroz 5kg, cement)."}
+        return {"ok": False, "error": "Indique um termo de pesquisa (ex.: rice 5kg, cement)."}
 
     if prov == "apify_jumia":
         if cc not in JUMIA_COUNTRY_DOMAINS:
@@ -241,11 +242,12 @@ def collect_prices_for_observatory(
         )
     elif prov == "reef_api":
         batch = fetch_reef_prices(
-            endpoint_path=endpoint_path or "products/search",
+            engine=(engine or "jumia").strip().lower(),
             query=q,
             country=cc,
-            currency="USD",
-            timeout=25.0,
+            max_items=max(1, min(int(max_items or 25), 50)),
+            endpoint_path=endpoint_path or None,
+            timeout=30.0,
         )
     else:
         return {"ok": False, "error": f"Provider inválido: {prov}"}
@@ -257,6 +259,7 @@ def collect_prices_for_observatory(
             "configured": bool(batch.get("configured", False)),
             "status": batch.get("status"),
             "error": batch.get("error") or "collection_failed",
+            "detail": batch.get("detail"),
         }
 
     persisted = persist_price_batch_to_observatory(sb_client, batch)

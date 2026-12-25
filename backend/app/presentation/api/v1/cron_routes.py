@@ -185,14 +185,14 @@ def _run_prices_job(container: Container) -> dict[str, Any]:
 
     if (os.getenv("REEF_API_KEY") or "").strip():
         try:
-            batch = fetch_reef_prices(endpoint_path="products/search", query="cement", country="AO", currency="USD")
+            batch = fetch_reef_prices(engine="jumia", query="rice 5kg", country="NG", max_items=25)
             if batch.get("ok"):
                 out["reef_api"] = {
                     **batch.get("stats", {}),
                     **persist_price_batch_to_observatory(sb, batch),
                 }
             else:
-                out["reef_api"] = {"ok": False, "error": batch.get("error")}
+                out["reef_api"] = {"ok": False, "error": batch.get("error"), "detail": batch.get("detail")}
         except Exception as exc:
             current_app.logger.warning("Cron ReefAPI price sync failed: %s", exc)
             out["reef_api"] = {"error": "reef_price_sync_failed"}

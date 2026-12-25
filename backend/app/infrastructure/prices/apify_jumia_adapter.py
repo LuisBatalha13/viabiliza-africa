@@ -75,6 +75,7 @@ def fetch_jumia_prices_via_apify(
             "provider": "apify_jumia",
             "status": resp.status_code,
             "error": "apify_actor_failed",
+            "detail": (resp.text or "")[:240],
         }
 
     raw_rows = resp.json() if resp.content else []

@@ -249,6 +249,7 @@ export const adminApi = {
 
   collectPriceObservatory(payload: {
     provider: "apify_jumia" | "reef_api";
+    engine?: "jumia" | "takealot" | "shoprite" | "checkers" | "jiji" | "alibaba";
     country: string;
     query: string;
     max_items?: number;
@@ -263,6 +264,7 @@ export const adminApi = {
       inserted_raw?: number;
       canonical_upserted?: number;
       error?: string;
+      detail?: string;
     }>("/admin/price-observatory/collect", "POST", payload);
   },
 

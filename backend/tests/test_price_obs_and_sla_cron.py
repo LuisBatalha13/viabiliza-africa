@@ -29,13 +29,20 @@ class TestPriceObservatoryAndSlaCron(unittest.TestCase):
 
         reef_resp = MagicMock(status_code=200, content=b"{}")
         reef_resp.json.return_value = {
-            "items": [{"title": "Cement 50kg", "price": 10.5, "category": "construction", "url": "https://reefapi.com/1"}]
+            "ok": True,
+            "data": {
+                "products": [
+                    {"title": "Rice 5kg", "price": "₦12,500", "category": "food", "url": "https://jumia.com.ng/1"}
+                ]
+            },
         }
         with patch.dict(os.environ, {"REEF_API_KEY": "rk_test"}, clear=False):
-            with patch("app.infrastructure.prices.reef_api_adapter.requests.get", return_value=reef_resp):
-                out_r = fetch_reef_prices(endpoint_path="products/search", query="cement", country="AO", currency="USD")
+            with patch("app.infrastructure.prices.reef_api_adapter.requests.post", return_value=reef_resp) as mock_post:
+                out_r = fetch_reef_prices(engine="jumia", query="rice 5kg", country="NG")
         self.assertTrue(out_r["ok"])
         self.assertEqual(out_r["source_id"], "REEF_API_AGGREGATOR")
+        self.assertEqual(mock_post.call_args.kwargs["headers"]["x-api-key"], "rk_test")
+        self.assertIn("/jumia/v1/search", mock_post.call_args.args[0])
 
     def test_persist_applies_k5_for_d3_and_appends_raw(self):
         sb = MagicMock()
