@@ -56,7 +56,7 @@ function UsageBar({
 
   return (
 
-    <div className="rounded-2xl border border-zinc-200 bg-white p-5">
+    <div className="rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-5">
 
       <div className="flex justify-between text-sm">
 
@@ -279,7 +279,7 @@ export function AccountSubscriptionPage() {
     <PricingShell isAuthenticated>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold text-[#0a1a2e]">
+          <h1 className="font-display tracking-[-0.02em] text-3xl font-bold text-[#0a1a2e]">
             {t3("Minha assinatura", "My subscription", "Mon abonnement")}
           </h1>
           <p className="mt-2 text-zinc-600">
@@ -301,11 +301,11 @@ export function AccountSubscriptionPage() {
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <div className="rounded-2xl border border-zinc-200 bg-gradient-to-br from-[#0a1a2e] to-[#1a3a5c] p-6 text-white shadow-lg">
+        <div className="rounded-2xl border border-zinc-200 bg-[#111715]/95 backdrop-blur-2xl p-6 text-white shadow-lg">
           <p className="text-xs font-semibold uppercase tracking-widest text-white/60">
             {t3("Plano actual", "Current plan", "Offre actuelle")}
           </p>
-          <p className="mt-2 font-[family-name:var(--font-poppins)] text-3xl font-bold">
+          <p className="mt-2 font-display tracking-[-0.02em] text-3xl font-bold">
             {plan?.emoji ? `${plan.emoji} ` : ""}
             {plan ? getPlanDisplayName(plan, locale) : "—"}
           </p>
@@ -355,8 +355,8 @@ export function AccountSubscriptionPage() {
       </div>
 
       {capabilities ? (
-        <div className="mt-8 rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
-          <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold text-[#0a1a2e]">
+        <div className="mt-8 rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-6 shadow-sm">
+          <h2 className="font-display tracking-[-0.02em] text-lg font-bold text-[#0a1a2e]">
             {t3("Funcionalidades incluídas", "Included features", "Fonctionnalités incluses")}
           </h2>
           <p className="mt-1 text-sm text-zinc-500">

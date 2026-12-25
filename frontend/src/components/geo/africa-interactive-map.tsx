@@ -216,7 +216,7 @@ export function AfricaInteractiveMap({
       L.circleMarker([port.lat, port.lng], {
         radius: 5,
         color: "#0369A1",
-        fillColor: "#38BDF8",
+        fillColor: "#0284C7",
         fillOpacity: 0.9,
         weight: 1.5,
       })
@@ -229,7 +229,7 @@ export function AfricaInteractiveMap({
       const marker = L.circleMarker([proj.latitude, proj.longitude], {
         radius: 7,
         color: isApproved ? "#065F46" : "#1E3A8A",
-        fillColor: isApproved ? "#10B981" : "#3B82F6",
+        fillColor: isApproved ? "#059669" : "#3B82F6",
         fillOpacity: 0.9,
         weight: 2,
       });
@@ -247,7 +247,7 @@ export function AfricaInteractiveMap({
         L.circle([selectedPoint.lat, selectedPoint.lng], {
           radius: radiusKm * 1000,
           color: "#D97706",
-          fillColor: "#F59E0B",
+          fillColor: "#D97706",
           fillOpacity: 0.08,
           weight: 1.5,
           dashArray: "4 4",
@@ -256,7 +256,7 @@ export function AfricaInteractiveMap({
       L.circleMarker([selectedPoint.lat, selectedPoint.lng], {
         radius: 9,
         color: "#9A3412",
-        fillColor: "#F59E0B",
+        fillColor: "#D97706",
         fillOpacity: 1,
         weight: 2.5,
       })

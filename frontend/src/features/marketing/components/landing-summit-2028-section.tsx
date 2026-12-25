@@ -134,7 +134,7 @@ export function LandingSummit2028Section() {
   return (
     <section
       id="summit-2028"
-      className="relative overflow-hidden bg-gradient-to-br from-[#07162c] via-[#0a233d] to-[#044d3c] py-16 text-white sm:py-20"
+      className="relative overflow-hidden bg-[#111715]/95 backdrop-blur-2xl py-16 text-white sm:py-20"
     >
 
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6">
@@ -145,7 +145,7 @@ export function LandingSummit2028Section() {
               <Calendar className="h-3.5 w-3.5" />
               <span>VIABILIZA+AFRICA SUMMIT · 2028</span>
             </div>
-            <h2 className="font-[family-name:var(--font-poppins)] text-3xl font-bold tracking-tight text-white sm:text-4xl">
+            <h2 className="font-display tracking-[-0.02em] text-3xl font-bold tracking-tight text-white sm:text-4xl">
               {t3(
                 "Viabiliza+Africa Summit 2028 — Das Ideias aos Projectos Bancáveis",
                 "Viabiliza+Africa Summit 2028 — From Ideas to Bankable Projects",
@@ -195,7 +195,7 @@ export function LandingSummit2028Section() {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:shrink-0">
             {PILOT_METRICS.map((m) => (
               <div key={m.value} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm">
-                <p className="font-[family-name:var(--font-poppins)] text-xl font-bold text-amber-300">
+                <p className="font-display tracking-[-0.02em] text-xl font-bold text-amber-300">
                   {m.value}
                 </p>
                 <p className="mt-0.5 text-[11px] text-zinc-200">{t3(m.pt, m.en, m.fr)}</p>
@@ -207,7 +207,7 @@ export function LandingSummit2028Section() {
         {/* 4 Eixos Temáticos + Formulário de Interesse */}
         <div className="mt-10 grid gap-8 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-emerald-300">
+            <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#6EE7B7]">
               {t3(
                 "Os 4 Eixos Estratégicos (Clique para seleccionar no seu pré-registo)",
                 "The 4 Strategic Tracks (Click to select for your pre-registration)",
@@ -234,7 +234,7 @@ export function LandingSummit2028Section() {
                         <Icon className="h-4 w-4" />
                         {tr.code}
                       </span>
-                      {active ? <CheckCircle2 className="h-4 w-4 text-emerald-300" /> : null}
+                      {active ? <CheckCircle2 className="h-4 w-4 text-[#6EE7B7]" /> : null}
                     </div>
                     <h3 className="mt-2 text-sm font-bold text-white">
                       {t3(tr.titlePt, tr.titleEn, tr.titleFr)}
@@ -341,7 +341,7 @@ export function LandingSummit2028Section() {
                     <select
                       value={category}
                       onChange={(e) => setCategory(e.target.value)}
-                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs text-zinc-900"
+                      className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs text-zinc-900"
                     >
                       {STAKEHOLDER_CATEGORIES.map((sc) => (
                         <option key={sc.id} value={sc.id}>

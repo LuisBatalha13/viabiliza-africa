@@ -312,7 +312,7 @@ export function VmicoObservatoryTab({
               rows={7}
               value={invLinesJson}
               onChange={(e) => onInvLinesJsonChange(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-slate-950 p-3 font-mono text-[11px] text-emerald-300"
+              className="w-full rounded-lg border border-slate-300 bg-slate-950 p-3 font-mono text-[11px] text-[#6EE7B7]"
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">

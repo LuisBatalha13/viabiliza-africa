@@ -21,8 +21,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-display), var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 * {
@@ -31,13 +32,24 @@
 
 html {
   scroll-behavior: smooth;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 ::selection {
@@ -356,40 +368,33 @@ body {
     margin-top: 0.25rem;
     width: 100%;
     overflow: hidden;
-    border: none;
-    border-radius: 0.875rem;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 0.75rem;
     padding: 0.875rem 1.25rem;
-    font-size: 1rem;
-    font-weight: 700;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: #ffffff;
     cursor: pointer;
-    transition:
-      transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
-      filter 0.25s ease;
-    animation: auth-btn-breathe 3.2s ease-in-out infinite;
+    transition: background-color 0.18s ease-out, transform 0.18s ease-out;
   }
 
   .auth-submit-btn:hover:not(:disabled) {
-    transform: translateY(-2px) scale(1.02);
-    filter: brightness(1.05) saturate(1.12);
+    transform: translateY(-1px);
   }
 
   .auth-submit-btn:focus-visible {
     outline: none;
-    box-shadow: 0 14px 36px -10px rgba(0, 119, 127, 0.55),
-      0 0 0 3px rgba(15, 23, 42, 0.14),
-      0 0 0 5px rgba(1, 22, 54, 0.12);
+    box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.25);
   }
 
   .auth-submit-btn:active:not(:disabled) {
-    transform: translateY(0) scale(0.985);
-    filter: brightness(0.98);
+    transform: translateY(0);
   }
 
   .auth-submit-btn:disabled {
     cursor: not-allowed;
     opacity: 0.62;
-    animation: none;
   }
 
   .auth-submit-btn-bg {
@@ -397,44 +402,16 @@ body {
     inset: 0;
     z-index: 0;
     border-radius: inherit;
-    background: linear-gradient(
-      118deg,
-      #011636 0%,
-      #00777f 24%,
-      #008f96 40%,
-      #ffa900 52%,
-      #00777f 70%,
-      #011636 100%
-    );
-    background-size: 280% 280%;
-    animation: auth-gradient-shift 8s ease infinite;
+    background: #047857;
+    transition: background-color 0.18s ease-out;
   }
 
-  .auth-submit-btn-bg::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background:
-      radial-gradient(ellipse 85% 120% at 18% -20%, rgba(255, 169, 0, 0.38), transparent 58%),
-      radial-gradient(ellipse 70% 90% at 88% 120%, rgba(0, 119, 127, 0.45), transparent 55%);
-    pointer-events: none;
+  .auth-submit-btn:hover:not(:disabled) .auth-submit-btn-bg {
+    background: #065f46;
   }
 
   .auth-submit-btn-shine {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    border-radius: inherit;
-    background: linear-gradient(
-      105deg,
-      transparent 35%,
-      rgba(255, 255, 255, 0.42) 50%,
-      transparent 65%
-    );
-    transform: translateX(-130%);
-    animation: auth-btn-shine 4.5s ease-in-out infinite;
-    pointer-events: none;
+    display: none;
   }
 
   .auth-submit-btn-label {
@@ -607,7 +584,7 @@ body {
 .pricing-page h1,
 .pricing-page h2,
 .pricing-page h3 {
-  font-family: var(--font-poppins), var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
 }
 
 .pricing-hero-glow {
@@ -797,7 +774,7 @@ body {
 /* ===== App shell + dashboard ===== */
 @layer components {
   .va-brand-gradient {
-    background: linear-gradient(105deg, #0d9488 0%, #10b981 50%, #14b8a6 100%);
+    background: #047857;
   }
 
   .va-nav-active {
@@ -895,10 +872,16 @@ body {
   .va-glass-card {
     border-radius: 1rem;
     border: 1px solid rgba(17, 19, 18, 0.08);
-    background: rgba(255, 255, 255, 0.86);
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 3px rgba(15, 23, 42, 0.05);
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+
+  html[data-theme-mode="dark"] .va-glass-card {
+    border-color: rgba(255, 255, 255, 0.10);
+    background: rgba(17, 23, 21, 0.92);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 16px rgba(0, 0, 0, 0.28);
   }
 
   .va-section-title {
@@ -1235,7 +1218,7 @@ body {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    font-family: var(--font-poppins), system-ui, sans-serif;
+    font-family: var(--font-display), system-ui, sans-serif;
     font-size: 0.9375rem;
     font-weight: 700;
     color: var(--brand-navy);
@@ -1534,7 +1517,7 @@ body {
   }
 
   .va-hero-glow {
-    background: linear-gradient(135deg, #ffffff 0%, #f0fdfa 100%);
+    background: rgba(247, 249, 248, 0.92);
   }
 
   .va-dashboard-hero-overlay {
@@ -1592,23 +1575,23 @@ body {
   }
 
   .va-kpi-card--0 {
-    --kpi-accent: #2dd4bf;
+    --kpi-accent: #047857;
     border-left-color: var(--kpi-accent);
-    background-color: #134338;
+    background-color: rgba(17, 23, 21, 0.92);
     animation-delay: 0s;
   }
 
   .va-kpi-card--1 {
-    --kpi-accent: #34d399;
+    --kpi-accent: #059669;
     border-left-color: var(--kpi-accent);
-    background-color: #124035;
+    background-color: rgba(17, 23, 21, 0.92);
     animation-delay: 1.2s;
   }
 
   .va-kpi-card--2 {
-    --kpi-accent: #4ade80;
+    --kpi-accent: #0d9488;
     border-left-color: var(--kpi-accent);
-    background-color: #143d34;
+    background-color: rgba(17, 23, 21, 0.92);
     animation-delay: 2.4s;
   }
 
@@ -1722,7 +1705,7 @@ body {
   }
 
   .va-project-stat--2 {
-    --stat-accent: #34d399;
+    --stat-accent: #059669;
     animation-delay: 2.6s;
   }
 
@@ -1974,7 +1957,7 @@ body {
   }
 
   .va-count-glow {
-    text-shadow: 0 0 24px rgba(13, 148, 136, 0.12);
+    text-shadow: none;
   }
 
   .va-pulse-ring {
@@ -2663,7 +2646,7 @@ body {
 }
 
 .office-metric-value {
-  font-family: var(--font-poppins), system-ui, sans-serif;
+  font-family: var(--font-display), system-ui, sans-serif;
   font-size: 1.65rem;
   font-weight: 700;
   line-height: 1.1;
@@ -2966,7 +2949,7 @@ body {
 }
 
 .landing-page .landing-header nav {
-  font-family: var(--font-poppins), var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
 }
 
 .landing-hero-glow {
@@ -3051,7 +3034,7 @@ body {
 
 .landing-hero-segment {
   padding: 0.375rem 0.75rem;
-  font-family: var(--font-poppins), var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -3302,7 +3285,7 @@ body {
 .landing-page h1,
 .landing-page h2,
 .landing-page h3 {
-  font-family: var(--font-poppins), var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-display), var(--font-sans), system-ui, sans-serif;
 }
 
 .landing-section-padding {
@@ -3470,68 +3453,65 @@ html[data-theme-resolved="comfar"] :is(.va-themed-shell, .va-modal-surface, .va-
   --tile-accent-hover: #D25B22;
 }
 
-/* Modo Escuro (Slate / Esmeralda) */
+/* Modo Escuro (Carvão Arquitetónico Quente — Wise-Minimal) */
 html[data-theme-resolved="dark"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
-  --background: #0B1120;
-  --foreground: #F8FAFC;
-  --card: #111827;
+  --background: #0F1312;
+  --foreground: #F3F6F4;
+  --card: rgba(17, 23, 21, 0.92);
+  --surface-subtle: rgba(255, 255, 255, 0.05);
+  --surface-hover: rgba(255, 255, 255, 0.09);
+  --border: rgba(255, 255, 255, 0.10);
+  --primary: #059669;
+  --primary-hover: #047857;
+  --muted: #B7C4BE;
+  --muted-subtle: #8B9892;
+  --tile-bg: #161C1A;
+  --tile-hover: #1D2522;
+  --tile-border: rgba(255, 255, 255, 0.10);
+  --tile-accent: #059669;
+  --tile-accent-hover: #047857;
+}
+
+/* Escuro Minimalista (Carvão Profundo & Esmeralda Sóbreo) */
+html[data-theme-resolved="minimal_dark"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
+  --background: #111413;
+  --foreground: #F3F6F4;
+  --card: rgba(22, 26, 25, 0.92);
+  --surface-subtle: rgba(255, 255, 255, 0.055);
+  --surface-hover: rgba(255, 255, 255, 0.10);
+  --border: rgba(255, 255, 255, 0.09);
+  --primary: #059669;
+  --primary-hover: #047857;
+  --muted: #B7C4BE;
+  --muted-subtle: #8B9892;
+  --tile-bg: #161A19;
+  --tile-hover: #1E2422;
+  --tile-border: rgba(255, 255, 255, 0.10);
+  --tile-accent: #059669;
+  --tile-accent-hover: #047857;
+}
+
+/* Smoked Glass (Vidro Fumado Arquitetónico — Zero Néon) */
+html[data-theme-resolved="aurora"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
+  --background: #121618;
+  --foreground: #F4F6F5;
+  --card: rgba(24, 30, 32, 0.88);
   --surface-subtle: rgba(255, 255, 255, 0.06);
   --surface-hover: rgba(255, 255, 255, 0.11);
-  --border: rgba(148, 163, 184, 0.22);
-  --primary: #10B981;
-  --primary-hover: #059669;
-  --muted: #CBD5E1;
-  --muted-subtle: #94A3B8;
-  --tile-bg: #1E293B;
-  --tile-hover: #283548;
-  --tile-border: rgba(148, 163, 184, 0.22);
-  --tile-accent: #EA580C;
-  --tile-accent-hover: #C2410C;
-}
-
-/* Escuro Minimalista (Carbono & Esmeralda Nítido) */
-html[data-theme-resolved="minimal_dark"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
-  --background: #0B0F14;
-  --foreground: #F8FAFC;
-  --card: #131920;
-  --surface-subtle: rgba(255, 255, 255, 0.055);
-  --surface-hover: rgba(255, 255, 255, 0.1);
-  --border: rgba(255, 255, 255, 0.13);
-  --primary: #10B981;
-  --primary-hover: #059669;
-  --muted: #B8C4D0;
-  --muted-subtle: #8B98A5;
-  --tile-bg: #18212C;
-  --tile-hover: #212C3B;
-  --tile-border: rgba(255, 255, 255, 0.14);
-  --tile-accent: #10B981;
-  --tile-accent-hover: #059669;
-}
-
-/* Aurora Glass (Vidro & Magenta — inspirado no Contabiliza) */
-html[data-theme-resolved="aurora"] :is(.va-themed-shell, .va-modal-surface, .va-drawer-panel) {
-  --background: #1B0A26;
-  --foreground: #FAF5FF;
-  --card: rgba(34, 17, 48, 0.78);
-  --surface-subtle: rgba(255, 255, 255, 0.075);
-  --surface-hover: rgba(255, 255, 255, 0.13);
-  --border: rgba(244, 114, 182, 0.24);
-  --primary: #EC4899;
-  --primary-hover: #DB2777;
-  --muted: #E9D5FF;
-  --muted-subtle: #C084FC;
-  --tile-bg: rgba(58, 22, 74, 0.78);
-  --tile-hover: rgba(78, 30, 99, 0.88);
-  --tile-border: rgba(244, 114, 182, 0.28);
-  --tile-accent: #EC4899;
-  --tile-accent-hover: #DB2777;
+  --border: rgba(255, 255, 255, 0.11);
+  --primary: #059669;
+  --primary-hover: #047857;
+  --muted: #C2CCC8;
+  --muted-subtle: #8D9B96;
+  --tile-bg: rgba(30, 38, 40, 0.86);
+  --tile-hover: rgba(38, 48, 50, 0.92);
+  --tile-border: rgba(255, 255, 255, 0.12);
+  --tile-accent: #059669;
+  --tile-accent-hover: #047857;
 }
 
 html[data-theme-resolved="aurora"] .va-themed-shell {
-  background-image:
-    radial-gradient(circle at 18% 12%, rgba(236, 72, 153, 0.22), transparent 42%),
-    radial-gradient(circle at 82% 18%, rgba(99, 102, 241, 0.22), transparent 45%),
-    radial-gradient(circle at 50% 88%, rgba(168, 85, 247, 0.16), transparent 50%);
+  background-image: none;
 }
 
 /* Ubuntu (Yaru Aubergine — Contraste AAA) */
@@ -3710,7 +3690,7 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
   color: #2dd4bf;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="text-[#047857]"]:not(.va-light-surface *):not(.va-preserve-ink) {
-  color: #34d399;
+  color: #6ee7b7;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) span[class*="bg-[#0B2265]"]:not(.text-white):not(.va-light-surface *) {
   background-color: #60a5fa;
@@ -3725,7 +3705,7 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
   fill: #fbbf24;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg text[fill="#047857"]:not(.va-light-surface *) {
-  fill: #34d399;
+  fill: #6ee7b7;
 }
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) svg :is(path, line, circle)[stroke="#0B2265"]:not(.va-light-surface *) {
   stroke: #60a5fa;

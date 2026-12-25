@@ -109,7 +109,7 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                       {c.ticker} · ISIN {c.isin || "—"}
                     </span>
                   </div>
-                  <h1 className="mt-2 font-[family-name:var(--font-poppins)] text-2xl font-extrabold text-[#0a1a2e] sm:text-3xl">
+                  <h1 className="mt-2 font-display tracking-[-0.02em] text-2xl font-extrabold text-[#0a1a2e] sm:text-3xl">
                     {c.company_name}
                   </h1>
                   <p className="mt-2 max-w-3xl text-sm text-zinc-600">{c.description}</p>
@@ -119,7 +119,7 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
                   <p className="text-[11px] font-semibold uppercase text-zinc-500">
                     {t3("Último Fecho", "Last Close", "Dernière Clôture")}
                   </p>
-                  <p className="font-[family-name:var(--font-poppins)] text-2xl font-extrabold text-[#0B2265] tabular-nums">
+                  <p className="font-display tracking-[-0.02em] text-2xl font-extrabold text-[#0B2265] tabular-nums">
                     {c.latest_price.toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {c.currency}
                   </p>
                   <p className="font-mono text-xs text-zinc-500">
@@ -314,10 +314,10 @@ export function PublicIssuerProfile({ ticker }: { ticker: string }) {
               ) : null}
             </Card>
 
-            <Card className="border-[#0B2265]/20 bg-gradient-to-r from-[#07162c] to-[#0B2265] p-6 text-white">
+            <Card className="border-[#0B2265]/20 bg-[#111715]/95 backdrop-blur-2xl p-6 text-white">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="max-w-2xl">
-                  <h2 className="font-[family-name:var(--font-poppins)] text-xl font-bold">
+                  <h2 className="font-display tracking-[-0.02em] text-xl font-bold">
                     {t3(
                       "Terminal Quantitativo Completo: Markowitz, VaR, Research & Economia Real",
                       "Full Quant Terminal: Markowitz, VaR, Research & Real-Economy Bridge",

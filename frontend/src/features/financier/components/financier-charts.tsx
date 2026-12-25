@@ -259,7 +259,7 @@ export function GroupedComparisonChart({
           </p>
           <div className="flex h-10 items-end gap-1">
             {[
-              { v: p.financial_pct, color: "#6366f1", key: "fin" },
+              { v: p.financial_pct, color: "#334155", key: "fin" },
               { v: p.physical_pct, color: "#2dd4bf", key: "phys" },
             ].map((bar, i) => (
               <div

@@ -85,7 +85,7 @@ export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [
     description_pt: "Tela azul-marinho facetada com coluna tradicional, mapa em ouro, candlestick financeiro e bandeira na base.",
     description_en: "Faceted royal-navy canvas with woven column, golden map glow, candlestick telemetry & bottom flag.",
     description_fr: "Toile bleu marine à facettes avec colonne traditionnelle, carte dorée, chandeliers et drapeau en pied.",
-    preview: { bg: "#0B2C52", primary: "#FFFFFF", accent: "#F59E0B", layout: "sovereign_map_executive" },
+    preview: { bg: "#0B2C52", primary: "#FFFFFF", accent: "#D97706", layout: "sovereign_map_executive" },
   },
 ];
 
@@ -222,7 +222,7 @@ function CoverMiniThumbnail({ preview }: { preview: ReportCoverModelOption["prev
           />
         </div>
       ) : preview.layout === "sovereign_map_executive" ? (
-        <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#0B2C52] via-[#0E3A5D] to-[#061A33] p-1 pl-2">
+        <div className="relative h-full w-full overflow-hidden bg-[#111715]/95 backdrop-blur-2xl p-1 pl-2">
           <div className="absolute inset-y-0 left-0.5 w-1 border-r border-sky-300/20 bg-sky-200/15" />
           <div className="ml-auto mr-0.5 mt-0.5 h-3.5 w-3 rounded-sm border border-amber-600/75 bg-amber-600/20 shadow-[0_0_6px_rgba(245,158,11,0.5)]" />
           <div className="mt-1.5 h-1.5 w-6 bg-white" />
@@ -231,7 +231,7 @@ function CoverMiniThumbnail({ preview }: { preview: ReportCoverModelOption["prev
             className="absolute inset-x-2 bottom-1 h-4 bg-amber-600/45"
             style={{ clipPath: "polygon(0 85%, 35% 50%, 65% 60%, 100% 10%, 100% 100%, 0 100%)" }}
           />
-          <div className="absolute bottom-0 left-2 h-1.5 w-5 -rotate-12 bg-gradient-to-r from-red-600 via-zinc-900 to-amber-500" />
+          <div className="absolute bottom-0 left-2 h-1.5 w-5 -rotate-12 bg-[#047857]/60" />
         </div>
       ) : (
         <div className="relative h-full w-full bg-gradient-to-b from-emerald-800 via-zinc-900 to-amber-950 p-1 pl-2">

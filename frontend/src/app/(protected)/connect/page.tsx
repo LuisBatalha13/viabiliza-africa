@@ -611,7 +611,7 @@ export default function ConnectPage() {
   return (
     <div className="space-y-5">
       {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-[#07163E] via-[#0B2265] to-[#0F3460] p-5 text-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-[#111715]/95 backdrop-blur-2xl p-5 text-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">

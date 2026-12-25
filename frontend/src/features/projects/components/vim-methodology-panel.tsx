@@ -22,8 +22,8 @@ interface VimMethodologyPanelProps {
 }
 
 const VIRI_CLASS_TONE: Record<string, string> = {
-  "A+": "border-emerald-500/40 bg-emerald-700/15 text-emerald-700 dark:text-emerald-300",
-  A: "border-teal-500/40 bg-teal-700/15 text-teal-700 dark:text-teal-300",
+  "A+": "border-emerald-500/40 bg-emerald-700/15 text-emerald-700 dark:text-[#6EE7B7]",
+  A: "border-teal-500/40 bg-teal-700/15 text-teal-700 dark:text-[#6EE7B7]",
   B: "border-amber-500/40 bg-amber-700/15 text-amber-700 dark:text-amber-300",
   C: "border-orange-500/40 bg-amber-700/15 text-orange-700 dark:text-orange-300",
   D: "border-rose-500/40 bg-rose-500/15 text-rose-700 dark:text-rose-300",

@@ -224,7 +224,7 @@ export function LandingHeroBanner() {
                 <p className="landing-hero-controls-eyebrow">
                   {tri(locale, "Campanha", "Campaign", "Campagne")} {String(active + 1).padStart(2, "0")} / {String(SLIDES.length).padStart(2, "0")}
                 </p>
-                <p className="truncate font-[family-name:var(--font-poppins)] text-sm font-semibold tracking-tight text-white sm:text-[15px]">
+                <p className="truncate font-display tracking-[-0.02em] text-sm font-semibold tracking-tight text-white sm:text-[15px]">
                   {tri(locale, slide.label.pt, slide.label.en, slide.label.fr)}
                 </p>
               </div>

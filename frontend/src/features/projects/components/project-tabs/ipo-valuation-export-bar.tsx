@@ -187,7 +187,7 @@ export function IpoValuationExportBar({
             ).map(([docType, label]) => (
               <div
                 key={docType}
-                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5"
+                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 py-2.5"
               >
                 <span className="truncate text-xs font-semibold text-slate-800">{label}</span>
                 <div className="flex shrink-0 gap-1">

@@ -166,7 +166,7 @@ export function PartnershipAttachmentsModal({
               <select
                 value={docType}
                 onChange={(e) => setDocType(e.target.value as PartnershipDocType)}
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
               >
                 {DOC_TYPES.map((dt) => (
                   <option key={dt.id} value={dt.id}>
@@ -233,7 +233,7 @@ export function PartnershipAttachmentsModal({
                 return (
                   <div
                     key={att.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2.5 text-xs"
                   >
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">

@@ -38,7 +38,7 @@ export function AuthField({
       <span className="mb-2 block text-base font-semibold text-[#1e293b]">{label}</span>
       <div
         className={cn(
-          "flex min-h-[3rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-3 shadow-sm transition sm:min-h-[3.125rem] sm:px-4 sm:py-3.5",
+          "flex min-h-[3rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3.5 py-3 shadow-sm transition sm:min-h-[3.125rem] sm:px-4 sm:py-3.5",
           "focus-within:border-slate-600 focus-within:ring-2 focus-within:ring-sky-100",
         )}
       >
@@ -98,7 +98,7 @@ export function AuthFormFooter({
   return (
     <p className="pt-1 text-center text-base text-zinc-600 sm:text-[1.05rem]">
       {prompt ? <span>{prompt} </span> : null}
-      <Link href={linkHref} className="font-semibold text-[#00777f] hover:text-[#ffa900] hover:underline">
+      <Link href={linkHref} className="font-semibold text-[#00777f] hover:text-[#B45309] hover:underline">
         {linkLabel}
       </Link>
     </p>

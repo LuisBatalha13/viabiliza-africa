@@ -110,14 +110,14 @@ function DashboardContent() {
       {subscription && !isAdmin ? <PlanLimitBanner subscription={subscription} /> : null}
 
       {/* Secção opcional expansível para gráficos analíticos detalhados */}
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-xs">
+      <div className="va-glass-card overflow-hidden">
         <button
           type="button"
           onClick={() => setShowAnalytics((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-bold"
+          className="flex w-full items-center justify-between px-4 py-3 text-left text-xs font-semibold text-[#111312] transition-colors hover:bg-black/[0.02]"
         >
           <span className="inline-flex items-center gap-2">
-            <BarChart2 className="h-4 w-4 text-teal-600" />
+            <BarChart2 className="h-4 w-4 text-[#047857]" />
             {tri(
               locale,
               "Gráficos Executivos de Viabilidade (VPL, TIR & Fluxo do Portfólio)",
@@ -125,11 +125,11 @@ function DashboardContent() {
               "Graphiques Exécutifs de Viabilité (VAN, TRI & Flux du Portefeuille)",
             )}
           </span>
-          {showAnalytics ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+          {showAnalytics ? <ChevronUp className="h-4 w-4 text-[#525B56]" /> : <ChevronDown className="h-4 w-4 text-[#525B56]" />}
         </button>
 
         {showAnalytics ? (
-          <div className="border-t border-[var(--border)] p-4">
+          <div className="border-t border-black/[0.08] p-4">
             <DashboardViabilityPanel projects={allProjects} canCreate={canCreate} enterDelay={0} />
           </div>
         ) : null}

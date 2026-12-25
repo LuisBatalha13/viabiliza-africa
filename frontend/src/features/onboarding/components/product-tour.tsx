@@ -66,7 +66,7 @@ export function ProductTour() {
         className="pointer-events-auto absolute z-[102] w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-white/20 bg-gradient-to-br from-slate-900 to-teal-950 p-5 text-white shadow-2xl bottom-6 right-4 left-4 mx-auto sm:left-auto sm:mx-0"
       >
         <div className="mb-3 flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-300">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#6EE7B7]">
             <SlidersHorizontal className="h-4 w-4" />
             {t3("Tour guiado", "Guided tour", "Visite guidée")} · {stepIndex + 1}/{total}
           </div>

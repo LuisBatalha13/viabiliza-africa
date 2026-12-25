@@ -48,7 +48,7 @@ function NavLink({
       {label}
       <span
         className={cn(
-          "absolute bottom-0 left-0 h-0.5 rounded-full bg-gradient-to-r from-[#047857] to-[#c6a43f] transition-[width,background-color,opacity] duration-300",
+          "absolute bottom-0 left-0 h-0.5 rounded-full bg-[#047857] transition-[width,background-color,opacity] duration-300",
           active ? "w-full opacity-100" : "w-0 opacity-0 group-hover:w-full group-hover:opacity-100",
         )}
         aria-hidden
@@ -87,7 +87,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
 
   return (
     <>
-      <div className="bg-gradient-to-r from-[#07162c] via-[#044d3c] to-[#07162c] px-4 py-1.5 text-center text-[11px] font-medium text-white">
+      <div className="bg-[#111715]/95 backdrop-blur-2xl px-4 py-1.5 text-center text-[11px] font-medium text-white">
         <Link href="/#summit-2028" className="inline-flex flex-wrap items-center justify-center gap-2 hover:underline">
           <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-950">
             SUMMIT 2028
@@ -167,7 +167,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
 
           <button
             type="button"
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white text-zinc-800 shadow-sm transition hover:bg-zinc-50 md:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl text-zinc-800 shadow-sm transition hover:bg-zinc-50 md:hidden"
             aria-expanded={mobileOpen}
             aria-controls="landing-mobile-nav"
             aria-label={mobileOpen ? tri(locale, "Fechar menu", "Close menu", "Fermer le menu") : tri(locale, "Abrir menu", "Open menu", "Ouvrir le menu")}

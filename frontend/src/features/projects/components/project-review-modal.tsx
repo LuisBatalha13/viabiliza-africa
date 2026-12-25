@@ -48,7 +48,7 @@ function ReviewSection({
   children: ReactNode;
 }) {
   return (
-    <article className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm">
+    <article className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl shadow-sm">
       <div className={cn("flex items-start justify-between gap-3 px-5 py-4", accent)}>
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/90 text-emerald-700 shadow-sm">

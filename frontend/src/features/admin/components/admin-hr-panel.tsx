@@ -337,7 +337,7 @@ export function AdminHrPanel({
         <select
           value={deptFilter}
           onChange={(e) => setDeptFilter(e.target.value)}
-          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
+          className="h-10 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold text-slate-700"
         >
           <option value="ALL">{t3("Todas as Direcções", "All Departments", "Toutes Directions")}</option>
           {DEPTS.map((d) => (
@@ -347,7 +347,7 @@ export function AdminHrPanel({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
+          className="h-10 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold text-slate-700"
         >
           <option value="ALL">{t3("Todos os Estados", "All Statuses", "Tous Statuts")}</option>
           <option value="active">{t3("Activo", "Active", "Actif")}</option>
@@ -451,7 +451,7 @@ export function AdminHrPanel({
                   const found = COUNTRY_CURRENCIES.find((x) => x.code === cc);
                   if (found && !editing) setFCurrency(found.currency);
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {COUNTRY_CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>{c.label}</option>
@@ -463,7 +463,7 @@ export function AdminHrPanel({
               <select
                 value={fDept}
                 onChange={(e) => setFDept(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {DEPTS.map((d) => (
                   <option key={d.id} value={d.id}>{t3(d.pt, d.en, d.fr)}</option>
@@ -475,7 +475,7 @@ export function AdminHrPanel({
               <select
                 value={fContract}
                 onChange={(e) => setFContract(e.target.value as InternalHrStaff["contract_type"])}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {CONTRACTS.map((c) => (
                   <option key={c.id} value={c.id}>{t3(c.pt, c.en, c.fr)}</option>
@@ -516,7 +516,7 @@ export function AdminHrPanel({
               <select
                 value={fCurrency}
                 onChange={(e) => setFCurrency(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {["AOA", "USD", "NAD", "ZAR", "MZN", "EUR", "BWP", "NGN", "KES", "RWF", "EGP", "XOF"].map((ccy) => (
                   <option key={ccy} value={ccy}>{ccy}</option>
@@ -532,7 +532,7 @@ export function AdminHrPanel({
               <select
                 value={fStatus}
                 onChange={(e) => setFStatus(e.target.value as InternalHrStaff["status"])}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 <option value="active">{t3("Activo", "Active", "Actif")}</option>
                 <option value="on_leave">{t3("Licença / Férias", "On Leave", "En congé")}</option>

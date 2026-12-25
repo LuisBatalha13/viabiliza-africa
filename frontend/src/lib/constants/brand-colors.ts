@@ -3,6 +3,6 @@ export const BRAND_COLORS = {
   navy: "#011636",
   teal: "#00777f",
   hero: "#071612",
-  gold: "#ffa900",
+  gold: "#B45309",
   primary: "#0d9488",
 } as const;

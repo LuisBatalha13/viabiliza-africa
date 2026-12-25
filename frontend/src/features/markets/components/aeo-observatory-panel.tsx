@@ -345,24 +345,24 @@ export function AeoObservatoryPanel() {
               <p className="mt-1 text-2xl font-bold tabular-nums">{ps.overall_aeo_index} / 100</p>
               <p className="text-[10px] text-slate-200">{localizeRiskBand(ps.risk_band_pt)}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
               <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "PIB & Crescimento", "GDP & Growth", "PIB & Croissance")}</p>
               <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
                 USD {sel.gdp_usd_billions.toFixed(1)}B
               </p>
               <p className="text-[11px] font-semibold text-emerald-700">+{sel.gdp_growth_pct.toFixed(2)}% {tri(locale, "anual", "annual", "annuel")}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
               <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Inflação & Taxa BC", "Inflation & Policy Rate", "Inflation & Taux Directeur")}</p>
               <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.inflation_pct.toFixed(1)}%</p>
               <p className="text-[11px] text-slate-600">{tri(locale, "Taxa Directora", "Policy Rate", "Taux Directeur")}: {sel.policy_rate_pct.toFixed(2)}%</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
               <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Dívida Pública & Défice", "Public Debt & Deficit", "Dette Publique & Déficit")}</p>
               <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.public_debt_gdp_pct.toFixed(1)}% {tri(locale, "PIB", "GDP", "PIB")}</p>
               <p className="text-[11px] text-slate-600">{tri(locale, "Saldo Fiscal", "Fiscal Balance", "Solde Budgétaire")}: {sel.fiscal_balance_gdp_pct.toFixed(1)}% {tri(locale, "PIB", "GDP", "PIB")}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+            <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
               <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "Reservas & IDE", "Reserves & FDI", "Réserves & IDE")}</p>
               <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.reserves_months_imports.toFixed(1)} {tri(locale, "meses", "months", "mois")}</p>
               <p className="text-[11px] text-slate-600">{tri(locale, "IDE", "FDI", "IDE")}: {sel.fdi_gdp_pct.toFixed(2)}% {tri(locale, "PIB", "GDP", "PIB")}</p>
@@ -383,7 +383,7 @@ export function AeoObservatoryPanel() {
             />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {tenModules.map((m) => (
-                <div key={m.code} className="rounded-xl border border-slate-200 bg-white p-3">
+                <div key={m.code} className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3">
                   <div className="flex items-center justify-between text-[10px] font-bold uppercase text-slate-500">
                     <span>{tri(locale, "Mód.", "Mod.", "Mod.")} {m.code}</span>
                     <span className="text-[#0B2265]">{m.val}/100</span>
@@ -631,7 +631,7 @@ export function AeoObservatoryPanel() {
           </div>
           <div className="space-y-2.5">
             {(data?.regulatory_alerts ?? []).map((al, i) => (
-              <div key={al.id || i} className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+              <div key={al.id || i} className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Badge variant={al.impact_level === "high" ? "danger" : "info"}>{al.country_code}</Badge>

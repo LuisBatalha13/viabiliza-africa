@@ -390,7 +390,7 @@ export function AdminMarketingPanel() {
         ].map((card) => {
           const Icon = card.icon;
           return (
-            <div key={card.label} className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+            <div key={card.label} className="rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 shadow-xs">
               <div className="flex items-center justify-between">
                 <span className={`rounded-xl p-2 ${card.tone}`}>
                   <Icon className="h-4 w-4" />
@@ -438,7 +438,7 @@ export function AdminMarketingPanel() {
                   </div>
                   <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-teal-600 to-amber-500 transition-[width,background-color,opacity]"
+                      className="h-full rounded-full bg-[#047857] transition-[width,background-color,opacity]"
                       style={{ width: `${Math.max(pct, row.current > 0 ? 4 : 0)}%` }}
                     />
                   </div>
@@ -578,7 +578,7 @@ export function AdminMarketingPanel() {
                 <select
                   value={segCategory}
                   onChange={(e) => setSegCategory(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                 >
                   <option value="all">{t3("Todas as categorias", "All categories", "Toutes catégories")}</option>
                   {CATEGORY_OPTIONS.map((c) => (
@@ -600,7 +600,7 @@ export function AdminMarketingPanel() {
                 <select
                   value={emailLang}
                   onChange={(e) => setEmailLang(e.target.value as "pt" | "en" | "fr")}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                 >
                   <option value="pt">Português (PT)</option>
                   <option value="en">English (EN)</option>
@@ -633,7 +633,7 @@ export function AdminMarketingPanel() {
                 <select
                   value={emailLang}
                   onChange={(e) => setEmailLang(e.target.value as "pt" | "en" | "fr")}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                 >
                   <option value="pt">Português (PT)</option>
                   <option value="en">English (EN)</option>
@@ -747,7 +747,7 @@ export function AdminMarketingPanel() {
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value as MarketingContact["category"])}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                 >
                   {CATEGORY_OPTIONS.map((c) => (
                     <option key={c.id} value={c.id}>{t3(c.pt, c.en, c.fr)}</option>
@@ -761,7 +761,7 @@ export function AdminMarketingPanel() {
                 <select
                   value={newTrack}
                   onChange={(e) => setNewTrack(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                 >
                   {TRACK_OPTIONS.map((tr) => (
                     <option key={tr.id} value={tr.id}>{t3(tr.pt, tr.en, tr.fr)}</option>
@@ -773,7 +773,7 @@ export function AdminMarketingPanel() {
                 <select
                   value={newPrefLang}
                   onChange={(e) => setNewPrefLang(e.target.value as "pt" | "en" | "fr")}
-                  className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                  className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                 >
                   <option value="pt">Português</option>
                   <option value="en">English</option>
@@ -809,7 +809,7 @@ export function AdminMarketingPanel() {
           <select
             value={filterCategory}
             onChange={(e) => setFilterCategory(e.target.value)}
-            className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+            className="rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
           >
             <option value="all">{t3("Todas as categorias", "All categories", "Toutes catégories")}</option>
             {CATEGORY_OPTIONS.map((c) => (

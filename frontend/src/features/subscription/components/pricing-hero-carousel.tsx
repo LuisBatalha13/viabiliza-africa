@@ -213,7 +213,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
               <div className="pricing-slide-icon mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/20 bg-black/25 backdrop-blur-md">
                 <Icon className={`h-7 w-7 ${theme.accent}`} />
               </div>
-              <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
+              <h1 className="font-display tracking-[-0.02em] text-3xl font-bold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-[2.75rem] xl:text-5xl">
                 <span className="pricing-slide-line block">{pick(slide.title, locale)}</span>
                 <span className={`pricing-slide-line pricing-slide-highlight mt-1 block ${theme.accent}`}>
                   {pick(slide.highlight, locale)}
@@ -236,7 +236,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
                         {statLabel}
                       </p>
-                      <p className="mt-0.5 font-[family-name:var(--font-poppins)] text-base font-bold text-white sm:text-lg">
+                      <p className="mt-0.5 font-display tracking-[-0.02em] text-base font-bold text-white sm:text-lg">
                         {pick(stat.value, locale)}
                       </p>
                     </div>

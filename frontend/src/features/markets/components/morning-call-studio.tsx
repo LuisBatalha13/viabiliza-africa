@@ -91,7 +91,7 @@ function DeltaPill({ value }: { value: number | null | undefined }) {
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
   const pos = value > 0;
   const neg = value < 0;
-  const cls = pos ? "text-[#34D399]" : neg ? "text-rose-400" : "text-slate-300";
+  const cls = pos ? "text-[#059669]" : neg ? "text-rose-400" : "text-slate-300";
   const sign = pos ? "+" : "";
   return <span className={`font-semibold tabular-nums ${cls}`}>({sign}{safeFixed(value, 2)}%)</span>;
 }
@@ -598,7 +598,7 @@ export function MorningCallStudio() {
                     key={c.key}
                     className={`rounded-lg border px-2.5 py-2 transition-colors ${
                       tickPulse && c.price != null
-                        ? "border-[#34D399]/70 bg-[#102b4f]"
+                        ? "border-[#059669]/70 bg-[#102b4f]"
                         : "border-[#C6A43F]/25 bg-[#0a1d3a]/80"
                     }`}
                   >

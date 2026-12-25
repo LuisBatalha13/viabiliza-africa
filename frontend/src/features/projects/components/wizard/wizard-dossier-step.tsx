@@ -181,7 +181,7 @@ export function WizardDossierStep({
             <Button
               type="button"
               variant="primary"
-              className="w-full text-xs bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-medium shadow-sm"
+              className="w-full text-xs bg-[#047857] hover:from-teal-700 hover:to-emerald-700 text-white font-medium shadow-sm"
               onClick={onOpenProformaModal}
             >
               <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300 mr-1" />

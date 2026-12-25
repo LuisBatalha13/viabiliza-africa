@@ -61,7 +61,7 @@ export function CumulativeCashFlowAreaChart({
   const horizonOp = years.filter((y) => y > 0).length || years.length - 1;
 
   return (
-    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-sm">
+    <div className="flex h-full flex-col justify-between rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-5 shadow-sm">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">
@@ -104,8 +104,8 @@ export function CumulativeCashFlowAreaChart({
       <svg viewBox={`0 0 ${w} ${h}`} className="w-full overflow-visible select-none">
         <defs>
           <linearGradient id="cfSplitFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.48" />
-            <stop offset={`${zeroPct}%`} stopColor="#34d399" stopOpacity="0.22" />
+            <stop offset="0%" stopColor="#059669" stopOpacity="0.48" />
+            <stop offset={`${zeroPct}%`} stopColor="#059669" stopOpacity="0.22" />
             <stop offset={`${zeroPct}%`} stopColor="#fb7185" stopOpacity="0.22" />
             <stop offset="100%" stopColor="#e11d48" stopOpacity="0.38" />
           </linearGradient>
@@ -261,7 +261,7 @@ export function OperationalPerformanceBarChart({
   const active = hoveredYearIdx !== null ? seriesData[hoveredYearIdx] : null;
 
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold text-zinc-900">
           {tri(
@@ -384,7 +384,7 @@ export function OperationalPerformanceBarChart({
   );
 }
 
-const DONUT_COLORS = ["#1e293b", "#475569", "#6ee7b7", "#cbd5e1", "#0d9488", "#f59e0b"];
+const DONUT_COLORS = ["#1e293b", "#475569", "#6ee7b7", "#cbd5e1", "#0d9488", "#D97706"];
 
 export interface DonutSlice {
   label: string;
@@ -420,7 +420,7 @@ export function CostBreakdownDonutChart({
   }, []);
 
   return (
-    <div className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
+    <div className="rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
       <h4 className="mb-3 text-sm font-semibold text-zinc-900">{title}</h4>
       <div className="flex items-center gap-4">
         <div className="relative h-24 w-24 shrink-0">

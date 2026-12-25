@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { SectorSlice } from "@/features/dashboard/lib/dashboard-analytics";
 
-const SLICE_COLORS = ["#0d9488", "#10b981", "#14b8a6", "#059669", "#047857"];
+const SLICE_COLORS = ["#0d9488", "#059669", "#14b8a6", "#059669", "#047857"];
 
 export function AnimatedDonutChart({
   sectors,

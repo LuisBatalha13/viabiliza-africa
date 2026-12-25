@@ -66,7 +66,7 @@ function CompactKpi({
       <BankFinIcon icon={icon} tone={tone} size="md" />
       <div className="min-w-0 flex-1">
         <p className="text-xs font-medium leading-snug text-[var(--muted)]">{label}</p>
-        <p className="font-[family-name:var(--font-poppins)] text-lg font-bold tabular-nums tracking-tight text-[var(--brand-navy)] xl:text-[1.35rem]">
+        <p className="font-display tracking-[-0.02em] text-lg font-bold tabular-nums tracking-tight text-[var(--brand-navy)] xl:text-[1.35rem]">
           {display}
         </p>
       </div>
@@ -106,7 +106,7 @@ export function FinancierDashboardView() {
     (data?.items.length && s
       ? {
           risk_donut: [
-            { label: tri(locale, "Em linha", "On track", "Conforme"), value: s.exposicao.by_risk.on_track ?? 0, color: "#34d399" },
+            { label: tri(locale, "Em linha", "On track", "Conforme"), value: s.exposicao.by_risk.on_track ?? 0, color: "#059669" },
             { label: tri(locale, "Atenção", "Attention", "Vigilance"), value: s.exposicao.by_risk.attention ?? 0, color: "#fbbf24" },
             { label: tri(locale, "Crítico", "Critical", "Critique"), value: s.exposicao.by_risk.critical ?? 0, color: "#f87171" },
           ],
@@ -243,7 +243,7 @@ export function FinancierDashboardView() {
           <aside className="bank-fin-area-portfolio bank-dash-side-panel bank-dash-rise xl:min-h-[520px]" style={{ animationDelay: "200ms" }}>
             <div className="bank-dash-side-panel-head">
               <p className="text-xs font-semibold">{t("bankPortal.portfolioBalances")}</p>
-              <p className="bank-dash-total mt-1 font-[family-name:var(--font-poppins)] text-2xl font-bold tabular-nums">
+              <p className="bank-dash-total mt-1 font-display tracking-[-0.02em] text-2xl font-bold tabular-nums">
                 {formatMoney(totalExposure, currency)}
               </p>
               <p className="text-[11px]">
@@ -313,7 +313,7 @@ export function FinancierDashboardView() {
             </BankDashCard>
 
             <BankDashCard title={t("bankPortal.resultado")} delayMs={400} className="h-full">
-              <p className="font-[family-name:var(--font-poppins)] text-2xl font-bold tabular-nums text-[var(--brand-teal)]">
+              <p className="font-display tracking-[-0.02em] text-2xl font-bold tabular-nums text-[var(--brand-teal)]">
                 {formatMoney(totalExecuted, currency)}
               </p>
               <p className="text-xs font-medium text-[var(--muted)]">

@@ -295,7 +295,7 @@ export function AdminAuditPanel() {
                 </div>
               ) : null}
               {entry.metadata && Object.keys(entry.metadata).length > 0 ? (
-                <pre className="max-h-40 overflow-auto rounded-xl bg-slate-900 p-3 font-mono text-[10px] text-emerald-300">
+                <pre className="max-h-40 overflow-auto rounded-xl bg-slate-900 p-3 font-mono text-[10px] text-[#6EE7B7]">
                   {JSON.stringify(entry.metadata, null, 2)}
                 </pre>
               ) : null}
@@ -317,7 +317,7 @@ export function AdminAuditPanel() {
   return (
     <div className="space-y-5">
       {/* Sub-abas da Auditoria: Computador de Bordo de Erros vs Trilho Global de Actividade */}
-      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white p-1.5 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-1.5 shadow-sm">
         <button
           type="button"
           onClick={() => setAuditTab("cockpit")}
@@ -364,14 +364,14 @@ export function AdminAuditPanel() {
       ) : (
         <>
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-[#0B1410] via-[#0F1F18] to-slate-900 px-6 py-6 text-white shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-[#111715]/95 backdrop-blur-2xl px-6 py-6 text-white shadow-xl">
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[#6EE7B7]">
               <Activity className="h-4 w-4" />
               {t3("Auditoria inteligente", "Smart audit", "Audit intelligent")}
               {liveMode ? (
-                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700/20 px-2 py-0.5 text-[10px] font-bold text-[#6EE7B7]">
                   <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-600" />
                   LIVE
                 </span>
@@ -399,7 +399,7 @@ export function AdminAuditPanel() {
               onClick={() => setLiveMode((v) => !v)}
               title={t3("Actualização automática a cada 45s", "Auto-refresh every 45s", "Actualisation automatique toutes les 45 s")}
             >
-              <Activity className={cn("h-4 w-4", liveMode && "text-emerald-300")} />
+              <Activity className={cn("h-4 w-4", liveMode && "text-[#6EE7B7]")} />
             </Button>
             <Button
               size="sm"
@@ -458,7 +458,7 @@ export function AdminAuditPanel() {
               className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm"
             >
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                <s.icon className="h-5 w-5 text-emerald-300" />
+                <s.icon className="h-5 w-5 text-[#6EE7B7]" />
               </div>
               <div>
                 <p className="text-2xl font-bold">{s.value}</p>
@@ -615,7 +615,7 @@ export function AdminAuditPanel() {
             <select
               value={entityFilter}
               onChange={(e) => setEntityFilter(e.target.value)}
-              className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs font-medium"
+              className="rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs font-medium"
             >
               {entityTypes.map((t) => (
                 <option key={t} value={t}>

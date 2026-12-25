@@ -207,7 +207,7 @@ export function NelsonSiegelPanel() {
                         cx={cx}
                         cy={cy}
                         r={isHovered ? 6.5 : isCorp ? 4.8 : 4.2}
-                        fill={isCorp ? "#047857" : "#f59e0b"}
+                        fill={isCorp ? "#047857" : "#D97706"}
                         stroke="#0B2265"
                         strokeWidth={isHovered ? "2" : "1.2"}
                       />
@@ -321,7 +321,7 @@ export function NelsonSiegelPanel() {
 
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs">
             {cal.events.slice(0, 8).map((ev, idx) => (
-              <div key={`${ev.month}-${ev.instrument_code}-${idx}`} className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2">
+              <div key={`${ev.month}-${ev.instrument_code}-${idx}`} className="flex items-center justify-between rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 py-2">
                 <div className="min-w-0">
                   <p className="flex items-center gap-1 font-bold text-[#0B2265]">
                     <CalendarDays className="h-3 w-3 shrink-0" />

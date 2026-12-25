@@ -251,7 +251,7 @@ export function PartnershipsManagerCard({
               <select
                 value={partnerType}
                 onChange={(e) => setPartnerType(e.target.value as PartnerType)}
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
               >
                 {PARTNER_TYPE_LABELS.map((pt) => (
                   <option key={pt.id} value={pt.id}>
@@ -299,7 +299,7 @@ export function PartnershipsManagerCard({
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value as PartnershipStatus)}
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
               >
                 {STATUS_LABELS.map((st) => (
                   <option key={st.id} value={st.id}>

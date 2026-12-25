@@ -37,7 +37,7 @@ export function LandingPartnersFeed({ compact = false }: { compact?: boolean }) 
 
   if (loaded && partners.length === 0) {
     return (
-      <section className={compact ? "rounded-3xl border border-teal-200/70 bg-gradient-to-r from-[#07162c] to-[#0a2a38] p-6 text-white" : "border-y border-white/10 bg-[#07182d] py-12 text-white"}>
+      <section className={compact ? "rounded-3xl border border-teal-200/70 bg-[#111715]/95 backdrop-blur-2xl p-6 text-white" : "border-y border-white/10 bg-[#07182d] py-12 text-white"}>
         <div className="mx-auto flex max-w-7xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6">
           <div className="space-y-1">
             <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-amber-300">

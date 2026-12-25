@@ -52,7 +52,7 @@ export function ProjectBalanceCards({
       value: formatMoney(remaining, project.currency),
       sub: overBudget ? t("balance.overBudget") : compact ? t("balance.autoUpdate") : t("balance.autoUpdate"),
       icon: PiggyBank,
-      accent: overBudget ? "#f87171" : "#34d399",
+      accent: overBudget ? "#f87171" : "#059669",
       variant: overBudget ? ("va-project-stat--alert" as const) : ("va-project-stat--2" as const),
       valueClass: overBudget ? "text-rose-700" : "text-emerald-800",
     },

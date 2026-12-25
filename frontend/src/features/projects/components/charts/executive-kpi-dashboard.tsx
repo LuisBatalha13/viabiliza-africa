@@ -65,7 +65,7 @@ function MinimalDonutChart({
   }, []);
 
   return (
-    <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
+    <div className="rounded-xl border border-zinc-200/90 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
       <h4 className="mb-3 text-center text-xs font-semibold text-slate-900">{title}</h4>
       <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
         <div className="relative h-44 w-44 shrink-0">
@@ -481,7 +481,7 @@ export function ExecutiveKpiDashboard({
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         {/* 1. Annual Financial Evolution */}
         {horizon > 0 ? (
-          <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
+          <div className="rounded-xl border border-zinc-200/90 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <h4 className="text-xs font-semibold text-slate-900">
                 {tri(
@@ -585,7 +585,7 @@ export function ExecutiveKpiDashboard({
         ) : null}
 
         {/* 2. Margins & Return (%): Year 1 vs Year N vs Benchmark */}
-        <div className="rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border border-zinc-200/90 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
           <h4 className="mb-2 text-center text-xs font-semibold text-slate-900">
             {tri(
               effLocale,
@@ -703,7 +703,7 @@ export function ExecutiveKpiDashboard({
 
       {/* 5. Multi-Year Efficiency & Coverage Trend */}
       {horizon >= 2 ? (
-        <div className="mt-4 rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm">
+        <div className="mt-4 rounded-xl border border-zinc-200/90 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-semibold text-slate-900">
               {tri(

@@ -38,7 +38,7 @@ export function AuthLocaleSelector({ className }: AuthLocaleSelectorProps) {
         aria-label="Selecionar idioma"
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "inline-flex min-h-11 items-center gap-2.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-base font-semibold text-zinc-800 shadow-md transition sm:min-h-12 sm:gap-3 sm:px-4",
+          "inline-flex min-h-11 items-center gap-2.5 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3.5 py-2.5 text-base font-semibold text-zinc-800 shadow-md transition sm:min-h-12 sm:gap-3 sm:px-4",
           "hover:border-zinc-300 hover:bg-zinc-50 focus:outline-none focus:ring-2 focus:ring-sky-200",
           open && "border-sky-200 ring-2 ring-sky-100",
         )}
@@ -58,7 +58,7 @@ export function AuthLocaleSelector({ className }: AuthLocaleSelectorProps) {
         <ul
           role="listbox"
           aria-label="Idiomas disponíveis"
-          className="absolute right-0 top-full z-50 mt-2 min-w-[12.5rem] overflow-hidden rounded-xl border border-zinc-200 bg-white py-1.5 shadow-xl"
+          className="absolute right-0 top-full z-50 mt-2 min-w-[12.5rem] overflow-hidden rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl py-1.5 shadow-xl"
         >
           {LOCALE_OPTIONS.map((item) => {
             const selected = item.value === locale;

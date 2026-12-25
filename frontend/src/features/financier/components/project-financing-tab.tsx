@@ -140,7 +140,7 @@ export function ProjectFinancingTab({ project }: { project: Project }) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-teal-100 bg-gradient-to-r from-teal-50/80 to-white p-5">
         <div>
-          <h2 className="flex items-center gap-2 font-[family-name:var(--font-poppins)] text-lg font-bold text-[#011636]">
+          <h2 className="flex items-center gap-2 font-display tracking-[-0.02em] text-lg font-bold text-[#011636]">
             <Landmark className="h-5 w-5 text-[#00777f]" />
             {t("financier.projectTabTitle")}
           </h2>
@@ -330,7 +330,7 @@ export function ProjectFinancingTab({ project }: { project: Project }) {
           </div>
         }
       >
-        <code className="block break-all rounded-lg bg-zinc-900 p-3 text-xs text-emerald-300">{apiKeyOnce}</code>
+        <code className="block break-all rounded-lg bg-zinc-900 p-3 text-xs text-[#6EE7B7]">{apiKeyOnce}</code>
         <p className="mt-3 text-xs text-[var(--muted)]">{t("terminal.apiKeyErpHint")}</p>
       </Modal>
 

@@ -358,7 +358,7 @@ export function AnalysisAipexWowPanel({
                             width={barW}
                             height={h}
                             rx={2}
-                            fill={m.net_cash_flow >= 0 ? "#10b981" : "#f43f5e"}
+                            fill={m.net_cash_flow >= 0 ? "#059669" : "#f43f5e"}
                             opacity={0.78}
                           />
                           <text x={cx} y={220 - 10} textAnchor="middle" fontSize="9" fill="#64748b" fontFamily="monospace">

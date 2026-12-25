@@ -39,7 +39,7 @@ import type { FinancialAnalysis } from "@/lib/types/analysis";
 import type { CostItem } from "@/lib/types/ingestion";
 import type { MetadataOption, Project } from "@/lib/types/project";
 
-const TILE_ACCENTS = ["#2dd4bf", "#34d399", "#4ade80", "#14b8a6", "#22d3ee", "#a3e635"];
+const TILE_ACCENTS = ["#2dd4bf", "#059669", "#4ade80", "#14b8a6", "#22d3ee", "#a3e635"];
 
 export function OverviewTab({
   project,
@@ -113,7 +113,7 @@ export function OverviewTab({
             {t("common.cancel")}
           </Button>
         </div>
-        <div className="va-project-panel rounded-2xl border border-zinc-200/80 bg-white p-4 sm:p-6">
+        <div className="va-project-panel rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-4 sm:p-6">
           <ProjectWizard
             project={project}
             onSuccess={(p) => {

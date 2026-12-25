@@ -279,7 +279,7 @@ export function FloatingProjectChat() {
                         <span
                           className={cn(
                             "h-1.5 w-1.5 rounded-full",
-                            isLive ? "va-live-dot bg-emerald-300" : "bg-zinc-400",
+                            isLive ? "va-live-dot bg-[#059669]" : "bg-zinc-400",
                           )}
                         />
                         {isLive ? t("floatingChat.live") : "…"}
@@ -385,7 +385,7 @@ export function FloatingProjectChat() {
           >
             {!activeProjectId ? (
               <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-                <MessageCircle className="mb-2 h-10 w-10 text-emerald-300" />
+                <MessageCircle className="mb-2 h-10 w-10 text-[#6EE7B7]" />
                 <p className="text-sm font-semibold text-emerald-900">{t("floatingChat.selectProject")}</p>
                 {projects.length === 0 ? (
                   <p className="mt-1 text-xs text-zinc-500">{t("floatingChat.noProjects")}</p>
@@ -434,7 +434,7 @@ export function FloatingProjectChat() {
                             ? "rounded-tr-md bg-[#047857] text-white"
                             : "rounded-tl-md border border-slate-200 bg-white text-zinc-800",
                         )}
-                        style={!isMine ? { borderLeftWidth: 3, borderLeftColor: "#f59e0b" } : undefined}
+                        style={!isMine ? { borderLeftWidth: 3, borderLeftColor: "#D97706" } : undefined}
                       >
                         {!isMine ? (
                           <p className="mb-0.5 text-[10px] font-bold text-emerald-800">{msg.user_name}</p>
@@ -552,7 +552,7 @@ export function FloatingProjectChat() {
                 className={cn(
                   "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg transition",
                   draft.trim()
-                    ? "va-chat-send-ready bg-gradient-to-br from-amber-500 to-orange-500 shadow-sm hover:from-amber-600 hover:to-orange-400"
+                    ? "va-chat-send-ready bg-[#047857] shadow-sm hover:from-amber-600 hover:to-orange-400"
                     : "bg-slate-300 shadow-none",
                   "disabled:cursor-not-allowed disabled:opacity-40",
                 )}
@@ -595,7 +595,7 @@ export function FloatingProjectChat() {
           </span>
         ) : null}
         {unread > 0 && !open ? (
-          <span className="absolute -right-1 -top-1 flex h-6 min-w-6 animate-bounce items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-rose-500 to-orange-500 px-1.5 text-[11px] font-black tabular-nums shadow-lg">
+          <span className="absolute -right-1 -top-1 flex h-6 min-w-6  items-center justify-center rounded-full border-2 border-white bg-[#047857] px-1.5 text-[11px] font-black tabular-nums shadow-lg">
             {unread > 9 ? "9+" : unread}
           </span>
         ) : null}

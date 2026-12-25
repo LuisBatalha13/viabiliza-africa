@@ -286,7 +286,7 @@ export function OfficeView({
                 "CABINET VIABILIZA+ · TOUR DE CONTRÔLE & CLIENTS",
               )}
             </p>
-            <h1 className="font-[family-name:var(--font-poppins)] text-lg font-bold tracking-tight text-white sm:text-xl">
+            <h1 className="font-display tracking-[-0.02em] text-lg font-bold tracking-tight text-white sm:text-xl">
               {t("office.title")}
               {dashboard?.owner?.full_name ? ` — ${dashboard.owner.full_name}` : ""}
             </h1>
@@ -470,7 +470,7 @@ export function OfficeView({
                 }}
                 className="flex w-full items-center gap-2 rounded-xl bg-[#111715] px-3 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-zinc-800"
               >
-                <UserPlus weight="duotone" className="h-4 w-4 shrink-0 text-emerald-300" />
+                <UserPlus weight="duotone" className="h-4 w-4 shrink-0 text-[#6EE7B7]" />
                 <span>{t("office.addProfessional")}</span>
               </button>
             </div>
@@ -482,7 +482,7 @@ export function OfficeView({
             <>
               <div className="office-panel-head flex-wrap gap-3">
                 <div>
-                  <h2 className="font-[family-name:var(--font-poppins)] text-base font-bold text-[var(--brand-navy)]">
+                  <h2 className="font-display tracking-[-0.02em] text-base font-bold text-[var(--brand-navy)]">
                     {t("office.tabClients")}
                   </h2>
                   <p className="text-xs text-[var(--muted)]">{t("office.clientsHint")}</p>
@@ -568,7 +568,7 @@ export function OfficeView({
                     return (
                       <article
                         key={client.id}
-                        className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-emerald-600 hover:shadow-md"
+                        className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 shadow-sm transition hover:border-emerald-600 hover:shadow-md"
                       >
                         <div>
                           <div className="flex items-start justify-between gap-2">
@@ -696,7 +696,7 @@ export function OfficeView({
             <>
               <div className="office-panel-head flex-wrap gap-3">
                 <div>
-                  <h2 className="font-[family-name:var(--font-poppins)] text-base font-bold text-[var(--brand-navy)]">
+                  <h2 className="font-display tracking-[-0.02em] text-base font-bold text-[var(--brand-navy)]">
                     {t("office.myProjects")}
                   </h2>
                   <p className="text-xs text-[var(--muted)]">{t("office.projectsHint")}</p>
@@ -795,7 +795,7 @@ export function OfficeView({
             <>
               <div className="office-panel-head">
                 <div>
-                  <h2 className="font-[family-name:var(--font-poppins)] text-base font-bold text-[var(--brand-navy)]">
+                  <h2 className="font-display tracking-[-0.02em] text-base font-bold text-[var(--brand-navy)]">
                     {t("office.teamTitle")}
                   </h2>
                   <p className="text-xs text-[var(--muted)]">{t("office.teamHint")}</p>

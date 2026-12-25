@@ -82,11 +82,11 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
       }
     >
       {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#07162c] via-[#0B2265] to-[#044d3c] py-14 text-white">
+      <section className="relative overflow-hidden bg-[#111715]/95 backdrop-blur-2xl py-14 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-[#6EE7B7]">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 {t3(
                   "Módulo Independente · Subscrição Mensal & Passes 24h–7d",
@@ -94,7 +94,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                   "Terminal Indépendant · Abonnements Mensuels & Pass 24h–7j",
                 )}
               </div>
-              <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-extrabold tracking-tight sm:text-5xl">
+              <h1 className="font-display tracking-[-0.02em] text-3xl font-extrabold tracking-tight sm:text-5xl">
                 ViabilizA+ <span className="text-[#F5A623]">Markets</span>
               </h1>
               <p className="text-base leading-relaxed text-white/80 sm:text-lg">
@@ -116,7 +116,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                   href="/mercados"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/20"
                 >
-                  <BarChart3 className="h-4 w-4 text-emerald-300" />
+                  <BarChart3 className="h-4 w-4 text-[#6EE7B7]" />
                   {t3("Entrar no Terminal Completo", "Open Full Terminal", "Ouvrir le Terminal Complet")}
                 </Link>
               </div>
@@ -128,7 +128,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 <p className="mt-1 text-2xl font-extrabold text-white">
                   {bodivaCompanies.length || 7} {t3("Acções", "Equities", "Actions")}
                 </p>
-                <p className="text-xs text-emerald-300">BAI · BFA · SBA · BCGA · UNITEL · ENSA · BODIVA</p>
+                <p className="text-xs text-[#6EE7B7]">BAI · BFA · SBA · BCGA · UNITEL · ENSA · BODIVA</p>
               </div>
               <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur">
                 <p className="text-[11px] uppercase tracking-wider text-white/60">
@@ -154,7 +154,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 <p className="text-[11px] uppercase tracking-wider text-white/60">
                   {t3("Acesso Rápido", "Quick Access", "Accès Rapide")}
                 </p>
-                <p className="mt-1 text-2xl font-extrabold text-emerald-300">
+                <p className="mt-1 text-2xl font-extrabold text-[#6EE7B7]">
                   {t3("24h – 7d", "24h – 7d", "24h – 7j")}
                 </p>
                 <p className="text-xs text-white/75">Multicaixa Express · Ref.</p>
@@ -168,7 +168,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
       <section className="mx-auto max-w-7xl space-y-8 px-4 py-12 sm:px-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#0a1a2e]">
+            <h2 className="font-display tracking-[-0.02em] text-2xl font-bold text-[#0a1a2e]">
               {t3("Painel Público de Cotações (BODIVA & SADC)", "Public Market Board (BODIVA & SADC)", "Tableau Public des Cotations (BODIVA & SADC)")}
             </h2>
             <p className="text-sm text-zinc-600">
@@ -183,7 +183,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
             <select
               value={exchange}
               onChange={(e) => setExchange(e.target.value)}
-              className="h-9 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-semibold text-zinc-800"
+              className="h-9 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold text-zinc-800"
             >
               <option value="ALL">{t3("Todas as 10 Bolsas", "All 10 Exchanges", "Les 10 Bourses")}</option>
               {(snapshot?.exchanges ?? []).map((ex) => (
@@ -192,7 +192,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 </option>
               ))}
             </select>
-            <div className="flex rounded-xl border border-zinc-200 bg-white p-0.5">
+            <div className="flex rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-0.5">
               {DISPLAY_CCYS.map((ccy) => (
                 <button
                   key={ccy}
@@ -334,7 +334,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
               <p className="text-xs font-bold uppercase tracking-widest text-[#047857]">
                 {t3("Arquitectura Dual · Terminal Completo", "Dual-Engine Architecture · Full Terminal", "Architecture Duale · Terminal Complet")}
               </p>
-              <h2 className="mt-1 font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#0a1a2e]">
+              <h2 className="mt-1 font-display tracking-[-0.02em] text-2xl font-bold text-[#0a1a2e]">
                 {t3(
                   "Da Bolsa à Economia Real: Inteligência Quantitativa & Viabilidade",
                   "Capital Markets to Real Economy: Quant Analytics & Feasibility",
@@ -358,7 +358,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
           </div>
 
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs space-y-1.5">
+            <div className="rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl p-4 text-xs space-y-1.5">
               <Badge variant="info">Motor 1 · Carteiras</Badge>
               <p className="font-bold text-sm text-[#0B2265]">
                 {t3("Markowitz + IAC Lei 14/25", "Markowitz + Law 14/25 Tax", "Markowitz + Fiscalité")}
@@ -371,7 +371,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 )}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs space-y-1.5">
+            <div className="rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl p-4 text-xs space-y-1.5">
               <Badge variant="warning">Motor 1 · Risco</Badge>
               <p className="font-bold text-sm text-[#0B2265]">
                 {t3("VaR 99% · CVaR · Stress FX", "VaR 99% · CVaR · FX Stress", "VaR 99% · CVaR · Stress FX")}
@@ -384,7 +384,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 )}
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-4 text-xs space-y-1.5">
+            <div className="rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl p-4 text-xs space-y-1.5">
               <Badge variant="success">Motor 1 · Macro & Research</Badge>
               <p className="font-bold text-sm text-[#0B2265]">
                 {t3("Research Hub & AEO 29 Países", "Research Hub & 29-Country AEO", "Research Hub & AEO 29 Pays")}
@@ -422,7 +422,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
               <p className="text-xs font-bold uppercase tracking-widest text-[#047857]">
                 {t3("Acesso Independente · AppyPay / Multicaixa Express", "Standalone Access · AppyPay / Multicaixa Express", "Accès Indépendant · AppyPay / Multicaixa Express")}
               </p>
-              <h2 className="mt-1 font-[family-name:var(--font-poppins)] text-3xl font-bold text-[#0a1a2e]">
+              <h2 className="mt-1 font-display tracking-[-0.02em] text-3xl font-bold text-[#0a1a2e]">
                 {t3("Subscrições Mensais & Passes Rápidos", "Monthly Subscriptions & Short Passes", "Abonnements Mensuels & Pass Courts")}
               </h2>
               <p className="mt-1 text-sm text-zinc-600">
@@ -458,7 +458,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                   key={plan.code}
                   className={`flex flex-col justify-between rounded-3xl border p-6 ${
                     isInst
-                      ? "border-[#0B2265] bg-gradient-to-br from-[#07162c] to-[#0B2265] text-white shadow-xl"
+                      ? "border-[#0B2265] bg-[#111715]/95 backdrop-blur-2xl text-white shadow-xl"
                       : "border-zinc-200 bg-[#f8faf9] text-zinc-900"
                   }`}
                 >
@@ -469,13 +469,13 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                           ? t3("Bancos · Corretoras · Fundos", "Banks · Brokers · Funds", "Banques · Courtiers · Fonds")
                           : t3("Investidor Individual", "Individual Investor", "Investisseur Individuel")}
                       </Badge>
-                      <span className={`text-xs font-semibold ${isInst ? "text-emerald-300" : "text-[#047857]"}`}>
+                      <span className={`text-xs font-semibold ${isInst ? "text-[#6EE7B7]" : "text-[#047857]"}`}>
                         {plan.max_users === 1
                           ? t3("1 utilizador", "1 user", "1 utilisateur")
                           : t3(`Até ${plan.max_users} utilizadores`, `Up to ${plan.max_users} users`, `Jusqu'à ${plan.max_users} utilisateurs`)}
                       </span>
                     </div>
-                    <h3 className="mt-3 font-[family-name:var(--font-poppins)] text-2xl font-bold">
+                    <h3 className="mt-3 font-display tracking-[-0.02em] text-2xl font-bold">
                       {getPlanDisplayName(plan, locale)}
                     </h3>
                     <p className={`mt-1.5 text-sm ${isInst ? "text-white/75" : "text-zinc-600"}`}>
@@ -483,7 +483,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                     </p>
 
                     <div className="mt-5 flex items-baseline gap-1.5">
-                      <span className="font-[family-name:var(--font-poppins)] text-4xl font-extrabold tabular-nums">
+                      <span className="font-display tracking-[-0.02em] text-4xl font-extrabold tabular-nums">
                         {pay.toLocaleString(intlLocale)}
                       </span>
                       <span className={`text-sm font-medium ${isInst ? "text-white/75" : "text-zinc-500"}`}>
@@ -538,7 +538,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                   </p>
                 </div>
               </div>
-              <div className="inline-flex rounded-xl border border-zinc-200 bg-white p-1">
+              <div className="inline-flex rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-1">
                 <button
                   type="button"
                   onClick={() => setPassPlanCode("markets_investor")}
@@ -564,12 +564,12 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                     <Link
                       key={cycle}
                       href={`/planos/checkout?plan=${passTargetPlan.code}&cycle=${cycle}&currency=AOA`}
-                      className="group rounded-2xl border border-zinc-200 bg-white p-4 transition hover:border-[#0B2265] hover:shadow-md"
+                      className="group rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 transition hover:border-[#0B2265] hover:shadow-md"
                     >
                       <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                         {periodLabel(cycle, locale)}
                       </p>
-                      <p className="mt-1.5 font-[family-name:var(--font-poppins)] text-2xl font-extrabold text-[#0B2265]">
+                      <p className="mt-1.5 font-display tracking-[-0.02em] text-2xl font-extrabold text-[#0B2265]">
                         {pay.toLocaleString(intlLocale)} <span className="text-sm font-semibold text-zinc-500">AOA</span>
                       </p>
                       <p className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-[#047857] group-hover:underline">

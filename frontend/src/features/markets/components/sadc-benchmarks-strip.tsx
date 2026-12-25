@@ -34,12 +34,12 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
     <section className="rounded-2xl border border-white/[0.10] bg-[#111715]/95 p-4 text-[#F3F6F4] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_8px_24px_-14px_rgba(15,23,42,0.45)] backdrop-blur-xl">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.07] text-emerald-300 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.07] text-[#6EE7B7] backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]">
             <ChartLineUp weight="duotone" className="h-5 w-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-300">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[#6EE7B7]">
                 ViabilizA+ Markets
               </span>
               <span className="rounded-full border border-white/[0.10] bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-zinc-300">
@@ -94,7 +94,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
         </div>
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.05] px-3.5 py-2.5 backdrop-blur-md">
           <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
-            <TrendUp weight="duotone" className="h-3.5 w-3.5 text-emerald-300" />
+            <TrendUp weight="duotone" className="h-3.5 w-3.5 text-[#6EE7B7]" />
             {tri(locale, "Margem EBITDA Mediana SADC", "SADC Median EBITDA Margin", "Marge EBITDA Médiane SADC")}
           </p>
           <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-white">

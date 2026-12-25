@@ -398,7 +398,7 @@ export default function MercadosPage() {
       />
 
       {/* Terminal Header */}
-      <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-[#07163E] via-[#0B2265] to-[#132F7A] p-5 text-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-[#111715]/95 backdrop-blur-2xl p-5 text-white shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -478,7 +478,7 @@ export default function MercadosPage() {
             </div>
             <div className="rounded-xl bg-white/10 p-3">
               <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale,"Dividend Yield Mediano","Median Dividend Yield","Rendement Dividende Médian")}</p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-emerald-300">
+              <p className="mt-0.5 text-base font-bold tabular-nums text-[#6EE7B7]">
                 {summary.median_dividend_yield_pct.toFixed(1)}%
               </p>
               <p className="text-[10px] text-slate-300">{tri(locale,"Retorno anual em dividendos","Annual dividend yield","Rendement annuel en dividendes")}</p>
@@ -1199,7 +1199,7 @@ export default function MercadosPage() {
               ) : null}
 
               {selectedDetail.company.analytics_360?.analytical_read ? (
-                <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white p-3.5 text-xs md:grid-cols-3">
+                <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5 text-xs md:grid-cols-3">
                   <div>
                     <p className="font-bold text-emerald-800">{tri(locale,"Pontos Fortes","Strengths","Points Forts")}</p>
                     <ul className="mt-1 space-y-1 text-slate-600">
@@ -1232,7 +1232,7 @@ export default function MercadosPage() {
               selectedDetail.company.analytics_360?.quarterly_estimates?.length ? (
                 <div className="mt-4 grid gap-4 md:grid-cols-2">
                   {selectedDetail.company.analytics_360?.shareholders?.length ? (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                    <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5 text-xs">
                       <p className="font-bold text-[#0B2265]">
                         {tri(locale,"Estrutura Accionista (Governação)","Shareholding Structure","Structure Actionnariale")}
                       </p>
@@ -1251,7 +1251,7 @@ export default function MercadosPage() {
                   ) : null}
 
                   {selectedDetail.company.analytics_360?.subsidiaries?.length ? (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs">
+                    <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5 text-xs">
                       <p className="font-bold text-[#0B2265]">
                         {tri(locale,"Subsidiárias & Consolidação de Grupo","Subsidiaries & Group Structure","Filiales & Consolidation")}
                       </p>
@@ -1270,7 +1270,7 @@ export default function MercadosPage() {
                   ) : null}
 
                   {selectedDetail.company.analytics_360?.quarterly_estimates?.length ? (
-                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 text-xs md:col-span-2">
+                    <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5 text-xs md:col-span-2">
                       <p className="font-bold text-[#0B2265]">
                         {tri(locale,"Trajectória Trimestral & Consenso Estimado","Quarterly Trajectory & Consensus Estimates","Trajectoire Trimestrielle & Consensus")}
                       </p>

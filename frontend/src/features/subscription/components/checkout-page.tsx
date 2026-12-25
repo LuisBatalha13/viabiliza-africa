@@ -129,7 +129,7 @@ function MethodCard({
       onClick={onSelect}
       className={`group w-full rounded-2xl border p-5 text-left transition-[background-color,border-color,color,box-shadow,transform] duration-300 ${
         selected
-          ? "border-[#00C896] bg-gradient-to-br from-[#f0fdf9] via-white to-white shadow-lg ring-2 ring-[#00C896]/30"
+          ? "border-[#047857] bg-gradient-to-br from-[#f0fdf9] via-white to-white shadow-lg ring-2 ring-[#047857]/30"
           : "border-zinc-200 bg-white hover:border-zinc-300 hover:shadow-md"
       }`}
     >
@@ -147,7 +147,7 @@ function MethodCard({
           <p className="mt-1 text-xs leading-relaxed text-zinc-500">{subtitle}</p>
         </div>
         {selected ? (
-          <CheckCircle2 className="h-6 w-6 shrink-0 text-[#00C896]" />
+          <CheckCircle2 className="h-6 w-6 shrink-0 text-[#047857]" />
         ) : (
           <span className="h-6 w-6 shrink-0 rounded-full border-2 border-zinc-200 group-hover:border-zinc-300" />
         )}
@@ -211,7 +211,7 @@ function PaymentStatusPanel({
     instructions.type === "gpo" ? PAYMENT_ASSETS.mcxExpress : PAYMENT_ASSETS.multicaixa;
 
   return (
-    <div className="animate-pricing-rise mt-8 overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm">
+    <div className="animate-pricing-rise mt-8 overflow-hidden rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl shadow-sm">
       <div className="flex items-center gap-4 border-b border-zinc-100 bg-zinc-50 px-6 py-4">
         <PaymentLogo
           src={methodLogo}
@@ -219,7 +219,7 @@ function PaymentStatusPanel({
           variant={instructions.type === "gpo" ? "square" : "wide"}
         />
         <div className="min-w-0 flex-1">
-          <h3 className="font-[family-name:var(--font-poppins)] text-lg font-bold text-[#0a1a2e]">
+          <h3 className="font-display tracking-[-0.02em] text-lg font-bold text-[#0a1a2e]">
             {instructions.title}
           </h3>
           <p className="mt-1 text-xs text-zinc-500">
@@ -286,7 +286,7 @@ function PaymentStatusPanel({
             <button
               type="button"
               onClick={onRetry}
-              className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-sm font-semibold text-zinc-800"
+              className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-4 py-2.5 text-sm font-semibold text-zinc-800"
             >
               {t3("Tentar novamente", "Try again", "Réessayer")}
             </button>
@@ -311,7 +311,7 @@ function PaymentStatusPanel({
               type="button"
               onClick={onMock}
               disabled={polling}
-              className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[#00C896] px-4 py-2.5 text-sm font-semibold text-[#047857]"
+              className="inline-flex items-center gap-2 rounded-xl border border-dashed border-[#047857] px-4 py-2.5 text-sm font-semibold text-[#047857]"
             >
               {t3("Simular pagamento (Sandbox)", "Simulate payment (Sandbox)", "Simuler le paiement (Sandbox)")}
             </button>
@@ -500,7 +500,7 @@ function CheckoutContent() {
           : t3("Voltar aos planos", "Back to plans", "Retour aux tarifs")}
       </Link>
 
-      <div className="mb-8 overflow-hidden rounded-3xl border border-zinc-200 bg-gradient-to-br from-[#0B1F3A] via-[#123456] to-[#1a3a5c] shadow-xl">
+      <div className="mb-8 overflow-hidden rounded-3xl border border-zinc-200 bg-[#111715]/95 backdrop-blur-2xl shadow-xl">
         <div className="flex flex-wrap items-center justify-between gap-6 p-6 md:p-8">
           <div className="flex items-center gap-5">
             <div className="rounded-2xl bg-white p-3 shadow-lg">
@@ -518,7 +518,7 @@ function CheckoutContent() {
               <p className="text-xs uppercase tracking-[0.25em] text-white/50">
                 {t3("Pagamento seguro", "Secure checkout", "Paiement sécurisé")}
               </p>
-              <p className="font-[family-name:var(--font-poppins)] text-xl font-bold text-white md:text-2xl">
+              <p className="font-display tracking-[-0.02em] text-xl font-bold text-white md:text-2xl">
                 {t3("AppyPay · Ambiente TST", "AppyPay · TST Environment", "AppyPay · Environnement TST")}
               </p>
               <p className="mt-1 text-sm text-white/70">
@@ -527,7 +527,7 @@ function CheckoutContent() {
             </div>
           </div>
           <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white/85">
-            <ShieldCheck className="h-4 w-4 text-[#00C896]" />
+            <ShieldCheck className="h-4 w-4 text-[#047857]" />
             {t3("Processado em AOA", "Processed in AOA", "Traité en AOA")}
           </div>
         </div>
@@ -577,7 +577,7 @@ function CheckoutContent() {
 
       <div className="grid gap-8 lg:grid-cols-[1fr_360px]">
         <div>
-          <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold text-[#0a1a2e]">
+          <h1 className="font-display tracking-[-0.02em] text-3xl font-bold text-[#0a1a2e]">
             {t3("Escolha o método AppyPay", "Choose your AppyPay method", "Choisissez votre méthode AppyPay")}
           </h1>
           <p className="mt-2 text-zinc-600">
@@ -753,9 +753,9 @@ function CheckoutContent() {
           {!payment ? <PaymentTrustStrip locale={locale} /> : null}
         </div>
 
-        <aside className="h-fit rounded-2xl border border-zinc-200 bg-white p-6 shadow-lg lg:sticky lg:top-24">
+        <aside className="h-fit rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-6 shadow-lg lg:sticky lg:top-24">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold">
+            <h2 className="font-display tracking-[-0.02em] text-lg font-bold">
               {t3("Resumo", "Summary", "Résumé")}
             </h2>
             <div className="relative h-7 w-20">
@@ -784,7 +784,7 @@ function CheckoutContent() {
             <div className="border-t border-zinc-100 pt-3">
               <div className="flex justify-between">
                 <dt className="font-bold">{t3("Total AppyPay", "AppyPay Total", "Total AppyPay")}</dt>
-                <dd className="font-[family-name:var(--font-poppins)] text-xl font-bold text-[#0B1F3A]">
+                <dd className="font-display tracking-[-0.02em] text-xl font-bold text-[#0B1F3A]">
                   {Number(amount.total).toLocaleString(intlLocale)} AOA
                 </dd>
               </div>
@@ -796,7 +796,7 @@ function CheckoutContent() {
               type="button"
               disabled={submitting || authLoading}
               onClick={() => void handlePay()}
-              className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#00C896] to-[#047857] py-4 text-sm font-bold text-white shadow-lg transition hover:opacity-95 disabled:opacity-60"
+              className="mt-6 flex w-full items-center justify-center gap-3 rounded-xl bg-[#047857] py-4 text-sm font-bold text-white shadow-lg transition hover:opacity-95 disabled:opacity-60"
             >
               {submitting || authLoading ? (
                 <Loader2 className="h-4 w-4 animate-spin" />

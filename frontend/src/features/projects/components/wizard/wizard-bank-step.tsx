@@ -78,7 +78,7 @@ export function WizardBankStep({
               />
             </div>
             {selectedBank?.logo ? (
-              <div className="flex h-[46px] w-full shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white px-4 md:w-[140px]">
+              <div className="flex h-[46px] w-full shrink-0 items-center justify-center rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-4 md:w-[140px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={selectedBank.logo}

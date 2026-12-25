@@ -258,7 +258,7 @@ export function LiveMarketsTickerBar({
       {/* Selo fixo da sessão à esquerda */}
       <div className="flex shrink-0 items-center gap-2 border-r border-white/15 pr-3">
         <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-600 opacity-75" />
+          <span className="absolute inline-flex h-full w-full opacity-75 rounded-full bg-emerald-600 opacity-75" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
         </span>
         <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#F5A623]">

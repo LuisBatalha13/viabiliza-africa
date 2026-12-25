@@ -220,7 +220,7 @@ export function ErpStandardizerTab({
             ) : null}
           </div>
           {latestErp ? (
-            <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3.5 text-[11px] text-emerald-300">
+            <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 p-3.5 text-[11px] text-[#6EE7B7]">
               {JSON.stringify(latestErp, null, 2)}
             </pre>
           ) : (

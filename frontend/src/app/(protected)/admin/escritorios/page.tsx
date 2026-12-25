@@ -21,12 +21,12 @@ export default function AdminOfficesPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4">
-      <h1 className="font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#011636]">
+      <h1 className="font-display tracking-[-0.02em] text-2xl font-bold text-[#011636]">
         {t("office.adminTitle")}
       </h1>
       <p className="text-sm text-zinc-600">{t("office.adminHint")}</p>
       {items.length === 0 ? (
-        <div className="rounded-xl border border-zinc-200 bg-white p-8 text-center">
+        <div className="rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-8 text-center">
           <p className="text-sm font-semibold text-zinc-800">
             {tri(
               locale,

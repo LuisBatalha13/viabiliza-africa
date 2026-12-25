@@ -18,7 +18,7 @@ function PortfolioCard({ item, statusLabel }: { item: FinancingListItem; statusL
   return (
     <Link
       href={`/financiador/${item.id}`}
-      className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl"
+      className="group relative overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-5 shadow-sm transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-xl"
     >
       <div className="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-gradient-to-br from-teal-100/80 to-transparent opacity-60" />
       <div className="relative flex items-start justify-between gap-3">
@@ -26,7 +26,7 @@ function PortfolioCard({ item, statusLabel }: { item: FinancingListItem; statusL
           <div className="flex items-center gap-3">
             <BankLogoBadge bank={item.bank} size="md" />
             <div className="min-w-0">
-              <h3 className="truncate font-[family-name:var(--font-poppins)] text-lg font-bold text-[var(--brand-navy)]">
+              <h3 className="truncate font-display tracking-[-0.02em] text-lg font-bold text-[var(--brand-navy)]">
                 {item.project_name}
               </h3>
               <p className="truncate text-sm text-zinc-500">{item.company_name ?? "—"}</p>
@@ -107,7 +107,7 @@ export function FinancierPortfolioView() {
               <Landmark className="h-4 w-4" />
               {t("financier.portalTag")}
             </p>
-            <h1 className="mt-2 font-[family-name:var(--font-poppins)] text-3xl font-bold tracking-tight sm:text-4xl">
+            <h1 className="mt-2 font-display tracking-[-0.02em] text-3xl font-bold tracking-tight sm:text-4xl">
               {t("financier.title")}
             </h1>
             <p className="mt-2 max-w-xl text-sm text-zinc-300">{t("financier.subtitle")}</p>
@@ -122,7 +122,7 @@ export function FinancierPortfolioView() {
             </div>
           ) : user?.role === "financial" ? (
             <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm">
-              <Building2 className="h-5 w-5 text-teal-300" />
+              <Building2 className="h-5 w-5 text-[#6EE7B7]" />
               {t("financier.analystPortfolioHint")}
             </div>
           ) : null}

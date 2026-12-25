@@ -94,7 +94,7 @@ export function IndustriasValidationPanel({ panels }: IndustriasValidationPanelP
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl">
         <table className="w-full min-w-[760px] text-left text-xs">
           <thead className="border-b border-zinc-200 bg-zinc-50 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
             <tr>

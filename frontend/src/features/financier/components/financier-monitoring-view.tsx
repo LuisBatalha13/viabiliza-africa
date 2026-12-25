@@ -122,7 +122,7 @@ export function FinancierMonitoringView({ financingId }: { financingId: string }
                 <LineChart className="h-3.5 w-3.5" />
                 {t("bankPortal.tabOverview")}
               </p>
-              <h1 className="truncate font-[family-name:var(--font-poppins)] text-xl font-bold text-[var(--brand-navy)] sm:text-2xl">
+              <h1 className="truncate font-display tracking-[-0.02em] text-xl font-bold text-[var(--brand-navy)] sm:text-2xl">
                 {data.project.name}
               </h1>
               <p className="truncate text-sm text-[var(--muted)]">

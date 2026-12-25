@@ -92,7 +92,7 @@ export function AdminTemplatesPanel() {
               </div>
             </div>
             <div className="p-4">
-              <pre className="max-h-24 overflow-auto rounded-lg bg-zinc-900 p-2 text-[10px] text-emerald-300">
+              <pre className="max-h-24 overflow-auto rounded-lg bg-zinc-900 p-2 text-[10px] text-[#6EE7B7]">
                 {JSON.stringify({ code: tpl.code, type: tpl.template_type, default: tpl.is_default }, null, 2)}
               </pre>
               <div className="mt-3 flex gap-2">
@@ -131,7 +131,7 @@ export function AdminTemplatesPanel() {
                 {t3("Pré-visualização do documento de orçamento", "Budget document preview", "Aperçu du document budgétaire")}
               </p>
             </div>
-            <pre className="max-h-64 overflow-auto rounded-xl bg-slate-900 p-3 text-[10px] text-emerald-300">
+            <pre className="max-h-64 overflow-auto rounded-xl bg-slate-900 p-3 text-[10px] text-[#6EE7B7]">
               {JSON.stringify(preview, null, 2)}
             </pre>
           </div>

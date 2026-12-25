@@ -496,7 +496,7 @@ export function AdminDelegationsPanel({
               <select
                 value={fUserId}
                 onChange={(e) => setFUserId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
                 required
               >
                 <option value="">{t3("Seleccionar utilizador...", "Select user...", "Sélectionner...")}</option>
@@ -512,7 +512,7 @@ export function AdminDelegationsPanel({
               <select
                 value={fDept}
                 onChange={(e) => setFDept(e.target.value as AdminDepartmentId)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {DEPARTMENTS.map((d) => (
                   <option key={d.id} value={d.id}>{t3(d.pt, d.en, d.fr)}</option>
@@ -527,7 +527,7 @@ export function AdminDelegationsPanel({
               <select
                 value={fLevel}
                 onChange={(e) => setFLevel(e.target.value as AdminStaffAssignment["access_level"])}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 <option value="viewer">{t3("Viewer — Apenas consulta / relatórios", "Viewer — Read-only", "Lecteur")}</option>
                 <option value="operator">{t3("Operator — Regista despesas, RH, reuniões e edita", "Operator — Create & update", "Opérateur")}</option>

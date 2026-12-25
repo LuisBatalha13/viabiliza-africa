@@ -203,7 +203,7 @@ export function ImportsDashboardView() {
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 pb-12">
       {/* Cabeçalho Independente + Botões de Alerta e Acção */}
-      <div className="relative overflow-hidden rounded-2xl border border-teal-900/15 bg-gradient-to-br from-[#0A2540] via-[#0F3D56] to-[#0D5C54] p-5 text-white shadow-lg sm:p-7">
+      <div className="relative overflow-hidden rounded-2xl border border-teal-900/15 bg-[#111715]/95 backdrop-blur-2xl p-5 text-white shadow-lg sm:p-7">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -223,7 +223,7 @@ export function ImportsDashboardView() {
                 {tri(locale, "Compatível AGT (SH/HS)", "AGT Compatible (HS)", "Compatible AGT (SH/HS)")}
               </span>
             </div>
-            <h1 className="font-[family-name:var(--font-poppins)] text-2xl font-bold tracking-tight sm:text-3xl">
+            <h1 className="font-display tracking-[-0.02em] text-2xl font-bold tracking-tight sm:text-3xl">
               {tri(
                 locale,
                 "Radar de Importações & Oportunidades Industriais",
@@ -506,7 +506,7 @@ export function ImportsDashboardView() {
                     </div>
                     <div className="relative h-3.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-rose-500 via-amber-500 to-orange-400"
+                        className="h-full rounded-full bg-[#047857]"
                         style={{ width: `${widthPct}%` }}
                       />
                       {row.scr_net_pct > 0 ? (

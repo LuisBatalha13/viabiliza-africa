@@ -13,7 +13,7 @@ export function ProjectsSkeleton() {
         <Skeleton className="h-10 w-24" />
       </div>
       <Skeleton className="h-4 w-48" />
-      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white">
+      <div className="overflow-hidden rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl">
         <Skeleton className="h-10 w-full rounded-none" />
         {Array.from({ length: 8 }).map((_, i) => (
           <div key={i} className="flex gap-3 border-t border-zinc-100 px-4 py-3">

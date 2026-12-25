@@ -418,7 +418,7 @@ export function AdminInternalFinancePanel({
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
+          className="h-10 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold text-slate-700"
         >
           <option value="ALL">{t3("Todos os Estados", "All Statuses", "Tous Statuts")}</option>
           <option value="pending">{t3("Pendente", "Pending", "En attente")}</option>
@@ -552,7 +552,7 @@ export function AdminInternalFinancePanel({
                   const found = COUNTRY_CURRENCIES.find((x) => x.code === cc);
                   if (found && !editingEntry) setFCurrency(found.currency);
                 }}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {COUNTRY_CURRENCIES.map((c) => (
                   <option key={c.code} value={c.code}>{c.label}</option>
@@ -564,7 +564,7 @@ export function AdminInternalFinancePanel({
               <select
                 value={fCategory}
                 onChange={(e) => setFCategory(e.target.value as FinanceCat)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {CATEGORY_META.map((c) => (
                   <option key={c.id} value={c.id}>{t3(c.pt, c.en, c.fr)}</option>
@@ -576,7 +576,7 @@ export function AdminInternalFinancePanel({
               <select
                 value={fEntryType}
                 onChange={(e) => setFEntryType(e.target.value as "expense" | "revenue_adjustment")}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 <option value="expense">{t3("Despesa / Custo OPEX", "Expense / OPEX", "Dépense OPEX")}</option>
                 <option value="revenue_adjustment">{t3("Ajuste / Entrada Receita", "Revenue / Refund", "Ajustement Revenu")}</option>
@@ -610,7 +610,7 @@ export function AdminInternalFinancePanel({
               <select
                 value={fCurrency}
                 onChange={(e) => setFCurrency(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 {["USD", "AOA", "NAD", "ZAR", "MZN", "EUR", "BWP", "NGN", "KES", "RWF", "EGP", "XOF"].map((ccy) => (
                   <option key={ccy} value={ccy}>{ccy}</option>
@@ -626,7 +626,7 @@ export function AdminInternalFinancePanel({
               <select
                 value={fStatus}
                 onChange={(e) => setFStatus(e.target.value as FinanceStatus)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 text-xs font-semibold"
               >
                 <option value="pending">{t3("Pendente", "Pending", "En attente")}</option>
                 <option value="approved">{t3("Aprovado", "Approved", "Approuvé")}</option>

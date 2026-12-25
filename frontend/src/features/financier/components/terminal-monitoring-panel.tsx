@@ -68,7 +68,7 @@ export function TerminalMonitoringPanelView({
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[var(--brand-teal)]">
               {t("terminal.brand")}
             </p>
-            <h2 className="mt-1 font-[family-name:var(--font-poppins)] text-lg font-bold text-[var(--brand-navy)]">
+            <h2 className="mt-1 font-display tracking-[-0.02em] text-lg font-bold text-[var(--brand-navy)]">
               {t("terminal.previstoVsReal")}
             </h2>
             <p className="mt-1 text-sm text-[var(--muted)]">{t("terminal.previstoVsRealHint")}</p>

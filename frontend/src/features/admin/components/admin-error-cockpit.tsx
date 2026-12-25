@@ -157,7 +157,7 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
   return (
     <div className="space-y-5">
       {/* Header do Computador de Bordo */}
-      <div className="relative overflow-hidden rounded-3xl border border-rose-200/60 bg-gradient-to-br from-[#0B1F3A] via-slate-900 to-rose-950 px-6 py-6 text-white shadow-xl">
+      <div className="relative overflow-hidden rounded-3xl border border-rose-200/60 bg-[#111715]/95 backdrop-blur-2xl px-6 py-6 text-white shadow-xl">
         <div className="relative flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-rose-200">
@@ -168,7 +168,7 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
                 "Cockpit · Surveillance Proactive",
               )}
               {liveMode ? (
-                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700/20 px-2 py-0.5 text-[10px] font-bold text-[#6EE7B7]">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
                   LIVE 30s
                 </span>
@@ -199,7 +199,7 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
               )}
               onClick={() => setLiveMode((v) => !v)}
             >
-              <Activity className={cn("h-4 w-4", liveMode && "text-emerald-300")} />
+              <Activity className={cn("h-4 w-4", liveMode && "text-[#6EE7B7]")} />
               <span className="ml-1 text-xs">{liveMode ? "Live ON" : "Live OFF"}</span>
             </Button>
             <Button
@@ -219,8 +219,8 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
           {[
             { label: t3("Incidentes abertos", "Open incidents", "Incidents ouverts"), value: summary.open_count, icon: AlertTriangle, tone: "text-amber-300" },
             { label: t3("Críticos & Altos", "Critical / High", "Critiques / Élevés"), value: summary.critical_high_open, icon: ShieldAlert, tone: "text-rose-300" },
-            { label: t3("Erros em relatórios", "Report errors", "Erreurs de rapport"), value: summary.reports_open, icon: FileWarning, tone: "text-emerald-300" },
-            { label: t3("Registados hoje", "Captured today", "Capturés aujourd'hui"), value: summary.today_count, icon: CheckCircle2, tone: "text-teal-300" },
+            { label: t3("Erros em relatórios", "Report errors", "Erreurs de rapport"), value: summary.reports_open, icon: FileWarning, tone: "text-[#6EE7B7]" },
+            { label: t3("Registados hoje", "Captured today", "Capturés aujourd'hui"), value: summary.today_count, icon: CheckCircle2, tone: "text-[#6EE7B7]" },
           ].map((k) => (
             <div key={k.label} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur-sm">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">

@@ -287,7 +287,7 @@ export function SummitPortalView() {
         {portalMode === "public" ? (
           <div className="space-y-8">
             {/* Hero Carta Institucional */}
-            <div className="rounded-3xl bg-gradient-to-br from-[#07162c] via-[#0a233d] to-[#044d3c] p-7 text-white shadow-xl sm:p-10">
+            <div className="rounded-3xl bg-[#111715]/95 backdrop-blur-2xl p-7 text-white shadow-xl sm:p-10">
               <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
                 <div className="space-y-3 lg:col-span-8">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-600/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
@@ -298,7 +298,7 @@ export function SummitPortalView() {
                       "CHARTE STRATÉGIQUE · PILOTE 2028 (2 JOURS · PLATEFORME 365 JOURS)",
                     )}
                   </span>
-                  <h1 className="font-[family-name:var(--font-poppins)] text-3xl font-bold tracking-tight sm:text-4xl">
+                  <h1 className="font-display tracking-[-0.02em] text-3xl font-bold tracking-tight sm:text-4xl">
                     {t3(
                       "Portal Oficial do Viabiliza+Africa Summit 2028",
                       "Official Portal — Viabiliza+Africa Summit 2028",
@@ -493,7 +493,7 @@ export function SummitPortalView() {
               </div>
             ) : null}
 
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 shadow-xs">
               <div className="flex items-center gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#07162c] text-amber-300 font-bold text-sm">
                   {dashboard.actor.full_name.slice(0, 2).toUpperCase()}
@@ -755,7 +755,7 @@ export function SummitPortalView() {
                           <select
                             value={evalScores.pipeline_phase}
                             onChange={(e) => setEvalScores((p) => ({ ...p, pipeline_phase: e.target.value }))}
-                            className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                            className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                           >
                             {PHASES.map((ph) => (
                               <option key={ph.id} value={ph.id}>{t3(ph.pt, ph.en, ph.fr)}</option>
@@ -982,7 +982,7 @@ export function SummitPortalView() {
                             const defPerms = dashboard.role_definitions[r]?.permissions;
                             if (defPerms) setTmPerms(defPerms);
                           }}
-                          className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                          className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                         >
                           {ROLE_OPTIONS.map((ro) => (
                             <option key={ro.id} value={ro.id}>{t3(ro.pt, ro.en, ro.fr)}</option>

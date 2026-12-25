@@ -69,7 +69,7 @@ export function AuthShell({
             href="/#summit-2028"
             className="mt-3 inline-flex items-center gap-2 rounded-xl border border-black/10 bg-[#111413] px-3.5 py-2 text-xs text-white transition-colors duration-150 ease-out hover:bg-[#1b2220]"
           >
-            <span className="rounded-md bg-[#10B981] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#041A12]">
+            <span className="rounded-md bg-[#059669] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#041A12]">
               Summit 2028
             </span>
             <span className="truncate font-medium">

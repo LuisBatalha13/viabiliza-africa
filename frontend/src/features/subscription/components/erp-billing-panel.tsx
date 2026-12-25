@@ -121,8 +121,8 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
 
   if (!enabled) {
     return (
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6">
-        <h2 className="font-[family-name:var(--font-poppins)] text-lg font-bold text-zinc-900">
+      <section className="rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-6">
+        <h2 className="font-display tracking-[-0.02em] text-lg font-bold text-zinc-900">
           {t3("ERP de facturação", "Billing ERP", "ERP de facturation")}
         </h2>
         <p className="mt-2 text-sm text-zinc-600">
@@ -143,10 +143,10 @@ export function ErpBillingPanel({ capabilities }: { capabilities: PlanCapabiliti
   if (loading) return <PageLoader layout="section" />;
 
   return (
-    <section className="rounded-2xl border border-zinc-200 bg-white p-6">
+    <section className="rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="flex items-center gap-2 font-[family-name:var(--font-poppins)] text-lg font-bold text-zinc-900">
+          <h2 className="flex items-center gap-2 font-display tracking-[-0.02em] text-lg font-bold text-zinc-900">
             <Link2 className="h-5 w-5 text-emerald-700" />
             {t3("ERP de facturação (Angola & África)", "Billing ERP (Angola & Africa)", "ERP de facturation (Angola & Afrique)")}
           </h2>

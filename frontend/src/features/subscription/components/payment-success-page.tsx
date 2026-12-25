@@ -38,7 +38,7 @@ export function PaymentSuccessPage() {
         <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-100">
           <CheckCircle2 className="h-10 w-10 text-emerald-600" />
         </div>
-        <h1 className="mt-6 font-[family-name:var(--font-poppins)] text-3xl font-bold text-[#0a1a2e]">
+        <h1 className="mt-6 font-display tracking-[-0.02em] text-3xl font-bold text-[#0a1a2e]">
           {t3("Pagamento confirmado!", "Payment confirmed!", "Paiement confirmé !")}
         </h1>
         <p className="mt-3 text-zinc-600">
@@ -83,7 +83,7 @@ export function PaymentSuccessPage() {
           </Link>
           <Link
             href="/conta/assinatura"
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-6 py-3.5 text-sm font-bold text-zinc-800 transition hover:bg-zinc-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-6 py-3.5 text-sm font-bold text-zinc-800 transition hover:bg-zinc-50"
           >
             <Download className="h-4 w-4" />
             {t3("Ver assinatura", "View subscription", "Voir mon abonnement")}

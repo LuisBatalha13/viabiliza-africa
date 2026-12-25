@@ -52,7 +52,7 @@ import { formatIndicatorValue, formatNumber } from"@/lib/utils/format";
 import { cn } from"@/lib/utils/cn";
 import { useMySubscription } from"@/hooks/use-my-subscription";
 
-const SUMMARY_ACCENTS = ["#2dd4bf","#34d399","#4ade80","#14b8a6","#22d3ee","#a3e635"];
+const SUMMARY_ACCENTS = ["#2dd4bf","#059669","#4ade80","#14b8a6","#22d3ee","#a3e635"];
 
 const INDICATOR_HELP_PT: Record<string, string> = {
   vpl:"Valor Presente Líquido: riqueza líquida criada acima da taxa mínima exigida. Se positivo (> 0), o projecto cria valor.",

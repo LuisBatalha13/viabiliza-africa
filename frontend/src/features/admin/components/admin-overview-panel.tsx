@@ -142,7 +142,7 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
             <button
               type="button"
               onClick={() => onNavigate("partnerships_agenda")}
-              className="rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0B2265]"
+              className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3 text-left hover:border-[#0B2265]"
             >
               <p className="text-xs text-slate-500">{t3("Instituições Parceiras", "Partner Institutions", "Institutions Partenaires")}</p>
               <p className="mt-1 text-xl font-bold text-slate-900">{commandOverview.partnerships.total}</p>
@@ -153,7 +153,7 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
             <button
               type="button"
               onClick={() => onNavigate("partnerships_agenda")}
-              className="rounded-xl border border-slate-200 bg-white p-3 text-left hover:border-[#0B2265]"
+              className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3 text-left hover:border-[#0B2265]"
             >
               <p className="text-xs text-slate-500">{t3("Agenda Gantt & Encontros", "Gantt Meetings", "Agenda & Réunions")}</p>
               <p className="mt-1 text-xl font-bold text-slate-900">
@@ -166,7 +166,7 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
             <button
               type="button"
               onClick={() => onNavigate("internal_finance")}
-              className="rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#0B2265]"
+              className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3 text-left transition hover:border-[#0B2265]"
             >
               <p className="text-xs text-slate-500">{t3("Custos Internos (USD)", "Internal OPEX (USD)", "Charges Internes (USD)")}</p>
               <p className="mt-1 text-xl font-bold text-slate-900">
@@ -179,7 +179,7 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
             <button
               type="button"
               onClick={() => onNavigate("hr")}
-              className="rounded-xl border border-slate-200 bg-white p-3 text-left transition hover:border-[#0B2265]"
+              className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3 text-left transition hover:border-[#0B2265]"
             >
               <p className="text-xs text-slate-500">{t3("Equipa RH Activa", "Active HR Staff", "Équipe RH Active")}</p>
               <p className="mt-1 text-xl font-bold text-slate-900">{commandOverview.hr.active_headcount}</p>
@@ -206,7 +206,7 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
               key={kpi.label}
               type="button"
               onClick={() => onNavigate(kpi.tab)}
-              className="rounded-2xl border border-zinc-200 bg-white p-4 text-left transition hover:border-teal-200 hover:shadow-md"
+              className="rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 text-left transition hover:border-teal-200 hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-2">
                 <span className={cn("rounded-xl p-2.5", kpi.color)}>
@@ -235,12 +235,12 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
               className={cn(
                 "rounded-xl border px-4 py-3 text-left transition",
                 "highlight" in item && item.highlight
-                  ? "border-[#ffa900]/40 bg-gradient-to-br from-amber-50 to-teal-50 hover:border-[#ffa900]"
+                  ? "border-[#B45309]/40 bg-gradient-to-br from-amber-50 to-teal-50 hover:border-[#B45309]"
                   : "border-zinc-200 bg-zinc-50/60 hover:border-teal-200 hover:bg-teal-50/40",
               )}
             >
               {"highlight" in item && item.highlight ? (
-                <Megaphone className="mb-1 h-4 w-4 text-[#ffa900]" />
+                <Megaphone className="mb-1 h-4 w-4 text-[#B45309]" />
               ) : null}
               <p className="text-2xl font-bold text-zinc-900">{item.value}</p>
               <p className="text-sm text-zinc-600">{item.label}</p>

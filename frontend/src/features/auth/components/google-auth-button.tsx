@@ -212,7 +212,7 @@ export function GoogleAuthButton({
       onClick={handleClick}
       disabled={loading || !scriptReady}
       className={cn(
-        "group relative flex w-full items-center justify-center gap-3 rounded-xl border border-zinc-200 bg-white font-semibold text-[#1f2937] shadow-sm transition",
+        "group relative flex w-full items-center justify-center gap-3 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl font-semibold text-[#1f2937] shadow-sm transition",
         "hover:border-zinc-300 hover:bg-zinc-50 hover:shadow-md",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200 focus-visible:ring-offset-2",
         "disabled:cursor-not-allowed disabled:opacity-60",

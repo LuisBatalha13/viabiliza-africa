@@ -219,7 +219,7 @@ export function AdminUsersPanel() {
       {loading ? (
         <PageLoader layout="section" message={t("common.loading")} />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl shadow-sm">
           {/* Desktop Table (md and up) */}
           <div className="hidden md:block overflow-x-auto">
             <table className="min-w-[760px] w-full text-sm">

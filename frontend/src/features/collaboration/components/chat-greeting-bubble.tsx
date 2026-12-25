@@ -46,7 +46,7 @@ export function ChatGreetingBubble({
           <span
             className={cn("va-chat-greeting-emoji flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-lg shadow-md ring-2",
               isCreator
-                ?"bg-gradient-to-br from-teal-600 to-emerald-600 ring-teal-200":"bg-[#047857] ring-amber-300",
+                ?"bg-[#047857] ring-teal-200":"bg-[#047857] ring-amber-300",
             )}
           > </span>
           <div className="min-w-0">

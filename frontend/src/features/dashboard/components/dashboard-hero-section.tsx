@@ -33,7 +33,7 @@ function TrendChip({ value }: { value: number | null }) {
     <span
       className={cn(
         "va-badge-pop inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px] font-semibold",
-        up ? "bg-emerald-300/15 text-emerald-200" : "bg-rose-300/15 text-rose-200",
+        up ? "bg-[#059669]/15 text-emerald-200" : "bg-rose-300/15 text-rose-200",
       )}
     >
       <Icon className="h-2.5 w-2.5" />
@@ -178,10 +178,10 @@ export function DashboardHeroSection({
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/8 px-2 py-0.5 text-[10px] font-semibold text-teal-100/90 backdrop-blur-sm">
-                  <SlidersHorizontal className={cn("h-2.5 w-2.5 text-teal-300", isWelcome && "va-welcome-sparkle")} />
+                  <SlidersHorizontal className={cn("h-2.5 w-2.5 text-[#6EE7B7]", isWelcome && "va-welcome-sparkle")} />
                   {isWelcome ? t("onboarding.welcomeBadge") : t("dashboard.hero.badge")}
                 </span>
-                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300/90">
+                <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#6EE7B7]/90">
                   <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-600" />
                   {t("dashboard.hero.live")}
                 </span>
@@ -211,9 +211,9 @@ export function DashboardHeroSection({
                   variant="secondary"
                   className="inline-flex items-center gap-1.5 text-sm !border-emerald-600/40 !bg-teal-950/40 !text-teal-200 hover:!border-teal-300 hover:!bg-teal-900/50 shadow-md"
                 >
-                  <Shield className="h-3.5 w-3.5 text-teal-300" />
+                  <Shield className="h-3.5 w-3.5 text-[#6EE7B7]" />
                   {t("nav.adminConsole")}
-                  <ArrowUpRight className="h-3.5 w-3.5 text-teal-300/80" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#6EE7B7]/80" />
                 </DashboardActionButton>
               ) : (
                 <DashboardActionButton

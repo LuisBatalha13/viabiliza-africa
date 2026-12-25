@@ -51,7 +51,7 @@ export function AdminBankInstitutionsPanel() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-teal-100 bg-gradient-to-br from-teal-50 to-white p-6">
         <div>
-          <h2 className="flex items-center gap-2 font-[family-name:var(--font-poppins)] text-xl font-bold text-[#011636]">
+          <h2 className="flex items-center gap-2 font-display tracking-[-0.02em] text-xl font-bold text-[#011636]">
             <Landmark className="h-6 w-6 text-[#00777f]" />
             {t("adminBank.title")}
           </h2>

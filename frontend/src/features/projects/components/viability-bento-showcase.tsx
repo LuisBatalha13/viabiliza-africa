@@ -135,7 +135,7 @@ export function ViabilityBentoShowcase({
           </p>
         </article>
 
-        <article className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
+        <article className="rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
           <p className="text-xs font-medium text-zinc-500">
             {tri(effLocale, "TIR Projetada:", "Projected IRR:", "TRI Projeté :")}
           </p>
@@ -150,7 +150,7 @@ export function ViabilityBentoShowcase({
           </p>
         </article>
 
-        <article className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
+        <article className="rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
           <p className="text-xs font-medium text-zinc-500">
             {tri(effLocale, "ROI Total:", "Total ROI:", "ROI Total :")}
           </p>
@@ -162,7 +162,7 @@ export function ViabilityBentoShowcase({
           </p>
         </article>
 
-        <article className="rounded-2xl border border-zinc-200/80 bg-white p-4 shadow-sm">
+        <article className="rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
           <p className="text-xs font-medium text-zinc-500">
             {tri(effLocale, "Payback:", "Payback:", "Délai de récupération :")}
           </p>

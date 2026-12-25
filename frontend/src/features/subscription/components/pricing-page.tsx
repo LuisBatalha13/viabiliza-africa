@@ -96,7 +96,7 @@ function PlanCard({
       ) : null}
 
       <div className="mb-4 text-center">
-        <h3 className="font-[family-name:var(--font-poppins)] text-xl font-bold text-[#011636]">
+        <h3 className="font-display tracking-[-0.02em] text-xl font-bold text-[#011636]">
           {emoji} {planDisplayName}
         </h3>
         <p className="mt-2 min-h-[40px] text-sm leading-relaxed text-zinc-500">{planDesc}</p>
@@ -109,7 +109,7 @@ function PlanCard({
         {promoActive && reference != null && currency === "AOA" ? (
           <p className="text-sm text-zinc-400 line-through">{formatAoa(reference)} Kz</p>
         ) : null}
-        <span className="font-[family-name:var(--font-poppins)] text-3xl font-bold text-[#011636] sm:text-4xl">
+        <span className="font-display tracking-[-0.02em] text-3xl font-bold text-[#011636] sm:text-4xl">
           {amount}
         </span>
         {currency === "AOA" ? (
@@ -120,7 +120,7 @@ function PlanCard({
       </div>
 
       {promoActive ? (
-        <p className="mb-3 text-center text-xs font-semibold text-[#ffa900]">
+        <p className="mb-3 text-center text-xs font-semibold text-[#B45309]">
           {t3(
             `Campanha −${promotion?.discount_pct ?? 20}% sobre preço de referência`,
             `Promo −${promotion?.discount_pct ?? 20}% off list price`,
@@ -165,7 +165,7 @@ function PlanCard({
         onClick={() => onSelect(plan)}
         className={`group flex w-full items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold transition-colors duration-300 disabled:cursor-not-allowed disabled:opacity-60 ${
           popular
-            ? "bg-gradient-to-r from-[#00777f] to-[#ffa900] text-white shadow-lg hover:opacity-95"
+            ? "bg-gradient-to-r from-[#00777f] to-[#B45309] text-white shadow-lg hover:opacity-95"
             : contactOnly
               ? "border-2 border-[#011636] bg-white text-[#011636] hover:bg-[#011636] hover:text-white"
               : "bg-[#011636] text-white hover:bg-[#023048]"
@@ -304,10 +304,10 @@ export function PricingPage() {
 
       {promotion?.active ? (
         <section className="mx-auto max-w-4xl px-4 pb-6 sm:px-6">
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-[#ffa900]/40 bg-gradient-to-r from-[#fff8eb] via-white to-[#eef8f9] px-6 py-4 text-center shadow-sm sm:flex-row sm:text-left">
-            <Megaphone className="h-8 w-8 shrink-0 text-[#ffa900]" />
+          <div className="flex flex-col items-center gap-2 rounded-2xl border border-[#B45309]/40 bg-gradient-to-r from-[#fff8eb] via-white to-[#eef8f9] px-6 py-4 text-center shadow-sm sm:flex-row sm:text-left">
+            <Megaphone className="h-8 w-8 shrink-0 text-[#B45309]" />
             <div className="flex-1">
-              <p className="font-[family-name:var(--font-poppins)] text-lg font-bold text-[#011636]">
+              <p className="font-display tracking-[-0.02em] text-lg font-bold text-[#011636]">
                 {t3(
                   "Campanha comercial activa — 20% sobre o preço de referência",
                   "Active commercial promotion — 20% off list price",
@@ -365,8 +365,8 @@ export function PricingPage() {
 
       <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
         <div className="mb-8 flex items-center gap-3">
-          <Activity className="h-5 w-5 text-[#ffa900]" />
-          <h2 className="font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#011636]">
+          <Activity className="h-5 w-5 text-[#B45309]" />
+          <h2 className="font-display tracking-[-0.02em] text-2xl font-bold text-[#011636]">
             {t3("Planos ViabilizA+ África", "ViabilizA+ Africa Plans", "Offres ViabilizA+ Africa")}
           </h2>
         </div>
@@ -402,7 +402,7 @@ export function PricingPage() {
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6">
-        <h2 className="mb-8 text-center font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#011636]">
+        <h2 className="mb-8 text-center font-display tracking-[-0.02em] text-2xl font-bold text-[#011636]">
           {t3("Comparativo de funcionalidades", "Feature comparison", "Comparatif des fonctionnalités")}
         </h2>
         <div className="overflow-x-auto rounded-2xl border border-zinc-200 shadow-sm">

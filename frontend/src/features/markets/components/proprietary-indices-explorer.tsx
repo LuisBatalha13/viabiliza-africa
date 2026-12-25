@@ -256,7 +256,7 @@ export function ProprietaryIndicesExplorer({
               <p className="mt-1 font-mono text-base font-bold tabular-nums">
                 {ix.latest_value.toLocaleString(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
-              <p className={`text-[11px] font-semibold ${isSel ? "text-emerald-300" : pos ? "text-emerald-700" : "text-rose-600"}`}>
+              <p className={`text-[11px] font-semibold ${isSel ? "text-[#6EE7B7]" : pos ? "text-emerald-700" : "text-rose-600"}`}>
                 {pos ? "+" : ""}
                 {ix.change_1d_pct.toFixed(2)}% {t3("sessão", "1D", "1J")}
               </p>
@@ -424,7 +424,7 @@ export function ProprietaryIndicesExplorer({
 
       {showMethodology ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-          <div className="va-modal-surface max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+          <div className="va-modal-surface max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">

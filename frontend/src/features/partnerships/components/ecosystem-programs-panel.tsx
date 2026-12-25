@@ -263,7 +263,7 @@ export function EcosystemProgramsPanel() {
               <select
                 value={selectedPartnershipId}
                 onChange={(e) => setSelectedPartnershipId(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
               >
                 <option value="">{t3("Selecione uma instituição registada...", "Select partner...", "Sélectionnez...")}</option>
                 {partnerships.map((p) => (
@@ -292,7 +292,7 @@ export function EcosystemProgramsPanel() {
               milestones.map((m) => {
                 const pct = Math.min(100, Math.round((Number(m.actual_value || 0) / Math.max(1, Number(m.target_value || 1))) * 100));
                 return (
-                  <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white p-3 text-xs">
+                  <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-3 text-xs">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant={m.status === "completed" ? "success" : m.status === "in_progress" ? "warning" : "default"}>
@@ -347,7 +347,7 @@ export function EcosystemProgramsPanel() {
               <select
                 value={certProgram}
                 onChange={(e) => setCertProgram(e.target.value as CertificationProgramCode)}
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
               >
                 {PROGRAM_OPTIONS.map((op) => (
                   <option key={op.id} value={op.id}>{t3(op.pt, op.en, op.fr)}</option>
@@ -485,7 +485,7 @@ export function EcosystemProgramsPanel() {
               <select
                 value={revStream}
                 onChange={(e) => setRevStream(e.target.value as JointRevenueStream)}
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
               >
                 <option value="training">{t3("Formação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)", "Joint Training (80% Viab. / 10% Partner / 10% Fund)", "Formation Conjointe (80% Viab. / 10% Part. / 10% Fonds)")}</option>
                 <option value="certification">{t3("Certificação Conjunta (80% Viab. / 10% Ordem / 10% Fundo)", "Joint Certification (80% Viab. / 10% Partner / 10% Fund)", "Certification Conjointe (80% Viab. / 10% Part. / 10% Fonds)")}</option>
@@ -496,7 +496,7 @@ export function EcosystemProgramsPanel() {
               <select
                 value={revPartnerId}
                 onChange={(e) => setRevPartnerId(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
               >
                 <option value="">{t3("Geral / Sem filtro", "General / Unfiltered", "Général / Sans filtre")}</option>
                 {partnerships.map((p) => (
@@ -508,7 +508,7 @@ export function EcosystemProgramsPanel() {
             <div className="flex gap-2">
               <div className="w-20">
                 <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Moeda", "Ccy", "Devise")}</label>
-                <select value={revCurrency} onChange={(e) => setRevCurrency(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-2 py-2 text-xs">
+                <select value={revCurrency} onChange={(e) => setRevCurrency(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-2 py-2 text-xs">
                   <option value="AOA">AOA</option>
                   <option value="USD">USD</option>
                 </select>
@@ -533,7 +533,7 @@ export function EcosystemProgramsPanel() {
           {Object.keys(totalsByCcy).length > 0 ? (
             <div className="grid gap-3 sm:grid-cols-3">
               {Object.entries(totalsByCcy).map(([ccy, t]) => (
-                <div key={ccy} className="rounded-xl border border-zinc-200 bg-white p-3 text-xs space-y-1">
+                <div key={ccy} className="rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-3 text-xs space-y-1">
                   <p className="font-bold text-zinc-900">{t3("Consolidado", "Consolidated", "Consolidé")} ({ccy})</p>
                   <p>{t3("Bruto Formação/Cert.:", "Gross Training/Cert.:", "Brut Formation/Cert. :")} <strong className="font-mono">{t.gross.toLocaleString(intlLocale)}</strong></p>
                   <p>ViabilizA+ África: <strong className="font-mono text-teal-700">{t.viabiliza.toLocaleString(intlLocale)}</strong></p>

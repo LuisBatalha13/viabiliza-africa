@@ -31,7 +31,7 @@ function ThemePreviewThumbnail({ opt }: { opt: ThemeMeta }) {
           <div className="flex flex-col gap-1.5 p-2.5" style={{ backgroundColor: "#0B1120" }}>
             <div className="h-2.5 w-10 rounded-full" style={{ backgroundColor: "#1E293B" }} />
             <div className="h-2 w-12 rounded-full" style={{ backgroundColor: "#334155" }} />
-            <div className="h-2 w-8 rounded-full" style={{ backgroundColor: "#10B981" }} />
+            <div className="h-2 w-8 rounded-full" style={{ backgroundColor: "#059669" }} />
           </div>
         </div>
       </div>
@@ -49,7 +49,7 @@ function ThemePreviewThumbnail({ opt }: { opt: ThemeMeta }) {
       >
         <div className="flex items-center justify-between">
           <span className="h-2 w-12 rounded-full" style={{ backgroundColor: "rgba(255,255,255,0.28)" }} />
-          <span className="h-3 w-7 rounded-full" style={{ backgroundColor: "#EC4899" }} />
+          <span className="h-3 w-7 rounded-full" style={{ backgroundColor: "#047857" }} />
         </div>
         <div className="grid grid-cols-3 gap-1.5">
           <span className="h-8 rounded-lg border" style={{ backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.18)" }} />
@@ -287,7 +287,7 @@ export function PreferencesWorkspace() {
         <button
           type="button"
           onClick={dispatchOpenScreenGuide}
-          className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white px-3.5 py-2 text-xs font-semibold text-zinc-700 shadow-xs transition hover:bg-zinc-50"
+          className="inline-flex items-center gap-2 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3.5 py-2 text-xs font-semibold text-zinc-700 shadow-xs transition hover:bg-zinc-50"
         >
           <HelpCircle className="h-4 w-4 text-teal-600" />
           {t3("Abrir Guia deste Ecrã", "Open Screen Guide", "Ouvrir le Guide")}
@@ -376,7 +376,7 @@ export function PreferencesWorkspace() {
             <button
               type="button"
               onClick={handleTestVoice}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
             >
               {voiceStatus === "speaking" ? <VolumeX className="h-3.5 w-3.5 text-rose-500" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-500" />}
               {voiceStatus === "speaking"
@@ -396,7 +396,7 @@ export function PreferencesWorkspace() {
                   ),
                 );
               }}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-1.5 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
             >
               <RotateCcw className="h-3.5 w-3.5 text-teal-600" />
               {t3("Reativar Todos os Guias", "Reset & Re-enable Guides", "Réactiver les Guides")}
@@ -532,7 +532,7 @@ export function PreferencesWorkspace() {
             <select
               value={currency}
               onChange={(e) => setCurrency(normalizeCurrency(e.target.value))}
-              className="w-full rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm font-medium text-zinc-800 outline-none focus:border-teal-500"
+              className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3.5 py-2.5 text-sm font-medium text-zinc-800 outline-none focus:border-teal-500"
             >
               {CURRENCY_OPTIONS.map((c) => (
                 <option key={c.value} value={c.value}>
@@ -585,7 +585,7 @@ export function PreferencesWorkspace() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white px-4 py-2.5 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-4 py-2.5 text-xs font-bold text-zinc-700 transition hover:bg-zinc-50"
             >
               <Upload className="h-4 w-4" />
               {t3("Restaurar Backup", "Restore Backup", "Restaurer JSON")}

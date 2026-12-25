@@ -93,7 +93,7 @@ export function AdminCountrySectionShell({
             {tri(locale, titlePt, titleEn, titleFr)}
           </h1>
         </div>
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 shadow-sm">
+        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 py-1.5 shadow-sm">
           <Globe2 className="h-4 w-4 text-[#0B2265]" />
           <select
             value={country}

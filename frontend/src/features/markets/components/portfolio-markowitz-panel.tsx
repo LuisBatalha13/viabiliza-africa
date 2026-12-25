@@ -576,7 +576,7 @@ export function PortfolioMarkowitzPanel() {
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
+            <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3">
               <svg viewBox={`0 0 ${fW} ${fH}`} className="h-52 w-full">
                 {[0.2, 0.5, 0.8].map((t) => (
                   <line
@@ -653,7 +653,7 @@ export function PortfolioMarkowitzPanel() {
               ))}
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-3 text-xs">
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3 text-xs">
               <div className="flex items-center justify-between font-bold text-[#0B2265]">
                 <span>
                   <Layers className="mr-1.5 inline h-3.5 w-3.5" />
@@ -828,7 +828,7 @@ export function PortfolioMarkowitzPanel() {
                     {t3("Taxa de Sucesso:", "Win Rate:", "Taux Réussite:")} {backtest.summary.monthly_win_rate_pct}%
                   </span>
                 </div>
-                <svg viewBox={`0 0 ${btW} ${btH}`} className="h-44 w-full rounded-xl border border-slate-200 bg-white">
+                <svg viewBox={`0 0 ${btW} ${btH}`} className="h-44 w-full rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl">
                   <line x1={btPad} y1={by(100)} x2={btW - btPad} y2={by(100)} stroke="#cbd5e1" strokeDasharray="3 3" />
                   <g className="va-chart-draw">
                     <path d={pBm} fill="none" stroke="#64748b" strokeWidth="1.6" strokeDasharray="4 3" />

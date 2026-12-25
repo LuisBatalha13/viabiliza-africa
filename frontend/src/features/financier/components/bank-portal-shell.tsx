@@ -41,7 +41,7 @@ export function BankPortalShell({
             </div>
             <div className="hidden min-w-0 sm:block">
               <p className="text-xs font-medium text-[var(--muted)]">{t("financier.portalTag")}</p>
-              <h1 className="font-[family-name:var(--font-poppins)] text-xl font-bold leading-tight text-[var(--brand-navy)] lg:text-2xl">
+              <h1 className="font-display tracking-[-0.02em] text-xl font-bold leading-tight text-[var(--brand-navy)] lg:text-2xl">
                 {t("terminal.dashboardTitle")}
               </h1>
             </div>
@@ -65,7 +65,7 @@ export function BankPortalShell({
             </button>
           </div>
         </div>
-        <p className="bank-portal-fin-header-mobile-title px-4 pb-2 text-center font-[family-name:var(--font-poppins)] text-lg font-bold text-[var(--brand-navy)] sm:hidden">
+        <p className="bank-portal-fin-header-mobile-title px-4 pb-2 text-center font-display tracking-[-0.02em] text-lg font-bold text-[var(--brand-navy)] sm:hidden">
           {t("terminal.dashboardTitle")}
         </p>
       </header>

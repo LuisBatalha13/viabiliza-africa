@@ -356,7 +356,7 @@ export function ValidationLabPanel({
   return (
     <div className="space-y-5">
       {/* Architecture Intro Banner */}
-      <Card variant="panel"className="border-emerald-900/20 bg-gradient-to-r from-[#0B1410] via-[#0F1F18] to-[#0B2265] p-5 text-white">
+      <Card variant="panel"className="border-emerald-900/20 bg-[#111715]/95 backdrop-blur-2xl p-5 text-white">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">

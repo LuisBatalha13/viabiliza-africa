@@ -382,7 +382,7 @@ export function ProformaGeneratorModal({
             <Button
               type="button"
               variant="primary"
-              className="bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-medium shadow-sm"
+              className="bg-[#047857] hover:from-teal-700 hover:to-emerald-700 text-white font-medium shadow-sm"
               onClick={handleApply}
               disabled={!proformaData}
             >
@@ -474,7 +474,7 @@ export function ProformaGeneratorModal({
         </div>
 
         {/* Live Proforma Preview Table */}
-        <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
+        <div className="rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl overflow-hidden shadow-sm">
           <div className="bg-zinc-900 text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-emerald-600" />

@@ -232,7 +232,7 @@ export function AdminSettingsHub() {
         </div>
 
         {/* Selector Global de País + Badge de Delegação */}
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl px-3 py-2 shadow-sm">
           <Globe2 className="h-4 w-4 text-[#0B2265]" />
           <span className="text-xs font-semibold text-slate-600">
             {tri(locale, "País / Operação:", "Country / Ops:", "Pays / Opération :")}
@@ -271,7 +271,7 @@ export function AdminSettingsHub() {
         </div>
       </div>
 
-      <div className="rounded-2xl border border-zinc-200 bg-white p-1 shadow-sm">
+      <div className="rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-1 shadow-sm">
         <Tabs tabs={tabs} active={tab} onChange={(id) => selectTab(id as AdminTabId)} variant="pills" />
       </div>
 

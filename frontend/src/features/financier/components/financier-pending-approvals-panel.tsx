@@ -69,7 +69,7 @@ export function FinancierPendingApprovalsPanel({
         <div className="flex items-center gap-2">
           <Clock className="h-5 w-5 text-[var(--brand-gold)]" />
           <div>
-            <h2 className="font-[family-name:var(--font-poppins)] text-base font-bold text-[var(--brand-navy)]">
+            <h2 className="font-display tracking-[-0.02em] text-base font-bold text-[var(--brand-navy)]">
               {t("financier.pendingApprovalsTitle")}
             </h2>
             <p className="text-xs text-[var(--muted)]">{t("financier.pendingApprovalsHint")}</p>

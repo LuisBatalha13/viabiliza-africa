@@ -127,7 +127,7 @@ export function AdminPromotionsPanel() {
             {t3("Comercial", "Commercial", "Commercial")}
           </p>
           <h2 className="mt-1 flex items-center gap-2 text-xl font-bold text-[#011636]">
-            <Megaphone className="h-6 w-6 text-[#ffa900]" />
+            <Megaphone className="h-6 w-6 text-[#B45309]" />
             {t3("Campanhas de preços", "Pricing campaigns", "Campagnes tarifaires")}
           </h2>
           <p className="mt-1 max-w-2xl text-sm text-zinc-500">
@@ -155,7 +155,7 @@ export function AdminPromotionsPanel() {
       <Card
         className={cn(
           "overflow-hidden border-2 p-0",
-          active ? "border-[#ffa900]/50" : "border-zinc-200",
+          active ? "border-[#B45309]/50" : "border-zinc-200",
         )}
       >
         <div
@@ -209,7 +209,7 @@ export function AdminPromotionsPanel() {
               </div>
             </div>
             {active ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#ffa900]/15 px-3 py-1 text-xs font-bold text-[#92400e]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#B45309]/15 px-3 py-1 text-xs font-bold text-[#92400e]">
                 <SlidersHorizontal className="h-3.5 w-3.5" />
                 LIVE
               </span>
@@ -291,7 +291,7 @@ export function AdminPromotionsPanel() {
                     <span
                       className={cn(
                         "font-bold",
-                        row.promotion_applied ? "text-[#ffa900]" : "text-[#011636]",
+                        row.promotion_applied ? "text-[#B45309]" : "text-[#011636]",
                       )}
                     >
                       {formatAoa(row.checkout_subtotal_aoa)}

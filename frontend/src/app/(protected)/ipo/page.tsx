@@ -464,7 +464,7 @@ export default function IpoModulePage() {
   if (catalog && !catalog.has_access) {
     return (
       <div className="space-y-6">
-        <Card variant="panel" className="border-amber-300/70 bg-gradient-to-br from-[#0B2265] to-[#132F7A] text-white">
+        <Card variant="panel" className="border-amber-300/70 bg-[#111715]/95 backdrop-blur-2xl text-white">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 rounded-full bg-amber-600/20 px-3 py-1 text-xs font-semibold text-amber-300">
@@ -532,7 +532,7 @@ export default function IpoModulePage() {
   return (
     <div className="space-y-5">
       {/* Header & Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
         <div>
           <div className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-[#0B2265]" />
@@ -748,14 +748,14 @@ export default function IpoModulePage() {
           {tab === "overview" && val ? (
             <div className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-4">
                   <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Valuation Pré-Money", "Pre-Money Valuation", "Valorisation Pré-Money")}</p>
                   <p className="mt-1 text-lg font-bold text-[#0B2265] tabular-nums">
                     {fmtMoney(ipo?.valuation_pre_money, ccy, intlLocale)}
                   </p>
                   <p className="mt-1 text-[11px] text-slate-500">EV: {fmtMoney(ipo?.enterprise_value_implied, ccy, intlLocale)}</p>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-4">
                   <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Captação Alvo & Pós-Money", "Target Raise & Post-Money", "Levée Cible & Post-Money")}</p>
                   <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
                     {fmtMoney(ipo?.capital_to_raise, ccy, intlLocale)}
@@ -771,7 +771,7 @@ export default function IpoModulePage() {
                     {tri(locale, "Faixa", "Range", "Fourchette")}: {ipo?.share_price_low?.toFixed(2)} – {ipo?.share_price_high?.toFixed(2)}
                   </p>
                 </div>
-                <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-4">
                   <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Free Float & WACC", "Free Float & WACC", "Flottant & CMPC")}</p>
                   <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">
                     {ipo?.actual_free_float_pct?.toFixed(1)}% · {wacc?.wacc_pct?.toFixed(2)}%
@@ -804,7 +804,7 @@ export default function IpoModulePage() {
                         <div className="text-xs font-medium text-slate-800 md:col-span-4">{formatFootballMethod(ff.method, locale)}</div>
                         <div className="relative h-6 rounded-full bg-slate-100 md:col-span-5">
                           <div
-                            className="absolute top-1 h-4 rounded-full bg-gradient-to-r from-[#0B2265] to-[#F5A623]"
+                            className="absolute top-1 h-4 rounded-full bg-[#111715]/95 backdrop-blur-2xl"
                             style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
                           />
                         </div>
@@ -1006,7 +1006,7 @@ export default function IpoModulePage() {
                   </Button>
                 </div>
 
-                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3">
+                <div className="flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3">
                   <div className="flex min-w-[220px] flex-1 flex-col gap-1">
                     <label className="text-[11px] font-semibold uppercase text-slate-600">
                       {tri(locale, "Requisito da Checklist Associado", "Linked Checklist Requirement", "Exigence de Checklist Associée")}
@@ -1041,7 +1041,7 @@ export default function IpoModulePage() {
                 </div>
 
                 {dataroomFiles.length > 0 ? (
-                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                  <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl">
                     <table className="w-full text-xs">
                       <thead className="bg-[#0B2265] text-white">
                         <tr>

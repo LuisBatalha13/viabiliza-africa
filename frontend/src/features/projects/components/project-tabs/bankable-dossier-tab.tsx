@@ -339,7 +339,7 @@ export function BankableDossierTab({ project }: { project: Project }) {
         ) : null}
       </div>
 
-      <div className="flex flex-wrap gap-1.5 rounded-xl border border-zinc-200/80 bg-white p-2 shadow-sm">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-2 shadow-sm">
         {sectionButtons.map((item) => {
           const Icon = item.icon;
           const active = section === item.id;
@@ -647,7 +647,7 @@ export function BankableDossierTab({ project }: { project: Project }) {
                 onChange={(e) =>
                   setDraft({ ...draft, technical: { ...draft.technical, location_rationale: e.target.value } })
                 }
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-teal-600 focus:outline-none disabled:bg-zinc-50"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-sm text-zinc-900 focus:border-teal-600 focus:outline-none disabled:bg-zinc-50"
               />
             </label>
             <label className="block space-y-1 text-xs font-medium text-zinc-700">
@@ -659,7 +659,7 @@ export function BankableDossierTab({ project }: { project: Project }) {
                 onChange={(e) =>
                   setDraft({ ...draft, technical: { ...draft.technical, scalability_note: e.target.value } })
                 }
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-teal-600 focus:outline-none disabled:bg-zinc-50"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-sm text-zinc-900 focus:border-teal-600 focus:outline-none disabled:bg-zinc-50"
               />
             </label>
           </div>
@@ -1055,7 +1055,7 @@ export function BankableDossierTab({ project }: { project: Project }) {
                 onChange={(e) =>
                   setDraft({ ...draft, esg: { ...draft.esg, environmental_impact_note: e.target.value } })
                 }
-                className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-teal-600 focus:outline-none disabled:bg-zinc-50"
+                className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-sm text-zinc-900 focus:border-teal-600 focus:outline-none disabled:bg-zinc-50"
               />
             </label>
           </div>

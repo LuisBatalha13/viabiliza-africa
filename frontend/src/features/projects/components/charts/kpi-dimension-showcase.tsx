@@ -193,7 +193,7 @@ function AnnualSeriesMiniCard({
   const stride = sorted.length > 10 ? Math.ceil(sorted.length / 6) : 1;
 
   return (
-    <div className="rounded-xl border border-zinc-200/90 bg-white p-3.5 shadow-sm">
+    <div className="rounded-xl border border-zinc-200/90 bg-white/90 backdrop-blur-xl p-3.5 shadow-sm">
       <div className="mb-1.5 flex items-start justify-between gap-2">
         <div>
           <p className="text-xs font-bold text-[#0B1F3A]">{seriesTitle}</p>
@@ -354,7 +354,7 @@ function DimensionVisualCard({
   return (
     <div
       className={cn(
-        "rounded-xl border border-zinc-200/90 bg-white p-4 shadow-sm transition-shadow hover:shadow-md",
+        "rounded-xl border border-zinc-200/90 bg-white/90 backdrop-blur-xl p-4 shadow-sm transition-shadow hover:shadow-md",
         expanded || seriesEntries.length > 0 ? "lg:col-span-2" : "",
       )}
     >
@@ -529,7 +529,7 @@ export function KpiDimensionShowcase({
   return (
     <div className="space-y-4">
       {/* Top Institutional Header + Segmented Distribution Bar */}
-      <div className="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm">
+      <div className="rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs font-extrabold uppercase tracking-wider text-[#0B1F3A]">
@@ -668,7 +668,7 @@ export function KpiDimensionShowcase({
           ))}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white shadow-sm">
+        <div className="overflow-x-auto rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl shadow-sm">
           <table className="w-full text-xs">
             <thead className="border-b border-zinc-200 bg-[#0B1F3A] text-left text-[10px] uppercase tracking-wide text-white">
               <tr>

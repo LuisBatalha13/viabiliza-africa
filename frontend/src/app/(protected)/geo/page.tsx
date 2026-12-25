@@ -177,7 +177,7 @@ export default function GeoIntelligencePage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-5 shadow-xs">
+      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-5 shadow-xs">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
             <Globe2 className="h-3.5 w-3.5" />
@@ -708,7 +708,7 @@ export default function GeoIntelligencePage() {
             {filteredProjects.map((proj) => (
               <div
                 key={proj.id}
-                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3.5 text-xs transition hover:border-emerald-600"
+                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-3.5 text-xs transition hover:border-emerald-600"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">

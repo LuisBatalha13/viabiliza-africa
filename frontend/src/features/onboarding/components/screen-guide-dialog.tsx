@@ -156,7 +156,7 @@ export function ScreenGuideDialog() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="va-screen-guide-title"
-        className="va-modal-surface relative z-10 flex w-full max-w-[540px] flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white shadow-2xl"
+        className="va-modal-surface relative z-10 flex w-full max-w-[540px] flex-col overflow-hidden rounded-2xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl shadow-2xl"
       >
         {/* Cabeçalho */}
         <div className="px-6 pt-5 pb-4">

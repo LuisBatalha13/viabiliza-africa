@@ -341,7 +341,7 @@ export function InvestControlProjectTab({
         <div className="space-y-4 p-2">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-teal-300">
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#6EE7B7]">
                 TERMINAL VIABILIZA+ INVESTCONTROL 360 · PIPM / EXECUTE
               </p>
               <h2 className="mt-1 text-xl font-bold sm:text-2xl">
@@ -424,7 +424,7 @@ export function InvestControlProjectTab({
   return (
     <div className="space-y-5">
       {/* Cabeçalho & Integridade da Linha de Base */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0B2265]/15 bg-gradient-to-r from-[#0B2265] via-[#102E7A] to-[#0f3d4c] p-4 text-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0B2265]/15 bg-[#111715]/95 backdrop-blur-2xl p-4 text-white shadow-sm">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-emerald-600/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
@@ -482,17 +482,17 @@ export function InvestControlProjectTab({
 
       {/* Cartões KPI EVM */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "BAC (CAPEX Aprovado)", "BAC (Approved CAPEX)", "BAC (CAPEX Approuvé)")}</p>
           <p className="mt-1 text-lg font-bold tabular-nums text-[#0B2265]">{fmt(evm.bac)}</p>
           <p className="text-[11px] text-slate-500">{tri(locale, "Comprometido", "Committed", "Engagé")}: {fmt(evm.committed)}</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "AC (Realizado)", "AC (Actual Cost)", "AC (Coût Réel)")}</p>
           <p className="mt-1 text-lg font-bold tabular-nums text-amber-700">{fmt(evm.ac)}</p>
           <p className="text-[11px] text-slate-500">{tri(locale, "Queima CAPEX", "CAPEX Burn", "Consommation CAPEX")}: {safeFixed(evm.capex_burn_pct, 1)}%</p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+        <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
           <p className="text-[11px] font-semibold uppercase text-slate-500">{tri(locale, "Avanço Físico (EV)", "Physical Progress (EV)", "Avancement Physique (VA)")}</p>
           <p className="mt-1 text-lg font-bold tabular-nums text-emerald-700">{safeFixed(evm.weighted_physical_pct, 1)}%</p>
           <p className="text-[11px] text-slate-500">EV: {fmt(evm.ev)}</p>

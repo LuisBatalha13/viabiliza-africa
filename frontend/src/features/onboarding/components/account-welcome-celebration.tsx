@@ -53,7 +53,7 @@ function WelcomeCelebrationInner() {
         )}
       >
         <div className="flex items-start gap-3 border-b border-teal-100/80 bg-gradient-to-r from-teal-50/90 to-white px-4 py-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white shadow-sm">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#047857] text-white shadow-sm">
             <ShieldCheck className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0 flex-1">

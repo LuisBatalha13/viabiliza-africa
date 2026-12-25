@@ -128,7 +128,7 @@ function RowActionsMenu({
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        className="w-52 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl"
+        className="w-52 overflow-hidden rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl py-1 shadow-xl"
         backdropClassName="bg-transparent"
       >
         <button
@@ -272,7 +272,7 @@ export function ProjectsTable({
   const rangeEnd = Math.min(page * pageSize, total);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-sm">
+    <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-zinc-50/80 px-3 py-2 sm:px-4">
         <p className="text-xs text-zinc-600">
           {tri(

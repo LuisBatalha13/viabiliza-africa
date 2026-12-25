@@ -68,7 +68,7 @@ export function LandingProcessSection() {
           className="relative grid gap-8 md:grid-cols-3"
         >
           <div
-            className="pointer-events-none absolute top-8 right-[16.66%] left-[16.66%] hidden h-0.5 bg-gradient-to-r from-transparent via-[#047857]/35 to-transparent md:block"
+            className="pointer-events-none absolute top-8 right-[16.66%] left-[16.66%] hidden h-0.5 bg-[#047857]/60 md:block"
             aria-hidden
           >
             <motion.div
@@ -85,7 +85,7 @@ export function LandingProcessSection() {
               variants={fadeUp}
               custom={i}
               whileHover={reduce ? undefined : { y: -12, scale: 1.02 }}
-              className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white p-8 shadow-sm"
+              className="group relative overflow-hidden rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-8 shadow-sm"
             >
               <motion.div
                 animate={reduce ? undefined : { rotate: [0, 4, -4, 0] }}

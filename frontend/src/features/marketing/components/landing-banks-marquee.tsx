@@ -30,7 +30,7 @@ export function LandingBanksMarquee() {
           viewport={{ once: true }}
           className="text-center"
         >
-          <p className="landing-eyebrow-light mb-2 text-emerald-300/90">
+          <p className="landing-eyebrow-light mb-2 text-[#6EE7B7]/90">
             {tri(locale, "Parceiros financeiros", "Financial Partners", "Partenaires financiers")}
           </p>
           <h2 className="landing-heading-lg text-white">

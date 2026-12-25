@@ -18,7 +18,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
         id={id}
         className={cn(
           "w-full rounded-xl border border-black/[0.09] bg-white px-3.5 py-2.5 text-sm text-[#111312] shadow-sm outline-none transition-colors duration-150 ease-out placeholder:text-zinc-400",
-          "focus:border-[#059669] focus:ring-2 focus:ring-[#10B981]/20",
+          "focus:border-[#059669] focus:ring-2 focus:ring-[#059669]/20",
           "dark:[&:-webkit-autofill]:shadow-[inset_0_0_0_1000px_#161A19] dark:[&:-webkit-autofill]:[-webkit-text-fill-color:#F3F6F4]",
           error && "border-red-400 focus:border-red-400 focus:ring-red-100",
           className,

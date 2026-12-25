@@ -347,7 +347,7 @@ export function ExpansionEnterprisePanel({
       </div>
 
       {/* Block 1: Baseline Without-Project + Existing Balance Sheet */}
-      <div className="rounded-xl border border-zinc-200/80 bg-white p-3.5 space-y-3">
+      <div className="rounded-xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-3.5 space-y-3">
         <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
           {tri(
             locale,
@@ -420,7 +420,7 @@ export function ExpansionEnterprisePanel({
       </div>
 
       {/* Block 2: Operational Capacity, Transition Downtime & Internal Funding */}
-      <div className="rounded-xl border border-zinc-200/80 bg-white p-3.5 space-y-3">
+      <div className="rounded-xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-3.5 space-y-3">
         <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
           {tri(
             locale,
@@ -470,7 +470,7 @@ export function ExpansionEnterprisePanel({
       </div>
 
       {/* Block 3: Audited Multi-Year Historical Financials */}
-      <div className="rounded-xl border border-zinc-200/80 bg-white p-3.5 space-y-3">
+      <div className="rounded-xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">

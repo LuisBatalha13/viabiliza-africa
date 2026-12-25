@@ -218,7 +218,7 @@ export function AutoIngestionPreviewModal({
             </div>
           </div>
 
-          <ul className="va-scroll-panel max-h-[min(52vh,28rem)] space-y-2 rounded-xl border border-zinc-200/80 bg-white p-2">
+          <ul className="va-scroll-panel max-h-[min(52vh,28rem)] space-y-2 rounded-xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl p-2">
             {preview.items.map((item) => {
               const sel = selections[item.key] ?? {
                 quantity: item.quantity || "1",

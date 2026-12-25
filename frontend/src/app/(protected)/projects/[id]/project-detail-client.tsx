@@ -270,7 +270,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
         locale={locale}
       />
 
-      <div className="va-project-tabs-shell overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-sm">
+      <div className="va-project-tabs-shell overflow-hidden rounded-xl border border-zinc-200/80 bg-white/90 backdrop-blur-xl shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 bg-gradient-to-r from-zinc-50/90 via-white to-teal-50/30 px-3 pt-2 sm:px-4">
           <Tabs tabs={tabs} active={activeTab} onChange={setTab} variant="pills" dense={compactContext} />
           {uiMode === "essential" ? (

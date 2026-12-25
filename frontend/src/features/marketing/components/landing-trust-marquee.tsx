@@ -37,7 +37,7 @@ export function LandingTrustMarquee() {
 
   return (
     <div className="relative overflow-hidden border-y border-white/10 bg-[#0a1a2e] py-3.5">
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-[#0a1a2e] to-transparent" />
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-[#111715]/95 backdrop-blur-2xl" />
       <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-[#0a1a2e] to-transparent" />
       <motion.div
         className="flex w-max gap-10 whitespace-nowrap"

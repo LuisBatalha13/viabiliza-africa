@@ -50,7 +50,7 @@ export function BankPortalPageHero({
           ) : null}
           <h1
             className={cn(
-              "font-[family-name:var(--font-poppins)] font-bold tracking-tight text-white",
+              "font-display tracking-[-0.02em] font-bold tracking-tight text-white",
               compact ? "mt-1 text-2xl sm:text-3xl" : "mt-2 text-3xl sm:text-4xl",
             )}
           >

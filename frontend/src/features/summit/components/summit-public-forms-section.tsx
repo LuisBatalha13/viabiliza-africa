@@ -258,7 +258,7 @@ export function SummitPublicFormsSection({
                 <Input label={t3("País (ISO)", "Country (ISO)", "Pays (ISO)")} value={regCountry} onChange={(e) => setRegCountry(e.target.value)} />
                 <div>
                   <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Categoria", "Category", "Catégorie")}</label>
-                  <select value={regCat} onChange={(e) => setRegCat(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
+                  <select value={regCat} onChange={(e) => setRegCat(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs">
                     <option value="enterprise">{t3("Empresa / Empreendedor", "Enterprise / Entrepreneur", "Entreprise / Entrepreneur")}</option>
                     <option value="investor">{t3("Investidor / VC / Fundo", "Investor / VC / Fund", "Investisseur / VC / Fonds")}</option>
                     <option value="bank">{t3("Banco Comercial", "Commercial Bank", "Banque Commerciale")}</option>
@@ -269,7 +269,7 @@ export function SummitPublicFormsSection({
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Tipo de Passe", "Pass Type", "Type de Pass")}</label>
-                  <select value={regPass} onChange={(e) => setRegPass(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
+                  <select value={regPass} onChange={(e) => setRegPass(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs">
                     <option value="delegate_paid">{t3("Delegado Empresarial (USD 150)", "Corporate Delegate (USD 150)", "Délégué Entreprise (USD 150)")}</option>
                     <option value="institutional_complimentary">{t3("Delegação Institucional / Governo / Univ. (Isento)", "Institutional / Govt / Univ. Delegation (Waived)", "Délégation Inst. / Gouv. / Univ. (Exonéré)")}</option>
                     <option value="speaker_vip">{t3("Orador / Convidado VIP", "Speaker / VIP Guest", "Intervenant / Invité VIP")}</option>
@@ -281,7 +281,7 @@ export function SummitPublicFormsSection({
                 <label className="mb-1 block text-xs font-medium text-zinc-700">
                   {t3("Track Estratégico Principal", "Primary Strategic Track", "Axe Stratégique Principal")}
                 </label>
-                <select value={regTrack} onChange={(e) => setRegTrack(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
+                <select value={regTrack} onChange={(e) => setRegTrack(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs">
                   <option value="track_1">Track 1 — Africa Investment &amp; Project Preparation</option>
                   <option value="track_2">Track 2 — Infrastructure &amp; Regional Corridors</option>
                   <option value="track_3">Track 3 — Value Chains &amp; Industrialisation</option>
@@ -323,7 +323,7 @@ export function SummitPublicFormsSection({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-zinc-700">{t3("Track do Summit", "Summit Track", "Axe du Sommet")}</label>
-                <select value={prjTrack} onChange={(e) => setPrjTrack(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
+                <select value={prjTrack} onChange={(e) => setPrjTrack(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs">
                   <option value="track_1">{t3("Track 1 — Project Finance / PPP", "Track 1 — Project Finance / PPP", "Track 1 — Financement de Projet / PPP")}</option>
                   <option value="track_2">{t3("Track 2 — Infraestruturas & Corredores", "Track 2 — Infrastructure & Corridors", "Track 2 — Infrastructures & Corridors")}</option>
                   <option value="track_3">{t3("Track 3 — Agroindústria / Cadeias de Valor", "Track 3 — Agro-industry & Value Chains", "Track 3 — Agro-industrie & Chaînes de Valeur")}</option>
@@ -364,7 +364,7 @@ export function SummitPublicFormsSection({
                 <label className="mb-1 block text-xs font-medium text-zinc-700">
                   {t3("Pacote de Patrocínio / Exposição", "Sponsorship / Exhibition Package", "Formule Sponsoring / Exposition")}
                 </label>
-                <select value={spTier} onChange={(e) => setSpTier(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
+                <select value={spTier} onChange={(e) => setSpTier(e.target.value)} className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs">
                   <option value="platinum">Platinum Sponsor — USD 25,000</option>
                   <option value="gold">Gold Sponsor — USD 10,000</option>
                   <option value="silver">Silver Sponsor — USD 3,000</option>
@@ -444,7 +444,7 @@ export function SummitPublicFormsSection({
                   <select
                     value={ptType}
                     onChange={(e) => setPtType(e.target.value as PartnerType)}
-                    className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs"
+                    className="w-full rounded-xl border border-zinc-200 bg-white/90 backdrop-blur-xl px-3 py-2 text-xs"
                   >
                     <option value="professional_order">{t3("Ordem Profissional (OEA, OCPCA, OEAng)", "Professional Order", "Ordre Professionnel")}</option>
                     <option value="university">{t3("Universidade / Centro de Investigação", "University / Research Center", "Université / R&D")}</option>
