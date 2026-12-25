@@ -31,6 +31,10 @@ _RAW_COLUMNS = (
     "quality_class",
     "validation_status",
     "quarantine_reason",
+    "price_type",
+    "evidence_level",
+    "hs_code",
+    "macro_sector",
 )
 
 
@@ -64,7 +68,14 @@ def persist_price_batch_to_observatory(sb_client: Any, batch_result: dict[str, A
     if not rows_in or sb_client is None:
         return {"inserted_raw": 0, "canonical_upserted": 0}
 
-    payload = [{k: r.get(k) for k in _RAW_COLUMNS} for r in rows_in]
+    payload = [
+        {
+            **{k: r.get(k) for k in _RAW_COLUMNS},
+            "price_type": str(r.get("price_type") or "market_observed"),
+            "evidence_level": str(r.get("evidence_level") or "E0"),
+        }
+        for r in rows_in
+    ]
     # Append-only: nunca actualiza nem apaga linhas existentes (trigger SQL 079)
     sb_client.table("price_observations_raw").upsert(
         payload,
@@ -282,4 +293,109 @@ def collect_prices_for_observatory(
         "query": q,
         "stats": batch.get("stats", {}),
         **persisted,
+    }
+
+
+def run_price_basket_batch(
+    sb_client: Any,
+    *,
+    macro_sector: str | None = None,
+    engine: str | None = None,
+    country: str | None = None,
+    max_queries: int = 4,
+    offset: int = 0,
+    max_items_per_query: int = 20,
+) -> dict[str, Any]:
+    """Executa recolha em lote controlada via ReefAPI com tags HS + macro_sector (SQL 080)."""
+    from app.domain.catalog.price_collection_basket import filter_price_basket
+    from app.infrastructure.prices.reef_api_adapter import fetch_reef_prices
+
+    pool = filter_price_basket(macro_sector=macro_sector, engine=engine, country=country)
+    if not pool:
+        return {"ok": False, "error": "Nenhuma query na cesta corresponde aos filtros."}
+
+    off = max(0, int(offset or 0))
+    lim_q = max(1, min(int(max_queries or 4), 8))
+    selected = pool[off : off + lim_q]
+    if not selected:
+        return {"ok": False, "error": f"Offset {off} fora da lista filtrada ({len(pool)} queries)."}
+
+    per_query: list[dict[str, Any]] = []
+    tot_raw = 0
+    tot_inserted = 0
+    tot_quar = 0
+    tot_canon = 0
+    tot_credits = 0
+
+    for item in selected:
+        batch = fetch_reef_prices(
+            engine=item["engine"],
+            query=item["query"],
+            country=item["country"],
+            max_items=max(1, min(int(max_items_per_query or 20), 40)),
+            timeout=25.0,
+        )
+        if not batch.get("ok"):
+            per_query.append(
+                {
+                    **item,
+                    "ok": False,
+                    "error": batch.get("error"),
+                    "detail": batch.get("detail"),
+                }
+            )
+            continue
+
+        # Enriquecer cada linha com taxonomia SQL 080 (macro_sector, hs_code, price_type, evidence_level)
+        for bucket in ("canonical", "quarantined"):
+            for r in batch.get(bucket) or []:
+                r["macro_sector"] = item["macro_sector"]
+                r["hs_code"] = item["hs_code"]
+                r["category"] = item["category"]
+                r["price_type"] = item["price_type"]
+                r["evidence_level"] = "E0"
+
+        persisted = persist_price_batch_to_observatory(sb_client, batch)
+        st = batch.get("stats", {})
+        tot_raw += int(st.get("raw_count") or 0)
+        tot_inserted += int(persisted.get("inserted_raw") or 0)
+        tot_quar += int(st.get("quarantined_count") or 0)
+        tot_canon += int(persisted.get("canonical_upserted") or 0)
+        tot_credits += int(item.get("credits_est") or 1)
+        per_query.append(
+            {
+                **item,
+                "ok": True,
+                "raw_count": int(st.get("raw_count") or 0),
+                "inserted_raw": int(persisted.get("inserted_raw") or 0),
+                "quarantined_count": int(st.get("quarantined_count") or 0),
+                "canonical_upserted": int(persisted.get("canonical_upserted") or 0),
+            }
+        )
+
+    if sb_client is not None and tot_inserted > 0:
+        try:
+            sb_client.table("data_sources").update(
+                {
+                    "last_successful_sync": datetime.now(timezone.utc).isoformat(),
+                    "validation_status": "active",
+                }
+            ).eq("source_id", "REEF_API_AGGREGATOR").execute()
+        except Exception:
+            pass
+
+    return {
+        "ok": True,
+        "pool_total": len(pool),
+        "offset": off,
+        "queries_run": len(selected),
+        "next_offset": off + len(selected) if (off + len(selected)) < len(pool) else None,
+        "credits_est_used": tot_credits,
+        "totals": {
+            "raw_total": tot_raw,
+            "inserted_raw": tot_inserted,
+            "quarantined_total": tot_quar,
+            "canonical_upserted": tot_canon,
+        },
+        "per_query": per_query,
     }

@@ -703,3 +703,33 @@ def admin_price_observatory_collect():
     )
     status_code = 200 if res.get("ok") else (400 if res.get("configured", True) else 503)
     return jsonify(res), status_code
+
+
+@admin_bp.get("/price-observatory/basket")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_basket():
+    """Resumo da cesta multi-sector (Primário → Quaternário) e estimativa de créditos ReefAPI."""
+    from app.domain.catalog.price_collection_basket import get_basket_summary
+
+    return jsonify(get_basket_summary()), 200
+
+
+@admin_bp.post("/price-observatory/run-basket")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_run_basket():
+    """Executa recolha em lote controlada via ReefAPI (máx. 8 queries/chamada) para o SQL 079/080."""
+    from app.application.services.price_observatory_service import run_price_basket_batch
+
+    body = request.get_json(silent=True) or {}
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    sb = getattr(getattr(container, "market_repository", None), "_client", None)
+    res = run_price_basket_batch(
+        sb,
+        macro_sector=body.get("macro_sector"),
+        engine=body.get("engine"),
+        country=body.get("country"),
+        max_queries=int(body.get("max_queries") or 4),
+        offset=int(body.get("offset") or 0),
+        max_items_per_query=int(body.get("max_items_per_query") or 20),
+    )
+    return jsonify(res), (200 if res.get("ok") else 400)

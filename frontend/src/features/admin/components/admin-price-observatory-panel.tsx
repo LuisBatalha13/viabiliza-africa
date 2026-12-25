@@ -32,6 +32,11 @@ export function AdminPriceObservatoryPanel() {
   const [query, setQuery] = useState("rice 5kg");
   const [maxItems, setMaxItems] = useState("20");
   const [lastCollectMsg, setLastCollectMsg] = useState<string | null>(null);
+  const [basketSector, setBasketSector] = useState("all");
+  const [basketOffset, setBasketOffset] = useState(0);
+  const [basketMaxQ, setBasketMaxQ] = useState("4");
+  const [runningBasket, setRunningBasket] = useState(false);
+  const [basketSummaryMsg, setBasketSummaryMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -88,6 +93,40 @@ export function AdminPriceObservatoryPanel() {
       toast.error(msg);
     } finally {
       setCollecting(false);
+    }
+  }
+
+  async function handleRunBasket() {
+    setRunningBasket(true);
+    setBasketSummaryMsg(null);
+    try {
+      const res = await adminApi.runPriceObservatoryBasket({
+        macro_sector: basketSector,
+        max_queries: Math.max(1, Math.min(8, parseInt(basketMaxQ, 10) || 4)),
+        offset: basketOffset,
+        max_items_per_query: 20,
+      });
+      if (res.ok) {
+        const nextOff = res.next_offset ?? 0;
+        const msg = t3(
+          `Lote OK: ${res.queries_run} queries (~${res.credits_est_used} créd.) · ${res.totals?.raw_total ?? 0} raw · ${res.totals?.inserted_raw ?? 0} gravadas · ${res.totals?.quarantined_total ?? 0} quarentena · ${res.totals?.canonical_upserted ?? 0} canónicos${res.next_offset != null ? ` · próx. offset: ${res.next_offset}/${res.pool_total}` : " · fim da cesta!"}`,
+          `Batch OK: ${res.queries_run} queries (~${res.credits_est_used} cr.) · ${res.totals?.raw_total ?? 0} raw · ${res.totals?.inserted_raw ?? 0} saved · ${res.totals?.quarantined_total ?? 0} quarantined · ${res.totals?.canonical_upserted ?? 0} canonical`,
+          `Lot OK : ${res.queries_run} requêtes (~${res.credits_est_used} cr.) · ${res.totals?.raw_total ?? 0} bruts · ${res.totals?.inserted_raw ?? 0} enregistrés · ${res.totals?.quarantined_total ?? 0} quarantaine`,
+        );
+        setBasketSummaryMsg(msg);
+        setBasketOffset(nextOff);
+        toast.success(msg);
+        await load();
+      } else {
+        setBasketSummaryMsg(res.error ?? "batch_failed");
+        toast.error(res.error ?? "batch_failed");
+      }
+    } catch (error) {
+      const msg = error instanceof ApiError ? error.message : "batch_failed";
+      setBasketSummaryMsg(msg);
+      toast.error(msg);
+    } finally {
+      setRunningBasket(false);
     }
   }
 
@@ -239,6 +278,55 @@ export function AdminPriceObservatoryPanel() {
             {t3("Executar recolha & normalizar", "Run collection & normalize", "Lancer collecte & normaliser")}
           </Button>
         </div>
+      </div>
+
+      {/* Lote Multi-Sector Controlado (34 queries · 4 sectores · HS + SQL 080) */}
+      <div className="rounded-lg border border-teal-200/80 bg-teal-50/40 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-teal-900">
+              {t3("Lote Multi-Sector Controlado (4 Sectores · Cesta 34 queries)", "Controlled Multi-Sector Batch (4 Sectors · 34-Query Basket)", "Lot Multi-Secteurs Contrôlé (4 Secteurs · 34 requêtes)")}
+            </p>
+            <p className="text-[11px] text-zinc-600">
+              {t3(
+                "Recolhe Primário, Secundário, Terciário e Quaternário em 11 países + Alibaba B2B FOB com tags HS (SQL 080).",
+                "Collects Primary, Secondary, Tertiary & Quaternary across 11 countries + Alibaba B2B FOB with HS tags.",
+                "Collecte Primaire, Secondaire, Tertiaire & Quaternaire sur 11 pays + Alibaba B2B FOB.",
+              )}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={basketSector}
+              onChange={(e) => {
+                setBasketSector(e.target.value);
+                setBasketOffset(0);
+              }}
+              className="h-8 rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-800"
+            >
+              <option value="all">{t3("Todos (34)", "All (34)", "Tous (34)")}</option>
+              <option value="primary">{t3("Primário (10)", "Primary (10)", "Primaire (10)")}</option>
+              <option value="secondary">{t3("Secundário (10)", "Secondary (10)", "Secondaire (10)")}</option>
+              <option value="tertiary">{t3("Terciário (8)", "Tertiary (8)", "Tertiaire (8)")}</option>
+              <option value="quaternary">{t3("Quaternário (6)", "Quaternary (6)", "Quaternaire (6)")}</option>
+            </select>
+            <select
+              value={basketMaxQ}
+              onChange={(e) => setBasketMaxQ(e.target.value)}
+              className="h-8 rounded border border-zinc-300 bg-white px-2 text-xs text-zinc-800"
+            >
+              <option value="2">2 queries</option>
+              <option value="4">4 queries</option>
+              <option value="6">6 queries</option>
+              <option value="8">8 queries</option>
+            </select>
+            <Button size="sm" onClick={() => void handleRunBasket()} loading={runningBasket}>
+              <Play className="h-3.5 w-3.5" />
+              {t3(`Executar lote (offset ${basketOffset})`, `Run batch (offset ${basketOffset})`, `Lancer lot (offset ${basketOffset})`)}
+            </Button>
+          </div>
+        </div>
+        {basketSummaryMsg ? <p className="mt-2 text-[11px] font-medium text-teal-900">{basketSummaryMsg}</p> : null}
       </div>
 
       {/* Filtros + Tabela Raw */}
