@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Database, Play, RefreshCw, ShieldAlert } from "lucide-react";
+import { Play, RefreshCw, ShieldAlert } from "lucide-react";
+import { Database } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { GlassIcon } from "@/components/ui/glass-icon";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
@@ -145,8 +147,8 @@ export function AdminPriceObservatoryPanel() {
     <Card className="space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="flex items-center gap-2 text-sm font-bold text-zinc-900">
-            <Database className="h-4 w-4 text-emerald-700" />
+          <h3 className="flex items-center gap-2.5 text-sm font-semibold tracking-[-0.02em] text-[#111312]">
+            <GlassIcon icon={Database} tone="emerald" size="sm" />
             {t3(
               "Observatório Pan-Africano de Preços (SQL 079 · VFTA-DQ-001)",
               "Pan-African Price Observatory (SQL 079 · VFTA-DQ-001)",

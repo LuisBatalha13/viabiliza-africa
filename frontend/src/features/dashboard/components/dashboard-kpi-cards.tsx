@@ -1,8 +1,9 @@
 "use client";
 
-import { FolderKanban, Layers, Share2, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { Briefcase, ShareNetwork, Stack, TrendDown, TrendUp, Wallet } from "@phosphor-icons/react";
 
 import { useI18n } from "@/components/providers/locale-provider";
+import { GlassIcon } from "@/components/ui/glass-icon";
 import { Sparkline } from "@/features/dashboard/components/sparkline";
 import { type DashboardMetrics } from "@/features/dashboard/lib/dashboard-analytics";
 import { useAnimatedNumber } from "@/hooks/use-animated-number";
@@ -16,14 +17,14 @@ type DashboardKpiCardsProps = {
 function TrendChip({ value }: { value: number | null }) {
   if (value == null || value === 0) return null;
   const up = value > 0;
-  const Icon = up ? TrendingUp : TrendingDown;
+  const Icon = up ? TrendUp : TrendDown;
   return (
     <span
       className={`va-badge-pop inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
         up ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"
       }`}
     >
-      <Icon className="h-2.5 w-2.5" />
+      <Icon weight="bold" className="h-2.5 w-2.5" />
       {up ? "+" : ""}
       {value}%
     </span>
@@ -47,7 +48,8 @@ export function DashboardKpiCards({ metrics, baseDelay = 80 }: DashboardKpiCards
       label: t("dashboard.totalProjects"),
       display: String(Math.round(animProjects)),
       sub: t("dashboard.kpi.projectsSub", { active: metrics.activeProjects }),
-      icon: FolderKanban,
+      icon: Briefcase,
+      tone: "emerald" as const,
       spark: projectSpark,
       trend: metrics.projectsGrowthPct,
       delay: baseDelay,
@@ -57,6 +59,7 @@ export function DashboardKpiCards({ metrics, baseDelay = 80 }: DashboardKpiCards
       display: formatCompactMoney(animInvestment),
       sub: t("dashboard.kpi.investmentSub", { currency: metrics.displayCurrency }),
       icon: Wallet,
+      tone: "slate" as const,
       spark: investSpark,
       trend: metrics.investmentGrowthPct,
       delay: baseDelay + 70,
@@ -65,7 +68,8 @@ export function DashboardKpiCards({ metrics, baseDelay = 80 }: DashboardKpiCards
       label: t("dashboard.kpi.approvedBudgets"),
       display: String(Math.round(animBudgets)),
       sub: t("dashboard.kpi.budgetsSub", { drafts: metrics.draftProjects }),
-      icon: Layers,
+      icon: Stack,
+      tone: "emerald" as const,
       spark: investSpark.map((v, i) => (projectSpark[i] > 0 ? v / projectSpark[i] : 0)),
       trend: null,
       delay: baseDelay + 140,
@@ -77,7 +81,8 @@ export function DashboardKpiCards({ metrics, baseDelay = 80 }: DashboardKpiCards
         metrics.planUsagePct != null
           ? t("dashboard.kpi.planUsage", { pct: metrics.planUsagePct })
           : t("dashboard.kpi.unlimitedPlan"),
-      icon: Share2,
+      icon: ShareNetwork,
+      tone: "slate" as const,
       spark: projectSpark,
       trend: null,
       delay: baseDelay + 210,
@@ -86,19 +91,14 @@ export function DashboardKpiCards({ metrics, baseDelay = 80 }: DashboardKpiCards
 
   return (
     <div ref={ref} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((card) => {
-        const Icon = card.icon;
-        return (
+      {cards.map((card) => (
           <article
             key={card.label}
-            className="va-glass-card va-dash-enter group relative overflow-hidden p-4 transition-shadow duration-300 hover:shadow-md hover:shadow-sm"
+            className="va-glass-card va-dash-enter group relative overflow-hidden rounded-2xl border border-black/[0.08] bg-white/88 p-4 backdrop-blur-md transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md"
             style={{ animationDelay: `${card.delay}ms` }}
           >
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-teal-50/0 to-teal-50/0 transition duration-300 group-hover:from-teal-50/40 group-hover:to-transparent" />
             <div className="relative flex items-start justify-between gap-2">
-              <span className="va-icon-box h-10 w-10 shrink-0 transition duration-300 group-hover:scale-110 group-hover:shadow-sm">
-                <Icon className="h-4 w-4" />
-              </span>
+              <GlassIcon icon={card.icon} tone={card.tone} size="md" />
               <TrendChip value={card.trend} />
             </div>
             <p className="relative mt-3 text-2xl font-bold leading-none tabular-nums text-[var(--foreground)] va-count-glow">
@@ -110,8 +110,7 @@ export function DashboardKpiCards({ metrics, baseDelay = 80 }: DashboardKpiCards
               <Sparkline data={card.spark} active={inView} />
             </div>
           </article>
-        );
-      })}
+      ))}
     </div>
   );
 }

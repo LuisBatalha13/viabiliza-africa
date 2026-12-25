@@ -2,13 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
-  type LucideIcon,
 } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
@@ -19,17 +18,22 @@ import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
+type NavIconComponent = ComponentType<{
+  className?: string;
+  weight?: "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
+}>;
+
 type NavChild = {
   href: string;
   label: string;
-  icon?: LucideIcon;
+  icon?: NavIconComponent;
   isCta?: boolean;
 };
 
 type NavItem = {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIconComponent;
   group?: "primary" | "ecosystem";
   children?: NavChild[];
 };
@@ -226,7 +230,7 @@ function SidebarLink({
           : "text-slate-700 hover:bg-teal-50/80 hover:text-slate-900",
       )}
     >
-      <Icon className={cn("h-4 w-4 shrink-0", active ? "text-teal-700" : "text-slate-600")} />
+      <Icon weight="duotone" className={cn("h-[18px] w-[18px] shrink-0", active ? "text-emerald-700" : "text-slate-500")} />
       {!collapsed ? <span className="va-sidebar-label truncate">{item.label}</span> : null}
     </Link>
   );

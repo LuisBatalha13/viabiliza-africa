@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Calculator, Download, Scale } from "lucide-react";
+import { AlertTriangle, Download } from "lucide-react";
+import { Calculator, Scales } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { GlassIcon } from "@/components/ui/glass-icon";
 import { Input } from "@/components/ui/input";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
@@ -145,8 +147,8 @@ export function CustomsSimulatorPanel() {
     <Card className="space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="flex items-center gap-2 text-base font-bold text-zinc-900">
-            <Calculator className="h-4 w-4 text-emerald-700" />
+          <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-[-0.02em] text-[#111312]">
+            <GlassIcon icon={Calculator} tone="emerald" size="sm" />
             {t3(
               "Viabiliza Customs Intelligence (VCI) — Simulador Multi-País",
               "Viabiliza Customs Intelligence (VCI) — Multi-Country Simulator",
@@ -246,8 +248,8 @@ export function CustomsSimulatorPanel() {
 
           {/* VCI-09: Estimado vs Real */}
           <div className="rounded-lg border border-zinc-200 bg-white p-3">
-            <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-zinc-800">
-              <Scale className="h-3.5 w-3.5 text-teal-700" />
+            <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-zinc-800">
+              <GlassIcon icon={Scales} tone="slate" size="sm" />
               {t3("VCI-09 — Comparar Estimado vs. Liquidação Real", "VCI-09 — Compare Estimated vs. Actual Settlement", "VCI-09 — Estimé vs Réel")}
             </p>
             <div className="flex flex-wrap items-end gap-2">
