@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, Response, jsonify, request
 
 from app.domain.customs.customs_engine import (
     calculate_customs_estimate,
@@ -10,6 +10,7 @@ from app.domain.customs.customs_engine import (
     get_country_customs_profile,
     list_country_customs_profiles,
 )
+from app.infrastructure.pdf.customs_report_pdf import generate_customs_estimate_pdf
 
 customs_bp = Blueprint("customs", __name__, url_prefix="/api/v1/customs")
 
@@ -55,3 +56,29 @@ def customs_variance():
         hs_code=body.get("hs_code"),
     )
     return jsonify(res), 200
+
+
+@customs_bp.post("/report.pdf")
+def customs_report_pdf():
+    """VCI-08 — Gera PDF técnico auditável (SHA-256 + aviso legal VFTA-DQ-001)."""
+    body = request.get_json(silent=True) or {}
+    try:
+        estimate = calculate_customs_estimate(body)
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+    pdf_bytes, digest = generate_customs_estimate_pdf(
+        estimate,
+        product_description=str(body.get("product_description") or "Mercadoria Geral"),
+        hs_code=body.get("hs_code"),
+        importer_name=body.get("importer_name"),
+    )
+    cc = str(estimate.get("destination_country") or "AO")
+    return Response(
+        pdf_bytes,
+        status=200,
+        headers={
+            "Content-Type": "application/pdf",
+            "Content-Disposition": f'attachment; filename="vci-estimativa-{cc}-{digest[:8]}.pdf"',
+            "X-Report-SHA256": digest,
+        },
+    )

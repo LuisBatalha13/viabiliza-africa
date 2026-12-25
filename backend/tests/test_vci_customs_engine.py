@@ -148,6 +148,21 @@ class TestViabilizaCustomsIntelligence(unittest.TestCase):
             client.post("/api/v1/customs/variance", json={"estimated_lines": {"a": 100}, "actual_lines": {"a": 110}}).status_code,
             200,
         )
+        pdf_res = client.post(
+            "/api/v1/customs/report.pdf",
+            json={
+                "destination_country": "AO",
+                "product_description": "Toyota Hilux & Peças <2023>",
+                "hs_code": "8704.21",
+                "purchase_price_per_unit": 5000,
+                "freight": 800,
+                "insurance": 100,
+            },
+        )
+        self.assertEqual(pdf_res.status_code, 200)
+        self.assertEqual(pdf_res.headers["Content-Type"], "application/pdf")
+        self.assertTrue(pdf_res.data.startswith(b"%PDF"))
+        self.assertEqual(len(pdf_res.headers["X-Report-SHA256"]), 64)
 
 
 if __name__ == "__main__":

@@ -268,6 +268,41 @@ export const adminApi = {
     }>("/admin/price-observatory/collect", "POST", payload);
   },
 
+  runPriceObservatoryBasket(payload: {
+    macro_sector?: string;
+    engine?: string;
+    country?: string;
+    max_queries?: number;
+    offset?: number;
+    max_items_per_query?: number;
+  }) {
+    return apiRequest<{
+      ok: boolean;
+      pool_total?: number;
+      offset?: number;
+      queries_run?: number;
+      next_offset?: number | null;
+      credits_est_used?: number;
+      totals?: {
+        raw_total: number;
+        inserted_raw: number;
+        quarantined_total: number;
+        canonical_upserted: number;
+      };
+      per_query?: Array<{
+        macro_sector: string;
+        engine: string;
+        country: string;
+        query: string;
+        hs_code: string;
+        ok: boolean;
+        inserted_raw?: number;
+        error?: string;
+      }>;
+      error?: string;
+    }>("/admin/price-observatory/run-basket", "POST", payload);
+  },
+
   marketingOverview() {
     return apiRequest<MarketingOverview>("/admin/marketing/overview", "GET");
   },
