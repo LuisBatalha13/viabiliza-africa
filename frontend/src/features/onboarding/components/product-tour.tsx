@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, Sparkles, X } from "lucide-react";
+import { ArrowRight, SlidersHorizontal, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -49,7 +49,7 @@ export function ProductTour() {
       />
       {rect ? (
         <div
-          className="pointer-events-none absolute z-[101] rounded-xl ring-4 ring-teal-400 ring-offset-2 ring-offset-white transition-[transform,opacity,box-shadow,background-color] duration-300"
+          className="pointer-events-none absolute z-[101] rounded-xl ring-4 ring-emerald-600 ring-offset-2 ring-offset-white transition-[transform,opacity,box-shadow,background-color] duration-300"
           style={{
             top: rect.top - 6,
             left: rect.left - 6,
@@ -67,7 +67,7 @@ export function ProductTour() {
       >
         <div className="mb-3 flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-teal-300">
-            <Sparkles className="h-4 w-4" />
+            <SlidersHorizontal className="h-4 w-4" />
             {t3("Tour guiado", "Guided tour", "Visite guidée")} · {stepIndex + 1}/{total}
           </div>
           <button type="button" onClick={skip} className="rounded-lg p-1 text-white/60 hover:bg-white/10">
@@ -80,14 +80,14 @@ export function ProductTour() {
           <Button variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/20" onClick={skip}>
             {t3("Saltar", "Skip", "Passer")}
           </Button>
-          <Button className="flex-1 gap-1 bg-teal-500 hover:bg-teal-400" onClick={next}>
+          <Button className="flex-1 gap-1 bg-teal-500 hover:bg-emerald-600" onClick={next}>
             {stepIndex >= total - 1 ? t3("Concluir", "Finish", "Terminer") : t3("Seguinte", "Next", "Suivant")}
             <ArrowRight className="h-4 w-4" />
           </Button>
         </div>
         <div className="mt-3 flex gap-1">
           {Array.from({ length: total }).map((_, i) => (
-            <span key={i} className={cn("h-1 flex-1 rounded-full", i <= stepIndex ? "bg-teal-400" : "bg-white/20")} />
+            <span key={i} className={cn("h-1 flex-1 rounded-full", i <= stepIndex ? "bg-emerald-600" : "bg-white/20")} />
           ))}
         </div>
       </div>

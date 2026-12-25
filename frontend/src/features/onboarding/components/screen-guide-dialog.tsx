@@ -267,7 +267,7 @@ export function ScreenGuideDialog() {
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
                 status === "speaking" || status === "loading"
-                  ? "border-emerald-400/50 bg-emerald-500/15 text-emerald-700"
+                  ? "border-emerald-600/50 bg-emerald-500/15 text-emerald-700"
                   : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100",
               )}
             >

@@ -2,15 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  CheckCircle2,
-  FolderPlus,
-  MessageCircle,
-  ShieldCheck,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { ArrowRight, CheckCircle2, FolderPlus, MessageCircle, ShieldCheck, SlidersHorizontal, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -56,7 +48,7 @@ function WelcomeCelebrationInner() {
     >
       <div
         className={cn(
-          "pointer-events-auto w-full overflow-hidden rounded-2xl border border-teal-200/70 bg-white/95 shadow-xl shadow-teal-950/10 backdrop-blur-sm transition-[background-color,border-color,color,box-shadow,transform] duration-300",
+          "pointer-events-auto w-full overflow-hidden rounded-2xl border border-teal-200/70 bg-white/95 shadow-xl shadow-sm backdrop-blur-sm transition-[background-color,border-color,color,box-shadow,transform] duration-300",
           expanded ? "va-welcome-card--enter" : "max-h-14",
         )}
       >
@@ -100,7 +92,7 @@ function WelcomeCelebrationInner() {
 
             <div className="flex flex-wrap gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-800 ring-1 ring-teal-100">
-                <Sparkles className="h-3 w-3" />
+                <SlidersHorizontal className="h-3 w-3" />
                 {t("onboarding.freePlan")}
               </span>
               <span className="inline-flex rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-medium text-zinc-600">

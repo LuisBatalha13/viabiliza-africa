@@ -1,15 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import {
-  Sparkles,
-  Download,
-  Plus,
-  Trash2,
-  CheckCircle2,
-  FileText,
-  RefreshCw,
-} from "lucide-react";
+import { SlidersHorizontal, Download, Plus, Trash2, CheckCircle2, FileText, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { Modal } from "@/components/ui/modal";
@@ -394,7 +386,7 @@ export function ProformaGeneratorModal({
               onClick={handleApply}
               disabled={!proformaData}
             >
-              <Sparkles className="h-4 w-4 text-amber-300" />
+              <SlidersHorizontal className="h-4 w-4 text-amber-300" />
               {t3("Confirmar e Anexar ao Dossier", "Confirm & Attach to Dossier", "Confirmer et joindre au dossier")}
             </Button>
           </div>
@@ -455,7 +447,7 @@ export function ProformaGeneratorModal({
                   className={`text-[10px] px-2 py-0.5 rounded-full border transition-colors ${
                     Math.abs(targetBudget - p.value) < 1000
                       ? "bg-teal-700 text-white border-teal-700 font-semibold"
-                      : "bg-white text-zinc-600 border-zinc-200 hover:border-teal-400"
+                      : "bg-white text-zinc-600 border-zinc-200 hover:border-emerald-600"
                   }`}
                 >
                   {p.label}
@@ -485,7 +477,7 @@ export function ProformaGeneratorModal({
         <div className="rounded-xl border border-zinc-200 bg-white overflow-hidden shadow-sm">
           <div className="bg-zinc-900 text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-teal-400" />
+              <FileText className="h-4 w-4 text-emerald-600" />
               <span className="font-semibold text-xs tracking-wider uppercase">
                 {proformaData?.invoice_number
                   ? `${t3("Factura Pró-Forma Nº", "Proforma Invoice No.", "Facture Proforma N°")} ${proformaData.invoice_number}`

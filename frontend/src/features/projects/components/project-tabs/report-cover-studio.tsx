@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, Lock, Sparkles } from "lucide-react";
+import { ShieldCheck, Lock, SlidersHorizontal } from "lucide-react";
 
 import { tri } from "@/i18n/tri";
 import type {
@@ -195,7 +195,7 @@ function CoverMiniThumbnail({ preview }: { preview: ReportCoverModelOption["prev
       ) : preview.layout === "navy_duotone" ? (
         <div className="m-0.5 flex h-[calc(100%-4px)] flex-col justify-between bg-[#0B2265] p-1">
           <div className="h-1 w-4 bg-white/80" />
-          <div className="h-2.5 w-full rounded-xs bg-sky-400/20" />
+          <div className="h-2.5 w-full rounded-xs bg-slate-600/20" />
           <div className="h-2 w-full border-t border-sky-300/30" />
         </div>
       ) : preview.layout === "diagonal_split" ? (
@@ -217,18 +217,18 @@ function CoverMiniThumbnail({ preview }: { preview: ReportCoverModelOption["prev
           <div className="mt-1.5 h-1.5 w-7 bg-white" />
           <div className="mt-0.5 h-1 w-5 bg-amber-300" />
           <div
-            className="absolute inset-x-0 bottom-1 h-4 bg-amber-400/35"
+            className="absolute inset-x-0 bottom-1 h-4 bg-amber-600/35"
             style={{ clipPath: "polygon(0 80%, 35% 40%, 65% 65%, 100% 15%, 100% 100%, 0 100%)" }}
           />
         </div>
       ) : preview.layout === "sovereign_map_executive" ? (
         <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-[#0B2C52] via-[#0E3A5D] to-[#061A33] p-1 pl-2">
           <div className="absolute inset-y-0 left-0.5 w-1 border-r border-sky-300/20 bg-sky-200/15" />
-          <div className="ml-auto mr-0.5 mt-0.5 h-3.5 w-3 rounded-sm border border-amber-400/75 bg-amber-400/20 shadow-[0_0_6px_rgba(245,158,11,0.5)]" />
+          <div className="ml-auto mr-0.5 mt-0.5 h-3.5 w-3 rounded-sm border border-amber-600/75 bg-amber-600/20 shadow-[0_0_6px_rgba(245,158,11,0.5)]" />
           <div className="mt-1.5 h-1.5 w-6 bg-white" />
           <div className="mt-0.5 h-1 w-4 bg-sky-200/80" />
           <div
-            className="absolute inset-x-2 bottom-1 h-4 bg-amber-400/45"
+            className="absolute inset-x-2 bottom-1 h-4 bg-amber-600/45"
             style={{ clipPath: "polygon(0 85%, 35% 50%, 65% 60%, 100% 10%, 100% 100%, 0 100%)" }}
           />
           <div className="absolute bottom-0 left-2 h-1.5 w-5 -rotate-12 bg-gradient-to-r from-red-600 via-zinc-900 to-amber-500" />
@@ -238,7 +238,7 @@ function CoverMiniThumbnail({ preview }: { preview: ReportCoverModelOption["prev
           <div className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-amber-500 via-red-700 to-amber-600" />
           <div className="mt-1.5 h-1.5 w-6 bg-white" />
           <div className="mt-0.5 h-1 w-4 bg-amber-300" />
-          <div className="absolute bottom-1 right-1 h-3 w-3 rotate-45 border border-amber-400/90 bg-amber-500/30" />
+          <div className="absolute bottom-1 right-1 h-3 w-3 rotate-45 border border-amber-600/90 bg-amber-500/30" />
         </div>
       )}
     </div>
@@ -274,7 +274,7 @@ export function CoverModelSelector({
             href="/planos"
             className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900 hover:bg-amber-100"
           >
-            <Crown className="h-3 w-3 text-amber-600" />
+            <ShieldCheck className="h-3 w-3 text-amber-600" />
             {t3(
               "Desbloquear Capas Premium em /planos",
               "Unlock Premium Covers in /planos",
@@ -283,7 +283,7 @@ export function CoverModelSelector({
           </a>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-            <Sparkles className="h-3 w-3" />
+            <SlidersHorizontal className="h-3 w-3" />
             {t3(
               "Capas Standard & Premium desbloqueadas",
               "All Standard & Premium covers unlocked",
@@ -319,7 +319,7 @@ export function CoverModelSelector({
                   </p>
                   {isPremium ? (
                     <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-900">
-                      {locked ? <Lock className="h-2.5 w-2.5" /> : <Crown className="h-2.5 w-2.5" />}
+                      {locked ? <Lock className="h-2.5 w-2.5" /> : <ShieldCheck className="h-2.5 w-2.5" />}
                       Premium
                     </span>
                   ) : (

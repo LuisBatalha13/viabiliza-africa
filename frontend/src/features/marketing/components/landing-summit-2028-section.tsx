@@ -3,19 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  ArrowRight,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Globe2,
-  Landmark,
-  Lightbulb,
-  MapPin,
-  Network,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { ArrowRight, Building2, Calendar, CheckCircle2, Globe2, Landmark, Lightbulb, MapPin, Network, SlidersHorizontal, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -153,7 +141,7 @@ export function LandingSummit2028Section() {
         {/* Cabeçalho Oficial do Anúncio */}
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl space-y-3">
-            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-400/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.16em] text-amber-300">
+            <div className="inline-flex items-center gap-2 rounded-full border border-amber-300/40 bg-amber-600/10 px-3.5 py-1 text-xs font-bold uppercase tracking-[0.16em] text-amber-300">
               <Calendar className="h-3.5 w-3.5" />
               <span>VIABILIZA+AFRICA SUMMIT · 2028</span>
             </div>
@@ -192,7 +180,7 @@ export function LandingSummit2028Section() {
             <div className="pt-2">
               <Link
                 href="/summit"
-                className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition hover:bg-amber-300"
+                className="inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition hover:bg-amber-300"
               >
                 {t3(
                   "Abrir Portal Oficial Summit 2028 (Inscrições, Projectos & Equipa)",
@@ -282,7 +270,7 @@ export function LandingSummit2028Section() {
               <div className="flex items-center justify-between gap-2 border-b border-zinc-100 pb-3">
                 <div>
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-teal-700">
-                    <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+                    <SlidersHorizontal className="h-3.5 w-3.5 text-amber-500" />
                     SUMMIT 2028 · {t3("PRÉ-REGISTO OFICIAL", "OFFICIAL PRE-REGISTRATION", "PRÉ-INSCRIPTION OFFICIELLE")}
                   </span>
                   <h3 className="mt-1 text-lg font-bold text-zinc-900">

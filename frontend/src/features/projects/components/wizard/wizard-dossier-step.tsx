@@ -1,17 +1,7 @@
 "use client";
 
 import type { RefObject } from "react";
-import {
-  Building2,
-  CheckCircle2,
-  Coins,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  FileUp,
-  Sparkles,
-  TrendingUp,
-} from "lucide-react";
+import { Building2, CheckCircle2, Coins, Download, FileSpreadsheet, FileText, FileUp, SlidersHorizontal, TrendingUp } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -194,7 +184,7 @@ export function WizardDossierStep({
               className="w-full text-xs bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white font-medium shadow-sm"
               onClick={onOpenProformaModal}
             >
-              <Sparkles className="h-3.5 w-3.5 text-amber-300 mr-1" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-amber-300 mr-1" />
               {dossierFiles["proforma"]
                 ? t3("Regerar / Personalizar Pró-Forma", "Regenerate / Customize Pro-Forma", "Régénérer / Personnaliser Pro-Forma")
                 : t3("Gerar Pró-Forma Automática", "Auto-Generate Pro-Forma", "Générer Pro-Forma Automatique")}
@@ -316,7 +306,7 @@ export function WizardDossierStep({
       </div>
 
       <div className="rounded-xl border border-amber-200/80 bg-amber-50/60 p-4 text-xs text-amber-900 flex items-start gap-3">
-        <Sparkles className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+        <SlidersHorizontal className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
         <div>
           <p className="font-medium text-amber-950">
             {t3(

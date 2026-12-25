@@ -3,18 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { LucideIcon } from "lucide-react";
-import {
-  AlertTriangle,
-  Bell,
-  Clock,
-  Download,
-  FileCheck,
-  FileText,
-  History,
-  Receipt,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { AlertTriangle, Bell, Clock, Download, FileCheck, FileText, History, Receipt, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -321,7 +310,7 @@ export function FinancierActivityPage() {
         {items.map((ev, i) => (
           <li key={ev.id} className="bank-dash-rise relative mb-8 last:mb-0" style={{ animationDelay: `${i * 35}ms` }}>
             <span className="absolute -start-[1.65rem] top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--brand-teal)] ring-4 ring-[var(--background)]">
-              <Sparkles className="h-2.5 w-2.5 text-white" />
+              <SlidersHorizontal className="h-2.5 w-2.5 text-white" />
             </span>
             <time className="text-xs font-medium text-[var(--muted)]">{new Date(ev.created_at).toLocaleString(intlLocale)}</time>
             <p className="mt-1 text-sm text-[var(--foreground)]">

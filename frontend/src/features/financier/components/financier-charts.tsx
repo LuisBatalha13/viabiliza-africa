@@ -285,7 +285,7 @@ export function GroupedComparisonChart({
           <span className="h-2 w-2 rounded-sm bg-[#0B2265]" /> {tri(locale, "Financeiro", "Financial", "Financier")}
         </span>
         <span className="flex items-center gap-1">
-          <span className="h-2 w-2 rounded-sm bg-teal-400" /> {tri(locale, "Físico", "Physical", "Physique")}
+          <span className="h-2 w-2 rounded-sm bg-emerald-600" /> {tri(locale, "Físico", "Physical", "Physique")}
         </span>
       </div>
     </div>
@@ -429,7 +429,7 @@ export function FluxoCaixaGroupedChart({
             <div key={m} className="flex flex-1 flex-col items-center gap-2">
               <div className="flex h-44 w-full max-w-[72px] items-end justify-center gap-1 rounded-t-lg bg-zinc-100/90 px-0.5 ring-1 ring-zinc-200/80">
                 <div
-                  className={cn("w-[42%] rounded-t-md bg-gradient-to-t from-[var(--brand-teal)] to-teal-400", active && "bank-dash-bar")}
+                  className={cn("w-[42%] rounded-t-md bg-gradient-to-t from-[var(--brand-teal)] to-emerald-600", active && "bank-dash-bar")}
                   style={{ height: active ? `${22 + (i % 3) * 8}%` : "0%", animationDelay: `${i * 0.08}s` }}
                 />
                 <div
@@ -474,7 +474,7 @@ export function FluxoCaixaGroupedChart({
             <div key={p.month} className="flex min-w-0 flex-1 flex-col items-center gap-2">
               <div className="flex h-44 w-full max-w-[72px] items-end justify-center gap-1 rounded-t-lg bg-zinc-50 px-0.5">
                 <div
-                  className={cn("w-[42%] rounded-t-md bg-gradient-to-t from-[var(--brand-teal)] to-teal-400", active && "bank-dash-bar")}
+                  className={cn("w-[42%] rounded-t-md bg-gradient-to-t from-[var(--brand-teal)] to-emerald-600", active && "bank-dash-bar")}
                   style={{
                     height: active ? `${Math.max(4, inH)}%` : "0%",
                     animationDelay: `${i * 0.1}s`,

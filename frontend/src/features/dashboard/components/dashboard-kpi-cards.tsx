@@ -91,7 +91,7 @@ export function DashboardKpiCards({ metrics, baseDelay = 80 }: DashboardKpiCards
         return (
           <article
             key={card.label}
-            className="va-glass-card va-dash-enter group relative overflow-hidden p-4 transition-shadow duration-300 hover:shadow-md hover:shadow-teal-500/5"
+            className="va-glass-card va-dash-enter group relative overflow-hidden p-4 transition-shadow duration-300 hover:shadow-md hover:shadow-sm"
             style={{ animationDelay: `${card.delay}ms` }}
           >
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-teal-50/0 to-teal-50/0 transition duration-300 group-hover:from-teal-50/40 group-hover:to-transparent" />

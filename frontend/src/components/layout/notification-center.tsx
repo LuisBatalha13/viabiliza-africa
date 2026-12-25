@@ -2,15 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import {
-  Bell,
-  CheckCheck,
-  CreditCard,
-  FileText,
-  MessageSquare,
-  Share2,
-  Sparkles,
-} from "lucide-react";
+import { Bell, CheckCheck, CreditCard, FileText, MessageSquare, Share2, SlidersHorizontal } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useNotifications } from "@/hooks/use-notifications";
@@ -29,7 +21,7 @@ const ICONS: Record<NotificationType, typeof Bell> = {
   report_ready: FileText,
   project_shared: Share2,
   payment_confirmed: CreditCard,
-  subscription_expiring: Sparkles,
+  subscription_expiring: SlidersHorizontal,
   system: Bell,
 };
 

@@ -2,13 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  CalendarClock,
-  GitBranch,
-  Network,
-  Sparkles,
-  Users2,
-} from "lucide-react";
+import { CalendarClock, GitBranch, Network, SlidersHorizontal, Users2 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -152,7 +146,7 @@ export function PipWbsCpmPanel({
               onClick={() => void handleSeedDefaultWbs()}
               loading={seeding}
             >
-              <Sparkles className="h-4 w-4" />
+              <SlidersHorizontal className="h-4 w-4" />
               {tri(
                 locale,
                 "Gerar WBS UNIDO (8 Marcos)",

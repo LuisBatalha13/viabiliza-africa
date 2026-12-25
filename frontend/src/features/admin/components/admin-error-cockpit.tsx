@@ -2,21 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  Copy,
-  ExternalLink,
-  FileWarning,
-  RefreshCw,
-  Search,
-  ShieldAlert,
-  Stethoscope,
-  Wrench,
-  XCircle,
-  Zap,
-} from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, ExternalLink, FileWarning, RefreshCw, Search, ShieldAlert, Stethoscope, Wrench, XCircle, Activity } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -183,7 +169,7 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
               )}
               {liveMode ? (
                 <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
                   LIVE 30s
                 </span>
               ) : null}
@@ -209,11 +195,11 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
               variant="outline"
               className={cn(
                 "border-white/20 bg-white/10 text-white hover:bg-white/20",
-                liveMode && "ring-2 ring-emerald-400/60",
+                liveMode && "ring-2 ring-emerald-600/60",
               )}
               onClick={() => setLiveMode((v) => !v)}
             >
-              <Zap className={cn("h-4 w-4", liveMode && "text-emerald-300")} />
+              <Activity className={cn("h-4 w-4", liveMode && "text-emerald-300")} />
               <span className="ml-1 text-xs">{liveMode ? "Live ON" : "Live OFF"}</span>
             </Button>
             <Button

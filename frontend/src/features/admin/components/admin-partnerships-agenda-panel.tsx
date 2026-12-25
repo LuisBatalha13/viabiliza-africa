@@ -2,30 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  AlertTriangle,
-  BarChart2,
-  Building2,
-  Calendar,
-  CalendarCheck2,
-  CalendarX2,
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  FileSpreadsheet,
-  Globe2,
-  List,
-  Mail,
-  MapPin,
-  Paperclip,
-  Phone,
-  Plus,
-  RefreshCw,
-  Sparkles,
-  Star,
-  Trash2,
-  Upload,
-} from "lucide-react";
+import { AlertTriangle, BarChart2, Building2, Calendar, CalendarCheck2, CalendarX2, CheckCircle2, Download, ExternalLink, FileSpreadsheet, Globe2, List, Mail, MapPin, Paperclip, Phone, Plus, RefreshCw, SlidersHorizontal, Star, Trash2, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -588,7 +565,7 @@ export function AdminPartnershipsAgendaPanel({
                   {t3("Carregar Excel", "Upload Excel", "Importer Excel")}
                 </Button>
                 <Button size="sm" variant="outline" loading={seeding2027} onClick={() => void handleSeed2027()}>
-                  <Sparkles className="mr-1 h-3.5 w-3.5 text-amber-600" />
+                  <SlidersHorizontal className="mr-1 h-3.5 w-3.5 text-amber-600" />
                   {t3("Sincronizar Lista 2027", "Sync 2027 List", "Sync Liste 2027")}
                 </Button>
                 <Button size="sm" onClick={() => setCreateOpen(true)}>

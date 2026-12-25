@@ -61,7 +61,7 @@ export function LandingPartnersFeed({ compact = false }: { compact?: boolean }) 
           </div>
           <Link
             href="/summit#parcerias"
-            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-300"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-300"
           >
             {t3("Propor Parceria Institucional", "Propose Institutional Partnership", "Proposer un Partenariat")}
             <ArrowRight className="h-3.5 w-3.5" />
@@ -97,7 +97,7 @@ export function LandingPartnersFeed({ compact = false }: { compact?: boolean }) 
           </div>
           <Link
             href="/summit#parcerias"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-400/10 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/20"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300/40 bg-amber-600/10 px-3.5 py-2 text-xs font-semibold text-amber-200 transition hover:bg-amber-600/20"
           >
             {t3("Aderir às Parcerias", "Join Partnerships", "Rejoindre les Partenariats")}
             <ArrowRight className="h-3.5 w-3.5" />

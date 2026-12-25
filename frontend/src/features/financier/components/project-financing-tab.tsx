@@ -27,7 +27,7 @@ function workflowStep(active: boolean, done: boolean) {
   return cn(
     "flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold",
     done && "bg-[var(--brand-teal)] text-white",
-    active && !done && "bg-amber-400 text-[var(--brand-navy)]",
+    active && !done && "bg-amber-600 text-[var(--brand-navy)]",
     !active && !done && "bg-zinc-100 text-zinc-400",
   );
 }

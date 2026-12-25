@@ -4,25 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  AlertTriangle,
-  ArrowUpRight,
-  Bell,
-  BellPlus,
-  BellRing,
-  CheckCircle2,
-  Database,
-  Download,
-  Factory,
-  Globe2,
-  Layers,
-  Plus,
-  RefreshCw,
-  ShieldAlert,
-  Sparkles,
-  Trash2,
-  TrendingUp,
-} from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Bell, BellPlus, BellRing, CheckCircle2, Database, Download, Factory, Globe2, Layers, Plus, RefreshCw, ShieldAlert, SlidersHorizontal, Trash2, TrendingUp } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
@@ -234,10 +216,10 @@ export function ImportsDashboardView() {
                   "Module Indépendant · Intelligence Macro",
                 )}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">
                 INE · {dashboard?.latest_period ?? tri(locale, "Actual", "Current", "Actuel")}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-sky-400/20 px-2.5 py-1 text-[11px] font-semibold text-sky-100">
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-600/20 px-2.5 py-1 text-[11px] font-semibold text-sky-100">
                 {tri(locale, "Compatível AGT (SH/HS)", "AGT Compatible (HS)", "Compatible AGT (SH/HS)")}
               </span>
             </div>
@@ -264,7 +246,7 @@ export function ImportsDashboardView() {
             <Button
               onClick={() => void handleEvaluateAlerts()}
               loading={evaluating}
-              className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold shadow-md"
+              className="bg-amber-600 text-slate-950 hover:bg-amber-300 font-semibold shadow-md"
             >
               <BellRing className="h-4 w-4" />
               {tri(locale, "Avaliar & Disparar Alertas", "Evaluate & Trigger Alerts", "Évaluer & Déclencher Alertes")}
@@ -632,7 +614,7 @@ export function ImportsDashboardView() {
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-emerald-950 flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-emerald-700" />
+                  <SlidersHorizontal className="h-4 w-4 text-emerald-700" />
                   {tri(
                     locale,
                     "Motor Preditivo: Descompasso Agricultura → Indústria Transformadora",

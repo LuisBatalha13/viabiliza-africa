@@ -360,7 +360,7 @@ export function ReportGenerateModal({
               type="checkbox"
               checked={includeTeacherGuide}
               onChange={(e) => setIncludeTeacherGuide(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded border-emerald-400 text-emerald-700 focus:ring-emerald-600"
+              className="mt-0.5 h-4 w-4 rounded border-emerald-600 text-emerald-700 focus:ring-emerald-600"
             />
             <span>
               <span className="block font-semibold">

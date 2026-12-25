@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Activity, ArrowRight, Building2, Landmark, Sparkles } from "lucide-react";
+import { Activity, ArrowRight, Building2, Landmark, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
 import { BankLogoBadge } from "@/features/financier/components/bank-logo-badge";
@@ -139,7 +139,7 @@ export function FinancierPortfolioView() {
                 value: formatMoney(parseFloat(data.stats.total_exposure || "0"), data.items[0]?.currency || "AOA"),
                 icon: Activity,
               },
-              { label: t("financier.statusOnTrack"), value: String(data.stats.on_track), icon: Sparkles },
+              { label: t("financier.statusOnTrack"), value: String(data.stats.on_track), icon: SlidersHorizontal },
               { label: t("financier.statusAttention"), value: String(data.stats.attention), icon: Activity },
               { label: t("financier.statusCritical"), value: String(data.stats.critical), icon: Activity },
             ].map((stat) => (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Layers, Leaf, Sparkles } from "lucide-react";
+import { Layers, Leaf, SlidersHorizontal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -212,7 +212,7 @@ export function SectorProfilePanel({ projectId }: { projectId: string }) {
       {profile.related_modules.length > 0 ? (
         <Card>
           <div className="mb-4 flex items-start gap-2">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+            <SlidersHorizontal className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
             <h2 className="text-lg font-semibold text-zinc-900">{t("sectorProfile.relatedModules")}</h2>
           </div>
           <ul className="divide-y">

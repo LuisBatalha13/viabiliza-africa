@@ -3,22 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  BarChart3,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Globe2,
-  Mail,
-  Paperclip,
-  Plus,
-  RefreshCw,
-  Send,
-  Sparkles,
-  Trash2,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { BarChart3, Building2, Calendar, CheckCircle2, Globe2, Mail, Paperclip, Plus, RefreshCw, Send, SlidersHorizontal, Trash2, UserPlus, Users } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -550,7 +535,7 @@ export function AdminMarketingPanel() {
           </div>
           <div className="flex flex-wrap gap-1.5">
             <Button type="button" size="sm" variant="outline" onClick={() => applyPreset("summit")}>
-              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-amber-600" />
               Summit 2028
             </Button>
             <Button type="button" size="sm" variant="outline" onClick={() => applyPreset("onboarding")}>

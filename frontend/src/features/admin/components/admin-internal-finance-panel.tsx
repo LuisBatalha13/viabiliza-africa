@@ -2,24 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  AlertTriangle,
-  Building,
-  CheckCircle2,
-  Cpu,
-  CreditCard,
-  DollarSign,
-  Globe2,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Server,
-  ShieldCheck,
-  Trash2,
-  Wallet,
-  Wifi,
-  Zap,
-} from "lucide-react";
+import { AlertTriangle, Building, CheckCircle2, Cpu, CreditCard, DollarSign, Globe2, Pencil, Plus, RefreshCw, Server, ShieldCheck, Trash2, Wallet, Wifi, Activity } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,7 +35,7 @@ const CATEGORY_META: Array<{
   { id: "hosting", pt: "Hospedagem & Cloud", en: "Hosting & Cloud", fr: "Hébergement & Cloud", icon: Server, color: "bg-slate-100 text-slate-800 border-slate-200" },
   { id: "ai_licenses", pt: "Licenças de IA & APIs", en: "AI & API Licenses", fr: "Licences IA & API", icon: Cpu, color: "bg-emerald-100 text-emerald-800 border-emerald-200" },
   { id: "internet", pt: "Internet & Telecom", en: "Internet & Telecom", fr: "Internet & Télécoms", icon: Wifi, color: "bg-sky-100 text-sky-800 border-sky-200" },
-  { id: "water_energy", pt: "Água, Energia & Utilitários", en: "Water & Energy", fr: "Eau & Énergie", icon: Zap, color: "bg-amber-100 text-amber-800 border-amber-200" },
+  { id: "water_energy", pt: "Água, Energia & Utilitários", en: "Water & Energy", fr: "Eau & Énergie", icon: Activity, color: "bg-amber-100 text-amber-800 border-amber-200" },
   { id: "rent", pt: "Renda & Escritório", en: "Office Rent", fr: "Loyer & Bureaux", icon: Building, color: "bg-teal-100 text-teal-800 border-teal-200" },
   { id: "payroll", pt: "Folha Salarial RH", en: "HR Payroll", fr: "Masse Salariale", icon: Wallet, color: "bg-emerald-100 text-emerald-800 border-emerald-200" },
   { id: "travel_events", pt: "Deslocações & Eventos", en: "Travel & Events", fr: "Déplacements & Événements", icon: Globe2, color: "bg-cyan-100 text-cyan-800 border-cyan-200" },

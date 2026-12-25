@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, Sparkles, Zap } from "lucide-react";
+import { ArrowRight, SlidersHorizontal, Activity } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -162,7 +162,7 @@ export function QuickProjectForm({
       <div className="rounded-xl border border-teal-200/80 bg-gradient-to-r from-teal-50/80 via-white to-emerald-50/50 p-4 text-xs text-teal-950">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-semibold">
-            <Zap className="h-4 w-4 text-teal-700" />
+            <Activity className="h-4 w-4 text-teal-700" />
             <span>
               {t3(
                 "Criação Rápida de Estudo — Comece a modelar em 30 segundos",
@@ -437,7 +437,7 @@ export function QuickProjectForm({
             })
           }
         >
-          <Sparkles className="h-4 w-4" />
+          <SlidersHorizontal className="h-4 w-4" />
           {t3(
             "Ir para Dossiê Completo (5 Passos · BI/NIF/Pro-forma)",
             "Switch to Full 5-Step Bankable Dossier",

@@ -1,20 +1,7 @@
 "use client";
 
 import { useRef, type ChangeEvent } from "react";
-import {
-  Check,
-  Compass,
-  Download,
-  Globe2,
-  HelpCircle,
-  Palette,
-  RotateCcw,
-  Settings,
-  Sparkles,
-  Upload,
-  Volume2,
-  VolumeX,
-} from "lucide-react";
+import { Check, Compass, Download, Globe2, HelpCircle, Palette, RotateCcw, Settings, SlidersHorizontal, Upload, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 
 import { CURRENCY_OPTIONS } from "@/components/i18n/currency-config";
@@ -54,7 +41,7 @@ function ThemePreviewThumbnail({ opt }: { opt: ThemeMeta }) {
   if (opt.id === "aurora") {
     return (
       <div
-        className="va-light-surface relative flex h-24 w-full flex-col justify-between overflow-hidden rounded-xl border border-pink-400/35 p-2.5"
+        className="va-light-surface relative flex h-24 w-full flex-col justify-between overflow-hidden rounded-xl border border-slate-500/35 p-2.5"
         style={{
           background:
             "radial-gradient(circle at 25% 20%, rgba(236,72,153,0.45), transparent 55%), radial-gradient(circle at 80% 70%, rgba(99,102,241,0.45), transparent 55%), #1B0A26",
@@ -559,7 +546,7 @@ export function PreferencesWorkspace() {
         <Card className="flex flex-col justify-between space-y-4">
           <div className="flex items-center gap-3">
             <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-700">
-              <Sparkles className="h-4 w-4" />
+              <SlidersHorizontal className="h-4 w-4" />
             </span>
             <div>
               <h2 className="text-base font-bold text-zinc-900">

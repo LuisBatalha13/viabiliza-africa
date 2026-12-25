@@ -2,14 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ExternalLink,
-  Megaphone,
-  RefreshCw,
-  Sparkles,
-  ToggleLeft,
-  ToggleRight,
-} from "lucide-react";
+import { ExternalLink, Megaphone, RefreshCw, SlidersHorizontal, ToggleLeft, ToggleRight } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -217,7 +210,7 @@ export function AdminPromotionsPanel() {
             </div>
             {active ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#ffa900]/15 px-3 py-1 text-xs font-bold text-[#92400e]">
-                <Sparkles className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5" />
                 LIVE
               </span>
             ) : null}

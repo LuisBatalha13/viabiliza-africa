@@ -232,7 +232,7 @@ export function WizardBankStep({
           <Button
             type="button"
             variant="outline"
-            className="shrink-0 border-emerald-300 bg-white/90 text-emerald-800 hover:border-emerald-400 hover:bg-emerald-50"
+            className="shrink-0 border-emerald-300 bg-white/90 text-emerald-800 hover:border-emerald-600 hover:bg-emerald-50"
             onClick={onOpenReviewModal}
           >
             <Eye className="h-4 w-4" />

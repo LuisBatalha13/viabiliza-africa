@@ -39,7 +39,7 @@ export function AuthField({
       <div
         className={cn(
           "flex min-h-[3rem] items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 py-3 shadow-sm transition sm:min-h-[3.125rem] sm:px-4 sm:py-3.5",
-          "focus-within:border-sky-400 focus-within:ring-2 focus-within:ring-sky-100",
+          "focus-within:border-slate-600 focus-within:ring-2 focus-within:ring-sky-100",
         )}
       >
         {icon ? (

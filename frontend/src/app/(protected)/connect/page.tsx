@@ -615,7 +615,7 @@ export default function ConnectPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <Network className="h-5 w-5 text-amber-400" />
+              <Network className="h-5 w-5 text-amber-600" />
               <h1 className="text-xl font-bold tracking-tight">ViabilizA+ Connect & Africa Cost Intelligence</h1>
               <Badge variant="warning">Middleware · Cost DB · API Gateway</Badge>
             </div>

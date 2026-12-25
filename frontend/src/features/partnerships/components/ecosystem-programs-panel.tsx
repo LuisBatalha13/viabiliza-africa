@@ -3,16 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  Award,
-  CheckCircle2,
-  Coins,
-  ExternalLink,
-  GraduationCap,
-  Milestone,
-  Plus,
-  Rocket,
-} from "lucide-react";
+import { Award, CheckCircle2, Coins, ExternalLink, GraduationCap, Milestone, Plus, ArrowUpRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -224,7 +215,7 @@ export function EcosystemProgramsPanel() {
 
         <div className="flex flex-wrap gap-1.5">
           {[
-            { id: "pilot", icon: Rocket, pt: "Piloto 90 Dias", en: "90D Pilot", fr: "Pilote 90J" },
+            { id: "pilot", icon: ArrowUpRight, pt: "Piloto 90 Dias", en: "90D Pilot", fr: "Pilote 90J" },
             { id: "certifications", icon: Award, pt: "Certificações EAC/CCI", en: "Certifications", fr: "Certifications" },
             { id: "cohorts", icon: GraduationCap, pt: "Academia Turmas", en: "Academy Cohorts", fr: "Cohortes Académie" },
             { id: "revenue", icon: Coins, pt: "Receitas Formação/Cert.", en: "Training/Cert. Splits", fr: "Partages Formation/Cert." },

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, Plus, Sparkles } from "lucide-react";
+import { ArrowUpRight, Plus, SlidersHorizontal } from "lucide-react";
 
 import { DashboardActionButton } from "@/features/dashboard/components/dashboard-action-button";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -35,7 +35,7 @@ export function DashboardHeroBanner({
         <div className="min-w-0 space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-semibold text-[#115e59]">
-              <Sparkles className="h-3 w-3 text-[var(--primary)]" />
+              <SlidersHorizontal className="h-3 w-3 text-[var(--primary)]" />
               {isWelcome ? t("dashboard.hero.welcomeBadge") : t("dashboard.hero.badge")}
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">

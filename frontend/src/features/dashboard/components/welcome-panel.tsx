@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, FolderPlus, Sparkles, TrendingUp } from "lucide-react";
+import { ArrowRight, CheckCircle2, FolderPlus, SlidersHorizontal, TrendingUp } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -50,7 +50,7 @@ export function WelcomePanel({
           href: projectsTotal > 0 ? "/projects" : undefined,
         },
         {
-          icon: Sparkles,
+          icon: SlidersHorizontal,
           title: t("onboarding.stepUpgradeTitle"),
           text: t("onboarding.stepUpgradeText"),
           done: !isFree,

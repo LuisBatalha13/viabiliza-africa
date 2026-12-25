@@ -78,7 +78,7 @@ export function ThemeSelector() {
                     </span>
                   </span>
                 </span>
-                {selected ? <Check className="h-3.5 w-3.5 shrink-0 text-amber-400" /> : null}
+                {selected ? <Check className="h-3.5 w-3.5 shrink-0 text-amber-600" /> : null}
               </button>
             );
           })}

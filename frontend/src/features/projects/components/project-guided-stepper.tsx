@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, Layers, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Layers, SlidersHorizontal } from "lucide-react";
 
 import { tri } from "@/i18n/tri";
 import type { Project } from "@/lib/types/project";
@@ -81,7 +81,7 @@ export function ProjectGuidedStepper({
                   className={cn(
                     "inline-flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold",
                     isCurrent
-                      ? "bg-teal-400 text-[#011636]"
+                      ? "bg-emerald-600 text-[#011636]"
                       : step.done
                         ? "bg-emerald-600 text-white"
                         : "bg-slate-200 text-slate-700",
@@ -137,7 +137,7 @@ export function ProjectGuidedStepper({
               "Vue simplifiée centrée sur les 4 étapes essentielles",
             )}
           >
-            <Sparkles className="h-3 w-3" />
+            <SlidersHorizontal className="h-3 w-3" />
             <span>{tri(locale, "Essencial", "Essential", "Essentiel")}</span>
           </button>
           <button

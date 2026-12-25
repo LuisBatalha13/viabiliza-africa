@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Bot, Calculator, Download, FileSpreadsheet, FileText, Pencil, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import { MessageSquare, Calculator, Download, FileSpreadsheet, FileText, Pencil, Plus, SlidersHorizontal, Trash2, Upload } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -851,7 +851,7 @@ export function IngestionTab({
           className="border-teal-300 bg-teal-50/70 text-teal-900 hover:bg-teal-100/80"
           onClick={() => setSection("wbs_chat")}
         >
-          <Bot className="h-4 w-4 text-teal-700" />{" "}
+          <MessageSquare className="h-4 w-4 text-teal-700" />{" "}
           {tri(
             locale,
             "Inventariação dos OPEX e CAPEX analítica",
@@ -904,7 +904,7 @@ export function IngestionTab({
           loading={autoRunning}
           disabled={!autoIngestionAllowed}
         >
-          <Sparkles className="h-4 w-4" /> {tri(locale, "Ingestão automática", "Auto ingestion", "Ingestion automatique")}
+          <SlidersHorizontal className="h-4 w-4" /> {tri(locale, "Ingestão automática", "Auto ingestion", "Ingestion automatique")}
         </Button>
         {canEdit ? (
           <Button variant="ghost" size="sm" onClick={() => void handleOpenAudit()}>
@@ -1128,7 +1128,7 @@ export function IngestionTab({
                   loading={autoRunning}
                   disabled={!autoIngestionAllowed}
                 >
-                  <Sparkles className="h-4 w-4" />{" "}
+                  <SlidersHorizontal className="h-4 w-4" />{" "}
                   {tri(locale, "Ver catálogo", "View catalogue", "Voir le catalogue")}
                 </Button>
                 {transparency ? (

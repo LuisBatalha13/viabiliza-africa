@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Sparkles } from "lucide-react";
+import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -78,7 +78,7 @@ export function AutoIngestionPreviewModal({
               {t("common.cancel")}
             </Button>
             <Button loading={running} disabled={!preview || includedCount === 0} onClick={onRun}>
-              <Sparkles className="h-4 w-4" />{" "}
+              <SlidersHorizontal className="h-4 w-4" />{" "}
               {tri(
                 locale,
                 "Executar ingestão automática",

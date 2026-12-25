@@ -34,7 +34,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
     <section className="rounded-2xl border border-slate-200 bg-gradient-to-r from-[#0B2265] via-[#102A7A] to-[#0F3460] p-4 text-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-600/20 text-amber-300">
             <CandlestickChart className="h-5 w-5" />
           </div>
           <div>
@@ -59,7 +59,7 @@ export function SadcBenchmarksStrip({ sector }: { sector?: string }) {
 
         <Link
           href="/mercados"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-300"
+          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-300"
         >
           {tri(locale, "Abrir Terminal Markets", "Open Markets Terminal", "Ouvrir le Terminal Markets")}
           <ArrowUpRight className="h-3.5 w-3.5" />
