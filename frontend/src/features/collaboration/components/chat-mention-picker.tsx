@@ -1,13 +1,13 @@
 "use client";
 
-import { Crown, User, Users } from "lucide-react";
+import { ShieldCheck, User, Users } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import type { ProjectChatMember } from "@/lib/chat/project-members";
 import { cn } from "@/lib/utils/cn";
 
 const ROLE_ICON = {
-  owner: Crown,
+  owner: ShieldCheck,
   representative: User,
   collaborator: Users,
   you: User,

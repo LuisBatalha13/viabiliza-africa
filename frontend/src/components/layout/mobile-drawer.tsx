@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect } from "react";
-import { LogOut, X, Shield, Plus, type LucideIcon } from "lucide-react";
+import { useEffect, type ComponentType } from "react";
+import { LogOut, X, Shield, Plus } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { CurrencySelector } from "@/components/layout/currency-selector";
@@ -14,14 +14,19 @@ import { tri } from "@/i18n/tri";
 import { cn } from "@/lib/utils/cn";
 import type { User } from "@/lib/types/auth";
 
+type NavIconComponent = ComponentType<{
+  className?: string;
+  weight?: "thin" | "light" | "regular" | "bold" | "fill" | "duotone";
+}>;
+
 type NavItem = {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: NavIconComponent;
   children?: Array<{
     href: string;
     label: string;
-    icon?: LucideIcon;
+    icon?: NavIconComponent;
     isCta?: boolean;
   }>;
 };

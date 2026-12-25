@@ -467,7 +467,7 @@ export default function IpoModulePage() {
         <Card variant="panel" className="border-amber-300/70 bg-gradient-to-br from-[#0B2265] to-[#132F7A] text-white">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-2 rounded-full bg-amber-400/20 px-3 py-1 text-xs font-semibold text-amber-300">
+              <div className="inline-flex items-center gap-2 rounded-full bg-amber-600/20 px-3 py-1 text-xs font-semibold text-amber-300">
                 <Lock className="h-3.5 w-3.5" />
                 {tri(locale, "Módulo Comercial Autónomo · ECM & Investment Banking", "Standalone Premium Module", "Module Commercial Autonome · ECM & Banque d'Affaires")}
               </div>
@@ -484,7 +484,7 @@ export default function IpoModulePage() {
               </p>
             </div>
             <Link href="/planos">
-              <Button variant="secondary" size="lg" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
+              <Button variant="secondary" size="lg" className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300">
                 {tri(locale, "Activar Módulo IPO Advisory", "Unlock IPO Advisory Module", "Activer le Module IPO Advisory")}
               </Button>
             </Link>

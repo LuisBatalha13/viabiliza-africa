@@ -2,13 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  CheckCircle2,
-  Compass,
-  Layers,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { CheckCircle2, Compass, Layers, ShieldCheck, SlidersHorizontal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -194,7 +188,7 @@ export function VimMethodologyPanel({
                 onClick={() => void handleGenerateOpportunity()}
                 loading={generatingOpp}
               >
-                <Sparkles className="h-4 w-4" />
+                <SlidersHorizontal className="h-4 w-4" />
                 {opp?.scores
                   ? tri(locale, "Actualizar VIM-OPP (±30%)", "Refresh VIM-OPP (±30%)", "Actualiser VIM-OPP (±30%)")
                   : tri(

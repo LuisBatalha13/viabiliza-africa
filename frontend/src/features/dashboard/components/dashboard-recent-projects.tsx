@@ -72,7 +72,7 @@ export function DashboardRecentProjects({
             <Link
               key={project.id}
               href={`/projects/${project.id}`}
-              className="va-dash-enter group rounded-lg border border-[var(--border)] bg-slate-50/60 p-3 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-border)] hover:bg-white hover:shadow-md hover:shadow-teal-500/5"
+              className="va-dash-enter group rounded-lg border border-[var(--border)] bg-slate-50/60 p-3 transition duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-border)] hover:bg-white hover:shadow-md hover:shadow-sm"
               style={{ animationDelay: `${enterDelay + 100 + index * 50}ms` }}
             >
               <div className="flex items-start justify-between gap-2">

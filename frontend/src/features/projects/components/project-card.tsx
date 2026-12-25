@@ -23,7 +23,7 @@ function statusVariant(status: string): "default" | "success" | "warning" | "inf
 const statusAccent: Record<string, string> = {
   active: "from-emerald-500/15 to-teal-500/5 border-emerald-200/60",
   draft: "from-slate-100 to-white border-slate-200",
-  submitted: "from-sky-500/10 to-cyan-500/5 border-sky-200/60",
+  submitted: "from-sky-500/10 to-teal-700/5 border-sky-200/60",
 };
 
 export function ProjectCard({
@@ -43,8 +43,8 @@ export function ProjectCard({
       href={`/projects/${project.id}`}
       className={cn(
         "va-dash-enter group relative block overflow-hidden rounded-xl border bg-gradient-to-br p-[1px] transition-[background-color,border-color,color,box-shadow,transform] duration-300",
-        "hover:-translate-y-1 hover:shadow-lg hover:shadow-teal-500/10",
-        highlight ? "va-row-highlight ring-2 ring-teal-400/40" : accent,
+        "hover:-translate-y-1 hover:shadow-lg hover:shadow-sm",
+        highlight ? "va-row-highlight ring-2 ring-emerald-600/40" : accent,
       )}
       style={{ animationDelay: `${80 + index * 50}ms` }}
     >

@@ -1,6 +1,6 @@
 "use client";
 
-import { Crown, Sparkles } from "lucide-react";
+import { ShieldCheck, SlidersHorizontal } from "lucide-react";
 
 import { DashboardActionButton } from "@/features/dashboard/components/dashboard-action-button";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -109,7 +109,7 @@ export function DashboardPlanWidget({
           </p>
           <h3 className="mt-0.5 flex items-center gap-1.5 text-base font-bold text-[var(--foreground)]">
             {plan.name}
-            <Crown className="h-3.5 w-3.5 text-amber-500" />
+            <ShieldCheck className="h-3.5 w-3.5 text-amber-500" />
           </h3>
           <p className="text-[11px] text-[var(--muted)]">
             {capabilities.support_sla ?? t("dashboard.plan.defaultSla")}
@@ -176,7 +176,7 @@ export function DashboardPlanWidget({
         variant="primary"
         className="mt-3 flex w-full items-center justify-center gap-1.5 py-2"
       >
-        <Sparkles className="h-3.5 w-3.5" />
+        <SlidersHorizontal className="h-3.5 w-3.5" />
         {t("dashboard.plan.manage")}
       </DashboardActionButton>
     </section>

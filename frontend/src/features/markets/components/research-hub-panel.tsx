@@ -1,15 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import {
-  BookOpen,
-  Database,
-  FileText,
-  NotebookPen,
-  Search,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { BookOpen, Database, FileText, NotebookPen, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -278,7 +270,7 @@ export function ResearchHubPanel({
                     <ul className="mt-2.5 space-y-1 rounded-lg border border-slate-100 bg-slate-50/80 p-2.5 text-[11px] text-slate-700">
                       {b.catalysts.map((c) => (
                         <li key={c} className="flex items-start gap-1.5">
-                          <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
+                          <SlidersHorizontal className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" />
                           <span>{c}</span>
                         </li>
                       ))}

@@ -2,20 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
-  BarChart3,
-  Building2,
-  CheckCircle2,
-  Clock,
-  Globe2,
-  Landmark,
-  Lock,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, Building2, CheckCircle2, Clock, Globe2, Landmark, Lock, ShieldCheck, SlidersHorizontal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -100,7 +87,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
           <div className="flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl space-y-4">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                <Sparkles className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5" />
                 {t3(
                   "Módulo Independente · Subscrição Mensal & Passes 24h–7d",
                   "Standalone Terminal · Monthly Plans & 24h–7d Passes",
@@ -514,7 +501,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                         {t3("Curva de dívida pública BT / OT-NR / OT-ME + Screener de múltiplos", "BT / OT-NR / OT-ME yield curve + multiples screener", "Courbe souveraine BT / OT-NR + screener")}
                       </li>
                       <li className="flex items-center gap-2">
-                        {isInst ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Lock className="h-4 w-4 text-zinc-400" />}
+                        {isInst ? <CheckCircle2 className="h-4 w-4 text-emerald-600" /> : <Lock className="h-4 w-4 text-zinc-400" />}
                         {t3(
                           "Observatório AEO, simulador macro/fiscal, importação CSV BODIVA & PDF",
                           "AEO Observatory, fiscal/macro simulator, BODIVA CSV ingest & PDF",

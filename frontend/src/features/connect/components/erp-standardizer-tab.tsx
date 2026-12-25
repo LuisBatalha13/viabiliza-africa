@@ -214,7 +214,7 @@ export function ErpStandardizerTab({
               )}
             />
             {latestErp ? (
-              <Button size="sm" className="bg-amber-400 text-slate-950 hover:bg-amber-300" onClick={() => onOpenApplyIpo()}>
+              <Button size="sm" className="bg-amber-600 text-slate-950 hover:bg-amber-300" onClick={() => onOpenApplyIpo()}>
                 <Send className="h-3.5 w-3.5" /> {tri(locale, "Injectar no /ipo", "Inject into /ipo", "Injecter dans /ipo")}
               </Button>
             ) : null}

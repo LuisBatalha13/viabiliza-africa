@@ -89,7 +89,7 @@ export function MarketingHeader({ topSlot }: { topSlot?: ReactNode } = {}) {
     <>
       <div className="bg-gradient-to-r from-[#07162c] via-[#044d3c] to-[#07162c] px-4 py-1.5 text-center text-[11px] font-medium text-white">
         <Link href="/#summit-2028" className="inline-flex flex-wrap items-center justify-center gap-2 hover:underline">
-          <span className="rounded-full bg-amber-400 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-950">
+          <span className="rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-zinc-950">
             SUMMIT 2028
           </span>
           <span>

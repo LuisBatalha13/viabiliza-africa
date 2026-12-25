@@ -3,13 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Rocket,
-} from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, CheckCircle2, ArrowUpRight } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -231,7 +225,7 @@ export default function InvestControlTerminalPage() {
                       onClick={() => void quickActivate(p.id)}
                       className="w-full"
                     >
-                      <Rocket className="h-3.5 w-3.5" />
+                      <ArrowUpRight className="h-3.5 w-3.5" />
                       {tri(
                         locale,
                         "Aprovar & Activar InvestControl 360",

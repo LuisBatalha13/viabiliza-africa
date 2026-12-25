@@ -2,30 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  BookOpenCheck,
-  Briefcase,
-  Building2,
-  CandlestickChart,
-  ChevronDown,
-  ChevronUp,
-  CircleDollarSign,
-  FolderOpen,
-  Globe2,
-  MessageCircle,
-  Network,
-  Palette,
-  Play,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  TrendingUp,
-  Users,
-  Wrench,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, ArrowUpRight, BookOpenCheck, Briefcase, Building2, CandlestickChart, ChevronDown, ChevronUp, CircleDollarSign, FolderOpen, Globe2, MessageCircle, Network, Palette, Play, Plus, ShieldCheck, SlidersHorizontal, TrendingUp, Users, Wrench, type LucideIcon } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
@@ -252,7 +229,7 @@ export function ComfarDashboardWorkspace({
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-0.5 text-[11px] font-semibold text-teal-200">
-              <Sparkles className="h-3 w-3 text-amber-300" />
+              <SlidersHorizontal className="h-3 w-3 text-amber-300" />
               <span>{planName}</span>
             </div>
             <h1 className="font-[family-name:var(--font-poppins)] text-xl font-bold tracking-tight sm:text-2xl">
@@ -277,7 +254,7 @@ export function ComfarDashboardWorkspace({
             {canCreate ? (
               <Link
                 href="/projects/new"
-                className="inline-flex items-center gap-2 rounded-xl bg-teal-400 px-4 py-2.5 text-xs font-bold text-[#011636] shadow-sm transition hover:bg-teal-300 sm:text-sm"
+                className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-[#011636] shadow-sm transition hover:bg-teal-300 sm:text-sm"
               >
                 <Plus className="h-4 w-4" />
                 <span>{tri(locale, "Novo Estudo de Viabilidade", "New Feasibility Study", "Nouvelle Étude de Faisabilité")}</span>
@@ -299,7 +276,7 @@ export function ComfarDashboardWorkspace({
             {isOffice ? (
               <Link
                 href="/escritorio"
-                className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-400/15 px-3.5 py-2.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/25"
+                className="inline-flex items-center gap-2 rounded-xl border border-amber-300/40 bg-amber-600/15 px-3.5 py-2.5 text-xs font-semibold text-amber-100 transition hover:bg-amber-600/25"
               >
                 <Briefcase className="h-4 w-4 text-amber-300" />
                 <span>{tri(locale, "Meu Escritório", "My Office", "Mon Cabinet")}</span>
@@ -386,7 +363,7 @@ export function ComfarDashboardWorkspace({
                     <Link
                       key={project.id}
                       href={`/projects/${project.id}`}
-                      className="group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 transition hover:-translate-y-0.5 hover:border-teal-400 hover:bg-white hover:shadow-sm"
+                      className="group flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-3.5 transition hover:-translate-y-0.5 hover:border-emerald-600 hover:bg-white hover:shadow-sm"
                     >
                       <div>
                         <div className="flex items-start justify-between gap-2">
@@ -471,7 +448,7 @@ export function ComfarDashboardWorkspace({
                   <Link
                     key={item.id}
                     href={item.href}
-                    className="group flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-3 transition hover:border-teal-400 hover:shadow-xs"
+                    className="group flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-3 transition hover:border-emerald-600 hover:shadow-xs"
                   >
                     <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-[#0B4F6C] transition group-hover:bg-teal-50 group-hover:text-teal-700">
                       <Icon className="h-4 w-4" />

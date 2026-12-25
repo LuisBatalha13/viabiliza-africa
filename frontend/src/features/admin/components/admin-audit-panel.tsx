@@ -2,23 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Activity,
-  ChevronDown,
-  Copy,
-  Download,
-  GitCommitHorizontal,
-  LayoutList,
-  Lightbulb,
-  RefreshCw,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Stethoscope,
-  TrendingUp,
-  Users,
-  Zap,
-} from "lucide-react";
+import { Activity, ChevronDown, Copy, Download, GitCommitHorizontal, LayoutList, Lightbulb, RefreshCw, Search, ShieldCheck, SlidersHorizontal, Stethoscope, TrendingUp, Users } from "lucide-react";
 import { AdminErrorCockpit } from "@/features/admin/components/admin-error-cockpit";
 import { toast } from "sonner";
 
@@ -63,7 +47,7 @@ const CATEGORY_COLORS: Record<AuditCategory, string> = {
   all: "bg-zinc-400",
   reports: "bg-emerald-600",
   budgets: "bg-amber-500",
-  ingestion: "bg-cyan-500",
+  ingestion: "bg-teal-700",
   system: "bg-slate-500",
   other: "bg-zinc-400",
 };
@@ -388,7 +372,7 @@ export function AdminAuditPanel() {
               {t3("Auditoria inteligente", "Smart audit", "Audit intelligent")}
               {liveMode ? (
                 <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                  <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-600" />
                   LIVE
                 </span>
               ) : null}
@@ -410,12 +394,12 @@ export function AdminAuditPanel() {
               variant="outline"
               className={cn(
                 "border-white/20 bg-white/10 text-white hover:bg-white/20",
-                liveMode && "ring-2 ring-emerald-400/50",
+                liveMode && "ring-2 ring-emerald-600/50",
               )}
               onClick={() => setLiveMode((v) => !v)}
               title={t3("Actualização automática a cada 45s", "Auto-refresh every 45s", "Actualisation automatique toutes les 45 s")}
             >
-              <Zap className={cn("h-4 w-4", liveMode && "text-emerald-300")} />
+              <Activity className={cn("h-4 w-4", liveMode && "text-emerald-300")} />
             </Button>
             <Button
               size="sm"
@@ -464,7 +448,7 @@ export function AdminAuditPanel() {
 
         <div className="relative mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { label: t3("Total registos", "Total records", "Total enregistrements"), value: total, icon: Sparkles },
+            { label: t3("Total registos", "Total records", "Total enregistrements"), value: total, icon: SlidersHorizontal },
             { label: t3("Hoje", "Today", "Aujourd'hui"), value: stats.todayCount, icon: TrendingUp },
             { label: t3("Eventos relatório", "Report events", "Événements rapport"), value: stats.reports, icon: Activity },
             { label: t3("Actores activos", "Active actors", "Acteurs actifs"), value: stats.actors, icon: Users },
@@ -513,7 +497,7 @@ export function AdminAuditPanel() {
               <div key={day.key} className="flex flex-1 flex-col items-center gap-1.5">
                 <span className="text-[10px] font-semibold text-zinc-500">{day.count || ""}</span>
                 <div
-                  className="va-audit-spark-bar w-full origin-bottom rounded-t-md bg-gradient-to-t from-emerald-700 to-teal-400"
+                  className="va-audit-spark-bar w-full origin-bottom rounded-t-md bg-gradient-to-t from-emerald-700 to-emerald-600"
                   style={{
                     height: `${Math.max(8, (day.count / maxDaily) * 72)}px`,
                     animationDelay: `${i * 60}ms`,

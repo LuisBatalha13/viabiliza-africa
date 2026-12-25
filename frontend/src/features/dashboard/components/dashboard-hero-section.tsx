@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, FolderKanban, Layers, Plus, Share2, Shield, Sparkles, TrendingDown, TrendingUp, Wallet } from "lucide-react";
+import { ArrowUpRight, FolderKanban, Layers, Plus, Share2, Shield, SlidersHorizontal, TrendingDown, TrendingUp, Wallet } from "lucide-react";
 
 import { DashboardActionButton } from "@/features/dashboard/components/dashboard-action-button";
 import { Sparkline } from "@/features/dashboard/components/sparkline";
@@ -161,7 +161,7 @@ export function DashboardHeroSection({
 
   return (
     <section ref={ref} className="relative mb-2" data-tour="dashboard-hero">
-      <div className="relative overflow-hidden rounded-2xl shadow-xl shadow-teal-950/25 ring-1 ring-black/5">
+      <div className="relative overflow-hidden rounded-2xl shadow-xl shadow-sm ring-1 ring-black/5">
         {isWelcome ? (
           <div className="pointer-events-none absolute -inset-1 rounded-[1.1rem] va-welcome-hero-glow" aria-hidden />
         ) : null}
@@ -178,11 +178,11 @@ export function DashboardHeroSection({
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded-full border border-white/12 bg-white/8 px-2 py-0.5 text-[10px] font-semibold text-teal-100/90 backdrop-blur-sm">
-                  <Sparkles className={cn("h-2.5 w-2.5 text-teal-300", isWelcome && "va-welcome-sparkle")} />
+                  <SlidersHorizontal className={cn("h-2.5 w-2.5 text-teal-300", isWelcome && "va-welcome-sparkle")} />
                   {isWelcome ? t("onboarding.welcomeBadge") : t("dashboard.hero.badge")}
                 </span>
                 <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300/90">
-                  <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-600" />
                   {t("dashboard.hero.live")}
                 </span>
                 <span className="text-[10px] font-medium text-white/45">{planName}</span>
@@ -199,7 +199,7 @@ export function DashboardHeroSection({
                 <DashboardActionButton
                   href="/projects/new"
                   variant="primary"
-                  className="inline-flex items-center gap-1.5 text-sm shadow-lg shadow-teal-900/30"
+                  className="inline-flex items-center gap-1.5 text-sm shadow-lg shadow-sm"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   {t("dashboard.new")}
@@ -209,7 +209,7 @@ export function DashboardHeroSection({
                 <DashboardActionButton
                   href="/admin"
                   variant="secondary"
-                  className="inline-flex items-center gap-1.5 text-sm !border-teal-400/40 !bg-teal-950/40 !text-teal-200 hover:!border-teal-300 hover:!bg-teal-900/50 shadow-md"
+                  className="inline-flex items-center gap-1.5 text-sm !border-emerald-600/40 !bg-teal-950/40 !text-teal-200 hover:!border-teal-300 hover:!bg-teal-900/50 shadow-md"
                 >
                   <Shield className="h-3.5 w-3.5 text-teal-300" />
                   {t("nav.adminConsole")}

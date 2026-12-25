@@ -54,8 +54,8 @@ export function Tabs({
               "shrink-0 whitespace-nowrap rounded-lg font-medium transition-colors duration-200",
               dense ? "px-2.5 py-1.5 text-xs" : "px-3.5 py-2 text-sm",
               active === tab.id
-                ? "bg-teal-600 text-white shadow-sm shadow-teal-600/25"
-                : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900",
+                ? "bg-emerald-700 text-white shadow-xs"
+                : "text-zinc-600 hover:bg-black/[0.04] hover:text-zinc-900",
             )}
           >
             {tab.label}

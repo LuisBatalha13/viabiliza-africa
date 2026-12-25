@@ -70,7 +70,7 @@ export function BrandPageLoader({
             aria-hidden
             className={cn(
               "brand-loader-ring absolute inset-0 rounded-full",
-              effTheme === "dark" ? "border-teal-400/25" : "border-teal-600/20",
+              effTheme === "dark" ? "border-emerald-600/25" : "border-teal-600/20",
             )}
           />
           <div className="brand-loader-logo relative rounded-2xl px-2 py-1">
@@ -88,7 +88,7 @@ export function BrandPageLoader({
             <div
               className={cn(
                 "brand-loader-bar h-full w-1/3 rounded-full",
-                effTheme === "dark" ? "bg-teal-400" : "bg-teal-600",
+                effTheme === "dark" ? "bg-emerald-600" : "bg-teal-600",
               )}
             />
           </div>

@@ -1,20 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import {
-  Banknote,
-  FileBarChart,
-  FileText,
-  Mail,
-  Printer,
-  RefreshCw,
-  Settings,
-  Share2,
-  Shield,
-  Sparkles,
-  Trash2,
-  Upload,
-  UserCog,
-  Wallet,
-} from "lucide-react";
+import { Banknote, FileBarChart, FileText, Mail, Printer, RefreshCw, Settings, Share2, Shield, SlidersHorizontal, Trash2, Upload, UserCog, Wallet } from "lucide-react";
 
 import { getIntlLocale, type AppLocale } from "@/i18n";
 import { tri } from "@/i18n/tri";
@@ -106,7 +91,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
     labelPt: "Scraping concluído",
     labelEn: "Scraping completed",
     labelFr: "Scraping terminé",
-    icon: Sparkles,
+    icon: SlidersHorizontal,
     tone: "cyan",
     category: "ingestion",
   },
@@ -130,7 +115,7 @@ const ACTION_MAP: Record<string, AuditActionMeta> = {
     labelPt: "Registo criado",
     labelEn: "Record created",
     labelFr: "Enregistrement créé",
-    icon: Sparkles,
+    icon: SlidersHorizontal,
     tone: "emerald",
     category: "other",
   },
@@ -184,9 +169,9 @@ const TONE_CLASS: Record<string, { bg: string; text: string; ring: string; dot: 
   amber: { bg: "bg-amber-100", text: "text-amber-800", ring: "ring-amber-200", dot: "bg-amber-500" },
   teal: { bg: "bg-teal-100", text: "text-teal-800", ring: "ring-teal-200", dot: "bg-teal-500" },
   orange: { bg: "bg-orange-100", text: "text-orange-800", ring: "ring-orange-200", dot: "bg-orange-500" },
-  cyan: { bg: "bg-cyan-100", text: "text-cyan-800", ring: "ring-cyan-200", dot: "bg-cyan-500" },
+  cyan: { bg: "bg-cyan-100", text: "text-cyan-800", ring: "ring-cyan-200", dot: "bg-teal-700" },
   sky: { bg: "bg-sky-100", text: "text-sky-800", ring: "ring-sky-200", dot: "bg-sky-500" },
-  lime: { bg: "bg-lime-100", text: "text-lime-800", ring: "ring-lime-200", dot: "bg-lime-500" },
+  lime: { bg: "bg-lime-100", text: "text-lime-800", ring: "ring-lime-200", dot: "bg-emerald-700" },
   rose: { bg: "bg-rose-100", text: "text-rose-800", ring: "ring-rose-200", dot: "bg-rose-500" },
   slate: { bg: "bg-slate-100", text: "text-slate-800", ring: "ring-slate-200", dot: "bg-slate-500" },
   zinc: { bg: "bg-zinc-100", text: "text-zinc-800", ring: "ring-zinc-200", dot: "bg-zinc-500" },

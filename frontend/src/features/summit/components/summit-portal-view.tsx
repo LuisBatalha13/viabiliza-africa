@@ -3,25 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  Award,
-  Briefcase,
-  Building2,
-  Calendar,
-  ClipboardCheck,
-  ExternalLink,
-  Globe2,
-  Handshake,
-  KeyRound,
-  Lock,
-  LogOut,
-  MapPin,
-  ShieldCheck,
-  Sparkles,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { ArrowLeft, Award, Briefcase, Building2, Calendar, ClipboardCheck, ExternalLink, Globe2, Handshake, KeyRound, Lock, LogOut, MapPin, ShieldCheck, SlidersHorizontal, UserPlus, Users } from "lucide-react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { LocaleSelector } from "@/components/layout/locale-selector";
@@ -277,7 +259,7 @@ export function SummitPortalView() {
                 type="button"
                 onClick={() => setPortalMode("public")}
                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  portalMode === "public" ? "bg-amber-400 text-zinc-950" : "text-zinc-200 hover:text-white"
+                  portalMode === "public" ? "bg-amber-600 text-zinc-950" : "text-zinc-200 hover:text-white"
                 }`}
               >
                 {t3("Portal Público & Inscrições", "Public Portal & Submissions", "Portail Public & Inscriptions")}
@@ -308,7 +290,7 @@ export function SummitPortalView() {
             <div className="rounded-3xl bg-gradient-to-br from-[#07162c] via-[#0a233d] to-[#044d3c] p-7 text-white shadow-xl sm:p-10">
               <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
                 <div className="space-y-3 lg:col-span-8">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-400/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/40 bg-amber-600/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
                     <Calendar className="h-3.5 w-3.5" />
                     {t3(
                       "CARTA ESTRATÉGICA · PILOTO 2028 (2 DIAS · INFRAESTRUTURA 365 DIAS)",
@@ -538,7 +520,7 @@ export function SummitPortalView() {
             {/* Navegação interna filtrada pelo perfil do gestor */}
             <div className="flex flex-wrap gap-2">
               <Button type="button" size="sm" variant={staffTab === "overview" ? "primary" : "outline"} onClick={() => setStaffTab("overview")}>
-                <Sparkles className="h-3.5 w-3.5" />
+                <SlidersHorizontal className="h-3.5 w-3.5" />
                 {t3("Visão & Orçamento", "Overview & Budget", "Vue & Budget")}
               </Button>
               {perms.has("manage_delegates") || perms.has("view_analytics") ? (

@@ -2,20 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ArrowUpRight,
-  Building2,
-  FolderKanban,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Search,
-  Share2,
-  Sparkles,
-  Trash2,
-  UserPlus,
-  Users,
-} from "lucide-react";
+import { ArrowUpRight, Building2, FolderKanban, Pencil, Plus, RefreshCw, Search, Share2, SlidersHorizontal, Trash2, UserPlus, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -326,7 +313,7 @@ export function OfficeView({
             {canManage ? (
               <Button
                 size="sm"
-                className="h-8 bg-[#C6973F] px-2.5 text-[#0B1F3A] font-semibold hover:bg-amber-400 sm:px-3"
+                className="h-8 bg-[#C6973F] px-2.5 text-[#0B1F3A] font-semibold hover:bg-amber-600 sm:px-3"
                 onClick={() => {
                   setEditingClient(null);
                   setClientModalOpen(true);
@@ -357,7 +344,7 @@ export function OfficeView({
           <button
             type="button"
             onClick={() => setTab("clients")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#0B1F3A] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#0B1F3A] bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
               {tri(locale, "EMPRESAS PROMOTORAS", "PROMOTER COMPANIES", "ENTREPRISES PROMOTRICES")}
@@ -370,7 +357,7 @@ export function OfficeView({
           <button
             type="button"
             onClick={() => setTab("projects")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#C6973F] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#C6973F] bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
               {tri(locale, "PROJECTOS NA CARTEIRA", "PORTFOLIO STUDIES", "ÉTUDES EN PORTEFEUILLE")}
@@ -385,7 +372,7 @@ export function OfficeView({
           <button
             type="button"
             onClick={() => setTab("projects")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#2E75D3] bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#2E75D3] bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
               {tri(locale, "ACTIVOS / ANALISADOS", "ACTIVE / ANALYZED", "ACTIFS / ANALYSÉS")}
@@ -400,7 +387,7 @@ export function OfficeView({
           <button
             type="button"
             onClick={() => setTab("team")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-teal-600 bg-white p-3.5 text-left shadow-sm transition hover:border-teal-400"
+            className="rounded-xl border border-zinc-200 border-t-2 border-t-teal-600 bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
           >
             <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
               {tri(locale, "EQUIPA & PARTILHAS", "TEAM & SHARES", "ÉQUIPE & PARTAGES")}
@@ -505,7 +492,7 @@ export function OfficeView({
                       onClick={() => void syncFromExistingProjects()}
                       className="gap-1.5 border-amber-300 bg-amber-50 text-[#9A6F20] hover:bg-amber-100"
                     >
-                      <Sparkles className="h-3.5 w-3.5" />
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
                       <span>
                         {t("office.syncClients")} ({unlinkedCompanies})
                       </span>
@@ -551,7 +538,7 @@ export function OfficeView({
                             onClick={() => void syncFromExistingProjects()}
                             className="gap-2"
                           >
-                            <Sparkles className="h-4 w-4" />
+                            <SlidersHorizontal className="h-4 w-4" />
                             {t("office.syncClients")} ({unlinkedCompanies})
                           </Button>
                         ) : null}
@@ -567,7 +554,7 @@ export function OfficeView({
                     return (
                       <article
                         key={client.id}
-                        className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-teal-400 hover:shadow-md"
+                        className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-4 shadow-sm transition hover:border-emerald-600 hover:shadow-md"
                       >
                         <div>
                           <div className="flex items-start justify-between gap-2">

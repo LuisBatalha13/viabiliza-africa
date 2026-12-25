@@ -2,17 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  BookOpen,
-  Cpu,
-  Download,
-  FileText,
-  GraduationCap,
-  Search,
-  ShieldCheck,
-  Sparkles,
-} from "lucide-react";
+import { AlertTriangle, BookOpen, Cpu, Download, FileText, GraduationCap, Search, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -165,7 +155,7 @@ function AcademiaManualContent() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <GraduationCap className="h-5 w-5 text-amber-400" />
+              <GraduationCap className="h-5 w-5 text-amber-600" />
               <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
                 {manual.edition}
               </span>
@@ -190,7 +180,7 @@ function AcademiaManualContent() {
                 type="button"
                 onClick={() => setManualLang("pt")}
                 className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                  manualLang === "pt" ? "bg-amber-400 text-slate-950" : "text-white hover:bg-white/10"
+                  manualLang === "pt" ? "bg-amber-600 text-slate-950" : "text-white hover:bg-white/10"
                 }`}
               >
                 Português
@@ -199,7 +189,7 @@ function AcademiaManualContent() {
                 type="button"
                 onClick={() => setManualLang("en")}
                 className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                  manualLang === "en" ? "bg-amber-400 text-slate-950" : "text-white hover:bg-white/10"
+                  manualLang === "en" ? "bg-amber-600 text-slate-950" : "text-white hover:bg-white/10"
                 }`}
               >
                 English
@@ -208,7 +198,7 @@ function AcademiaManualContent() {
                 type="button"
                 onClick={() => setManualLang("fr")}
                 className={`rounded-md px-2.5 py-1 font-semibold transition ${
-                  manualLang === "fr" ? "bg-amber-400 text-slate-950" : "text-white hover:bg-white/10"
+                  manualLang === "fr" ? "bg-amber-600 text-slate-950" : "text-white hover:bg-white/10"
                 }`}
               >
                 Français
@@ -217,7 +207,7 @@ function AcademiaManualContent() {
 
             <Button
               size="sm"
-              className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300"
+              className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300"
               loading={downloadingKey === "pdf:full"}
               onClick={() => void handleExport("pdf")}
             >
@@ -261,7 +251,7 @@ function AcademiaManualContent() {
               : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
-          <ShieldCheck className="h-4 w-4 text-amber-400" />
+          <ShieldCheck className="h-4 w-4 text-amber-600" />
           {tri(locale, "Validation Lab (Auditoria Stata / R / EViews)", "Validation Lab (Stata / R / EViews / Gretl)", "Validation Lab (Audit Stata / R / EViews)")}
         </button>
       </div>
@@ -419,7 +409,7 @@ function AcademiaManualContent() {
                   {/* Worked Numerical Example */}
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3.5 text-xs">
                     <p className="flex items-center gap-1.5 font-bold text-emerald-950">
-                      <Sparkles className="h-3.5 w-3.5 text-emerald-700" />
+                      <SlidersHorizontal className="h-3.5 w-3.5 text-emerald-700" />
                       {topic.worked_example.title}
                     </p>
                     <p className="mt-1 text-slate-700">

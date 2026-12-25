@@ -25,10 +25,10 @@ export function BankFinIcon({
       className={cn(
         "bank-fin-icon inline-flex shrink-0 items-center justify-center rounded-xl shadow-md ring-2 ring-white/80",
         box,
-        tone === "teal" && "bg-gradient-to-br from-[var(--brand-teal)] to-teal-700 text-white shadow-teal-900/25",
-        tone === "rose" && "bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-rose-900/25",
+        tone === "teal" && "bg-gradient-to-br from-[var(--brand-teal)] to-teal-700 text-white shadow-sm",
+        tone === "rose" && "bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-sm",
         tone === "navy" && "bg-gradient-to-br from-[var(--brand-navy)] to-slate-900 text-white shadow-slate-900/30",
-        tone === "gold" && "bg-gradient-to-br from-[var(--brand-gold)] to-amber-600 text-[var(--brand-navy)] shadow-amber-900/20",
+        tone === "gold" && "bg-gradient-to-br from-[var(--brand-gold)] to-amber-600 text-[var(--brand-navy)] shadow-sm",
         pulse && "bank-fin-icon-pulse",
         className,
       )}

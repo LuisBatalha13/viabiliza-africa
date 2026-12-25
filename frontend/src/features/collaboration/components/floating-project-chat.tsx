@@ -1,16 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AtSign,
-  Bot,
-  ChevronDown,
-  MessageCircle,
-  Minimize2,
-  Send,
-  Users,
-  Zap,
-} from "lucide-react";
+import { AtSign, MessageSquare, ChevronDown, MessageCircle, Minimize2, Send, Users, Activity } from "lucide-react";
 
 import { PageLoader } from "@/components/ui/spinner";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -274,7 +265,7 @@ export function FloatingProjectChat() {
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
-                    <Bot className="h-4 w-4 text-amber-300" />
+                    <MessageSquare className="h-4 w-4 text-amber-300" />
                   </span>
                   <div>
                     <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100">
@@ -282,7 +273,7 @@ export function FloatingProjectChat() {
                       <span
                         className={cn(
                           "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-semibold",
-                          isLive ? "bg-emerald-400/25 text-emerald-100" : "bg-white/15 text-white/70",
+                          isLive ? "bg-emerald-600/25 text-emerald-100" : "bg-white/15 text-white/70",
                         )}
                       >
                         <span
@@ -341,7 +332,7 @@ export function FloatingProjectChat() {
             ) : null}
 
             <p className="relative mt-2 flex items-start gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] leading-snug text-emerald-50">
-              <Zap className="mt-0.5 h-3 w-3 shrink-0 text-amber-300" />
+              <Activity className="mt-0.5 h-3 w-3 shrink-0 text-amber-300" />
               {contextHint}
             </p>
 
@@ -406,7 +397,7 @@ export function FloatingProjectChat() {
               </div>
             ) : messages.length === 0 ? (
               <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
-                <Bot className="mb-2 h-10 w-10 text-emerald-600" />
+                <MessageSquare className="mb-2 h-10 w-10 text-emerald-600" />
                 <p className="text-sm font-medium text-zinc-700">{t("floatingChat.emptyTitle")}</p>
                 <p className="mt-1 text-xs text-zinc-500">{t("floatingChat.sendHint")}</p>
                 <p className="mt-2 text-[11px] font-medium text-emerald-700">{t("floatingChat.mentionHint")}</p>
@@ -561,7 +552,7 @@ export function FloatingProjectChat() {
                 className={cn(
                   "flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white shadow-lg transition",
                   draft.trim()
-                    ? "va-chat-send-ready bg-gradient-to-br from-amber-500 to-orange-500 shadow-amber-500/30 hover:from-amber-400 hover:to-orange-400"
+                    ? "va-chat-send-ready bg-gradient-to-br from-amber-500 to-orange-500 shadow-sm hover:from-amber-600 hover:to-orange-400"
                     : "bg-slate-300 shadow-none",
                   "disabled:cursor-not-allowed disabled:opacity-40",
                 )}
@@ -595,11 +586,11 @@ export function FloatingProjectChat() {
         aria-expanded={open}
       >
         {!open ? (
-          <span className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-amber-400/70 ring-offset-2 ring-offset-transparent" />
+          <span className="pointer-events-none absolute inset-0 rounded-full ring-2 ring-amber-600/70 ring-offset-2 ring-offset-transparent" />
         ) : null}
         <MessageCircle className={cn("h-7 w-7", !open && unread > 0 && "va-chat-icon-wiggle")} />
         {!open ? (
-          <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-900 shadow">
+          <span className="pointer-events-none absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-amber-600 px-2 py-0.5 text-[9px] font-black uppercase tracking-wider text-slate-900 shadow">
             Chat
           </span>
         ) : null}

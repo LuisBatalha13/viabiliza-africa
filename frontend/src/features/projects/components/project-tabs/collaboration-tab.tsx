@@ -264,7 +264,7 @@ export function CollaborationTab({ project }: { project: Project }) {
                   className={cn(
                     "flex max-h-[min(52vh,480px)] flex-col rounded-xl border p-2.5 transition",
                     COLUMN_STYLES[col.status],
-                    dragOver === col.status && "ring-2 ring-teal-400",
+                    dragOver === col.status && "ring-2 ring-emerald-600",
                   )}
                   onDragOver={(e) => {
                     e.preventDefault();

@@ -3,19 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardCheck,
-  FileDown,
-  GitPullRequest,
-  Lock,
-  Plus,
-  Rocket,
-  ShieldAlert,
-  TrendingUp,
-} from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, ClipboardCheck, FileDown, GitPullRequest, Lock, Plus, ArrowUpRight, ShieldAlert, TrendingUp } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -412,9 +400,9 @@ export function InvestControlProjectTab({
               <Button
                 onClick={() => void handleActivate()}
                 loading={activating}
-                className="bg-emerald-500 text-slate-950 hover:bg-emerald-400 font-bold"
+                className="bg-emerald-500 text-slate-950 hover:bg-emerald-600 font-bold"
               >
-                <Rocket className="h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4" />
                 {tri(
                   locale,
                   "Aprovar Estudo & Activar Terminal InvestControl 360",
@@ -439,7 +427,7 @@ export function InvestControlProjectTab({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#0B2265]/15 bg-gradient-to-r from-[#0B2265] via-[#102E7A] to-[#0f3d4c] p-4 text-white shadow-sm">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-emerald-400/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
+            <span className="rounded-full bg-emerald-600/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-200">
               {tri(locale, `Baseline v${baseline.version} Congelada`, `Baseline v${baseline.version} Frozen`, `Référentiel v${baseline.version} Figé`)}
             </span>
             <span className="text-[11px] text-slate-300">
@@ -484,7 +472,7 @@ export function InvestControlProjectTab({
             size="sm"
             onClick={() => void handleExportPdf()}
             loading={exporting}
-            className="bg-amber-400 text-slate-950 hover:bg-amber-300 font-semibold"
+            className="bg-amber-600 text-slate-950 hover:bg-amber-300 font-semibold"
           >
             <FileDown className="h-4 w-4" />
             PDF 360

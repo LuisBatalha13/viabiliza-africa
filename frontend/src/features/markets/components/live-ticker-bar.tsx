@@ -35,7 +35,7 @@ function formatTrend(delta: number | null | undefined) {
   if (delta > 0.005) {
     return {
       symbol: "▲",
-      cls: "text-emerald-400",
+      cls: "text-emerald-600",
       text: `+${delta.toFixed(2)}%`,
     };
   }
@@ -203,7 +203,7 @@ export function LiveMarketsTickerBar({
 
   const wrapperCls =
     variant === "terminal"
-      ? "va-preserve-ink sticky top-14 z-30 flex items-center gap-2 rounded-xl border border-amber-400/30 border-t-2 border-t-[#F5A623] bg-[#07162c]/95 px-3 py-2 text-xs text-white shadow-lg backdrop-blur-md"
+      ? "va-preserve-ink sticky top-14 z-30 flex items-center gap-2 rounded-xl border border-amber-600/30 border-t-2 border-t-[#F5A623] bg-[#07162c]/95 px-3 py-2 text-xs text-white shadow-lg backdrop-blur-md"
       : "va-preserve-ink sticky top-0 z-50 flex items-center gap-2 border-b border-[#0f294a] border-t-2 border-t-[#F5A623] bg-[#07162c] px-3 py-2 text-xs text-white shadow-sm";
 
   const renderItem = (it: TickerPillItem, copyTag: string) => {
@@ -258,8 +258,8 @@ export function LiveMarketsTickerBar({
       {/* Selo fixo da sessão à esquerda */}
       <div className="flex shrink-0 items-center gap-2 border-r border-white/15 pr-3">
         <span className="relative flex h-2 w-2">
-          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-600 opacity-75" />
+          <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
         </span>
         <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#F5A623]">
           {tri(locale, `SESSÃO ${dateLabel}`, `SESSION ${dateLabel}`, `SÉANCE ${dateLabel}`)}
@@ -298,7 +298,7 @@ export function LiveMarketsTickerBar({
           aria-label={paused ? tri(locale, "Retomar barra", "Resume ticker", "Reprendre") : tri(locale, "Pausar barra", "Pause ticker", "Pause")}
           title={paused ? tri(locale, "Retomar", "Resume", "Reprendre") : tri(locale, "Pausar", "Pause", "Pause")}
         >
-          {paused ? <Play className="h-3 w-3 text-emerald-400" /> : <Pause className="h-3 w-3 text-amber-300" />}
+          {paused ? <Play className="h-3 w-3 text-emerald-600" /> : <Pause className="h-3 w-3 text-amber-300" />}
         </button>
       </div>
     </div>

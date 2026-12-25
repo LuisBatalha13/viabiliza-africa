@@ -1,17 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import {
-  Building2,
-  CheckCircle2,
-  FileText,
-  Landmark,
-  MapPin,
-  Pencil,
-  Sparkles,
-  UserRound,
-  X,
-} from "lucide-react";
+import { Building2, CheckCircle2, FileText, Landmark, MapPin, Pencil, SlidersHorizontal, UserRound, X } from "lucide-react";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { Badge } from "@/components/ui/badge";
@@ -152,7 +142,7 @@ export function ProjectReviewModal({
         role="dialog"
         aria-modal
         aria-labelledby="review-modal-title"
-        className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-emerald-100/80 bg-gradient-to-b from-white to-emerald-50/30 shadow-2xl shadow-emerald-900/20 sm:rounded-3xl"
+        className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border border-emerald-100/80 bg-gradient-to-b from-white to-emerald-50/30 shadow-2xl shadow-sm sm:rounded-3xl"
       >
         <header className="relative overflow-hidden border-b border-emerald-100/80 px-6 py-5">
           
@@ -304,7 +294,7 @@ export function ProjectReviewModal({
             locale={locale}
             title={t3("Projecto de investimento", "Investment project", "Projet d'investissement")}
             subtitle={t3("Sector, montante e horizonte", "Sector, capital & horizon", "Secteur, montant et horizon")}
-            icon={<Sparkles className="h-5 w-5" />}
+            icon={<SlidersHorizontal className="h-5 w-5" />}
             accent="bg-gradient-to-r from-emerald-50/80 to-slate-50/50"
             onEdit={handleEdit}
           >

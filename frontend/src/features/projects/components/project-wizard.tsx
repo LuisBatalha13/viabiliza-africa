@@ -6,16 +6,7 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import {
-  ArrowLeft,
-  ArrowRight,
-  Building2,
-  FileText,
-  Landmark,
-  Sparkles,
-  UserRound,
-  Zap,
-} from "lucide-react";
+import { ArrowLeft, ArrowRight, Building2, FileText, Landmark, SlidersHorizontal, UserRound, Activity } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -82,7 +73,7 @@ const WIZARD_STEPS: FormStep[] = [
     id: "project",
     title: "Projecto",
     description: "Investimento e sector",
-    icon: <Sparkles className="h-5 w-5" />,
+    icon: <SlidersHorizontal className="h-5 w-5" />,
   },
   {
     id: "bank",
@@ -1069,7 +1060,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              <Zap className="h-3.5 w-3.5" />
+              <Activity className="h-3.5 w-3.5" />
               {tri(locale, "Criação Rápida (30s)", "Quick Study (30s)", "Création Rapide (30s)")}
             </button>
             <button
@@ -1081,7 +1072,7 @@ export function ProjectWizard({ project, prefill, onSuccess }: ProjectWizardProp
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              <Sparkles className="h-3.5 w-3.5" />
+              <SlidersHorizontal className="h-3.5 w-3.5" />
               {tri(locale, "Dossiê Bancário Completo (5 Passos)", "Full Bankable Dossier (5 Steps)", "Dossier Bancable Complet (5 Étapes)")}
             </button>
           </div>

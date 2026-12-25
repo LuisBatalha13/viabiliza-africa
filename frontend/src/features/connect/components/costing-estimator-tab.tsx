@@ -320,7 +320,7 @@ export function CostingEstimatorTab({
                 <Link
                   href={`/projects/new?sector=${encodeURIComponent(dynamicBudget.sector)}&country=${encodeURIComponent(dynamicBudget.country)}&province=${encodeURIComponent(dynamicBudget.province)}&currency=${encodeURIComponent(dynamicBudget.currency)}&investment_amount=${encodeURIComponent(String(Math.round(dynamicBudget.capex_total)))}&name=${encodeURIComponent(`${dynamicBudget.template_name} (${dynamicBudget.province})`)}`}
                 >
-                  <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
+                  <Button size="sm" className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300">
                     {tri(locale, "Criar Novo Projecto com Este Orçamento", "Create New Project with This Budget", "Créer un Projet avec ce Budget")}{" "}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
@@ -398,7 +398,7 @@ export function CostingEstimatorTab({
                 <Link
                   href={`/projects/new?sector=${encodeURIComponent(costingResult.sectorCode)}&country=${encodeURIComponent(costingResult.country)}&province=${encodeURIComponent(costingResult.province)}&currency=${encodeURIComponent(costingResult.currency)}&investment_amount=${encodeURIComponent(String(Math.round(costingResult.totalCost)))}&name=${encodeURIComponent(`${costingResult.projectTypeLabel} (${costingResult.province})`)}`}
                 >
-                  <Button size="sm" className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300">
+                  <Button size="sm" className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300">
                     {tri(locale, "Criar Projecto com Este Orçamento", "Create Project with This Budget", "Créer un Projet avec ce Budget")}{" "}
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Button>

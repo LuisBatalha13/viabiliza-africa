@@ -1,21 +1,21 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f1f5f9;
-  --foreground: #0f172a;
+  --background: #f6f7f6;
+  --foreground: #111312;
   --card: #ffffff;
-  --border: #e2e8f0;
-  --primary: #0d9488;
-  --primary-hover: #0f766e;
-  --muted: #64748b;
-  --muted-subtle: #94a3b8;
-  --accent-soft: #f0fdfa;
-  --accent-border: #99f6e4;
+  --border: rgba(17, 19, 18, 0.08);
+  --primary: #047857;
+  --primary-hover: #065f46;
+  --muted: #525b56;
+  --muted-subtle: #6b7570;
+  --accent-soft: #ecfdf5;
+  --accent-border: rgba(4, 120, 87, 0.18);
   /* Marca ViabilizA+ (partilhada com portal do banco e dashboard) */
-  --brand-navy: #011636;
-  --brand-teal: #00777f;
-  --brand-hero: #071612;
-  --brand-gold: #ffa900;
+  --brand-navy: #0c1715;
+  --brand-teal: #047857;
+  --brand-hero: #0e1412;
+  --brand-gold: #b45309;
 }
 
 @theme inline {
@@ -376,9 +376,8 @@ body {
 
   .auth-submit-btn:focus-visible {
     outline: none;
-    box-shadow:
-      0 14px 36px -10px rgba(0, 119, 127, 0.55),
-      0 0 0 3px rgba(255, 169, 0, 0.35),
+    box-shadow: 0 14px 36px -10px rgba(0, 119, 127, 0.55),
+      0 0 0 3px rgba(15, 23, 42, 0.14),
       0 0 0 5px rgba(1, 22, 54, 0.12);
   }
 
@@ -475,16 +474,14 @@ body {
 @keyframes auth-btn-breathe {
   0%,
   100% {
-    box-shadow:
-      0 12px 30px -10px rgba(0, 119, 127, 0.52),
-      0 8px 22px -8px rgba(255, 169, 0, 0.32),
+    box-shadow: 0 12px 30px -10px rgba(0, 119, 127, 0.52),
+      0 8px 22px -8px rgba(15, 23, 42, 0.14),
       0 4px 14px -6px rgba(1, 22, 54, 0.28),
       inset 0 1px 0 rgba(255, 255, 255, 0.28);
   }
   50% {
-    box-shadow:
-      0 18px 42px -6px rgba(0, 119, 127, 0.68),
-      0 12px 30px -4px rgba(255, 169, 0, 0.48),
+    box-shadow: 0 18px 42px -6px rgba(0, 119, 127, 0.68),
+      0 12px 30px -4px rgba(15, 23, 42, 0.14),
       0 0 32px 4px rgba(0, 119, 127, 0.22),
       inset 0 1px 0 rgba(255, 255, 255, 0.36);
   }
@@ -825,7 +822,7 @@ body {
     font-weight: 600;
     color: #fff;
     background: linear-gradient(105deg, #0d9488 0%, #10b981 50%, #14b8a6 100%);
-    box-shadow: 0 1px 3px rgba(13, 148, 136, 0.25);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
   }
 
   .va-btn-secondary {
@@ -859,7 +856,7 @@ body {
   }
 
   .va-btn-interactive.va-btn-primary:hover {
-    box-shadow: 0 4px 16px rgba(13, 148, 136, 0.35);
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.14);
   }
 
   .va-btn-interactive.va-btn-secondary:hover {
@@ -1424,7 +1421,7 @@ body {
     text-transform: uppercase;
     color: var(--brand-navy);
     background: linear-gradient(180deg, #ffd166 0%, var(--brand-gold) 100%);
-    box-shadow: 0 2px 8px rgba(255, 169, 0, 0.35);
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
   }
 
   .bank-portal-topbar {
@@ -2026,7 +2023,7 @@ body {
 
   .va-select-interactive:focus {
     border-color: var(--primary);
-    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.12);
   }
 
   .va-ripple-light {
@@ -2151,10 +2148,10 @@ body {
 @keyframes va-chat-send-glow {
   0%,
   100% {
-    box-shadow: 0 8px 20px rgba(245, 158, 11, 0.35);
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14);
   }
   50% {
-    box-shadow: 0 10px 28px rgba(245, 158, 11, 0.55);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14);
   }
 }
 
@@ -2501,10 +2498,10 @@ body {
 @keyframes va-donut-glow {
   0%,
   100% {
-    box-shadow: 0 0 0 rgba(13, 148, 136, 0);
+    box-shadow: 0 0 0 rgba(15, 23, 42, 0.00);
   }
   50% {
-    box-shadow: 0 0 28px rgba(13, 148, 136, 0.12);
+    box-shadow: 0 0 28px rgba(15, 23, 42, 0.12);
   }
 }
 

@@ -272,7 +272,7 @@ export function ReportBrandingModal({
                 type="checkbox"
                 checked={Boolean(branding.certified_joint_seal)}
                 onChange={(e) => setBranding((prev) => ({ ...prev, certified_joint_seal: e.target.checked }))}
-                className="rounded border-amber-400"
+                className="rounded border-amber-600"
               />
               {tri(
                 locale,

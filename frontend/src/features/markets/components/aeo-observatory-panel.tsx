@@ -304,7 +304,7 @@ export function AeoObservatoryPanel() {
             </Button>
             <Button
               size="sm"
-              className="bg-amber-400 font-semibold text-slate-950 hover:bg-amber-300"
+              className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300"
               onClick={() => void openApplyMacroModal()}
             >
               <Send className="h-3.5 w-3.5" /> {tri(locale, "Alimentar CRP/Macro no /ipo", "Feed CRP/Macro to /ipo", "Injecter CRP/Macro dans /ipo")}

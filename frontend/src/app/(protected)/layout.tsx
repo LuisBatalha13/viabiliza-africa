@@ -1,31 +1,31 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
+import { Menu } from "lucide-react";
 import {
-  Activity,
-  CalendarCheck2,
-  CandlestickChart,
-  CreditCard,
+  Bank,
   Briefcase,
-  FolderKanban,
-  Globe2,
-  Landmark,
-  LayoutDashboard,
-  Mail,
-  MapPin,
+  Buildings,
+  CalendarCheck,
+  ChartLineUp,
+  CreditCard,
+  EnvelopeSimple,
+  GearSix,
+  GlobeHemisphereWest,
+  Graph,
+  MapPinArea,
   Megaphone,
-  Menu,
-  Network,
-  ScrollText,
-  Settings,
+  Pulse,
+  Scroll,
   ShieldCheck,
   SlidersHorizontal,
-  TrendingUp,
+  SquaresFour,
+  TrendUp,
   Users,
-  UsersRound,
+  UsersThree,
   Wallet,
-} from "lucide-react";
+} from "@phosphor-icons/react";
 
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { AppHeaderActions } from "@/components/layout/app-header-actions";
@@ -60,25 +60,26 @@ export default function ProtectedLayout({
 
   const navItems = useMemo(() => {
     if (user?.role === "bank") {
-      return [{ href: "/financiador", label: t("nav.financier"), icon: Landmark }];
+      return [{ href: "/financiador", label: t("nav.financier"), icon: Bank }];
     }
     const isOfficeUser = user?.role === "financial" || user?.role === "admin";
+    type NavIcon = ComponentType<{ className?: string; weight?: "thin" | "light" | "regular" | "bold" | "fill" | "duotone" }>;
     const items: Array<{
       href: string;
       label: string;
-      icon: typeof LayoutDashboard;
+      icon: NavIcon;
       group?: "primary" | "ecosystem";
-      children?: Array<{ href: string; label: string; icon?: typeof LayoutDashboard; isCta?: boolean }>;
+      children?: Array<{ href: string; label: string; icon?: NavIcon; isCta?: boolean }>;
     }> = [
-      { href: "/dashboard", label: t("nav.dashboard"), icon: LayoutDashboard, group: "primary" },
-      { href: "/projects", label: t("nav.projects"), icon: FolderKanban, group: "primary" },
+      { href: "/dashboard", label: t("nav.dashboard"), icon: SquaresFour, group: "primary" },
+      { href: "/projects", label: t("nav.projects"), icon: Briefcase, group: "primary" },
     ];
 
     if (isOfficeUser) {
       items.push({
         href: "/escritorio",
         label: t("nav.myOffice"),
-        icon: Briefcase,
+        icon: Buildings,
         group: "primary",
       });
     }
@@ -90,14 +91,14 @@ export default function ProtectedLayout({
       group: "primary",
     });
 
-    items.push({ href: "/mercados", label: t("nav.markets"), icon: CandlestickChart, group: "ecosystem" });
-    items.push({ href: "/geo", label: "Geo-Intelligence", icon: MapPin, group: "ecosystem" });
-    items.push({ href: "/investcontrol", label: "InvestControl 360", icon: Activity, group: "ecosystem" });
-    items.push({ href: "/connect", label: t("nav.connect"), icon: Network, group: "ecosystem" });
+    items.push({ href: "/mercados", label: t("nav.markets"), icon: ChartLineUp, group: "ecosystem" });
+    items.push({ href: "/geo", label: "Geo-Intelligence", icon: MapPinArea, group: "ecosystem" });
+    items.push({ href: "/investcontrol", label: "InvestControl 360", icon: Pulse, group: "ecosystem" });
+    items.push({ href: "/connect", label: t("nav.connect"), icon: Graph, group: "ecosystem" });
     if (isOfficeUser || user?.role === "user") {
-      items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendingUp, group: "ecosystem" });
+      items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendUp, group: "ecosystem" });
     }
-    items.push({ href: "/importacoes", label: t("nav.imports"), icon: Globe2, group: "ecosystem" });
+    items.push({ href: "/importacoes", label: t("nav.imports"), icon: GlobeHemisphereWest, group: "ecosystem" });
     return items;
   }, [t, locale, user?.role]);
 
@@ -106,12 +107,13 @@ export default function ProtectedLayout({
     const depts = new Set(user?.admin_scope?.departments ?? []);
     const hasDept = (dept: string) => isSuper || depts.has("executive") || depts.has(dept as never);
 
-    const list: Array<{ href: string; label: string; icon: typeof Settings; dept?: string }> = [
-      { href: "/admin", label: t("nav.adminConsole"), icon: Settings },
+    type NavIcon = ComponentType<{ className?: string; weight?: "thin" | "light" | "regular" | "bold" | "fill" | "duotone" }>;
+    const list: Array<{ href: string; label: string; icon: NavIcon; dept?: string }> = [
+      { href: "/admin", label: t("nav.adminConsole"), icon: GearSix },
       {
         href: "/admin/parcerias-agenda",
         label: tri(locale, "Relações & Gantt", "Relations & Gantt", "Relations & Gantt"),
-        icon: CalendarCheck2,
+        icon: CalendarCheck,
         dept: "partnerships",
       },
       {
@@ -123,7 +125,7 @@ export default function ProtectedLayout({
       {
         href: "/admin/rh",
         label: tri(locale, "Recursos Humanos", "Human Resources", "Ressources Humaines"),
-        icon: UsersRound,
+        icon: UsersThree,
         dept: "hr",
       },
       {
@@ -135,14 +137,14 @@ export default function ProtectedLayout({
       {
         href: "/admin/marketing",
         label: tri(locale, "Marketing & Relações", "Marketing & Relations", "Marketing & Relations"),
-        icon: Mail,
+        icon: EnvelopeSimple,
         dept: "marketing",
       },
       { href: "/admin/promocoes", label: t("nav.promotions"), icon: Megaphone, dept: "marketing" },
       { href: "/admin/utilizadores", label: t("nav.users"), icon: Users, dept: "executive" },
-      { href: "/admin/escritorios", label: t("nav.offices"), icon: Briefcase, dept: "commercial" },
-      { href: "/admin/access-logs", label: t("nav.accessLogs"), icon: ScrollText, dept: "executive" },
-      { href: "/admin/instituicoes", label: t("nav.bankInstitutions"), icon: Landmark, dept: "partnerships" },
+      { href: "/admin/escritorios", label: t("nav.offices"), icon: Buildings, dept: "commercial" },
+      { href: "/admin/access-logs", label: t("nav.accessLogs"), icon: Scroll, dept: "executive" },
+      { href: "/admin/instituicoes", label: t("nav.bankInstitutions"), icon: Bank, dept: "partnerships" },
     ];
     return list.filter((it) => !it.dept || hasDept(it.dept));
   }, [t, locale, user?.role, user?.admin_scope]);

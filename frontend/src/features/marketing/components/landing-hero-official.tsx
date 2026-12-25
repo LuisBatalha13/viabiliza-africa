@@ -198,7 +198,7 @@ export function LandingHeroOfficial() {
                   <motion.div animate={reduce ? undefined : pulseGlow()} whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.97 }}>
                     <Link
                       href={slide.href}
-                      className="inline-flex items-center gap-2 rounded-md bg-[#047857] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-emerald-900/40"
+                      className="inline-flex items-center gap-2 rounded-md bg-[#047857] px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-sm"
                     >
                       {slide.cta}
                       <ArrowRight className="h-4 w-4" />

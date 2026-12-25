@@ -3,20 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  Activity,
-  Anchor,
-  Compass,
-  Factory,
-  Globe2,
-  Layers,
-  MapPin,
-  Navigation,
-  RefreshCw,
-  Route,
-  Sparkles,
-  Zap,
-} from "lucide-react";
+import { Activity, Anchor, Compass, Factory, Globe2, Layers, MapPin, Navigation, RefreshCw, Route, SlidersHorizontal } from "lucide-react";
 
 import { AfricaInteractiveMap } from "@/components/geo/africa-interactive-map";
 import { useI18n } from "@/components/providers/locale-provider";
@@ -386,7 +373,7 @@ export default function GeoIntelligencePage() {
         <Card className="space-y-4 p-4 lg:col-span-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
-              <Sparkles className="h-4 w-4 text-teal-600" />
+              <SlidersHorizontal className="h-4 w-4 text-teal-600" />
               {tri(locale, "Simulador de Implantação & Complementaridade", "Site Suitability & Synergy Simulator", "Simulateur d'Implantation & Synergies")}
             </div>
             <p className="text-xs text-zinc-500">
@@ -476,7 +463,7 @@ export default function GeoIntelligencePage() {
                 <span className="font-medium">
                   {tri(locale, "Índice de Adequação Espacial", "Spatial Suitability Score", "Indice d'Adéquation Spatiale")}
                 </span>
-                <span className="text-lg font-bold text-emerald-400">
+                <span className="text-lg font-bold text-emerald-600">
                   {simulation.suitability_score}/100
                 </span>
               </div>
@@ -574,7 +561,7 @@ export default function GeoIntelligencePage() {
                       <Link
                         key={syn.project_id}
                         href={`/projects/${syn.project_id}`}
-                        className="block rounded-lg border border-zinc-200 p-2 hover:border-teal-400 hover:bg-teal-50/40"
+                        className="block rounded-lg border border-zinc-200 p-2 hover:border-emerald-600 hover:bg-teal-50/40"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-zinc-900">{syn.project_name}</span>
@@ -702,7 +689,7 @@ export default function GeoIntelligencePage() {
               {portfolio?.ports.length ?? 0} {tri(locale, "portos marítimos monitorizados", "monitored maritime ports", "ports maritimes suivis")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <Zap className="h-3.5 w-3.5 text-emerald-600" />
+              <Activity className="h-3.5 w-3.5 text-emerald-600" />
               {tri(locale, "Rede eléctrica & água via Overpass OSM", "Power & water grid via OSM Overpass", "Réseau électrique & eau via OSM Overpass")}
             </span>
           </div>
@@ -721,7 +708,7 @@ export default function GeoIntelligencePage() {
             {filteredProjects.map((proj) => (
               <div
                 key={proj.id}
-                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3.5 text-xs transition hover:border-teal-400"
+                className="flex flex-col justify-between rounded-xl border border-zinc-200 bg-white p-3.5 text-xs transition hover:border-emerald-600"
               >
                 <div className="space-y-1.5">
                   <div className="flex items-start justify-between gap-2">

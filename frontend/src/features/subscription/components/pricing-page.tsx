@@ -2,16 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  Check,
-  Mail,
-  Megaphone,
-  Shield,
-  Sparkles,
-  X,
-  Zap,
-} from "lucide-react";
+import { ArrowRight, Check, Mail, Megaphone, Shield, SlidersHorizontal, X, Activity } from "lucide-react";
 import { BrandLogo } from "@/components/brand/brand-logo";
 import { LocaleSelector } from "@/components/layout/locale-selector";
 import { PageLoader } from "@/components/ui/spinner";
@@ -334,7 +325,7 @@ export function PricingPage() {
                   : ""}
               </p>
             </div>
-            <Sparkles className="hidden h-6 w-6 text-[#00777f] sm:block" />
+            <SlidersHorizontal className="hidden h-6 w-6 text-[#00777f] sm:block" />
           </div>
         </section>
       ) : null}
@@ -374,7 +365,7 @@ export function PricingPage() {
 
       <section className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
         <div className="mb-8 flex items-center gap-3">
-          <Zap className="h-5 w-5 text-[#ffa900]" />
+          <Activity className="h-5 w-5 text-[#ffa900]" />
           <h2 className="font-[family-name:var(--font-poppins)] text-2xl font-bold text-[#011636]">
             {t3("Planos ViabilizA+ África", "ViabilizA+ Africa Plans", "Offres ViabilizA+ Africa")}
           </h2>

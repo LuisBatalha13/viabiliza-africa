@@ -43,7 +43,7 @@ export function LegalDocumentPage({
 
         <div className="rounded-2xl border border-teal-100/80 bg-white p-6 shadow-sm sm:p-8">
           <div className="flex items-start gap-4">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-md shadow-teal-900/15">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-600 text-white shadow-md shadow-sm">
               <Icon className="h-6 w-6" />
             </div>
             <div>

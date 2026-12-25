@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { AlertCircle, CheckCircle2, Info, Sparkles } from "lucide-react";
+import { AlertCircle, CheckCircle2, Info, SlidersHorizontal } from "lucide-react";
 
 import { cn } from "@/lib/utils/cn";
 
@@ -27,7 +27,7 @@ const VARIANTS: Record<
     iconClass: "text-emerald-700 bg-white",
   },
   neutral: {
-    icon: Sparkles,
+    icon: SlidersHorizontal,
     className: "border-zinc-200/80 bg-gradient-to-r from-zinc-50/90 to-white",
     iconClass: "text-zinc-600 bg-white",
   },

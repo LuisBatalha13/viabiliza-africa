@@ -15,8 +15,8 @@ export function Card({
     <div
       className={cn(
         variant === "panel"
-          ? "va-project-panel rounded-xl border border-zinc-200/80 bg-white shadow-sm p-3 sm:p-4"
-          : "rounded-xl border bg-white p-5 shadow-sm",
+          ? "va-project-panel rounded-2xl border border-black/[0.08] bg-white/90 backdrop-blur-md shadow-[0_1px_3px_rgba(15,23,42,0.05)] p-3 sm:p-4"
+          : "rounded-2xl border border-black/[0.08] bg-white/88 backdrop-blur-md p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         className,
       )}
     >
@@ -49,7 +49,7 @@ export function CardHeader({
         {eyebrow ? (
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-700">{eyebrow}</p>
         ) : null}
-        <h2 className={cn("font-bold tracking-tight text-zinc-900", compact ? "text-base" : "text-lg")}>
+        <h2 className={cn("font-semibold tracking-[-0.02em] text-[#111312]", compact ? "text-base" : "text-lg")}>
           {title}
         </h2>
         {description ? (

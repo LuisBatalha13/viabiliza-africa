@@ -298,7 +298,7 @@ export function MorningCallStudio() {
 
         <div className="flex flex-wrap items-center gap-2.5 text-xs">
           <div className="inline-flex items-center gap-2 rounded-full border border-rose-500/60 bg-rose-950/70 px-3 py-1 font-semibold uppercase tracking-wider text-rose-100">
-            <span className={`h-2 w-2 rounded-full ${wat.isLive ? "bg-rose-500" : "bg-amber-400"}`} />
+            <span className={`h-2 w-2 rounded-full ${wat.isLive ? "bg-rose-500" : "bg-amber-600"}`} />
             {wat.isLive
               ? tri(locale, "EM DIRECTO · 08:00–09:15 WAT", "LIVE · 08:00–09:15 WAT", "EN DIRECT · 08:00–09:15 WAT")
               : tri(locale, "DIAS ÚTEIS · 08:00–09:15 WAT", "WEEKDAYS · 08:00–09:15 WAT", "JOURS OUVRABLES · 08:00–09:15 WAT")}

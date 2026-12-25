@@ -1011,7 +1011,7 @@ export function SectorDriversPanel({
                     type="checkbox"
                     checked={isPublicPpp}
                     onChange={(e) => setIsPublicPpp(e.target.checked)}
-                    className="h-3.5 w-3.5 rounded border-emerald-400 text-emerald-700"
+                    className="h-3.5 w-3.5 rounded border-emerald-600 text-emerald-700"
                   />
                   {tri(
                     locale,

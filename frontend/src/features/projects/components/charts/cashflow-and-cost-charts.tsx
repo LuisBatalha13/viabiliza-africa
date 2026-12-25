@@ -273,7 +273,7 @@ export function OperationalPerformanceBarChart({
         </h3>
         <div className="flex flex-wrap items-center gap-3 text-[11px] text-zinc-600">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
             {tri(effLocale, "Receita Total", "Total Revenue", "Revenu Total")}
           </span>
           <span className="inline-flex items-center gap-1.5">

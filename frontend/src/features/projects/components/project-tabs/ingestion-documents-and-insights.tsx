@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, QrCode, Sparkles } from "lucide-react";
+import { FileText, QrCode, SlidersHorizontal } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -171,7 +171,7 @@ export function IngestionInsightsSection({
       <div className="space-y-4">
         {canEdit ? (
           <Button loading={generatingInsights} size="sm" onClick={onGenerateInsights}>
-            <Sparkles className="h-4 w-4" /> {t("common.generate")}
+            <SlidersHorizontal className="h-4 w-4" /> {t("common.generate")}
           </Button>
         ) : null}
         {project.mission || project.vision ? (
