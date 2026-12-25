@@ -373,10 +373,11 @@ def _fetch_single_commodity(spec: dict[str, str], timeout: float) -> dict[str, A
         "source_provider": spec["source_provider"],
     }
     try:
+        c_range = "1mo" if spec["key"] == "brent" else "5d"
         row, _tk, err, _bars = _fetch_single_yahoo_quote(
             {"ticker": sym, "yahoo_symbol": sym, "currency": "USD"},
             timeout=timeout,
-            chart_range="5d",
+            chart_range=c_range,
         )
         if err or not row:
             return base
@@ -387,16 +388,23 @@ def _fetch_single_commodity(spec: dict[str, str], timeout: float) -> dict[str, A
         prev = float(prev_raw) if prev_raw is not None else None
         # Normalizar USX (cêntimos de USD) -> USD (ex.: KC=F Café retorna USX ~293.8 -> $2.94/lb)
         raw_ccy = str(row.get("quote_currency") or "").strip().upper()
-        if raw_ccy == "USX" or (sym == "KC=F" and px > 50.0):
-            px /= 100.0
-            if prev is not None:
-                prev /= 100.0
+        usx_scale = 0.01 if (raw_ccy == "USX" or (sym == "KC=F" and px > 50.0)) else 1.0
+        px *= usx_scale
+        if prev is not None:
+            prev *= usx_scale
         chg_pct = round(((px - prev) / prev) * 100.0, 2) if (prev is not None and prev > 0) else None
+        raw_hist = row.get("price_history") or []
+        hist_pts = [
+            {"label": str(h.get("label") or ""), "value": round(float(h["price"]) * usx_scale, 2)}
+            for h in raw_hist[-30:]
+            if h.get("price") is not None and float(h["price"]) > 0
+        ]
         base.update(
             {
                 "price": round(px, 2),
                 "prev_close": round(prev, 2) if prev is not None else None,
                 "change_pct": chg_pct,
+                "history": hist_pts,
                 "freshness": "delayed_15m",
                 "quality_class": "D2",
             }

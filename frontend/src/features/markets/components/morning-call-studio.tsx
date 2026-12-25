@@ -119,18 +119,51 @@ function DeltaPill({ value }: { value: number | null | undefined }) {
   );
 }
 
+type HistoryWindow = "3D" | "7D" | "1M";
+const HISTORY_WINDOWS: readonly HistoryWindow[] = ["3D", "7D", "1M"];
+const HISTORY_WINDOW_MS = 60_000; // 60 segundos por janela histórica (3D -> 7D -> 1M)
+
+function sliceHistoryWindow(
+  series: Array<{ label: string; value: number }> | undefined,
+  win: HistoryWindow,
+): Array<{ label: string; value: number }> {
+  if (!series || series.length === 0) return [];
+  const count = win === "3D" ? 3 : win === "7D" ? 7 : 30;
+  return series.slice(-count);
+}
+
+function computeWindowDelta(
+  series: Array<{ label: string; value: number }>,
+  fallbackDelta?: number | null,
+): number | null | undefined {
+  if (series.length >= 2) {
+    const first = series[0].value;
+    const last = series[series.length - 1].value;
+    if (first > 0 && Math.abs(last - first) > 1e-9) {
+      return ((last - first) / first) * 100;
+    }
+  }
+  return fallbackDelta;
+}
+
 /**
- * Mini gráfico de tendência estilo Yahoo Finance (área suave + linha base tracejada + ponto final).
- * Reflecte a direcção real da variação da sessão (verde subida, vermelho descida, neutro estável).
+ * Mini gráfico de tendência vivo estilo Yahoo Finance (3D / 7D / 1M).
+ * Desenha progressivamente o histórico real até ao estado actual do indicador.
  */
 function MiniTrendSparkline({
+  series,
+  windowKey,
   delta,
   seed = 1,
 }: {
+  series?: Array<{ label: string; value: number }>;
+  windowKey: HistoryWindow;
   delta?: number | null;
   seed?: number;
 }) {
-  const val = delta ?? 0;
+  const sliced = sliceHistoryWindow(series, windowKey);
+  const effDelta = computeWindowDelta(sliced, delta);
+  const val = effDelta ?? 0;
   const isUp = val > 0.005;
   const isDown = val < -0.005;
   const stroke = isUp ? "#34D399" : isDown ? "#F87171" : "#6EE7B7";
@@ -139,54 +172,72 @@ function MiniTrendSparkline({
     : isDown
       ? "rgba(239, 68, 68, 0.32)"
       : "rgba(110, 231, 183, 0.20)";
-  const gradId = `mcSpark-${seed}-${isUp ? "u" : isDown ? "d" : "n"}`;
+  const gradId = `mcSpark-${seed}-${windowKey}-${isUp ? "u" : isDown ? "d" : "n"}`;
 
-  // Deterministic micro-curve aligned to actual direction
-  const basePts = isUp
-    ? [24, 22, 23, 19, 20, 15, 17, 12, 13, 8, 9, 6]
-    : isDown
-      ? [7, 9, 8, 12, 11, 16, 15, 19, 18, 22, 21, 24]
-      : [16, 15, 16, 17, 15, 16, 15, 16, 16, 15, 16, 15];
+  let ys: number[];
+  if (sliced.length >= 2) {
+    const vals = sliced.map((p) => p.value);
+    const minV = Math.min(...vals);
+    const maxV = Math.max(...vals);
+    const span = maxV - minV;
+    ys =
+      span > 1e-9
+        ? vals.map((v) => 25 - ((v - minV) / span) * 20)
+        : vals.map(() => 15.5);
+  } else {
+    ys = isUp
+      ? [24, 21, 18, 15, 11, 7]
+      : isDown
+        ? [7, 10, 14, 17, 21, 24]
+        : [15.5, 15.5, 15.5, 15.5, 15.5, 15.5];
+  }
 
-  const shifted = basePts.map((y, idx) => {
-    const jitter = idx === 0 || idx === basePts.length - 1 ? 0 : (((idx * 7 + seed * 3) % 3) - 1);
-    return Math.max(4, Math.min(26, y + jitter));
-  });
-
-  const stepX = 72 / (shifted.length - 1);
-  const coords = shifted.map((y, i) => ({ x: 2 + i * stepX, y }));
+  const stepX = 76 / Math.max(1, ys.length - 1);
+  const coords = ys.map((y, i) => ({ x: 2 + i * stepX, y }));
   const linePts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
-  const areaPts = `2,28 ${linePts} 74,28`;
+  const areaPts = `2,28 ${linePts} 78,28`;
   const last = coords[coords.length - 1];
 
   return (
-    <svg viewBox="0 0 78 30" className="h-8 w-20 shrink-0" aria-hidden>
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={fillTop} />
-          <stop offset="100%" stopColor="rgba(0,0,0,0)" />
-        </linearGradient>
-      </defs>
-      <line
-        x1="2"
-        y1="26"
-        x2="74"
-        y2="26"
-        stroke="rgba(255,255,255,0.12)"
-        strokeDasharray="2 2"
-        strokeWidth="0.8"
-      />
-      <polygon points={areaPts} fill={`url(#${gradId})`} />
-      <polyline
-        fill="none"
-        stroke={stroke}
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        points={linePts}
-      />
-      <circle cx={last.x} cy={last.y} r="2.2" fill={stroke} />
-    </svg>
+    <div className="flex shrink-0 flex-col items-end gap-0.5">
+      <svg
+        key={`${seed}-${windowKey}-${sliced.length}`}
+        viewBox="0 0 82 30"
+        className="h-8 w-[84px] shrink-0"
+        aria-hidden
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={fillTop} />
+            <stop offset="100%" stopColor="rgba(0,0,0,0)" />
+          </linearGradient>
+        </defs>
+        <line
+          x1="2"
+          y1="26"
+          x2="78"
+          y2="26"
+          stroke="rgba(255,255,255,0.12)"
+          strokeDasharray="2 2"
+          strokeWidth="0.8"
+        />
+        <polygon points={areaPts} fill={`url(#${gradId})`} className="va-spark-area-live" />
+        <polyline
+          fill="none"
+          stroke={stroke}
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={linePts}
+          className="va-spark-path-live"
+        />
+        <circle cx={last.x} cy={last.y} r="2.4" fill={stroke} />
+      </svg>
+      <span className="font-mono text-[8px] font-semibold uppercase tracking-[0.12em] text-[#7D968C]">
+        {windowKey}
+        {sliced.length >= 2 && sliced[0].label ? ` · ${sliced[0].label}→${sliced[sliced.length - 1].label}` : ""}
+      </span>
+    </div>
   );
 }
 
@@ -281,8 +332,20 @@ export function MorningCallStudio() {
   const [themePlaying, setThemePlaying] = useState(false);
   const [themeVolume, setThemeVolume] = useState(0.65);
   const [goingLiveCue, setGoingLiveCue] = useState(false);
+  const [historyWindowIdx, setHistoryWindowIdx] = useState(0);
+  const [historyPinned, setHistoryPinned] = useState(false);
   const audioRef = useRef<MorningCallAudioController | null>(null);
   const cueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const historyWindow: HistoryWindow = HISTORY_WINDOWS[historyWindowIdx] ?? "3D";
+
+  useEffect(() => {
+    if (historyPinned) return undefined;
+    const timer = setInterval(() => {
+      setHistoryWindowIdx((prev) => (prev + 1) % HISTORY_WINDOWS.length);
+    }, HISTORY_WINDOW_MS);
+    return () => clearInterval(timer);
+  }, [historyPinned]);
 
   useEffect(() => {
     const engine = createMorningCallThemeEngine(process.env.NEXT_PUBLIC_MORNING_CALL_THEME_URL || null);
@@ -361,6 +424,11 @@ export function MorningCallStudio() {
 
   const wat = useMemo(() => computeClientWatState(nowMs), [nowMs]);
   const ind = snapshot?.indicators;
+  const hist = ind?.histories;
+
+  const brentWinDelta = computeWindowDelta(sliceHistoryWindow(hist?.brent, historyWindow), ind?.brent?.change_pct);
+  const ivabAoWinDelta = computeWindowDelta(sliceHistoryWindow(hist?.ivab_ao, historyWindow), ind?.ivab_ao?.change_1d_pct);
+  const ivabSadcWinDelta = computeWindowDelta(sliceHistoryWindow(hist?.ivab_sadc, historyWindow), ind?.ivab_sadc?.change_1d_pct);
 
   const youtubeUrl =
     snapshot?.social.youtube_url ||
@@ -548,12 +616,12 @@ export function MorningCallStudio() {
         {/* Main Broadcast Stage — Liquid Glass 2.0 Cards Floating Over Deep Moving Backdrop */}
         <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
           <div className="grid w-full items-center gap-5 lg:grid-cols-12">
-            {/* Left 3 Indicator Cards (with Yahoo-style Mini Trend Sparklines) */}
+            {/* Left 3 Indicator Cards (Animated 3D / 7D / 1M Yahoo-style Trend Sparklines) */}
             <div className="space-y-3 lg:col-span-3">
               <div className="va-mc-liquid-card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">BRENT OIL (BZ=F)</p>
-                  <DeltaPill value={ind?.brent?.change_pct} />
+                  <DeltaPill value={brentWinDelta} />
                 </div>
                 <div className="mt-1.5 flex items-end justify-between gap-2">
                   <div>
@@ -564,12 +632,15 @@ export function MorningCallStudio() {
                       {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
                     </p>
                   </div>
-                  <MiniTrendSparkline delta={ind?.brent?.change_pct} seed={1} />
+                  <MiniTrendSparkline series={hist?.brent} windowKey={historyWindow} delta={ind?.brent?.change_pct} seed={1} />
                 </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">USD / AOA</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">USD / AOA</p>
+                  <span className="font-mono text-[9px] font-semibold text-[#6EE7B7]">{historyWindow}</span>
+                </div>
                 <div className="mt-1.5 flex items-end justify-between gap-2">
                   <div>
                     <p className="font-mono text-xl font-bold tabular-nums text-white">
@@ -577,12 +648,15 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
                   </div>
-                  <MiniTrendSparkline delta={0} seed={2} />
+                  <MiniTrendSparkline series={hist?.usd_aoa} windowKey={historyWindow} delta={0} seed={2} />
                 </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">EUR / AOA</p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">EUR / AOA</p>
+                  <span className="font-mono text-[9px] font-semibold text-[#6EE7B7]">{historyWindow}</span>
+                </div>
                 <div className="mt-1.5 flex items-end justify-between gap-2">
                   <div>
                     <p className="font-mono text-xl font-bold tabular-nums text-white">
@@ -590,7 +664,7 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
                   </div>
-                  <MiniTrendSparkline delta={0} seed={3} />
+                  <MiniTrendSparkline series={hist?.eur_aoa} windowKey={historyWindow} delta={0} seed={3} />
                 </div>
               </div>
             </div>
@@ -715,6 +789,30 @@ export function MorningCallStudio() {
                         </button>
                       ))}
                     </div>
+
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] p-0.5 text-[10px] font-semibold">
+                      <span className="px-1.5 text-[#8FA89E]">{historyPinned ? "Fixo" : "Auto 60s"}</span>
+                      {HISTORY_WINDOWS.map((win, idx) => (
+                        <button
+                          key={win}
+                          type="button"
+                          onClick={() => {
+                            if (historyWindowIdx === idx && historyPinned) {
+                              setHistoryPinned(false);
+                            } else {
+                              setHistoryWindowIdx(idx);
+                              setHistoryPinned(true);
+                            }
+                          }}
+                          title={tri(locale, "Clique para fixar; clique novamente para Auto 60s", "Click to pin; click again for Auto 60s", "Cliquer pour fixer")}
+                          className={`rounded-md px-2 py-0.5 transition-colors ${
+                            historyWindow === win ? "bg-[#047857] text-white" : "text-[#B4BEB9] hover:text-white"
+                          }`}
+                        >
+                          {win}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
@@ -768,12 +866,12 @@ export function MorningCallStudio() {
               ) : null}
             </div>
 
-            {/* Right 3 Indicator Cards (symmetric Yahoo-style Mini Trend Sparklines) */}
+            {/* Right 3 Indicator Cards (Animated 3D / 7D / 1M Yahoo-style Trend Sparklines) */}
             <div className="space-y-3 lg:col-span-3">
               <div className="va-mc-liquid-card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">iVAB-AO (BODIVA)</p>
-                  <DeltaPill value={ind?.ivab_ao?.change_1d_pct} />
+                  <DeltaPill value={ivabAoWinDelta} />
                 </div>
                 <div className="mt-1.5 flex items-end justify-between gap-2">
                   <div>
@@ -782,18 +880,21 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">Índice Proprietário Angola</p>
                   </div>
-                  <MiniTrendSparkline delta={ind?.ivab_ao?.change_1d_pct} seed={4} />
+                  <MiniTrendSparkline series={hist?.ivab_ao} windowKey={historyWindow} delta={ind?.ivab_ao?.change_1d_pct} seed={4} />
                 </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">
-                  {ind?.bna_policy_rate_pct != null
-                    ? "TAXA BNA"
-                    : ind?.ao_bt_91d_pct != null
-                      ? "T-BILLS 91D (AO)"
-                      : "TAXA BNA / BT-91D"}
-                </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">
+                    {ind?.bna_policy_rate_pct != null
+                      ? "TAXA BNA"
+                      : ind?.ao_bt_91d_pct != null
+                        ? "T-BILLS 91D (AO)"
+                        : "TAXA BNA / BT-91D"}
+                  </p>
+                  <span className="font-mono text-[9px] font-semibold text-[#6EE7B7]">{historyWindow}</span>
+                </div>
                 <div className="mt-1.5 flex items-end justify-between gap-2">
                   <div>
                     <p className="font-mono text-xl font-bold tabular-nums text-white">
@@ -805,14 +906,14 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">Política Monetária · Luanda</p>
                   </div>
-                  <MiniTrendSparkline delta={0} seed={5} />
+                  <MiniTrendSparkline series={hist?.bna_policy_rate} windowKey={historyWindow} delta={0} seed={5} />
                 </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">SADC MARKETS (iVAB-SADC)</p>
-                  <DeltaPill value={ind?.ivab_sadc?.change_1d_pct} />
+                  <DeltaPill value={ivabSadcWinDelta} />
                 </div>
                 <div className="mt-1.5 flex items-end justify-between gap-2">
                   <div>
@@ -821,7 +922,7 @@ export function MorningCallStudio() {
                     </p>
                     <p className="mt-1 text-[10px] text-[#7D968C]">Compósito Regional SADC</p>
                   </div>
-                  <MiniTrendSparkline delta={ind?.ivab_sadc?.change_1d_pct} seed={6} />
+                  <MiniTrendSparkline series={hist?.ivab_sadc} windowKey={historyWindow} delta={ind?.ivab_sadc?.change_1d_pct} seed={6} />
                 </div>
               </div>
             </div>

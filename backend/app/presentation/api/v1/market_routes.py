@@ -1549,6 +1549,48 @@ def get_public_morning_call_snapshot():
             "currency": ix.get("currency"),
         }
 
+    def _idx_series(ix: dict[str, Any] | None) -> list[dict[str, Any]]:
+        if not ix:
+            return []
+        raw_s = ix.get("series") or []
+        out: list[dict[str, Any]] = []
+        for pt in raw_s[-30:]:
+            val = pt.get("value")
+            if val is None:
+                val = pt.get("level")
+            if val is None:
+                continue
+            try:
+                fv = float(val)
+                if fv > 0:
+                    out.append({"label": str(pt.get("label") or pt.get("date") or ""), "value": round(fv, 2)})
+            except (TypeError, ValueError):
+                continue
+        return out
+
+    def _const_series(val: float | None, n: int = 30) -> list[dict[str, Any]]:
+        if val is None:
+            return []
+        from datetime import timedelta
+        today = datetime.now(timezone.utc).date()
+        return [
+            {"label": (today - timedelta(days=n - 1 - i)).strftime("%d/%m"), "value": round(float(val), 2)}
+            for i in range(n)
+        ]
+
+    brent_hist = list((brent or {}).get("history") or [])
+    if not brent_hist and brent and brent.get("price") is not None:
+        brent_hist = _const_series(float(brent["price"]), n=7)
+
+    indicator_histories = {
+        "brent": brent_hist[-30:],
+        "usd_aoa": _const_series(round(usd_aoa, 2) if usd_aoa is not None else None, n=30),
+        "eur_aoa": _const_series(eur_aoa, n=30),
+        "ivab_ao": _idx_series(ivab_ao),
+        "bna_policy_rate": _const_series(ao_policy_rate, n=30),
+        "ivab_sadc": _idx_series(ivab_sadc),
+    }
+
     sadc_chg = float(ivab_sadc.get("change_1d_pct") or 0.0) if ivab_sadc else None
     if sadc_chg is None:
         sadc_sentiment = "—"
@@ -1594,6 +1636,7 @@ def get_public_morning_call_snapshot():
                 "ao_inflation_pct": ao_inflation,
                 "ao_bt_91d_pct": round(float(ao_bt_91["yield_pct"]), 2) if (ao_bt_91 and ao_bt_91.get("yield_pct") is not None) else None,
                 "ao_otnr_5y_pct": round(float(ao_otnr_5y["yield_pct"]), 2) if (ao_otnr_5y and ao_otnr_5y.get("yield_pct") is not None) else None,
+                "histories": indicator_histories,
             },
             "data_governance": {
                 "policy": "VFTA-DQ-001",

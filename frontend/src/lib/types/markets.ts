@@ -1025,6 +1025,14 @@ export interface MorningCallSnapshot {
     ao_inflation_pct: number | null;
     ao_bt_91d_pct: number | null;
     ao_otnr_5y_pct: number | null;
+    histories?: {
+      brent?: Array<{ label: string; value: number }>;
+      usd_aoa?: Array<{ label: string; value: number }>;
+      eur_aoa?: Array<{ label: string; value: number }>;
+      ivab_ao?: Array<{ label: string; value: number }>;
+      bna_policy_rate?: Array<{ label: string; value: number }>;
+      ivab_sadc?: Array<{ label: string; value: number }>;
+    };
   };
   data_governance: {
     policy: string;
