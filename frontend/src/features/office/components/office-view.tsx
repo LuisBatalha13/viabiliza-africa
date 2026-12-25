@@ -340,68 +340,77 @@ export function OfficeView({
         </div>
       </header>
 
-      {/* Torre de Controlo KPI Bento Strip — Stripe / Wise Frosted Glass */}
+      {/* Torre de Controlo KPI Bento Strip — Editorial Bento Glass */}
       {stats ? (
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
             onClick={() => setTab("clients")}
-            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
+            className="va-bento-card group p-4 text-left transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-[#047857]/40"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#6B7570]">
                 {tri(locale, "Empresas Promotoras", "Promoter Companies", "Entreprises Promotrices")}
               </p>
               <GlassIcon icon={Buildings} tone="slate" size="sm" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111312]">{clientsCount}</p>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <p className="mt-1.5 font-mono text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#111312]">{clientsCount}</p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.07]">
+              <div className="h-full rounded-full bg-[#0F1312]" style={{ width: `${Math.min(100, Math.max(12, clientsCount * 8))}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#525B56]">
               {tri(locale, "Clientes cadastrados no escritório", "Registered office clients", "Clients enregistrés au cabinet")}
             </p>
           </button>
           <button
             type="button"
             onClick={() => setTab("projects")}
-            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
+            className="va-bento-card group p-4 text-left transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-[#047857]/40"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#6B7570]">
                 {tri(locale, "Projectos na Carteira", "Portfolio Studies", "Études en Portefeuille")}
               </p>
-              <GlassIcon icon={Briefcase} tone="emerald" size="sm" />
+              <GlassIcon icon={Briefcase} tone="slate" size="sm" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111312]">
+            <p className="mt-1.5 font-mono text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#111312]">
               {stats.projects_count}
             </p>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.07]">
+              <div className="h-full rounded-full bg-[#047857]" style={{ width: `${Math.min(100, Math.max(12, stats.projects_count * 7))}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#525B56]">
               {tri(locale, "Estudos geridos no escritório", "Managed under this office", "Études gérées par ce cabinet")}
             </p>
           </button>
           <button
             type="button"
             onClick={() => setTab("projects")}
-            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
+            className="va-bento-card group p-4 text-left transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-[#047857]/40"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#6B7570]">
                 {tri(locale, "Activos / Analisados", "Active / Analyzed", "Actifs / Analysés")}
               </p>
               <GlassIcon icon={CheckCircle} tone="emerald" size="sm" />
             </div>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-emerald-700">
+            <p className="mt-1.5 font-mono text-2xl font-bold tracking-[-0.02em] tabular-nums text-[#047857]">
               {stats.active_projects_count ?? 0}
             </p>
-            <p className="mt-1 text-[11px] text-zinc-500">
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/[0.07]">
+              <div className="h-full rounded-full bg-[#047857]" style={{ width: `${Math.min(100, Math.max(10, Math.round(((stats.active_projects_count ?? 0) / Math.max(1, stats.projects_count)) * 100)))}%` }} />
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#525B56]">
               {tri(locale, "Em análise ou aprovação bancária", "Ready or in bank review", "En analyse ou validation bancaire")}
             </p>
           </button>
           <button
             type="button"
             onClick={() => setTab("team")}
-            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
+            className="va-bento-card group p-4 text-left transition-[transform,border-color] duration-150 hover:-translate-y-0.5 hover:border-[#047857]/40"
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.09em] text-[#6B7570]">
                 {tri(locale, "Equipa & Partilhas", "Team & Shares", "Équipe & Partages")}
               </p>
               <GlassIcon icon={UsersThree} tone="slate" size="sm" />
