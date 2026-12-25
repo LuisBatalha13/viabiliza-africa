@@ -15,8 +15,8 @@ export function Card({
     <div
       className={cn(
         variant === "panel"
-          ? "va-project-panel rounded-2xl border border-black/[0.08] bg-white/90 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(15,23,42,0.05)] p-3 sm:p-4 dark:border-white/[0.10] dark:bg-[#111715]/92"
-          : "rounded-2xl border border-black/[0.08] bg-[#FFFFFF]/90 backdrop-blur-xl p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_1px_3px_rgba(15,23,42,0.04)] dark:border-white/[0.10] dark:bg-[#111715]/92",
+          ? "va-project-panel va-bento-card p-3 sm:p-4"
+          : "va-glass-card p-5",
         className,
       )}
     >

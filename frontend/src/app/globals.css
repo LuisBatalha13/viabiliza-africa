@@ -898,18 +898,21 @@ html[data-theme-mode="dark"] .va-themed-shell table thead th {
   }
 
   .va-glass-card {
-    border-radius: 1rem;
-    border: 1px solid rgba(17, 19, 18, 0.08);
-    background: rgba(255, 255, 255, 0.90);
-    backdrop-filter: blur(20px);
-    -webkit-backdrop-filter: blur(20px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 3px rgba(15, 23, 42, 0.05);
+    border-radius: 1.125rem;
+    border: 1px solid rgba(255, 255, 255, 0.78);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 249, 248, 0.76) 100%);
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    box-shadow:
+      0 0 0 1px rgba(17, 19, 18, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 10px 28px -16px rgba(15, 23, 42, 0.10);
   }
 
   .va-obsidian-hero {
     position: relative;
     overflow: hidden;
-    border-radius: 1rem;
+    border-radius: 1.125rem;
     border: 1px solid rgba(255, 255, 255, 0.11);
     background: linear-gradient(180deg, rgba(16, 17, 18, 0.88) 0%, rgba(9, 10, 11, 0.94) 100%);
     backdrop-filter: blur(24px) saturate(140%);
@@ -921,46 +924,64 @@ html[data-theme-mode="dark"] .va-themed-shell table thead th {
   }
 
   .va-top-strip {
-    border-radius: 0.875rem;
-    border: 1px solid rgba(17, 19, 18, 0.08);
-    background: rgba(238, 241, 239, 0.88);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    border-radius: 1rem;
+    border: 1px solid rgba(255, 255, 255, 0.74);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.80) 0%, rgba(242, 246, 244, 0.70) 100%);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      0 0 0 1px rgba(17, 19, 18, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
   }
 
   .va-bento-shell {
-    border-radius: 1.25rem;
-    border: 1px solid rgba(17, 19, 18, 0.08);
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(22px);
-    -webkit-backdrop-filter: blur(22px);
+    border-radius: 1.375rem;
+    border: 1px solid rgba(255, 255, 255, 0.80);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(245, 248, 247, 0.74) 100%);
+    backdrop-filter: blur(30px) saturate(190%);
+    -webkit-backdrop-filter: blur(30px) saturate(190%);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.96),
-      0 10px 34px -18px rgba(15, 23, 42, 0.12);
+      0 0 0 1px rgba(17, 19, 18, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      0 14px 36px -18px rgba(15, 23, 42, 0.12);
   }
 
   .va-bento-card {
-    border-radius: 1rem;
-    border: 1px solid rgba(17, 19, 18, 0.08);
-    background: rgba(248, 250, 249, 0.88);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    border-radius: 1.0625rem;
+    border: 1px solid rgba(255, 255, 255, 0.76);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(247, 250, 249, 0.72) 100%);
+    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      0 0 0 1px rgba(17, 19, 18, 0.055),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 6px 20px -14px rgba(15, 23, 42, 0.08);
+  }
+
+  .va-themed-shell {
+    background-image: linear-gradient(180deg, #f3f6f4 0%, #eaf0ed 100%);
+  }
+
+  html[data-theme-mode="dark"] .va-themed-shell {
+    background-image: none;
   }
 
   html[data-theme-mode="dark"] .va-bento-shell {
-    border-color: rgba(255, 255, 255, 0.10);
-    background: rgba(15, 18, 17, 0.94);
+    border-color: rgba(255, 255, 255, 0.11);
+    background: linear-gradient(180deg, rgba(22, 27, 26, 0.88) 0%, rgba(14, 18, 17, 0.92) 100%);
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      inset 0 1px 0 rgba(255, 255, 255, 0.08),
       0 14px 36px -14px rgba(0, 0, 0, 0.45);
   }
 
   html[data-theme-mode="dark"] .va-bento-card {
     border-color: rgba(255, 255, 255, 0.09);
-    background: rgba(22, 26, 25, 0.86);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    background: linear-gradient(180deg, rgba(28, 34, 32, 0.82) 0%, rgba(20, 25, 24, 0.88) 100%);
+    backdrop-filter: blur(24px) saturate(155%);
+    -webkit-backdrop-filter: blur(24px) saturate(155%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   html[data-theme-mode="dark"] .va-obsidian-hero {
