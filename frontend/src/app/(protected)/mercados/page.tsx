@@ -398,34 +398,41 @@ export default function MercadosPage() {
         onSelectTicker={(tk) => void handleOpenCompany(tk)}
       />
 
-      {/* Terminal Header */}
-      <div className="va-obsidian-hero p-5">
+      {/* Terminal Header — Crisp Editorial Frosted Glass (Zero Heavy Black Slab) */}
+      <div className="va-bento-shell p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <CandlestickChart className="h-5 w-5 text-amber-600"/>
-              <h1 className="text-xl font-bold tracking-tight">ViabilizA+ Markets</h1>
-              <Badge variant="warning">Angola BODIVA + SADC</Badge>
-              <span className="rounded-full bg-emerald-600/20 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-200">
-                {tri(locale,"EOD · Delayed 15m · Boletins Oficiais","EOD · Delayed 15m · Official Bulletins","EOD · Différé 15m · Bulletins Officiels")}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-black/[0.08] bg-[#F4F6F5] text-[#047857] dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-[#6EE7B7]">
+                <CandlestickChart className="h-4.5 w-4.5" />
               </span>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="font-display text-xl font-bold tracking-[-0.02em] text-[#111312]">
+                    ViabilizA+ Markets
+                  </h1>
+                  <span className="rounded-lg border border-[#047857]/20 bg-[#ECFDF5] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#047857] dark:border-[#059669]/30 dark:bg-[#059669]/15 dark:text-[#6EE7B7]">
+                    BODIVA + SADC · EOD / 15m
+                  </span>
+                </div>
+                <p className="mt-0.5 max-w-2xl text-xs text-[#525B56]">
+                  {tri(
+                    locale,"Terminal institucional de cotações, múltiplos comparáveis (EV/EBITDA, P/E, P/BV) e curvas de dívida soberana para BODIVA (Angola), JSE, BVM, BSE, LuSE, NSX, SEM e bolsas pan-africanas.","Institutional equities, comparable valuation multiples (EV/EBITDA, P/E, P/BV), and sovereign yield curves across BODIVA, JSE, BVM, BSE, LuSE, NSX, SEM, NGX, CSE, and BVC.","Terminal institutionnel de cotations, multiples comparables (EV/EBITDA, P/E, P/BV) et courbes souveraines pour BODIVA (Angola), JSE, BVM, BSE, LuSE, NSX, SEM et bourses panafricaines.",
+                  )}
+                </p>
+              </div>
             </div>
-            <p className="max-w-2xl text-xs text-slate-200">
-              {tri(
-                locale,"Terminal institucional de cotações, múltiplos comparáveis (EV/EBITDA, P/E, P/BV) e curvas de dívida soberana para BODIVA (Angola), JSE, BVM, BSE, LuSE, NSX, SEM e bolsas pan-africanas.","Institutional equities, comparable valuation multiples (EV/EBITDA, P/E, P/BV), and sovereign yield curves across BODIVA, JSE, BVM, BSE, LuSE, NSX, SEM, NGX, CSE, and BVC.","Terminal institutionnel de cotations, multiples comparables (EV/EBITDA, P/E, P/BV) et courbes souveraines pour BODIVA (Angola), JSE, BVM, BSE, LuSE, NSX, SEM et bourses panafricaines.",
-              )}
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs">
-              <span className="text-slate-300">{tri(locale,"Moeda:","Currency:","Devise :")}</span>
+            <div className="flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-[#F4F6F5] px-2.5 py-1.5 text-xs dark:border-white/[0.10] dark:bg-white/[0.06]">
+              <span className="text-[#525B56]">{tri(locale,"Moeda:","Currency:","Devise :")}</span>
               <select
                 value={displayCurrency}
                 onChange={(e) => setDisplayCurrency(e.target.value)}
-                className="bg-transparent font-bold text-amber-300 focus:outline-none">
+                className="bg-transparent font-mono font-bold text-[#111312] focus:outline-none">
                 {DISPLAY_CURRENCIES.map((c) => (
-                  <option key={c} value={c} className="text-slate-900">
+                  <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
@@ -433,7 +440,7 @@ export default function MercadosPage() {
             </div>
 
             <Button
-              size="sm"variant="secondary"className="bg-white text-[#0B2265] hover:bg-slate-100"loading={syncing}
+              size="sm"variant="outline"className="border-black/[0.08] bg-white/90 text-[#111312] hover:bg-white dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-[#F3F6F4]"loading={syncing}
               onClick={() => void handleSyncLive()}
             >
               <RefreshCw className="h-3.5 w-3.5"/> {tri(locale,"Sincronizar Cotações","Sync 15m Feed","Synchro Cotations")}
@@ -450,60 +457,12 @@ export default function MercadosPage() {
               <FileSpreadsheet className="h-3.5 w-3.5"/> {tri(locale,"Importar Boletim BODIVA","Import BODIVA CSV/XLSX","Importer Bulletin BODIVA")}
             </Button>
             <Link
-              href="/academia?chapter=cap2_capm"className="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20">
-              <GraduationCap className="h-3.5 w-3.5 text-amber-300"/>
+              href="/academia?chapter=cap2_capm"className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#111312] transition-colors hover:bg-white dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-[#F3F6F4]">
+              <GraduationCap className="h-3.5 w-3.5 text-[#525B56]"/>
               <span>{tri(locale,"Manual CAPM","CAPM Manual","Manuel MEDAF")}</span>
             </Link>
           </div>
         </div>
-
-        {/* Summary KPI Strip */}
-        {summary ? (
-          <div className="mt-4 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale,"Capitalização Filtrada","Filtered Market Cap","Capitalisation Filtrée")}</p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-white">
-                {fmtCompact(summary.total_market_cap_display, overview?.display_currency || displayCurrency, intlLocale)}
-              </p>
-              <p className="text-[10px] text-slate-300">
-                {summary.total_companies} {tri(locale,"cotadas visíveis","listed equities","sociétés cotées")}
-                {refreshingOverview ?"· ...":""}
-              </p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale,"Mediana EV / EBITDA","Median EV / EBITDA","Médiane EV / EBITDA")}</p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-amber-300">
-                {summary.median_ev_ebitda.toFixed(2)}x
-              </p>
-              <p className="text-[10px] text-slate-300">P/E {summary.median_pe.toFixed(1)}x · P/BV {summary.median_pbv.toFixed(2)}x</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale,"Dividend Yield Mediano","Median Dividend Yield","Rendement Dividende Médian")}</p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-[#6EE7B7]">
-                {summary.median_dividend_yield_pct.toFixed(1)}%
-              </p>
-              <p className="text-[10px] text-slate-300">{tri(locale,"Retorno anual em dividendos","Annual dividend yield","Rendement annuel en dividendes")}</p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">
-                {tri(locale,"Angola OT-NR 5A (Rf AOA)","Angola OT-NR 5Y (Rf AOA)","Angola OT-NR 5A (Rf AOA)")}
-              </p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-white">
-                {summary.angola_otnr_5y_pct.toFixed(2)}%
-              </p>
-              <p className="text-[10px] text-slate-300">
-                {tri(locale,"OT-ME USD 5A:","OT-ME USD 5Y:","OT-ME USD 5A :")} {summary.angola_otme_usd_pct.toFixed(2)}%
-              </p>
-            </div>
-            <div className="rounded-xl bg-white/10 p-3">
-              <p className="text-[10px] font-semibold uppercase text-slate-300">{tri(locale,"Câmbio Pivot (USD)","Pivot FX Rate (USD)","Taux de Change Pivot (USD)")}</p>
-              <p className="mt-0.5 text-base font-bold tabular-nums text-white">
-                1 USD = {(overview?.fx_snapshot?.rates?.[displayCurrency] ?? 1).toLocaleString(intlLocale, { maximumFractionDigits: 2 })} {displayCurrency}
-              </p>
-              <p className="text-[10px] text-slate-300">{tri(locale,"Motor dinâmico fx_rates","Dynamic fx_rates engine","Moteur dynamique fx_rates")}</p>
-            </div>
-          </div>
-        ) : null}
       </div>
 
       {overview && !overview.has_full_access ? (
@@ -527,38 +486,42 @@ export default function MercadosPage() {
         </div>
       ) : null}
 
-      {/* Top-level 2-Pillar Switcher */}
+      {/* Top-level 2-Pillar Switcher — Crisp Frosted Glass (Zero Heavy Black Slabs) */}
       <div className="grid gap-3 sm:grid-cols-2">
         <button
           type="button"onClick={() => setPillar("capitals")}
-          className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
-            pillar ==="capitals"?"border-white/[0.12] bg-[#0F1312] text-white shadow-sm":"va-bento-card text-[#111312] hover:border-[#047857]/40"}`}
+          className={`flex items-center justify-between rounded-2xl border p-4 text-left transition-colors ${
+            pillar ==="capitals"
+              ?"border-[#047857] bg-[#ECFDF5]/75 text-[#111312] ring-1 ring-[#047857]/25 dark:border-[#059669]/50 dark:bg-[#059669]/15 dark:text-[#F3F6F4]"
+              :"va-bento-card text-[#111312] hover:border-[#047857]/40"}`}
         >
           <div>
-            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="capitals"?"text-[#6EE7B7]":"text-[#047857]"}`}>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#047857] dark:text-[#6EE7B7]">
               {tri(locale,"Pilar 1 · Mercados de Capitais","Pillar 1 · Capital Markets","Pilier 1 · Marchés de Capitaux")}
             </p>
-            <p className="mt-0.5 text-sm font-bold">
+            <p className="mt-0.5 font-display text-sm font-semibold">
               {tri(locale,"Acções BODIVA + SADC, Comps & Renda Fixa Soberana","BODIVA + SADC Equities, Comps & Sovereign Debt","Actions BODIVA + SADC, Comps & Dette Souveraine")}
             </p>
           </div>
-          <CandlestickChart className={`h-6 w-6 shrink-0 ${pillar ==="capitals"?"text-[#6EE7B7]":"text-[#047857]"}`} />
+          <CandlestickChart className="h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
         </button>
 
         <button
           type="button"onClick={() => setPillar("aeo")}
-          className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
-            pillar ==="aeo"?"border-white/[0.12] bg-[#0F1312] text-white shadow-sm":"va-bento-card text-[#111312] hover:border-[#047857]/40"}`}
+          className={`flex items-center justify-between rounded-2xl border p-4 text-left transition-colors ${
+            pillar ==="aeo"
+              ?"border-[#047857] bg-[#ECFDF5]/75 text-[#111312] ring-1 ring-[#047857]/25 dark:border-[#059669]/50 dark:bg-[#059669]/15 dark:text-[#F3F6F4]"
+              :"va-bento-card text-[#111312] hover:border-[#047857]/40"}`}
         >
           <div>
-            <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="aeo"?"text-[#6EE7B7]":"text-[#047857]"}`}>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-[#047857] dark:text-[#6EE7B7]">
               {tri(locale,"Pilar 2 · Observatório Económico (AEO)","Pillar 2 · Economic Observatory (AEO)","Pilier 2 · Observatoire Économique (AEO)")}
             </p>
-            <p className="mt-0.5 text-sm font-bold">
+            <p className="mt-0.5 font-display text-sm font-semibold">
               {tri(locale,"Policy Intelligence Engine (10 Índices), Simulador & Cenários","Policy Intelligence Engine (10 Indices), Simulator & Scenarios","Policy Intelligence Engine (10 Indices), Simulateur & Scénarios")}
             </p>
           </div>
-          <Globe2 className={`h-6 w-6 shrink-0 ${pillar ==="aeo"?"text-[#6EE7B7]":"text-[#047857]"}`} />
+          <Globe2 className="h-5 w-5 shrink-0 text-[#047857] dark:text-[#6EE7B7]" />
         </button>
       </div>
 
@@ -572,8 +535,8 @@ export default function MercadosPage() {
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"onClick={() => setExchange("ALL")}
-              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                exchange ==="ALL"?"bg-[#111312] text-white":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+              className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                exchange ==="ALL"?"bg-[#047857] text-white":"border border-black/[0.08] bg-white/85 text-[#525B56] hover:bg-white hover:text-[#111312]"}`}
             >
               {tri(locale,"Todas","All","Toutes")} ({overview?.summary.universe_total ?? 0})
             </button>
@@ -581,9 +544,9 @@ export default function MercadosPage() {
               <button
                 key={ex.code}
                 type="button"onClick={() => setExchange(ex.code)}
-                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
+                className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                   exchange === ex.code
-                    ?"bg-[#111312] text-white": ex.code ==="BODIVA"?"border border-black/[0.08] bg-white/90 text-[#111312] hover:bg-white":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                    ?"bg-[#047857] text-white":"border border-black/[0.08] bg-white/85 text-[#525B56] hover:bg-white hover:text-[#111312]"}`}
               >
                 {ex.code} ({ex.listed_count})
               </button>
@@ -635,15 +598,15 @@ export default function MercadosPage() {
             <button
               key={k}
               type="button"onClick={() => setTab(k)}
-              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                tab === k ?"bg-[#111312] text-white shadow-sm":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+              className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
+                tab === k ?"bg-[#047857] text-white shadow-xs":"border border-black/[0.08] bg-white/85 text-[#525B56] hover:bg-white hover:text-[#111312]"}`}
             >
               {label}
             </button>
           ))}
           <Link
-            href="/bolsa/morning-call"className="inline-flex items-center gap-1.5 rounded-lg border border-[#C6A43F]/60 bg-[#07162c] px-3.5 py-2 text-xs font-semibold text-[#F4E3A1] transition-colors hover:bg-[#0B2265]">
-            <span className="h-2 w-2 rounded-full bg-rose-500"/>
+            href="/bolsa/morning-call"className="inline-flex items-center gap-1.5 rounded-lg border border-black/[0.08] bg-white/90 px-3.5 py-2 text-xs font-semibold text-[#111312] transition-colors hover:border-[#047857]/40 hover:bg-white">
+            <span className="h-2 w-2 rounded-full bg-rose-600"/>
             Morning Call 08:00 WAT
           </Link>
         </div>

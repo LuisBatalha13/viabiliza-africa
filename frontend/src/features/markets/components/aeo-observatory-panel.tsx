@@ -304,7 +304,7 @@ export function AeoObservatoryPanel() {
             </Button>
             <Button
               size="sm"
-              className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-700"
+              className="bg-[#047857] font-semibold text-white hover:bg-[#065f46]"
               onClick={() => void openApplyMacroModal()}
             >
               <Send className="h-3.5 w-3.5" /> {tri(locale, "Alimentar CRP/Macro no /ipo", "Feed CRP/Macro to /ipo", "Injecter CRP/Macro dans /ipo")}
@@ -325,8 +325,8 @@ export function AeoObservatoryPanel() {
               key={k}
               type="button"
               onClick={() => setSubTab(k)}
-              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
-                subTab === k ? "bg-[#0B2265] text-white" : "bg-white text-slate-700 border border-slate-200 hover:bg-slate-100"
+              className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                subTab === k ? "bg-[#047857] text-white" : "border border-black/[0.08] bg-white/90 text-[#525B56] hover:bg-white hover:text-[#111312]"
               }`}
             >
               {lbl}
@@ -340,10 +340,10 @@ export function AeoObservatoryPanel() {
         <div className="space-y-4">
           {/* Macro Header Cards */}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-            <div className="rounded-xl border border-[#0B2265]/30 bg-[#0B2265] p-3.5 text-white">
-              <p className="text-[10px] font-semibold uppercase text-amber-300">{tri(locale, "Índice Composto AEO", "Composite AEO Index", "Indice Composite AEO")}</p>
-              <p className="mt-1 text-2xl font-bold tabular-nums">{ps.overall_aeo_index} / 100</p>
-              <p className="text-[10px] text-slate-200">{localizeRiskBand(ps.risk_band_pt)}</p>
+            <div className="va-bento-card border-[#047857]/30 bg-[#ECFDF5]/70 p-3.5 dark:bg-[#059669]/15">
+              <p className="text-[10px] font-semibold uppercase text-[#047857] dark:text-[#6EE7B7]">{tri(locale, "Índice Composto AEO", "Composite AEO Index", "Indice Composite AEO")}</p>
+              <p className="mt-1 font-mono text-2xl font-bold tabular-nums text-[#111312]">{ps.overall_aeo_index} / 100</p>
+              <p className="text-[10px] text-[#525B56]">{localizeRiskBand(ps.risk_band_pt)}</p>
             </div>
             <div className="rounded-xl border border-slate-200 bg-white/90 backdrop-blur-xl p-3.5">
               <p className="text-[10px] font-semibold uppercase text-slate-500">{tri(locale, "PIB & Crescimento", "GDP & Growth", "PIB & Croissance")}</p>
@@ -367,10 +367,10 @@ export function AeoObservatoryPanel() {
               <p className="mt-1 text-lg font-bold text-slate-900 tabular-nums">{sel.reserves_months_imports.toFixed(1)} {tri(locale, "meses", "months", "mois")}</p>
               <p className="text-[11px] text-slate-600">{tri(locale, "IDE", "FDI", "IDE")}: {sel.fdi_gdp_pct.toFixed(2)}% {tri(locale, "PIB", "GDP", "PIB")}</p>
             </div>
-            <div className="rounded-xl border border-amber-300 bg-amber-50/50 p-3.5">
-              <p className="text-[10px] font-semibold uppercase text-amber-900">{tri(locale, "Risco País (CAPM CRP)", "Country Risk (CAPM CRP)", "Risque Pays (MEDAF CRP)")}</p>
-              <p className="mt-1 text-lg font-bold text-amber-950 tabular-nums">{sel.country_risk_premium_pct.toFixed(2)}%</p>
-              <p className="text-[11px] text-amber-800">{tri(locale, "IVA", "VAT", "TVA")} {sel.vat_rate_pct}% · {tri(locale, "IRC", "CIT", "IS")} {sel.cit_rate_pct}%</p>
+            <div className="va-bento-card p-3.5">
+              <p className="text-[10px] font-semibold uppercase text-[#6B7570]">{tri(locale, "Risco País (CAPM CRP)", "Country Risk (CAPM CRP)", "Risque Pays (MEDAF CRP)")}</p>
+              <p className="mt-1 font-mono text-lg font-bold text-[#111312] tabular-nums">{sel.country_risk_premium_pct.toFixed(2)}%</p>
+              <p className="text-[11px] text-[#525B56]">{tri(locale, "IVA", "VAT", "TVA")} {sel.vat_rate_pct}% · {tri(locale, "IRC", "CIT", "IS")} {sel.cit_rate_pct}%</p>
             </div>
           </div>
 
