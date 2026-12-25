@@ -246,7 +246,7 @@ export function ImportsDashboardView() {
             <Button
               onClick={() => void handleEvaluateAlerts()}
               loading={evaluating}
-              className="bg-amber-600 text-slate-950 hover:bg-amber-300 font-semibold shadow-md"
+              className="bg-amber-600 text-slate-950 hover:bg-amber-700 font-semibold shadow-md"
             >
               <BellRing className="h-4 w-4" />
               {tri(locale, "Avaliar & Disparar Alertas", "Evaluate & Trigger Alerts", "Évaluer & Déclencher Alertes")}

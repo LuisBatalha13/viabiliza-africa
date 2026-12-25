@@ -238,7 +238,7 @@ function CoverMiniThumbnail({ preview }: { preview: ReportCoverModelOption["prev
           <div className="absolute inset-y-0 left-0 w-1.5 bg-gradient-to-b from-amber-500 via-red-700 to-amber-600" />
           <div className="mt-1.5 h-1.5 w-6 bg-white" />
           <div className="mt-0.5 h-1 w-4 bg-amber-300" />
-          <div className="absolute bottom-1 right-1 h-3 w-3 rotate-45 border border-amber-600/90 bg-amber-500/30" />
+          <div className="absolute bottom-1 right-1 h-3 w-3 rotate-45 border border-amber-600/90 bg-amber-700/30" />
         </div>
       )}
     </div>

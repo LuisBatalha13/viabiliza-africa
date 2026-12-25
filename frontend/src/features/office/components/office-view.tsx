@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUpRight, Building2, FolderKanban, Pencil, Plus, RefreshCw, Search, Share2, SlidersHorizontal, Trash2, UserPlus, Users } from "lucide-react";
+import { ArrowUpRight, Pencil, Plus, RefreshCw, Search, Share2, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Briefcase, Buildings, CheckCircle, UserPlus, UsersThree } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { GlassIcon } from "@/components/ui/glass-icon";
 import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { PageLoader } from "@/components/ui/spinner";
@@ -313,13 +315,13 @@ export function OfficeView({
             {canManage ? (
               <Button
                 size="sm"
-                className="h-8 bg-[#C6973F] px-2.5 text-[#0B1F3A] font-semibold hover:bg-amber-600 sm:px-3"
+                className="h-8 border border-white/15 bg-white/10 px-3 text-white font-semibold backdrop-blur-md hover:bg-white/18"
                 onClick={() => {
                   setEditingClient(null);
                   setClientModalOpen(true);
                 }}
               >
-                <Building2 className="h-4 w-4 sm:mr-1.5" />
+                <Buildings weight="duotone" className="h-4 w-4 sm:mr-1.5" />
                 <span>{t("office.addClient")}</span>
               </Button>
             ) : null}
@@ -329,7 +331,7 @@ export function OfficeView({
                   ? `/projects/new?client_id=${projectClientFilter}`
                   : "/projects/new"
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-bold text-[#011636] shadow-sm transition hover:bg-teal-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-semibold text-[#111312] shadow-xs transition-colors duration-150 hover:bg-zinc-100"
             >
               <Plus className="h-4 w-4" />
               <span>{t("office.newProject")}</span>
@@ -338,64 +340,76 @@ export function OfficeView({
         </div>
       </header>
 
-      {/* Torre de Controlo KPI Bento Strip */}
+      {/* Torre de Controlo KPI Bento Strip — Stripe / Wise Frosted Glass */}
       {stats ? (
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <button
             type="button"
             onClick={() => setTab("clients")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#0B1F3A] bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
+            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {tri(locale, "EMPRESAS PROMOTORAS", "PROMOTER COMPANIES", "ENTREPRISES PROMOTRICES")}
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">{clientsCount}</p>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                {tri(locale, "Empresas Promotoras", "Promoter Companies", "Entreprises Promotrices")}
+              </p>
+              <GlassIcon icon={Buildings} tone="slate" size="sm" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111312]">{clientsCount}</p>
+            <p className="mt-1 text-[11px] text-zinc-500">
               {tri(locale, "Clientes cadastrados no escritório", "Registered office clients", "Clients enregistrés au cabinet")}
             </p>
           </button>
           <button
             type="button"
             onClick={() => setTab("projects")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#C6973F] bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
+            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {tri(locale, "PROJECTOS NA CARTEIRA", "PORTFOLIO STUDIES", "ÉTUDES EN PORTEFEUILLE")}
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-[#0B1F3A]">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                {tri(locale, "Projectos na Carteira", "Portfolio Studies", "Études en Portefeuille")}
+              </p>
+              <GlassIcon icon={Briefcase} tone="emerald" size="sm" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111312]">
               {stats.projects_count}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-zinc-500">
               {tri(locale, "Estudos geridos no escritório", "Managed under this office", "Études gérées par ce cabinet")}
             </p>
           </button>
           <button
             type="button"
             onClick={() => setTab("projects")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-[#2E75D3] bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
+            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {tri(locale, "ACTIVOS / ANALISADOS", "ACTIVE / ANALYZED", "ACTIFS / ANALYSÉS")}
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-[#2E75D3]">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                {tri(locale, "Activos / Analisados", "Active / Analyzed", "Actifs / Analysés")}
+              </p>
+              <GlassIcon icon={CheckCircle} tone="emerald" size="sm" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-emerald-700">
               {stats.active_projects_count ?? 0}
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-zinc-500">
               {tri(locale, "Em análise ou aprovação bancária", "Ready or in bank review", "En analyse ou validation bancaire")}
             </p>
           </button>
           <button
             type="button"
             onClick={() => setTab("team")}
-            className="rounded-xl border border-zinc-200 border-t-2 border-t-teal-600 bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-600"
+            className="group rounded-2xl border border-black/[0.08] bg-white/88 p-4 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-[transform,border-color,box-shadow] duration-150 hover:-translate-y-0.5 hover:border-emerald-700/30 hover:shadow-md"
           >
-            <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {tri(locale, "EQUIPA & PARTILHAS", "TEAM & SHARES", "ÉQUIPE & PARTAGES")}
-            </p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-teal-800">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                {tri(locale, "Equipa & Partilhas", "Team & Shares", "Équipe & Partages")}
+              </p>
+              <GlassIcon icon={UsersThree} tone="slate" size="sm" />
+            </div>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-[-0.02em] tabular-nums text-[#111312]">
               {stats.members_count} <span className="text-sm font-medium text-zinc-400">/ {stats.shared_slots}</span>
             </p>
-            <p className="mt-0.5 text-[11px] text-zinc-500">
+            <p className="mt-1 text-[11px] text-zinc-500">
               {tri(locale, "Analistas e acessos activos", "Consultants & shared slots", "Analystes et accès actifs")}
             </p>
           </button>
@@ -415,7 +429,7 @@ export function OfficeView({
             className={cn("office-rail-link mb-1", tab === "clients" && "office-rail-link--active")}
             onClick={() => setTab("clients")}
           >
-            <Building2 className="h-4 w-4 shrink-0" />
+            <Buildings weight="duotone" className="h-[18px] w-[18px] shrink-0" />
             <span>{t("office.tabClients")}</span>
           </button>
           <button
@@ -423,7 +437,7 @@ export function OfficeView({
             className={cn("office-rail-link mb-1", tab === "projects" && "office-rail-link--active")}
             onClick={() => setTab("projects")}
           >
-            <FolderKanban className="h-4 w-4 shrink-0" />
+            <Briefcase weight="duotone" className="h-[18px] w-[18px] shrink-0" />
             <span>{t("office.tabProjects")}</span>
           </button>
           <button
@@ -431,7 +445,7 @@ export function OfficeView({
             className={cn("office-rail-link", tab === "team" && "office-rail-link--active")}
             onClick={() => setTab("team")}
           >
-            <Users className="h-4 w-4 shrink-0" />
+            <UsersThree weight="duotone" className="h-[18px] w-[18px] shrink-0" />
             <span>{t("office.tabTeam")}</span>
           </button>
           {canManage ? (
@@ -442,9 +456,9 @@ export function OfficeView({
                   setEditingClient(null);
                   setClientModalOpen(true);
                 }}
-                className="flex w-full items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:bg-zinc-50"
+                className="flex w-full items-center gap-2 rounded-xl border border-black/[0.08] bg-white/85 px-3 py-2 text-xs font-semibold text-zinc-800 backdrop-blur-sm transition-colors duration-150 hover:bg-zinc-50"
               >
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-teal-700" />
+                <Buildings weight="duotone" className="h-4 w-4 shrink-0 text-emerald-700" />
                 <span>{t("office.addClient")}</span>
               </button>
               <button
@@ -454,9 +468,9 @@ export function OfficeView({
                   setForm({ email: "", full_name: "", job_title: defaultJobTitle, notes: "" });
                   setMemberModal(true);
                 }}
-                className="flex w-full items-center gap-2 rounded-lg bg-[#0B1F3A] px-3 py-2 text-xs font-semibold text-white transition hover:bg-teal-800"
+                className="flex w-full items-center gap-2 rounded-xl bg-[#111715] px-3 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-zinc-800"
               >
-                <UserPlus className="h-3.5 w-3.5 shrink-0 text-[#C6973F]" />
+                <UserPlus weight="duotone" className="h-4 w-4 shrink-0 text-emerald-300" />
                 <span>{t("office.addProfessional")}</span>
               </button>
             </div>
@@ -515,7 +529,7 @@ export function OfficeView({
 
               {filteredClients.length === 0 ? (
                 <OfficeEmpty
-                  icon={Building2}
+                  icon={Buildings}
                   title={t("office.emptyClientsTitle")}
                   hint={t("office.emptyClientsHint")}
                   action={
@@ -730,7 +744,7 @@ export function OfficeView({
               </div>
               {filteredProjects.length === 0 ? (
                 <OfficeEmpty
-                  icon={FolderKanban}
+                  icon={Briefcase}
                   title={t("office.emptyProjectsTitle")}
                   hint={t("office.emptyProjects")}
                   action={
@@ -801,7 +815,7 @@ export function OfficeView({
               </div>
               {members.length === 0 ? (
                 <OfficeEmpty
-                  icon={Users}
+                  icon={UsersThree}
                   title={t("office.emptyTeamTitle")}
                   hint={t("office.emptyTeam")}
                   action={
@@ -1003,7 +1017,7 @@ function OfficeEmpty({
   hint,
   action,
 }: {
-  icon: typeof Users;
+  icon: typeof UsersThree;
   title: string;
   hint: string;
   action?: React.ReactNode;

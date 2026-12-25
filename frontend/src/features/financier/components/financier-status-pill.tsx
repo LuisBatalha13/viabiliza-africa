@@ -29,8 +29,8 @@ export function FinancierStatusPill({
       <span
         className={cn(
           "mr-1.5 h-1.5 w-1.5 rounded-full",
-          status === "on_track" && "bg-emerald-500",
-          status === "attention" && "bg-amber-500 animate-pulse",
+          status === "on_track" && "bg-emerald-700",
+          status === "attention" && "bg-amber-700 animate-pulse",
           status === "critical" && "bg-rose-500 animate-pulse",
         )}
       />

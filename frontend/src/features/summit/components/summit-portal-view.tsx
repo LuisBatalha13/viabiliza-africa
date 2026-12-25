@@ -271,7 +271,7 @@ export function SummitPortalView() {
                   if (!dashboard) void loadStaffWorkspace();
                 }}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                  portalMode === "staff" ? "bg-emerald-500 text-zinc-950" : "text-zinc-200 hover:text-white"
+                  portalMode === "staff" ? "bg-emerald-700 text-zinc-950" : "text-zinc-200 hover:text-white"
                 }`}
               >
                 <Lock className="h-3 w-3" />

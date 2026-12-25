@@ -36,7 +36,7 @@ type AeoSubTab = "indices" | "simulator" | "alerts";
 function scoreColor(val: number): string {
   if (val >= 70) return "bg-emerald-600";
   if (val >= 55) return "bg-blue-600";
-  if (val >= 42) return "bg-amber-500";
+  if (val >= 42) return "bg-amber-700";
   return "bg-rose-600";
 }
 
@@ -304,7 +304,7 @@ export function AeoObservatoryPanel() {
             </Button>
             <Button
               size="sm"
-              className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300"
+              className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-700"
               onClick={() => void openApplyMacroModal()}
             >
               <Send className="h-3.5 w-3.5" /> {tri(locale, "Alimentar CRP/Macro no /ipo", "Feed CRP/Macro to /ipo", "Injecter CRP/Macro dans /ipo")}

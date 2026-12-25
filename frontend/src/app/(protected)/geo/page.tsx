@@ -309,7 +309,7 @@ export default function GeoIntelligencePage() {
                 <span className="h-2 w-2 rounded-full bg-teal-600" /> {tri(locale, "Projectos", "Projects", "Projets")}
               </span>
               <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
-                <span className="h-2 w-2 rounded-full bg-amber-500" /> {tri(locale, "Portos", "Ports", "Ports")}
+                <span className="h-2 w-2 rounded-full bg-amber-700" /> {tri(locale, "Portos", "Ports", "Ports")}
               </span>
               <span className="inline-flex items-center gap-1 rounded bg-zinc-100 px-2 py-0.5">
                 <span className="h-2 w-2 rounded-full bg-red-600" /> {tri(locale, "Simulação", "Simulation", "Simulation")}

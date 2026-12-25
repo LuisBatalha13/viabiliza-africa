@@ -39,7 +39,7 @@ export function DashboardHeroBanner({
               {isWelcome ? t("dashboard.hero.welcomeBadge") : t("dashboard.hero.badge")}
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">
-              <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-700" />
               {t("dashboard.hero.live")}
             </span>
             <span className="text-[11px] font-medium text-[var(--muted)]">{planName}</span>

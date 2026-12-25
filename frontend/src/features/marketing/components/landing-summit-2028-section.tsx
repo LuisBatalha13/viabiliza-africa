@@ -180,7 +180,7 @@ export function LandingSummit2028Section() {
             <div className="pt-2">
               <Link
                 href="/summit"
-                className="inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition hover:bg-amber-300"
+                className="inline-flex items-center gap-2 rounded-full bg-amber-600 px-5 py-2.5 text-xs font-extrabold text-zinc-950 shadow-lg transition hover:bg-amber-700"
               >
                 {t3(
                   "Abrir Portal Oficial Summit 2028 (Inscrições, Projectos & Equipa)",

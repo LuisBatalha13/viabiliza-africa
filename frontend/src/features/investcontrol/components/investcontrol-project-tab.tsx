@@ -400,7 +400,7 @@ export function InvestControlProjectTab({
               <Button
                 onClick={() => void handleActivate()}
                 loading={activating}
-                className="bg-emerald-500 text-slate-950 hover:bg-emerald-600 font-bold"
+                className="bg-emerald-700 text-slate-950 hover:bg-emerald-600 font-bold"
               >
                 <ArrowUpRight className="h-4 w-4" />
                 {tri(
@@ -472,7 +472,7 @@ export function InvestControlProjectTab({
             size="sm"
             onClick={() => void handleExportPdf()}
             loading={exporting}
-            className="bg-amber-600 text-slate-950 hover:bg-amber-300 font-semibold"
+            className="bg-amber-600 text-slate-950 hover:bg-amber-700 font-semibold"
           >
             <FileDown className="h-4 w-4" />
             PDF 360
