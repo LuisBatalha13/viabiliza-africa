@@ -295,7 +295,7 @@ export function ComfarDashboardWorkspace({
                 className={cn(
                   "inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors",
                   active
-                    ? "border-[#111312] bg-[#111312] text-white dark:border-white dark:bg-[#F3F6F4] dark:text-[#111312]"
+                    ? "border-[#111312] bg-[#111312] text-white dark:border-[#059669] dark:bg-[#047857] dark:text-white"
                     : "va-header-pill border-black/[0.08] bg-white/85 text-[#525B56] hover:bg-white hover:text-[#111312] dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-[#B7C4BE] dark:hover:bg-white/[0.12] dark:hover:text-white",
                 )}
               >
