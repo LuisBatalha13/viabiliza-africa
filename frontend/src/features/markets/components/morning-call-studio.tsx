@@ -24,7 +24,7 @@ import { tri } from "@/i18n/tri";
 import { MorningCallHmiClock } from "@/features/markets/components/morning-call-hmi-clock";
 import { createMorningCallThemeEngine, type MorningCallAudioController } from "@/features/markets/lib/morning-call-audio";
 import { marketsApi } from "@/lib/api/markets-api";
-import type { MorningCallEpisode, MorningCallSnapshot } from "@/lib/types/markets";
+import type { MorningCallEpisode, MorningCallNewsItem, MorningCallSnapshot } from "@/lib/types/markets";
 import { safeFixed, safeLocale } from "@/lib/utils/number-format";
 
 const DEFAULT_CHAPTERS = [
@@ -124,8 +124,11 @@ const HISTORY_WINDOWS: readonly HistoryWindow[] = ["3D", "7D", "1M"];
 const HISTORY_WINDOW_MS = 60_000; // 60 segundos por janela histórica (3D -> 7D -> 1M)
 const SPARK_REPLAY_MS = 12_000; // Replay automático dos mini-gráficos a cada 12 segundos
 const ASSET_CATEGORY_MS = 30_000; // Rotação automática Energia -> Commodities -> Minerais a cada 30 segundos
+const RAIL_MODE_MS = 25_000; // Rotação híbrida A+B na coluna vertical direita a cada 25 segundos
 
 type AssetCategory = "energy" | "commodities" | "minerals";
+type RightRailMode = "mixed" | "indicators" | "news";
+const RIGHT_RAIL_MODES: readonly RightRailMode[] = ["mixed", "indicators", "news"];
 const ASSET_CATEGORIES: readonly AssetCategory[] = ["energy", "commodities", "minerals"];
 const ENERGY_KEYS = new Set(["brent", "wti", "gas", "heating_oil", "gasoline", "coal"]);
 const MINERAL_KEYS = new Set(["gold", "copper", "silver", "platinum", "palladium", "diamonds"]);
@@ -346,11 +349,14 @@ export function MorningCallStudio() {
   const [replayTick, setReplayTick] = useState(0);
   const [assetCategoryIdx, setAssetCategoryIdx] = useState(0);
   const [categoryPinned, setCategoryPinned] = useState(false);
+  const [railModeIdx, setRailModeIdx] = useState(0);
+  const [railPinned, setRailPinned] = useState(false);
   const audioRef = useRef<MorningCallAudioController | null>(null);
   const cueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const historyWindow: HistoryWindow = HISTORY_WINDOWS[historyWindowIdx] ?? "3D";
   const assetCategory: AssetCategory = ASSET_CATEGORIES[assetCategoryIdx] ?? "energy";
+  const railMode: RightRailMode = RIGHT_RAIL_MODES[railModeIdx] ?? "mixed";
 
   useEffect(() => {
     if (historyPinned) return undefined;
@@ -374,6 +380,14 @@ export function MorningCallStudio() {
     }, ASSET_CATEGORY_MS);
     return () => clearInterval(timer);
   }, [categoryPinned]);
+
+  useEffect(() => {
+    if (railPinned) return undefined;
+    const timer = setInterval(() => {
+      setRailModeIdx((prev) => (prev + 1) % RIGHT_RAIL_MODES.length);
+    }, RAIL_MODE_MS);
+    return () => clearInterval(timer);
+  }, [railPinned]);
 
   useEffect(() => {
     const engine = createMorningCallThemeEngine(process.env.NEXT_PUBLIC_MORNING_CALL_THEME_URL || null);
@@ -491,6 +505,114 @@ export function MorningCallStudio() {
   const selectedEmbedId = extractSafeYoutubeEmbedId(
     selectedEpisode?.youtube_video_id || selectedEpisode?.youtube_url || null,
   );
+
+  const newsItems: MorningCallNewsItem[] = snapshot?.news ?? [];
+
+  type RightRailItem =
+    | { kind: "indicator"; id: string; title: string; value: string; subtitle: string; badgeDelta?: number | null; showWindowTag?: boolean; series?: Array<{ label: string; value: number }>; fallbackDelta?: number | null; seed: number; isDisplay?: boolean }
+    | { kind: "news"; id: string; item: MorningCallNewsItem };
+
+  const unifiedIndicatorItems: RightRailItem[] = [
+    {
+      kind: "indicator",
+      id: "ind-ivab-ao",
+      title: "iVAB-AO (BODIVA)",
+      value: ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—",
+      subtitle: "Índice Proprietário Angola",
+      badgeDelta: ivabAoWinDelta,
+      series: hist?.ivab_ao,
+      fallbackDelta: ind?.ivab_ao?.change_1d_pct,
+      seed: 4,
+    },
+    {
+      kind: "indicator",
+      id: "ind-brent",
+      title: "BRENT OIL (BZ=F)",
+      value: ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—",
+      subtitle: ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible"),
+      badgeDelta: brentWinDelta,
+      series: hist?.brent,
+      fallbackDelta: ind?.brent?.change_pct,
+      seed: 1,
+    },
+    {
+      kind: "indicator",
+      id: "ind-bna",
+      title:
+        ind?.bna_policy_rate_pct != null
+          ? "TAXA BNA"
+          : ind?.ao_bt_91d_pct != null
+            ? "T-BILLS 91D (AO)"
+            : "TAXA BNA / BT-91D",
+      value:
+        ind?.bna_policy_rate_pct != null
+          ? `${safeFixed(ind.bna_policy_rate_pct, 2)}%`
+          : ind?.ao_bt_91d_pct != null
+            ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%`
+            : "—",
+      subtitle: "Política Monetária · Luanda",
+      showWindowTag: true,
+      series: hist?.bna_policy_rate,
+      fallbackDelta: 0,
+      seed: 5,
+    },
+    {
+      kind: "indicator",
+      id: "ind-usd-aoa",
+      title: "USD / AOA",
+      value: ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—",
+      subtitle: "BNA · Câmbio de Referência",
+      showWindowTag: true,
+      series: hist?.usd_aoa,
+      fallbackDelta: 0,
+      seed: 2,
+    },
+    {
+      kind: "indicator",
+      id: "ind-sadc",
+      title: "SADC MARKETS (iVAB-SADC)",
+      value: ind?.sadc_sentiment ?? "—",
+      subtitle: "Compósito Regional SADC",
+      badgeDelta: ivabSadcWinDelta,
+      series: hist?.ivab_sadc,
+      fallbackDelta: ind?.ivab_sadc?.change_1d_pct,
+      seed: 6,
+      isDisplay: true,
+    },
+    {
+      kind: "indicator",
+      id: "ind-eur-aoa",
+      title: "EUR / AOA",
+      value: ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—",
+      subtitle: "BNA · Câmbio de Referência",
+      showWindowTag: true,
+      series: hist?.eur_aoa,
+      fallbackDelta: 0,
+      seed: 3,
+    },
+  ];
+
+  const railStreamItems: RightRailItem[] = (() => {
+    if (railMode === "indicators") return unifiedIndicatorItems;
+    if (railMode === "news") {
+      if (newsItems.length > 0) {
+        return newsItems.map((n) => ({ kind: "news" as const, id: `news-${n.id}`, item: n }));
+      }
+      return unifiedIndicatorItems;
+    }
+    // Modo Híbrido A+B ("mixed"): intercala indicadores ao vivo com notícias de mercados (Angola, SADC, África, Mundo)
+    if (newsItems.length === 0) return unifiedIndicatorItems;
+    const out: RightRailItem[] = [];
+    const maxLen = Math.max(unifiedIndicatorItems.length, Math.min(newsItems.length, 8));
+    for (let i = 0; i < maxLen; i += 1) {
+      if (i < unifiedIndicatorItems.length) out.push(unifiedIndicatorItems[i]);
+      if (i < newsItems.length) out.push({ kind: "news", id: `mix-news-${newsItems[i].id}`, item: newsItems[i] });
+    }
+    return out;
+  })();
+
+  // Duração de 25s para o ciclo vertical (escala suavemente conforme o número de cards)
+  const verticalScrollDurationSec = Math.max(25, Math.round(railStreamItems.length * 4.2));
 
   const commodities = ind?.commodities ?? [];
   const resolveAssetCategory = (c: { key: string; category?: AssetCategory }): AssetCategory =>
@@ -663,64 +785,11 @@ export function MorningCallStudio() {
           </div>
         </header>
 
-        {/* Main Broadcast Stage — Liquid Glass 2.0 Cards Floating Over Deep Moving Backdrop */}
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
-          <div className="grid w-full items-center gap-5 lg:grid-cols-12">
-            {/* Left 3 Indicator Cards (Animated 3D / 7D / 1M Yahoo-style Trend Sparklines) */}
-            <div className="space-y-3 lg:col-span-3">
-              <div className="va-mc-liquid-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">BRENT OIL (BZ=F)</p>
-                  <DeltaPill value={brentWinDelta} />
-                </div>
-                <div className="mt-1.5 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-xl font-bold tabular-nums text-white">
-                      {ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}
-                    </p>
-                    <p className="mt-1 text-[10px] text-[#7D968C]">
-                      {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
-                    </p>
-                  </div>
-                  <MiniTrendSparkline series={hist?.brent} windowKey={historyWindow} delta={ind?.brent?.change_pct} seed={1} replayTick={replayTick} />
-                </div>
-              </div>
-
-              <div className="va-mc-liquid-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">USD / AOA</p>
-                  <span className="font-mono text-[9px] font-semibold text-[#6EE7B7]">{historyWindow}</span>
-                </div>
-                <div className="mt-1.5 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-xl font-bold tabular-nums text-white">
-                      {ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-                    </p>
-                    <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
-                  </div>
-                  <MiniTrendSparkline series={hist?.usd_aoa} windowKey={historyWindow} delta={0} seed={2} replayTick={replayTick} />
-                </div>
-              </div>
-
-              <div className="va-mc-liquid-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">EUR / AOA</p>
-                  <span className="font-mono text-[9px] font-semibold text-[#6EE7B7]">{historyWindow}</span>
-                </div>
-                <div className="mt-1.5 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-xl font-bold tabular-nums text-white">
-                      {ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-                    </p>
-                    <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
-                  </div>
-                  <MiniTrendSparkline series={hist?.eur_aoa} windowKey={historyWindow} delta={0} seed={3} replayTick={replayTick} />
-                </div>
-              </div>
-            </div>
-
-            {/* Center HMI Emerald Sweep Clock / Live Player */}
-            <div className="flex flex-col items-center text-center lg:col-span-6">
+        {/* Main Broadcast Stage — Left/Center HMI Stage + Right Infinite Vertical Live Rail */}
+        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-6 sm:px-6">
+          <div className="grid w-full items-center gap-6 lg:grid-cols-12">
+            {/* Left / Center Broadcast Stage (HMI Emerald Sweep Clock + Console + Presenter Space) */}
+            <div className="flex flex-col items-center text-center lg:col-span-7">
               <p className="font-display text-[11px] font-bold uppercase tracking-[0.22em] text-[#6EE7B7]">
                 {tri(
                   locale,
@@ -925,66 +994,142 @@ export function MorningCallStudio() {
               ) : null}
             </div>
 
-            {/* Right 3 Indicator Cards (Animated 3D / 7D / 1M Yahoo-style Trend Sparklines) */}
-            <div className="space-y-3 lg:col-span-3">
-              <div className="va-mc-liquid-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">iVAB-AO (BODIVA)</p>
-                  <DeltaPill value={ivabAoWinDelta} />
+            {/* Right Unified Infinite Vertical Stream Rail (Indicators + Market News · Hybrid A+B Auto 25s) */}
+            <aside className="flex flex-col lg:col-span-5">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="h-2 w-2 rounded-full bg-[#6EE7B7]" />
+                  <span className="font-mono text-[10px] font-bold uppercase tracking-[0.15em] text-[#A7F3D0]">
+                    {railMode === "indicators"
+                      ? tri(locale, "INDICADORES AO VIVO", "LIVE INDICATORS", "INDICATEURS EN DIRECT")
+                      : railMode === "news"
+                        ? tri(locale, "NOTÍCIAS · ANGOLA, SADC & MUNDO", "MARKET NEWS · ANGOLA, SADC & WORLD", "ACTUALITÉS · MARCHÉS")
+                        : tri(locale, "MISTO · INDICADORES & NOTÍCIAS", "HYBRID · INDICATORS & NEWS", "MIXTE · INDICATEURS & INFOS")}
+                  </span>
+                  <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#7D968C]">
+                    · {railPinned ? tri(locale, "Fixo", "Pinned", "Fixe") : "Auto 25s"}
+                  </span>
                 </div>
-                <div className="mt-1.5 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-xl font-bold tabular-nums text-white">
-                      {ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}
-                    </p>
-                    <p className="mt-1 text-[10px] text-[#7D968C]">Índice Proprietário Angola</p>
+
+                {!isBroadcast ? (
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] p-0.5 text-[10px] font-semibold">
+                    {(
+                      [
+                        { id: "mixed" as const, idx: 0, label: tri(locale, "Misto", "Mixed", "Mixte") },
+                        { id: "indicators" as const, idx: 1, label: tri(locale, "Indicadores", "Indicators", "Indices") },
+                        { id: "news" as const, idx: 2, label: tri(locale, "Notícias", "News", "Infos") },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          if (railMode === tab.id && railPinned) {
+                            setRailPinned(false);
+                          } else {
+                            setRailModeIdx(tab.idx);
+                            setRailPinned(true);
+                          }
+                        }}
+                        title={tri(locale, "Clique para fixar; clique novamente para Auto 25s", "Click to pin; click again for Auto 25s", "Cliquer pour fixer")}
+                        className={`rounded-md px-2 py-0.5 transition-colors ${
+                          railMode === tab.id ? "bg-[#047857] text-white" : "text-[#B4BEB9] hover:text-white"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
                   </div>
-                  <MiniTrendSparkline series={hist?.ivab_ao} windowKey={historyWindow} delta={ind?.ivab_ao?.change_1d_pct} seed={4} replayTick={replayTick} />
-                </div>
+                ) : null}
               </div>
 
-              <div className="va-mc-liquid-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">
-                    {ind?.bna_policy_rate_pct != null
-                      ? "TAXA BNA"
-                      : ind?.ao_bt_91d_pct != null
-                        ? "T-BILLS 91D (AO)"
-                        : "TAXA BNA / BT-91D"}
-                  </p>
-                  <span className="font-mono text-[9px] font-semibold text-[#6EE7B7]">{historyWindow}</span>
-                </div>
-                <div className="mt-1.5 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-xl font-bold tabular-nums text-white">
-                      {ind?.bna_policy_rate_pct != null
-                        ? `${safeFixed(ind.bna_policy_rate_pct, 2)}%`
-                        : ind?.ao_bt_91d_pct != null
-                          ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%`
-                          : "—"}
-                    </p>
-                    <p className="mt-1 text-[10px] text-[#7D968C]">Política Monetária · Luanda</p>
-                  </div>
-                  <MiniTrendSparkline series={hist?.bna_policy_rate} windowKey={historyWindow} delta={0} seed={5} replayTick={replayTick} />
-                </div>
-              </div>
+              <div className="va-mc-vertical-viewport h-[470px] w-full lg:h-[520px]">
+                <div
+                  key={`${railMode}-${railStreamItems.length}`}
+                  className="va-mc-vertical-track"
+                  style={{ ["--va-vscroll-duration" as string]: `${verticalScrollDurationSec}s` }}
+                >
+                  {[0, 1].map((dup) => (
+                    <div key={dup} className="flex flex-col gap-3 pb-3" aria-hidden={dup === 1}>
+                      {railStreamItems.map((entry) => {
+                        if (entry.kind === "indicator") {
+                          return (
+                            <div key={`${dup}-${entry.id}`} className="va-mc-liquid-card p-3.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">
+                                  {entry.title}
+                                </p>
+                                {entry.showWindowTag ? (
+                                  <span className="font-mono text-[9px] font-semibold text-[#6EE7B7]">{historyWindow}</span>
+                                ) : (
+                                  <DeltaPill value={entry.badgeDelta} />
+                                )}
+                              </div>
+                              <div className="mt-1.5 flex items-end justify-between gap-2">
+                                <div>
+                                  <p
+                                    className={
+                                      entry.isDisplay
+                                        ? "font-display text-lg font-bold text-white"
+                                        : "font-mono text-xl font-bold tabular-nums text-white"
+                                    }
+                                  >
+                                    {entry.value}
+                                  </p>
+                                  <p className="mt-1 text-[10px] text-[#7D968C]">{entry.subtitle}</p>
+                                </div>
+                                <MiniTrendSparkline
+                                  series={entry.series}
+                                  windowKey={historyWindow}
+                                  delta={entry.fallbackDelta}
+                                  seed={entry.seed + dup * 10}
+                                  replayTick={replayTick}
+                                />
+                              </div>
+                            </div>
+                          );
+                        }
 
-              <div className="va-mc-liquid-card p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">SADC MARKETS (iVAB-SADC)</p>
-                  <DeltaPill value={ivabSadcWinDelta} />
-                </div>
-                <div className="mt-1.5 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="font-display text-lg font-bold text-white">
-                      {ind?.sadc_sentiment ?? "—"}
-                    </p>
-                    <p className="mt-1 text-[10px] text-[#7D968C]">Compósito Regional SADC</p>
-                  </div>
-                  <MiniTrendSparkline series={hist?.ivab_sadc} windowKey={historyWindow} delta={ind?.ivab_sadc?.change_1d_pct} seed={6} replayTick={replayTick} />
+                        const n = entry.item;
+                        const content = (
+                          <div className="va-mc-liquid-card p-3.5 text-left transition-colors hover:border-[#6EE7B7]/35">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <span className="rounded-md border border-[#059669]/40 bg-[#047857]/25 px-1.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-wider text-[#A7F3D0]">
+                                  {n.region_label}
+                                </span>
+                                <span className="rounded-md border border-white/[0.12] bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-wider text-[#D6E3DD]">
+                                  {n.topic}
+                                </span>
+                              </div>
+                              {n.time_label ? (
+                                <span className="font-mono text-[9px] tabular-nums text-[#7D968C]">{n.time_label}</span>
+                              ) : null}
+                            </div>
+                            <p className="mt-2 line-clamp-2 text-xs font-semibold leading-snug text-[#F3F6F4]">
+                              {n.title}
+                            </p>
+                            <div className="mt-1.5 flex items-center justify-between gap-2 text-[10px] text-[#8FA89E]">
+                              <span className="truncate">{n.source}</span>
+                              {!isBroadcast && n.url ? <ArrowSquareOut className="h-3 w-3 shrink-0 text-[#6EE7B7]" /> : null}
+                            </div>
+                          </div>
+                        );
+
+                        if (!isBroadcast && n.url && dup === 0) {
+                          return (
+                            <a key={`${dup}-${entry.id}`} href={n.url} target="_blank" rel="noreferrer" className="block">
+                              {content}
+                            </a>
+                          );
+                        }
+                        return <div key={`${dup}-${entry.id}`}>{content}</div>;
+                      })}
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
+            </aside>
           </div>
 
           {/* Rotating Energy / Agricultural Commodities / Minerals & Metals Strip (Auto 30s) */}

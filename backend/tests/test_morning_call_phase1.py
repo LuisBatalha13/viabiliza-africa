@@ -173,6 +173,31 @@ class TestMorningCallPhase1(unittest.TestCase):
         self.assertIsNone(by_key["diamonds"]["price"])
         self.assertEqual(by_key["diamonds"]["freshness"], "otc_only")
 
+    def test_market_news_rss_parser_classifies_topics_and_sanitizes_urls(self) -> None:
+        from app.infrastructure.market_data.market_news_adapter import _parse_rss_xml
+
+        sample_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+        <rss version="2.0"><channel>
+          <item>
+            <title>BNA mantem taxa basica de juros em 19,5% - Expansao</title>
+            <link>https://expansao.co.ao/bna-juros</link>
+            <pubDate>Fri, 25 Dec 2026 08:15:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>Cimeira da SADC aprova novo acordo tarifario regional - Jornal de Angola</title>
+            <link>javascript:alert(1)</link>
+            <pubDate>Fri, 25 Dec 2026 07:30:00 GMT</pubDate>
+          </item>
+        </channel></rss>"""
+
+        parsed = _parse_rss_xml(sample_xml, "ANGOLA", "Angola", limit=4)
+        self.assertEqual(len(parsed), 2)
+        self.assertEqual(parsed[0]["topic"], "FINANÇAS")
+        self.assertEqual(parsed[0]["source"], "Expansao")
+        self.assertEqual(parsed[0]["url"], "https://expansao.co.ao/bna-juros")
+        self.assertEqual(parsed[1]["topic"], "POLÍTICA")
+        self.assertIsNone(parsed[1]["url"])
+
 
 if __name__ == "__main__":
     unittest.main()

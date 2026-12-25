@@ -982,6 +982,19 @@ export interface MorningCallEpisodesResponse {
   migration_required: boolean;
 }
 
+export interface MorningCallNewsItem {
+  id: string;
+  region: "ANGOLA" | "SADC" | "AFRICA" | "MUNDO";
+  region_label: string;
+  topic: "ECONOMIA" | "FINANÇAS" | "POLÍTICA";
+  title: string;
+  source: string;
+  url: string | null;
+  published_at: string | null;
+  time_label: string;
+  quality_class: string;
+}
+
 export interface MorningCallSnapshot {
   program_name: string;
   tagline_pt: string;
@@ -1013,6 +1026,7 @@ export interface MorningCallSnapshot {
   episodes?: MorningCallEpisode[];
   featured_episode?: MorningCallEpisode | null;
   episodes_migration_required?: boolean;
+  news?: MorningCallNewsItem[];
   indicators: {
     brent: MorningCallBrentQuote | null;
     commodities?: MorningCallCommodityQuote[];

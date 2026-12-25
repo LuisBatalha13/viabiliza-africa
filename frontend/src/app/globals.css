@@ -1001,13 +1001,54 @@ html[data-theme-mode="dark"] .va-themed-shell table thead th {
     animation: va-spark-area-in 2.4s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  /* Morning Call Right Rail — Infinite Vertical Upward Broadcast Stream */
+  @keyframes va-vertical-marquee {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(0, -50%, 0);
+    }
+  }
+
+  .va-mc-vertical-viewport {
+    position: relative;
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 1) 10%,
+      rgba(0, 0, 0, 1) 90%,
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      transparent 0%,
+      rgba(0, 0, 0, 1) 10%,
+      rgba(0, 0, 0, 1) 90%,
+      transparent 100%
+    );
+  }
+
+  .va-mc-vertical-track {
+    display: flex;
+    flex-direction: column;
+    will-change: transform;
+    animation: va-vertical-marquee var(--va-vscroll-duration, 25s) linear infinite;
+  }
+
+  .va-mc-vertical-viewport:hover .va-mc-vertical-track {
+    animation-play-state: paused;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .va-mc-orbit-slow,
     .va-mc-orbit-reverse,
     .va-mc-line-stream,
     .va-mc-line-stream-slow,
     .va-spark-path-live,
-    .va-spark-area-live {
+    .va-spark-area-live,
+    .va-mc-vertical-track {
       animation: none;
     }
   }

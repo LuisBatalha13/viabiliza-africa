@@ -1460,6 +1460,9 @@ def get_public_morning_call_snapshot():
         fetch_angola_export_commodities,
         fetch_brent_crude_quote,
     )
+    from app.infrastructure.market_data.market_news_adapter import (
+        fetch_morning_call_market_news,
+    )
 
     container: Container = public_markets_bp.container  # type: ignore[attr-defined]
     fx_service.ensure_db_fx_loaded(container.fx_rate_repository)
@@ -1520,6 +1523,11 @@ def get_public_morning_call_snapshot():
         commodities = []
     brent_from_list = next((c for c in commodities if c.get("key") == "brent" and c.get("price") is not None), None)
     brent = brent_from_list or fetch_brent_crude_quote(timeout=5)
+    market_news: list[dict[str, Any]] = []
+    try:
+        market_news = fetch_morning_call_market_news(timeout=3.5, per_region=4) or []
+    except Exception:
+        market_news = []
     session = compute_morning_call_session_state()
 
     episodes: list[dict[str, Any]] = []
@@ -1623,6 +1631,7 @@ def get_public_morning_call_snapshot():
             "episodes": episodes,
             "featured_episode": featured_episode,
             "episodes_migration_required": episodes_migration_required,
+            "news": market_news,
             "indicators": {
                 "brent": brent,
                 "commodities": commodities,
