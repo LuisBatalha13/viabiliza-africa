@@ -123,9 +123,11 @@ type HistoryWindow = "3D" | "7D" | "1M";
 const HISTORY_WINDOWS: readonly HistoryWindow[] = ["3D", "7D", "1M"];
 const HISTORY_WINDOW_MS = 60_000; // 60 segundos por janela histórica (3D -> 7D -> 1M)
 const SPARK_REPLAY_MS = 12_000; // Replay automático dos mini-gráficos a cada 12 segundos
-const ASSET_CATEGORY_MS = 30_000; // Rotação automática Commodities <-> Minerais a cada 30 segundos
+const ASSET_CATEGORY_MS = 30_000; // Rotação automática Energia -> Commodities -> Minerais a cada 30 segundos
 
-type AssetCategory = "commodities" | "minerals";
+type AssetCategory = "energy" | "commodities" | "minerals";
+const ASSET_CATEGORIES: readonly AssetCategory[] = ["energy", "commodities", "minerals"];
+const ENERGY_KEYS = new Set(["brent", "wti", "gas", "heating_oil", "gasoline", "coal"]);
 const MINERAL_KEYS = new Set(["gold", "copper", "silver", "platinum", "palladium", "diamonds"]);
 
 function sliceHistoryWindow(
@@ -342,12 +344,13 @@ export function MorningCallStudio() {
   const [historyWindowIdx, setHistoryWindowIdx] = useState(0);
   const [historyPinned, setHistoryPinned] = useState(false);
   const [replayTick, setReplayTick] = useState(0);
-  const [assetCategory, setAssetCategory] = useState<AssetCategory>("commodities");
+  const [assetCategoryIdx, setAssetCategoryIdx] = useState(0);
   const [categoryPinned, setCategoryPinned] = useState(false);
   const audioRef = useRef<MorningCallAudioController | null>(null);
   const cueTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const historyWindow: HistoryWindow = HISTORY_WINDOWS[historyWindowIdx] ?? "3D";
+  const assetCategory: AssetCategory = ASSET_CATEGORIES[assetCategoryIdx] ?? "energy";
 
   useEffect(() => {
     if (historyPinned) return undefined;
@@ -367,7 +370,7 @@ export function MorningCallStudio() {
   useEffect(() => {
     if (categoryPinned) return undefined;
     const timer = setInterval(() => {
-      setAssetCategory((prev) => (prev === "commodities" ? "minerals" : "commodities"));
+      setAssetCategoryIdx((prev) => (prev + 1) % ASSET_CATEGORIES.length);
     }, ASSET_CATEGORY_MS);
     return () => clearInterval(timer);
   }, [categoryPinned]);
@@ -490,20 +493,28 @@ export function MorningCallStudio() {
   );
 
   const commodities = ind?.commodities ?? [];
+  const resolveAssetCategory = (c: { key: string; category?: AssetCategory }): AssetCategory =>
+    c.category ?? (ENERGY_KEYS.has(c.key) ? "energy" : MINERAL_KEYS.has(c.key) ? "minerals" : "commodities");
+  const energyGroup = useMemo(
+    () => commodities.filter((c) => resolveAssetCategory(c) === "energy"),
+    [commodities],
+  );
   const commoditiesGroup = useMemo(
-    () => commodities.filter((c) => (c.category ?? (MINERAL_KEYS.has(c.key) ? "minerals" : "commodities")) === "commodities"),
+    () => commodities.filter((c) => resolveAssetCategory(c) === "commodities"),
     [commodities],
   );
   const mineralsGroup = useMemo(
-    () => commodities.filter((c) => (c.category ?? (MINERAL_KEYS.has(c.key) ? "minerals" : "commodities")) === "minerals"),
+    () => commodities.filter((c) => resolveAssetCategory(c) === "minerals"),
     [commodities],
   );
   const activeAssetGroup =
-    assetCategory === "minerals" && mineralsGroup.length > 0
-      ? mineralsGroup
-      : commoditiesGroup.length > 0
+    assetCategory === "energy" && energyGroup.length > 0
+      ? energyGroup
+      : assetCategory === "commodities" && commoditiesGroup.length > 0
         ? commoditiesGroup
-        : commodities;
+        : assetCategory === "minerals" && mineralsGroup.length > 0
+          ? mineralsGroup
+          : commodities;
   const tickerDurationSec = tickerSpeed === "1" ? 32 : 64;
 
   const tickerEntries: Array<{
@@ -976,16 +987,18 @@ export function MorningCallStudio() {
             </div>
           </div>
 
-          {/* Rotating Commodities & Energy / Minerals & Metals Strip (Auto 30s) */}
+          {/* Rotating Energy / Agricultural Commodities / Minerals & Metals Strip (Auto 30s) */}
           {commodities.length > 0 ? (
             <div className="mt-6 w-full">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-[#6EE7B7]" />
                   <span className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#A7F3D0]">
-                    {assetCategory === "minerals"
-                      ? tri(locale, "MINERAIS & METAIS", "MINERALS & METALS", "MINÉRAUX & MÉTAUX")
-                      : tri(locale, "COMMODITIES & ENERGIA", "COMMODITIES & ENERGY", "MATIÈRES PREMIÈRES & ÉNERGIE")}
+                    {assetCategory === "energy"
+                      ? tri(locale, "ENERGIA", "ENERGY", "ÉNERGIE")
+                      : assetCategory === "minerals"
+                        ? tri(locale, "MINERAIS & METAIS", "MINERALS & METALS", "MINÉRAUX & MÉTAUX")
+                        : tri(locale, "COMMODITIES AGRÍCOLAS", "AGRICULTURAL COMMODITIES", "MATIÈRES AGRICOLES")}
                   </span>
                   <span className="font-mono text-[9px] uppercase tracking-[0.12em] text-[#7D968C]">
                     · {categoryPinned ? tri(locale, "Fixo", "Pinned", "Fixe") : "Auto 30s"}
@@ -996,8 +1009,9 @@ export function MorningCallStudio() {
                   <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] p-0.5 text-[10px] font-semibold">
                     {(
                       [
-                        { id: "commodities" as const, label: tri(locale, "Commodities", "Commodities", "Matières") },
-                        { id: "minerals" as const, label: tri(locale, "Minerais", "Minerals", "Minéraux") },
+                        { id: "energy" as const, idx: 0, label: tri(locale, "Energia", "Energy", "Énergie") },
+                        { id: "commodities" as const, idx: 1, label: tri(locale, "Commodities", "Commodities", "Matières") },
+                        { id: "minerals" as const, idx: 2, label: tri(locale, "Minerais", "Minerals", "Minéraux") },
                       ] as const
                     ).map((tab) => (
                       <button
@@ -1007,7 +1021,7 @@ export function MorningCallStudio() {
                           if (assetCategory === tab.id && categoryPinned) {
                             setCategoryPinned(false);
                           } else {
-                            setAssetCategory(tab.id);
+                            setAssetCategoryIdx(tab.idx);
                             setCategoryPinned(true);
                           }
                         }}

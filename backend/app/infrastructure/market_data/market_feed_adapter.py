@@ -312,10 +312,10 @@ def sync_bodiva_bna_daily_feed(
 
 
 _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
-    # Grupo 1: Commodities & Energia (6)
+    # Grupo 1: Energia (6 feeds reais Yahoo Finance)
     {
         "key": "brent",
-        "category": "commodities",
+        "category": "energy",
         "symbol": "BZ=F",
         "label_pt": "BRENT",
         "label_en": "BRENT",
@@ -323,14 +323,51 @@ _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
         "source_provider": "Yahoo Finance (ICE Brent BZ=F)",
     },
     {
+        "key": "wti",
+        "category": "energy",
+        "symbol": "CL=F",
+        "label_pt": "WTI CRUDE",
+        "label_en": "WTI CRUDE",
+        "unit": "USD/bbl",
+        "source_provider": "Yahoo Finance (NYMEX WTI CL=F)",
+    },
+    {
         "key": "gas",
-        "category": "commodities",
+        "category": "energy",
         "symbol": "NG=F",
         "label_pt": "GÁS LNG",
         "label_en": "NAT GAS",
         "unit": "USD/MMBtu",
         "source_provider": "Yahoo Finance (Henry Hub NG=F)",
     },
+    {
+        "key": "heating_oil",
+        "category": "energy",
+        "symbol": "HO=F",
+        "label_pt": "GASÓLEO",
+        "label_en": "DIESEL / HO",
+        "unit": "USD/gal",
+        "source_provider": "Yahoo Finance (NYMEX Heating Oil HO=F)",
+    },
+    {
+        "key": "gasoline",
+        "category": "energy",
+        "symbol": "RB=F",
+        "label_pt": "GASOLINA",
+        "label_en": "GASOLINE",
+        "unit": "USD/gal",
+        "source_provider": "Yahoo Finance (NYMEX RBOB RB=F)",
+    },
+    {
+        "key": "coal",
+        "category": "energy",
+        "symbol": "MTF=F",
+        "label_pt": "CARVÃO",
+        "label_en": "COAL",
+        "unit": "USD/mt",
+        "source_provider": "Yahoo Finance (Rotterdam Coal MTF=F)",
+    },
+    # Grupo 2: Commodities Agrícolas (6 feeds reais Yahoo Finance)
     {
         "key": "coffee",
         "category": "commodities",
@@ -367,7 +404,25 @@ _ANGOLA_EXPORT_COMMODITIES: tuple[dict[str, str], ...] = (
         "unit": "USD/mt",
         "source_provider": "Yahoo Finance (ICE Cocoa CC=F)",
     },
-    # Grupo 2: Minerais & Metais (5 Yahoo + Diamantes OTC = 6)
+    {
+        "key": "soybean",
+        "category": "commodities",
+        "symbol": "ZS=F",
+        "label_pt": "SOJA",
+        "label_en": "SOYBEAN",
+        "unit": "USD/bu",
+        "source_provider": "Yahoo Finance (CBOT Soybean ZS=F)",
+    },
+    {
+        "key": "cotton",
+        "category": "commodities",
+        "symbol": "CT=F",
+        "label_pt": "ALGODÃO",
+        "label_en": "COTTON",
+        "unit": "USD/lb",
+        "source_provider": "Yahoo Finance (ICE Cotton CT=F)",
+    },
+    # Grupo 3: Minerais & Metais (5 Yahoo + Diamantes OTC = 6)
     {
         "key": "gold",
         "category": "minerals",
@@ -448,13 +503,13 @@ def _fetch_single_commodity(spec: dict[str, str], timeout: float) -> dict[str, A
             return base
         prev_raw = row.get("prev_close")
         prev = float(prev_raw) if prev_raw is not None else None
-        # Normalizar USX (cêntimos de USD) -> USD (KC=F Café, ZC=F Milho, SB=F Açúcar)
+        # Normalizar USX (cêntimos de USD) -> USD (KC=F Café, ZC=F Milho, SB=F Açúcar, ZS=F Soja, CT=F Algodão)
         raw_ccy = str(row.get("quote_currency") or "").strip().upper()
         usx_scale = (
             0.01
             if (
                 raw_ccy == "USX"
-                or (sym in ("KC=F", "ZC=F") and px > 50.0)
+                or (sym in ("KC=F", "ZC=F", "ZS=F", "CT=F") and px > 50.0)
                 or (sym == "SB=F" and px > 5.0)
             )
             else 1.0
@@ -490,7 +545,7 @@ def fetch_angola_export_commodities(timeout: float = 5.0) -> list[dict[str, Any]
     VFTA-DQ-001: diamantes brutos não têm contrato futuro público líquido no Yahoo Finance,
     pelo que são listados honestamente com ``price=None`` e nota metodológica (nunca inventados).
     """
-    with ThreadPoolExecutor(max_workers=min(8, len(_ANGOLA_EXPORT_COMMODITIES))) as pool:
+    with ThreadPoolExecutor(max_workers=min(10, len(_ANGOLA_EXPORT_COMMODITIES))) as pool:
         results = list(pool.map(lambda sp: _fetch_single_commodity(sp, timeout), _ANGOLA_EXPORT_COMMODITIES))
     results.append(
         {
