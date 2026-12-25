@@ -162,7 +162,7 @@ export function ScreenGuideDialog() {
         <div className="px-6 pt-5 pb-4">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-500/10 text-emerald-500">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-emerald-500/25 bg-emerald-700/10 text-emerald-500">
                 <Compass className="h-5 w-5" />
               </span>
               <span className="inline-flex items-center rounded-full border border-zinc-200 bg-zinc-50 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-700">
@@ -267,7 +267,7 @@ export function ScreenGuideDialog() {
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
                 status === "speaking" || status === "loading"
-                  ? "border-emerald-600/50 bg-emerald-500/15 text-emerald-700"
+                  ? "border-emerald-600/50 bg-emerald-700/15 text-emerald-700"
                   : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-100",
               )}
             >
@@ -317,7 +317,7 @@ export function ScreenGuideDialog() {
           <button
             type="button"
             onClick={closeAndRemember}
-            className="va-preserve-ink inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-500"
+            className="va-preserve-ink inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
           >
             <span>{t3("Entendi, começar", "Got it, start", "Compris, démarrer")}</span>
             <ArrowRight className="h-3.5 w-3.5" />

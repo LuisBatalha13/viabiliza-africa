@@ -232,7 +232,7 @@ export function NelsonSiegelPanel() {
                 <span className="h-0.5 w-4 bg-[#0B2265]" /> {t3("Curva Teórica Nelson-Siegel", "Nelson-Siegel Fitted Curve", "Courbe Ajustée NS")}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-full bg-amber-500 border border-[#0B2265]" /> {t3("Títulos Públicos (BT / OT)", "Government Debt (TB / OT)", "Dette Souveraine")}
+                <span className="h-2.5 w-2.5 rounded-full bg-amber-700 border border-[#0B2265]" /> {t3("Títulos Públicos (BT / OT)", "Government Debt (TB / OT)", "Dette Souveraine")}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-full bg-emerald-700 border border-[#0B2265]" /> {t3("Dívida Corporativa (MCOP)", "Corporate Bonds", "Obligations Privées")}

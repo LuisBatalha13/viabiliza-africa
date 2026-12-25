@@ -330,7 +330,7 @@ export function DashboardViabilityPanel({
     >
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-zinc-200/80 bg-white/95 px-4 py-2.5 shadow-sm">
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          <span className="inline-flex h-2 w-2 rounded-full bg-emerald-700" />
           <h2 className="text-xs font-semibold uppercase tracking-wide text-zinc-600">
             {tri(
               locale,

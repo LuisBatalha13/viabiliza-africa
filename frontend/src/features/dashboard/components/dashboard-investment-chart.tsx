@@ -68,7 +68,7 @@ export function DashboardInvestmentChart({ metrics, enterDelay = 0 }: { metrics:
               {t("dashboard.chart.eyebrow")}
             </p>
             <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-600">
-              <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-700" />
               {t("dashboard.hero.live")}
             </span>
           </div>

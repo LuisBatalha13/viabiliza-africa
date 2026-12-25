@@ -458,9 +458,9 @@ export function FloatingProjectChat() {
                 </span>
                 <div className="rounded-2xl rounded-tl-md border border-slate-200 bg-white px-3 py-2">
                   <div className="flex gap-1">
-                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-500" />
-                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-500 [animation-delay:0.15s]" />
-                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-500 [animation-delay:0.3s]" />
+                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-700" />
+                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-700 [animation-delay:0.15s]" />
+                    <span className="va-chat-typing-dot h-2 w-2 rounded-full bg-emerald-700 [animation-delay:0.3s]" />
                   </div>
                 </div>
               </div>

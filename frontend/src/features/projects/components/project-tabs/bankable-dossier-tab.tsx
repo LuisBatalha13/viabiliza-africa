@@ -313,7 +313,7 @@ export function BankableDossierTab({ project }: { project: Project }) {
                     ? "bg-emerald-600"
                     : diag.bankability_index.overall_score_pct >= 60
                       ? "bg-teal-600"
-                      : "bg-amber-500",
+                      : "bg-amber-700",
                 )}
                 style={{ width: `${Math.min(100, Math.max(4, diag.bankability_index.overall_score_pct))}%` }}
               />

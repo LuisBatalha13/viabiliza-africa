@@ -41,7 +41,7 @@ export function FormStepper({ steps, currentStep, className }: FormStepperProps)
                 <div
                   className={cn(
                     "flex h-10 w-10 items-center justify-center rounded-full border-2 bg-white shadow-sm transition-colors duration-300",
-                    done && "border-emerald-500 bg-emerald-500 text-white",
+                    done && "border-emerald-500 bg-emerald-700 text-white",
                     active && "border-emerald-500 bg-white text-emerald-700 ring-4 ring-emerald-100",
                     !done && !active && "border-zinc-200 text-zinc-400",
                   )}

@@ -80,7 +80,7 @@ export function ProductTour() {
           <Button variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/20" onClick={skip}>
             {t3("Saltar", "Skip", "Passer")}
           </Button>
-          <Button className="flex-1 gap-1 bg-teal-500 hover:bg-emerald-600" onClick={next}>
+          <Button className="flex-1 gap-1 bg-teal-700 hover:bg-emerald-600" onClick={next}>
             {stepIndex >= total - 1 ? t3("Concluir", "Finish", "Terminer") : t3("Seguinte", "Next", "Suivant")}
             <ArrowRight className="h-4 w-4" />
           </Button>

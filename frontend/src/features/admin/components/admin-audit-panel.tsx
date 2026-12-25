@@ -46,7 +46,7 @@ const DATE_RANGES: { id: AuditDateRange; labelPt: string; labelEn: string; label
 const CATEGORY_COLORS: Record<AuditCategory, string> = {
   all: "bg-zinc-400",
   reports: "bg-emerald-600",
-  budgets: "bg-amber-500",
+  budgets: "bg-amber-700",
   ingestion: "bg-teal-700",
   system: "bg-slate-500",
   other: "bg-zinc-400",
@@ -371,7 +371,7 @@ export function AdminAuditPanel() {
               <Activity className="h-4 w-4" />
               {t3("Auditoria inteligente", "Smart audit", "Audit intelligent")}
               {liveMode ? (
-                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                   <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-600" />
                   LIVE
                 </span>

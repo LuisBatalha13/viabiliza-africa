@@ -207,7 +207,7 @@ function AcademiaManualContent() {
 
             <Button
               size="sm"
-              className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300"
+              className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-700"
               loading={downloadingKey === "pdf:full"}
               onClick={() => void handleExport("pdf")}
             >

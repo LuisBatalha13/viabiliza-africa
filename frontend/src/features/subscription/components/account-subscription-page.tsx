@@ -78,7 +78,7 @@ function UsageBar({
 
           <div
 
-            className="h-full rounded-full bg-emerald-500 transition-[width,background-color,opacity]"
+            className="h-full rounded-full bg-emerald-700 transition-[width,background-color,opacity]"
 
             style={{ width: `${pct}%` }}
 

@@ -484,7 +484,7 @@ export default function IpoModulePage() {
               </p>
             </div>
             <Link href="/planos">
-              <Button variant="secondary" size="lg" className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300">
+              <Button variant="secondary" size="lg" className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-700">
                 {tri(locale, "Activar Módulo IPO Advisory", "Unlock IPO Advisory Module", "Activer le Module IPO Advisory")}
               </Button>
             </Link>

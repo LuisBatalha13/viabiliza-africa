@@ -46,7 +46,7 @@ const CONFIRM_META: Record<
     en: "Awaiting Confirmation",
     fr: "En attente",
     badgeClass: "bg-amber-100 text-amber-800 border-amber-200",
-    barClass: "bg-amber-500",
+    barClass: "bg-amber-700",
   },
   confirmed: {
     pt: "Confirmado",

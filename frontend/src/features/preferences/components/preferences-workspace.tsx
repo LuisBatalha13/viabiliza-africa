@@ -136,7 +136,7 @@ function ToggleRow({
         className={cn(
           "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition",
           checked
-            ? "border-emerald-500 bg-emerald-500"
+            ? "border-emerald-500 bg-emerald-700"
             : "border-zinc-300 bg-zinc-200",
         )}
       >
@@ -267,7 +267,7 @@ export function PreferencesWorkspace() {
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3.5">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-500">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-700/10 text-emerald-500">
             <Settings className="h-5 w-5" />
           </span>
           <div>
@@ -297,7 +297,7 @@ export function PreferencesWorkspace() {
       {/* Secção 1: Aparência (8 Temas) */}
       <Card className="space-y-4">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-teal-500/25 bg-teal-500/10 text-teal-600">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-teal-500/25 bg-teal-700/10 text-teal-600">
             <Palette className="h-4 w-4" />
           </span>
           <div>
@@ -330,7 +330,7 @@ export function PreferencesWorkspace() {
                 )}
               >
                 {active ? (
-                  <span className="va-preserve-ink absolute right-3 top-3 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+                  <span className="va-preserve-ink absolute right-3 top-3 z-10 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-700 text-white shadow-sm">
                     <Check className="h-3 w-3" />
                   </span>
                 ) : null}
@@ -355,7 +355,7 @@ export function PreferencesWorkspace() {
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-600">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-700/10 text-amber-600">
               <Compass className="h-4 w-4" />
             </span>
             <div>
@@ -513,7 +513,7 @@ export function PreferencesWorkspace() {
                     className={cn(
                       "flex items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-semibold transition",
                       selected
-                        ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 ring-1 ring-emerald-500/40"
+                        ? "border-emerald-500 bg-emerald-700/15 text-emerald-700 ring-1 ring-emerald-500/40"
                         : "border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100",
                     )}
                   >
@@ -545,7 +545,7 @@ export function PreferencesWorkspace() {
 
         <Card className="flex flex-col justify-between space-y-4">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-700">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/25 bg-emerald-700/10 text-emerald-700">
               <SlidersHorizontal className="h-4 w-4" />
             </span>
             <div>

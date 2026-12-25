@@ -112,7 +112,7 @@ function WelcomeCelebrationInner() {
             <div className="flex flex-col gap-2 pt-1">
               {canCreate ? (
                 <Link href="/projects/new" onClick={dismiss}>
-                  <Button size="sm" className="h-9 w-full gap-1.5 bg-teal-600 hover:bg-teal-500">
+                  <Button size="sm" className="h-9 w-full gap-1.5 bg-teal-600 hover:bg-teal-700">
                     <FolderPlus className="h-3.5 w-3.5" />
                     {t("onboarding.createFirstProject")}
                   </Button>

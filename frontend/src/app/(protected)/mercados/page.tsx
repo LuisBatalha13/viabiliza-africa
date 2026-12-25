@@ -443,7 +443,7 @@ export default function MercadosPage() {
               type="file"accept=".csv,.xlsx,.xlsm"className="hidden"onChange={(e) => void handleBulletinUpload(e.target.files?.[0])}
             />
             <Button
-              size="sm"variant="secondary"className="bg-amber-600 text-slate-950 hover:bg-amber-300"loading={uploadingBulletin}
+              size="sm"variant="secondary"className="bg-amber-600 text-slate-950 hover:bg-amber-700"loading={uploadingBulletin}
               onClick={() => bulletinInputRef.current?.click()}
             >
               <FileSpreadsheet className="h-3.5 w-3.5"/> {tri(locale,"Importar Boletim BODIVA","Import BODIVA CSV/XLSX","Importer Bulletin BODIVA")}
@@ -648,7 +648,7 @@ export default function MercadosPage() {
         </div>
 
         <Button
-          size="sm"className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-300"onClick={() => void openIpoApplyModal()}
+          size="sm"className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-700"onClick={() => void openIpoApplyModal()}
         >
           <Send className="h-3.5 w-3.5"/>
           {tri(

@@ -168,7 +168,7 @@ export function AdminErrorCockpit({ onSummaryChange }: { onSummaryChange?: (open
                 "Cockpit · Surveillance Proactive",
               )}
               {liveMode ? (
-                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-emerald-700/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
                   <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
                   LIVE 30s
                 </span>

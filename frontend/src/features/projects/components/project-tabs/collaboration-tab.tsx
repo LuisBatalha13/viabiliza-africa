@@ -351,7 +351,7 @@ export function CollaborationTab({ project }: { project: Project }) {
             <div className="mb-2 flex flex-wrap gap-1">
               {online.map((o) => (
                 <span key={o.user_id} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
-                  <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  <span className="va-live-dot h-1.5 w-1.5 rounded-full bg-emerald-700" />
                   {o.name.split(" ")[0]}
                 </span>
               ))}
