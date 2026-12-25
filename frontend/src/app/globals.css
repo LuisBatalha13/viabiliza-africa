@@ -3750,8 +3750,6 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) [class*="text-[#6B7570]"]:not(.va-light-surface *):not(.va-preserve-ink) {
   color: var(--muted-subtle);
 }
-  border-color: var(--border);
-}
 
 /* Fundos Coloridos Suaves (Alertas / Banners / Pills / Badges) -> Vidro Colorido Translúcido Nítido */
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is([class*="bg-teal-50"], [class*="bg-teal-100"], [class*="bg-emerald-50"], [class*="bg-emerald-100"]):not(.va-light-surface):not(.va-light-surface *) {
