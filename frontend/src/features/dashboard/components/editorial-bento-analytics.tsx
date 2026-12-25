@@ -29,7 +29,7 @@ function MiniDonut({
 
   return (
     <svg viewBox="0 0 72 72" className="h-[68px] w-[68px] shrink-0 -rotate-90" aria-hidden>
-      <circle cx="36" cy="36" r={r} fill="none" stroke="rgba(17,19,18,0.08)" strokeWidth="10" />
+      <circle cx="36" cy="36" r={r} fill="none" stroke="var(--bento-track)" strokeWidth="10" />
       {segments.map((seg, i) => {
         const dash = (Math.max(0, seg.pct) / 100) * c;
         const offset = -acc;
@@ -83,7 +83,7 @@ export function EditorialBentoAnalytics({
 
   const sectors = metrics.sectorBreakdown.slice(0, 4);
   const sectorTotal = Math.max(1, sectors.reduce((s, x) => s + x.count, 0));
-  const sectorPalette = ["#0F1312", "#047857", "#525B56", "#A3B1AA"];
+  const sectorPalette = ["var(--bento-ink)", "#047857", "#6B7570", "#94A39B"];
 
   return (
     <div className="space-y-3">
@@ -106,16 +106,16 @@ export function EditorialBentoAnalytics({
             <div className="flex items-center gap-3">
               <MiniDonut
                 segments={[
-                  { pct: pctReady, color: "#0F1312" },
+                  { pct: pctReady, color: "var(--bento-ink)" },
                   { pct: pctAnalyzed, color: "#047857" },
                   { pct: pctBudgeted, color: "#6B7570" },
-                  { pct: pctDraft, color: "#CBD5D0" },
+                  { pct: pctDraft, color: "var(--bento-track)" },
                 ]}
               />
               <div className="min-w-0 flex-1 space-y-1 text-[11px]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[#111312]">
-                    <span className="h-2 w-2 rounded-full bg-[#0F1312]" />
+                    <span className="h-2 w-2 rounded-full bg-[#0F1312] dark:bg-[#F3F6F4]" />
                     {tri(locale, "Prontos", "Bank Ready", "Prêts")}
                   </span>
                   <span className="font-mono font-semibold tabular-nums text-[#111312]">
@@ -158,7 +158,7 @@ export function EditorialBentoAnalytics({
                     <div key={p.id} className="flex flex-1 flex-col items-center gap-1" title={p.name}>
                       <div className="flex h-[42px] w-full items-end">
                         <div
-                          className={`w-full rounded-t-sm ${idx % 2 === 0 ? "bg-[#0F1312]" : "bg-[#047857]"}`}
+                          className={`w-full rounded-t-sm ${idx % 2 === 0 ? "bg-[#0F1312] dark:bg-[#E2E8E5]" : "bg-[#047857] dark:bg-[#059669]"}`}
                           style={{ height: `${h}%` }}
                         />
                       </div>
@@ -179,12 +179,12 @@ export function EditorialBentoAnalytics({
             </p>
             <div className="flex h-[68px] items-center justify-center rounded-lg border border-black/[0.06] bg-white/80 px-2">
               <svg viewBox="0 0 160 64" className="h-full w-full" aria-hidden>
-                <line x1="12" y1="52" x2="148" y2="52" stroke="rgba(17,19,18,0.08)" strokeWidth="1" />
-                <line x1="12" y1="32" x2="148" y2="32" stroke="rgba(17,19,18,0.06)" strokeDasharray="2 3" strokeWidth="1" />
+                <line x1="12" y1="52" x2="148" y2="52" stroke="var(--bento-track)" strokeWidth="1" />
+                <line x1="12" y1="32" x2="148" y2="32" stroke="var(--bento-grid)" strokeDasharray="2 3" strokeWidth="1" />
                 {polylinePts ? (
                   <polyline
                     fill="none"
-                    stroke="#047857"
+                    stroke="#059669"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -194,7 +194,7 @@ export function EditorialBentoAnalytics({
                 {trendPoints.map((m, idx) => {
                   const x = 12 + (idx / Math.max(1, trendPoints.length - 1)) * 136;
                   const y = 52 - ((m.projects || 0) / maxTrend) * 38;
-                  return <circle key={idx} cx={x} cy={y} r="2.8" fill="#0F1312" />;
+                  return <circle key={idx} cx={x} cy={y} r="2.8" fill="var(--bento-ink)" />;
                 })}
               </svg>
             </div>

@@ -295,8 +295,8 @@ export function ComfarDashboardWorkspace({
                 className={cn(
                   "inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors",
                   active
-                    ? "border-[#111312] bg-[#111312] text-white"
-                    : "va-header-pill border-black/[0.08] bg-white/85 text-[#525B56] hover:bg-white hover:text-[#111312]",
+                    ? "border-[#111312] bg-[#111312] text-white dark:border-white dark:bg-[#F3F6F4] dark:text-[#111312]"
+                    : "va-header-pill border-black/[0.08] bg-white/85 text-[#525B56] hover:bg-white hover:text-[#111312] dark:border-white/[0.10] dark:bg-white/[0.06] dark:text-[#B7C4BE] dark:hover:bg-white/[0.12] dark:hover:text-white",
                 )}
               >
                 {tri(locale, opt.shortLabel, opt.shortLabelEn ?? opt.shortLabel, opt.shortLabelFr ?? opt.shortLabel)}
@@ -634,7 +634,7 @@ export function ComfarDashboardWorkspace({
                   ) : null}
                 </div>
               ) : (
-                <div className="relative space-y-2.5 pl-5 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-black/[0.12]">
+                <div className="relative space-y-2.5 pl-5 before:absolute before:bottom-3 before:left-[7px] before:top-3 before:w-px before:bg-black/[0.12] dark:before:bg-white/[0.14]">
                   {recentProjects.slice(0, 6).map((project, idx) => {
                     const prog = getStudyProgress(project);
                     return (
@@ -645,8 +645,8 @@ export function ComfarDashboardWorkspace({
                       >
                         <span
                           className={cn(
-                            "absolute -left-[18px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white",
-                            idx === 0 ? "bg-[#047857]" : "bg-[#111312]",
+                            "absolute -left-[18px] top-4 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#161A19]",
+                            idx === 0 ? "bg-[#047857]" : "bg-[#111312] dark:bg-[#F3F6F4]",
                           )}
                         />
                         <div className="flex items-start justify-between gap-2">
@@ -691,7 +691,7 @@ export function ComfarDashboardWorkspace({
                       cy="48"
                       r={ringRadius}
                       fill="none"
-                      stroke="rgba(17,19,18,0.08)"
+                      stroke="var(--bento-track)"
                       strokeWidth="8"
                     />
                     <circle
@@ -699,7 +699,7 @@ export function ComfarDashboardWorkspace({
                       cy="48"
                       r={ringRadius}
                       fill="none"
-                      stroke="#0F1312"
+                      stroke="var(--bento-ink)"
                       strokeWidth="8"
                       strokeLinecap="round"
                       strokeDasharray={ringCircumference}
@@ -736,7 +736,7 @@ export function ComfarDashboardWorkspace({
                   {lastProject ? (
                     <Link
                       href={`/projects/${lastProject.id}`}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F1312] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1E2422]"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#0F1312] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1E2422] dark:border dark:border-white/[0.14] dark:bg-white/[0.10] dark:hover:bg-white/[0.16]"
                     >
                       <Play className="h-3 w-3" weight="fill" />
                       <span className="truncate">
@@ -846,7 +846,7 @@ export function ComfarDashboardWorkspace({
                   href={WHATSAPP_GROUP_INVITE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F1312] px-2.5 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1E2422]"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F1312] px-2.5 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1E2422] dark:border dark:border-white/[0.14] dark:bg-white/[0.10] dark:hover:bg-white/[0.16]"
                 >
                   <UsersThree className="h-3.5 w-3.5" weight="duotone" />
                   <span>{tri(locale, "Comunidade", "Community", "Communauté")}</span>

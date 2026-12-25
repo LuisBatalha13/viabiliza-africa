@@ -172,6 +172,8 @@ function applyDocumentTheme(theme: AppTheme, systemDark: boolean): ResolvedTheme
     document.documentElement.dataset.theme = theme;
     document.documentElement.dataset.themeResolved = resolved;
     document.documentElement.dataset.themeMode = isDark ? "dark" : "light";
+    document.documentElement.classList.toggle("dark", isDark);
+    document.documentElement.style.colorScheme = isDark ? "dark" : "light";
   }
   return resolved;
 }
