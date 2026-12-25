@@ -7,7 +7,7 @@ import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 
 function SignupFormFallback() {
-  return <div className="h-48 animate-pulse rounded-xl bg-zinc-100" />;
+  return <div className="h-48  rounded-xl bg-zinc-100" />;
 }
 
 export default function SignupPage() {

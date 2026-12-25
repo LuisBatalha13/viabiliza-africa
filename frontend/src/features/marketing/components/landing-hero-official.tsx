@@ -228,7 +228,7 @@ export function LandingHeroOfficial() {
               aria-label={`Slide ${i + 1}`}
             >
               <motion.span
-                className="absolute inset-y-0 left-0 bg-[#c6a43f]"
+                className="absolute inset-y-0 left-0 bg-[#047857]"
                 animate={{ width: i === index ? `${progress * 100}%` : i < index ? "100%" : "0%" }}
                 transition={{ duration: 0.08 }}
               />

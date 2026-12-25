@@ -85,8 +85,8 @@ function HeroSlideshow() {
       ))}
 
       <div className="va-dashboard-hero-overlay absolute inset-0" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_75%_55%_at_12%_0%,rgba(45,212,191,0.14),transparent_58%)]" />
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_40%_at_92%_85%,rgba(13,148,136,0.1),transparent_55%)]" />
+      <div className="absolute inset-0" />
+      <div className="absolute inset-0" />
     </div>
   );
 }

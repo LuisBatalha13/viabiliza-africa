@@ -183,7 +183,7 @@ export function SovereignCompareAndBodivaCalc({ yields }: { yields: SovereignYie
                     <path d={d} fill="none" stroke="#0B2265" strokeWidth="2.3" />
                     {coords.map((c) => (
                       <g key={c.pt.instrument_code}>
-                        <circle cx={c.x} cy={c.y} r="4.2" fill="#F5A623" stroke="#0B2265" strokeWidth="1.5" />
+                        <circle cx={c.x} cy={c.y} r="4.2" fill="#B45309" stroke="#0B2265" strokeWidth="1.5" />
                         <text x={c.x} y={c.y - 8} textAnchor="middle" fontSize="9" fontWeight="bold" fill="#0B2265">
                           {c.pt.yield_pct.toFixed(2)}%
                         </text>

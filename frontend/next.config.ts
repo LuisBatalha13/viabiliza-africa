@@ -26,12 +26,12 @@ const nextConfig: NextConfig = {
   async headers() {
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com https://va.vercel-scripts.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://apis.google.com https://va.vercel-scripts.com https://unpkg.com",
       "style-src 'self' 'unsafe-inline' https://accounts.google.com https://unpkg.com https://fonts.googleapis.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
       "connect-src 'self' https://api.viabiliza-africa.com https://*.vercel.app https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://server.arcgisonline.com https://*.tile.openstreetmap.org https://nominatim.openstreetmap.org https://vitals.vercel-insights.com http://127.0.0.1:5000 http://localhost:5000",
-      "frame-src 'self' blob: https://accounts.google.com",
+      "frame-src 'self' blob: https://accounts.google.com https://www.youtube-nocookie.com",
       "worker-src 'self' blob:",
       "object-src 'none'",
       "base-uri 'self'",

@@ -88,7 +88,7 @@ export function LoginForm() {
         </div>
       ) : emailParam ? (
         <p className="flex items-center gap-2 text-xs text-zinc-500">
-          <Radio className="h-3.5 w-3.5 animate-pulse text-teal-600" />
+          <Radio className="h-3.5 w-3.5  text-teal-600" />
           {t("auth.pendingPolling")}
         </p>
       ) : null}

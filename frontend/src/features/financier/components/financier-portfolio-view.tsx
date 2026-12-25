@@ -100,7 +100,7 @@ export function FinancierPortfolioView() {
     <div className="min-h-[calc(100vh-3.5rem)] bg-[var(--background)]">
       {user?.role !== "bank" ? (
       <header className="relative overflow-hidden border-b border-zinc-100 bg-[var(--brand-navy)] px-4 py-10 text-white sm:px-8">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(0,119,127,0.35),transparent_45%),radial-gradient(circle_at_80%_0%,rgba(45,212,191,0.2),transparent_40%)]" />
+        <div className="pointer-events-none absolute inset-0" />
         <div className="relative mx-auto flex max-w-6xl flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="flex items-center gap-2 text-sm font-medium text-teal-200/90">

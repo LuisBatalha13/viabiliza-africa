@@ -55,7 +55,7 @@ export function BrandPageLoader({
         <>
           <div
             aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_70%_50%_at_50%_0%,rgba(45,212,191,0.12),transparent)]"
+            className="pointer-events-none absolute inset-0"
           />
           <div
             aria-hidden

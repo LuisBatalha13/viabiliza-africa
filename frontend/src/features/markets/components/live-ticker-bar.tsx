@@ -203,8 +203,8 @@ export function LiveMarketsTickerBar({
 
   const wrapperCls =
     variant === "terminal"
-      ? "va-preserve-ink sticky top-14 z-30 flex items-center gap-2 rounded-xl border border-amber-600/30 border-t-2 border-t-[#F5A623] bg-[#07162c]/95 px-3 py-2 text-xs text-white shadow-lg backdrop-blur-md"
-      : "va-preserve-ink sticky top-0 z-50 flex items-center gap-2 border-b border-[#0f294a] border-t-2 border-t-[#F5A623] bg-[#07162c] px-3 py-2 text-xs text-white shadow-sm";
+      ? "va-preserve-ink sticky top-14 z-30 flex items-center gap-2 rounded-xl border border-amber-600/30 border-t-2 border-t-[#B45309] bg-[#07162c]/95 px-3 py-2 text-xs text-white shadow-lg backdrop-blur-md"
+      : "va-preserve-ink sticky top-0 z-50 flex items-center gap-2 border-b border-[#0f294a] border-t-2 border-t-[#B45309] bg-[#07162c] px-3 py-2 text-xs text-white shadow-sm";
 
   const renderItem = (it: TickerPillItem, copyTag: string) => {
     const tr = formatTrend(it.delta);
@@ -261,7 +261,7 @@ export function LiveMarketsTickerBar({
           <span className="absolute inline-flex h-full w-full opacity-75 rounded-full bg-emerald-600 opacity-75" />
           <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
         </span>
-        <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#F5A623]">
+        <span className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#B45309]">
           {tri(locale, `SESSÃO ${dateLabel}`, `SESSION ${dateLabel}`, `SÉANCE ${dateLabel}`)}
         </span>
       </div>

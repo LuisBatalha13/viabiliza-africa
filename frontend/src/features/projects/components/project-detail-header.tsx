@@ -65,7 +65,7 @@ export function ProjectDetailHeader({
           : "rounded-2xl border px-4 py-4 sm:px-5 sm:py-4",
       )}
     >
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_70%_at_0%_0%,rgba(45,212,191,0.1),transparent_55%)]" />
+      <div className="pointer-events-none absolute inset-0" />
 
       <div className="relative flex items-center gap-2 sm:gap-3">
         <Link

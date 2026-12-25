@@ -57,7 +57,7 @@ export const DEFAULT_TEMPLATE_OPTIONS: ReportTemplateOption[] = [
     label_en: "Executive Banking & BDC Editorial",
     description_pt: "Estética institucional BDC: azul-marinho real, ouro âmbar, índice em pílulas romanas e demonstrações IFRS limpas.",
     description_en: "BDC institutional style: Royal Navy, warm gold, Roman pill index & crisp IFRS/PGC financial tables.",
-    colors: { primary: "#0B2265", secondary: "#1E3A8A", accent: "#F5A623", surface: "#EFE6DC", cover_layout: "split_left" },
+    colors: { primary: "#0B2265", secondary: "#1E3A8A", accent: "#B45309", surface: "#EFE6DC", cover_layout: "split_left" },
   },
   {
     id: "corporate",

@@ -32,7 +32,7 @@ export default function PendingApprovalContent() {
             {email}
           </p>
           <p className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-teal-700">
-            <Radio className="h-3.5 w-3.5 animate-pulse" />
+            <Radio className="h-3.5 w-3.5 " />
             {t("auth.pendingPolling")}
           </p>
         </>

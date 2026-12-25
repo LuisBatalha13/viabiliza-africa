@@ -63,7 +63,7 @@ export const DEFAULT_COVER_MODELS: ReportCoverModelOption[] = [
     description_pt: "Bandeira nacional em tela cheia texturizada com gráfico candlestick dourado de alta gama.",
     description_en: "Full-bleed textured national flag overlaid with golden financial candlestick telemetry.",
     description_fr: "Drapeau national plein écran texturé rehaussé de graphiques en chandeliers dorés haut de gamme.",
-    preview: { bg: "#1F1209", primary: "#FFFFFF", accent: "#F5A623", layout: "candlestick_flag" },
+    preview: { bg: "#1F1209", primary: "#FFFFFF", accent: "#B45309", layout: "candlestick_flag" },
   },
   {
     id: "sovereign_heritage_premium",

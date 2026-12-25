@@ -117,7 +117,7 @@ const THEME_STYLES: Record<
 > = {
   navy: {
     overlay:"from-[#0a1a2e]/95 via-[#0a1a2e]/75 to-[#0a1a2e]/40",
-    accent:"text-[#c6a43f]",
+    accent:"text-[#047857]",
     badge:"border-white/15 bg-white/10 text-emerald-100",
     panel:"from-[#0a1a2e] via-[#1a3a5c] to-[#0f2744]",
   },
@@ -136,7 +136,7 @@ const THEME_STYLES: Record<
   gold: {
     overlay:"from-[#1a1508]/95 via-[#1a1508]/75 to-[#1a1508]/40",
     accent:"text-[#e8c96a]",
-    badge:"border-[#c6a43f]/30 bg-[#c6a43f]/10 text-[#f5e6b8]",
+    badge:"border-[#047857]/30 bg-[#047857]/10 text-[#f5e6b8]",
     panel:"from-[#1a1508] via-[#2d2410] to-[#0a1a2e]",
   },
 };
@@ -278,7 +278,7 @@ export function PricingHeroCarousel({ currentPlanBanner }: { currentPlanBanner?:
         <div className="absolute bottom-0 left-0 right-0 z-20 h-1 bg-black/30">
           <div
             key={`progress-${active}-${animKey}`}
-            className={`pricing-hero-progress h-full bg-gradient-to-r from-[#c6a43f] to-emerald-600 ${paused ?"pricing-hero-progress-paused":""}`}
+            className={`pricing-hero-progress h-full bg-gradient-to-r from-[#047857] to-emerald-600 ${paused ?"pricing-hero-progress-paused":""}`}
           />
         </div>
       </div>

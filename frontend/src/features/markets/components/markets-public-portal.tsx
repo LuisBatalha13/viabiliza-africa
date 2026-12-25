@@ -95,7 +95,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 )}
               </div>
               <h1 className="font-display tracking-[-0.02em] text-3xl font-extrabold tracking-tight sm:text-5xl">
-                ViabilizA+ <span className="text-[#F5A623]">Markets</span>
+                ViabilizA+ <span className="text-[#B45309]">Markets</span>
               </h1>
               <p className="text-base leading-relaxed text-white/80 sm:text-lg">
                 {t3(
@@ -107,7 +107,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
               <div className="flex flex-wrap gap-3 pt-2">
                 <a
                   href="#precos"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#F5A623] px-5 py-3 text-sm font-bold text-[#07162c] shadow-lg transition hover:bg-[#fbbf24]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#B45309] px-5 py-3 text-sm font-bold text-[#07162c] shadow-lg transition hover:bg-[#fbbf24]"
                 >
                   {t3("Subscrever Mensalidade ou Passe", "Subscribe Monthly or Pass", "S'abonner ou Prendre un Pass")}
                   <ArrowRight className="h-4 w-4" />
@@ -134,7 +134,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 <p className="text-[11px] uppercase tracking-wider text-white/60">
                   {t3("SADC & África", "SADC & Africa", "SADC & Afrique")}
                 </p>
-                <p className="mt-1 text-2xl font-extrabold text-[#F5A623]">
+                <p className="mt-1 text-2xl font-extrabold text-[#B45309]">
                   {snapshot?.exchanges?.length || 10} {t3("Bolsas", "Exchanges", "Bourses")}
                 </p>
                 <p className="text-xs text-white/75">AOA · USD · ZAR · EUR</p>

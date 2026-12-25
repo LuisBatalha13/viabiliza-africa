@@ -331,7 +331,7 @@ export function ProprietaryIndicesExplorer({
               cx={lastCoord.x}
               cy={lastCoord.y}
               r="4"
-              fill="#F5A623"
+              fill="#B45309"
               stroke="#047857"
               strokeWidth="1.5"
             />

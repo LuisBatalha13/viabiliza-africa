@@ -52,7 +52,7 @@ export function LandingTrustMarquee() {
             className="inline-flex items-center gap-10 text-xs font-semibold tracking-[0.2em] text-white/55 uppercase"
           >
             <motion.span
-              className="h-1.5 w-1.5 rounded-full bg-[#c6a43f]"
+              className="h-1.5 w-1.5 rounded-full bg-[#047857]"
               animate={{ scale: [1, 1.5, 1], opacity: [0.5, 1, 0.5] }}
               transition={{ duration: 2, repeat: Infinity, delay: 0.15 * (i % ITEMS.length) }}
             />

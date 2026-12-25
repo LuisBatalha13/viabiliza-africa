@@ -614,7 +614,7 @@ export default function IpoModulePage() {
 
       {/* Create Form */}
       {showCreate ? (
-        <Card variant="panel" className="border-[#F5A623]/60 bg-amber-50/20">
+        <Card variant="panel" className="border-[#B45309]/60 bg-amber-50/20">
           <CardHeader title={tri(locale, "Estruturar Novo Mandato de IPO / Bolsa", "Create IPO Valuation Mandate", "Structurer un Nouveau Mandat IPO")} />
           <div className="grid gap-3 md:grid-cols-3">
             <Input

@@ -322,7 +322,7 @@ export function AccountSubscriptionPage() {
           ) : null}
           <Link
             href="/planos"
-            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#c6a43f] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#a8892e]"
+            className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#047857] px-5 py-2.5 text-sm font-bold text-white transition hover:bg-[#a8892e]"
           >
             {t3("Alterar plano", "Change plan", "Changer d'offre")}
             <ArrowUpRight className="h-4 w-4" />

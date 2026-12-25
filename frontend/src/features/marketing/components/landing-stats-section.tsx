@@ -74,13 +74,13 @@ function StatCounter({
       <motion.div
         animate={started && !reduce ? { rotate: [0, 6, -6, 0] } : undefined}
         transition={{ duration: 0.6, delay: 0.25 }}
-        className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-[#c6a43f] ring-1 ring-white/10"
+        className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-white/10 text-[#047857] ring-1 ring-white/10"
       >
         <Icon className="h-7 w-7" />
       </motion.div>
       <div className="flex items-baseline justify-center gap-0.5">
         <span className="text-4xl font-bold text-white md:text-5xl">{count}</span>
-        <span className="text-2xl font-bold text-[#c6a43f]">{suffix}</span>
+        <span className="text-2xl font-bold text-[#047857]">{suffix}</span>
       </div>
       <p className="mt-2 text-xs font-medium uppercase tracking-wide text-white/65">{label}</p>
     </motion.div>
@@ -113,7 +113,7 @@ export function LandingStatsSection() {
           viewport={{ once: true }}
           className="mb-12 text-center"
         >
-          <p className="landing-eyebrow-light mb-2 text-[#c6a43f]">
+          <p className="landing-eyebrow-light mb-2 text-[#047857]">
             {tri(locale, "Números que importam", "Numbers that matter", "Des chiffres qui comptent")}
           </p>
           <h2 className="landing-heading-lg text-white">

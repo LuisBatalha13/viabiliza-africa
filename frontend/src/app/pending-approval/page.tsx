@@ -8,7 +8,7 @@ import { tri } from "@/i18n/tri";
 import PendingApprovalContent from "./pending-approval-content";
 
 function Fallback() {
-  return <div className="h-40 animate-pulse rounded-xl bg-zinc-100" />;
+  return <div className="h-40  rounded-xl bg-zinc-100" />;
 }
 
 export default function Page() {
