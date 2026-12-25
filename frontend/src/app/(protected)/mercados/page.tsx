@@ -398,7 +398,7 @@ export default function MercadosPage() {
       />
 
       {/* Terminal Header */}
-      <div className="rounded-2xl border border-slate-200 bg-[#111715]/95 backdrop-blur-2xl p-5 text-white shadow-sm">
+      <div className="va-obsidian-hero p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -443,7 +443,7 @@ export default function MercadosPage() {
               type="file"accept=".csv,.xlsx,.xlsm"className="hidden"onChange={(e) => void handleBulletinUpload(e.target.files?.[0])}
             />
             <Button
-              size="sm"variant="secondary"className="bg-amber-600 text-slate-950 hover:bg-amber-700"loading={uploadingBulletin}
+              size="sm"variant="secondary"className="bg-[#047857] text-white hover:bg-[#065f46]"loading={uploadingBulletin}
               onClick={() => bulletinInputRef.current?.click()}
             >
               <FileSpreadsheet className="h-3.5 w-3.5"/> {tri(locale,"Importar Boletim BODIVA","Import BODIVA CSV/XLSX","Importer Bulletin BODIVA")}
@@ -506,7 +506,7 @@ export default function MercadosPage() {
       </div>
 
       {overview && !overview.has_full_access ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 text-xs text-amber-950 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-black/[0.08] bg-[#F7F9F8]/92 backdrop-blur-xl px-4 py-3 text-xs text-amber-950 shadow-sm">
           <div>
             <p className="font-bold">
               {tri(
@@ -531,7 +531,7 @@ export default function MercadosPage() {
         <button
           type="button"onClick={() => setPillar("capitals")}
           className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
-            pillar ==="capitals"?"border-[#0B2265] bg-[#0B2265] text-white shadow-sm":"border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}
+            pillar ==="capitals"?"border-[#0B2265] bg-[#111312] text-white shadow-sm":"border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}
         >
           <div>
             <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="capitals"?"text-amber-300":"text-amber-700"}`}>
@@ -547,7 +547,7 @@ export default function MercadosPage() {
         <button
           type="button"onClick={() => setPillar("aeo")}
           className={`flex items-center justify-between rounded-2xl border p-4 text-left transition ${
-            pillar ==="aeo"?"border-[#0B2265] bg-[#0B2265] text-white shadow-sm":"border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}
+            pillar ==="aeo"?"border-[#0B2265] bg-[#111312] text-white shadow-sm":"border-slate-200 bg-white text-slate-800 hover:bg-slate-50"}`}
         >
           <div>
             <p className={`text-[10px] font-bold uppercase tracking-wider ${pillar ==="aeo"?"text-amber-300":"text-amber-700"}`}>
@@ -572,7 +572,7 @@ export default function MercadosPage() {
             <button
               type="button"onClick={() => setExchange("ALL")}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
-                exchange ==="ALL"?"bg-[#0B2265] text-white":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                exchange ==="ALL"?"bg-[#111312] text-white":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
             >
               {tri(locale,"Todas","All","Toutes")} ({overview?.summary.universe_total ?? 0})
             </button>
@@ -582,7 +582,7 @@ export default function MercadosPage() {
                 type="button"onClick={() => setExchange(ex.code)}
                 className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition ${
                   exchange === ex.code
-                    ?"bg-[#0B2265] text-white": ex.code ==="BODIVA"?"border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                    ?"bg-[#111312] text-white": ex.code ==="BODIVA"?"border border-black/[0.08] bg-white/90 text-[#111312] hover:bg-white":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
               >
                 {ex.code} ({ex.listed_count})
               </button>
@@ -635,7 +635,7 @@ export default function MercadosPage() {
               key={k}
               type="button"onClick={() => setTab(k)}
               className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                tab === k ?"bg-[#0B2265] text-white shadow-sm":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                tab === k ?"bg-[#111312] text-white shadow-sm":"bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
             >
               {label}
             </button>
@@ -648,7 +648,7 @@ export default function MercadosPage() {
         </div>
 
         <Button
-          size="sm"className="bg-amber-600 font-semibold text-slate-950 hover:bg-amber-700"onClick={() => void openIpoApplyModal()}
+          size="sm"className="bg-[#047857] font-semibold text-white hover:bg-[#065f46]"onClick={() => void openIpoApplyModal()}
         >
           <Send className="h-3.5 w-3.5"/>
           {tri(
@@ -676,7 +676,7 @@ export default function MercadosPage() {
                 type="button"onClick={() => setShowWatchlistOnly((v) => !v)}
                 className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
                   showWatchlistOnly
-                    ?"border-amber-600 bg-amber-100 text-amber-950":"border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
+                    ?"border-[#047857] bg-[#ECFDF5] text-[#047857]":"border-slate-200 bg-white text-slate-700 hover:bg-slate-50"}`}
               >
                 <Star className={`h-3.5 w-3.5 ${showWatchlistOnly ?"fill-amber-500 text-amber-600":"text-amber-500"}`} />
                 {tri(locale, `Minha Lista (${watchlist.length})`, `Watchlist (${watchlist.length})`, `Ma Liste (${watchlist.length})`)}

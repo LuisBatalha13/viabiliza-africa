@@ -203,7 +203,7 @@ export default function ProtectedLayout({
       />
 
       <div className="relative flex min-h-screen min-w-0 flex-col transition-[padding] duration-300 ease-out lg:pl-[var(--sidebar-width,220px)]">
-        <header className="sticky top-0 z-40 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur-sm">
+        <header className="sticky top-0 z-40 border-b border-black/[0.08] bg-[#F2F4F2]/90 backdrop-blur-xl dark:border-white/[0.10] dark:bg-[#141716]/90">
           <div className="flex h-14 items-center justify-between gap-2 px-3 sm:px-4 lg:px-5">
             <div className="flex items-center gap-2 lg:hidden">
               <button

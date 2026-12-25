@@ -79,7 +79,7 @@ export default function InvestControlTerminalPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
-      <section className="rounded-2xl border border-[#0B2265]/20 bg-[#111715]/95 backdrop-blur-2xl p-6 text-white shadow-md">
+      <section className="va-obsidian-hero p-6">
         <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#6EE7B7]">
           TERMINAL VIABILIZA+ INVESTCONTROL 360 · PIPM / EXECUTE
         </p>

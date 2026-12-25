@@ -32,7 +32,7 @@ export function AppHeaderActions({ user, onLogout }: AppHeaderActionsProps) {
           "Ouvrir le Guide Pratique Vocal",
         )}
         aria-label={tri(locale, "Guia Prático do Ecrã", "Screen Guide", "Guide de l'Écran")}
-        className="va-header-pill inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300/70 bg-white/90 text-slate-700 shadow-xs transition hover:bg-slate-100"
+        className="va-header-pill inline-flex h-8 w-8 items-center justify-center rounded-lg border border-black/[0.08] bg-white/90 text-[#525B56] transition-colors hover:bg-white hover:text-[#111312]"
       >
         <HelpCircle className="h-4 w-4" />
       </button>
@@ -44,9 +44,9 @@ export function AppHeaderActions({ user, onLogout }: AppHeaderActionsProps) {
           "ViabilizA+ Academia Reference Manual (MIT / SADC)",
           "Manuel Didactique ViabilizA+ Academia (MIT / SADC)",
         )}
-        className="va-header-pill hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/90 px-2.5 py-1.5 text-xs font-semibold text-[#0B2265] transition hover:bg-amber-100"
+        className="va-header-pill hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-black/[0.08] bg-white/90 px-2.5 py-1.5 text-xs font-semibold text-[#111312] transition-colors hover:bg-white"
       >
-        <GraduationCap className="h-3.5 w-3.5 text-amber-500" />
+        <GraduationCap className="h-3.5 w-3.5 text-[#525B56]" />
         <span className="hidden md:inline">{tri(locale, "Manual", "Guide", "Manuel")}</span>
       </Link>
       <NotificationCenter />

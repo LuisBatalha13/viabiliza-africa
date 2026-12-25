@@ -203,7 +203,7 @@ export function ImportsDashboardView() {
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 pb-12">
       {/* Cabeçalho Independente + Botões de Alerta e Acção */}
-      <div className="relative overflow-hidden rounded-2xl border border-teal-900/15 bg-[#111715]/95 backdrop-blur-2xl p-5 text-white shadow-lg sm:p-7">
+      <div className="va-obsidian-hero p-5 sm:p-7">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -246,7 +246,7 @@ export function ImportsDashboardView() {
             <Button
               onClick={() => void handleEvaluateAlerts()}
               loading={evaluating}
-              className="bg-amber-600 text-slate-950 hover:bg-amber-700 font-semibold shadow-md"
+              className="bg-[#047857] text-white hover:bg-[#065f46] font-semibold shadow-md"
             >
               <BellRing className="h-4 w-4" />
               {tri(locale, "Avaliar & Disparar Alertas", "Evaluate & Trigger Alerts", "Évaluer & Déclencher Alertes")}
@@ -610,7 +610,7 @@ export function ImportsDashboardView() {
       {/* TAB 2: RADAR PREDITIVO AGRICULTURA -> AGROINDÚSTRIA */}
       {tab === "industrialization" && (
         <div className="space-y-5">
-          <Card className="p-5 bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-200">
+          <Card className="p-5 bg-white/90 backdrop-blur-xl border-black/[0.08]">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <h2 className="text-base font-bold text-emerald-950 flex items-center gap-2">

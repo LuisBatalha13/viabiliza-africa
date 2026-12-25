@@ -211,12 +211,12 @@ export function ComfarDashboardWorkspace({
 
   return (
     <div className="mx-auto max-w-[1260px] space-y-4">
-      {/* Top Bar: Clear Workspace Identity + Theme Switcher (Frosted Glass) */}
-      <div className="va-glass-card flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
+      {/* Top Bar: Contrasting Alabaster Frosted Strip + Monochrome Theme Switcher (Zero Color Carnival) */}
+      <div className="va-top-strip flex flex-wrap items-center justify-between gap-3 px-4 py-2.5">
         <div className="flex items-center gap-2 text-xs font-medium text-[#525B56]">
           <span>{tri(locale, "Início", "Home", "Accueil")}</span>
           <span className="opacity-40">&rsaquo;</span>
-          <span className="font-semibold text-[#047857]">
+          <span className="font-semibold text-[#111312]">
             {tri(locale, "Painel de Estudos", "Studies Workspace", "Espace d'Études")}
           </span>
         </div>
@@ -231,16 +231,12 @@ export function ComfarDashboardWorkspace({
                 type="button"
                 onClick={() => setTheme(opt.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                  "inline-flex items-center rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors",
                   active
-                    ? "border-[#047857] bg-[#047857] text-white"
-                    : "va-header-pill border-black/[0.08] bg-white/80 text-[#525B56] hover:bg-white hover:text-[#111312]",
+                    ? "border-[#111312] bg-[#111312] text-white"
+                    : "va-header-pill border-black/[0.08] bg-white/85 text-[#525B56] hover:bg-white hover:text-[#111312]",
                 )}
               >
-                <span
-                  className="h-2.5 w-2.5 rounded-xs border border-black/20"
-                  style={{ backgroundColor: opt.bgSwatch }}
-                />
                 {tri(locale, opt.shortLabel, opt.shortLabelEn ?? opt.shortLabel, opt.shortLabelFr ?? opt.shortLabel)}
               </button>
             );
@@ -248,12 +244,12 @@ export function ComfarDashboardWorkspace({
         </div>
       </div>
 
-      {/* Action-First Hero Banner — Smoked Architectural Glass (Zero Neon / Zero Heavy Blue Gradient) */}
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.10] bg-[#111715]/95 p-5 text-[#F3F6F4] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_12px_32px_-12px_rgba(17,19,18,0.35)] backdrop-blur-2xl sm:p-6">
+      {/* Action-First Hero Banner — Obsidian Frosted Glass (Preto Vidrado) */}
+      <section className="va-obsidian-hero p-5 sm:p-6">
         <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-semibold text-[#D1E7DD]">
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#6EE7B7]" weight="duotone" />
+            <div className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.07] px-2.5 py-0.5 text-[11px] font-semibold text-[#D6DDD9]">
+              <SlidersHorizontal className="h-3.5 w-3.5 text-white/80" weight="duotone" />
               <span>{planName}</span>
             </div>
             <h1 className="font-display text-xl font-semibold tracking-[-0.02em] text-white sm:text-2xl">
@@ -264,7 +260,7 @@ export function ComfarDashboardWorkspace({
                 `Bonjour ${firstName} — quel projet allons-nous évaluer aujourd'hui ?`,
               )}
             </h1>
-            <p className="max-w-2xl text-xs leading-relaxed text-[#B7C4BE] sm:text-sm">
+            <p className="max-w-2xl text-xs leading-relaxed text-[#B4BEB9] sm:text-sm">
               {tri(
                 locale,
                 "Crie um estudo de viabilidade em 30 segundos, retome o seu último projecto ou consulte referências do mercado.",
@@ -288,9 +284,9 @@ export function ComfarDashboardWorkspace({
             {lastProject ? (
               <Link
                 href={`/projects/${lastProject.id}`}
-                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.07] px-4 py-2.5 text-xs font-semibold text-[#F3F6F4] backdrop-blur-md transition-colors hover:bg-white/[0.12] sm:text-sm"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.08] px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/[0.14] sm:text-sm"
               >
-                <Play className="h-3.5 w-3.5 text-[#6EE7B7]" weight="duotone" />
+                <Play className="h-3.5 w-3.5 text-white/85" weight="duotone" />
                 <span className="max-w-[180px] truncate">
                   {tri(locale, "Continuar:", "Resume:", "Reprendre :")} {lastProject.name}
                 </span>
@@ -300,9 +296,9 @@ export function ComfarDashboardWorkspace({
             {isOffice ? (
               <Link
                 href="/escritorio"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.06] px-3.5 py-2.5 text-xs font-semibold text-[#E2E8F0] backdrop-blur-md transition-colors hover:bg-white/[0.12]"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.14] bg-white/[0.08] px-3.5 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/[0.14]"
               >
-                <Briefcase className="h-4 w-4 text-[#D97706]" weight="duotone" />
+                <Briefcase className="h-4 w-4 text-white/85" weight="duotone" />
                 <span>{tri(locale, "Meu Escritório", "My Office", "Mon Cabinet")}</span>
               </Link>
             ) : null}
@@ -557,7 +553,7 @@ export function ComfarDashboardWorkspace({
               <div className="space-y-2.5 p-3.5">
                 <div className="rounded-xl border border-black/[0.08] bg-white/85 p-3 backdrop-blur-md">
                   <div className="flex items-start gap-2.5">
-                    <GlassIcon icon={Wrench} tone="amber" size="sm" className="shrink-0" />
+                    <GlassIcon icon={Wrench} tone="slate" size="sm" className="shrink-0" />
                     <div className="space-y-1">
                       <span className="inline-block rounded-md border border-black/[0.08] bg-[#F6F7F6] px-1.5 py-0.5 text-[10px] font-semibold text-[#525B56]">
                         Validation Lab

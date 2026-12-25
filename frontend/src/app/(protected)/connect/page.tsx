@@ -611,7 +611,7 @@ export default function ConnectPage() {
   return (
     <div className="space-y-5">
       {/* Header Banner */}
-      <div className="rounded-2xl border border-slate-200 bg-[#111715]/95 backdrop-blur-2xl p-5 text-white shadow-sm">
+      <div className="va-obsidian-hero p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
@@ -655,7 +655,7 @@ export default function ConnectPage() {
             type="button"
             onClick={() => setTab(k)}
             className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-              tab === k ? "bg-[#0B2265] text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              tab === k ? "bg-[#111312] text-white shadow-sm" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
             {lbl}
