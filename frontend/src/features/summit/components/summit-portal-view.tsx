@@ -239,7 +239,7 @@ export function SummitPortalView() {
   return (
     <div className="min-h-screen bg-[#f4f7f6] text-zinc-900">
       {/* Cabeçalho Independente do Portal Summit 2028 */}
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#07162c] text-white shadow-md">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0F1312] text-white shadow-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             <Link href="/" className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-white/10">
@@ -432,7 +432,7 @@ export function SummitPortalView() {
           <div className="mx-auto max-w-md py-10">
             <Card className="space-y-5 p-6 sm:p-8 shadow-xl">
               <div className="text-center space-y-2">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#07162c] text-amber-300">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0F1312] text-amber-300">
                   <KeyRound className="h-6 w-6" />
                 </div>
                 <h1 className="text-xl font-bold text-zinc-900">
@@ -495,7 +495,7 @@ export function SummitPortalView() {
 
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 shadow-xs">
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#07162c] text-amber-300 font-bold text-sm">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F1312] text-amber-300 font-bold text-sm">
                   {dashboard.actor.full_name.slice(0, 2).toUpperCase()}
                 </span>
                 <div>

@@ -899,14 +899,83 @@ html[data-theme-mode="dark"] .va-themed-shell table thead th {
 
   .va-glass-card {
     border-radius: 1.125rem;
-    border: 1px solid rgba(255, 255, 255, 0.78);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 249, 248, 0.76) 100%);
-    backdrop-filter: blur(28px) saturate(185%);
-    -webkit-backdrop-filter: blur(28px) saturate(185%);
+    border: 1px solid rgba(255, 255, 255, 0.82);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(246, 250, 248, 0.74) 100%);
+    backdrop-filter: blur(32px) saturate(195%);
+    -webkit-backdrop-filter: blur(32px) saturate(195%);
     box-shadow:
-      0 0 0 1px rgba(17, 19, 18, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.96),
-      0 10px 28px -16px rgba(15, 23, 42, 0.10);
+      0 0 0 1px rgba(17, 19, 18, 0.055),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(17, 19, 18, 0.03),
+      0 12px 32px -16px rgba(15, 23, 42, 0.11);
+  }
+
+  .va-mc-liquid-card {
+    border-radius: 1.125rem;
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    background: linear-gradient(180deg, rgba(16, 30, 25, 0.56) 0%, rgba(8, 17, 14, 0.68) 100%);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.16),
+      inset 0 -1px 0 rgba(4, 120, 87, 0.18),
+      0 18px 42px -18px rgba(0, 0, 0, 0.65);
+  }
+
+  @keyframes va-mc-orbit-cw {
+    from {
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    to {
+      transform: translate3d(0, 0, 0) rotate(360deg);
+    }
+  }
+
+  @keyframes va-mc-orbit-ccw {
+    from {
+      transform: translate3d(0, 0, 0) rotate(360deg);
+    }
+    to {
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+  }
+
+  @keyframes va-mc-line-flow {
+    from {
+      stroke-dashoffset: 1200;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  .va-mc-orbit-slow {
+    animation: va-mc-orbit-cw 48s linear infinite;
+    will-change: transform;
+  }
+
+  .va-mc-orbit-reverse {
+    animation: va-mc-orbit-ccw 68s linear infinite;
+    will-change: transform;
+  }
+
+  .va-mc-line-stream {
+    stroke-dasharray: 220 980;
+    animation: va-mc-line-flow 18s linear infinite;
+  }
+
+  .va-mc-line-stream-slow {
+    stroke-dasharray: 180 1020;
+    animation: va-mc-line-flow 28s linear infinite reverse;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .va-mc-orbit-slow,
+    .va-mc-orbit-reverse,
+    .va-mc-line-stream,
+    .va-mc-line-stream-slow {
+      animation: none;
+    }
   }
 
   .va-obsidian-hero {

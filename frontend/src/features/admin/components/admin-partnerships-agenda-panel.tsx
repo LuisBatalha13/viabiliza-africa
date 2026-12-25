@@ -487,7 +487,7 @@ export function AdminPartnershipsAgendaPanel({
               onClick={() => setView("gantt")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                view === "gantt" ? "bg-[#0B2265] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+                view === "gantt" ? "bg-[#047857] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
               )}
             >
               <BarChart2 className="h-3.5 w-3.5" />
@@ -498,7 +498,7 @@ export function AdminPartnershipsAgendaPanel({
               onClick={() => setView("calendar_list")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                view === "calendar_list" ? "bg-[#0B2265] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+                view === "calendar_list" ? "bg-[#047857] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
               )}
             >
               <List className="h-3.5 w-3.5" />
@@ -509,7 +509,7 @@ export function AdminPartnershipsAgendaPanel({
               onClick={() => setView("institutions")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition",
-                view === "institutions" ? "bg-[#0B2265] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
+                view === "institutions" ? "bg-[#047857] text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200",
               )}
             >
               <Building2 className="h-3.5 w-3.5" />
@@ -740,7 +740,7 @@ export function AdminPartnershipsAgendaPanel({
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge className="bg-[#0B2265] text-white">{ev.country}</Badge>
+                      <Badge className="bg-[#047857] text-white">{ev.country}</Badge>
                       {ev.institution_acronym ? <Badge>{ev.institution_acronym}</Badge> : null}
                       <Badge className={cn("border", meta.badgeClass)}>
                         {t3(meta.pt, meta.en, meta.fr)}
@@ -825,7 +825,7 @@ export function AdminPartnershipsAgendaPanel({
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge className="bg-[#0B2265] text-white">{p.country}</Badge>
+                      <Badge className="bg-[#047857] text-white">{p.country}</Badge>
                       {p.acronym ? <Badge className="font-bold">{p.acronym}</Badge> : null}
                       <Badge className={pMeta.cls}>{t3(pMeta.pt, pMeta.en, pMeta.fr)}</Badge>
                     </div>

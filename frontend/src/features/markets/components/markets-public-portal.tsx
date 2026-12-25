@@ -199,7 +199,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                   type="button"
                   onClick={() => setCurrency(ccy)}
                   className={`rounded-lg px-2.5 py-1 text-xs font-bold transition ${
-                    currency === ccy ? "bg-[#0B2265] text-white" : "text-zinc-600 hover:bg-zinc-100"
+                    currency === ccy ? "bg-[#047857] text-white" : "text-zinc-600 hover:bg-zinc-100"
                   }`}
                 >
                   {ccy}
@@ -440,7 +440,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                   type="button"
                   onClick={() => setBillingPeriod(per)}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
-                    billingPeriod === per ? "bg-[#0B2265] text-white shadow-sm" : "text-zinc-600 hover:text-zinc-900"
+                    billingPeriod === per ? "bg-[#047857] text-white shadow-sm" : "text-zinc-600 hover:text-zinc-900"
                   }`}
                 >
                   {periodLabel(per, locale)}
@@ -458,7 +458,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                   key={plan.code}
                   className={`flex flex-col justify-between rounded-3xl border p-6 ${
                     isInst
-                      ? "border-[#0B2265] bg-[#111715]/95 backdrop-blur-2xl text-white shadow-xl"
+                      ? "border-[#047857]/30 bg-[#111715]/95 backdrop-blur-2xl text-white shadow-xl"
                       : "border-zinc-200 bg-[#f8faf9] text-zinc-900"
                   }`}
                 >
@@ -549,7 +549,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                 <button
                   type="button"
                   onClick={() => setPassPlanCode("markets_institutional")}
-                  className={`rounded-lg px-3 py-1 text-xs font-bold ${passPlanCode === "markets_institutional" ? "bg-[#0B2265] text-white" : "text-zinc-600"}`}
+                  className={`rounded-lg px-3 py-1 text-xs font-bold ${passPlanCode === "markets_institutional" ? "bg-[#047857] text-white" : "text-zinc-600"}`}
                 >
                   {t3("Passes Institucional", "Institutional Passes", "Pass Institutionnel")}
                 </button>
@@ -564,7 +564,7 @@ export function MarketsPublicPortal({ defaultExchange = "ALL" }: { defaultExchan
                     <Link
                       key={cycle}
                       href={`/planos/checkout?plan=${passTargetPlan.code}&cycle=${cycle}&currency=AOA`}
-                      className="group rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 transition hover:border-[#0B2265] hover:shadow-md"
+                      className="group rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-4 transition hover:border-[#047857]/30 hover:shadow-md"
                     >
                       <p className="text-xs font-bold uppercase tracking-wider text-zinc-500">
                         {periodLabel(cycle, locale)}

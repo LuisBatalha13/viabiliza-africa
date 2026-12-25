@@ -581,7 +581,7 @@ export function WbsAnalyticChatPanel({
                 <div
                   className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${
                     m.role === "user"
-                      ? "bg-[#0B2265] text-white"
+                      ? "bg-[#047857] text-white"
                       : "bg-teal-100 text-teal-800"
                   }`}
                 >
@@ -594,7 +594,7 @@ export function WbsAnalyticChatPanel({
                 <div
                   className={`max-w-[85%] whitespace-pre-line rounded-xl px-3 py-2 leading-relaxed ${
                     m.role === "user"
-                      ? "bg-[#0B2265] text-white"
+                      ? "bg-[#047857] text-white"
                       : "border border-slate-200 bg-slate-50 text-slate-800"
                   }`}
                 >
@@ -665,7 +665,7 @@ export function WbsAnalyticChatPanel({
                   onClick={() => setActiveKind(tab.id)}
                   className={`rounded-md px-2.5 py-1 text-xs font-semibold transition ${
                     activeKind === tab.id
-                      ? "bg-[#0B2265] text-white"
+                      ? "bg-[#047857] text-white"
                       : "bg-slate-100 text-slate-700 hover:bg-slate-200"
                   }`}
                 >

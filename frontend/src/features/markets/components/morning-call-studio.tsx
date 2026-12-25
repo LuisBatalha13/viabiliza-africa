@@ -6,11 +6,11 @@ import { useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowSquareOut,
+  ArrowsClockwise,
   ArrowsOutSimple,
   Broadcast,
   MusicNotes,
   Play,
-  ArrowsClockwise,
   SpeakerHigh,
   SpeakerSlash,
   Television,
@@ -21,6 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { MorningCallHmiClock } from "@/features/markets/components/morning-call-hmi-clock";
 import { createMorningCallThemeEngine, type MorningCallAudioController } from "@/features/markets/lib/morning-call-audio";
 import { marketsApi } from "@/lib/api/markets-api";
 import type { MorningCallEpisode, MorningCallSnapshot } from "@/lib/types/markets";
@@ -104,15 +105,90 @@ function DeltaPill({ value }: { value: number | null | undefined }) {
   const pos = value > 0;
   const neg = value < 0;
   const cls = pos
-    ? "bg-[#ECFDF5] text-[#047857]"
+    ? "bg-[#047857]/25 text-[#6EE7B7] border-[#059669]/35"
     : neg
-      ? "bg-rose-50 text-[#9F1239]"
-      : "bg-black/[0.05] text-[#525B56]";
+      ? "bg-rose-950/60 text-rose-300 border-rose-500/30"
+      : "bg-white/[0.06] text-[#B4BEB9] border-white/[0.10]";
   const sign = pos ? "+" : "";
   return (
-    <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${cls}`}>
+    <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${cls}`}>
       {sign}{safeFixed(value, 2)}%
     </span>
+  );
+}
+
+/**
+ * Fundo dinâmico Preto-Esmeralda com elementos financeiros desfocados em rotação infinita
+ * e linhas de mercado contínuas para sensação real de profundidade sob os cards Liquid Glass 2.0.
+ */
+function MorningCallAmbientDepth() {
+  return (
+    <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-gradient-to-br from-[#030806] via-[#06130E] to-[#030907]">
+      {/* Infinite Rotating Blurred Emerald Depth Layers */}
+      <div className="va-mc-orbit-slow absolute left-1/2 top-1/2 -ml-[460px] -mt-[460px] h-[920px] w-[920px] opacity-65">
+        <div className="absolute left-[10%] top-[14%] h-[360px] w-[360px] rounded-full bg-[#047857]/28 blur-[80px]" />
+        <div className="absolute bottom-[12%] right-[14%] h-[320px] w-[320px] rounded-full bg-[#065F46]/32 blur-[90px]" />
+        <div className="absolute right-[24%] top-[22%] h-[180px] w-[180px] rounded-full bg-[#059669]/20 blur-[64px]" />
+      </div>
+
+      <div className="va-mc-orbit-reverse absolute left-1/2 top-1/2 -ml-[340px] -mt-[340px] h-[680px] w-[680px] opacity-55">
+        <div className="absolute left-[18%] bottom-[16%] h-[240px] w-[240px] rounded-full bg-[#047857]/25 blur-[70px]" />
+        <div className="absolute right-[10%] top-[36%] h-[220px] w-[220px] rounded-full bg-[#0D9488]/16 blur-[75px]" />
+      </div>
+
+      {/* Subtle Financial Grid + Animated Flowing Market Lines */}
+      <svg viewBox="0 0 1440 900" preserveAspectRatio="none" className="absolute inset-0 h-full w-full opacity-55">
+        {/* Hairline institutional grid */}
+        <g stroke="rgba(110, 231, 183, 0.045)" strokeWidth="1">
+          <line x1="0" y1="180" x2="1440" y2="180" />
+          <line x1="0" y1="360" x2="1440" y2="360" />
+          <line x1="0" y1="540" x2="1440" y2="540" />
+          <line x1="0" y1="720" x2="1440" y2="720" />
+          <line x1="288" y1="0" x2="288" y2="900" />
+          <line x1="576" y1="0" x2="576" y2="900" />
+          <line x1="864" y1="0" x2="864" y2="900" />
+          <line x1="1152" y1="0" x2="1152" y2="900" />
+        </g>
+
+        {/* Static faint market curves */}
+        <path
+          d="M-40 610 C 160 560, 240 490, 420 515 C 600 540, 720 420, 920 445 C 1120 470, 1260 350, 1480 320"
+          fill="none"
+          stroke="rgba(4, 120, 87, 0.22)"
+          strokeWidth="1.4"
+        />
+        <path
+          d="M-40 730 C 180 700, 320 620, 520 640 C 720 660, 860 540, 1080 560 C 1240 575, 1340 490, 1480 460"
+          fill="none"
+          stroke="rgba(5, 150, 105, 0.16)"
+          strokeWidth="1.2"
+        />
+        <path
+          d="M-40 310 C 200 280, 360 340, 560 270 C 760 200, 960 260, 1180 210 C 1300 180, 1380 150, 1480 140"
+          fill="none"
+          stroke="rgba(110, 231, 183, 0.10)"
+          strokeWidth="1"
+        />
+
+        {/* Luminous Moving Signal Streams */}
+        <path
+          d="M-40 610 C 160 560, 240 490, 420 515 C 600 540, 720 420, 920 445 C 1120 470, 1260 350, 1480 320"
+          fill="none"
+          stroke="rgba(110, 231, 183, 0.55)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          className="va-mc-line-stream"
+        />
+        <path
+          d="M-40 310 C 200 280, 360 340, 560 270 C 760 200, 960 260, 1180 210 C 1300 180, 1380 150, 1480 140"
+          fill="none"
+          stroke="rgba(5, 150, 105, 0.45)"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          className="va-mc-line-stream-slow"
+        />
+      </svg>
+    </div>
   );
 }
 
@@ -273,568 +349,564 @@ export function MorningCallStudio() {
     <div
       className={
         isBroadcast
-          ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-gradient-to-b from-[#F3F6F4] to-[#E9EFEA] text-[#111312]"
-          : "min-h-screen bg-gradient-to-b from-[#F3F6F4] to-[#E9EFEA] text-[#111312]"
+          ? "fixed inset-0 z-50 flex flex-col overflow-hidden text-[#F3F6F4]"
+          : "relative min-h-screen text-[#F3F6F4]"
       }
     >
-      {/* Top Broadcast Header — Clean Liquid Glass */}
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.08] bg-white/82 px-4 py-3 backdrop-blur-2xl sm:px-6">
-        <div className="flex items-center gap-3">
-          {!isBroadcast ? (
-            <Link
-              href="/mercados"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-black/[0.08] bg-white/90 text-[#111312] transition-colors hover:bg-white"
-              aria-label={tri(locale, "Voltar aos Mercados", "Back to Markets", "Retour aux Marchés")}
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
-          ) : null}
-          <div>
-            <div className="flex items-center gap-2.5">
-              <span className="font-display text-base font-extrabold tracking-[-0.02em] text-[#111312]">
-                Viabiliza+Markets
-              </span>
-              <span className="h-4 w-px bg-black/[0.12]" />
-              <span className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-[#047857]">
-                Morning Call Original
-              </span>
-            </div>
-            <p className="text-[11px] text-[#525B56]">
-              {tri(locale, "Estúdio Institucional · Angola & SADC", "Institutional Broadcast · Angola & SADC", "Studio Institutionnel · Angola & SADC")}
-            </p>
-          </div>
-        </div>
+      <MorningCallAmbientDepth />
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div
-            className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider ${
-              wat.isLive
-                ? "border-rose-200 bg-rose-50 text-[#9F1239]"
-                : "border-[#047857]/20 bg-[#ECFDF5] text-[#047857]"
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${wat.isLive ? "bg-[#9F1239]" : "bg-[#047857]"}`} />
-            {wat.isLive
-              ? tri(locale, "EM DIRECTO · 08:00–09:15 WAT", "LIVE · 08:00–09:15 WAT", "EN DIRECT · 08:00–09:15 WAT")
-              : tri(locale, "DIAS ÚTEIS · 08:00–09:15 WAT", "WEEKDAYS · 08:00–09:15 WAT", "JOURS OUVRABLES · 08:00–09:15 WAT")}
-          </div>
-
-          <span className="hidden rounded-xl border border-black/[0.08] bg-white/85 px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#111312] sm:inline">
-            {wat.dateLabel} · {wat.clock}
-          </span>
-
-          {!isBroadcast ? (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => void loadSnapshot()}
-                disabled={loading}
-                className="border-black/[0.08] bg-white/90 text-[#111312] hover:bg-white"
-              >
-                <ArrowsClockwise className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              </Button>
+      {/* Foreground Broadcast Stack */}
+      <div className="relative z-10 flex min-h-screen flex-col">
+        {/* Top Broadcast Header — Liquid Glass 2.0 Dark Emerald */}
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.10] bg-[#06100C]/70 px-4 py-3 backdrop-blur-2xl sm:px-6">
+          <div className="flex items-center gap-3">
+            {!isBroadcast ? (
               <Link
-                href="/bolsa/industrias"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#111312] transition-colors hover:bg-white"
+                href="/mercados"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] text-[#F3F6F4] transition-colors hover:bg-white/[0.12]"
+                aria-label={tri(locale, "Voltar aos Mercados", "Back to Markets", "Retour aux Marchés")}
               >
-                {tri(locale, "Índice Indústrias (08h47)", "Industries Index (08:47)", "Indice Industries (08h47)")}
+                <ArrowLeft className="h-4 w-4" />
               </Link>
-              <Link
-                href="/bolsa/morning-call?broadcast=1"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#065f46]"
-              >
-                <ArrowsOutSimple className="h-3.5 w-3.5" weight="bold" />
-                {tri(locale, "Modo OBS 16:9", "OBS 16:9 Mode", "Mode OBS 16:9")}
-              </Link>
-            </>
-          ) : null}
-        </div>
-      </header>
-
-      {/* Main Broadcast Stage — Liquid Glass Editorial (Zero Orbs, Zero Gold Stripes) */}
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
-        <div className="grid w-full items-center gap-5 lg:grid-cols-12">
-          {/* Left 3 Indicator Cards (Liquid Glass) */}
-          <div className="space-y-3 lg:col-span-3">
-            <div className="va-bento-card p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.10em] text-[#6B7570]">BRENT OIL (BZ=F)</p>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                <p className="font-mono text-xl font-bold tabular-nums text-[#111312]">
-                  {ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}
-                </p>
-                <DeltaPill value={ind?.brent?.change_pct} />
-              </div>
-              <p className="mt-1 text-[10px] text-[#6B7570]">
-                {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
-              </p>
-            </div>
-
-            <div className="va-bento-card p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.10em] text-[#6B7570]">USD / AOA</p>
-              <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#111312]">
-                {ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-              </p>
-              <p className="mt-1 text-[10px] text-[#6B7570]">BNA · Câmbio de Referência</p>
-            </div>
-
-            <div className="va-bento-card p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.10em] text-[#6B7570]">EUR / AOA</p>
-              <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#111312]">
-                {ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-              </p>
-              <p className="mt-1 text-[10px] text-[#6B7570]">BNA · Câmbio de Referência</p>
-            </div>
-          </div>
-
-          {/* Center Editorial Studio Countdown / Live Player */}
-          <div className="va-bento-shell flex flex-col items-center p-6 text-center lg:col-span-6">
-            <p className="font-display text-[11px] font-bold uppercase tracking-[0.18em] text-[#047857]">
-              {tri(
-                locale,
-                "O MERCADO ANGOLANO & SADC, ANTES DA ABERTURA",
-                "ANGOLAN & SADC MARKETS, BEFORE THE BELL",
-                "LES MARCHÉS ANGOLAIS & SADC, AVANT L'OUVERTURE",
-              )}
-            </p>
-
-            {wat.isLive && liveEmbedId ? (
-              <div className="mt-4 aspect-video w-full overflow-hidden rounded-2xl border border-black/[0.08] bg-black">
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${liveEmbedId}?autoplay=0&rel=0`}
-                  title="Viabiliza+Markets Morning Call Original Live"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="h-full w-full"
-                />
-              </div>
-            ) : (
-              <div className="mt-5 w-full rounded-2xl border border-black/[0.07] bg-white/80 px-6 py-7 backdrop-blur-xl">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#6B7570]">
-                  {wat.isLive
-                    ? tri(locale, "Sessão em directo", "Live session", "Session en direct")
-                    : tri(locale, "Próxima abertura em", "Next bell in", "Prochaine ouverture dans")}
-                </p>
-                {wat.isLive ? (
-                  <div className="mt-3 flex flex-col items-center gap-2">
-                    <Broadcast className="h-10 w-10 text-[#9F1239]" weight="duotone" />
-                    <span className="font-display text-2xl font-bold tracking-tight text-[#111312]">EM DIRECTO</span>
-                  </div>
-                ) : (
-                  <p className="mt-2 font-mono text-5xl font-extrabold tracking-[-0.04em] tabular-nums text-[#111312] sm:text-6xl">
-                    {wat.countdownText}
-                  </p>
-                )}
-                <p className="mt-3 inline-flex items-center rounded-lg bg-[#ECFDF5] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[#047857]">
-                  08:00 – 09:15 WAT · LUANDA
-                </p>
-              </div>
-            )}
-
-            {/* Chapters Strip */}
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-              {chapters.map((ch) => (
-                <span
-                  key={ch}
-                  className="rounded-lg border border-black/[0.07] bg-white/85 px-2.5 py-1 text-[11px] font-medium text-[#525B56]"
-                >
-                  {ch}
-                </span>
-              ))}
-            </div>
-
-            {goingLiveCue ? (
-              <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-[#047857]/30 bg-[#ECFDF5] px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#047857]">
-                <Broadcast className="h-4 w-4" weight="duotone" />
-                {tri(
-                  locale,
-                  "NO AR · GRÁFICOS, NOTÍCIAS & CONVIDADOS",
-                  "ON AIR · CHARTS, NEWS & GUESTS",
-                  "À L'ANTENNE · GRAPHIQUES & INVITÉS",
-                )}
-              </div>
             ) : null}
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="font-display text-base font-extrabold tracking-[-0.02em] text-white">
+                  Viabiliza+Markets
+                </span>
+                <span className="h-4 w-px bg-white/15" />
+                <span className="font-display text-[11px] font-bold uppercase tracking-[0.16em] text-[#6EE7B7]">
+                  Morning Call Original
+                </span>
+              </div>
+              <p className="text-[11px] text-[#9BB0A8]">
+                {tri(locale, "Estúdio Institucional · Angola & SADC", "Institutional Broadcast · Angola & SADC", "Studio Institutionnel · Angola & SADC")}
+              </p>
+            </div>
+          </div>
 
-            {/* Clean Broadcast Audio Console + Social Links */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div
+              className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider ${
+                wat.isLive
+                  ? "border-rose-500/40 bg-rose-950/60 text-rose-200"
+                  : "border-[#059669]/35 bg-[#047857]/20 text-[#A7F3D0]"
+              }`}
+            >
+              <span className={`h-2 w-2 rounded-full ${wat.isLive ? "bg-rose-400" : "bg-[#6EE7B7]"}`} />
+              {wat.isLive
+                ? tri(locale, "EM DIRECTO · 08:00–09:15 WAT", "LIVE · 08:00–09:15 WAT", "EN DIRECT · 08:00–09:15 WAT")
+                : tri(locale, "DIAS ÚTEIS · 08:00–09:15 WAT", "WEEKDAYS · 08:00–09:15 WAT", "JOURS OUVRABLES · 08:00–09:15 WAT")}
+            </div>
+
+            <span className="hidden rounded-xl border border-white/[0.10] bg-white/[0.06] px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#E2ECE7] sm:inline">
+              {wat.dateLabel} · {wat.clock}
+            </span>
+
             {!isBroadcast ? (
               <>
-                <div className="mt-5 flex w-full flex-wrap items-center justify-center gap-2 rounded-xl border border-black/[0.07] bg-[#F4F6F5]/90 p-2.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => void toggleTheme()}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition-colors ${
-                      themePlaying
-                        ? "bg-[#111312] text-white"
-                        : "border border-black/[0.08] bg-white text-[#111312] hover:bg-[#F7F9F8]"
-                    }`}
-                  >
-                    {themePlaying ? <SpeakerHigh className="h-3.5 w-3.5" weight="duotone" /> : <MusicNotes className="h-3.5 w-3.5" weight="duotone" />}
-                    {themePlaying
-                      ? tri(locale, "Parar Trilha (M)", "Stop Theme (M)", "Arrêter (M)")
-                      : tri(locale, "Trilha de Abertura (M)", "Opening Theme (M)", "Thème (M)")}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={triggerGoLive}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-3 py-1.5 font-semibold text-white transition-colors hover:bg-[#065f46]"
-                  >
-                    <Broadcast className="h-3.5 w-3.5" weight="duotone" />
-                    {tri(locale, "Iniciar Emissão (F)", "Go Live (F)", "Démarrer (F)")}
-                  </button>
-
-                  <label className="inline-flex items-center gap-1.5 px-1 text-[11px] text-[#525B56]">
-                    {themeVolume <= 0.01 ? <SpeakerSlash className="h-3.5 w-3.5" /> : <SpeakerHigh className="h-3.5 w-3.5" />}
-                    <input
-                      type="range"
-                      min={0}
-                      max={1}
-                      step={0.05}
-                      value={themeVolume}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        setThemeVolume(v);
-                        audioRef.current?.setVolume(v);
-                      }}
-                      aria-label={tri(locale, "Volume da trilha sonora", "Theme volume", "Volume du thème")}
-                      className="h-1.5 w-16 accent-[#047857]"
-                    />
-                  </label>
-
-                  <div className="inline-flex items-center gap-1 rounded-lg border border-black/[0.08] bg-white p-0.5 text-[10px] font-semibold">
-                    <span className="px-1.5 text-[#6B7570]">Ticker</span>
-                    {(["0.5", "1"] as const).map((sp) => (
-                      <button
-                        key={sp}
-                        type="button"
-                        onClick={() => setTickerSpeed(sp)}
-                        className={`rounded-md px-2 py-0.5 transition-colors ${
-                          tickerSpeed === sp ? "bg-[#047857] text-white" : "text-[#525B56] hover:text-[#111312]"
-                        }`}
-                      >
-                        {sp}x
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-                  {youtubeUrl ? (
-                    <a
-                      href={youtubeUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#111312] transition-colors hover:border-[#047857]/40 hover:bg-white"
-                    >
-                      <Play className="h-3.5 w-3.5 text-[#047857]" weight="fill" />
-                      {tri(locale, "Sessões Gravadas (YouTube)", "Recorded Sessions (YouTube)", "Sessions YouTube")}
-                    </a>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white/75 px-3 py-1.5 text-xs text-[#6B7570]">
-                      <Television className="h-3.5 w-3.5" weight="duotone" />
-                      {tri(locale, "YouTube Live (em configuração)", "YouTube Live (pending)", "YouTube Live")}
-                    </span>
-                  )}
-                  {linkedinUrl ? (
-                    <a
-                      href={linkedinUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl border border-black/[0.08] bg-white/90 px-3 py-1.5 text-xs font-medium text-[#111312] transition-colors hover:bg-white"
-                    >
-                      LinkedIn <ArrowSquareOut className="h-3 w-3 text-[#6B7570]" />
-                    </a>
-                  ) : null}
-                  {facebookUrl ? (
-                    <a
-                      href={facebookUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-xl border border-black/[0.08] bg-white/90 px-3 py-1.5 text-xs font-medium text-[#111312] transition-colors hover:bg-white"
-                    >
-                      Facebook <ArrowSquareOut className="h-3 w-3 text-[#6B7570]" />
-                    </a>
-                  ) : null}
-                  <a
-                    href={whatsappHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#047857]/25 bg-[#ECFDF5] px-3 py-1.5 text-xs font-semibold text-[#047857] transition-colors hover:bg-[#D1FAE5]"
-                  >
-                    <WhatsappLogo className="h-3.5 w-3.5" weight="duotone" />
-                    {whatsappDisplay}
-                  </a>
-                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void loadSnapshot()}
+                  disabled={loading}
+                  className="border-white/[0.12] bg-white/[0.06] text-white hover:bg-white/[0.12]"
+                >
+                  <ArrowsClockwise className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+                </Button>
+                <Link
+                  href="/bolsa/industrias"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-[#F3F6F4] transition-colors hover:bg-white/[0.12]"
+                >
+                  {tri(locale, "Índice Indústrias (08h47)", "Industries Index (08:47)", "Indice Industries (08h47)")}
+                </Link>
+                <Link
+                  href="/bolsa/morning-call?broadcast=1"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#059669]"
+                >
+                  <ArrowsOutSimple className="h-3.5 w-3.5" weight="bold" />
+                  {tri(locale, "Modo OBS 16:9", "OBS 16:9 Mode", "Mode OBS 16:9")}
+                </Link>
               </>
             ) : null}
           </div>
+        </header>
 
-          {/* Right 3 Indicator Cards (Liquid Glass) */}
-          <div className="space-y-3 lg:col-span-3">
-            <div className="va-bento-card p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.10em] text-[#6B7570]">iVAB-AO (BODIVA)</p>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                <p className="font-mono text-xl font-bold tabular-nums text-[#111312]">
-                  {ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}
-                </p>
-                <DeltaPill value={ind?.ivab_ao?.change_1d_pct} />
-              </div>
-              <p className="mt-1 text-[10px] text-[#6B7570]">Índice Proprietário Angola</p>
-            </div>
-
-            <div className="va-bento-card p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.10em] text-[#6B7570]">
-                {ind?.bna_policy_rate_pct != null
-                  ? "TAXA BNA"
-                  : ind?.ao_bt_91d_pct != null
-                    ? "T-BILLS 91D (AO)"
-                    : "TAXA BNA / BT-91D"}
-              </p>
-              <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-[#111312]">
-                {ind?.bna_policy_rate_pct != null
-                  ? `${safeFixed(ind.bna_policy_rate_pct, 2)}%`
-                  : ind?.ao_bt_91d_pct != null
-                    ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%`
-                    : "—"}
-              </p>
-              <p className="mt-1 text-[10px] text-[#6B7570]">Política Monetária · Luanda</p>
-            </div>
-
-            <div className="va-bento-card p-4">
-              <p className="text-[10px] font-bold uppercase tracking-[0.10em] text-[#6B7570]">SADC MARKETS (iVAB-SADC)</p>
-              <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                <p className="font-display text-lg font-bold text-[#111312]">
-                  {ind?.sadc_sentiment ?? "—"}
-                </p>
-                <DeltaPill value={ind?.ivab_sadc?.change_1d_pct} />
-              </div>
-              <p className="mt-1 text-[10px] text-[#6B7570]">Compósito Regional SADC</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Angola Export Commodities Strip (Brent, Gás LNG, Café, Ouro, Cobre, Diamantes) */}
-        {commodities.length > 0 ? (
-          <div className="mt-5 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-            {commodities.map((c) => {
-              const lbl = locale === "en" ? c.label_en : c.label_pt;
-              return (
-                <div
-                  key={c.key}
-                  className={`va-bento-card px-3 py-2.5 transition-colors ${
-                    tickPulse && c.price != null ? "border-[#047857]/50" : ""
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#525B56]">{lbl}</span>
-                    <span className="font-mono text-[9px] text-[#6B7570]">{c.price != null ? c.unit : "OTC"}</span>
-                  </div>
-                  <div className="mt-1 flex items-baseline justify-between gap-1">
-                    <p className="font-mono text-sm font-bold tabular-nums text-[#111312]">
-                      {c.price != null ? `$${safeFixed(c.price, 2)}` : "—"}
-                    </p>
-                    <DeltaPill value={c.change_pct} />
-                  </div>
+        {/* Main Broadcast Stage — Liquid Glass 2.0 Cards Floating Over Deep Moving Backdrop */}
+        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
+          <div className="grid w-full items-center gap-5 lg:grid-cols-12">
+            {/* Left 3 Indicator Cards */}
+            <div className="space-y-3 lg:col-span-3">
+              <div className="va-mc-liquid-card p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">BRENT OIL (BZ=F)</p>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <p className="font-mono text-xl font-bold tabular-nums text-white">
+                    {ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}
+                  </p>
+                  <DeltaPill value={ind?.brent?.change_pct} />
                 </div>
-              );
-            })}
-          </div>
-        ) : null}
-      </main>
+                <p className="mt-1 text-[10px] text-[#7D968C]">
+                  {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
+                </p>
+              </div>
 
-      {/* Bottom Episode Info Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.08] bg-white/85 px-4 py-2 text-xs backdrop-blur-xl sm:px-6">
-        <span className="font-display font-semibold text-[#111312]">
-          {featuredEpisode
-            ? `EP. ${featuredEpisode.episode_number} — ${featuredEpisode.title}`
-            : `Viabiliza+Markets Morning Call Original · ${tri(locale, "Análise Diária de Mercados, Câmbio e Dívida Pública", "Daily Markets, FX & Sovereign Debt Briefing", "Briefing Quotidien Marchés, Change & Dette")}`}
-        </span>
-        <span className="font-mono text-[11px] tabular-nums text-[#525B56]">
-          {featuredEpisode?.air_date ?? snapshot?.session.air_date ?? wat.dateLabel} · {snapshot?.data_governance.policy ?? "VFTA-DQ-001"}
-        </span>
-      </div>
+              <div className="va-mc-liquid-card p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">USD / AOA</p>
+                <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-white">
+                  {ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                </p>
+                <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
+              </div>
 
-      {/* Bottom Live Marquee Ticker */}
-      <footer className="flex items-center gap-2 overflow-hidden bg-[#111413] py-2 pl-3 pr-4 text-[10px] text-[#F3F6F4]">
-        <div className="relative flex-1 overflow-hidden">
-          <div
-            className="va-ticker-track font-mono tabular-nums text-[#D6DDD9]"
-            style={{ animationDuration: `${tickerDurationSec}s` }}
-          >
-            {[0, 1].map((dup) => (
-              <div key={dup} className="flex shrink-0 items-center gap-5 pr-5" aria-hidden={dup === 1}>
-                {tickerItems.map((item) => (
-                  <span key={`${dup}-${item}`} className="whitespace-nowrap">
-                    • {item}
+              <div className="va-mc-liquid-card p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">EUR / AOA</p>
+                <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-white">
+                  {ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                </p>
+                <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
+              </div>
+            </div>
+
+            {/* Center HMI Emerald Sweep Clock / Live Player */}
+            <div className="flex flex-col items-center text-center lg:col-span-6">
+              <p className="font-display text-[11px] font-bold uppercase tracking-[0.22em] text-[#6EE7B7]">
+                {tri(
+                  locale,
+                  "O MERCADO ANGOLANO & SADC, ANTES DA ABERTURA",
+                  "ANGOLAN & SADC MARKETS, BEFORE THE BELL",
+                  "LES MARCHÉS ANGOLAIS & SADC, AVANT L'OUVERTURE",
+                )}
+              </p>
+
+              {wat.isLive && liveEmbedId ? (
+                <div className="va-mc-liquid-card mt-5 aspect-video w-full overflow-hidden p-1.5">
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${liveEmbedId}?autoplay=0&rel=0`}
+                    title="Viabiliza+Markets Morning Call Original Live"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="h-full w-full rounded-xl"
+                  />
+                </div>
+              ) : (
+                <div className="mt-5">
+                  <MorningCallHmiClock
+                    countdownText={wat.countdownText}
+                    isLive={wat.isLive}
+                    label={
+                      wat.isLive
+                        ? tri(locale, "SESSÃO EM DIRECTO", "LIVE SESSION", "EN DIRECT")
+                        : tri(locale, "PRÓXIMA ABERTURA", "NEXT BELL IN", "PROCHAINE OUVERTURE")
+                    }
+                  />
+                </div>
+              )}
+
+              {/* Chapters Strip */}
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
+                {chapters.map((ch) => (
+                  <span
+                    key={ch}
+                    className="rounded-lg border border-white/[0.10] bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#D6E3DD] backdrop-blur-md"
+                  >
+                    {ch}
                   </span>
                 ))}
               </div>
-            ))}
-          </div>
-        </div>
-        <div className="z-10 shrink-0 whitespace-nowrap rounded-md bg-[#047857] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-white">
-          viabiliza-africa.com · {whatsappDisplay}
-        </div>
-      </footer>
 
-      {/* Recorded YouTube Episodes Library (hidden in OBS mode) */}
-      {!isBroadcast ? (
-        <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-black/[0.08] pb-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#047857]">
-                {tri(locale, "Biblioteca de Sessões Gravadas", "Recorded Sessions Library", "Bibliothèque des Sessions Enregistrées")}
-              </p>
-              <h2 className="mt-1 font-display text-xl font-bold text-[#111312]">
-                {tri(locale, "Episódios do Morning Call Original", "Morning Call Original Episodes", "Épisodes Morning Call Original")}
-              </h2>
-            </div>
-            {youtubeUrl ? (
-              <a
-                href={youtubeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.08] bg-white/90 px-3 py-1.5 text-xs font-semibold text-[#111312] transition-colors hover:bg-white"
-              >
-                {tri(locale, "Ver canal completo no YouTube", "View full YouTube channel", "Voir la chaîne YouTube")}
-                <ArrowSquareOut className="h-3.5 w-3.5 text-[#525B56]" />
-              </a>
-            ) : null}
-          </div>
-
-          {featuredEpisode ? (
-            <div className="va-bento-shell mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="rounded-lg bg-[#ECFDF5] px-2.5 py-0.5 font-bold uppercase tracking-wider text-[#047857]">
-                    {featuredEpisode.status === "live"
-                      ? tri(locale, "EM DIRECTO AGORA", "LIVE NOW", "EN DIRECT")
-                      : tri(locale, "EMISSÃO EM DESTAQUE", "FEATURED EPISODE", "ÉPISODE À LA UNE")}
-                  </span>
-                  <span className="font-mono text-[#525B56] tabular-nums">
-                    EP. {featuredEpisode.episode_number} · {featuredEpisode.air_date}
-                  </span>
-                  {featuredEpisode.duration_minutes ? (
-                    <span className="font-mono text-[#6B7570] tabular-nums">{featuredEpisode.duration_minutes} min</span>
-                  ) : null}
+              {goingLiveCue ? (
+                <div className="mt-4 inline-flex items-center gap-2 rounded-xl border border-[#6EE7B7]/45 bg-[#047857]/30 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#ECFDF5] backdrop-blur-md">
+                  <Broadcast className="h-4 w-4 text-[#6EE7B7]" weight="duotone" />
+                  {tri(
+                    locale,
+                    "NO AR · GRÁFICOS, NOTÍCIAS & CONVIDADOS",
+                    "ON AIR · CHARTS, NEWS & GUESTS",
+                    "À L'ANTENNE · GRAPHIQUES & INVITÉS",
+                  )}
                 </div>
-                <h3 className="font-display text-lg font-bold text-[#111312]">{featuredEpisode.title}</h3>
-                {featuredEpisode.summary ? (
-                  <p className="max-w-3xl text-xs text-[#525B56]">{featuredEpisode.summary}</p>
-                ) : null}
-              </div>
-              {featuredEmbedId ? (
-                <Button
-                  size="sm"
-                  onClick={() => setSelectedEpisode(featuredEpisode)}
-                  className="bg-[#047857] text-white hover:bg-[#065f46]"
-                >
-                  <Play className="h-3.5 w-3.5" weight="fill" />
-                  {tri(locale, "Assistir agora", "Watch now", "Regarder")}
-                </Button>
+              ) : null}
+
+              {/* Liquid Glass Broadcast Audio Console + Social Links */}
+              {!isBroadcast ? (
+                <>
+                  <div className="va-mc-liquid-card mt-5 flex w-full flex-wrap items-center justify-center gap-2 px-3 py-2.5 text-xs">
+                    <button
+                      type="button"
+                      onClick={() => void toggleTheme()}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition-colors ${
+                        themePlaying
+                          ? "bg-[#6EE7B7] text-[#04140E]"
+                          : "border border-white/[0.14] bg-white/[0.07] text-white hover:bg-white/[0.13]"
+                      }`}
+                    >
+                      {themePlaying ? <SpeakerHigh className="h-3.5 w-3.5" weight="duotone" /> : <MusicNotes className="h-3.5 w-3.5" weight="duotone" />}
+                      {themePlaying
+                        ? tri(locale, "Parar Trilha (M)", "Stop Theme (M)", "Arrêter (M)")
+                        : tri(locale, "Trilha de Abertura (M)", "Opening Theme (M)", "Thème (M)")}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={triggerGoLive}
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#047857] px-3 py-1.5 font-semibold text-white transition-colors hover:bg-[#059669]"
+                    >
+                      <Broadcast className="h-3.5 w-3.5" weight="duotone" />
+                      {tri(locale, "Iniciar Emissão (F)", "Go Live (F)", "Démarrer (F)")}
+                    </button>
+
+                    <label className="inline-flex items-center gap-1.5 px-1 text-[11px] text-[#9BB0A8]">
+                      {themeVolume <= 0.01 ? <SpeakerSlash className="h-3.5 w-3.5" /> : <SpeakerHigh className="h-3.5 w-3.5" />}
+                      <input
+                        type="range"
+                        min={0}
+                        max={1}
+                        step={0.05}
+                        value={themeVolume}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setThemeVolume(v);
+                          audioRef.current?.setVolume(v);
+                        }}
+                        aria-label={tri(locale, "Volume da trilha sonora", "Theme volume", "Volume du thème")}
+                        className="h-1.5 w-16 accent-[#059669]"
+                      />
+                    </label>
+
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.05] p-0.5 text-[10px] font-semibold">
+                      <span className="px-1.5 text-[#8FA89E]">Ticker</span>
+                      {(["0.5", "1"] as const).map((sp) => (
+                        <button
+                          key={sp}
+                          type="button"
+                          onClick={() => setTickerSpeed(sp)}
+                          className={`rounded-md px-2 py-0.5 transition-colors ${
+                            tickerSpeed === sp ? "bg-[#047857] text-white" : "text-[#B4BEB9] hover:text-white"
+                          }`}
+                        >
+                          {sp}x
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                    {youtubeUrl ? (
+                      <a
+                        href={youtubeUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.07] px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/[0.14]"
+                      >
+                        <Play className="h-3.5 w-3.5 text-[#6EE7B7]" weight="fill" />
+                        {tri(locale, "Sessões Gravadas (YouTube)", "Recorded Sessions (YouTube)", "Sessions YouTube")}
+                      </a>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.10] bg-white/[0.04] px-3 py-1.5 text-xs text-[#8FA89E]">
+                        <Television className="h-3.5 w-3.5" weight="duotone" />
+                        {tri(locale, "YouTube Live (em configuração)", "YouTube Live (pending)", "YouTube Live")}
+                      </span>
+                    )}
+                    {linkedinUrl ? (
+                      <a
+                        href={linkedinUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-[#E2ECE7] backdrop-blur-md transition-colors hover:bg-white/[0.12]"
+                      >
+                        LinkedIn <ArrowSquareOut className="h-3 w-3 text-[#8FA89E]" />
+                      </a>
+                    ) : null}
+                    {facebookUrl ? (
+                      <a
+                        href={facebookUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3 py-1.5 text-xs font-medium text-[#E2ECE7] backdrop-blur-md transition-colors hover:bg-white/[0.12]"
+                      >
+                        Facebook <ArrowSquareOut className="h-3 w-3 text-[#8FA89E]" />
+                      </a>
+                    ) : null}
+                    <a
+                      href={whatsappHref}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#059669]/40 bg-[#047857]/25 px-3 py-1.5 text-xs font-semibold text-[#A7F3D0] backdrop-blur-md transition-colors hover:bg-[#047857]/40"
+                    >
+                      <WhatsappLogo className="h-3.5 w-3.5" weight="duotone" />
+                      {whatsappDisplay}
+                    </a>
+                  </div>
+                </>
               ) : null}
             </div>
-          ) : null}
 
-          {episodes.length === 0 ? (
-            <div className="va-bento-card px-6 py-10 text-center text-sm text-[#525B56]">
-              {snapshot?.episodes_migration_required
-                ? tri(
-                    locale,
-                    "A biblioteca de episódios será activada assim que a migração 077_morning_call_episodes.sql for executada no Supabase.",
-                    "The episodes library activates once migration 077_morning_call_episodes.sql is applied in Supabase.",
-                    "La bibliothèque sera activée après l'exécution de la migration 077_morning_call_episodes.sql dans Supabase.",
-                  )
-                : tri(
-                    locale,
-                    "Os próximos episódios gravados do Morning Call Original (08:00–09:15 WAT) serão publicados aqui.",
-                    "Upcoming recorded Morning Call Original episodes (08:00–09:15 WAT) will appear here.",
-                    "Les prochains épisodes enregistrés du Morning Call Original (08:00–09:15 WAT) seront publiés ici.",
-                  )}
+            {/* Right 3 Indicator Cards */}
+            <div className="space-y-3 lg:col-span-3">
+              <div className="va-mc-liquid-card p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">iVAB-AO (BODIVA)</p>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <p className="font-mono text-xl font-bold tabular-nums text-white">
+                    {ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}
+                  </p>
+                  <DeltaPill value={ind?.ivab_ao?.change_1d_pct} />
+                </div>
+                <p className="mt-1 text-[10px] text-[#7D968C]">Índice Proprietário Angola</p>
+              </div>
+
+              <div className="va-mc-liquid-card p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">
+                  {ind?.bna_policy_rate_pct != null
+                    ? "TAXA BNA"
+                    : ind?.ao_bt_91d_pct != null
+                      ? "T-BILLS 91D (AO)"
+                      : "TAXA BNA / BT-91D"}
+                </p>
+                <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-white">
+                  {ind?.bna_policy_rate_pct != null
+                    ? `${safeFixed(ind.bna_policy_rate_pct, 2)}%`
+                    : ind?.ao_bt_91d_pct != null
+                      ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%`
+                      : "—"}
+                </p>
+                <p className="mt-1 text-[10px] text-[#7D968C]">Política Monetária · Luanda</p>
+              </div>
+
+              <div className="va-mc-liquid-card p-4">
+                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">SADC MARKETS (iVAB-SADC)</p>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <p className="font-display text-lg font-bold text-white">
+                    {ind?.sadc_sentiment ?? "—"}
+                  </p>
+                  <DeltaPill value={ind?.ivab_sadc?.change_1d_pct} />
+                </div>
+                <p className="mt-1 text-[10px] text-[#7D968C]">Compósito Regional SADC</p>
+              </div>
             </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {episodes.map((ep) => {
-                const vid = extractSafeYoutubeEmbedId(ep.youtube_video_id || ep.youtube_url || null);
+          </div>
+
+          {/* Angola Export Commodities Strip */}
+          {commodities.length > 0 ? (
+            <div className="mt-6 grid w-full grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+              {commodities.map((c) => {
+                const lbl = locale === "en" ? c.label_en : c.label_pt;
                 return (
-                  <article key={ep.id} className="va-bento-card flex flex-col justify-between p-4">
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="rounded-md bg-[#ECFDF5] px-2 py-0.5 font-mono font-bold text-[#047857] tabular-nums">
-                          EP. {ep.episode_number}
-                        </span>
-                        <span className="font-mono text-[#6B7570]">{ep.air_date}</span>
-                      </div>
-                      <h3 className="mt-2.5 font-display text-sm font-bold leading-snug text-[#111312]">{ep.title}</h3>
-                      {ep.summary ? (
-                        <p className="mt-1.5 line-clamp-2 text-xs text-[#525B56]">{ep.summary}</p>
-                      ) : null}
+                  <div
+                    key={c.key}
+                    className={`va-mc-liquid-card px-3 py-2.5 transition-colors ${
+                      tickPulse && c.price != null ? "border-[#6EE7B7]/45" : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#9BB0A8]">{lbl}</span>
+                      <span className="font-mono text-[9px] text-[#7D968C]">{c.price != null ? c.unit : "OTC"}</span>
                     </div>
-                    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-black/[0.07] pt-3">
-                      {vid ? (
-                        <Button
-                          size="sm"
-                          onClick={() => setSelectedEpisode(ep)}
-                          className="bg-[#047857] text-white hover:bg-[#065f46]"
-                        >
-                          <Play className="h-3.5 w-3.5" weight="fill" />
-                          {tri(locale, "Assistir", "Watch", "Regarder")}
-                        </Button>
-                      ) : ep.youtube_url ? (
-                        <a
-                          href={ep.youtube_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#065f46]"
-                        >
-                          <Play className="h-3.5 w-3.5" weight="fill" /> YouTube
-                        </a>
-                      ) : null}
-                      {ep.duration_minutes ? (
-                        <span className="font-mono text-[11px] text-[#6B7570] tabular-nums">{ep.duration_minutes} min</span>
-                      ) : null}
-                      {ep.linkedin_post_url ? (
-                        <a
-                          href={ep.linkedin_post_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="ml-auto text-[11px] font-semibold text-[#047857] hover:underline"
-                        >
-                          LinkedIn
-                        </a>
-                      ) : null}
+                    <div className="mt-1 flex items-baseline justify-between gap-1">
+                      <p className="font-mono text-sm font-bold tabular-nums text-white">
+                        {c.price != null ? `$${safeFixed(c.price, 2)}` : "—"}
+                      </p>
+                      <DeltaPill value={c.change_pct} />
                     </div>
-                  </article>
+                  </div>
                 );
               })}
             </div>
-          )}
-        </section>
-      ) : null}
+          ) : null}
+        </main>
+
+        {/* Bottom Episode Strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.10] bg-[#06100C]/75 px-4 py-2 text-xs backdrop-blur-2xl sm:px-6">
+          <span className="font-display font-semibold text-[#E2ECE7]">
+            {featuredEpisode
+              ? `EP. ${featuredEpisode.episode_number} — ${featuredEpisode.title}`
+              : `Viabiliza+Markets Morning Call Original · ${tri(locale, "Análise Diária de Mercados, Câmbio e Dívida Pública", "Daily Markets, FX & Sovereign Debt Briefing", "Briefing Quotidien Marchés, Change & Dette")}`}
+          </span>
+          <span className="font-mono text-[11px] tabular-nums text-[#8FA89E]">
+            {featuredEpisode?.air_date ?? snapshot?.session.air_date ?? wat.dateLabel} · {snapshot?.data_governance.policy ?? "VFTA-DQ-001"}
+          </span>
+        </div>
+
+        {/* Bottom Live Marquee Ticker */}
+        <footer className="flex items-center gap-2 overflow-hidden border-t border-white/[0.06] bg-[#030806]/95 py-2 pl-3 pr-4 text-[10px] text-[#D6E3DD]">
+          <div className="relative flex-1 overflow-hidden">
+            <div
+              className="va-ticker-track font-mono tabular-nums text-[#D6E3DD]"
+              style={{ animationDuration: `${tickerDurationSec}s` }}
+            >
+              {[0, 1].map((dup) => (
+                <div key={dup} className="flex shrink-0 items-center gap-5 pr-5" aria-hidden={dup === 1}>
+                  {tickerItems.map((item) => (
+                    <span key={`${dup}-${item}`} className="whitespace-nowrap">
+                      • {item}
+                    </span>
+                  ))}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="z-10 shrink-0 whitespace-nowrap rounded-md bg-[#047857] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+            viabiliza-africa.com · {whatsappDisplay}
+          </div>
+        </footer>
+
+        {/* Recorded YouTube Episodes Library (hidden in OBS mode) */}
+        {!isBroadcast ? (
+          <section className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3 border-b border-white/[0.10] pb-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6EE7B7]">
+                  {tri(locale, "Biblioteca de Sessões Gravadas", "Recorded Sessions Library", "Bibliothèque des Sessions Enregistrées")}
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold text-white">
+                  {tri(locale, "Episódios do Morning Call Original", "Morning Call Original Episodes", "Épisodes Morning Call Original")}
+                </h2>
+              </div>
+              {youtubeUrl ? (
+                <a
+                  href={youtubeUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-md transition-colors hover:bg-white/[0.12]"
+                >
+                  {tri(locale, "Ver canal completo no YouTube", "View full YouTube channel", "Voir la chaîne YouTube")}
+                  <ArrowSquareOut className="h-3.5 w-3.5 text-[#8FA89E]" />
+                </a>
+              ) : null}
+            </div>
+
+            {featuredEpisode ? (
+              <div className="va-mc-liquid-card mb-6 flex flex-wrap items-center justify-between gap-4 p-5">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="rounded-lg bg-[#047857]/30 px-2.5 py-0.5 font-bold uppercase tracking-wider text-[#A7F3D0]">
+                      {featuredEpisode.status === "live"
+                        ? tri(locale, "EM DIRECTO AGORA", "LIVE NOW", "EN DIRECT")
+                        : tri(locale, "EMISSÃO EM DESTAQUE", "FEATURED EPISODE", "ÉPISODE À LA UNE")}
+                    </span>
+                    <span className="font-mono text-[#9BB0A8] tabular-nums">
+                      EP. {featuredEpisode.episode_number} · {featuredEpisode.air_date}
+                    </span>
+                    {featuredEpisode.duration_minutes ? (
+                      <span className="font-mono text-[#7D968C] tabular-nums">{featuredEpisode.duration_minutes} min</span>
+                    ) : null}
+                  </div>
+                  <h3 className="font-display text-lg font-bold text-white">{featuredEpisode.title}</h3>
+                  {featuredEpisode.summary ? (
+                    <p className="max-w-3xl text-xs text-[#9BB0A8]">{featuredEpisode.summary}</p>
+                  ) : null}
+                </div>
+                {featuredEmbedId ? (
+                  <Button
+                    size="sm"
+                    onClick={() => setSelectedEpisode(featuredEpisode)}
+                    className="bg-[#047857] text-white hover:bg-[#059669]"
+                  >
+                    <Play className="h-3.5 w-3.5" weight="fill" />
+                    {tri(locale, "Assistir agora", "Watch now", "Regarder")}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+
+            {episodes.length === 0 ? (
+              <div className="va-mc-liquid-card px-6 py-10 text-center text-sm text-[#9BB0A8]">
+                {snapshot?.episodes_migration_required
+                  ? tri(
+                      locale,
+                      "A biblioteca de episódios será activada assim que a migração 077_morning_call_episodes.sql for executada no Supabase.",
+                      "The episodes library activates once migration 077_morning_call_episodes.sql is applied in Supabase.",
+                      "La bibliothèque sera activée après l'exécution de la migration 077_morning_call_episodes.sql dans Supabase.",
+                    )
+                  : tri(
+                      locale,
+                      "Os próximos episódios gravados do Morning Call Original (08:00–09:15 WAT) serão publicados aqui.",
+                      "Upcoming recorded Morning Call Original episodes (08:00–09:15 WAT) will appear here.",
+                      "Les prochains épisodes enregistrés du Morning Call Original (08:00–09:15 WAT) seront publiés ici.",
+                    )}
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {episodes.map((ep) => {
+                  const vid = extractSafeYoutubeEmbedId(ep.youtube_video_id || ep.youtube_url || null);
+                  return (
+                    <article key={ep.id} className="va-mc-liquid-card flex flex-col justify-between p-4">
+                      <div>
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="rounded-md bg-[#047857]/30 px-2 py-0.5 font-mono font-bold text-[#A7F3D0] tabular-nums">
+                            EP. {ep.episode_number}
+                          </span>
+                          <span className="font-mono text-[#8FA89E]">{ep.air_date}</span>
+                        </div>
+                        <h3 className="mt-2.5 font-display text-sm font-bold leading-snug text-white">{ep.title}</h3>
+                        {ep.summary ? (
+                          <p className="mt-1.5 line-clamp-2 text-xs text-[#9BB0A8]">{ep.summary}</p>
+                        ) : null}
+                      </div>
+                      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.08] pt-3">
+                        {vid ? (
+                          <Button
+                            size="sm"
+                            onClick={() => setSelectedEpisode(ep)}
+                            className="bg-[#047857] text-white hover:bg-[#059669]"
+                          >
+                            <Play className="h-3.5 w-3.5" weight="fill" />
+                            {tri(locale, "Assistir", "Watch", "Regarder")}
+                          </Button>
+                        ) : ep.youtube_url ? (
+                          <a
+                            href={ep.youtube_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#059669]"
+                          >
+                            <Play className="h-3.5 w-3.5" weight="fill" /> YouTube
+                          </a>
+                        ) : null}
+                        {ep.duration_minutes ? (
+                          <span className="font-mono text-[11px] text-[#8FA89E] tabular-nums">{ep.duration_minutes} min</span>
+                        ) : null}
+                        {ep.linkedin_post_url ? (
+                          <a
+                            href={ep.linkedin_post_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="ml-auto text-[11px] font-semibold text-[#6EE7B7] hover:underline"
+                          >
+                            LinkedIn
+                          </a>
+                        ) : null}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        ) : null}
+      </div>
 
       {/* Safe YouTube Embed Modal */}
       {selectedEpisode && selectedEmbedId ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           onClick={() => setSelectedEpisode(null)}
         >
           <div
-            className="va-bento-shell w-full max-w-4xl overflow-hidden"
+            className="va-mc-liquid-card w-full max-w-4xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-black/[0.08] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-white/[0.10] px-4 py-3">
               <div>
-                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#047857]">
+                <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#6EE7B7]">
                   EP. {selectedEpisode.episode_number} · {selectedEpisode.air_date}
                 </p>
-                <h3 className="font-display text-sm font-bold text-[#111312]">{selectedEpisode.title}</h3>
+                <h3 className="font-display text-sm font-bold text-white">{selectedEpisode.title}</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedEpisode(null)}
-                className="rounded-lg border border-black/[0.08] bg-white p-1.5 text-[#111312] hover:bg-[#F4F6F5]"
+                className="rounded-lg border border-white/[0.14] bg-white/[0.06] p-1.5 text-white hover:bg-white/[0.14]"
                 aria-label={tri(locale, "Fechar", "Close", "Fermer")}
               >
                 <X className="h-4 w-4" />
