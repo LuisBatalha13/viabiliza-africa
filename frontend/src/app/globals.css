@@ -52,6 +52,24 @@ h1, h2, h3 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Global Editorial Bento Tables & Controls */
+.va-themed-shell table thead th {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #6b7570;
+}
+
+.va-themed-shell table tbody td {
+  font-variant-numeric: tabular-nums;
+}
+
+html[data-theme-mode="dark"] .va-themed-shell table thead th {
+  color: #8b9892;
+}
+
 ::selection {
   background: #d1fae5;
   color: #065f46;

@@ -117,7 +117,7 @@ export function AdminOverviewPanel({ overview, commandOverview, selectedCountry 
   return (
     <div className="space-y-6">
       {commandOverview ? (
-        <Card className="border-[#0B2265]/20 bg-gradient-to-r from-[#0B2265]/[0.03] to-teal-50/40 p-4">
+        <Card className="va-bento-card p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-[#0B2265]" />

@@ -32,6 +32,7 @@ import { AppHeaderActions } from "@/components/layout/app-header-actions";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { MobileDrawer } from "@/components/layout/mobile-drawer";
 import { MobileBottomNav } from "@/components/layout/mobile-bottom-nav";
+import { EditorialCalendarPill } from "@/components/ui/editorial-calendar-pill";
 import { FloatingProjectChat } from "@/features/collaboration/components/floating-project-chat";
 import { AccountWelcomeCelebration } from "@/features/onboarding/components/account-welcome-celebration";
 import { ProductTour } from "@/features/onboarding/components/product-tour";
@@ -216,7 +217,9 @@ export default function ProtectedLayout({
               </button>
               <BrandLogo variant="mark" size="sm" theme={isDark ? "dark" : "light"} href="/dashboard" />
             </div>
-            <div className="hidden flex-1 lg:block" />
+            <div className="hidden flex-1 items-center gap-3 lg:flex">
+              <EditorialCalendarPill variant="light" />
+            </div>
             <AppHeaderActions user={user} onLogout={logout} />
           </div>
         </header>

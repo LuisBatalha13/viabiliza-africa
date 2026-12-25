@@ -44,7 +44,7 @@ function ThemePreviewThumbnail({ opt }: { opt: ThemeMeta }) {
         className="va-light-surface relative flex h-24 w-full flex-col justify-between overflow-hidden rounded-xl border border-slate-500/35 p-2.5"
         style={{
           background:
-            "radial-gradient(circle at 25% 20%, rgba(236,72,153,0.45), transparent 55%), radial-gradient(circle at 80% 70%, rgba(99,102,241,0.45), transparent 55%), #1B0A26",
+            "linear-gradient(180deg, rgba(16,17,18,0.92) 0%, rgba(9,10,11,0.98) 100%)",
         }}
       >
         <div className="flex items-center justify-between">
@@ -52,9 +52,9 @@ function ThemePreviewThumbnail({ opt }: { opt: ThemeMeta }) {
           <span className="h-3 w-7 rounded-full" style={{ backgroundColor: "#047857" }} />
         </div>
         <div className="grid grid-cols-3 gap-1.5">
-          <span className="h-8 rounded-lg border" style={{ backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.18)" }} />
-          <span className="h-8 rounded-lg border" style={{ backgroundColor: "rgba(255,255,255,0.16)", borderColor: "rgba(244,114,182,0.35)" }} />
-          <span className="h-8 rounded-lg border" style={{ backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(255,255,255,0.18)" }} />
+          <span className="h-8 rounded-lg border" style={{ backgroundColor: "rgba(255,255,255,0.08)", borderColor: "rgba(255,255,255,0.14)" }} />
+          <span className="h-8 rounded-lg border" style={{ backgroundColor: "rgba(255,255,255,0.12)", borderColor: "rgba(4,120,87,0.35)" }} />
+          <span className="h-8 rounded-lg border" style={{ backgroundColor: "rgba(255,255,255,0.08)", borderColor: "rgba(255,255,255,0.14)" }} />
         </div>
       </div>
     );

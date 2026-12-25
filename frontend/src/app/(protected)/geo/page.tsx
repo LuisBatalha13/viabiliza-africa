@@ -177,13 +177,16 @@ export default function GeoIntelligencePage() {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-zinc-200 bg-white/90 backdrop-blur-xl p-5 shadow-xs">
+      <header className="va-obsidian-hero flex flex-wrap items-start justify-between gap-4 p-5">
         <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
-            <Globe2 className="h-3.5 w-3.5" />
-            ViabilizA+ Geo-Intelligence · Pan-African Spatial Hub
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-display text-lg font-extrabold tracking-[-0.03em] text-white">VIABILIZA+</span>
+            <span className="inline-flex items-center gap-1.5 border-l border-white/15 pl-3 font-display text-[10px] font-semibold uppercase tracking-[0.16em] text-[#B4BEB9]">
+              <Globe2 className="h-3.5 w-3.5 text-white/80" />
+              GEO-INTELLIGENCE · PAN-AFRICAN SPATIAL HUB
+            </span>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
+          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-white">
             {tri(
               locale,
               "Georreferenciamento, Corredores & Clusters em África",
@@ -191,7 +194,7 @@ export default function GeoIntelligencePage() {
               "Géoréférencement, Corridors & Pôles Industriels en Afrique",
             )}
           </h1>
-          <p className="max-w-3xl text-sm text-zinc-600">
+          <p className="max-w-3xl text-xs leading-relaxed text-[#B4BEB9] sm:text-sm">
             {tri(
               locale,
               "Mapeamento em tempo real de projectos nos 29 países cobertos pela plataforma, telemetria real de infraestruturas (OSRM + OpenStreetMap) e análise de sinergias complementares (Central Eléctrica, Indústria, Agronegócio e Logística) ao longo dos 12 corredores estratégicos africanos.",
@@ -205,7 +208,7 @@ export default function GeoIntelligencePage() {
             aria-label={tri(locale, "Seleccionar país africano", "Select African country", "Sélectionner un pays africain")}
             value={selectedCountry}
             onChange={(e) => handleCountryChange(e.target.value)}
-            className="h-10 rounded-lg border border-zinc-200 bg-white px-3 text-sm font-medium text-zinc-800 focus:border-teal-600 focus:outline-none"
+            className="h-10 rounded-xl border border-white/[0.14] bg-white/[0.08] px-3 text-xs font-semibold text-white backdrop-blur-md focus:border-[#047857] focus:outline-none [&>option]:text-[#111312]"
           >
             <option value="ALL">
               {tri(locale, "Toda a África (29 Países)", "All Africa (29 Countries)", "Toute l'Afrique (29 Pays)")}
@@ -216,7 +219,12 @@ export default function GeoIntelligencePage() {
               </option>
             ))}
           </select>
-          <Button variant="outline" onClick={() => void loadPortfolio()} loading={loading}>
+          <Button
+            variant="outline"
+            onClick={() => void loadPortfolio()}
+            loading={loading}
+            className="border-white/[0.14] bg-white/[0.08] text-white hover:bg-white/[0.14]"
+          >
             <RefreshCw className="h-4 w-4" />
             {tri(locale, "Actualizar", "Refresh", "Actualiser")}
           </Button>
