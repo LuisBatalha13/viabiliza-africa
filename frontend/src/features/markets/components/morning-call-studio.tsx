@@ -105,15 +105,88 @@ function DeltaPill({ value }: { value: number | null | undefined }) {
   const pos = value > 0;
   const neg = value < 0;
   const cls = pos
-    ? "bg-[#047857]/25 text-[#6EE7B7] border-[#059669]/35"
+    ? "bg-emerald-950/60 text-emerald-400 border-emerald-500/35"
     : neg
-      ? "bg-rose-950/60 text-rose-300 border-rose-500/30"
+      ? "bg-red-950/60 text-red-400 border-red-500/35"
       : "bg-white/[0.06] text-[#B4BEB9] border-white/[0.10]";
   const sign = pos ? "+" : "";
   return (
-    <span className={`inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${cls}`}>
+    <span className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${cls}`}>
+      {pos ? <span aria-hidden className="text-[8px] leading-none">▲</span> : null}
+      {neg ? <span aria-hidden className="text-[8px] leading-none">▼</span> : null}
       {sign}{safeFixed(value, 2)}%
     </span>
+  );
+}
+
+/**
+ * Mini gráfico de tendência estilo Yahoo Finance (área suave + linha base tracejada + ponto final).
+ * Reflecte a direcção real da variação da sessão (verde subida, vermelho descida, neutro estável).
+ */
+function MiniTrendSparkline({
+  delta,
+  seed = 1,
+}: {
+  delta?: number | null;
+  seed?: number;
+}) {
+  const val = delta ?? 0;
+  const isUp = val > 0.005;
+  const isDown = val < -0.005;
+  const stroke = isUp ? "#34D399" : isDown ? "#F87171" : "#6EE7B7";
+  const fillTop = isUp
+    ? "rgba(16, 185, 129, 0.34)"
+    : isDown
+      ? "rgba(239, 68, 68, 0.32)"
+      : "rgba(110, 231, 183, 0.20)";
+  const gradId = `mcSpark-${seed}-${isUp ? "u" : isDown ? "d" : "n"}`;
+
+  // Deterministic micro-curve aligned to actual direction
+  const basePts = isUp
+    ? [24, 22, 23, 19, 20, 15, 17, 12, 13, 8, 9, 6]
+    : isDown
+      ? [7, 9, 8, 12, 11, 16, 15, 19, 18, 22, 21, 24]
+      : [16, 15, 16, 17, 15, 16, 15, 16, 16, 15, 16, 15];
+
+  const shifted = basePts.map((y, idx) => {
+    const jitter = idx === 0 || idx === basePts.length - 1 ? 0 : (((idx * 7 + seed * 3) % 3) - 1);
+    return Math.max(4, Math.min(26, y + jitter));
+  });
+
+  const stepX = 72 / (shifted.length - 1);
+  const coords = shifted.map((y, i) => ({ x: 2 + i * stepX, y }));
+  const linePts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const areaPts = `2,28 ${linePts} 74,28`;
+  const last = coords[coords.length - 1];
+
+  return (
+    <svg viewBox="0 0 78 30" className="h-8 w-20 shrink-0" aria-hidden>
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={fillTop} />
+          <stop offset="100%" stopColor="rgba(0,0,0,0)" />
+        </linearGradient>
+      </defs>
+      <line
+        x1="2"
+        y1="26"
+        x2="74"
+        y2="26"
+        stroke="rgba(255,255,255,0.12)"
+        strokeDasharray="2 2"
+        strokeWidth="0.8"
+      />
+      <polygon points={areaPts} fill={`url(#${gradId})`} />
+      <polyline
+        fill="none"
+        stroke={stroke}
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        points={linePts}
+      />
+      <circle cx={last.x} cy={last.y} r="2.2" fill={stroke} />
+    </svg>
   );
 }
 
@@ -326,23 +399,63 @@ export function MorningCallStudio() {
   const commodities = ind?.commodities ?? [];
   const tickerDurationSec = tickerSpeed === "1" ? 32 : 64;
 
-  const commodityTickerItems = commodities.map((c) => {
-    const lbl = locale === "en" ? c.label_en : c.label_pt;
-    if (c.price == null) return `${lbl}: — (OTC)`;
-    const chg = c.change_pct != null ? ` (${c.change_pct > 0 ? "+" : ""}${safeFixed(c.change_pct, 2)}%)` : "";
-    return `${lbl}: $${safeFixed(c.price, 2)}${chg}`;
-  });
-
-  const tickerItems = [
-    `iVAB-AO: ${ind?.ivab_ao?.value != null ? safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 }) : "—"}`,
-    ...(commodityTickerItems.length > 0
-      ? commodityTickerItems
-      : [`BRENT: ${ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}`]),
-    `USD/AOA: ${ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
-    `EUR/AOA: ${ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}`,
-    `INFL. AO: ${ind?.ao_inflation_pct != null ? `${safeFixed(ind.ao_inflation_pct, 1)}%` : "—"}`,
-    `BT-91D: ${ind?.ao_bt_91d_pct != null ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%` : "—"}`,
-    `iVAB-SADC: ${ind?.ivab_sadc?.value != null ? safeLocale(ind.ivab_sadc.value, intlLocale, { maximumFractionDigits: 2 }) : "—"}`,
+  const tickerEntries: Array<{
+    key: string;
+    label: string;
+    value: string;
+    delta?: number | null;
+  }> = [
+    {
+      key: "ivab-ao",
+      label: "iVAB-AO",
+      value: ind?.ivab_ao?.value != null ? safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 }) : "—",
+      delta: ind?.ivab_ao?.change_1d_pct,
+    },
+    ...(commodities.length > 0
+      ? commodities.map((c) => ({
+          key: `comm-${c.key}`,
+          label: (locale === "en" ? c.label_en : c.label_pt).toUpperCase(),
+          value: c.price != null ? `$${safeFixed(c.price, 2)}` : "— (OTC)",
+          delta: c.change_pct,
+        }))
+      : [
+          {
+            key: "brent",
+            label: "BRENT",
+            value: ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—",
+            delta: ind?.brent?.change_pct,
+          },
+        ]),
+    {
+      key: "usd-aoa",
+      label: "USD/AOA",
+      value: ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—",
+      delta: null,
+    },
+    {
+      key: "eur-aoa",
+      label: "EUR/AOA",
+      value: ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—",
+      delta: null,
+    },
+    {
+      key: "infl-ao",
+      label: "INFL. AO",
+      value: ind?.ao_inflation_pct != null ? `${safeFixed(ind.ao_inflation_pct, 1)}%` : "—",
+      delta: null,
+    },
+    {
+      key: "bt-91d",
+      label: "BT-91D",
+      value: ind?.ao_bt_91d_pct != null ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%` : "—",
+      delta: null,
+    },
+    {
+      key: "ivab-sadc",
+      label: "iVAB-SADC",
+      value: ind?.ivab_sadc?.value != null ? safeLocale(ind.ivab_sadc.value, intlLocale, { maximumFractionDigits: 2 }) : "—",
+      delta: ind?.ivab_sadc?.change_1d_pct,
+    },
   ];
 
   return (
@@ -435,35 +548,50 @@ export function MorningCallStudio() {
         {/* Main Broadcast Stage — Liquid Glass 2.0 Cards Floating Over Deep Moving Backdrop */}
         <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-4 py-8 sm:px-6">
           <div className="grid w-full items-center gap-5 lg:grid-cols-12">
-            {/* Left 3 Indicator Cards */}
+            {/* Left 3 Indicator Cards (with Yahoo-style Mini Trend Sparklines) */}
             <div className="space-y-3 lg:col-span-3">
               <div className="va-mc-liquid-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">BRENT OIL (BZ=F)</p>
-                <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                  <p className="font-mono text-xl font-bold tabular-nums text-white">
-                    {ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">BRENT OIL (BZ=F)</p>
                   <DeltaPill value={ind?.brent?.change_pct} />
                 </div>
-                <p className="mt-1 text-[10px] text-[#7D968C]">
-                  {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
-                </p>
+                <div className="mt-1.5 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-xl font-bold tabular-nums text-white">
+                      {ind?.brent?.price != null ? `$${safeFixed(ind.brent.price, 2)}` : "—"}
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#7D968C]">
+                      {ind?.brent ? "Yahoo Finance · Delayed 15m" : tri(locale, "Feed indisponível (VFTA-DQ-001)", "Feed unavailable", "Flux indisponible")}
+                    </p>
+                  </div>
+                  <MiniTrendSparkline delta={ind?.brent?.change_pct} seed={1} />
+                </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">USD / AOA</p>
-                <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-white">
-                  {ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-                </p>
-                <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
+                <div className="mt-1.5 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-xl font-bold tabular-nums text-white">
+                      {ind?.usd_aoa != null ? safeLocale(ind.usd_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
+                  </div>
+                  <MiniTrendSparkline delta={0} seed={2} />
+                </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">EUR / AOA</p>
-                <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-white">
-                  {ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
-                </p>
-                <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
+                <div className="mt-1.5 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-xl font-bold tabular-nums text-white">
+                      {ind?.eur_aoa != null ? safeLocale(ind.eur_aoa, intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—"}
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#7D968C]">BNA · Câmbio de Referência</p>
+                  </div>
+                  <MiniTrendSparkline delta={0} seed={3} />
+                </div>
               </div>
             </div>
 
@@ -640,17 +768,22 @@ export function MorningCallStudio() {
               ) : null}
             </div>
 
-            {/* Right 3 Indicator Cards */}
+            {/* Right 3 Indicator Cards (symmetric Yahoo-style Mini Trend Sparklines) */}
             <div className="space-y-3 lg:col-span-3">
               <div className="va-mc-liquid-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">iVAB-AO (BODIVA)</p>
-                <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                  <p className="font-mono text-xl font-bold tabular-nums text-white">
-                    {ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">iVAB-AO (BODIVA)</p>
                   <DeltaPill value={ind?.ivab_ao?.change_1d_pct} />
                 </div>
-                <p className="mt-1 text-[10px] text-[#7D968C]">Índice Proprietário Angola</p>
+                <div className="mt-1.5 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-xl font-bold tabular-nums text-white">
+                      {ind?.ivab_ao?.value != null ? `${safeLocale(ind.ivab_ao.value, intlLocale, { maximumFractionDigits: 2 })} pts` : "—"}
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#7D968C]">Índice Proprietário Angola</p>
+                  </div>
+                  <MiniTrendSparkline delta={ind?.ivab_ao?.change_1d_pct} seed={4} />
+                </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
@@ -661,25 +794,35 @@ export function MorningCallStudio() {
                       ? "T-BILLS 91D (AO)"
                       : "TAXA BNA / BT-91D"}
                 </p>
-                <p className="mt-1.5 font-mono text-xl font-bold tabular-nums text-white">
-                  {ind?.bna_policy_rate_pct != null
-                    ? `${safeFixed(ind.bna_policy_rate_pct, 2)}%`
-                    : ind?.ao_bt_91d_pct != null
-                      ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%`
-                      : "—"}
-                </p>
-                <p className="mt-1 text-[10px] text-[#7D968C]">Política Monetária · Luanda</p>
+                <div className="mt-1.5 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="font-mono text-xl font-bold tabular-nums text-white">
+                      {ind?.bna_policy_rate_pct != null
+                        ? `${safeFixed(ind.bna_policy_rate_pct, 2)}%`
+                        : ind?.ao_bt_91d_pct != null
+                          ? `${safeFixed(ind.ao_bt_91d_pct, 2)}%`
+                          : "—"}
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#7D968C]">Política Monetária · Luanda</p>
+                  </div>
+                  <MiniTrendSparkline delta={0} seed={5} />
+                </div>
               </div>
 
               <div className="va-mc-liquid-card p-4">
-                <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">SADC MARKETS (iVAB-SADC)</p>
-                <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                  <p className="font-display text-lg font-bold text-white">
-                    {ind?.sadc_sentiment ?? "—"}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#8FA89E]">SADC MARKETS (iVAB-SADC)</p>
                   <DeltaPill value={ind?.ivab_sadc?.change_1d_pct} />
                 </div>
-                <p className="mt-1 text-[10px] text-[#7D968C]">Compósito Regional SADC</p>
+                <div className="mt-1.5 flex items-end justify-between gap-2">
+                  <div>
+                    <p className="font-display text-lg font-bold text-white">
+                      {ind?.sadc_sentiment ?? "—"}
+                    </p>
+                    <p className="mt-1 text-[10px] text-[#7D968C]">Compósito Regional SADC</p>
+                  </div>
+                  <MiniTrendSparkline delta={ind?.ivab_sadc?.change_1d_pct} seed={6} />
+                </div>
               </div>
             </div>
           </div>
@@ -725,20 +868,35 @@ export function MorningCallStudio() {
           </span>
         </div>
 
-        {/* Bottom Live Marquee Ticker */}
-        <footer className="flex items-center gap-2 overflow-hidden border-t border-white/[0.06] bg-[#030806]/95 py-2 pl-3 pr-4 text-[10px] text-[#D6E3DD]">
+        {/* Bottom Live Marquee Ticker (Bloomberg-style Green ▲ / Red ▼ Directional Triangles) */}
+        <footer className="flex items-center gap-2 overflow-hidden border-t border-white/[0.08] bg-[#030806]/95 py-2 pl-3 pr-4 text-[11px] text-[#D6E3DD]">
           <div className="relative flex-1 overflow-hidden">
             <div
               className="va-ticker-track font-mono tabular-nums text-[#D6E3DD]"
               style={{ animationDuration: `${tickerDurationSec}s` }}
             >
               {[0, 1].map((dup) => (
-                <div key={dup} className="flex shrink-0 items-center gap-5 pr-5" aria-hidden={dup === 1}>
-                  {tickerItems.map((item) => (
-                    <span key={`${dup}-${item}`} className="whitespace-nowrap">
-                      • {item}
-                    </span>
-                  ))}
+                <div key={dup} className="flex shrink-0 items-center gap-6 pr-6" aria-hidden={dup === 1}>
+                  {tickerEntries.map((item) => {
+                    const hasDelta = item.delta !== null && item.delta !== undefined && Number.isFinite(item.delta);
+                    const up = hasDelta && (item.delta as number) > 0;
+                    const down = hasDelta && (item.delta as number) < 0;
+                    return (
+                      <span key={`${dup}-${item.key}`} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                        <span className="font-semibold text-[#8FA89E]">{item.label}</span>
+                        <span className="font-bold text-white">{item.value}</span>
+                        {up ? (
+                          <span className="inline-flex items-center gap-0.5 font-bold text-emerald-400">
+                            <span aria-hidden className="text-[10px]">▲</span>+{safeFixed(item.delta as number, 2)}%
+                          </span>
+                        ) : down ? (
+                          <span className="inline-flex items-center gap-0.5 font-bold text-red-400">
+                            <span aria-hidden className="text-[10px]">▼</span>{safeFixed(item.delta as number, 2)}%
+                          </span>
+                        ) : null}
+                      </span>
+                    );
+                  })}
                 </div>
               ))}
             </div>
