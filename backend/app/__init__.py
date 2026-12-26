@@ -105,6 +105,7 @@ def create_app(config: Config | None = None) -> Flask:
     summit_bp.container = container  # type: ignore[attr-defined]
     ecosystem_bp.container = container  # type: ignore[attr-defined]
     command_center_bp.container = container  # type: ignore[attr-defined]
+    customs_bp.container = container  # type: ignore[attr-defined]
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)

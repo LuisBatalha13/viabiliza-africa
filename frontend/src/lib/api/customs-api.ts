@@ -1,4 +1,4 @@
-import { apiBlobPost, apiRequest } from "@/lib/api/http-client";
+import { apiBlobPost, apiRequest, apiUpload } from "@/lib/api/http-client";
 
 export interface CustomsCountryProfile {
   country: string;
@@ -127,5 +127,74 @@ export const customsApi = {
 
   async downloadPdf(payload: CustomsEstimatePayload): Promise<{ blob: Blob; filename: string }> {
     return apiBlobPost("/customs/report.pdf", payload);
+  },
+
+  extractDocument(file: File) {
+    const fd = new FormData();
+    fd.append("file", file);
+    return apiUpload<{
+      ok: boolean;
+      evidence_level: string;
+      disclaimer: string;
+      extracted: {
+        currency?: string | null;
+        document_ref?: string | null;
+        hs_code?: string | null;
+        total_landed_cost?: number | null;
+        customs_value?: number | null;
+        import_duty?: number | null;
+        vat?: number | null;
+        local_logistics?: number | null;
+        notes?: string | null;
+      };
+    }>("/customs/extract-document", fd);
+  },
+
+  verifyActual(payload: {
+    estimate_input: CustomsEstimatePayload;
+    actual_lines: Record<string, number>;
+    evidence_level: string;
+    document_ref?: string;
+    publish_to_observatory?: boolean;
+    macro_sector?: string;
+  }) {
+    return apiRequest<{
+      estimation_id: string | null;
+      actual_cost_id: string | null;
+      variance_id: string | null;
+      primary_cause: string;
+      variance: CustomsVarianceResult;
+      observatory: {
+        published: boolean;
+        inserted_raw?: number;
+        canonical_upserted?: number;
+        normalized_key?: string;
+        macro_sector?: string;
+      };
+    }>("/customs/verify-actual", "POST", payload);
+  },
+
+  injectIntoProject(payload: {
+    project_id: string;
+    estimate_input: CustomsEstimatePayload;
+    item_type: "capex" | "opex";
+    cost_basis: "economic" | "cash";
+    category?: string;
+  }) {
+    return apiRequest<{
+      injected: boolean;
+      estimation_id: string | null;
+      project_id: string;
+      item_type: string;
+      cost_basis: string;
+      cost_item: {
+        id: string;
+        description: string;
+        quantity: number;
+        unit_price: number;
+        total_amount: number;
+        currency: string;
+      };
+    }>("/customs/inject-project", "POST", payload);
   },
 };

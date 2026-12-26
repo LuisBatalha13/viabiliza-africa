@@ -2,8 +2,16 @@
 
 from __future__ import annotations
 
-from flask import Blueprint, Response, jsonify, request
+from uuid import UUID
 
+from flask import Blueprint, Response, g, jsonify, request
+
+from app.application.services.vci_lifecycle_service import (
+    extract_actual_costs_from_document,
+    inject_vci_into_project_cost_items,
+    list_user_vci_history,
+    persist_vci_verification_and_publish_price,
+)
 from app.domain.customs.customs_engine import (
     calculate_customs_estimate,
     compute_customs_variance,
@@ -82,3 +90,92 @@ def customs_report_pdf():
             "X-Report-SHA256": digest,
         },
     )
+
+
+@customs_bp.post("/extract-document")
+def customs_extract_document():
+    """VCI-09 — Extracção assistida por Gemini (E2) de DU / Nota de Liquidação / Factura."""
+    file_obj = request.files.get("file")
+    if file_obj is None or not file_obj.filename:
+        return jsonify({"error": {"code": "validation_error", "message": "Carregue um ficheiro PDF/PNG/JPG/TXT."}}), 400
+    raw = file_obj.read()
+    res = extract_actual_costs_from_document(raw, file_obj.filename)
+    if not res.get("ok"):
+        return jsonify({"error": {"code": res.get("error", "extraction_failed"), "message": "Não foi possível extrair os valores do documento."}}), 422
+    return jsonify(res), 200
+
+
+@customs_bp.post("/verify-actual")
+def customs_verify_actual():
+    """VCI-09 + VCI-10 — Persiste liquidação real, calcula desvio e publica `actual_landed_cost` no Observatório."""
+    user = getattr(g, "current_user", None)
+    if user is None:
+        return jsonify({"error": {"code": "unauthorized", "message": "Autenticação obrigatória."}}), 401
+    body = request.get_json(silent=True) or {}
+    estimate_input = body.get("estimate_input")
+    actual_lines = body.get("actual_lines")
+    if not isinstance(estimate_input, dict) or not isinstance(actual_lines, dict):
+        return jsonify({"error": {"code": "validation_error", "message": "Forneça estimate_input e actual_lines."}}), 400
+    container = getattr(customs_bp, "container", None)
+    sb_client = getattr(container, "supabase_client", None)
+    try:
+        res = persist_vci_verification_and_publish_price(
+            sb_client,
+            owner_id=str(user.id),
+            estimate_input=estimate_input,
+            actual_lines=actual_lines,
+            evidence_level=str(body.get("evidence_level") or "E1"),
+            document_ref=body.get("document_ref"),
+            publish_to_observatory=bool(body.get("publish_to_observatory", True)),
+            macro_sector=body.get("macro_sector"),
+        )
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+    return jsonify(res), 201
+
+
+@customs_bp.get("/history")
+def customs_history():
+    """Lista simulações VCI imutáveis recentes do utilizador."""
+    user = getattr(g, "current_user", None)
+    if user is None:
+        return jsonify({"error": {"code": "unauthorized", "message": "Autenticação obrigatória."}}), 401
+    container = getattr(customs_bp, "container", None)
+    sb_client = getattr(container, "supabase_client", None)
+    limit = request.args.get("limit", default=20, type=int)
+    items = list_user_vci_history(sb_client, owner_id=str(user.id), limit=limit)
+    return jsonify({"count": len(items), "items": items}), 200
+
+
+@customs_bp.post("/inject-project")
+def customs_inject_project():
+    """VCI-12 — Injecta o custo posto no destino num Estudo de Viabilidade (CAPEX/OPEX) com snapshot imutável."""
+    user = getattr(g, "current_user", None)
+    if user is None:
+        return jsonify({"error": {"code": "unauthorized", "message": "Autenticação obrigatória."}}), 401
+    body = request.get_json(silent=True) or {}
+    raw_pid = str(body.get("project_id") or "").strip()
+    estimate_input = body.get("estimate_input")
+    if not raw_pid or not isinstance(estimate_input, dict):
+        return jsonify({"error": {"code": "validation_error", "message": "Forneça project_id e estimate_input."}}), 400
+    try:
+        project_uuid = UUID(raw_pid)
+    except ValueError:
+        return jsonify({"error": {"code": "validation_error", "message": "project_id inválido."}}), 400
+
+    container = getattr(customs_bp, "container", None)
+    if container is None:
+        return jsonify({"error": {"code": "service_unavailable", "message": "Container indisponível."}}), 503
+    try:
+        res = inject_vci_into_project_cost_items(
+            container,
+            owner_id=user.id,
+            project_id=project_uuid,
+            estimate_input=estimate_input,
+            item_type=str(body.get("item_type") or "capex"),
+            cost_basis=str(body.get("cost_basis") or "economic"),
+            category=body.get("category"),
+        )
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+    return jsonify(res), 201

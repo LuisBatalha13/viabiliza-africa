@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Download } from "lucide-react";
+import { AlertTriangle, Download, FileUp, FolderPlus } from "lucide-react";
 import { Calculator, Scales } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
@@ -19,6 +19,8 @@ import {
   type CustomsEstimateResult,
   type CustomsVarianceResult,
 } from "@/lib/api/customs-api";
+import { projectsApi } from "@/lib/api/projects-api";
+import type { Project } from "@/lib/types/project";
 
 export function CustomsSimulatorPanel() {
   const { locale } = useI18n();
@@ -50,7 +52,18 @@ export function CustomsSimulatorPanel() {
 
   const [actualTotalInput, setActualTotalInput] = useState("");
   const [evidenceLevel, setEvidenceLevel] = useState("E1");
+  const [documentRef, setDocumentRef] = useState("");
+  const [publishObservatory, setPublishObservatory] = useState(true);
+  const [extractingDoc, setExtractingDoc] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [variance, setVariance] = useState<CustomsVarianceResult | null>(null);
+  const [observatoryNotice, setObservatoryNotice] = useState<string | null>(null);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [targetProjectId, setTargetProjectId] = useState("");
+  const [injectItemType, setInjectItemType] = useState<"capex" | "opex">("capex");
+  const [injectCostBasis, setInjectCostBasis] = useState<"economic" | "cash">("economic");
+  const [injecting, setInjecting] = useState(false);
 
   useEffect(() => {
     void customsApi
@@ -58,6 +71,18 @@ export function CustomsSimulatorPanel() {
       .then((res) => setProfiles(res.profiles ?? []))
       .catch(() => {
         /* fallback gracefully */
+      });
+    void projectsApi
+      .list({ limit: 30, offset: 0 })
+      .then((res) => {
+        const items = res.items ?? [];
+        setProjects(items);
+        if (items.length > 0 && !targetProjectId) {
+          setTargetProjectId(items[0].id);
+        }
+      })
+      .catch(() => {
+        /* ignore */
       });
   }, []);
 
@@ -123,23 +148,79 @@ export function CustomsSimulatorPanel() {
     }
   }
 
+  async function handleExtractDocument(file: File | null) {
+    if (!file) return;
+    setExtractingDoc(true);
+    try {
+      const res = await customsApi.extractDocument(file);
+      const ex = res.extracted || {};
+      if (ex.total_landed_cost != null && Number.isFinite(ex.total_landed_cost)) {
+        setActualTotalInput(String(ex.total_landed_cost));
+      }
+      if (ex.document_ref) setDocumentRef(ex.document_ref);
+      if (ex.hs_code) setHsCode(ex.hs_code);
+      setEvidenceLevel("E2");
+      toast.success(t3("Valores extraídos via Gemini (E2). Confirme antes de registar.", "Values extracted via Gemini (E2). Confirm before saving.", "Valeurs extraites (E2)."));
+    } catch {
+      toast.error(t3("Não foi possível extrair o documento.", "Could not extract document.", "Échec d'extraction."));
+    } finally {
+      setExtractingDoc(false);
+    }
+  }
+
   async function handleCompareActual() {
     if (!result) return;
     const act = Number(actualTotalInput);
     if (!Number.isFinite(act) || act < 0) return;
+    setVerifying(true);
+    setObservatoryNotice(null);
     try {
-      const res = await customsApi.variance({
-        country: result.destination_country,
-        currency: result.currency,
-        hs_code: hsCode.trim() || undefined,
-        evidence_level: evidenceLevel,
-        quantity: result.quantity,
-        estimated_lines: { total_landed_cost: result.values.cash_outlay_total },
+      const res = await customsApi.verifyActual({
+        estimate_input: buildPayload(),
         actual_lines: { total_landed_cost: act },
+        evidence_level: evidenceLevel,
+        document_ref: documentRef.trim() || undefined,
+        publish_to_observatory: publishObservatory,
       });
-      setVariance(res);
+      setVariance(res.variance);
+      if (res.observatory?.published) {
+        setObservatoryNotice(
+          t3(
+            `VCI-10 publicado no Observatório (${res.observatory.normalized_key ?? "actual_landed_cost"} · ${res.observatory.macro_sector ?? "secondary"}).`,
+            `VCI-10 published to Price Observatory (${res.observatory.normalized_key ?? "actual_landed_cost"}).`,
+            `VCI-10 publié dans l'Observatoire.`,
+          ),
+        );
+      }
+      toast.success(t3("Verificação VCI-09 gravada com sucesso.", "VCI-09 verification saved.", "Vérification VCI-09 enregistrée."));
     } catch {
-      toast.error(t3("Falha ao calcular desvio", "Failed to calculate variance", "Échec du calcul d'écart"));
+      toast.error(t3("Falha ao gravar verificação real", "Failed to save actual verification", "Échec de la vérification"));
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  async function handleInjectIntoProject() {
+    if (!result || !targetProjectId) return;
+    setInjecting(true);
+    try {
+      const res = await customsApi.injectIntoProject({
+        project_id: targetProjectId,
+        estimate_input: buildPayload(),
+        item_type: injectItemType,
+        cost_basis: injectCostBasis,
+      });
+      toast.success(
+        t3(
+          `VCI-12 injectado no estudo (${res.item_type.toUpperCase()}): ${res.cost_item.total_amount.toLocaleString()} ${res.cost_item.currency}`,
+          `VCI-12 injected into study (${res.item_type.toUpperCase()}): ${res.cost_item.total_amount.toLocaleString()} ${res.cost_item.currency}`,
+          `VCI-12 injecté dans l'étude.`,
+        ),
+      );
+    } catch {
+      toast.error(t3("Falha ao injectar custo no estudo de viabilidade.", "Failed to inject cost into project.", "Échec de l'injection."));
+    } finally {
+      setInjecting(false);
     }
   }
 
@@ -246,17 +327,37 @@ export function CustomsSimulatorPanel() {
             </div>
           ) : null}
 
-          {/* VCI-09: Estimado vs Real */}
-          <div className="rounded-lg border border-zinc-200 bg-white p-3">
-            <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-zinc-800">
-              <GlassIcon icon={Scales} tone="slate" size="sm" />
-              {t3("VCI-09 — Comparar Estimado vs. Liquidação Real", "VCI-09 — Compare Estimated vs. Actual Settlement", "VCI-09 — Estimé vs Réel")}
-            </p>
-            <div className="flex flex-wrap items-end gap-2">
+          {/* VCI-09 + VCI-10: Estimado vs Real + Extracção Gemini + Publicação no Observatório */}
+          <div className="rounded-lg border border-zinc-200 bg-white p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+                <GlassIcon icon={Scales} tone="slate" size="sm" />
+                {t3("VCI-09 / VCI-10 — Verificação Real (DU / AGT) & Publicação no Observatório", "VCI-09 / VCI-10 — Actual Settlement & Price Observatory Publish", "VCI-09 / VCI-10 — Réel & Observatoire")}
+              </p>
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-zinc-300 bg-zinc-50 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100">
+                <FileUp className="h-3.5 w-3.5 text-emerald-700" />
+                {extractingDoc
+                  ? t3("A extrair via Gemini...", "Extracting via Gemini...", "Extraction...")
+                  : t3("Extrair DU / Nota AGT (IA · E2)", "Extract DU / Invoice (AI · E2)", "Extraire document (IA)")}
+                <input
+                  type="file"
+                  accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.csv"
+                  className="hidden"
+                  disabled={extractingDoc}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    void handleExtractDocument(f);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-4">
               <Input label={t3(`Custo Real Total (${result.currency})`, `Actual Total (${result.currency})`, `Coût Réel (${result.currency})`)} type="number" min={0} value={actualTotalInput} onChange={(e) => setActualTotalInput(e.target.value)} />
+              <Input label={t3("N.º DU / Nota Liquidação", "DU / Settlement Ref.", "Réf. Document")} value={documentRef} onChange={(e) => setDocumentRef(e.target.value)} placeholder="DU-2026-AO-..." />
               <label className="block space-y-1 text-xs font-medium text-zinc-700">
                 <span>{t3("Evidência", "Evidence", "Preuve")}</span>
-                <select value={evidenceLevel} onChange={(e) => setEvidenceLevel(e.target.value)} className="h-9 rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900">
+                <select value={evidenceLevel} onChange={(e) => setEvidenceLevel(e.target.value)} className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900">
                   <option value="E0">E0 — Declarado</option>
                   <option value="E1">E1 — Doc. carregado</option>
                   <option value="E2">E2 — IA extraído</option>
@@ -264,12 +365,18 @@ export function CustomsSimulatorPanel() {
                   <option value="E4">E4 — Oficial AGT/SADC</option>
                 </select>
               </label>
-              <Button size="sm" variant="secondary" onClick={() => void handleCompareActual()}>
-                {t3("Calcular Desvio", "Compute Variance", "Calculer l'écart")}
-              </Button>
+              <div className="flex items-end">
+                <Button size="sm" variant="secondary" className="w-full" onClick={() => void handleCompareActual()} loading={verifying}>
+                  {t3("Registar & Publicar", "Save & Publish", "Enregistrer")}
+                </Button>
+              </div>
             </div>
+            <label className="flex items-center gap-2 text-[11px] text-zinc-600 cursor-pointer">
+              <input type="checkbox" checked={publishObservatory} onChange={(e) => setPublishObservatory(e.target.checked)} className="h-3.5 w-3.5 rounded border-zinc-400 text-emerald-700" />
+              {t3("VCI-10: Publicar actual_landed_cost anónimo (zero PII) no Connect & Cost DB / Observatório de Preços", "VCI-10: Publish anonymous actual_landed_cost (zero PII) to Price Observatory", "VCI-10 : Publier dans l'Observatoire")}
+            </label>
             {variance ? (
-              <p className="mt-2 text-xs text-zinc-700">
+              <p className="text-xs text-zinc-700">
                 {t3("Desvio:", "Variance:", "Écart :")}{" "}
                 <strong className="tabular-nums">
                   {variance.abs_delta >= 0 ? "+" : ""}
@@ -279,6 +386,54 @@ export function CustomsSimulatorPanel() {
                 <Badge variant="info">{variance.evidence_level}</Badge>
               </p>
             ) : null}
+            {observatoryNotice ? <p className="text-[11px] font-medium text-emerald-700">{observatoryNotice}</p> : null}
+          </div>
+
+          {/* VCI-12: Injecção Directa no Estudo de Viabilidade */}
+          <div className="rounded-lg border border-zinc-200 bg-white p-3 space-y-2">
+            <p className="flex items-center gap-2 text-xs font-semibold text-zinc-800">
+              <FolderPlus className="h-4 w-4 text-emerald-700" />
+              {t3("VCI-12 — Injectar Custo Posto no Destino num Estudo de Viabilidade", "VCI-12 — Inject Landed Cost into Feasibility Study", "VCI-12 — Injecter dans une Étude")}
+            </p>
+            <div className="grid gap-2 sm:grid-cols-4">
+              <label className="block space-y-1 text-xs font-medium text-zinc-700 sm:col-span-2">
+                <span>{t3("Estudo de Viabilidade", "Feasibility Study", "Étude de Faisabilité")}</span>
+                <select value={targetProjectId} onChange={(e) => setTargetProjectId(e.target.value)} className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900">
+                  {projects.length === 0 ? (
+                    <option value="">{t3("Sem projectos disponíveis", "No projects available", "Aucun projet")}</option>
+                  ) : (
+                    projects.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.currency})
+                      </option>
+                    ))
+                  )}
+                </select>
+              </label>
+              <label className="block space-y-1 text-xs font-medium text-zinc-700">
+                <span>{t3("Destino no Estudo", "Study Target", "Cible")}</span>
+                <select value={injectItemType} onChange={(e) => setInjectItemType(e.target.value as "capex" | "opex")} className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900">
+                  <option value="capex">CAPEX · Equipamentos</option>
+                  <option value="opex">OPEX · Mercadorias / CMV</option>
+                </select>
+              </label>
+              <label className="block space-y-1 text-xs font-medium text-zinc-700">
+                <span>{t3("Base de Custo", "Cost Basis", "Base")}</span>
+                <select value={injectCostBasis} onChange={(e) => setInjectCostBasis(e.target.value as "economic" | "cash")} className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900">
+                  <option value="economic">{t3("Custo Económico", "Economic Cost", "Coût Économique")}</option>
+                  <option value="cash">{t3("Desembolso Caixa", "Cash Outlay", "Trésorerie")}</option>
+                </select>
+              </label>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <span className="text-[11px] text-zinc-500">
+                {t3("Guarda snapshot imutável da simulação VCI — alterações futuras de taxas não alteram o estudo.", "Saves immutable VCI snapshot — future tariff changes never silently mutate the study.", "Instantané VCI immuable.")}
+              </span>
+              <Button size="sm" onClick={() => void handleInjectIntoProject()} loading={injecting} disabled={!targetProjectId}>
+                <FolderPlus className="h-3.5 w-3.5" />
+                {t3("Injectar no Estudo", "Inject into Study", "Injecter")}
+              </Button>
+            </div>
           </div>
         </div>
       ) : null}
