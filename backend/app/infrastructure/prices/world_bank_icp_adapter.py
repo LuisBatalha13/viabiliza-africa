@@ -141,7 +141,7 @@ def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str
         out.append(
             {
                 "observation_hash": obs_hash,
-                "source_id": None,
+                "source_id": "WORLD_BANK_ICP_D1",
                 "source_url": f"https://data.worldbank.org/indicator/{spec['code']}?locations={iso2}",
                 "country": iso2,
                 "category": spec["category"],

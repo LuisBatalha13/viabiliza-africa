@@ -294,7 +294,7 @@ def import_price_spreadsheet_to_observatory(
         parsed_obs.append(
             {
                 "observation_hash": obs_hash,
-                "source_id": None,
+                "source_id": "BULK_EXCEL_CSV_IMPORT",
                 "source_url": None,
                 "country": cc,
                 "category": category,

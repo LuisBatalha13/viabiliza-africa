@@ -62,11 +62,64 @@ def get_integrations_status() -> dict[str, Any]:
     }
 
 
+_KNOWN_SOURCES: dict[str, dict[str, Any]] = {
+    "WORLD_BANK_ICP_D1": {
+        "source_id": "WORLD_BANK_ICP_D1",
+        "source_name": "World Bank — Official ICP & Macro Benchmarks (D1)",
+        "country": "AFR",
+        "source_type": "official_international",
+        "collection_method": "rest_api",
+        "update_frequency": "WEEKLY",
+        "licence_status": "verified",
+        "redistribution_allowed": True,
+        "validation_status": "validated",
+        "failure_sla_hours": 336,
+    },
+    "BULK_EXCEL_CSV_IMPORT": {
+        "source_id": "BULK_EXCEL_CSV_IMPORT",
+        "source_name": "Viabiliza — Bulk Excel/CSV Field & Partner Import",
+        "country": "AFR",
+        "source_type": "partner_survey",
+        "collection_method": "excel_csv_upload",
+        "update_frequency": "ADHOC",
+        "licence_status": "internal",
+        "redistribution_allowed": False,
+        "validation_status": "validated",
+        "failure_sla_hours": 720,
+    },
+    "VCI_ACTUAL_SETTLEMENT": {
+        "source_id": "VCI_ACTUAL_SETTLEMENT",
+        "source_name": "Viabiliza Customs Intelligence — Actual Landed Cost (VCI-10)",
+        "country": "AFR",
+        "source_type": "verified_customs_settlement",
+        "collection_method": "vci_actual_verification",
+        "update_frequency": "ADHOC",
+        "licence_status": "internal",
+        "redistribution_allowed": False,
+        "validation_status": "validated",
+        "failure_sla_hours": 720,
+    },
+}
+
+
 def persist_price_batch_to_observatory(sb_client: Any, batch_result: dict[str, Any]) -> dict[str, Any]:
     """Persiste observações (append-only, dedup via ``observation_hash``) e actualiza agregados mensais."""
     rows_in = list(batch_result.get("canonical") or []) + list(batch_result.get("quarantined") or [])
     if not rows_in or sb_client is None:
         return {"inserted_raw": 0, "canonical_upserted": 0}
+
+    # Garantir que source_id existe em data_sources (FK NOT NULL em SQL 079)
+    needed_sources = {
+        str(r.get("source_id") or "").strip()
+        for r in rows_in
+        if str(r.get("source_id") or "").strip() in _KNOWN_SOURCES
+    }
+    if needed_sources:
+        sb_client.table("data_sources").upsert(
+            [_KNOWN_SOURCES[s] for s in sorted(needed_sources)],
+            on_conflict="source_id",
+            ignore_duplicates=True,
+        ).execute()
 
     payload = [
         {

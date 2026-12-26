@@ -309,7 +309,7 @@ def persist_vci_verification_and_publish_price(
         ).hexdigest()
         obs_row = {
             "observation_hash": obs_hash,
-            "source_id": None,
+            "source_id": "VCI_ACTUAL_SETTLEMENT",
             "source_url": None,
             "country": country,
             "category": f"customs_{m_sec}",
