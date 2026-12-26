@@ -149,3 +149,54 @@ export interface VdiEvidencePayload {
   source: string;
   notes?: string;
 }
+
+export interface VdiAlternativeInput {
+  code: string;
+  label: string;
+  description?: string;
+  capex_multiplier: number;
+  opex_multiplier: number;
+  revenue_multiplier: number;
+  implementation_months: number;
+  ramp_months: number;
+  risk_level?: string;
+}
+
+export interface VdiAlternativeResult {
+  code: string;
+  label: string;
+  description: string;
+  is_base: boolean;
+  is_do_not_invest: boolean;
+  is_user_customized: boolean;
+  parameters: {
+    capex_multiplier: number;
+    opex_multiplier: number;
+    revenue_multiplier: number;
+    implementation_months: number;
+    ramp_months: number;
+  };
+  capital_required: number;
+  liquidity_preserved: number;
+  val: number;
+  tir_pct: number | null;
+  dscr_min: number | null;
+  payback_years: number | null;
+  profitability_index: number;
+  risk_level: string;
+  economically_viable: boolean;
+}
+
+export interface VdiAlternativesComparisonResponse {
+  project_name: string;
+  currency: string;
+  horizon_years: number;
+  discount_rate_pct: number;
+  min_dscr_required: number | null;
+  recommended_code: string;
+  recommended_label: string;
+  selection_rationale: string;
+  using_default_templates: boolean;
+  methodology_note: string;
+  alternatives: VdiAlternativeResult[];
+}

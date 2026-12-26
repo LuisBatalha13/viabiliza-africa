@@ -13,8 +13,9 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
+from app.domain.decision.alternatives_engine import compare_investment_alternatives
 from app.domain.decision.assumption_validator import AssumptionStatus
-from app.domain.decision.decision_engine import evaluate_investment_decision
+from app.domain.decision.decision_engine import RISK_PROFILES, evaluate_investment_decision
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.domain.value_objects.financial_assumptions import FinancialAssumptions
 from app.infrastructure.ai.gemini_executive_analyst import explain_vdi_decision
@@ -250,3 +251,38 @@ class DecisionIntelligenceService:
         result["opinion_id"] = opinion_id
         result["migration_required"] = migration_required
         return result
+
+    def compare_project_alternatives(
+        self,
+        actor_id: UUID,
+        project_id: UUID,
+        *,
+        risk_profile: str = "dfi_balanced",
+        custom_alternatives: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        _actor, project = self._resolve_project_and_access(actor_id, project_id)
+        analyses = self._container.analysis_repository.find_by_project(project_id, limit=1)
+        if not analyses:
+            raise ValidationError(
+                "Execute primeiro o cálculo de viabilidade financeira do projecto antes de comparar alternativas."
+            )
+        latest = analyses[0]
+        assump_dict = dict(getattr(latest, "assumptions", None) or {})
+        horizon = int(getattr(latest, "horizon_years", 5) or 5)
+        initial_investment = float(getattr(project, "investment_amount", 0.0) or 0.0)
+        if initial_investment <= 0 and assump_dict.get("capex_total"):
+            initial_investment = float(assump_dict["capex_total"])
+
+        assumptions = FinancialAssumptions.from_dict(assump_dict)
+        profile = RISK_PROFILES.get(risk_profile, RISK_PROFILES["dfi_balanced"])
+        currency_val = getattr(project.currency, "value", str(project.currency)) if getattr(project, "currency", None) else "AOA"
+
+        return compare_investment_alternatives(
+            project_name=str(getattr(project, "name", "Projecto")),
+            currency=currency_val,
+            assumptions=assumptions,
+            initial_investment=initial_investment,
+            horizon_years=horizon,
+            custom_alternatives=custom_alternatives,
+            min_dscr_required=profile["min_dscr"],
+        )

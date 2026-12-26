@@ -2,6 +2,8 @@ import { apiRequest } from "@/lib/api/http-client";
 import type {
   LicenseStatus,
   RiskProfile,
+  VdiAlternativeInput,
+  VdiAlternativesComparisonResponse,
   VdiDecisionOpinionResponse,
   VdiEvidencePayload,
   VdiHistoryItem,
@@ -33,6 +35,16 @@ export const decisionApi = {
     apiRequest<{ item: Record<string, unknown>; persisted: boolean; migration_required?: boolean }>(
       `/projects/${projectId}/assumption-evidences`,
       "PUT",
+      payload,
+    ),
+
+  compareAlternatives: (
+    projectId: string,
+    payload: { risk_profile?: RiskProfile; alternatives?: VdiAlternativeInput[] },
+  ) =>
+    apiRequest<VdiAlternativesComparisonResponse>(
+      `/projects/${projectId}/decision-alternatives`,
+      "POST",
       payload,
     ),
 };

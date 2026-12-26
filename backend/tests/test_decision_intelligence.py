@@ -12,6 +12,7 @@ from flask import Flask, g
 from app.domain.decision import (
     AssumptionStatus,
     DecisionCode,
+    compare_investment_alternatives,
     evaluate_investment_decision,
     validate_project_assumptions,
 )
@@ -271,6 +272,36 @@ class TestViabilizaDecisionIntelligence(unittest.TestCase):
         self.assertIn("ENABLE ROW LEVEL SECURITY", sql)
         self.assertIn("REVOKE ALL ON TABLE public.project_assumption_evidences FROM anon, authenticated", sql)
         self.assertIn("REVOKE ALL ON TABLE public.project_decision_opinions FROM anon, authenticated", sql)
+
+    def test_alternatives_engine_compares_5_options_with_same_horizon_and_wacc(self) -> None:
+        assump = _strong_assumptions()
+        res = compare_investment_alternatives(
+            project_name="Fábrica Benguela",
+            currency="USD",
+            assumptions=assump,
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+            calculator=self.calc,
+        )
+        codes = [a["code"] for a in res["alternatives"]]
+        self.assertEqual(codes, ["BASE_BUILD", "LEASE_EXISTING", "ACQUIRE_OPERATING", "OUTSOURCE_PRODUCTION", "DO_NOT_INVEST"])
+        self.assertEqual(res["horizon_years"], 5)
+        self.assertEqual(res["discount_rate_pct"], 14.0)
+        self.assertNotEqual(res["recommended_code"], "DO_NOT_INVEST")
+
+    def test_alternatives_engine_recommends_do_not_invest_when_all_options_destroy_value(self) -> None:
+        assump = _weak_assumptions()
+        res = compare_investment_alternatives(
+            project_name="Projecto Destruidor de Valor",
+            currency="USD",
+            assumptions=assump,
+            initial_investment=8_000_000.0,
+            horizon_years=5,
+            calculator=self.calc,
+        )
+        self.assertEqual(res["recommended_code"], "DO_NOT_INVEST")
+        dni = next(a for a in res["alternatives"] if a["code"] == "DO_NOT_INVEST")
+        self.assertEqual(dni["liquidity_preserved"], 8_000_000.0)
 
 
 if __name__ == "__main__":

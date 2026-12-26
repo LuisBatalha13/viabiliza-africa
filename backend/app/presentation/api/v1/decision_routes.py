@@ -76,3 +76,20 @@ def put_assumption_evidence(project_id: UUID):
     payload = request.get_json(silent=True) or {}
     data = _service().upsert_assumption_evidence(g.current_user.id, project_id, payload)
     return jsonify(data), 200
+
+
+@decision_bp.post("/<uuid:project_id>/decision-alternatives")
+@require_auth
+def post_decision_alternatives(project_id: UUID):
+    """Compara o Projecto Base contra alternativas (Arrendar, Adquirir, Terceirizar, Não Investir)."""
+    payload = request.get_json(silent=True) or {}
+    risk_profile = str(payload.get("risk_profile") or "dfi_balanced").strip().lower()
+    raw_alts = payload.get("alternatives")
+    custom_alts = raw_alts if isinstance(raw_alts, list) and len(raw_alts) > 0 else None
+    data = _service().compare_project_alternatives(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        risk_profile=risk_profile,
+        custom_alternatives=custom_alts,
+    )
+    return jsonify(data), 200

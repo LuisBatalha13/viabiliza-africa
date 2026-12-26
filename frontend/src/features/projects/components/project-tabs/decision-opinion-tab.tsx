@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { DecisionAlternativesPanel } from "@/features/projects/components/project-tabs/decision-alternatives-panel";
 import { decisionApi } from "@/lib/api/decision-api";
 import { ApiError } from "@/lib/api/http-client";
 import type {
@@ -589,6 +590,13 @@ export function DecisionOpinionTab({ project }: { project: Project }) {
           </p>
         </Card>
       )}
+
+      {/* 6. Alternatives Workbench (Onda 1C) */}
+      <DecisionAlternativesPanel
+        projectId={project.id}
+        currency={project.currency}
+        riskProfile={riskProfile}
+      />
 
       {/* Audit History (SQL 081) */}
       {history.length > 0 ? (
