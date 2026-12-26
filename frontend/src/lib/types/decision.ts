@@ -1,0 +1,151 @@
+export type DecisionCode = "GO" | "CONDITIONAL_GO" | "REDESIGN" | "DEFER" | "NO_GO";
+export type RiskProfile = "bank_conservative" | "dfi_balanced" | "private_equity";
+export type AssumptionStatus = "VERIFIED" | "PLAUSIBLE" | "UNVERIFIED" | "INCONSISTENT";
+export type LicenseStatus = "not_assessed" | "approved" | "pending" | "refused";
+
+export interface VdiHardGate {
+  code: string;
+  severity: "blocker" | "conditional";
+  consequence: DecisionCode;
+  detail: string;
+}
+
+export interface VdiAssumptionRow {
+  assumption_key: string;
+  label: string;
+  reported_value: string | number | null;
+  unit: string;
+  status: AssumptionStatus;
+  check_summary: string;
+  recommendation: string | null;
+  evidence: {
+    source: string | null;
+    validated_at: string | null;
+    validated_by: string | null;
+    notes: string | null;
+  } | null;
+}
+
+export interface VdiStressScenario {
+  code: string;
+  label: string;
+  shock_description: string;
+  is_adverse: boolean;
+  investment_effective: number;
+  val: number;
+  tir_pct: number | null;
+  dscr_min: number | null;
+  payback_years: number | null;
+  survives: boolean;
+}
+
+export interface VdiAiExplanation {
+  decision_narrative: string;
+  key_vulnerabilities: string[];
+  actionable_roadmap: string[];
+  engine: string;
+  model: string;
+  bound_to_decision: DecisionCode;
+}
+
+export interface VdiDecisionOpinionResponse {
+  opinion_id: string | null;
+  migration_required?: boolean;
+  project_name: string;
+  decision: DecisionCode;
+  decision_label: string;
+  risk_profile: RiskProfile;
+  hard_gates: VdiHardGate[];
+  viri: {
+    score: number;
+    scale_max: number;
+    band: string;
+    experimental: boolean;
+    disclaimer: string;
+    weights: Record<string, number>;
+    dimensions: {
+      financial_profitability: number;
+      adverse_resilience: number;
+      assumption_quality: number;
+      financing_capacity: number;
+      operational_execution: number;
+    };
+  };
+  assumptions_validation: {
+    sector_reference: string;
+    matrix: VdiAssumptionRow[];
+    counts: Record<AssumptionStatus, number>;
+    total_checked: number;
+    quality_score_0_100: number;
+  };
+  stress_tests: {
+    scenarios: VdiStressScenario[];
+    adverse_scenarios_tested: number;
+    adverse_scenarios_surviving: number;
+    breaking_scenarios: string[];
+    resilience_score_0_100: number;
+  };
+  independent_opinion: {
+    opinion_type: string;
+    disclaimer: string;
+    "1_recommended_decision": {
+      code: DecisionCode;
+      label: string;
+      risk_profile: RiskProfile;
+      hard_gate_override_applied: boolean;
+    };
+    "2_financial_rationale": {
+      val: number;
+      currency: string;
+      tir_pct: number | null;
+      hurdle_rate_pct: number;
+      dscr_min: number | null;
+      dscr_required_min: number | null;
+      payback_years: number | null;
+      debt_ratio_pct: number;
+    };
+    "3_technical_and_execution_rationale": {
+      project_mode: string;
+      horizon_years: number;
+      mandatory_license_status: string;
+      reconciliation_ok: boolean;
+    };
+    "5_key_risks": string[];
+    "6_conditions_for_approval": string[];
+    redesign_recommendations: string[];
+    "8_assessment_confidence": {
+      level: "ALTA" | "MODERADA" | "BAIXA";
+      score_0_100: number;
+      note: string;
+    };
+    "9_accountability": {
+      analyst_name: string;
+      model_version: string;
+      evaluated_at: string;
+    };
+    "10_limitations": string[];
+  };
+  ai_explanation?: VdiAiExplanation | null;
+  model_version: string;
+  evaluated_at: string;
+}
+
+export interface VdiHistoryItem {
+  id: string;
+  project_id: string;
+  risk_profile: RiskProfile;
+  decision_code: DecisionCode;
+  viri_score: number;
+  viri_experimental: boolean;
+  confidence_level: "ALTA" | "MODERADA" | "BAIXA";
+  model_version: string;
+  created_at: string;
+}
+
+export interface VdiEvidencePayload {
+  assumption_key: string;
+  status: AssumptionStatus;
+  reported_value?: string | number | null;
+  source: string;
+  notes?: string;
+}

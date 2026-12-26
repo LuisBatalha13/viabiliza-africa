@@ -41,6 +41,14 @@ const AnalysisTab = dynamic(
   { loading: () => <PageLoader /> },
 );
 
+const DecisionOpinionTab = dynamic(
+  () =>
+    import("@/features/projects/components/project-tabs/decision-opinion-tab").then((m) => ({
+      default: m.DecisionOpinionTab,
+    })),
+  { loading: () => <PageLoader /> },
+);
+
 const CollaborationTab = dynamic(
   () =>
     import("@/features/projects/components/project-tabs/collaboration-tab").then((m) => ({
@@ -81,7 +89,7 @@ const InvestControlProjectTab = dynamic(
   { loading: () => <PageLoader /> },
 );
 
-const ESSENTIAL_TABS = new Set(["overview", "ingestion", "analysis", "reports"]);
+const ESSENTIAL_TABS = new Set(["overview", "ingestion", "analysis", "decision", "reports"]);
 const UI_MODE_STORAGE_KEY = "va-project-ui-mode";
 
 export default function ProjectDetailPage({ projectId: initialId }: { projectId: string }) {
@@ -122,6 +130,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
       { id: "dossier" as const, label: t("projectTabs.dossier") },
       { id: "ingestion" as const, label: t("projectTabs.ingestion") },
       { id: "analysis" as const, label: t("projectTabs.analysis") },
+      { id: "decision" as const, label: tri(locale, "Parecer VDI", "VDI Opinion", "Avis VDI") },
       {
         id: "collaboration" as const,
         label: t("projectTabs.collaboration"),
@@ -131,7 +140,7 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
       { id: "financing" as const, label: t("projectTabs.financing") },
       { id: "investcontrol" as const, label: "InvestControl 360" },
     ],
-    [t, chatUnread],
+    [t, locale, chatUnread],
   );
 
   const tabs = useMemo(() => {
@@ -317,6 +326,9 @@ export default function ProjectDetailPage({ projectId: initialId }: { projectId:
           ) : null}
           {!loading && tabAllowed && activeTab === "analysis" ? (
             <AnalysisTab project={project} uiMode={uiMode} />
+          ) : null}
+          {!loading && tabAllowed && activeTab === "decision" ? (
+            <DecisionOpinionTab project={project} />
           ) : null}
           {!loading && tabAllowed && activeTab === "collaboration" ? (
             <CollaborationTab project={project} />

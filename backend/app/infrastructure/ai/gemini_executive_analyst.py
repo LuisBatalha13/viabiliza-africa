@@ -189,3 +189,120 @@ def generate_executive_interpretation(
         return dict(normalized)
     except Exception:
         return None
+
+
+_VDI_SYSTEM_PT = (
+    "És um Economista Independente de Comité de Crédito (Viabiliza+ Decision Intelligence). "
+    "Recebes um parecer JÁ DECIDIDO por um motor determinístico Python (GO / CONDITIONAL_GO / REDESIGN / DEFER / NO_GO), "
+    "incluindo critérios eliminatórios (hard_gates), matriz de 6 cenários de stress, validação de pressupostos e VIRI experimental. "
+    "REGRAS INVIOLÁVEIS (VFTA-DQ-001): "
+    "1) PROIBIDO alterar, suavizar ou contradizer a decisão recebida. Se o motor decidiu NO_GO, DEFER ou REDESIGN, fundamenta rigorosamente essa decisão. "
+    "2) PROIBIDO inventar ou alterar qualquer número. "
+    "3) Devolve EXCLUSIVAMENTE JSON válido com as chaves: "
+    "decision_narrative (string, 3-4 frases institucionais incisivas), "
+    "key_vulnerabilities (lista de 3 strings curtas), "
+    "actionable_roadmap (lista de 3 acções concretas para o promotor ou comité)."
+)
+
+_VDI_SYSTEM_EN = (
+    "You are an Independent Credit Committee Economist (Viabiliza+ Decision Intelligence). "
+    "You receive an opinion ALREADY DECIDED by a deterministic Python engine (GO / CONDITIONAL_GO / REDESIGN / DEFER / NO_GO), "
+    "including hard_gates, 6-scenario stress tests, assumption validation, and experimental VIRI. "
+    "STRICT RULES (VFTA-DQ-001): "
+    "1) NEVER alter, soften, or contradict the received decision. "
+    "2) NEVER fabricate or modify any number. "
+    "3) Return EXCLUSIVELY valid JSON with keys: "
+    "decision_narrative (string, 3-4 crisp institutional sentences), "
+    "key_vulnerabilities (array of 3 concise strings), "
+    "actionable_roadmap (array of 3 concrete actions for the sponsor or committee)."
+)
+
+
+def explain_vdi_decision(
+    vdi_result: dict[str, Any],
+    *,
+    locale: str = "pt",
+    timeout: float = 12.0,
+) -> dict[str, Any] | None:
+    """Redige explicação executiva via Gemini estritamente vinculada ao veredicto determinístico VDI."""
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_AI_API_KEY") or "").strip()
+    if not api_key:
+        return None
+
+    norm_locale = "en" if str(locale or "pt").strip().lower().startswith("en") else "pt"
+    model = (os.getenv("GEMINI_ANALYST_MODEL") or "gemini-2.5-flash").strip()
+
+    compact_facts = {
+        "project_name": vdi_result.get("project_name"),
+        "decision": vdi_result.get("decision"),
+        "decision_label": vdi_result.get("decision_label"),
+        "risk_profile": vdi_result.get("risk_profile"),
+        "viri": vdi_result.get("viri"),
+        "hard_gates": vdi_result.get("hard_gates"),
+        "financial_rationale": (vdi_result.get("independent_opinion") or {}).get("2_financial_rationale"),
+        "assumptions_counts": (vdi_result.get("assumptions_validation") or {}).get("counts"),
+        "breaking_scenarios": (vdi_result.get("stress_tests") or {}).get("breaking_scenarios"),
+        "resilience_score": (vdi_result.get("stress_tests") or {}).get("resilience_score_0_100"),
+    }
+
+    canonical = json.dumps({"kind": "vdi", "locale": norm_locale, "model": model, "facts": compact_facts}, sort_keys=True, default=str)
+    cache_key = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    if cache_key in _INSIGHT_CACHE:
+        _INSIGHT_CACHE.move_to_end(cache_key)
+        return dict(_INSIGHT_CACHE[cache_key])
+
+    sys_prompt = _VDI_SYSTEM_EN if norm_locale == "en" else _VDI_SYSTEM_PT
+    user_prompt = (
+        "Explica o parecer determinístico VDI abaixo sem alterar números nem a decisão:\n"
+        + json.dumps(compact_facts, ensure_ascii=False, default=str)
+    )
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = {
+        "systemInstruction": {"parts": [{"text": sys_prompt}]},
+        "contents": [{"parts": [{"text": user_prompt}]}],
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 900,
+            "responseMimeType": "application/json",
+        },
+    }
+    try:
+        resp = requests.post(
+            url,
+            headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
+            json=payload,
+            timeout=timeout,
+        )
+        if resp.status_code != 200:
+            return None
+        data = resp.json() or {}
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return None
+        parts = ((candidates[0].get("content") or {}).get("parts")) or []
+        raw_text = "".join(str(p.get("text") or "") for p in parts if isinstance(p, dict) and p.get("text")).strip()
+        if not raw_text:
+            return None
+        if raw_text.startswith("```"):
+            raw_text = raw_text.strip("`").lstrip("json").strip()
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict):
+            return None
+        narrative = str(parsed.get("decision_narrative") or "").strip()
+        if len(narrative) < 20:
+            return None
+        out = {
+            "decision_narrative": narrative[:1200],
+            "key_vulnerabilities": _clean_str_list(parsed.get("key_vulnerabilities"), limit=4),
+            "actionable_roadmap": _clean_str_list(parsed.get("actionable_roadmap"), limit=4),
+            "engine": "vdi_deterministic+gemini",
+            "model": model,
+            "bound_to_decision": vdi_result.get("decision"),
+        }
+        _INSIGHT_CACHE[cache_key] = out
+        _INSIGHT_CACHE.move_to_end(cache_key)
+        while len(_INSIGHT_CACHE) > _CACHE_MAX_ENTRIES:
+            _INSIGHT_CACHE.popitem(last=False)
+        return dict(out)
+    except Exception:
+        return None

@@ -1,0 +1,38 @@
+import { apiRequest } from "@/lib/api/http-client";
+import type {
+  LicenseStatus,
+  RiskProfile,
+  VdiDecisionOpinionResponse,
+  VdiEvidencePayload,
+  VdiHistoryItem,
+} from "@/lib/types/decision";
+
+export const decisionApi = {
+  evaluate: (
+    projectId: string,
+    payload: {
+      risk_profile?: RiskProfile;
+      regulatory_flags?: {
+        activity_prohibited?: boolean;
+        mandatory_license_status?: LicenseStatus;
+        financing_secured?: boolean;
+      };
+      persist?: boolean;
+      include_ai_explanation?: boolean;
+      locale?: string;
+    },
+  ) => apiRequest<VdiDecisionOpinionResponse>(`/projects/${projectId}/decision-opinion`, "POST", payload),
+
+  history: (projectId: string, limit = 15) =>
+    apiRequest<{ items: VdiHistoryItem[]; migration_required?: boolean }>(
+      `/projects/${projectId}/decision-opinion/history?limit=${limit}`,
+      "GET",
+    ),
+
+  upsertEvidence: (projectId: string, payload: VdiEvidencePayload) =>
+    apiRequest<{ item: Record<string, unknown>; persisted: boolean; migration_required?: boolean }>(
+      `/projects/${projectId}/assumption-evidences`,
+      "PUT",
+      payload,
+    ),
+};

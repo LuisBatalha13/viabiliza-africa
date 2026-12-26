@@ -5,6 +5,7 @@ export type ProjectTabId =
   | "dossier"
   | "ingestion"
   | "analysis"
+  | "decision"
   | "collaboration"
   | "reports"
   | "financing"
@@ -23,6 +24,7 @@ export function projectTabAllowed(project: Project, tab: ProjectTabId, role?: st
     case "ingestion":
       return caps.manage_ingestion === true || caps.manage_costs === true;
     case "analysis":
+    case "decision":
       return caps.run_analysis === true || caps.view_project === true;
     case "collaboration":
       return caps.manage_collaboration === true;

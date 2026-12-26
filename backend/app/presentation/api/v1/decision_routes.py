@@ -34,6 +34,8 @@ def post_decision_opinion(project_id: UUID):
     risk_profile = str(payload.get("risk_profile") or "dfi_balanced").strip().lower()
     regulatory_flags = payload.get("regulatory_flags") if isinstance(payload.get("regulatory_flags"), dict) else {}
     persist = bool(payload.get("persist", True))
+    include_ai_explanation = bool(payload.get("include_ai_explanation", False))
+    locale = str(payload.get("locale") or "pt").strip().lower()[:5]
 
     result = _service().evaluate_project_decision(
         actor_id=g.current_user.id,
@@ -41,6 +43,8 @@ def post_decision_opinion(project_id: UUID):
         risk_profile=risk_profile,
         regulatory_flags=regulatory_flags,
         persist=persist,
+        include_ai_explanation=include_ai_explanation,
+        locale=locale,
     )
     return jsonify(result), 200
 

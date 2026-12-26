@@ -17,6 +17,7 @@ from app.domain.decision.assumption_validator import AssumptionStatus
 from app.domain.decision.decision_engine import evaluate_investment_decision
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.domain.value_objects.financial_assumptions import FinancialAssumptions
+from app.infrastructure.ai.gemini_executive_analyst import explain_vdi_decision
 from app.infrastructure.financial.reconciliation_engine import FinancialReconciliationEngine
 from app.infrastructure.supabase.response_helpers import get_rows
 
@@ -147,6 +148,8 @@ class DecisionIntelligenceService:
         risk_profile: str = "dfi_balanced",
         regulatory_flags: dict[str, Any] | None = None,
         persist: bool = True,
+        include_ai_explanation: bool = False,
+        locale: str = "pt",
     ) -> dict[str, Any]:
         actor, project = self._resolve_project_and_access(actor_id, project_id)
         analyses = self._container.analysis_repository.find_by_project(project_id, limit=1)
@@ -205,6 +208,12 @@ class DecisionIntelligenceService:
             risk_profile=risk_profile,
             analyst_name=actor_name,
         )
+
+        # Camada C opcional: explicação narrativa Gemini estritamente vinculada ao veredicto determinístico
+        ai_explanation = None
+        if include_ai_explanation:
+            ai_explanation = explain_vdi_decision(result, locale=locale)
+        result["ai_explanation"] = ai_explanation
 
         # Persistir parecer append-only (auditável)
         opinion_id: str | None = None
