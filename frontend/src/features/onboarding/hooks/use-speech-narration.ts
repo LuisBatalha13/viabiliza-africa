@@ -310,7 +310,7 @@ export function useSpeechNarration(locale: AppLocale, rate = 1.0) {
         return;
       }
 
-      void apiBlobPost("/api/v1/tts/synthesize", { text: clean, locale, rate: safeRate })
+      void apiBlobPost("/tts/synthesize", { text: clean, locale, rate: safeRate })
         .then(({ blob }) => {
           if (speakSeqRef.current !== seq) return;
           if (!blob || blob.size < 64) {
