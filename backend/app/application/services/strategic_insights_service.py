@@ -7,10 +7,11 @@ from decimal import Decimal
 from app.domain.catalog.aipex_incentives import list_aipex_incentives_for_sector
 from app.domain.catalog.sadc_sector_intelligence import classify_country_sector
 from app.domain.entities.project import Project
+from app.infrastructure.ai.gemini_executive_analyst import generate_executive_interpretation
 
 
 class StrategicInsightsService:
-    def generate(self, project: Project) -> dict:
+    def generate(self, project: Project, indicators_summary: dict | None = None) -> dict:
         sector_label = project.sector.label_pt
         country_label = project.country.label_pt
         country_code = project.country.value
@@ -41,6 +42,29 @@ class StrategicInsightsService:
         risks = self._build_risks(project, sector_label)
         aipex = list_aipex_incentives_for_sector(project.sector.value)
 
+        # Camada 'Python Calcula + Gemini Interpreta' (enriquece SWOT/Riscos/Parecer quando GEMINI_API_KEY está activa)
+        ai_interp = generate_executive_interpretation(
+            {
+                "project_name": project.name,
+                "sector": sector_label,
+                "country": country_label,
+                "location": location,
+                "currency": project.currency.value,
+                "investment_amount": float(investment),
+                "agency": agency,
+                "sadc_promoted": bool(sadc.get("is_promoted")),
+                "indicators": indicators_summary or {},
+            },
+            locale="pt",
+        )
+        if ai_interp:
+            ai_swot = ai_interp.get("swot") or {}
+            for k in ("strengths", "weaknesses", "opportunities", "threats"):
+                if ai_swot.get(k):
+                    swot[k] = ai_swot[k]
+            if ai_interp.get("risks"):
+                risks = ai_interp["risks"]
+
         return {
             "mission": mission,
             "vision": vision,
@@ -49,6 +73,9 @@ class StrategicInsightsService:
             "risk_register": risks,
             "aipex_incentives": aipex,
             "sadc_classification": sadc,
+            "executive_opinion": (ai_interp or {}).get("executive_opinion"),
+            "bankability_recommendations": (ai_interp or {}).get("bankability_recommendations") or [],
+            "analysis_engine": (ai_interp or {}).get("engine") or "python_deterministic",
         }
 
     def _build_swot(

@@ -190,16 +190,54 @@ class ProjectNarrativeSynthesisService:
         curr_str = getattr(curr, "value", str(curr))
         inv_amt = float(getattr(project, "investment_amount", 0) or 0)
         viable = bool(s.get("is_viable", True))
-        vpl = float(s.get("vpl", 0) or 0)
-        tir = float(s.get("tir", 0) or 0)
-        payback = float(s.get("payback_years", 0) or 0)
-        roi = float(s.get("roi", 0) or 0)
+        vpl_raw = s.get("vpl")
+        vpl = float(vpl_raw) if vpl_raw is not None else None
+        tir_raw = s.get("tir")
+        tir = float(tir_raw) if tir_raw is not None else None
+        payback_raw = s.get("payback_discounted_years") if s.get("payback_discounted_years") is not None else s.get("payback_years")
+        payback = float(payback_raw) if payback_raw is not None else None
+        roi_raw = s.get("roi")
+        roi = float(roi_raw) if roi_raw is not None else None
+        wacc_raw = s.get("discount_rate") if s.get("discount_rate") is not None else getattr(project, "discount_rate", None)
+        wacc = float(wacc_raw) if wacc_raw is not None else None
+        ebitda_raw = s.get("ebitda_total") if s.get("ebitda_total") is not None else s.get("ebitda_avg")
+        ebitda_val = float(ebitda_raw) if ebitda_raw is not None else None
+        cac_raw = s.get("cac")
+        cac_val = float(cac_raw) if cac_raw is not None else None
 
-        # Capex & Opex
-        capex_val = capex_total or inv_amt * 0.8
-        opex_val = opex_total or inv_amt * 0.3
-        working_cap = opex_val * 0.25
-        pre_op = capex_val * 0.05
+        # Capex & Opex (sem inventar percentagens quando ausentes)
+        capex_val = float(capex_total) if capex_total is not None else (inv_amt if inv_amt > 0 else None)
+        opex_val = float(opex_total) if opex_total is not None else None
+        working_cap_raw = s.get("working_capital_initial")
+        working_cap = float(working_cap_raw) if working_cap_raw is not None else None
+        pre_op_raw = s.get("pre_operational_cost")
+        pre_op = float(pre_op_raw) if pre_op_raw is not None else None
+
+        # Camada opcional 'Python Calcula + Gemini Interpreta' (VFTA-DQ-001: só comenta factos verificados)
+        from app.infrastructure.ai.gemini_executive_analyst import generate_executive_interpretation
+
+        ai_interp = generate_executive_interpretation(
+            {
+                "project_name": p_name,
+                "company_name": c_name,
+                "sector": sector_info["label"],
+                "province": prov,
+                "municipality": mun,
+                "horizon_years": h_years,
+                "currency": curr_str,
+                "investment_amount": inv_amt,
+                "capex_total": capex_val,
+                "opex_total": opex_val,
+                "is_viable": viable,
+                "vpl": vpl,
+                "tir_pct": tir,
+                "payback_years": payback,
+                "roi_pct": roi,
+                "wacc_pct": wacc,
+                "dscr_min": s.get("dscr_min"),
+            },
+            locale="pt",
+        )
 
         # Format helpers
         def fmt_m(v: float) -> str:
@@ -240,18 +278,19 @@ class ProjectNarrativeSynthesisService:
             "[X] anos": f"{h_years} anos",
             "[X] fases": "3 fases de execução",
             "[breve descrição]": getattr(project, "description", None) or f"Projeto estratégico de investimento no setor de {sector_info['label']} localizado em {mun}, {prov}, com horizonte de {h_years} anos.",
-            "[Valor]": fmt_m(inv_amt),
-            "[CAPEX]": fmt_m(capex_val),
-            "[CapitalGiro]": fmt_m(working_cap),
-            "[PreOperacional]": fmt_m(pre_op),
-            "[Total]": fmt_m(inv_amt),
-            "[VPL]": fmt_m(vpl),
-            "[TIR]": fmt_p(tir if tir > 0 else 24.5),
-            "[Payback]": f"{payback:.1f} anos" if payback > 0 else "2.8 anos",
-            "[ROI]": fmt_p(roi if roi > 0 else 32.0),
-            "[WACC]": "14.50%",
-            "[EBITDA]": fmt_m(inv_amt * 0.35),
-            "[CAC]": fmt_m(inv_amt * 0.008),
+            "[Valor]": fmt_m(inv_amt) if inv_amt > 0 else "N/D",
+            "[CAPEX]": fmt_m(capex_val) if capex_val is not None else "N/D",
+            "[CapitalGiro]": fmt_m(working_cap) if working_cap is not None else "N/D",
+            "[PreOperacional]": fmt_m(pre_op) if pre_op is not None else "N/D",
+            "[Total]": fmt_m(inv_amt) if inv_amt > 0 else "N/D",
+            "[VPL]": fmt_m(vpl) if vpl is not None else "N/D",
+            "[TIR]": fmt_p(tir) if tir is not None else "N/D",
+            "[Payback]": f"{payback:.1f} anos" if (payback is not None and payback > 0) else "N/D",
+            "[ROI]": fmt_p(roi) if roi is not None else "N/D",
+            "[WACC]": fmt_p(wacc) if wacc is not None else "N/D",
+            "[EBITDA]": fmt_m(ebitda_val) if ebitda_val is not None else "N/D",
+            "[CAC]": fmt_m(cac_val) if cac_val is not None else "N/D",
+            "[Parecer Executivo]": (ai_interp or {}).get("executive_opinion") or f"Estudo económico-financeiro de {p_name} ({sector_info['label']}) avaliado pelo motor determinístico Viabiliza+Africa.",
 
             # Mission / Vision / Values
             "[Missão da empresa]": f"Desenvolver operações líderes em {sector_info['label']} a partir de {prov}, promovendo a criação de valor sustentável, empregabilidade local e qualidade certificada para o mercado de Angola.",
@@ -273,7 +312,7 @@ class ProjectNarrativeSynthesisService:
             "[Produto 3]": prods[2]["nome"],
 
             # Sheet 3 Market Analysis
-            "[Descrição do mercado-alvo]": f"O mercado-alvo é composto por agentes económicos e consumidores em {prov} e províncias vizinhas que exigem fornecimento estável, preços previsíveis em moeda nacional e conformidade com padrões de qualidade certificados.",
+            "[Descrição do mercado-alvo]": (ai_interp or {}).get("market_thesis") or f"O mercado-alvo é composto por agentes económicos e consumidores em {prov} e províncias vizinhas que exigem fornecimento estável, preços previsíveis em moeda nacional e conformidade com padrões de qualidade certificados.",
             "[TAM]": fmt_m(tam_val),
             "[SAM]": fmt_m(sam_val),
             "[SOM]": fmt_m(som_val),
@@ -381,7 +420,19 @@ class ProjectNarrativeSynthesisService:
             "[Descrição do sistema de gestão de performance]": "Avaliação semestral de desempenho com base em KPIs individuais e coletivos ligados à produtividade, segurança e cumprimento de metas.",
 
             # Sheet 21 Conclusions & Recommendations
-            "[Descrição]": f"O Estudo de Viabilidade Económico-Financeira do projeto «{p_name}» demonstra inequívoca sustentabilidade técnica, comercial e financeira. Com um VPL positivo de {fmt_m(vpl)}, TIR de {fmt_p(tir if tir > 0 else 24.5)} e Payback de {payback:.1f} anos, o investimento assegura capacidade folgada de cobertura do serviço da dívida bancária solicitada, constituindo uma excelente oportunidade de crédito e desenvolvimento económico para Angola.",
+            "[Descrição]": (
+                (ai_interp or {}).get("executive_opinion")
+                or (
+                    f"O Estudo de Viabilidade Económico-Financeira do projeto «{p_name}» foi apurado pelo motor determinístico Viabiliza+Africa "
+                    f"(VPL: {fmt_m(vpl) if vpl is not None else 'N/D'}, TIR: {fmt_p(tir) if tir is not None else 'N/D'}, "
+                    f"Payback: {f'{payback:.1f} anos' if (payback is not None and payback > 0) else 'N/D'}). "
+                    + (
+                        "Os indicadores sustentam a viabilidade económico-financeira e a capacidade de cobertura do serviço da dívida."
+                        if (vpl is not None and vpl > 0 and viable)
+                        else "Recomenda-se revisão dos pressupostos de capital, receitas ou estrutura de financiamento antes da submissão bancária."
+                    )
+                )
+            ),
             "[Mitigação]": "Gestão ativa de liquidez com reserva de tesouraria operacional, contratos indexados a fornecedores e garantias reais abrangentes.",
 
             # Sheet 23 Glossary
@@ -390,7 +441,14 @@ class ProjectNarrativeSynthesisService:
             "[Termo 3]": terms[2]["t"],
             "[Benefício]": "Geração sustentada de caixa livre e diversificação de receitas",
             "[Custo]": "Otimizado por compras em escala e processos industriais modernos",
-            "[Recomendação]": "Aprovação do financiamento com base na robustez das métricas e das garantias reais",
+            "[Recomendação]": (
+                " · ".join((ai_interp or {}).get("bankability_recommendations") or [])
+                or (
+                    "Aprovação do financiamento condicionada à verificação documental e das garantias reais"
+                    if (vpl is not None and vpl > 0 and viable)
+                    else "Otimização da estrutura de capital e pressupostos operacionais antes da decisão de crédito"
+                )
+            ),
             "[Impacto]": "Alto impacto na produção e emprego local",
             "[Responsável]": rep_name,
             "[Plano]": "Plano operacional de continuidade de negócios",

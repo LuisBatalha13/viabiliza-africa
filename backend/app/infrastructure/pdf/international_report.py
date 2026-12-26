@@ -1569,19 +1569,67 @@ class InternationalReportPdf(PdfReportBuilder):
 
         rev_y1_p3 = self._safe_num((cf_p3.get("revenue") or [0, 0])[1])
         be_headroom = ((rev_y1_p3 - be_rev) / rev_y1_p3 * 100.0) if rev_y1_p3 > 0 else 0.0
+        caixa_paragraphs = [
+            self._t(
+                f"<b>CAPEX &amp; Escala:</b> O investimento global de <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)}) "
+                f"gera um VPL de <b>{self._safe_money(vpl_val)}</b> ({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% de criação líquida sobre I<sub>0</sub>), "
+                f"com margem de segurança de <b>{be_headroom:+.1f}%</b> sobre o ponto de equilíbrio no Ano 1 e cobertura DSCR mínima de <b>{dscr_str}</b>.",
+                f"<b>CAPEX &amp; Scale:</b> Total capital expenditure of <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)}) "
+                f"yields an NPV of <b>{self._safe_money(vpl_val)}</b> ({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% net value creation over I<sub>0</sub>), "
+                f"with a <b>{be_headroom:+.1f}%</b> Year-1 break-even cushion and minimum DSCR of <b>{dscr_str}</b>.",
+            )
+        ]
+        # Camada opcional 'Python Calcula + Gemini Interpreta' (enriquece a análise executiva sem alterar cálculos)
+        try:
+            from xml.sax.saxutils import escape as _xml_escape
+            from app.infrastructure.ai.gemini_executive_analyst import generate_executive_interpretation
+
+            ai_exec = generate_executive_interpretation(
+                {
+                    "project_name": p.name,
+                    "country": c_name,
+                    "sector": getattr(p.sector, "label_pt", str(p.sector)),
+                    "horizon_years": horizon,
+                    "currency": self._currency,
+                    "investment_i0": round(i0_amt, 2),
+                    "capex": round(capex_amt, 2),
+                    "nwc_initial": round(nfm0_amt, 2),
+                    "npv": round(vpl_val, 2),
+                    "irr_pct": round(tir_val, 2) if tir_val is not None else None,
+                    "mirr_pct": round(float(mirr_v), 2) if mirr_v is not None else None,
+                    "wacc_pct": round(wacc_val, 2),
+                    "payback": payback_display,
+                    "dscr_min": float(dscr_min) if dscr_min is not None else None,
+                    "llcr": float(llcr_v) if llcr_v is not None else None,
+                    "ebitda_margin_pct": round(ebitda_margin_val, 2),
+                    "break_even_headroom_pct": round(be_headroom, 2),
+                    "vuiff_score": round(float(v_idx.get("overall_score", 0.0)), 1),
+                },
+                locale="en" if self.lang == "en" else "pt",
+            )
+            if ai_exec and ai_exec.get("executive_opinion"):
+                caixa_paragraphs.append(
+                    self._t(
+                        f"<b>Parecer Analítico Sénior (AI-Assisted · VFTA-DQ-001):</b> {_xml_escape(ai_exec['executive_opinion'])}",
+                        f"<b>Senior Analytical Opinion (AI-Assisted · VFTA-DQ-001):</b> {_xml_escape(ai_exec['executive_opinion'])}",
+                    )
+                )
+                recs = ai_exec.get("bankability_recommendations") or []
+                if recs:
+                    recs_joined = " · ".join(_xml_escape(r) for r in recs[:2])
+                    caixa_paragraphs.append(
+                        self._t(
+                            f"<b>Recomendações de Bancabilidade:</b> {recs_joined}",
+                            f"<b>Bankability Recommendations:</b> {recs_joined}",
+                        )
+                    )
+        except Exception:
+            pass
+
         caixa_1 = build_editorial_caixa(
             1,
             self._t("O Que os Números Dizem — Criação de Valor & Margem de Segurança", "What the Numbers Say — Value Creation & Margin of Safety"),
-            [
-                self._t(
-                    f"<b>CAPEX & Escala:</b> O investimento global de <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)}) "
-                    f"gera um VPL de <b>{self._safe_money(vpl_val)}</b> ({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% de criação líquida sobre I<sub>0</sub>), "
-                    f"com margem de segurança de <b>{be_headroom:+.1f}%</b> sobre o ponto de equilíbrio no Ano 1 e cobertura DSCR mínima de <b>{dscr_str}</b>.",
-                    f"<b>CAPEX & Scale:</b> Total capital expenditure of <b>{self._safe_money(i0_amt)}</b> (CAPEX {self._safe_money(capex_amt)} + {nwc_lbl} {self._safe_money(nfm0_amt)}) "
-                    f"yields an NPV of <b>{self._safe_money(vpl_val)}</b> ({(vpl_val / i0_amt * 100.0 if i0_amt > 0 else 0.0):+.1f}% net value creation over I<sub>0</sub>), "
-                    f"with a <b>{be_headroom:+.1f}%</b> Year-1 break-even cushion and minimum DSCR of <b>{dscr_str}</b>.",
-                )
-            ],
+            caixa_paragraphs,
             self.theme,
             width=18.0 * cm,
             label_prefix=self._t("CAIXA", "BOX"),
