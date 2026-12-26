@@ -297,12 +297,17 @@ def run_clean_room_valuation_model(
     mult_eq_pbv = max(0.0, norm["equity"] * med_pbv)
     mult_eq_avg = median([v for v in (mult_eq_eb, mult_eq_pe, mult_eq_pbv, mult_eq_rev) if v > 0] or [equity_dcf])
 
-    # NAV (Net Asset Value) clean-room
+    # NAV (Net Asset Value) clean-room — V-FIN-18: sem dupla subtração de passivo corrente
+    nav_current_assets_component = (
+        _f(nav_inputs.get("non_cash_current_assets"))
+        if nav_inputs.get("non_cash_current_assets") is not None
+        else _f(nav_inputs.get("net_working_capital"))
+    )
     nav_val = max(
         0.0,
         _f(nav_inputs.get("fair_value_tangible_assets"))
         + _f(nav_inputs.get("intangible_assets_value"))
-        + _f(nav_inputs.get("net_working_capital"))
+        + nav_current_assets_component
         + _f(nav_inputs.get("cash_and_equivalents"))
         - _f(nav_inputs.get("total_liabilities_adjusted"))
         - _f(nav_inputs.get("contingent_liabilities")),

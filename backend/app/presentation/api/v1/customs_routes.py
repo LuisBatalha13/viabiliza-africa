@@ -19,6 +19,9 @@ from app.domain.customs.customs_engine import (
     list_country_customs_profiles,
 )
 from app.infrastructure.pdf.customs_report_pdf import generate_customs_estimate_pdf
+from app.presentation.decorators.rbac import require_auth
+
+_MAX_EXTRACT_BYTES = 8 * 1024 * 1024
 
 customs_bp = Blueprint("customs", __name__, url_prefix="/api/v1/customs")
 
@@ -93,12 +96,15 @@ def customs_report_pdf():
 
 
 @customs_bp.post("/extract-document")
+@require_auth
 def customs_extract_document():
     """VCI-09 — Extracção assistida por Gemini (E2) de DU / Nota de Liquidação / Factura."""
     file_obj = request.files.get("file")
     if file_obj is None or not file_obj.filename:
         return jsonify({"error": {"code": "validation_error", "message": "Carregue um ficheiro PDF/PNG/JPG/TXT."}}), 400
-    raw = file_obj.read()
+    raw = file_obj.read(_MAX_EXTRACT_BYTES + 1)
+    if len(raw) > _MAX_EXTRACT_BYTES:
+        return jsonify({"error": {"code": "file_too_large", "message": "Ficheiro excede o limite de 8 MB."}}), 413
     res = extract_actual_costs_from_document(raw, file_obj.filename)
     if not res.get("ok"):
         return jsonify({"error": {"code": res.get("error", "extraction_failed"), "message": "Não foi possível extrair os valores do documento."}}), 422

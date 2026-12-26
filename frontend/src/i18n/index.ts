@@ -16,6 +16,7 @@ export function getStoredLocale(): AppLocale {
 }
 
 export function storeLocale(locale: AppLocale) {
+  if (typeof window === "undefined") return;
   window.localStorage.setItem(STORAGE_KEY, locale);
 }
 

@@ -151,7 +151,7 @@ class MarketsLongIpoHistoryTests(unittest.TestCase):
         self.assertAlmostEqual(updated[0]["latest_price"], 91500.0)  # Última data prevalece na cotação actual
         self.assertEqual(len(meta["ohlcv_rows"]), 2)
         self.assertEqual(meta["ohlcv_rows"][0]["session_date"], "2022-06-09")
-        self.assertIn("range=5y", YAHOO_CHART_URL)
+        self.assertIn("range={range}", YAHOO_CHART_URL)
 
         class _FakeResp:
             status_code = 200

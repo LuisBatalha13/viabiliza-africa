@@ -491,7 +491,7 @@ export function OfficeView({
             <>
               <div className="office-panel-head flex-wrap gap-3">
                 <div>
-                  <h2 className="font-display tracking-[-0.02em] text-base font-bold text-[var(--brand-navy)]">
+                  <h2 className="font-display tracking-[-0.02em] text-base font-bold text-[var(--brand-navy)] dark:text-zinc-100">
                     {t("office.tabClients")}
                   </h2>
                   <p className="text-xs text-[var(--muted)]">{t("office.clientsHint")}</p>
@@ -638,7 +638,7 @@ export function OfficeView({
                               <p className="text-[10px] font-semibold uppercase text-zinc-500">
                                 {tri(locale, "Estudos", "Studies", "Études")}
                               </p>
-                              <p className="text-sm font-bold tabular-nums text-[#0B1F3A]">
+                              <p className="text-sm font-bold tabular-nums text-[#0B1F3A] dark:text-zinc-100">
                                 {client.projects_count}
                               </p>
                             </div>
@@ -646,7 +646,7 @@ export function OfficeView({
                               <p className="text-[10px] font-semibold uppercase text-zinc-500">
                                 {tri(locale, "Investimento Total", "Total Investment", "Investissement Total")}
                               </p>
-                              <p className="text-sm font-bold tabular-nums text-teal-800">
+                              <p className="text-sm font-bold tabular-nums text-teal-800 dark:text-emerald-400">
                                 {formatNumber(client.total_investment, undefined, intlLocale)}{" "}
                                 {client.investment_currency}
                               </p>

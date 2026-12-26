@@ -487,6 +487,7 @@ def compute_ipo_valuation(
     if "net_working_capital" in nav_in and "non_cash_current_assets" not in nav_in:
         debt_fv = _f(nav_in.get("total_liabilities_adjusted"), latest_h["debt_total"])
         working_cap_fv = _f(nav_in.get("net_working_capital"), 0.0)
+        non_cash_ca_fv: float | None = None
         nav_equity = round(max(0.0, tangible_fv + intangible_fv + working_cap_fv + cash_fv - debt_fv - contingencies), 2)
     else:
         non_cash_ca_fv = _f(nav_in.get("non_cash_current_assets"), latest_h["current_assets"] - latest_h["cash"])
@@ -671,6 +672,7 @@ def compute_ipo_valuation(
         "nav": {
             "fair_value_tangible_assets": round(tangible_fv, 2),
             "intangible_assets_value": round(intangible_fv, 2),
+            "non_cash_current_assets": round(non_cash_ca_fv, 2) if non_cash_ca_fv is not None else None,
             "net_working_capital": round(working_cap_fv, 2),
             "cash_and_equivalents": round(cash_fv, 2),
             "total_liabilities_adjusted": round(liab_fv, 2),

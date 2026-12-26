@@ -16,9 +16,9 @@ SECTOR_PROFILES: dict[str, dict[str, Any]] = {
         "label": "Agricultura e Produção Agro-pecuária",
         "natureza": "Exploração e produção agrícola intensiva e sustentável, orientada ao abastecimento do mercado interno e redução da dependência de importações de bens essenciais em Angola.",
         "produtos": [
-            {"nome": "Cereais e Grãos (Milho/Soja)", "desc": "Produção mecanizada de grãos de alta produtividade destinados à indústria e ração animal.", "preco": "450.000 Kz / Ton", "margem": "34%"},
-            {"nome": "Hortícolas Selecionadas", "desc": "Cultivo irrigado de tomate, cebola e batata com cadeia de frio integrada.", "preco": "380 Kz / Kg", "margem": "42%"},
-            {"nome": "Tubérculos e Fruticultura", "desc": "Mandioca processada e citrinos para os grandes centros de consumo urbano.", "preco": "290 Kz / Kg", "margem": "38%"},
+            {"nome": "Cereais e Grãos (Milho/Soja)", "desc": "Produção mecanizada de grãos de alta produtividade destinados à indústria e ração animal.", "preco": "Preço de Mercado (Observatório)", "margem": "Referência Sectorial"},
+            {"nome": "Hortícolas Selecionadas", "desc": "Cultivo irrigado de tomate, cebola e batata com cadeia de frio integrada.", "preco": "Preço de Mercado (Observatório)", "margem": "Referência Sectorial"},
+            {"nome": "Tubérculos e Fruticultura", "desc": "Mandioca processada e citrinos para os grandes centros de consumo urbano.", "preco": "Preço de Mercado (Observatório)", "margem": "Referência Sectorial"},
         ],
         "modelo": "B2B e B2G: Fornecimento a distribuidores alimentares, redes retalhistas nacionais, unidades industriais de transformação e programas estatais de reserva alimentar estratégica.",
         "diferencial": "Integração vertical da colheita à cadeia de frio, tecnologias de irrigação gota-a-gota energeticamente eficientes e certificação fitossanitária com garantia de entrega pontual.",
@@ -175,13 +175,14 @@ class ProjectNarrativeSynthesisService:
         capex_total: float | None = None,
         opex_total: float | None = None,
         doc_extracted: dict[str, Any] | None = None,
+        locale: str = "pt",
     ) -> dict[str, str]:
         """Gera um dicionário completo de substituição de todos os tokens [...] do relatório."""
         s = indicators_summary or {}
         sector_info = self.get_sector_data(getattr(project, "sector", "") or "")
         p_name = getattr(project, "name", "Projeto de Investimento")
         c_name = getattr(project, "company_name", "Empresa Promotora")
-        c_nif = getattr(project, "company_tax_id", None) or "5000450030"
+        c_nif = getattr(project, "company_tax_id", None) or "N/D"
         prov = getattr(project, "company_province", None) or "Luanda"
         mun = getattr(project, "company_municipality", None) or "Luanda"
         addr = getattr(project, "company_address", None) or f"Zona Industrial / Comercial, {mun}, {prov}"
@@ -189,7 +190,7 @@ class ProjectNarrativeSynthesisService:
         curr = getattr(project, "currency", "AOA")
         curr_str = getattr(curr, "value", str(curr))
         inv_amt = float(getattr(project, "investment_amount", 0) or 0)
-        viable = bool(s.get("is_viable", True))
+        viable = bool(s.get("is_viable", False))
         vpl_raw = s.get("vpl")
         vpl = float(vpl_raw) if vpl_raw is not None else None
         tir_raw = s.get("tir")
@@ -236,7 +237,7 @@ class ProjectNarrativeSynthesisService:
                 "wacc_pct": wacc,
                 "dscr_min": s.get("dscr_min"),
             },
-            locale="pt",
+            locale=locale,
         )
 
         # Format helpers

@@ -154,7 +154,7 @@ def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str
                 "base_unit": spec["unit"],
                 "pack_qty_base": 1.0,
                 "unit_price_local": val,
-                "unit_price_usd": val,
+                "unit_price_usd": 1.0 if spec["unit"] == "lcu_usd" else val,
                 "quality_class": "D1",
                 "validation_status": "validated",
                 "quarantine_reason": None,

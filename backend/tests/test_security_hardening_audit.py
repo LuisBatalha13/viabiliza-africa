@@ -53,10 +53,14 @@ class TestSecurityHardeningAudit(unittest.TestCase):
                 with self.assertRaises(UnsafeOutboundUrlError):
                     validate_public_http_url(target)
 
-        self.assertEqual(
-            validate_public_http_url("https://erp.example.com/api/health"),
-            "https://erp.example.com/api/health",
-        )
+        with patch(
+            "app.infrastructure.security.url_validator.socket.getaddrinfo",
+            return_value=[(2, 1, 6, "", ("93.184.216.34", 443))],
+        ):
+            self.assertEqual(
+                validate_public_http_url("https://erp.example.com/api/health"),
+                "https://erp.example.com/api/health",
+            )
 
     def test_erp_adapter_blocks_ssrf_before_opening_socket(self):
         with patch("app.infrastructure.erp.erp_billing_adapters.urllib.request.urlopen") as mock_open:

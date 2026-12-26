@@ -294,7 +294,7 @@ export function AdminPriceObservatoryPanel() {
             </span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-            <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${Math.max(2, coverage.progress_pct)}%` }} />
+            <div className="h-full rounded-full bg-emerald-600 transition-[width] duration-300" style={{ width: `${Math.max(2, coverage.progress_pct)}%` }} />
           </div>
           <div className="grid gap-2 sm:grid-cols-4">
             {(

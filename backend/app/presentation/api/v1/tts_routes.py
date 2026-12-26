@@ -5,17 +5,20 @@ from __future__ import annotations
 from flask import Blueprint, Response, jsonify, request
 
 from app.infrastructure.audio.neural_tts_service import get_tts_status, synthesize_neural_speech
+from app.presentation.decorators.rbac import require_auth
 
 tts_bp = Blueprint("tts", __name__, url_prefix="/api/v1/tts")
 
 
 @tts_bp.get("/status")
+@require_auth
 def tts_status():
     """Informa o cliente se o motor Neural TTS (Gemini/OpenAI) está activo."""
     return jsonify(get_tts_status()), 200
 
 
 @tts_bp.post("/synthesize")
+@require_auth
 def tts_synthesize():
     """Sintetiza texto em áudio neural equalizado (WAV/MP3) com cache SHA-256."""
     payload = request.get_json(silent=True) or {}

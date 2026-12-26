@@ -211,7 +211,10 @@ class Config:
         ).strip()
     )
     APPYPAY_SANDBOX: bool = field(
-        default_factory=lambda: os.getenv("APPYPAY_SANDBOX", "true").lower() == "true"
+        default_factory=lambda: os.getenv(
+            "APPYPAY_SANDBOX",
+            "false" if (os.getenv("FLASK_ENV", "").lower() == "production" or bool(os.getenv("VERCEL"))) else "true",
+        ).lower() == "true"
     )
     APPYPAY_WEBHOOK_SECRET: str = field(
         default_factory=lambda: os.getenv("APPYPAY_WEBHOOK_SECRET", "").strip()

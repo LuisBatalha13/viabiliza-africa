@@ -163,20 +163,33 @@ def calculate_customs_estimate(payload: dict[str, Any]) -> dict[str, Any]:
                 potential_benefit_savings += round(customs_value * (duty_pct / 100.0) * (red_pct / 100.0), 4)
             elif target == "iec":
                 potential_benefit_savings += round(customs_value * (iec_pct / 100.0) * (red_pct / 100.0), 4)
+            elif target == "vat":
+                potential_benefit_savings += round(customs_value * (vat_pct / 100.0) * (red_pct / 100.0), 4)
+            elif target == "taxable_base":
+                eff_combined = (duty_pct + iec_pct + vat_pct) / 100.0
+                potential_benefit_savings += round(customs_value * (red_pct / 100.0) * eff_combined, 4)
 
-    import_duty = round(taxable_base * (duty_rate_eff / 100.0), 4)
-    iec_tax = round(taxable_base * (iec_rate_eff / 100.0), 4)
-    other_fees = round(taxable_base * (other_fees_pct / 100.0), 4)
+    # DDP (Delivered Duty Paid): direitos e impostos de importação já estão incluídos no preço de compra
+    if incoterm == "DDP":
+        import_duty = 0.0
+        iec_tax = 0.0
+        other_fees = 0.0
+        vat_base = 0.0
+        vat_amount = 0.0
+    else:
+        import_duty = round(taxable_base * (duty_rate_eff / 100.0), 4)
+        iec_tax = round(taxable_base * (iec_rate_eff / 100.0), 4)
+        other_fees = round(taxable_base * (other_fees_pct / 100.0), 4)
 
-    # Base de IVA configurável por país (nunca assume fórmula idêntica em todos os países!)
-    comp_values = {
-        "customs_value": taxable_base,
-        "import_duty": import_duty,
-        "iec": iec_tax,
-        "other_fees": other_fees,
-    }
-    vat_base = round(sum(comp_values.get(c, 0.0) for c in vat_components), 4)
-    vat_amount = round(vat_base * (vat_rate_eff / 100.0), 4)
+        # Base de IVA configurável por país (nunca assume fórmula idêntica em todos os países!)
+        comp_values = {
+            "customs_value": taxable_base,
+            "import_duty": import_duty,
+            "iec": iec_tax,
+            "other_fees": other_fees,
+        }
+        vat_base = round(sum(comp_values.get(c, 0.0) for c in vat_components), 4)
+        vat_amount = round(vat_base * (vat_rate_eff / 100.0), 4)
 
     # Diferencia desembolso de caixa (incl. IVA) de custo económico (excl. IVA recuperável)
     cash_outlay_total = round(

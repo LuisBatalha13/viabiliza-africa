@@ -156,11 +156,40 @@ def persist_price_batch_to_observatory(sb_client: Any, batch_result: dict[str, A
     agg_rows: list[dict[str, Any]] = []
     now_iso = datetime.now(timezone.utc).isoformat()
     for (cc, cat, norm_key, base_u, period_m, ccy, q_cls), grp in grouped.items():
-        usd_vals = sorted(float(x["unit_price_usd"]) for x in grp)
-        loc_vals = sorted(float(x["unit_price_local"]) for x in grp)
+        # Agregação mensal cumulativa: carrega observações validadas já existentes do mês para nunca encolher o agregado
+        month_prefix = period_m[:7]
+        combined_rows = list(grp)
+        try:
+            existing_res = (
+                sb_client.table("price_observations_raw")
+                .select("unit_price_usd,unit_price_local,observation_date")
+                .eq("country", cc)
+                .eq("category", cat)
+                .eq("normalized_key", norm_key)
+                .eq("base_unit", base_u)
+                .eq("quality_class", q_cls)
+                .eq("validation_status", "validated")
+                .gte("observation_date", period_m)
+                .limit(500)
+                .execute()
+            )
+            month_rows = [
+                r
+                for r in (existing_res.data or [])
+                if str(r.get("observation_date") or "").startswith(month_prefix)
+                and r.get("unit_price_usd") is not None
+                and r.get("unit_price_local") is not None
+            ]
+            if len(month_rows) >= len(grp):
+                combined_rows = month_rows
+        except Exception:
+            combined_rows = list(grp)
+
+        usd_vals = sorted(float(x["unit_price_usd"]) for x in combined_rows)
+        loc_vals = sorted(float(x["unit_price_local"]) for x in combined_rows)
         n = len(usd_vals)
-        p25 = statistics.quantiles(usd_vals, n=4)[0] if n >= 4 else usd_vals[0]
-        p75 = statistics.quantiles(usd_vals, n=4)[2] if n >= 4 else usd_vals[-1]
+        p25 = statistics.quantiles(usd_vals, n=4, method="inclusive")[0] if n >= 4 else usd_vals[0]
+        p75 = statistics.quantiles(usd_vals, n=4, method="inclusive")[2] if n >= 4 else usd_vals[-1]
         # Regra APD/VFTA: k >= 5 para fontes reconciliadas de parceiros (D3)
         suppressed = q_cls == "D3" and n < 5
         agg_rows.append(

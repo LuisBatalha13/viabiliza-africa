@@ -343,15 +343,15 @@ export function IndustriasWorkspace() {
                 </div>
 
                 <Card className="p-5">
-                  <h2 className="mb-3 text-sm font-semibold text-zinc-900">Evolução Diária (Base Janeiro 2027 = 100)</h2>
+                  <h2 className="mb-3 text-sm font-semibold text-zinc-900 dark:text-zinc-100">Evolução Diária (Base Janeiro 2027 = 100)</h2>
                   <IndustriasIndexChart series={pubData.series} baseLabel={pubData.base_label} />
                 </Card>
               </div>
             ) : (
               <Card className="space-y-3 p-8 text-center">
-                <Activity className="mx-auto h-8 w-8 text-zinc-400" />
-                <h2 className="text-base font-bold text-zinc-900">Aguardando Base Oficial — Janeiro 2027 = 100</h2>
-                <p className="mx-auto max-w-xl text-xs leading-relaxed text-zinc-600">
+                <Activity className="mx-auto h-8 w-8 text-zinc-400 dark:text-zinc-500" />
+                <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">Aguardando Base Oficial — Janeiro 2027 = 100</h2>
+                <p className="mx-auto max-w-xl text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
                   De acordo com a norma <strong>VFTA-DQ-001</strong>, nenhum dado sintético é apresentado como índice observado. Assim que o painel oficial iniciar a recolha diária (ou carregar lotes verificados via Excel), a série pública aparecerá aqui automaticamente.
                 </p>
                 <div className="pt-2">
@@ -366,8 +366,8 @@ export function IndustriasWorkspace() {
         ) : (
           /* ABA SANDBOX D5 & EXCEL WORKBENCH */
           <div className="space-y-6">
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
-              <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200">
+              <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
               <p>
                 <strong>SANDBOX · D5 SIMULATED</strong> — Todo o processamento aqui decorre isolado em memória/staging e{" "}
                 <strong>nunca contamina</strong> os índices oficiais publicados. Requer sessão de Administrador/Economista.

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function SubscriptionAccountPage() {
   return (
-    <div className="pricing-font-scope min-h-screen font-sans">
+    <div className="va-themed-shell pricing-font-scope min-h-screen font-sans">
       <AccountSubscriptionPage />
     </div>
   );

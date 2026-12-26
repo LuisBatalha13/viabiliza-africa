@@ -427,7 +427,10 @@ def inject_vci_into_project_cost_items(
     basis_tag = "Desembolso Caixa" if use_cash else "Custo Económico"
     desc_full = f"{product_desc}{hs_tag} — VCI {country} ({basis_tag})"
 
-    cost_out = container.add_cost_item_uc.execute(
+    create_uc = getattr(container, "create_cost_item_use_case", None) or getattr(container, "add_cost_item_uc", None)
+    if create_uc is None:
+        raise ValueError("Serviço de criação de itens de custo indisponível.")
+    cost_out = create_uc.execute(
         actor_id=owner_id,
         project_id=project_id,
         item_type=norm_type,

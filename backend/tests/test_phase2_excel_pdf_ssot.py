@@ -273,7 +273,7 @@ class TestPhase2ExcelPdfSsot(unittest.TestCase):
             {
                 "annual_revenue_year1": "2000000",
                 "revenue_growth_rate": "0",
-                "opex_annual": "3000000",
+                "opex_annual": "5000000",
                 "opex_growth_rate": "0",
                 "tax_rate": "0",
                 "discount_rate": "10",

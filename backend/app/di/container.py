@@ -522,6 +522,8 @@ from app.application.use_cases.investcontrol.investcontrol_use_cases import (
 @dataclass
 class Container:
     config: Config
+    supabase_client: Any
+    auth_rate_limiter: AuthRateLimiter
     user_repository: IUserRepository
     access_log_repository: IAccessLogRepository
     project_repository: IProjectRepository
@@ -1163,6 +1165,8 @@ def build_container(config: Config | None = None) -> Container:
 
     return Container(
         config=config,
+        supabase_client=supabase,
+        auth_rate_limiter=auth_rate_limiter,
         user_repository=user_repository,
         access_log_repository=access_log_repository,
         project_repository=project_repository,

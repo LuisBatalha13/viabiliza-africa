@@ -24,6 +24,7 @@ from app.domain.catalog.aeo_countries_seed import (
 )
 from app.domain.entities.ipo_mandate import IpoMandate
 from app.domain.enums.user_role import UserRole
+from app.domain.exceptions.domain_exceptions import AuthorizationError
 from tests.test_ipo_valuation_module import _StubSubRepo
 from tests.test_viabiliza_markets import _MemMandateRepo
 
@@ -124,8 +125,15 @@ class AeoPolicyEngineTests(unittest.TestCase):
         self.assertEqual(fname, "AEO_Outlook_AO_pt.pdf")
         self.assertGreater(len(pdf_bytes), 5000)
 
+        with self.assertRaises(AuthorizationError):
+            CreateAeoAlertUseCase(self.repo).execute(
+                user=self.consultant,
+                payload={"country_code": "AO", "title_pt": "Novo Aviso BNA", "summary_pt": "Ajuste cambial", "source_name": "BNA"},
+            )
+
+        admin_user = SimpleNamespace(id=uuid4(), role=UserRole.ADMIN, email="admin@viabiliza.ao")
         created = CreateAeoAlertUseCase(self.repo).execute(
-            user=self.consultant,
+            user=admin_user,
             payload={"country_code": "AO", "title_pt": "Novo Aviso BNA", "summary_pt": "Ajuste cambial", "source_name": "BNA"},
         )
         self.assertEqual(created["country_code"], "AO")

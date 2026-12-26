@@ -1037,7 +1037,10 @@ def inject_observatory_price_to_project():
     q_class = str(body.get("quality_class") or "D6").strip().upper()[:4]
     desc = str(body.get("description") or body.get("normalized_key") or "Item Observatório").strip()[:200]
 
-    out = container.add_cost_item_uc.execute(
+    create_uc = getattr(container, "create_cost_item_use_case", None) or getattr(container, "add_cost_item_uc", None)
+    if create_uc is None:
+        return jsonify({"error": {"code": "service_unavailable", "message": "Serviço de custos indisponível."}}), 503
+    out = create_uc.execute(
         actor_id=g.current_user.id,
         project_id=project_uuid,
         item_type=item_type,
