@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from dataclasses import dataclass
+from typing import Any
 
 from app.application.services.analysis_access_policy import AnalysisAccessPolicy
 from app.application.services.analysis_context_builder import AnalysisContextBuilder
