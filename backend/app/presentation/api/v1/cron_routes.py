@@ -202,6 +202,52 @@ def _run_prices_job(container: Container) -> dict[str, Any]:
     return {"price_observatory": out}
 
 
+def _run_price_observatory_weekly_job(container: Container) -> dict[str, Any]:
+    """Job semanal: sincroniza World Bank ICP D1 (29 países, $0) + 1 lote rotativo ReefAPI (4 sectores)."""
+    from datetime import datetime, timezone
+    from app.application.services.price_observatory_service import run_price_basket_batch
+    from app.infrastructure.prices.world_bank_icp_adapter import fetch_world_bank_icp_29_countries
+
+    sb = _get_sb_client(container)
+    out: dict[str, Any] = {}
+
+    # 1. World Bank ICP D1 (29 países africanos, oficial E4, $0)
+    try:
+        wb_batch = fetch_world_bank_icp_29_countries(timeout=14.0)
+        if wb_batch.get("ok"):
+            out["world_bank_icp_d1"] = {
+                "countries_covered": wb_batch.get("countries_covered", 0),
+                **wb_batch.get("stats", {}),
+                **persist_price_batch_to_observatory(sb, wb_batch),
+            }
+        else:
+            out["world_bank_icp_d1"] = {"ok": False, "error": "wb_empty"}
+    except Exception as exc:
+        current_app.logger.warning("Cron WB ICP D1 sync failed: %s", exc)
+        out["world_bank_icp_d1"] = {"error": "wb_icp_failed"}
+
+    # 2. Lote rotativo ReefAPI (roda entre primary -> secondary -> tertiary -> quaternary por semana ISO)
+    if (os.getenv("REEF_API_KEY") or "").strip():
+        sectors = ("primary", "secondary", "tertiary", "quaternary")
+        week_num = datetime.now(timezone.utc).isocalendar()[1]
+        chosen_sector = sectors[week_num % len(sectors)]
+        try:
+            out["reef_weekly_basket"] = run_price_basket_batch(
+                sb,
+                macro_sector=chosen_sector,
+                max_queries=4,
+                offset=0,
+                max_items_per_query=20,
+            )
+        except Exception as exc:
+            current_app.logger.warning("Cron ReefAPI weekly basket failed: %s", exc)
+            out["reef_weekly_basket"] = {"error": "reef_weekly_basket_failed"}
+    else:
+        out["reef_weekly_basket"] = {"skipped": True, "reason": "REEF_API_KEY não configurada"}
+
+    return {"price_observatory_weekly": out}
+
+
 _CRON_JOB_RUNNERS = {
     "fx": _run_fx_job,
     "markets": _run_markets_job,
@@ -211,6 +257,7 @@ _CRON_JOB_RUNNERS = {
     "agenda": _run_agenda_job,
     "sla": _run_sla_job,
     "prices": _run_prices_job,
+    "prices_weekly": _run_price_observatory_weekly_job,
 }
 
 
@@ -259,6 +306,11 @@ def cron_check_sla():
 @cron_bp.route("/sync-prices", methods=["GET", "POST"])
 def cron_sync_prices():
     return _dispatch_cron_jobs(["prices"])
+
+
+@cron_bp.route("/price-observatory-weekly", methods=["GET", "POST"])
+def cron_price_observatory_weekly():
+    return _dispatch_cron_jobs(["prices_weekly"])
 
 
 @cron_bp.route("/integrations-status", methods=["GET"])

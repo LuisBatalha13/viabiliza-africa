@@ -1,0 +1,25 @@
+name: Pan-African Price Observatory Weekly Sync
+
+on:
+  schedule:
+    # Todas as Segundas-feiras às 05:00 UTC (06:00 WAT) — antes do Morning Call
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+jobs:
+  weekly-price-observatory-sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger World Bank ICP D1 (29 countries) + Rotating ReefAPI 4-Sector Batch
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$API_BASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "Configure GitHub Secrets API_BASE_URL e CRON_SECRET para activar a recolha semanal."
+            exit 0
+          fi
+          curl -fsS -m 55 \
+            -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${API_BASE_URL}/api/v1/cron/price-observatory-weekly"

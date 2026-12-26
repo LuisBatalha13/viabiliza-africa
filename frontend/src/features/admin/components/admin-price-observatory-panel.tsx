@@ -32,6 +32,7 @@ export function AdminPriceObservatoryPanel() {
   const [bulkQuality, setBulkQuality] = useState("D3");
   const [importingBulk, setImportingBulk] = useState(false);
   const [bulkResultMsg, setBulkResultMsg] = useState<string | null>(null);
+  const [syncingWb, setSyncingWb] = useState(false);
 
   const [filterCountry, setFilterCountry] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -187,6 +188,25 @@ export function AdminPriceObservatoryPanel() {
     }
   }
 
+  async function handleSyncWorldBankIcp() {
+    setSyncingWb(true);
+    try {
+      const res = await adminApi.syncWorldBankIcpD1();
+      toast.success(
+        t3(
+          `World Bank ICP D1 OK: ${res.countries_covered ?? 0} países · ${res.inserted_raw ?? 0} observações oficiais E4 · ${res.canonical_upserted ?? 0} séries canónicas.`,
+          `World Bank ICP D1 OK: ${res.countries_covered ?? 0} countries · ${res.inserted_raw ?? 0} official E4 observations · ${res.canonical_upserted ?? 0} canonical series.`,
+          `World Bank ICP D1 OK : ${res.countries_covered ?? 0} pays.`,
+        ),
+      );
+      await load();
+    } catch (error) {
+      toast.error(error instanceof ApiError ? error.message : t3("Falha ao sincronizar World Bank ICP", "Failed to sync World Bank ICP", "Échec WB ICP"));
+    } finally {
+      setSyncingWb(false);
+    }
+  }
+
   const countries = Array.from(
     new Set([
       ...(data?.supported_apify_countries ?? ["AO", "CI", "EG", "GH", "KE", "MA", "NG", "SN", "UG"]),
@@ -218,10 +238,15 @@ export function AdminPriceObservatoryPanel() {
             )}
           </p>
         </div>
-        <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
-          <RefreshCw className="h-3.5 w-3.5" />
-          {t3("Actualizar", "Refresh", "Actualiser")}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="secondary" onClick={() => void handleSyncWorldBankIcp()} loading={syncingWb}>
+            {t3("Sincronizar WB ICP D1 (29 Países)", "Sync WB ICP D1 (29 Countries)", "Sync WB ICP D1 (29 Pays)")}
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className="h-3.5 w-3.5" />
+            {t3("Actualizar", "Refresh", "Actualiser")}
+          </Button>
+        </div>
       </div>
 
       {/* Estado booleano das integrações (zero valores secretos) */}

@@ -789,3 +789,27 @@ def admin_price_observatory_import_bulk():
     except (TypeError, ValueError) as exc:
         return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
     return jsonify(res), 201
+
+
+@admin_bp.post("/price-observatory/sync-wb-icp")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_sync_wb_icp():
+    """Sincroniza benchmarks oficiais D1 (E4) do Banco Mundial ICP para os 29 países africanos (custo $0)."""
+    from app.application.services.price_observatory_service import persist_price_batch_to_observatory
+    from app.infrastructure.prices.world_bank_icp_adapter import fetch_world_bank_icp_29_countries
+
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    sb = getattr(getattr(container, "market_repository", None), "_client", None)
+    batch = fetch_world_bank_icp_29_countries(timeout=14.0)
+    persisted = persist_price_batch_to_observatory(sb, batch) if batch.get("ok") else {"inserted_raw": 0, "canonical_upserted": 0}
+    return jsonify(
+        {
+            "ok": bool(batch.get("ok")),
+            "provider": batch.get("provider"),
+            "quality_class": "D1",
+            "evidence_level": "E4",
+            "countries_covered": batch.get("countries_covered", 0),
+            "stats": batch.get("stats", {}),
+            **persisted,
+        }
+    ), (200 if batch.get("ok") else 502)

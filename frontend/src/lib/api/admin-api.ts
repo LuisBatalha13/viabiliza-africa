@@ -350,6 +350,18 @@ export const adminApi = {
     }>("/admin/price-observatory/import-bulk", fd);
   },
 
+  syncWorldBankIcpD1() {
+    return apiRequest<{
+      ok: boolean;
+      provider?: string;
+      quality_class?: string;
+      evidence_level?: string;
+      countries_covered?: number;
+      inserted_raw?: number;
+      canonical_upserted?: number;
+    }>("/admin/price-observatory/sync-wb-icp", "POST");
+  },
+
   marketingOverview() {
     return apiRequest<MarketingOverview>("/admin/marketing/overview", "GET");
   },
