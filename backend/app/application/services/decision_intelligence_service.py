@@ -51,7 +51,12 @@ class DecisionIntelligenceService:
 
     def _resolve_project_and_access(self, actor_id: UUID, project_id: UUID) -> tuple[Any, Any]:
         ctx = self._container.project_context_resolver.resolve(actor_id, project_id)
-        if not self._container.analysis_access_policy.can_view_analysis(ctx.actor, ctx.project):
+        is_shared = bool(getattr(ctx, "is_shared", False))
+        if not self._container.analysis_access_policy.can_view_analysis(
+            ctx.actor,
+            ctx.project,
+            is_shared=is_shared,
+        ):
             from app.domain.exceptions.domain_exceptions import AuthorizationError
 
             raise AuthorizationError("Sem permissão para aceder ao parecer de decisão deste projecto.")

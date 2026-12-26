@@ -234,8 +234,12 @@ class TestViabilizaDecisionIntelligence(unittest.TestCase):
 
         decision_bp.container = SimpleNamespace(  # type: ignore[attr-defined]
             supabase_client=None,
-            project_context_resolver=SimpleNamespace(resolve=lambda a, p: SimpleNamespace(actor=actor, project=project)),
-            analysis_access_policy=SimpleNamespace(can_view_analysis=lambda a, p: True),
+            project_context_resolver=SimpleNamespace(
+                resolve=lambda a, p: SimpleNamespace(actor=actor, project=project, is_shared=False)
+            ),
+            analysis_access_policy=SimpleNamespace(
+                can_view_analysis=lambda a, p, *, is_shared=False: True
+            ),
             analysis_repository=SimpleNamespace(find_by_project=lambda p, limit=1: [stored_analysis]),
         )
 
