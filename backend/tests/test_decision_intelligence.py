@@ -303,6 +303,28 @@ class TestViabilizaDecisionIntelligence(unittest.TestCase):
         dni = next(a for a in res["alternatives"] if a["code"] == "DO_NOT_INVEST")
         self.assertEqual(dni["liquidity_preserved"], 8_000_000.0)
 
+    def test_vdi_pdf_section_renders_valid_reportlab_flowables(self) -> None:
+        from app.infrastructure.pdf.vdi_decision_section import (
+            build_vdi_pdf_flowables,
+            compute_report_vdi_payload,
+        )
+        assump = _strong_assumptions()
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+        payload = compute_report_vdi_payload(
+            project_name="Fábrica Benguela PDF",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+            assumptions_dict=assump.to_dict(),
+            summary=summary,
+        )
+        self.assertIsNotNone(payload)
+        vdi_res, alts_res = payload  # type: ignore[misc]
+        flowables = build_vdi_pdf_flowables(vdi_res, alts_res, lang="pt", currency="USD")
+        self.assertGreaterEqual(len(flowables), 6)
+
 
 if __name__ == "__main__":
     unittest.main()

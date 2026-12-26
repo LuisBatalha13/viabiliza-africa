@@ -6267,6 +6267,7 @@ class InternationalReportPdf(PdfReportBuilder):
         self._build_page9_risk_sensitivity_monte_carlo()
         self._build_page9b_equity_valuation_and_funds()
         self._build_vuiff_social_donor_index_decision()
+        self._build_vdi_independent_decision_section()
         self._build_page9c_debt_amortization_schedule()
         self._build_page9d_risk_matrix_ifc_esg()
         self._build_page9e_bivariate_sensitivity_and_competition()
@@ -6279,6 +6280,50 @@ class InternationalReportPdf(PdfReportBuilder):
         self._build_page12_references_bibliography()
         self._build_endmatter_glossary_and_indices(toc_registry=toc_registry)
         self._build_back_cover()
+
+    def _build_vdi_independent_decision_section(self) -> None:
+        """Insere o Parecer Independente VDI (Onda 1A–1C) com cache entre as 2 passagens do PDF."""
+        from app.infrastructure.pdf.vdi_decision_section import (
+            build_vdi_pdf_flowables,
+            compute_report_vdi_payload,
+        )
+
+        if not hasattr(self, "_vdi_pdf_cache"):
+            assump_dict = dict(getattr(self.data, "assumptions", None) or {})
+            summary = dict(getattr(self.data, "indicators_summary", None) or {})
+            inv = float(getattr(self.data.project, "investment_amount", 0.0) or 0.0)
+            if inv <= 0 and assump_dict.get("capex_total"):
+                inv = float(assump_dict["capex_total"])
+            horizon = int(getattr(self.data, "horizon_years", 5) or 5)
+            self._vdi_pdf_cache = compute_report_vdi_payload(
+                project_name=str(getattr(self.data.project, "name", "Projecto")),
+                sector=str(getattr(self.data.project, "sector", "general") or "general"),
+                country=str(getattr(self.data.project, "country", "AO") or "AO"),
+                currency=str(self.currency or "AOA"),
+                initial_investment=inv,
+                horizon_years=horizon,
+                assumptions_dict=assump_dict,
+                summary=summary,
+            )
+
+        if not self._vdi_pdf_cache:
+            return
+        vdi_res, alts_res = self._vdi_pdf_cache
+        self.elements.append(
+            SectionEntryAnchor(
+                "12B",
+                self._t("Parecer Independente de Decisão (VDI)", "Independent Decision Opinion (VDI)"),
+                group="sec",
+            )
+        )
+        self.elements.extend(
+            build_vdi_pdf_flowables(
+                vdi_res,
+                alts_res,
+                lang=self.lang,
+                currency=self.currency,
+            )
+        )
 
     def build(self) -> bytes:
         """Gera o relatório geral institucional completo em 2 passagens (para índices exactos)."""
