@@ -18,7 +18,7 @@ class TestWorldBankIcpAdapter(unittest.TestCase):
         self.assertIn("AO", AFRICAN_29_COUNTRIES)
         self.assertIn("ZA", AFRICAN_29_COUNTRIES)
         self.assertIn("NA", AFRICAN_29_COUNTRIES)
-        self.assertEqual(len(WB_INDICATORS), 24)
+        self.assertEqual(len(WB_INDICATORS), 48)
         sectors = {ind["macro_sector"] for ind in WB_INDICATORS}
         self.assertEqual(sectors, {"primary", "secondary", "tertiary", "quaternary"})
 
@@ -41,8 +41,8 @@ class TestWorldBankIcpAdapter(unittest.TestCase):
         self.assertEqual(res["quality_class"], "D1")
         self.assertEqual(res["evidence_level"], "E4")
         self.assertEqual(res["countries_covered"], 2)
-        self.assertEqual(len(res["canonical"]), 48)  # 2 countries x 24 indicators
-        self.assertEqual(res["by_macro_sector"], {"primary": 12, "secondary": 12, "tertiary": 12, "quaternary": 12})
+        self.assertEqual(len(res["canonical"]), 96)  # 2 countries x 48 indicators
+        self.assertEqual(res["by_macro_sector"], {"primary": 24, "secondary": 24, "tertiary": 24, "quaternary": 24})
         self.assertTrue(all(o["quality_class"] == "D1" and o["evidence_level"] == "E4" for o in res["canonical"]))
 
 
