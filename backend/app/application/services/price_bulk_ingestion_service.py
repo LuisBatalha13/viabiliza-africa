@@ -211,7 +211,7 @@ def _apply_iqr_quarantine(observations: list[dict[str, Any]]) -> tuple[list[dict
                 obs["quarantine_reason"] = "iqr_outlier"
                 quarantined.append(obs)
             else:
-                obs["validation_status"] = "canonical"
+                obs["validation_status"] = "validated"
                 obs["quarantine_reason"] = None
                 canonical.append(obs)
 

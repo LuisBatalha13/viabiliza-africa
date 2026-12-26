@@ -156,7 +156,7 @@ def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str
                 "unit_price_local": val,
                 "unit_price_usd": val,
                 "quality_class": "D1",
-                "validation_status": "canonical",
+                "validation_status": "validated",
                 "quarantine_reason": None,
                 "price_type": "market_observed",
                 "evidence_level": "E4",

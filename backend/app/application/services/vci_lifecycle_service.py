@@ -324,7 +324,7 @@ def persist_vci_verification_and_publish_price(
             "unit_price_local": unit_actual_local,
             "unit_price_usd": unit_actual_usd,
             "quality_class": q_class,
-            "validation_status": "canonical",
+            "validation_status": "validated",
             "quarantine_reason": None,
             "price_type": "actual_landed_cost",
             "evidence_level": ev,
