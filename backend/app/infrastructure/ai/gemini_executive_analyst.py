@@ -222,7 +222,7 @@ def explain_vdi_decision(
     vdi_result: dict[str, Any],
     *,
     locale: str = "pt",
-    timeout: float = 12.0,
+    timeout: float = 20.0,
 ) -> dict[str, Any] | None:
     """Redige explicação executiva via Gemini estritamente vinculada ao veredicto determinístico VDI."""
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_AI_API_KEY") or "").strip()
@@ -262,7 +262,7 @@ def explain_vdi_decision(
         "contents": [{"parts": [{"text": user_prompt}]}],
         "generationConfig": {
             "temperature": 0.2,
-            "maxOutputTokens": 900,
+            "maxOutputTokens": 1200,
             "responseMimeType": "application/json",
         },
     }

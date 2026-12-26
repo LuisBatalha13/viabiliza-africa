@@ -200,6 +200,19 @@ def evaluate_investment_decision(
         calculator=calculator,
     )
 
+    # Sincronia SSoT: se o summary histórico guardado na BD estiver incompleto (ex.: sem 'tir' ou 'dscr_min'),
+    # utiliza os valores recalculados deterministicamente do cenário BASE para consistência absoluta.
+    base_sc = next((s for s in stress_audit["scenarios"] if s["code"] == "BASE"), None)
+    if base_sc:
+        if summary.get("vpl") is None and summary.get("val") is None and summary.get("npv") is None:
+            val_vpl = float(base_sc["val"])
+        if tir is None and base_sc.get("tir_pct") is not None:
+            tir = float(base_sc["tir_pct"])
+        if dscr_min is None and base_sc.get("dscr_min") is not None:
+            dscr_min = float(base_sc["dscr_min"])
+        if payback is None and base_sc.get("payback_years") is not None:
+            payback = float(base_sc["payback_years"])
+
     # 3. Critérios Eliminatórios (Hard-Gates)
     hard_gates: list[dict[str, Any]] = []
     conditions_for_approval: list[str] = []
