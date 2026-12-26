@@ -129,12 +129,14 @@ def persist_price_batch_to_observatory(sb_client: Any, batch_result: dict[str, A
         }
         for r in rows_in
     ]
-    # Append-only: nunca actualiza nem apaga linhas existentes (trigger SQL 079)
-    sb_client.table("price_observations_raw").upsert(
-        payload,
-        on_conflict="observation_hash",
-        ignore_duplicates=True,
-    ).execute()
+    # Append-only em chunks de 250 linhas: nunca actualiza nem apaga linhas existentes (trigger SQL 079)
+    _CHUNK = 250
+    for start in range(0, len(payload), _CHUNK):
+        sb_client.table("price_observations_raw").upsert(
+            payload[start : start + _CHUNK],
+            on_conflict="observation_hash",
+            ignore_duplicates=True,
+        ).execute()
 
     # Recalcula agregados canónicos apenas sobre linhas validadas do lote
     grouped: dict[tuple[str, str, str, str, str, str, str], list[dict[str, Any]]] = {}
@@ -155,35 +157,38 @@ def persist_price_batch_to_observatory(sb_client: Any, batch_result: dict[str, A
 
     agg_rows: list[dict[str, Any]] = []
     now_iso = datetime.now(timezone.utc).isoformat()
+    # Para lotes massivos (>40 grupos, ex.: sync World Bank 24 séries x 29 países x 5 anos),
+    # agrega em memória sem disparar N+1 queries HTTP que causariam timeout em serverless.
+    use_cumulative_db_query = len(grouped) <= 40
     for (cc, cat, norm_key, base_u, period_m, ccy, q_cls), grp in grouped.items():
-        # Agregação mensal cumulativa: carrega observações validadas já existentes do mês para nunca encolher o agregado
         month_prefix = period_m[:7]
         combined_rows = list(grp)
-        try:
-            existing_res = (
-                sb_client.table("price_observations_raw")
-                .select("unit_price_usd,unit_price_local,observation_date")
-                .eq("country", cc)
-                .eq("category", cat)
-                .eq("normalized_key", norm_key)
-                .eq("base_unit", base_u)
-                .eq("quality_class", q_cls)
-                .eq("validation_status", "validated")
-                .gte("observation_date", period_m)
-                .limit(500)
-                .execute()
-            )
-            month_rows = [
-                r
-                for r in (existing_res.data or [])
-                if str(r.get("observation_date") or "").startswith(month_prefix)
-                and r.get("unit_price_usd") is not None
-                and r.get("unit_price_local") is not None
-            ]
-            if len(month_rows) >= len(grp):
-                combined_rows = month_rows
-        except Exception:
-            combined_rows = list(grp)
+        if use_cumulative_db_query:
+            try:
+                existing_res = (
+                    sb_client.table("price_observations_raw")
+                    .select("unit_price_usd,unit_price_local,observation_date")
+                    .eq("country", cc)
+                    .eq("category", cat)
+                    .eq("normalized_key", norm_key)
+                    .eq("base_unit", base_u)
+                    .eq("quality_class", q_cls)
+                    .eq("validation_status", "validated")
+                    .gte("observation_date", period_m)
+                    .limit(500)
+                    .execute()
+                )
+                month_rows = [
+                    r
+                    for r in (existing_res.data or [])
+                    if str(r.get("observation_date") or "").startswith(month_prefix)
+                    and r.get("unit_price_usd") is not None
+                    and r.get("unit_price_local") is not None
+                ]
+                if len(month_rows) >= len(grp):
+                    combined_rows = month_rows
+            except Exception:
+                combined_rows = list(grp)
 
         usd_vals = sorted(float(x["unit_price_usd"]) for x in combined_rows)
         loc_vals = sorted(float(x["unit_price_local"]) for x in combined_rows)
@@ -212,10 +217,11 @@ def persist_price_batch_to_observatory(sb_client: Any, batch_result: dict[str, A
         )
 
     if agg_rows:
-        sb_client.table("price_canonical_aggregates").upsert(
-            agg_rows,
-            on_conflict="country,category,normalized_key,base_unit,period_month,quality_class",
-        ).execute()
+        for start in range(0, len(agg_rows), _CHUNK):
+            sb_client.table("price_canonical_aggregates").upsert(
+                agg_rows[start : start + _CHUNK],
+                on_conflict="country,category,normalized_key,base_unit,period_month,quality_class",
+            ).execute()
 
     return {"inserted_raw": len(payload), "canonical_upserted": len(agg_rows)}
 

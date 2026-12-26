@@ -1,10 +1,8 @@
-"""Colector Oficial D1 — World Bank ICP & Macro Cost Benchmarks (29 países africanos, custo $0).
+"""Colector Oficial D1 — World Bank ICP & 4-Sector Benchmarks (29 países africanos, 24 séries, 5 anos, custo $0).
 
-Consulta a API pública oficial do Banco Mundial (`api.worldbank.org/v2`) em paralelo para:
-- `PA.NUS.PPPC.RF` : Price level ratio of PPP conversion factor (GDP) to market exchange rate (Índice ICP)
-- `FP.CPI.TOTL.ZG` : Inflação anual ao consumidor (%)
-- `PA.NUS.FCRF`    : Taxa de câmbio oficial média anual (LCU/USD)
-- `NY.GDP.PCAP.CD` : PIB per capita (USD correntes — referência de poder de compra)
+Consulta a API pública oficial do Banco Mundial (`api.worldbank.org/v2`) em paralelo para 24 indicadores
+oficiais equilibrados pelos 4 macro-sectores da economia (6 Primário, 6 Secundário, 6 Terciário, 6 Quaternário)
+para todos os 29 países africanos (SADC 16 + 13 economias estratégicas), profundidade até 5 anos (`mrnev=5`).
 
 Governança VFTA-DQ-001:
 - Classe de qualidade: `D1` (Oficial Banco Mundial) · Nível de evidência: `E4`.
@@ -55,7 +53,106 @@ AFRICAN_29_COUNTRIES: dict[str, tuple[str, str]] = {
     "DZ": ("DZA", "DZD"),
 }
 
-_WB_INDICATORS: tuple[dict[str, str], ...] = (
+WB_INDICATORS: tuple[dict[str, str], ...] = (
+    # ── PRIMÁRIO (Agro, Fertilizantes, Minas, Petróleo — 6 séries) ────────────
+    {
+        "code": "AG.YLD.CREL.KG",
+        "key": "wb_cereal_yield_kg_ha",
+        "label": "World Bank — Produtividade de Cereais (kg/ha)",
+        "unit": "kg_ha",
+        "macro_sector": "primary",
+        "category": "wb_agro_primary",
+    },
+    {
+        "code": "AG.CON.FERT.ZS",
+        "key": "wb_fertilizer_use_kg_ha",
+        "label": "World Bank — Consumo de Fertilizantes (kg/ha arável)",
+        "unit": "kg_ha",
+        "macro_sector": "primary",
+        "category": "wb_agro_primary",
+    },
+    {
+        "code": "AG.LND.AGRI.ZS",
+        "key": "wb_agricultural_land_pct",
+        "label": "World Bank — Terras Agrícolas (% área total)",
+        "unit": "pct",
+        "macro_sector": "primary",
+        "category": "wb_agro_primary",
+    },
+    {
+        "code": "NY.GDP.MINR.RT.ZS",
+        "key": "wb_mineral_rents_gdp_pct",
+        "label": "World Bank — Rendas Minerais (% PIB)",
+        "unit": "pct",
+        "macro_sector": "primary",
+        "category": "wb_mining_primary",
+    },
+    {
+        "code": "NY.GDP.PETR.RT.ZS",
+        "key": "wb_oil_rents_gdp_pct",
+        "label": "World Bank — Rendas Petrolíferas (% PIB)",
+        "unit": "pct",
+        "macro_sector": "primary",
+        "category": "wb_energy_primary",
+    },
+    {
+        "code": "NV.AGR.TOTL.ZS",
+        "key": "wb_agriculture_value_added_gdp_pct",
+        "label": "World Bank — Valor Acrescentado Agro/Pescas (% PIB)",
+        "unit": "pct",
+        "macro_sector": "primary",
+        "category": "wb_agro_primary",
+    },
+    # ── SECUNDÁRIO (Indústria, Energia Eléctrica, CAPEX — 6 séries) ──────────
+    {
+        "code": "NV.IND.MANF.ZS",
+        "key": "wb_manufacturing_value_added_gdp_pct",
+        "label": "World Bank — Indústria Transformadora (% PIB)",
+        "unit": "pct",
+        "macro_sector": "secondary",
+        "category": "wb_industry_secondary",
+    },
+    {
+        "code": "NV.IND.TOTL.ZS",
+        "key": "wb_industry_construction_gdp_pct",
+        "label": "World Bank — Indústria & Construção (% PIB)",
+        "unit": "pct",
+        "macro_sector": "secondary",
+        "category": "wb_construction_secondary",
+    },
+    {
+        "code": "EG.ELC.ACCS.ZS",
+        "key": "wb_electricity_access_pct",
+        "label": "World Bank — Acesso à Electricidade (% população)",
+        "unit": "pct",
+        "macro_sector": "secondary",
+        "category": "wb_energy_secondary",
+    },
+    {
+        "code": "EG.USE.ELEC.KH.PC",
+        "key": "wb_electricity_consumption_kwh_pc",
+        "label": "World Bank — Consumo de Electricidade (kWh per capita)",
+        "unit": "kwh_pc",
+        "macro_sector": "secondary",
+        "category": "wb_energy_secondary",
+    },
+    {
+        "code": "IC.ELC.TIME",
+        "key": "wb_industrial_electricity_connection_days",
+        "label": "World Bank — Prazo de Ligação Eléctrica (dias)",
+        "unit": "days",
+        "macro_sector": "secondary",
+        "category": "wb_industry_secondary",
+    },
+    {
+        "code": "NE.GDI.FTOT.ZS",
+        "key": "wb_gross_fixed_capital_formation_gdp_pct",
+        "label": "World Bank — Formação Bruta de Capital Fixo CAPEX (% PIB)",
+        "unit": "pct",
+        "macro_sector": "secondary",
+        "category": "wb_construction_secondary",
+    },
+    # ── TERCIÁRIO (Preços ICP, Inflação, Logística, Aduana, Crédito — 6 séries)
     {
         "code": "PA.NUS.PPPC.RF",
         "key": "wb_icp_price_level_ratio",
@@ -73,6 +170,39 @@ _WB_INDICATORS: tuple[dict[str, str], ...] = (
         "category": "wb_macro_tertiary",
     },
     {
+        "code": "LP.LPI.OVRL.XQ",
+        "key": "wb_logistics_performance_index",
+        "label": "World Bank — Índice de Desempenho Logístico LPI (1-5)",
+        "unit": "index",
+        "macro_sector": "tertiary",
+        "category": "wb_logistics_tertiary",
+    },
+    {
+        "code": "LP.LPI.CUST.XQ",
+        "key": "wb_customs_efficiency_lpi",
+        "label": "World Bank — Eficiência Aduaneira LPI (1-5)",
+        "unit": "index",
+        "macro_sector": "tertiary",
+        "category": "wb_logistics_tertiary",
+    },
+    {
+        "code": "FR.INR.LEND",
+        "key": "wb_bank_lending_interest_rate_pct",
+        "label": "World Bank — Taxa de Juro Bancária de Crédito (%)",
+        "unit": "pct",
+        "macro_sector": "tertiary",
+        "category": "wb_finance_tertiary",
+    },
+    {
+        "code": "TM.TAX.MRCH.SM.AR.ZS",
+        "key": "wb_applied_tariff_rate_mean_pct",
+        "label": "World Bank — Tarifa Aduaneira Média Aplicada (%)",
+        "unit": "pct",
+        "macro_sector": "tertiary",
+        "category": "wb_trade_tertiary",
+    },
+    # ── QUATERNÁRIO (TI, Telecomunicações, Banda Larga, Alta Tech, Câmbio — 6 séries)
+    {
         "code": "PA.NUS.FCRF",
         "key": "wb_official_fx_lcu_per_usd",
         "label": "World Bank — Taxa de Câmbio Oficial Média (LCU/USD)",
@@ -88,16 +218,57 @@ _WB_INDICATORS: tuple[dict[str, str], ...] = (
         "macro_sector": "quaternary",
         "category": "wb_macro_quaternary",
     },
+    {
+        "code": "IT.NET.USER.ZS",
+        "key": "wb_internet_users_pct",
+        "label": "World Bank — Penetração de Internet (% população)",
+        "unit": "pct",
+        "macro_sector": "quaternary",
+        "category": "wb_tech_quaternary",
+    },
+    {
+        "code": "IT.CEL.SETS.P2",
+        "key": "wb_mobile_subscriptions_per_100",
+        "label": "World Bank — Subscrições Móveis (por 100 hab.)",
+        "unit": "per_100",
+        "macro_sector": "quaternary",
+        "category": "wb_tech_quaternary",
+    },
+    {
+        "code": "IT.NET.BBND.P2",
+        "key": "wb_fixed_broadband_per_100",
+        "label": "World Bank — Banda Larga Fixa (por 100 hab.)",
+        "unit": "per_100",
+        "macro_sector": "quaternary",
+        "category": "wb_tech_quaternary",
+    },
+    {
+        "code": "TX.VAL.TECH.MF.ZS",
+        "key": "wb_high_tech_exports_pct",
+        "label": "World Bank — Exportações de Alta Tecnologia (% manufacturados)",
+        "unit": "pct",
+        "macro_sector": "quaternary",
+        "category": "wb_tech_quaternary",
+    },
 )
 
-_HEADERS = {"User-Agent": "ViabilizaAfrica-PriceObservatory/1.0"}
+# Retro-compatibilidade para imports internos
+_WB_INDICATORS = WB_INDICATORS
+
+_HEADERS = {"User-Agent": "ViabilizaAfrica-PriceObservatory/2.0"}
 
 
-def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str], timeout: float) -> list[dict[str, Any]]:
+def _fetch_single_wb_indicator(
+    spec: dict[str, str],
+    iso3_to_iso2: dict[str, str],
+    timeout: float,
+    years_depth: int = 5,
+) -> list[dict[str, Any]]:
     iso3_list = ";".join(iso3_to_iso2.keys())
+    depth = max(1, min(10, int(years_depth)))
     url = (
         f"https://api.worldbank.org/v2/country/{iso3_list}/indicator/{spec['code']}"
-        "?format=json&per_page=500&mrnev=1"
+        f"?format=json&per_page=1000&mrnev={depth}"
     )
     try:
         resp = requests.get(url, headers=_HEADERS, timeout=timeout)
@@ -112,14 +283,14 @@ def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str
     now_iso = datetime.now(timezone.utc).isoformat()
     today_iso = datetime.now(timezone.utc).date().isoformat()
     out: list[dict[str, Any]] = []
-    seen_cc: set[str] = set()
+    seen_pairs: set[tuple[str, str]] = set()
 
     for row in payload[1]:
         if not isinstance(row, dict):
             continue
         iso3 = str(row.get("countryiso3code") or "").strip().upper()
         iso2 = iso3_to_iso2.get(iso3)
-        if not iso2 or iso2 in seen_cc:
+        if not iso2:
             continue
         raw_val = row.get("value")
         if raw_val is None:
@@ -130,8 +301,11 @@ def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str
             continue
         if val <= 0:
             continue
-        seen_cc.add(iso2)
         yr = str(row.get("date") or today_iso[:4]).strip()[:4]
+        if (iso2, yr) in seen_pairs:
+            continue
+        seen_pairs.add((iso2, yr))
+
         obs_date = f"{yr}-12-31" if yr.isdigit() and len(yr) == 4 else today_iso
         ccy = AFRICAN_29_COUNTRIES[iso2][1]
         obs_hash = hashlib.sha256(
@@ -149,7 +323,7 @@ def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str
                 "normalized_key": spec["key"],
                 "observation_date": obs_date,
                 "ingestion_timestamp": now_iso,
-                "currency": "USD" if spec["unit"] in ("index", "pct", "usd_pc") else ccy,
+                "currency": ccy if spec["unit"] == "lcu_usd" else "USD",
                 "raw_price": val,
                 "base_unit": spec["unit"],
                 "pack_qty_base": 1.0,
@@ -167,23 +341,40 @@ def _fetch_single_wb_indicator(spec: dict[str, str], iso3_to_iso2: dict[str, str
     return out
 
 
-def fetch_world_bank_icp_29_countries(timeout: float = 12.0) -> dict[str, Any]:
-    """Recolhe benchmarks oficiais D1 do Banco Mundial para os 29 países africanos."""
+def fetch_world_bank_icp_29_countries(
+    timeout: float = 14.0,
+    years_depth: int = 5,
+) -> dict[str, Any]:
+    """Recolhe benchmarks oficiais D1/E4 do Banco Mundial para 29 países africanos x 24 séries x 4 sectores."""
     iso3_to_iso2 = {iso3: iso2 for iso2, (iso3, _ccy) in AFRICAN_29_COUNTRIES.items()}
     all_obs: list[dict[str, Any]] = []
-    with ThreadPoolExecutor(max_workers=len(_WB_INDICATORS)) as pool:
-        buckets = list(pool.map(lambda sp: _fetch_single_wb_indicator(sp, iso3_to_iso2, timeout), _WB_INDICATORS))
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        buckets = list(
+            pool.map(
+                lambda sp: _fetch_single_wb_indicator(sp, iso3_to_iso2, timeout, years_depth=years_depth),
+                WB_INDICATORS,
+            )
+        )
     for b in buckets:
         all_obs.extend(b)
 
     countries_found = sorted({o["country"] for o in all_obs})
+    by_sector: dict[str, int] = {"primary": 0, "secondary": 0, "tertiary": 0, "quaternary": 0}
+    for o in all_obs:
+        ms = str(o.get("macro_sector") or "")
+        if ms in by_sector:
+            by_sector[ms] += 1
+
     return {
         "ok": len(all_obs) > 0,
         "provider": "world_bank_icp_d1",
         "quality_class": "D1",
         "evidence_level": "E4",
+        "indicators_count": len(WB_INDICATORS),
+        "years_depth": years_depth,
         "countries_covered": len(countries_found),
         "countries": countries_found,
+        "by_macro_sector": by_sector,
         "canonical": all_obs,
         "quarantined": [],
         "stats": {
