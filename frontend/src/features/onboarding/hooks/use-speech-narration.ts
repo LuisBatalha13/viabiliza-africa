@@ -67,8 +67,8 @@ function pickBestVoice(voices: SpeechSynthesisVoice[], locale: AppLocale): Speec
   return best;
 }
 
-/** Divide textos longos em frases naturais (~180 chars) para evitar cortes do Chrome/Edge SpeechSynthesis. */
-function splitIntoNaturalChunks(text: string): string[] {
+/** Divide textos longos em frases naturais para evitar cortes e garantir arranque rápido (< 4s) no Neural TTS. */
+function splitIntoNaturalChunks(text: string, maxLen = 280): string[] {
   const sentences = text
     .replace(/\s+/g, " ")
     .trim()
@@ -77,7 +77,7 @@ function splitIntoNaturalChunks(text: string): string[] {
   const chunks: string[] = [];
   let current = "";
   for (const s of sentences) {
-    if (current && current.length + s.length + 1 > 190) {
+    if (current && current.length + s.length + 1 > maxLen) {
       chunks.push(current.trim());
       current = s;
     } else {
@@ -251,14 +251,70 @@ export function useSpeechNarration(locale: AppLocale, rate = 1.0) {
       setStatus("loading");
 
       const safeRate = Math.max(0.7, Math.min(1.5, rate));
-      const cacheKey = `${locale}|${safeRate.toFixed(2)}|${clean}`;
 
-      const playNeuralUrl = async (objectUrl: string) => {
+      if (!audioSupported || neuralEndpointUnavailable) {
+        speakWithBrowserFallback(clean, seq);
+        return;
+      }
+
+      const chunks = splitIntoNaturalChunks(clean, 280);
+
+      const fetchChunkUrl = async (chunkText: string): Promise<string | null> => {
+        const key = `${locale}|${safeRate.toFixed(2)}|${chunkText}`;
+        const existing = CLIENT_AUDIO_CACHE.get(key);
+        if (existing) return existing;
+        try {
+          const { blob } = await apiBlobPost("/tts/synthesize", {
+            text: chunkText,
+            locale,
+            rate: safeRate,
+          });
+          if (!blob || blob.size < 64) return null;
+          const url = URL.createObjectURL(blob);
+          CLIENT_AUDIO_CACHE.set(key, url);
+          return url;
+        } catch (err: unknown) {
+          const statusCode =
+            typeof err === "object" && err !== null && "status" in err
+              ? Number((err as { status?: number }).status)
+              : 0;
+          if (statusCode === 404) {
+            neuralEndpointUnavailable = true;
+          }
+          return null;
+        }
+      };
+
+      const playChunkIndex = async (idx: number, prefetched?: Promise<string | null>) => {
         if (speakSeqRef.current !== seq) return;
+        if (idx >= chunks.length) {
+          audioRef.current = null;
+          if (eqCtxRef.current) {
+            void eqCtxRef.current.close().catch(() => undefined);
+            eqCtxRef.current = null;
+          }
+          setStatus("idle");
+          return;
+        }
+
+        const objectUrl = await (prefetched ?? fetchChunkUrl(chunks[idx]));
+        if (speakSeqRef.current !== seq) return;
+        if (!objectUrl) {
+          // Fallback suave para o restante texto sem interromper a experiência
+          speakWithBrowserFallback(chunks.slice(idx).join(" "), seq);
+          return;
+        }
+
+        // Prefetch do próximo bloco enquanto este toca -> zero pausas artificiais
+        const nextPrefetch = idx + 1 < chunks.length ? fetchChunkUrl(chunks[idx + 1]) : undefined;
+
         const audioEl = new Audio(objectUrl);
         audioEl.playbackRate = safeRate;
         audioEl.preload = "auto";
         audioRef.current = audioEl;
+        if (eqCtxRef.current) {
+          void eqCtxRef.current.close().catch(() => undefined);
+        }
         eqCtxRef.current = attachBroadcastEq(audioEl);
 
         audioEl.onplay = () => {
@@ -274,17 +330,12 @@ export function useSpeechNarration(locale: AppLocale, rate = 1.0) {
         };
         audioEl.onended = () => {
           if (speakSeqRef.current !== seq) return;
-          audioRef.current = null;
-          if (eqCtxRef.current) {
-            void eqCtxRef.current.close().catch(() => undefined);
-            eqCtxRef.current = null;
-          }
-          setStatus("idle");
+          void playChunkIndex(idx + 1, nextPrefetch);
         };
         audioEl.onerror = () => {
           if (speakSeqRef.current !== seq) return;
           audioRef.current = null;
-          speakWithBrowserFallback(clean, seq);
+          speakWithBrowserFallback(chunks.slice(idx).join(" "), seq);
         };
 
         try {
@@ -294,44 +345,12 @@ export function useSpeechNarration(locale: AppLocale, rate = 1.0) {
           await audioEl.play();
         } catch {
           if (speakSeqRef.current === seq) {
-            speakWithBrowserFallback(clean, seq);
+            speakWithBrowserFallback(chunks.slice(idx).join(" "), seq);
           }
         }
       };
 
-      if (!audioSupported || neuralEndpointUnavailable) {
-        speakWithBrowserFallback(clean, seq);
-        return;
-      }
-
-      const cachedUrl = CLIENT_AUDIO_CACHE.get(cacheKey);
-      if (cachedUrl) {
-        void playNeuralUrl(cachedUrl);
-        return;
-      }
-
-      void apiBlobPost("/tts/synthesize", { text: clean, locale, rate: safeRate })
-        .then(({ blob }) => {
-          if (speakSeqRef.current !== seq) return;
-          if (!blob || blob.size < 64) {
-            speakWithBrowserFallback(clean, seq);
-            return;
-          }
-          const url = URL.createObjectURL(blob);
-          CLIENT_AUDIO_CACHE.set(cacheKey, url);
-          void playNeuralUrl(url);
-        })
-        .catch((err: unknown) => {
-          if (speakSeqRef.current !== seq) return;
-          const statusCode =
-            typeof err === "object" && err !== null && "status" in err
-              ? Number((err as { status?: number }).status)
-              : 0;
-          if (statusCode === 503 || statusCode === 404) {
-            neuralEndpointUnavailable = true;
-          }
-          speakWithBrowserFallback(clean, seq);
-        });
+      void playChunkIndex(0);
     },
     [audioSupported, locale, rate, speakWithBrowserFallback, stop, supported],
   );

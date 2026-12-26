@@ -11,12 +11,15 @@ from __future__ import annotations
 import base64
 from collections import OrderedDict
 import hashlib
+import logging
 import os
 import re
 import struct
 from typing import Any
 
 import requests
+
+logger = logging.getLogger(__name__)
 
 _MAX_TEXT_CHARS = 2200
 _CACHE_MAX_ENTRIES = 96
@@ -150,6 +153,7 @@ def _synthesize_gemini(text: str, locale: str, timeout: float) -> tuple[bytes, s
         timeout=timeout,
     )
     if resp.status_code != 200:
+        logger.warning("Gemini TTS HTTP %s: %s", resp.status_code, (resp.text or "")[:240])
         return None
     data = resp.json() or {}
     candidates = data.get("candidates") or []
@@ -207,7 +211,7 @@ def synthesize_neural_speech(
     *,
     locale: str = "pt",
     rate: float = 1.0,
-    timeout: float = 18.0,
+    timeout: float = 35.0,
 ) -> dict[str, Any]:
     """Sintetiza áudio Neural TTS com cache LRU SHA-256 e fallback automático entre provedores."""
     clean_text = _sanitize_text(text)
