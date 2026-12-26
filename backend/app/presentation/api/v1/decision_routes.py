@@ -1,0 +1,74 @@
+"""Rotas REST do Viabiliza+ Decision Intelligence (VDI).
+
+Endpoints autenticados:
+- POST /api/v1/projects/<project_id>/decision-opinion
+- GET  /api/v1/projects/<project_id>/decision-opinion/history
+- GET  /api/v1/projects/<project_id>/assumption-evidences
+- PUT  /api/v1/projects/<project_id>/assumption-evidences
+"""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from flask import Blueprint, g, jsonify, request
+
+from app.application.services.decision_intelligence_service import DecisionIntelligenceService
+from app.presentation.decorators.rbac import require_auth
+
+decision_bp = Blueprint("decision_intelligence", __name__, url_prefix="/api/v1/projects")
+
+
+def _service() -> DecisionIntelligenceService:
+    container = getattr(decision_bp, "container", None)
+    if container is None:
+        raise RuntimeError("Container DI não inicializado em decision_bp.")
+    return DecisionIntelligenceService(container)
+
+
+@decision_bp.post("/<uuid:project_id>/decision-opinion")
+@require_auth
+def post_decision_opinion(project_id: UUID):
+    """Emite Parecer Independente VDI (GO / CONDITIONAL_GO / REDESIGN / DEFER / NO_GO + VIRI)."""
+    payload = request.get_json(silent=True) or {}
+    risk_profile = str(payload.get("risk_profile") or "dfi_balanced").strip().lower()
+    regulatory_flags = payload.get("regulatory_flags") if isinstance(payload.get("regulatory_flags"), dict) else {}
+    persist = bool(payload.get("persist", True))
+
+    result = _service().evaluate_project_decision(
+        actor_id=g.current_user.id,
+        project_id=project_id,
+        risk_profile=risk_profile,
+        regulatory_flags=regulatory_flags,
+        persist=persist,
+    )
+    return jsonify(result), 200
+
+
+@decision_bp.get("/<uuid:project_id>/decision-opinion/history")
+@require_auth
+def get_decision_opinion_history(project_id: UUID):
+    """Lista o histórico auditável (append-only) de pareceres emitidos para o projecto."""
+    try:
+        limit = int(request.args.get("limit", 20))
+    except (TypeError, ValueError):
+        limit = 20
+    data = _service().list_decision_history(g.current_user.id, project_id, limit=limit)
+    return jsonify(data), 200
+
+
+@decision_bp.get("/<uuid:project_id>/assumption-evidences")
+@require_auth
+def get_assumption_evidences(project_id: UUID):
+    """Lista as evidências de validação de pressupostos do projecto."""
+    data = _service().list_assumption_evidences(g.current_user.id, project_id)
+    return jsonify(data), 200
+
+
+@decision_bp.put("/<uuid:project_id>/assumption-evidences")
+@require_auth
+def put_assumption_evidence(project_id: UUID):
+    """Regista ou actualiza a evidência documental de um pressuposto do projecto."""
+    payload = request.get_json(silent=True) or {}
+    data = _service().upsert_assumption_evidence(g.current_user.id, project_id, payload)
+    return jsonify(data), 200

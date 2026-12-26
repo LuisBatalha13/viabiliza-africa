@@ -1,0 +1,243 @@
+"""Serviço de Aplicação do Viabiliza+ Decision Intelligence (VDI).
+
+Orquestra:
+- Leitura segura do projecto e última análise financeira (Camada A).
+- Persistência de evidências de pressupostos e histórico append-only de pareceres (SQL 081).
+- Execução do motor determinístico de decisão (Camada B).
+- Fallback gracioso caso a migração 081 ainda não tenha sido aplicada no Supabase.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+from uuid import UUID
+
+from app.domain.decision.assumption_validator import AssumptionStatus
+from app.domain.decision.decision_engine import evaluate_investment_decision
+from app.domain.exceptions.domain_exceptions import ValidationError
+from app.domain.value_objects.financial_assumptions import FinancialAssumptions
+from app.infrastructure.financial.reconciliation_engine import FinancialReconciliationEngine
+from app.infrastructure.supabase.response_helpers import get_rows
+
+_EVIDENCES_TABLE = "project_assumption_evidences"
+_OPINIONS_TABLE = "project_decision_opinions"
+_EVIDENCES_COLS = "id,project_id,assumption_key,status,reported_value,source,notes,validated_by,validated_by_name,validated_at,created_at,updated_at"
+_OPINIONS_COLS = "id,project_id,user_id,risk_profile,decision_code,viri_score,viri_experimental,confidence_level,hard_gates_json,opinion_json,model_version,created_at"
+
+
+def _is_missing_vdi_table(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return any(
+        tok in msg
+        for tok in (
+            _EVIDENCES_TABLE,
+            _OPINIONS_TABLE,
+            "42p01",
+            "pgrst205",
+            "does not exist",
+        )
+    )
+
+
+class DecisionIntelligenceService:
+    def __init__(self, container: Any) -> None:
+        self._container = container
+
+    def _sb(self) -> Any:
+        return getattr(self._container, "supabase_client", None)
+
+    def _resolve_project_and_access(self, actor_id: UUID, project_id: UUID) -> tuple[Any, Any]:
+        ctx = self._container.project_context_resolver.resolve(actor_id, project_id)
+        if not self._container.analysis_access_policy.can_view_analysis(ctx.actor, ctx.project):
+            from app.domain.exceptions.domain_exceptions import AuthorizationError
+
+            raise AuthorizationError("Sem permissão para aceder ao parecer de decisão deste projecto.")
+        return ctx.actor, ctx.project
+
+    def list_assumption_evidences(self, actor_id: UUID, project_id: UUID) -> dict[str, Any]:
+        self._resolve_project_and_access(actor_id, project_id)
+        sb = self._sb()
+        if sb is None:
+            return {"items": [], "migration_required": False}
+        try:
+            res = (
+                sb.table(_EVIDENCES_TABLE)
+                .select(_EVIDENCES_COLS)
+                .eq("project_id", str(project_id))
+                .order("updated_at", desc=True)
+                .execute()
+            )
+            return {"items": get_rows(res), "migration_required": False}
+        except Exception as exc:
+            if _is_missing_vdi_table(exc):
+                return {"items": [], "migration_required": True}
+            raise
+
+    def upsert_assumption_evidence(
+        self,
+        actor_id: UUID,
+        project_id: UUID,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        actor, _project = self._resolve_project_and_access(actor_id, project_id)
+        key = str(payload.get("assumption_key") or "").strip().lower()
+        if not key or len(key) > 80:
+            raise ValidationError("Campo 'assumption_key' é obrigatório.")
+        status_raw = str(payload.get("status") or "").strip().upper()
+        valid_statuses = {s.value for s in AssumptionStatus}
+        if status_raw not in valid_statuses:
+            raise ValidationError(f"Estado inválido. Use um de: {', '.join(sorted(valid_statuses))}.")
+        source = str(payload.get("source") or "").strip()[:300]
+        if status_raw == AssumptionStatus.VERIFIED.value and not source:
+            raise ValidationError("Para classificar como VERIFIED é obrigatório informar a fonte documental ('source').")
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        actor_name = getattr(actor, "full_name", None) or getattr(actor, "email", None) or str(actor_id)
+        row = {
+            "project_id": str(project_id),
+            "assumption_key": key,
+            "status": status_raw,
+            "reported_value": str(payload.get("reported_value"))[:120] if payload.get("reported_value") is not None else None,
+            "source": source,
+            "notes": str(payload.get("notes") or "").strip()[:1000] or None,
+            "validated_by": str(actor_id),
+            "validated_by_name": str(actor_name)[:160],
+            "validated_at": now_iso,
+            "updated_at": now_iso,
+        }
+
+        sb = self._sb()
+        if sb is None:
+            return {"item": row, "persisted": False, "migration_required": False}
+        try:
+            res = sb.table(_EVIDENCES_TABLE).upsert(row, on_conflict="project_id,assumption_key").execute()
+            rows = get_rows(res)
+            return {"item": rows[0] if rows else row, "persisted": True, "migration_required": False}
+        except Exception as exc:
+            if _is_missing_vdi_table(exc):
+                return {"item": row, "persisted": False, "migration_required": True}
+            raise
+
+    def list_decision_history(self, actor_id: UUID, project_id: UUID, limit: int = 20) -> dict[str, Any]:
+        self._resolve_project_and_access(actor_id, project_id)
+        sb = self._sb()
+        if sb is None:
+            return {"items": [], "migration_required": False}
+        try:
+            res = (
+                sb.table(_OPINIONS_TABLE)
+                .select(_OPINIONS_COLS)
+                .eq("project_id", str(project_id))
+                .order("created_at", desc=True)
+                .limit(max(1, min(int(limit), 50)))
+                .execute()
+            )
+            return {"items": get_rows(res), "migration_required": False}
+        except Exception as exc:
+            if _is_missing_vdi_table(exc):
+                return {"items": [], "migration_required": True}
+            raise
+
+    def evaluate_project_decision(
+        self,
+        actor_id: UUID,
+        project_id: UUID,
+        *,
+        risk_profile: str = "dfi_balanced",
+        regulatory_flags: dict[str, Any] | None = None,
+        persist: bool = True,
+    ) -> dict[str, Any]:
+        actor, project = self._resolve_project_and_access(actor_id, project_id)
+        analyses = self._container.analysis_repository.find_by_project(project_id, limit=1)
+        if not analyses:
+            raise ValidationError(
+                "Execute primeiro o cálculo de viabilidade financeira do projecto antes de emitir o Parecer Independente VDI."
+            )
+        latest = analyses[0]
+        assump_dict = dict(getattr(latest, "assumptions", None) or {})
+        summary = dict(getattr(latest, "indicators_summary", None) or {})
+        horizon = int(getattr(latest, "horizon_years", 5) or 5)
+        initial_investment = float(getattr(project, "investment_amount", 0.0) or 0.0)
+        if initial_investment <= 0 and assump_dict.get("capex_total"):
+            initial_investment = float(assump_dict["capex_total"])
+
+        assumptions = FinancialAssumptions.from_dict(assump_dict)
+
+        # Verificar reconciliação contabilística (hard-gate)
+        reconciliation_ok = True
+        try:
+            cf = getattr(latest, "cash_flows", None)
+            if cf is not None:
+                rec = FinancialReconciliationEngine().validate(
+                    assumptions=assumptions,
+                    cash_flows=cf,
+                    summary=summary,
+                    validated_capex_items_sum=initial_investment,
+                    horizon_years=horizon,
+                )
+                reconciliation_ok = bool(getattr(rec, "is_valid", True))
+        except Exception:
+            reconciliation_ok = True
+
+        # Carregar evidências persistidas (se disponíveis)
+        ev_res = self.list_assumption_evidences(actor_id, project_id)
+        evidences = ev_res.get("items") or []
+        migration_required = bool(ev_res.get("migration_required"))
+
+        sector_val = getattr(project.sector, "value", str(project.sector)) if getattr(project, "sector", None) else "general"
+        country_val = getattr(project.country, "value", str(project.country)) if getattr(project, "country", None) else "AO"
+        currency_val = getattr(project.currency, "value", str(project.currency)) if getattr(project, "currency", None) else "AOA"
+        actor_name = getattr(actor, "full_name", None) or getattr(actor, "email", None)
+
+        result = evaluate_investment_decision(
+            project_name=str(getattr(project, "name", "Projecto")),
+            sector=sector_val,
+            country=country_val,
+            currency=currency_val,
+            initial_investment=initial_investment,
+            horizon_years=horizon,
+            assumptions=assumptions,
+            summary=summary,
+            regulatory_flags=regulatory_flags,
+            assumption_evidences=evidences,
+            reconciliation_ok=reconciliation_ok,
+            risk_profile=risk_profile,
+            analyst_name=actor_name,
+        )
+
+        # Persistir parecer append-only (auditável)
+        opinion_id: str | None = None
+        if persist and self._sb() is not None and not migration_required:
+            try:
+                ins = (
+                    self._sb()
+                    .table(_OPINIONS_TABLE)
+                    .insert(
+                        {
+                            "project_id": str(project_id),
+                            "user_id": str(actor_id),
+                            "risk_profile": result["risk_profile"],
+                            "decision_code": result["decision"],
+                            "viri_score": result["viri"]["score"],
+                            "viri_experimental": True,
+                            "confidence_level": result["independent_opinion"]["8_assessment_confidence"]["level"],
+                            "hard_gates_json": result["hard_gates"],
+                            "opinion_json": result,
+                            "model_version": result["model_version"],
+                        }
+                    )
+                    .execute()
+                )
+                rows = get_rows(ins)
+                if rows:
+                    opinion_id = str(rows[0].get("id"))
+            except Exception as exc:
+                if _is_missing_vdi_table(exc):
+                    migration_required = True
+                else:
+                    raise
+
+        result["opinion_id"] = opinion_id
+        result["migration_required"] = migration_required
+        return result

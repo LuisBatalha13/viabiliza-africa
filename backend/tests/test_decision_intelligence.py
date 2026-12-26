@@ -1,0 +1,277 @@
+"""Testes determinísticos do Viabiliza+ Decision Intelligence (VDI — Onda 1A)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+import unittest
+from uuid import uuid4
+
+from flask import Flask, g
+
+from app.domain.decision import (
+    AssumptionStatus,
+    DecisionCode,
+    evaluate_investment_decision,
+    validate_project_assumptions,
+)
+from app.domain.value_objects.financial_assumptions import FinancialAssumptions
+from app.infrastructure.financial.viability_calculator import ViabilityCalculator
+from app.presentation.api.error_handlers import register_error_handlers
+from app.presentation.api.v1.decision_routes import decision_bp
+
+
+def _strong_assumptions() -> FinancialAssumptions:
+    return FinancialAssumptions.from_dict(
+        {
+            "annual_revenue_year1": "3200000",
+            "revenue_growth_rate": "10",
+            "opex_annual": "1950000",
+            "opex_growth_rate": "5",
+            "tax_rate": "25",
+            "inflation_rate": "8",
+            "discount_rate": "14",
+            "debt_ratio": "35",
+            "interest_rate": "12",
+            "year1_ramp_months": 3,
+            "fx_revenue_share_pct": "25",
+            "fx_capex_share_pct": "30",
+            "fx_opex_share_pct": "20",
+            "fx_debt_share_pct": "20",
+            "exchange_rate_local_per_usd": "915",
+            "sector": "industry",
+            "country": "AO",
+        }
+    )
+
+
+def _weak_assumptions() -> FinancialAssumptions:
+    return FinancialAssumptions.from_dict(
+        {
+            "annual_revenue_year1": "1500000",
+            "revenue_growth_rate": "5",
+            "opex_annual": "1350000",
+            "opex_growth_rate": "5",
+            "tax_rate": "25",
+            "inflation_rate": "8",
+            "discount_rate": "14",
+            "debt_ratio": "65",
+            "interest_rate": "16",
+            "year1_ramp_months": 3,
+            "exchange_rate_local_per_usd": "915",
+            "sector": "industry",
+            "country": "AO",
+        }
+    )
+
+
+class TestViabilizaDecisionIntelligence(unittest.TestCase):
+    def setUp(self) -> None:
+        self.calc = ViabilityCalculator()
+
+    def _run_calc(self, assump: FinancialAssumptions, inv: float = 2_000_000.0, horizon: int = 5) -> dict:
+        cf = self.calc.build_cash_flows(assump, horizon, inv)
+        return self.calc.calculate_indicators(assump, cf, inv, horizon).summary
+
+    def test_strong_project_with_verified_evidences_returns_go_and_6_stress_scenarios(self) -> None:
+        assump = _strong_assumptions()
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+        evidences = [
+            {"assumption_key": "revenue_growth_rate", "status": "VERIFIED", "source": "Estudo de Mercado INE/AIA 2026"},
+            {"assumption_key": "operating_margin_year1", "status": "VERIFIED", "source": "Proformas Fornecedores + Observatório"},
+            {"assumption_key": "exchange_rate", "status": "VERIFIED", "source": "BNA Câmbio Oficial"},
+        ]
+        res = evaluate_investment_decision(
+            project_name="Unidade Agroindustrial Benguela",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+            assumptions=assump,
+            summary=summary,
+            regulatory_flags={"mandatory_license_status": "approved", "financing_secured": True},
+            assumption_evidences=evidences,
+            reconciliation_ok=True,
+            risk_profile="dfi_balanced",
+            calculator=self.calc,
+        )
+        self.assertEqual(res["decision"], DecisionCode.GO.value)
+        self.assertEqual(len(res["stress_tests"]["scenarios"]), 6)
+        self.assertTrue(res["viri"]["experimental"])
+        self.assertGreaterEqual(res["viri"]["score"], 70.0)
+        self.assertIn("1_recommended_decision", res["independent_opinion"])
+        self.assertIn("10_limitations", res["independent_opinion"])
+
+    def test_unviable_project_returns_no_go_with_redesign_recommendations(self) -> None:
+        assump = _weak_assumptions()
+        summary = self._run_calc(assump, 5_000_000.0, 5)
+        res = evaluate_investment_decision(
+            project_name="Fábrica Sobre-Alavancada",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            initial_investment=5_000_000.0,
+            horizon_years=5,
+            assumptions=assump,
+            summary=summary,
+            risk_profile="bank_conservative",
+            calculator=self.calc,
+        )
+        self.assertEqual(res["decision"], DecisionCode.NO_GO.value)
+        gate_codes = {g["code"] for g in res["hard_gates"]}
+        self.assertIn("NEGATIVE_NPV", gate_codes)
+        self.assertTrue(len(res["independent_opinion"]["redesign_recommendations"]) >= 1)
+
+    def test_refused_license_hard_gate_forces_no_go_even_on_profitable_project(self) -> None:
+        assump = _strong_assumptions()
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+        res = evaluate_investment_decision(
+            project_name="Projecto Rentável Sem Licença Ambiental",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+            assumptions=assump,
+            summary=summary,
+            regulatory_flags={"mandatory_license_status": "refused"},
+            calculator=self.calc,
+        )
+        self.assertEqual(res["decision"], DecisionCode.NO_GO.value)
+        self.assertTrue(any(g["code"] == "ESSENTIAL_LICENSE_REFUSED" for g in res["hard_gates"]))
+        self.assertTrue(res["independent_opinion"]["1_recommended_decision"]["hard_gate_override_applied"])
+
+    def test_pending_license_or_unsecured_financing_returns_conditional_go(self) -> None:
+        assump = _strong_assumptions()
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+        res = evaluate_investment_decision(
+            project_name="Projecto Licença Pendente",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+            assumptions=assump,
+            summary=summary,
+            regulatory_flags={"mandatory_license_status": "pending", "financing_secured": False},
+            calculator=self.calc,
+        )
+        self.assertEqual(res["decision"], DecisionCode.CONDITIONAL_GO.value)
+        self.assertGreaterEqual(len(res["independent_opinion"]["6_conditions_for_approval"]), 2)
+
+    def test_unrealistic_assumptions_trigger_inconsistent_and_defer(self) -> None:
+        assump = FinancialAssumptions.from_dict(
+            {
+                "annual_revenue_year1": "3200000",
+                "revenue_growth_rate": "45",  # > 32% limite indústria
+                "opex_annual": "1200000",     # 62.5% margem > 52% limite indústria
+                "inflation_rate": "15",
+                "discount_rate": "12",        # TMA <= inflação!
+                "debt_ratio": "30",
+                "interest_rate": "12",
+                "sector": "industry",
+            }
+        )
+        audit = validate_project_assumptions(assump.to_dict(), sector="industry", country="AO")
+        self.assertGreaterEqual(audit["counts"][AssumptionStatus.INCONSISTENT.value], 3)
+
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+        res = evaluate_investment_decision(
+            project_name="Projecto Pressupostos Irrealistas",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+            assumptions=assump,
+            summary=summary,
+            calculator=self.calc,
+        )
+        self.assertEqual(res["decision"], DecisionCode.DEFER.value)
+        self.assertTrue(any(g["code"] == "INCONSISTENT_ASSUMPTIONS" for g in res["hard_gates"]))
+
+    def test_accounting_inconsistency_blocks_with_defer(self) -> None:
+        assump = _strong_assumptions()
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+        res = evaluate_investment_decision(
+            project_name="Projecto Balanço Desequilibrado",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+            assumptions=assump,
+            summary=summary,
+            reconciliation_ok=False,
+            calculator=self.calc,
+        )
+        self.assertEqual(res["decision"], DecisionCode.DEFER.value)
+        self.assertTrue(any(g["code"] == "SEVERE_ACCOUNTING_INCONSISTENCY" for g in res["hard_gates"]))
+
+    def test_flask_decision_routes_require_auth_and_return_opinion(self) -> None:
+        pid = uuid4()
+        uid = uuid4()
+        assump = _strong_assumptions()
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+
+        project = SimpleNamespace(
+            id=pid,
+            name="Projecto VDI API",
+            sector=SimpleNamespace(value="industry"),
+            country=SimpleNamespace(value="AO"),
+            currency=SimpleNamespace(value="USD"),
+            investment_amount=2_000_000.0,
+        )
+        actor = SimpleNamespace(id=uid, email="economista@viabiliza-africa.com", full_name="Dr. Economista")
+        stored_analysis = SimpleNamespace(
+            assumptions=assump.to_dict(),
+            indicators_summary=summary,
+            horizon_years=5,
+            cash_flows=None,
+        )
+
+        decision_bp.container = SimpleNamespace(  # type: ignore[attr-defined]
+            supabase_client=None,
+            project_context_resolver=SimpleNamespace(resolve=lambda a, p: SimpleNamespace(actor=actor, project=project)),
+            analysis_access_policy=SimpleNamespace(can_view_analysis=lambda a, p: True),
+            analysis_repository=SimpleNamespace(find_by_project=lambda p, limit=1: [stored_analysis]),
+        )
+
+        app = Flask(__name__)
+        active_user = {"user": None}
+
+        @app.before_request
+        def _inject():
+            g.current_user = active_user["user"]
+
+        app.register_blueprint(decision_bp)
+        register_error_handlers(app)
+        client = app.test_client()
+
+        # Sem auth -> 401
+        r_unauth = client.post(f"/api/v1/projects/{pid}/decision-opinion", json={})
+        self.assertEqual(r_unauth.status_code, 401)
+
+        # Com auth -> 200 + decisão estruturada
+        active_user["user"] = actor
+        r_ok = client.post(
+            f"/api/v1/projects/{pid}/decision-opinion",
+            json={"risk_profile": "dfi_balanced", "regulatory_flags": {"mandatory_license_status": "approved"}},
+        )
+        self.assertEqual(r_ok.status_code, 200)
+        body = r_ok.get_json()
+        self.assertIn(body["decision"], {c.value for c in DecisionCode})
+        self.assertEqual(len(body["stress_tests"]["scenarios"]), 6)
+
+    def test_sql_081_has_strict_rls_and_revoke_all(self) -> None:
+        sql_path = Path(__file__).resolve().parents[1] / "migrations" / "supabase" / "081_decision_intelligence.sql"
+        self.assertTrue(sql_path.exists())
+        sql = sql_path.read_text(encoding="utf-8")
+        self.assertIn("ENABLE ROW LEVEL SECURITY", sql)
+        self.assertIn("REVOKE ALL ON TABLE public.project_assumption_evidences FROM anon, authenticated", sql)
+        self.assertIn("REVOKE ALL ON TABLE public.project_decision_opinions FROM anon, authenticated", sql)
+
+
+if __name__ == "__main__":
+    unittest.main()
