@@ -179,22 +179,35 @@ class TestMorningCallPhase1(unittest.TestCase):
         sample_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
         <rss version="2.0"><channel>
           <item>
-            <title>BNA mantem taxa basica de juros em 19,5% - Expansao</title>
-            <link>https://expansao.co.ao/bna-juros</link>
-            <pubDate>Fri, 25 Dec 2026 08:15:00 GMT</pubDate>
+            <title>Noticia antiga de 2022 que nunca deve aparecer - Arquivo</title>
+            <link>https://example.com/old-2022</link>
+            <pubDate>Mon, 10 Oct 2022 08:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>Angola cresce 4% este ano, mas abranda para 1,8% em 2023 - Republicacao</title>
+            <link>https://example.com/repub-2023</link>
+            <pubDate>Fri, 25 Dec 2026 21:00:00 GMT</pubDate>
           </item>
           <item>
             <title>Cimeira da SADC aprova novo acordo tarifario regional - Jornal de Angola</title>
             <link>javascript:alert(1)</link>
             <pubDate>Fri, 25 Dec 2026 07:30:00 GMT</pubDate>
           </item>
+          <item>
+            <title>BNA mantem taxa basica de juros em 19,5% - Expansao</title>
+            <link>https://expansao.co.ao/bna-juros</link>
+            <pubDate>Fri, 25 Dec 2026 08:15:00 GMT</pubDate>
+          </item>
         </channel></rss>"""
 
-        parsed = _parse_rss_xml(sample_xml, "ANGOLA", "Angola", limit=4)
+        ref_now = datetime(2026, 12, 26, 6, 0, tzinfo=timezone.utc)
+        parsed = _parse_rss_xml(sample_xml, "ANGOLA", "Angola", limit=4, now_utc=ref_now)
         self.assertEqual(len(parsed), 2)
+        # Deve ordenar mais recente primeiro e descartar a noticia de 2022
         self.assertEqual(parsed[0]["topic"], "FINANÇAS")
         self.assertEqual(parsed[0]["source"], "Expansao")
         self.assertEqual(parsed[0]["url"], "https://expansao.co.ao/bna-juros")
+        self.assertEqual(parsed[0]["time_label"], "25/12/26 08:15")
         self.assertEqual(parsed[1]["topic"], "POLÍTICA")
         self.assertIsNone(parsed[1]["url"])
 

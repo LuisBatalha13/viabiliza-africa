@@ -10,7 +10,7 @@ Governança VFTA-DQ-001:
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 import html
 import re
@@ -29,6 +29,7 @@ _HEADERS = {
 }
 
 _NEWS_TTL_SECONDS = 600.0  # 10 minutos
+_MAX_NEWS_AGE_DAYS = 30    # Apenas notícias tempestivas dos últimos 30 dias (zero notícias antigas)
 _NEWS_CACHE: dict[str, Any] = {"fetched_at": 0.0, "items": []}
 
 _REGIONAL_RSS_FEEDS: tuple[dict[str, str], ...] = (
@@ -37,7 +38,7 @@ _REGIONAL_RSS_FEEDS: tuple[dict[str, str], ...] = (
         "region_label": "Angola",
         "url": (
             "https://news.google.com/rss/search?"
-            "q=Angola+economia+OR+BNA+OR+BODIVA+OR+petroleo+OR+financas&hl=pt-PT&gl=AO&ceid=AO:pt-150"
+            "q=Angola+economia+OR+BNA+OR+BODIVA+OR+petroleo+OR+financas+when:30d&hl=pt-PT&gl=AO&ceid=AO:pt-150"
         ),
     },
     {
@@ -45,7 +46,7 @@ _REGIONAL_RSS_FEEDS: tuple[dict[str, str], ...] = (
         "region_label": "SADC",
         "url": (
             "https://news.google.com/rss/search?"
-            "q=SADC+economy+OR+%22South+Africa%22+markets+OR+Namibia+economy+OR+Mozambique+economy"
+            "q=SADC+economy+OR+%22South+Africa%22+markets+OR+Namibia+economy+OR+Mozambique+economy+when:30d"
             "&hl=en-US&gl=ZA&ceid=ZA:en"
         ),
     },
@@ -54,7 +55,7 @@ _REGIONAL_RSS_FEEDS: tuple[dict[str, str], ...] = (
         "region_label": "África",
         "url": (
             "https://news.google.com/rss/search?"
-            "q=Africa+economy+OR+%22central+bank%22+OR+Eurobond+OR+commodities+OR+mining"
+            "q=Africa+economy+OR+%22central+bank%22+OR+Eurobond+OR+commodities+OR+mining+when:30d"
             "&hl=en-US&gl=US&ceid=US:en"
         ),
     },
@@ -63,7 +64,7 @@ _REGIONAL_RSS_FEEDS: tuple[dict[str, str], ...] = (
         "region_label": "Mundo",
         "url": (
             "https://news.google.com/rss/search?"
-            "q=%22Brent%22+OR+%22Fed%22+juros+OR+OPEP+OR+mercados+globais+economia"
+            "q=%22Brent%22+OR+%22Fed%22+juros+OR+OPEP+OR+mercados+globais+economia+when:30d"
             "&hl=pt-PT&gl=PT&ceid=PT:pt-150"
         ),
     },
@@ -92,6 +93,20 @@ def _classify_topic(title: str) -> str:
     return "ECONOMIA"
 
 
+_YEAR_RE = re.compile(r"\b(20\d{2})\b")
+
+
+def _has_stale_year_in_title(title: str, current_year: int) -> bool:
+    """Rejeita republicações antigas cujo título refere apenas anos anteriores ao ano transato
+    (ex.: em 2026, rejeita títulos que falam de 2022/2023/2024 sem referência a 2025/2026/2027).
+    """
+    years = [int(y) for y in _YEAR_RE.findall(title)]
+    if not years:
+        return False
+    min_allowed = current_year - 1
+    return max(years) < min_allowed
+
+
 def _sanitize_news_url(raw_url: str | None) -> str | None:
     u = (raw_url or "").strip()
     if u.startswith("https://") and len(u) <= 1024:
@@ -99,32 +114,46 @@ def _sanitize_news_url(raw_url: str | None) -> str | None:
     return None
 
 
-def _parse_pub_date(raw_date: str | None) -> tuple[str | None, str]:
+def _parse_pub_date(raw_date: str | None) -> tuple[datetime | None, str | None, str]:
     if not raw_date:
-        return None, ""
+        return None, None, ""
     try:
         dt = parsedate_to_datetime(raw_date.strip())
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         dt_utc = dt.astimezone(timezone.utc)
-        return dt_utc.isoformat(), dt_utc.strftime("%d/%m %H:%M")
+        return dt_utc, dt_utc.isoformat(), dt_utc.strftime("%d/%m/%y %H:%M")
     except Exception:
-        return None, ""
+        return None, None, ""
 
 
-def _parse_rss_xml(xml_bytes: bytes, region: str, region_label: str, limit: int = 4) -> list[dict[str, Any]]:
-    items: list[dict[str, Any]] = []
+def _parse_rss_xml(
+    xml_bytes: bytes,
+    region: str,
+    region_label: str,
+    limit: int = 4,
+    *,
+    max_age_days: int = _MAX_NEWS_AGE_DAYS,
+    now_utc: datetime | None = None,
+) -> list[dict[str, Any]]:
+    candidates: list[tuple[datetime, dict[str, Any]]] = []
     try:
         root = ET.fromstring(xml_bytes)
     except ET.ParseError:
-        return items
+        return []
+
+    ref_now = now_utc or datetime.now(timezone.utc)
+    cutoff = ref_now - timedelta(days=max_age_days)
 
     for node in root.findall(".//item"):
-        if len(items) >= limit:
-            break
         raw_title = html.unescape((node.findtext("title") or "").strip())
         if not raw_title:
             continue
+        pub_dt, pub_iso, time_label = _parse_pub_date(node.findtext("pubDate"))
+        # Rejeitar rigorosamente artigos sem data ou mais antigos do que a janela tempestiva (30 dias)
+        if pub_dt is None or pub_dt < cutoff or pub_dt > ref_now + timedelta(days=1):
+            continue
+
         source_el = node.find("source")
         source_name = html.unescape((source_el.text or "").strip()) if source_el is not None and source_el.text else ""
         # Google News RSS appends " - Source Name" to <title>
@@ -136,27 +165,34 @@ def _parse_rss_xml(xml_bytes: bytes, region: str, region_label: str, limit: int 
                 if not source_name:
                     source_name = parts[1].strip()
         clean_title = re.sub(r"\s+", " ", clean_title).strip()
+        if _has_stale_year_in_title(clean_title, ref_now.year):
+            continue
         if len(clean_title) > 150:
             clean_title = clean_title[:147].rstrip() + "…"
 
         url = _sanitize_news_url(node.findtext("link"))
-        pub_iso, time_label = _parse_pub_date(node.findtext("pubDate"))
 
-        items.append(
-            {
-                "id": f"{region.lower()}-{len(items) + 1}-{abs(hash(clean_title)) % 100000}",
-                "region": region,
-                "region_label": region_label,
-                "topic": _classify_topic(clean_title),
-                "title": clean_title,
-                "source": source_name or "Mercado Global",
-                "url": url,
-                "published_at": pub_iso,
-                "time_label": time_label,
-                "quality_class": "D6",
-            }
+        candidates.append(
+            (
+                pub_dt,
+                {
+                    "id": f"{region.lower()}-{abs(hash(clean_title)) % 1000000}",
+                    "region": region,
+                    "region_label": region_label,
+                    "topic": _classify_topic(clean_title),
+                    "title": clean_title,
+                    "source": source_name or "Mercado Global",
+                    "url": url,
+                    "published_at": pub_iso,
+                    "time_label": time_label,
+                    "quality_class": "D6",
+                },
+            )
         )
-    return items
+
+    # Ordenar mais recentes primeiro (tempestividade máxima)
+    candidates.sort(key=lambda pair: pair[0], reverse=True)
+    return [item for _dt, item in candidates[:limit]]
 
 
 def _fetch_single_regional_feed(spec: dict[str, str], timeout: float, per_region: int) -> list[dict[str, Any]]:
