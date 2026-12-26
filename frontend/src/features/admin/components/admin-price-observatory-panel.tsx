@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Play, RefreshCw, ShieldAlert } from "lucide-react";
+import { Download, FileUp, Play, RefreshCw, ShieldAlert } from "lucide-react";
 import { Database } from "@phosphor-icons/react";
 import { toast } from "sonner";
 
@@ -16,14 +16,22 @@ import { adminApi } from "@/lib/api/admin-api";
 import { ApiError } from "@/lib/api/http-client";
 
 type ObservatoryOverview = Awaited<ReturnType<typeof adminApi.priceObservatoryOverview>>;
+type ObservatoryCoverage = Awaited<ReturnType<typeof adminApi.priceObservatoryCoverage>>;
 
 export function AdminPriceObservatoryPanel() {
   const { locale } = useI18n();
   const t3 = useCallback((pt: string, en: string, fr: string) => tri(locale, pt, en, fr), [locale]);
 
   const [data, setData] = useState<ObservatoryOverview | null>(null);
+  const [coverage, setCoverage] = useState<ObservatoryCoverage | null>(null);
   const [loading, setLoading] = useState(true);
   const [collecting, setCollecting] = useState(false);
+  const [bulkCountry, setBulkCountry] = useState("AO");
+  const [bulkCurrency, setBulkCurrency] = useState("AOA");
+  const [bulkSector, setBulkSector] = useState("secondary");
+  const [bulkQuality, setBulkQuality] = useState("D3");
+  const [importingBulk, setImportingBulk] = useState(false);
+  const [bulkResultMsg, setBulkResultMsg] = useState<string | null>(null);
 
   const [filterCountry, setFilterCountry] = useState("ALL");
   const [filterStatus, setFilterStatus] = useState("all");
@@ -43,12 +51,16 @@ export function AdminPriceObservatoryPanel() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await adminApi.priceObservatoryOverview({
-        country: filterCountry,
-        status: filterStatus,
-        limit: 40,
-      });
+      const [res, cov] = await Promise.all([
+        adminApi.priceObservatoryOverview({
+          country: filterCountry,
+          status: filterStatus,
+          limit: 40,
+        }),
+        adminApi.priceObservatoryCoverage().catch(() => null),
+      ]);
       setData(res);
+      if (cov) setCoverage(cov);
     } catch (error) {
       toast.error(
         error instanceof ApiError
@@ -132,6 +144,49 @@ export function AdminPriceObservatoryPanel() {
     }
   }
 
+  async function handleDownloadTemplate() {
+    try {
+      const { blob, filename } = await adminApi.downloadPriceObservatoryTemplate();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename || "viabiliza-price-observatory-template.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error(t3("Falha ao baixar modelo CSV", "Failed to download CSV template", "Échec du téléchargement"));
+    }
+  }
+
+  async function handleBulkImport(file: File | null) {
+    if (!file) return;
+    setImportingBulk(true);
+    setBulkResultMsg(null);
+    try {
+      const res = await adminApi.importPriceObservatoryBulk(file, {
+        country: bulkCountry,
+        currency: bulkCurrency,
+        macro_sector: bulkSector,
+        quality_class: bulkQuality,
+        evidence_level: "E1",
+      });
+      const msg = t3(
+        `Importação OK (${res.filename}): ${res.rows_read} linhas lidas · ${res.canonical_count} canónicas · ${res.quarantined_count} quarentena IQR · ${res.canonical_upserted} séries actualizadas.`,
+        `Import OK (${res.filename}): ${res.rows_read} rows · ${res.canonical_count} canonical · ${res.quarantined_count} IQR quarantined · ${res.canonical_upserted} series updated.`,
+        `Import OK (${res.filename}) : ${res.rows_read} lignes · ${res.canonical_count} canoniques.`,
+      );
+      setBulkResultMsg(msg);
+      toast.success(msg);
+      await load();
+    } catch (error) {
+      const msg = error instanceof ApiError ? error.message : t3("Falha na importação em massa", "Bulk import failed", "Échec d'import");
+      setBulkResultMsg(msg);
+      toast.error(msg);
+    } finally {
+      setImportingBulk(false);
+    }
+  }
+
   const countries = Array.from(
     new Set([
       ...(data?.supported_apify_countries ?? ["AO", "CI", "EG", "GH", "KE", "MA", "NG", "SN", "UG"]),
@@ -200,6 +255,95 @@ export function AdminPriceObservatoryPanel() {
             <p className={`text-lg font-bold tabular-nums ${cls}`}>{val}</p>
           </div>
         ))}
+      </div>
+
+      {/* Cobertura 4 Sectores (Primário -> Quaternário) & Meta 10.000+ Itens */}
+      {coverage ? (
+        <div className="rounded-lg border border-zinc-200 bg-white p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-zinc-800">
+              {t3("Cobertura Multi-Sector (Primário → Quaternário) & Meta 10.000 Itens", "4-Sector Coverage (Primary → Quaternary) & 10,000-Item Goal", "Couverture 4 Secteurs & Objectif 10 000")}
+            </span>
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-emerald-700">
+              {coverage.total_observations.toLocaleString()} / {coverage.target_goal.toLocaleString()} ({coverage.progress_pct}%) · {coverage.countries_covered} {t3("países", "countries", "pays")}
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
+            <div className="h-full rounded-full bg-emerald-600 transition-all" style={{ width: `${Math.max(2, coverage.progress_pct)}%` }} />
+          </div>
+          <div className="grid gap-2 sm:grid-cols-4">
+            {(
+              [
+                [t3("Primário (Agro/Minas)", "Primary (Agro/Mining)", "Primaire"), coverage.by_macro_sector.primary],
+                [t3("Secundário (Ind./Const.)", "Secondary (Ind./Const.)", "Secondaire"), coverage.by_macro_sector.secondary],
+                [t3("Terciário (Com./Log.)", "Tertiary (Trade/Log.)", "Tertiaire"), coverage.by_macro_sector.tertiary],
+                [t3("Quaternário (TI/Tech)", "Quaternary (IT/Tech)", "Quaternaire"), coverage.by_macro_sector.quaternary],
+              ] as const
+            ).map(([lbl, cnt]) => (
+              <div key={lbl} className="rounded-md border border-zinc-200/80 bg-zinc-50 px-2.5 py-1.5">
+                <p className="text-[10px] font-medium text-zinc-500">{lbl}</p>
+                <p className="font-mono text-sm font-bold tabular-nums text-zinc-900">{cnt.toLocaleString()}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Importação em Massa Excel / CSV (até 5.000 linhas com normalização + FX + IQR) */}
+      <div className="rounded-lg border border-zinc-200 bg-white p-3 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-semibold text-zinc-800">
+              {t3("Importação em Massa Excel / CSV (até 5.000 linhas · Normalização kg/L/m³/un + FX + Quarentena IQR)", "Bulk Excel / CSV Import (up to 5,000 rows · Base-unit + FX + IQR Quarantine)", "Import de Masse Excel / CSV")}
+            </p>
+            <p className="text-[11px] text-zinc-500">
+              {t3("Carregue tabelas de preços de parceiros, universidades, obras ou recolha de campo (SADC & África).", "Upload partner, university, or field-survey price sheets (SADC & Africa).", "Téléversez des relevés de prix partenaires.")}
+            </p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => void handleDownloadTemplate()}>
+            <Download className="h-3.5 w-3.5" />
+            {t3("Modelo CSV (4 Sectores)", "CSV Template", "Modèle CSV")}
+          </Button>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-5">
+          <Input label={t3("País Padrão", "Default Country", "Pays")} value={bulkCountry} onChange={(e) => setBulkCountry(e.target.value.toUpperCase())} maxLength={2} />
+          <Input label={t3("Moeda Padrão", "Default Currency", "Devise")} value={bulkCurrency} onChange={(e) => setBulkCurrency(e.target.value.toUpperCase())} maxLength={3} />
+          <label className="block space-y-1 text-xs font-medium text-zinc-700">
+            <span>{t3("Sector Padrão", "Default Sector", "Secteur")}</span>
+            <select value={bulkSector} onChange={(e) => setBulkSector(e.target.value)} className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900">
+              <option value="primary">Primário</option>
+              <option value="secondary">Secundário</option>
+              <option value="tertiary">Terciário</option>
+              <option value="quaternary">Quaternário</option>
+            </select>
+          </label>
+          <label className="block space-y-1 text-xs font-medium text-zinc-700">
+            <span>{t3("Classe VFTA", "VFTA Class", "Classe")}</span>
+            <select value={bulkQuality} onChange={(e) => setBulkQuality(e.target.value)} className="h-9 w-full rounded-md border border-zinc-300 bg-white px-2 text-xs text-zinc-900">
+              <option value="D1">D1 — Oficial (INE/WB)</option>
+              <option value="D3">D3 — Parceiro/Campo</option>
+              <option value="D6">D6 — Mercado Externo</option>
+            </select>
+          </label>
+          <div className="flex items-end">
+            <label className="inline-flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-md bg-emerald-700 px-3 text-xs font-semibold text-white hover:bg-emerald-800">
+              <FileUp className="h-3.5 w-3.5" />
+              {importingBulk ? t3("A importar...", "Importing...", "Import...") : t3("Carregar Excel/CSV", "Upload Excel/CSV", "Importer")}
+              <input
+                type="file"
+                accept=".xlsx,.xlsm,.csv"
+                className="hidden"
+                disabled={importingBulk}
+                onChange={(e) => {
+                  const f = e.target.files?.[0] ?? null;
+                  void handleBulkImport(f);
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          </div>
+        </div>
+        {bulkResultMsg ? <p className="text-[11px] font-medium text-emerald-800">{bulkResultMsg}</p> : null}
       </div>
 
       {/* Recolha Manual / Teste Live */}

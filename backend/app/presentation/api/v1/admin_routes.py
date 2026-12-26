@@ -733,3 +733,59 @@ def admin_price_observatory_run_basket():
         max_items_per_query=int(body.get("max_items_per_query") or 20),
     )
     return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@admin_bp.get("/price-observatory/coverage")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_coverage():
+    """Cobertura real por Macro-Sector (Primário -> Quaternário) e por País SADC/África rumo aos 10.000+ itens."""
+    from app.application.services.price_bulk_ingestion_service import get_sector_country_coverage
+
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    sb = getattr(getattr(container, "market_repository", None), "_client", None)
+    return jsonify(get_sector_country_coverage(sb)), 200
+
+
+@admin_bp.get("/price-observatory/template.csv")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_template_csv():
+    """Devolve modelo CSV (4 sectores) para importação em massa no Observatório de Preços."""
+    from flask import Response
+    from app.application.services.price_bulk_ingestion_service import generate_price_import_template_csv
+
+    csv_text = generate_price_import_template_csv()
+    return Response(
+        csv_text.encode("utf-8-sig"),
+        status=200,
+        headers={
+            "Content-Type": "text/csv; charset=utf-8",
+            "Content-Disposition": 'attachment; filename="viabiliza-price-observatory-template.csv"',
+        },
+    )
+
+
+@admin_bp.post("/price-observatory/import-bulk")
+@require_roles(UserRole.ADMIN)
+def admin_price_observatory_import_bulk():
+    """Importa em massa Excel/CSV (até 5.000 linhas) com normalização de unidade, FX USD-pivot e quarentena IQR."""
+    from app.application.services.price_bulk_ingestion_service import import_price_spreadsheet_to_observatory
+
+    file_obj = request.files.get("file")
+    if file_obj is None or not file_obj.filename:
+        return jsonify({"error": {"code": "validation_error", "message": "Carregue um ficheiro .xlsx ou .csv."}}), 400
+    container: Container = admin_bp.container  # type: ignore[attr-defined]
+    sb = getattr(getattr(container, "market_repository", None), "_client", None)
+    try:
+        res = import_price_spreadsheet_to_observatory(
+            sb,
+            file_bytes=file_obj.read(),
+            filename=file_obj.filename,
+            default_country=request.form.get("country") or "AO",
+            default_currency=request.form.get("currency") or "AOA",
+            default_macro_sector=request.form.get("macro_sector") or "secondary",
+            quality_class=request.form.get("quality_class") or "D3",
+            evidence_level=request.form.get("evidence_level") or "E1",
+        )
+    except (TypeError, ValueError) as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+    return jsonify(res), 201

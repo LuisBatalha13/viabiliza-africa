@@ -1,4 +1,4 @@
-import { apiRequest, buildQuery } from "@/lib/api/http-client";
+import { apiBlob, apiRequest, apiUpload, buildQuery } from "@/lib/api/http-client";
 import type {
   AdminBillingOverview,
   AdminCustomer,
@@ -301,6 +301,53 @@ export const adminApi = {
       }>;
       error?: string;
     }>("/admin/price-observatory/run-basket", "POST", payload);
+  },
+
+  priceObservatoryCoverage() {
+    return apiRequest<{
+      total_observations: number;
+      canonical_total: number;
+      quarantined_total: number;
+      target_goal: number;
+      progress_pct: number;
+      by_macro_sector: {
+        primary: number;
+        secondary: number;
+        tertiary: number;
+        quaternary: number;
+        unclassified: number;
+      };
+      countries_covered: number;
+      by_country: Array<{ country: string; count: number }>;
+    }>("/admin/price-observatory/coverage", "GET");
+  },
+
+  downloadPriceObservatoryTemplate() {
+    return apiBlob("/admin/price-observatory/template.csv");
+  },
+
+  importPriceObservatoryBulk(
+    file: File,
+    opts: { country?: string; currency?: string; macro_sector?: string; quality_class?: string; evidence_level?: string },
+  ) {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (opts.country) fd.append("country", opts.country);
+    if (opts.currency) fd.append("currency", opts.currency);
+    if (opts.macro_sector) fd.append("macro_sector", opts.macro_sector);
+    if (opts.quality_class) fd.append("quality_class", opts.quality_class);
+    if (opts.evidence_level) fd.append("evidence_level", opts.evidence_level);
+    return apiUpload<{
+      ok: boolean;
+      filename: string;
+      rows_read: number;
+      skipped_invalid: number;
+      deduped_count: number;
+      canonical_count: number;
+      quarantined_count: number;
+      inserted_raw: number;
+      canonical_upserted: number;
+    }>("/admin/price-observatory/import-bulk", fd);
   },
 
   marketingOverview() {
