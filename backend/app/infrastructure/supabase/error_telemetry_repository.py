@@ -13,6 +13,7 @@ from app.infrastructure.supabase.response_helpers import get_rows
 
 class SupabaseErrorTelemetryRepository:
     TABLE = "system_error_events"
+    _COLS = "id,created_at,user_id,user_email,user_name,user_role,project_id,module,error_category,severity,http_status,http_method,endpoint,error_code,error_message,error_details,stack_excerpt,root_cause_pt,suggested_fix_pt,client_message_pt,status,resolved_at,resolved_by,resolution_note"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -53,7 +54,7 @@ class SupabaseErrorTelemetryRepository:
         limit: int = 60,
         offset: int = 0,
     ) -> dict[str, Any]:
-        q = self._client.table(self.TABLE).select("*", count="exact").order("created_at", desc=True)
+        q = self._client.table(self.TABLE).select(self._COLS, count="exact").order("created_at", desc=True)
         if status and status != "all":
             q = q.eq("status", status)
         if module and module != "all":

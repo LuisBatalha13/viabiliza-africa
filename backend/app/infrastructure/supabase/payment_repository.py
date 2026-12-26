@@ -90,7 +90,7 @@ class SupabaseSubscriptionPaymentRepository(ISubscriptionPaymentRepository):
         limit: int = 50,
         offset: int = 0,
     ) -> tuple[list[dict], int]:
-        query = self._client.table(self.TABLE).select("*", count="exact")
+        query = self._client.table(self.TABLE).select(self._COLS, count="exact")
         if status:
             query = query.eq("status", status)
         if user_id:

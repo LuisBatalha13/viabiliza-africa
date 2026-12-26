@@ -45,6 +45,7 @@ class SupabaseMarketingRepository:
     CAMPAIGNS_TABLE = "marketing_campaigns"
     LOGS_TABLE = "marketing_email_logs"
     _CONTACTS_COLS = "category,country,created_at,created_by,email,full_name,id,last_contacted_at,notes,organization,phone,preferred_language,role_title,source,status,summit_interest,summit_track,tags,updated_at"
+    _CAMPAIGNS_COLS = "id,title,subject,language,segment_category,segment_country,summit_only,body_markdown,cta_label,cta_url,recipients_total,sent_count,failed_count,status,sent_by,sent_at,created_at,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -81,7 +82,7 @@ class SupabaseMarketingRepository:
         try:
             q = (
                 self._client.table(self.CONTACTS_TABLE)
-                .select("*", count="exact")
+                .select(self._CONTACTS_COLS, count="exact")
                 .order("created_at", desc=True)
             )
             if category and category != "all":
@@ -299,7 +300,7 @@ class SupabaseMarketingRepository:
         try:
             res = (
                 self._client.table(self.CAMPAIGNS_TABLE)
-                .select("*", count="exact")
+                .select(self._CAMPAIGNS_COLS, count="exact")
                 .order("created_at", desc=True)
                 .range(offset, offset + limit - 1)
                 .execute()

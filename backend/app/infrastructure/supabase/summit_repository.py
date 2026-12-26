@@ -42,7 +42,9 @@ class SupabaseSummitRepository:
     PROJ_TABLE = "summit_project_submissions"
     SPONSORS_TABLE = "summit_sponsors_partners"
     _TEAM_COLS = "assigned_tracks,country,created_at,created_by,department,email,full_name,id,is_active,last_login_at,password_hash,permissions,summit_role,updated_at"
+    _REG_COLS = "id,badge_code,full_name,email,organization,role_title,country,phone,stakeholder_category,pass_type,summit_track,preferred_language,fee_usd,fee_waived,payment_status,registration_status,assigned_manager_id,notes,created_at,updated_at"
     _PROJ_COLS = "capex_usd,committee_notes,country,created_at,dataroom_url,evaluated_at,evaluated_by,fee_waived,funding_sought_usd,id,jobs_estimated,linked_viabiliza_project_id,maturity_category,mou_committed_usd,organization,pipeline_phase,pitch_slot,project_title,promoter_email,promoter_name,score_employment_15,score_esg_10,score_financial_25,score_governance_10,score_market_15,score_regional_10,score_technical_15,sector,submission_code,summary_description,summit_track,updated_at,weighted_score"
+    _SPONSORS_COLS = "id,organization_name,contact_name,contact_email,country,tier,pledged_usd,paid_usd,stand_code,status,assigned_manager_id,notes,created_at,updated_at"
 
     def __init__(self, client: Client) -> None:
         self._client = client
@@ -166,7 +168,7 @@ class SupabaseSummitRepository:
         offset: int = 0,
     ) -> dict[str, Any]:
         try:
-            q = self._client.table(self.REG_TABLE).select("*", count="exact").order("created_at", desc=True)
+            q = self._client.table(self.REG_TABLE).select(self._REG_COLS, count="exact").order("created_at", desc=True)
             if status and status != "all":
                 q = q.eq("registration_status", status)
             if category and category != "all":
@@ -262,7 +264,7 @@ class SupabaseSummitRepository:
         offset: int = 0,
     ) -> dict[str, Any]:
         try:
-            q = self._client.table(self.PROJ_TABLE).select("*", count="exact").order("weighted_score", desc=True)
+            q = self._client.table(self.PROJ_TABLE).select(self._PROJ_COLS, count="exact").order("weighted_score", desc=True)
             if category and category != "all":
                 q = q.eq("maturity_category", category.upper())
             if phase and phase != "all":
@@ -384,7 +386,7 @@ class SupabaseSummitRepository:
     # ── Patrocínios, Stands & Parceiros ─────────────────────────────────────
     def list_sponsors(self, *, tier: str | None = None, status: str | None = None) -> dict[str, Any]:
         try:
-            q = self._client.table(self.SPONSORS_TABLE).select("*", count="exact").order("pledged_usd", desc=True)
+            q = self._client.table(self.SPONSORS_TABLE).select(self._SPONSORS_COLS, count="exact").order("pledged_usd", desc=True)
             if tier and tier != "all":
                 q = q.eq("tier", tier)
             if status and status != "all":

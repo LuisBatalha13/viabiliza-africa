@@ -1516,18 +1516,30 @@ def get_public_morning_call_snapshot():
     except Exception:
         pass
 
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _load_commodities() -> list[dict[str, Any]]:
+        try:
+            return fetch_angola_export_commodities(timeout=4.5) or []
+        except Exception:
+            return []
+
+    def _load_news() -> list[dict[str, Any]]:
+        try:
+            return fetch_morning_call_market_news(timeout=3.5, per_region=4) or []
+        except Exception:
+            return []
+
     commodities: list[dict[str, Any]] = []
-    try:
-        commodities = fetch_angola_export_commodities(timeout=4.5) or []
-    except Exception:
-        commodities = []
-    brent_from_list = next((c for c in commodities if c.get("key") == "brent" and c.get("price") is not None), None)
-    brent = brent_from_list or fetch_brent_crude_quote(timeout=5)
     market_news: list[dict[str, Any]] = []
-    try:
-        market_news = fetch_morning_call_market_news(timeout=3.5, per_region=4) or []
-    except Exception:
-        market_news = []
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        fut_comm = pool.submit(_load_commodities)
+        fut_news = pool.submit(_load_news)
+        commodities = fut_comm.result()
+        market_news = fut_news.result()
+
+    brent_from_list = next((c for c in commodities if c.get("key") == "brent" and c.get("price") is not None), None)
+    brent = brent_from_list or fetch_brent_crude_quote(timeout=4.5)
     session = compute_morning_call_session_state()
 
     episodes: list[dict[str, Any]] = []

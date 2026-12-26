@@ -30,6 +30,7 @@ _HEADERS = {
 
 _NEWS_TTL_SECONDS = 600.0  # 10 minutos
 _MAX_NEWS_AGE_DAYS = 30    # Apenas notícias tempestivas dos últimos 30 dias (zero notícias antigas)
+_MAX_RSS_BYTES = 1_048_576 # Limite 1 MB por feed XML (protecção anti-DoS / memory exhaustion)
 _NEWS_CACHE: dict[str, Any] = {"fetched_at": 0.0, "items": []}
 
 _REGIONAL_RSS_FEEDS: tuple[dict[str, str], ...] = (
@@ -136,6 +137,8 @@ def _parse_rss_xml(
     max_age_days: int = _MAX_NEWS_AGE_DAYS,
     now_utc: datetime | None = None,
 ) -> list[dict[str, Any]]:
+    if not xml_bytes or len(xml_bytes) > _MAX_RSS_BYTES:
+        return []
     candidates: list[tuple[datetime, dict[str, Any]]] = []
     try:
         root = ET.fromstring(xml_bytes)
@@ -197,10 +200,22 @@ def _parse_rss_xml(
 
 def _fetch_single_regional_feed(spec: dict[str, str], timeout: float, per_region: int) -> list[dict[str, Any]]:
     try:
-        resp = requests.get(spec["url"], headers=_HEADERS, timeout=timeout)
-        if resp.status_code != 200 or not resp.content:
-            return []
-        return _parse_rss_xml(resp.content, spec["region"], spec["region_label"], limit=per_region)
+        with requests.get(spec["url"], headers=_HEADERS, timeout=timeout, stream=True) as resp:
+            if resp.status_code != 200:
+                return []
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in resp.iter_content(chunk_size=65536):
+                if not chunk:
+                    continue
+                total += len(chunk)
+                if total > _MAX_RSS_BYTES:
+                    return []
+                chunks.append(chunk)
+            payload = b"".join(chunks)
+            if not payload:
+                return []
+            return _parse_rss_xml(payload, spec["region"], spec["region_label"], limit=per_region)
     except Exception:
         return []
 

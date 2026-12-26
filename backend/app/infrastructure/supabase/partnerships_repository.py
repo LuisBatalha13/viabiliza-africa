@@ -131,7 +131,7 @@ class SupabasePartnershipsRepository:
         try:
             q = (
                 self._client.table(self.PARTNERSHIPS_TABLE)
-                .select("*", count="exact")
+                .select(self._PARTNERSHIPS_COLS, count="exact")
                 .order("created_at", desc=True)
                 .limit(limit)
             )

@@ -151,7 +151,7 @@ class SupabaseCommandCenterRepository:
         try:
             q = (
                 self._client.table(self.AGENDA_TABLE)
-                .select("*", count="exact")
+                .select(self._AGENDA_COLS, count="exact")
                 .order("start_date", desc=False)
                 .limit(limit)
             )
@@ -350,7 +350,7 @@ class SupabaseCommandCenterRepository:
         try:
             q = (
                 self._client.table(self.FINANCE_TABLE)
-                .select("*", count="exact")
+                .select(self._FIN_COLS, count="exact")
                 .order("due_date", desc=True)
                 .limit(limit)
             )
@@ -499,7 +499,7 @@ class SupabaseCommandCenterRepository:
         try:
             q = (
                 self._client.table(self.HR_TABLE)
-                .select("*", count="exact")
+                .select(self._HR_COLS, count="exact")
                 .order("full_name", desc=False)
                 .limit(limit)
             )
