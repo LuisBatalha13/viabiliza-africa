@@ -339,4 +339,74 @@ export const connectApi = {
       "GET",
     );
   },
+
+  getPanAfricanObservatoryPrices(params?: {
+    country?: string;
+    macro_sector?: string;
+    search?: string;
+    limit?: number;
+  }) {
+    const qs = new URLSearchParams();
+    if (params?.country) qs.set("country", params.country);
+    if (params?.macro_sector) qs.set("macro_sector", params.macro_sector);
+    if (params?.search) qs.set("search", params.search);
+    if (params?.limit) qs.set("limit", String(params.limit));
+    return apiRequest<{
+      count: number;
+      items: Array<{
+        country: string;
+        category: string;
+        normalized_key: string;
+        base_unit: string;
+        period_month: string;
+        n_obs: number;
+        median_price_usd: number;
+        p25_price_usd: number;
+        p75_price_usd: number;
+        median_price_local: number;
+        currency: string;
+        quality_class: string;
+        updated_at: string;
+      }>;
+      coverage: {
+        total_observations: number;
+        target_goal: number;
+        progress_pct: number;
+        countries_covered: number;
+        by_macro_sector: {
+          primary: number;
+          secondary: number;
+          tertiary: number;
+          quaternary: number;
+        };
+      };
+    }>(`/prices/observatory?${qs.toString()}`, "GET");
+  },
+
+  injectObservatoryPriceToProject(payload: {
+    project_id: string;
+    normalized_key: string;
+    description: string;
+    unit_price: number;
+    currency: string;
+    base_unit: string;
+    quantity: number;
+    item_type: "capex" | "opex";
+    country: string;
+    quality_class: string;
+    category?: string;
+  }) {
+    return apiRequest<{
+      injected: boolean;
+      project_id: string;
+      cost_item: {
+        id: string;
+        description: string;
+        quantity: number;
+        unit_price: number;
+        total_amount: number;
+        currency: string;
+      };
+    }>("/prices/observatory/inject-project", "POST", payload);
+  },
 };

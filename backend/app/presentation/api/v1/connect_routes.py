@@ -963,3 +963,103 @@ def get_contabiliza_sector_benchmarks():
             "items": items,
         }
     ), 200
+
+
+@connect_bp.get("/prices/observatory")
+@require_auth_or_api_key
+def get_observatory_canonical_prices():
+    """Pesquisa canónica no Observatório Pan-Africano de Preços (SQL 079/080) com supressão k >= 5."""
+    from app.application.services.price_bulk_ingestion_service import get_sector_country_coverage
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    sb = getattr(getattr(container, "market_repository", None), "_client", None)
+    country = (request.args.get("country") or "ALL").strip().upper()
+    macro_sector = (request.args.get("macro_sector") or "all").strip().lower()
+    search = (request.args.get("search") or "").strip().lower()
+    limit = max(1, min(int(request.args.get("limit") or 50), 100))
+
+    items: list[dict] = []
+    if sb is not None:
+        q = (
+            sb.table("price_canonical_aggregates")
+            .select(
+                "country,category,normalized_key,base_unit,period_month,n_obs,"
+                "median_price_usd,p25_price_usd,p75_price_usd,median_price_local,"
+                "currency,quality_class,suppressed_k5,updated_at"
+            )
+            .eq("suppressed_k5", False)
+            .order("updated_at", desc=True)
+            .limit(300)
+        )
+        if country != "ALL" and len(country) == 2:
+            q = q.eq("country", country)
+        rows = q.execute().data or []
+        for r in rows:
+            cat = str(r.get("category") or "").lower()
+            nkey = str(r.get("normalized_key") or "").lower()
+            if macro_sector in ("primary", "secondary", "tertiary", "quaternary"):
+                if macro_sector not in cat:
+                    continue
+            if search and (search not in nkey and search not in cat):
+                continue
+            items.append(r)
+            if len(items) >= limit:
+                break
+
+    coverage = get_sector_country_coverage(sb)
+    return jsonify({"count": len(items), "items": items, "coverage": coverage}), 200
+
+
+@connect_bp.post("/prices/observatory/inject-project")
+@require_auth
+def inject_observatory_price_to_project():
+    """Injecta 1-clique um preço normalizado do Observatório Pan-Africano no CAPEX/OPEX de um Estudo de Viabilidade."""
+    from decimal import Decimal
+
+    body = request.get_json(silent=True) or {}
+    raw_pid = str(body.get("project_id") or "").strip()
+    if not raw_pid:
+        return jsonify({"error": {"code": "validation_error", "message": "Forneça project_id."}}), 400
+    try:
+        project_uuid = UUID(raw_pid)
+        unit_price = Decimal(str(body.get("unit_price") or "0"))
+        quantity = Decimal(str(body.get("quantity") or "1"))
+    except Exception:
+        return jsonify({"error": {"code": "validation_error", "message": "Parâmetros numéricos/UUID inválidos."}}), 400
+    if unit_price <= 0 or quantity <= 0:
+        return jsonify({"error": {"code": "validation_error", "message": "Preço e quantidade devem ser positivos."}}), 400
+
+    container: Container = connect_bp.container  # type: ignore[attr-defined]
+    item_type = "opex" if str(body.get("item_type") or "capex").strip().lower() == "opex" else "capex"
+    currency = str(body.get("currency") or "USD").strip().upper()[:3]
+    base_unit = str(body.get("base_unit") or "un").strip()[:16]
+    country = str(body.get("country") or "AO").strip().upper()[:2]
+    q_class = str(body.get("quality_class") or "D6").strip().upper()[:4]
+    desc = str(body.get("description") or body.get("normalized_key") or "Item Observatório").strip()[:200]
+
+    out = container.add_cost_item_uc.execute(
+        actor_id=g.current_user.id,
+        project_id=project_uuid,
+        item_type=item_type,
+        category=str(body.get("category") or f"Observatório {country} ({q_class})")[:80],
+        description=f"{desc} [Observatório {country} · {q_class}]",
+        quantity=quantity,
+        unit=base_unit,
+        unit_price=unit_price,
+        currency=currency,
+        supplier_name=f"Viabiliza Price Observatory ({country} · {q_class})",
+    )
+    return jsonify(
+        {
+            "injected": True,
+            "project_id": str(project_uuid),
+            "cost_item": {
+                "id": str(out.id),
+                "description": out.description,
+                "quantity": float(out.quantity),
+                "unit_price": float(out.unit_price),
+                "total_amount": float(out.total_amount),
+                "currency": out.currency,
+            },
+        }
+    ), 201
