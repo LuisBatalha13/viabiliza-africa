@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { BankabilityReadinessPanel } from "@/features/projects/components/project-tabs/bankability-readiness-panel";
 import { CalculationLineagePanel } from "@/features/projects/components/project-tabs/calculation-lineage-panel";
 import { DecisionAlternativesPanel } from "@/features/projects/components/project-tabs/decision-alternatives-panel";
 import { decisionApi } from "@/lib/api/decision-api";
@@ -610,6 +611,9 @@ export function DecisionOpinionTab({ project }: { project: Project }) {
 
       {/* 7. Financial Calculation Lineage (Sprint C1 — Mosaic-style) */}
       <CalculationLineagePanel projectId={project.id} />
+
+      {/* 8. Bankability Readiness & Data Room Checklist (Sprint C2 — DealRoom-style) */}
+      <BankabilityReadinessPanel projectId={project.id} />
 
       {/* Audit History (SQL 081) */}
       {history.length > 0 ? (

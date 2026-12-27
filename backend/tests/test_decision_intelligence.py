@@ -372,6 +372,29 @@ class TestViabilizaDecisionIntelligence(unittest.TestCase):
         self.assertIn(scr["preliminary_decision"], {c.value for c in DecisionCode})
         self.assertGreater(scr["key_metrics"]["vpl"], 0)
 
+    def test_sprint_c2_bankability_readiness_score_and_data_room(self) -> None:
+        from app.domain.decision.bankability_readiness import compute_bankability_readiness
+
+        res = compute_bankability_readiness(
+            project_name="Fábrica Benguela",
+            country="AO",
+            has_tax_id=True,
+            has_analysis=True,
+            reconciliation_ok=True,
+            cost_items_count=8,
+            evidences_count=3,
+            assumption_quality_score=82.0,
+            stress_resilience_score=90.0,
+            dscr_min=1.65,
+            has_debt=True,
+            verified_doc_keys={"environmental_sectoral_license", "guarantees_audited_financials"},
+            observatory_benchmarks_matched=20,
+        )
+        self.assertEqual(res["readiness_tier"], "PRONTO_COMITE")
+        self.assertGreaterEqual(res["bankability_readiness_score"], 85.0)
+        self.assertEqual(res["missing_mandatory_docs"], [])
+        self.assertEqual(len(res["document_checklist"]), 6)
+
 
 if __name__ == "__main__":
     unittest.main()

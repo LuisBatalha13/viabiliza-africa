@@ -14,6 +14,7 @@ from app.domain.decision.assumption_validator import (
     AssumptionStatus,
     validate_project_assumptions,
 )
+from app.domain.decision.bankability_readiness import compute_bankability_readiness
 from app.domain.decision.calculation_lineage import build_calculation_lineage
 from app.domain.decision.decision_engine import (
     DECISION_ENGINE_VERSION,

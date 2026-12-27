@@ -114,3 +114,11 @@ def post_quick_investment_screening():
     payload = request.get_json(silent=True) or {}
     data = run_quick_investment_screening(payload)
     return jsonify(data), 200
+
+
+@decision_bp.get("/<uuid:project_id>/bankability-readiness")
+@require_auth
+def get_project_bankability_readiness(project_id: UUID):
+    """Calcula o Bankability Readiness Score (0–100) + Checklist Data Room (DealRoom-style)."""
+    data = _service().get_bankability_readiness(g.current_user.id, project_id)
+    return jsonify(data), 200

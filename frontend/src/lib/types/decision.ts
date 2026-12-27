@@ -250,3 +250,27 @@ export interface QuickScreeningResponse {
   disclaimer: string;
   prefill_project_payload: Record<string, unknown>;
 }
+
+export interface BankabilityReadinessResponse {
+  project_name: string;
+  country: string;
+  bankability_readiness_score: number;
+  readiness_tier: "PRONTO_COMITE" | "EM_PREPARACAO" | "INCOMPLETO";
+  readiness_tier_label: string;
+  pillars: {
+    data_room_documentation_35: number;
+    accounting_integrity_ssot_25: number;
+    evidence_and_benchmarks_25: number;
+    financial_stress_robustness_15: number;
+  };
+  observatory_benchmarks_matched: number;
+  document_checklist: Array<{
+    doc_key: string;
+    label: string;
+    category: string;
+    mandatory: boolean;
+    status: "VERIFIED" | "MISSING";
+  }>;
+  missing_mandatory_docs: string[];
+  disclaimer: string;
+}

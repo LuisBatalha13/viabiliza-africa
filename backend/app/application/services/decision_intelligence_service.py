@@ -15,6 +15,7 @@ from uuid import UUID
 
 from app.domain.decision.alternatives_engine import compare_investment_alternatives
 from app.domain.decision.assumption_validator import AssumptionStatus
+from app.domain.decision.bankability_readiness import compute_bankability_readiness
 from app.domain.decision.calculation_lineage import build_calculation_lineage
 from app.domain.decision.decision_engine import RISK_PROFILES, evaluate_investment_decision
 from app.domain.exceptions.domain_exceptions import ValidationError
@@ -147,6 +148,29 @@ class DecisionIntelligenceService:
                 return {"items": [], "migration_required": True}
             raise
 
+    def _lookup_observatory_fx_reference(self, country: str) -> tuple[float | None, int]:
+        """Consulta taxa de câmbio oficial D1/E4 do Observatório de Preços para o país (ponte automática)."""
+        sb = self._sb()
+        if sb is None:
+            return None, 0
+        try:
+            cc = str(country or "AO").strip().upper()[:2]
+            res = (
+                sb.table("price_canonical_aggregates")
+                .select("normalized_key,median_price_local,period_month")
+                .eq("country", cc)
+                .eq("quality_class", "D1")
+                .order("period_month", desc=True)
+                .limit(20)
+                .execute()
+            )
+            rows = get_rows(res)
+            fx_row = next((r for r in rows if r.get("normalized_key") == "wb_official_fx_lcu_per_usd"), None)
+            fx_val = float(fx_row["median_price_local"]) if fx_row and fx_row.get("median_price_local") else None
+            return fx_val, len(rows)
+        except Exception:
+            return None, 0
+
     def evaluate_project_decision(
         self,
         actor_id: UUID,
@@ -200,6 +224,7 @@ class DecisionIntelligenceService:
         currency_val = getattr(project.currency, "value", str(project.currency)) if getattr(project, "currency", None) else "AOA"
         actor_name = getattr(actor, "full_name", None) or getattr(actor, "email", None)
 
+        market_fx_ref, obs_matched = self._lookup_observatory_fx_reference(country_val)
         result = evaluate_investment_decision(
             project_name=str(getattr(project, "name", "Projecto")),
             sector=sector_val,
@@ -213,8 +238,10 @@ class DecisionIntelligenceService:
             assumption_evidences=evidences,
             reconciliation_ok=reconciliation_ok,
             risk_profile=risk_profile,
+            market_fx_reference=market_fx_ref,
             analyst_name=actor_name,
         )
+        result["observatory_benchmarks_matched"] = obs_matched
 
         # Camada C opcional: explicação narrativa Gemini estritamente vinculada ao veredicto determinístico
         ai_explanation = None
@@ -317,4 +344,73 @@ class DecisionIntelligenceService:
             summary=summary,
             initial_investment=initial_investment,
             horizon_years=horizon,
+        )
+
+    def get_bankability_readiness(self, actor_id: UUID, project_id: UUID) -> dict[str, Any]:
+        _actor, project = self._resolve_project_and_access(actor_id, project_id)
+        country_val = getattr(project.country, "value", str(project.country)) if getattr(project, "country", None) else "AO"
+        sector_val = getattr(project.sector, "value", str(project.sector)) if getattr(project, "sector", None) else "general"
+        currency_val = getattr(project.currency, "value", str(project.currency)) if getattr(project, "currency", None) else "AOA"
+        has_tax_id = bool(str(getattr(project, "company_tax_id", "") or "").strip())
+
+        cost_items_count = 0
+        try:
+            ci_repo = getattr(self._container, "cost_item_repository", None)
+            if ci_repo is not None:
+                cost_items_count = len(ci_repo.find_by_project(project_id) or [])
+        except Exception:
+            cost_items_count = 0
+
+        ev_res = self.list_assumption_evidences(actor_id, project_id)
+        evidences = ev_res.get("items") or []
+        market_fx_ref, obs_matched = self._lookup_observatory_fx_reference(country_val)
+
+        analyses = self._container.analysis_repository.find_by_project(project_id, limit=1)
+        has_analysis = bool(analyses)
+        reconciliation_ok = True
+        assumption_quality = 35.0
+        stress_resilience = 0.0
+        dscr_min = None
+        has_debt = False
+
+        if analyses:
+            latest = analyses[0]
+            assump_dict = dict(getattr(latest, "assumptions", None) or {})
+            summary = dict(getattr(latest, "indicators_summary", None) or {})
+            horizon = int(getattr(latest, "horizon_years", 5) or 5)
+            inv = float(getattr(project, "investment_amount", 0.0) or 0.0)
+            if inv <= 0 and assump_dict.get("capex_total"):
+                inv = float(assump_dict["capex_total"])
+            assumptions = FinancialAssumptions.from_dict(assump_dict)
+            has_debt = float(assumptions.debt_ratio) > 0.0
+            vdi = evaluate_investment_decision(
+                project_name=str(getattr(project, "name", "Projecto")),
+                sector=sector_val,
+                country=country_val,
+                currency=currency_val,
+                initial_investment=max(1.0, inv),
+                horizon_years=horizon,
+                assumptions=assumptions,
+                summary=summary,
+                assumption_evidences=evidences,
+                reconciliation_ok=reconciliation_ok,
+                market_fx_reference=market_fx_ref,
+            )
+            assumption_quality = float(vdi["assumptions_validation"]["quality_score_0_100"])
+            stress_resilience = float(vdi["stress_tests"]["resilience_score_0_100"])
+            dscr_min = vdi["independent_opinion"]["2_financial_rationale"].get("dscr_min")
+
+        return compute_bankability_readiness(
+            project_name=str(getattr(project, "name", "Projecto")),
+            country=country_val,
+            has_tax_id=has_tax_id,
+            has_analysis=has_analysis,
+            reconciliation_ok=reconciliation_ok,
+            cost_items_count=cost_items_count,
+            evidences_count=len(evidences),
+            assumption_quality_score=assumption_quality,
+            stress_resilience_score=stress_resilience,
+            dscr_min=dscr_min,
+            has_debt=has_debt,
+            observatory_benchmarks_matched=obs_matched,
         )
