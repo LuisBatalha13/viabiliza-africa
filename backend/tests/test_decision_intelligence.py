@@ -419,6 +419,24 @@ class TestViabilizaDecisionIntelligence(unittest.TestCase):
         self.assertGreaterEqual(len(reval["forecast_accuracy"]["deviation_drivers"]), 2)
         self.assertIn(reval["updated_vdi"]["decision"], {c.value for c in DecisionCode})
 
+    def test_sprint_c4_portfolio_capital_rationing_exact_knapsack(self) -> None:
+        from app.domain.decision.portfolio_rationing import optimize_portfolio_capital_rationing
+
+        # Orçamento 10M: A(6M, VAL 4M) + B(4M, VAL 3.5M) = 7.5M supera C(8M, VAL 6M)
+        # e exclui D (VAL negativo) e E (NO_GO)
+        projects = [
+            {"id": "A", "name": "Moagem A", "capex": 6_000_000, "vpl": 4_000_000, "dscr_min": 1.4},
+            {"id": "B", "name": "Frio B", "capex": 4_000_000, "vpl": 3_500_000, "dscr_min": 1.5},
+            {"id": "C", "name": "Cimento C", "capex": 8_000_000, "vpl": 6_000_000, "dscr_min": 1.3},
+            {"id": "D", "name": "Inviável D", "capex": 2_000_000, "vpl": -500_000, "dscr_min": 0.9},
+            {"id": "E", "name": "Sem Licença E", "capex": 2_000_000, "vpl": 5_000_000, "decision": "NO_GO"},
+        ]
+        res = optimize_portfolio_capital_rationing(projects, budget_limit=10_000_000, min_dscr=1.15, currency="USD")
+        self.assertEqual(res["method_used"], "EXACT_01_BRANCH_AND_BOUND")
+        self.assertEqual({p["id"] for p in res["selected_projects"]}, {"A", "B"})
+        self.assertEqual(res["total_portfolio_vpl"], 7_500_000.0)
+        self.assertEqual(res["budget_utilization_pct"], 100.0)
+
 
 if __name__ == "__main__":
     unittest.main()

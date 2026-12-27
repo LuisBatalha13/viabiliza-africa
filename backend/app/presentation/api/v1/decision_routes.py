@@ -17,6 +17,7 @@ from uuid import UUID
 from flask import Blueprint, g, jsonify, request
 
 from app.application.services.decision_intelligence_service import DecisionIntelligenceService
+from app.domain.decision.portfolio_rationing import optimize_portfolio_capital_rationing
 from app.domain.decision.screening_engine import run_quick_investment_screening
 from app.presentation.decorators.rbac import require_auth
 
@@ -130,4 +131,23 @@ def post_continuous_revaluation(project_id: UUID):
     """Recalcula viabilidade com dados reais de execução + Forecast Accuracy MAPE (Sprint C3)."""
     payload = request.get_json(silent=True) or {}
     data = _service().revaluate_project_with_actuals(g.current_user.id, project_id, payload)
+    return jsonify(data), 200
+
+
+@decision_bp.post("/portfolio-rationing")
+@require_auth
+def post_portfolio_capital_rationing():
+    """Optimização multi-projecto sob restrição de CAPEX (0-1 Knapsack · Sprint C4)."""
+    payload = request.get_json(silent=True) or {}
+    projects = payload.get("projects") if isinstance(payload.get("projects"), list) else []
+    budget_limit = float(payload.get("budget_limit") or 0.0)
+    min_dscr_raw = payload.get("min_dscr")
+    min_dscr = float(min_dscr_raw) if min_dscr_raw is not None else None
+    currency = str(payload.get("currency") or "USD").strip().upper()[:5]
+    data = optimize_portfolio_capital_rationing(
+        projects,
+        budget_limit=budget_limit,
+        min_dscr=min_dscr,
+        currency=currency,
+    )
     return jsonify(data), 200
