@@ -1,11 +1,15 @@
 "use client";
 
+import { useState } from "react";
+import { ShieldCheck } from "lucide-react";
+
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { tri } from "@/i18n/tri";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
 import { AnalysisAipexWowPanel } from "./analysis-aipex-wow-panel";
+import { AuditDrilldownDrawer, type AuditTarget } from "./audit-drilldown-drawer";
 import type { BenchmarkComparison, FinancialAnalysis } from "@/lib/types/analysis";
 import type { Project } from "@/lib/types/project";
 import { formatIndicatorValue, formatNumber } from "@/lib/utils/format";
@@ -39,8 +43,23 @@ export function AnalysisDetailSection({
   intlLocale,
   t,
 }: AnalysisDetailSectionProps) {
+  const [auditTarget, setAuditTarget] = useState<AuditTarget | null>(null);
+  const auditCellClass =
+    "cursor-pointer rounded transition hover:bg-emerald-50/90 hover:text-emerald-800 hover:underline decoration-dotted underline-offset-2";
+  const auditHint = tri(
+    locale,
+    "Clique para auditar fórmula, parcelas e factura pro-forma / orçamento na nuvem",
+    "Click to audit formula, cost lines & cloud supporting document",
+    "Cliquez pour auditer la formule et la pièce justificative",
+  );
+
   return (
     <div className="grid gap-4 xl:grid-cols-2">
+      <AuditDrilldownDrawer
+        projectId={project.id}
+        target={auditTarget}
+        onClose={() => setAuditTarget(null)}
+      />
       <AnalysisAipexWowPanel
         latest={latest}
         currency={project.currency}
@@ -91,40 +110,106 @@ export function AnalysisDetailSection({
                       <td className="p-2 font-medium">
                         {year === 0 ? t("analysis.investment") : year}
                       </td>
-                      <td className="p-2">
+                      <td
+                        className={cn("p-2", auditCellClass)}
+                        title={auditHint}
+                        onClick={() =>
+                          setAuditTarget({
+                            lineKey: "dre.revenue",
+                            label: tri(locale, "Receita Operacional", "Operating Revenue", "Revenu"),
+                            year,
+                            value: latest.cash_flows!.revenue[index],
+                          })
+                        }
+                      >
                         {formatIndicatorValue(
                           latest.cash_flows!.revenue[index],
                           project.currency,
                           intlLocale,
                         )}
                       </td>
-                      <td className="p-2">
+                      <td
+                        className={cn("p-2", auditCellClass)}
+                        title={auditHint}
+                        onClick={() =>
+                          setAuditTarget({
+                            lineKey: "dre.opex",
+                            label: "OPEX",
+                            year,
+                            value: latest.cash_flows!.opex[index],
+                          })
+                        }
+                      >
                         {formatIndicatorValue(
                           latest.cash_flows!.opex[index],
                           project.currency,
                           intlLocale,
                         )}
                       </td>
-                      <td className="p-2">
+                      <td
+                        className={cn("p-2", auditCellClass)}
+                        title={auditHint}
+                        onClick={() =>
+                          setAuditTarget({
+                            lineKey: "dre.ebitda",
+                            label: "EBITDA",
+                            year,
+                            value: latest.cash_flows!.ebitda[index],
+                          })
+                        }
+                      >
                         {formatIndicatorValue(
                           latest.cash_flows!.ebitda[index],
                           project.currency,
                           intlLocale,
                         )}
                       </td>
-                      <td className="p-2">
+                      <td
+                        className={cn("p-2", auditCellClass)}
+                        title={auditHint}
+                        onClick={() =>
+                          setAuditTarget({
+                            lineKey: "cashflow.fcf",
+                            label: "CFADS",
+                            year,
+                            value: cfads ?? null,
+                          })
+                        }
+                      >
                         {cfads != null
                           ? formatIndicatorValue(cfads, project.currency, intlLocale)
                           : "—"}
                       </td>
-                      <td className="p-2 font-semibold">
+                      <td
+                        className={cn("p-2 font-semibold", auditCellClass)}
+                        title={auditHint}
+                        onClick={() =>
+                          setAuditTarget({
+                            lineKey: year === 0 ? "cashflow.capex" : "cashflow.fcf",
+                            label: year === 0 ? "CAPEX Inicial (Ano 0)" : "FCFF",
+                            year,
+                            value: latest.cash_flows!.free_cash_flow[index],
+                          })
+                        }
+                      >
                         {formatIndicatorValue(
                           latest.cash_flows!.free_cash_flow[index],
                           project.currency,
                           intlLocale,
                         )}
                       </td>
-                      <td className="p-2 font-medium">
+                      <td
+                        className={cn("p-2 font-medium", auditCellClass)}
+                        title={auditHint}
+                        onClick={() =>
+                          setAuditTarget({
+                            lineKey: "kpi.dscr_min",
+                            label: "DSCR",
+                            year,
+                            value: dscr ?? null,
+                          })
+                        }
+                      >
                         {dscr != null ? formatNumber(dscr, "x", intlLocale) : "—"}
                       </td>
                     </tr>
@@ -156,10 +241,16 @@ export function AnalysisDetailSection({
             }
             description={tri(
               locale,
-              "Equilíbrio contabilístico integral ao longo do horizonte temporal (Activo = Capital Próprio + Passivo).",
-              "Accounting identity check across the full projection horizon (Assets = Equity + Liabilities).",
-              "Équilibre comptable intégral sur l'horizon de projection (Actif = Capitaux Propres + Passif).",
+              "Equilíbrio contabilístico integral (Activo = Capital Próprio + Passivo). Clique em qualquer célula para rastrear a fórmula, parcelas e documentos na nuvem.",
+              "Accounting identity check (Assets = Equity + Liabilities). Click any cell to audit its formula, cost lines & cloud supporting documents.",
+              "Équilibre comptable intégral (Actif = Capitaux Propres + Passif). Cliquez sur une cellule pour l'auditer.",
             )}
+            action={
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
+                <ShieldCheck className="h-3 w-3" />
+                {tri(locale, "Auditoria por Clique", "Click-to-Source Audit", "Audit par Clic")}
+              </span>
+            }
           />
           <ProjectScrollPanel maxHeight="max-h-[min(48vh,440px)]">
             <table className="min-w-full text-xs">
@@ -239,7 +330,18 @@ export function AnalysisDetailSection({
                     key: "balance_diff" as const,
                     bold: false,
                   },
-                ].map((item) => (
+                ].map((item) => {
+                  const lineKeyMap: Record<string, string> = {
+                    non_current_net: "balance_sheet.fixed_assets",
+                    current_assets: "balance_sheet.working_capital",
+                    total_assets: "balance_sheet.total_assets",
+                    total_equity: "balance_sheet.equity",
+                    debt_long_term: "balance_sheet.debt",
+                    current_liabilities: "balance_sheet.working_capital",
+                    total_equity_and_liabilities: "balance_sheet.total_assets",
+                    balance_diff: "balance_sheet.total_assets",
+                  };
+                  return (
                   <tr
                     key={item.key}
                     className={cn(
@@ -249,12 +351,25 @@ export function AnalysisDetailSection({
                   >
                     <td className="p-2">{item.label}</td>
                     {latest.cash_flows!.balance_sheet!.map((row) => (
-                      <td key={row.year} className="p-2 text-right tabular-nums">
+                      <td
+                        key={row.year}
+                        className={cn("p-2 text-right tabular-nums", auditCellClass)}
+                        title={auditHint}
+                        onClick={() =>
+                          setAuditTarget({
+                            lineKey: lineKeyMap[item.key] ?? "balance_sheet.total_assets",
+                            label: item.label,
+                            year: row.year,
+                            value: Number(row[item.key]),
+                          })
+                        }
+                      >
                         {formatIndicatorValue(row[item.key], project.currency, intlLocale)}
                       </td>
                     ))}
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </ProjectScrollPanel>

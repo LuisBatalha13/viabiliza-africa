@@ -14,9 +14,11 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request
 
+from app.application.services.audit_trail_service import AuditTrailService, MAX_SOURCE_DOC_BYTES
 from app.application.services.decision_intelligence_service import DecisionIntelligenceService
+from app.infrastructure.security.input_sanitizers import read_upload_bounded
 from app.domain.decision.portfolio_rationing import optimize_portfolio_capital_rationing
 from app.domain.decision.screening_engine import run_quick_investment_screening
 from app.presentation.decorators.rbac import require_auth
@@ -149,4 +151,122 @@ def post_portfolio_capital_rationing():
         min_dscr=min_dscr,
         currency=currency,
     )
+    return jsonify(data), 200
+
+
+# ── Auditoria por Clique (Click-to-Source) & Cofre Documental (Data Room) ──
+
+
+def _audit_service() -> AuditTrailService:
+    container: Container = decision_bp.container  # type: ignore[attr-defined]
+    return AuditTrailService(container)
+
+
+@decision_bp.get("/<uuid:project_id>/audit-trail")
+@require_auth
+def get_project_cell_audit_trail(project_id: UUID):
+    """Rastreia uma célula do Balanço/DRE/Fluxo/KPIs até fórmula, parcelas e documentos na nuvem."""
+    line_key = str(request.args.get("line_key") or "general.supporting").strip()
+    year_raw = request.args.get("year")
+    val_raw = request.args.get("value")
+    try:
+        year = int(year_raw) if year_raw not in (None, "") else None
+    except (TypeError, ValueError):
+        year = None
+    try:
+        cell_value = float(val_raw) if val_raw not in (None, "") else None
+    except (TypeError, ValueError):
+        cell_value = None
+    data = _audit_service().get_cell_audit_trail(
+        g.current_user.id,
+        project_id,
+        line_key=line_key,
+        year=year,
+        cell_value=cell_value,
+    )
+    return jsonify(data), 200
+
+
+@decision_bp.get("/<uuid:project_id>/source-documents")
+@require_auth
+def list_project_source_documents(project_id: UUID):
+    """Lista os documentos de suporte (pro-formas, orçamentos, facturas, contratos) do Data Room."""
+    cid_raw = request.args.get("cost_item_id")
+    cost_item_id = UUID(cid_raw) if cid_raw else None
+    line_key = (request.args.get("statement_line_key") or "").strip() or None
+    data = _audit_service().list_documents(
+        g.current_user.id,
+        project_id,
+        cost_item_id=cost_item_id,
+        statement_line_key=line_key,
+    )
+    return jsonify(data), 200
+
+
+@decision_bp.post("/<uuid:project_id>/source-documents")
+@require_auth
+def upload_project_source_document(project_id: UUID):
+    """Carrega documento de suporte (PDF, PNG/JPG, Excel/CSV até 10MB) para o cofre privado na nuvem."""
+    if "file" not in request.files:
+        return jsonify({"error": {"code": "validation_error", "message": "Envie o ficheiro no campo 'file'."}}), 400
+    f = request.files["file"]
+    try:
+        raw_bytes = read_upload_bounded(f, max_bytes=MAX_SOURCE_DOC_BYTES)
+    except ValueError as exc:
+        return jsonify({"error": {"code": "validation_error", "message": str(exc)}}), 400
+
+    form = request.form
+    cid_raw = (form.get("cost_item_id") or "").strip()
+    cost_item_id = UUID(cid_raw) if cid_raw else None
+    amt_raw = (form.get("amount") or "").strip()
+    try:
+        amount = float(amt_raw) if amt_raw else None
+    except ValueError:
+        amount = None
+
+    data = _audit_service().upload_document(
+        g.current_user.id,
+        getattr(g.current_user, "email", None),
+        project_id,
+        filename=f.filename or "documento.pdf",
+        content_type=f.mimetype or "application/octet-stream",
+        raw_bytes=raw_bytes,
+        title=form.get("title"),
+        doc_type=form.get("doc_type") or "proforma",
+        statement_line_key=form.get("statement_line_key") or "general.supporting",
+        cost_item_id=cost_item_id,
+        supplier_name=form.get("supplier_name"),
+        document_date=form.get("document_date"),
+        amount=amount,
+        currency=form.get("currency"),
+        evidence_level=form.get("evidence_level") or "E1",
+        notes=form.get("notes"),
+    )
+    return jsonify(data), 201
+
+
+@decision_bp.get("/<uuid:project_id>/source-documents/<uuid:doc_id>/download")
+@require_auth
+def download_project_source_document(project_id: UUID, doc_id: UUID):
+    """Serve o ficheiro original (inline preview ou download) após validação de autorização."""
+    meta, raw_bytes = _audit_service().download_document(g.current_user.id, project_id, doc_id)
+    inline = str(request.args.get("inline") or "").strip().lower() in ("1", "true", "yes")
+    disp = "inline" if inline else "attachment"
+    filename = str(meta.get("filename") or "documento.pdf").replace('"', "")
+    return Response(
+        raw_bytes,
+        mimetype=str(meta.get("content_type") or "application/octet-stream"),
+        headers={
+            "Content-Disposition": f'{disp}; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+            "X-Document-SHA256": str(meta.get("file_sha256") or ""),
+        },
+    )
+
+
+@decision_bp.delete("/<uuid:project_id>/source-documents/<uuid:doc_id>")
+@require_auth
+def delete_project_source_document(project_id: UUID, doc_id: UUID):
+    """Remove documento de suporte do cofre do projecto."""
+    data = _audit_service().delete_document(g.current_user.id, project_id, doc_id)
     return jsonify(data), 200

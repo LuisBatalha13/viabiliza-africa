@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { DataRoomPanel } from "./data-room-panel";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 import { decisionApi } from "@/lib/api/decision-api";
@@ -132,6 +133,9 @@ export function BankabilityReadinessPanel({ projectId }: { projectId: string }) 
           <p className="text-[10px] text-zinc-500">{data.disclaimer}</p>
         </div>
       ) : null}
+      <div className="pt-2">
+        <DataRoomPanel projectId={projectId} />
+      </div>
     </Card>
   );
 }
