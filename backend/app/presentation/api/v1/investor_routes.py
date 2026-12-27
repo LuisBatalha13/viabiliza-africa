@@ -11,7 +11,6 @@ from flask import Blueprint, g, jsonify, request
 
 from app.di.container import Container
 from app.domain.enums.user_role import UserRole
-from app.infrastructure.supabase.client import get_supabase_client
 from app.presentation.decorators.rbac import require_auth
 
 logger = logging.getLogger(__name__)
@@ -56,7 +55,8 @@ VALID_INSTRUMENTS = frozenset({"debt", "equity", "mezzanine", "leasing", "co_inv
 
 
 def _sb():
-    sb = get_supabase_client()
+    container: Container | None = getattr(investor_bp, "container", None)
+    sb = getattr(container, "supabase_client", None) if container is not None else None
     if sb is None:
         raise RuntimeError("Supabase client indisponível")
     return sb

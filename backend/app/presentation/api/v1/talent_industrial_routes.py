@@ -19,7 +19,6 @@ from app.domain.catalog.industrial_oem_catalog import (
     simulate_tripartite_leasing,
 )
 from app.domain.enums.user_role import UserRole
-from app.infrastructure.supabase.client import get_supabase_client
 from app.presentation.decorators.rbac import require_auth
 
 logger = logging.getLogger(__name__)
@@ -50,7 +49,8 @@ EDUCATION_ORIGINS = ("national_university", "technical_center", "foreign_univers
 
 
 def _sb():
-    sb = get_supabase_client()
+    container = getattr(talent_bp, "container", None) or getattr(industrial_bp, "container", None)
+    sb = getattr(container, "supabase_client", None) if container is not None else None
     if sb is None:
         raise RuntimeError("Supabase client indisponível")
     return sb

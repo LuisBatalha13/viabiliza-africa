@@ -129,9 +129,10 @@ def _has_active_financing_access(
             pass
     # 2. Investidor (institucional ou individual) com compromisso/financiamento activo no Banco de Projectos (SQL 085)
     try:
-        from app.infrastructure.supabase.client import get_supabase_client
+        from flask import current_app
 
-        sb = get_supabase_client()
+        container = current_app.extensions.get("container")
+        sb = getattr(container, "supabase_client", None) if container is not None else None
         if sb is not None:
             res = (
                 sb.table("deal_room_interests")

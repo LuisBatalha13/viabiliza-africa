@@ -638,9 +638,8 @@ def _log_outreach_record(
     metadata: dict | None = None,
 ) -> None:
     try:
-        from app.infrastructure.supabase.client import get_supabase_client
-
-        sb = get_supabase_client()
+        container: Container | None = getattr(command_center_bp, "container", None)
+        sb = getattr(container, "supabase_client", None) if container is not None else None
         if sb is not None:
             sb.table("partnership_outreach_logs").insert(
                 {
