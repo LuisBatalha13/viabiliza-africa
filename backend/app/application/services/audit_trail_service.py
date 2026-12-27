@@ -198,7 +198,8 @@ class AuditTrailService:
         ]
 
         analysis_repo = getattr(self._container, "analysis_repository", None)
-        latest = analysis_repo.find_latest_by_project(project_id) if analysis_repo is not None else None
+        analyses = analysis_repo.find_by_project(project_id, limit=1) if analysis_repo is not None else []
+        latest = analyses[0] if analyses else None
         assumptions = latest.assumptions if latest and isinstance(latest.assumptions, dict) else {}
 
         source_docs = self._repo.list_by_project(project_id, include_signed_urls=True)
