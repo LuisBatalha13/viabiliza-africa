@@ -178,7 +178,17 @@ export function InvestorDealRoomPage() {
             provisionamento imediato do <strong>InvestControl 360</strong> assim que o projecto é financiado.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href="/talento">
+            <Button variant="outline" size="sm">
+              <Users className="mr-1.5 h-4 w-4" /> Talento 80–95%
+            </Button>
+          </Link>
+          <Link href="/ponte-industrial">
+            <Button variant="outline" size="sm">
+              Ponte Industrial
+            </Button>
+          </Link>
           <Link href="/financiador">
             <Button variant="outline" size="sm">
               <Landmark className="mr-1.5 h-4 w-4" /> Portal Bancário

@@ -45,6 +45,7 @@ from app.presentation.api.v1.daas_routes import daas_bp
 from app.presentation.api.v1.gov_impact_routes import gov_impact_bp
 from app.presentation.api.v1.investor_routes import investor_bp
 from app.presentation.api.v1.privacy_routes import privacy_bp
+from app.presentation.api.v1.talent_industrial_routes import industrial_bp, talent_bp
 from app.presentation.api.v1.tts_routes import tts_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
@@ -116,6 +117,8 @@ def create_app(config: Config | None = None) -> Flask:
     gov_impact_bp.container = container  # type: ignore[attr-defined]
     investor_bp.container = container  # type: ignore[attr-defined]
     privacy_bp.container = container  # type: ignore[attr-defined]
+    talent_bp.container = container  # type: ignore[attr-defined]
+    industrial_bp.container = container  # type: ignore[attr-defined]
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
@@ -155,6 +158,8 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(gov_impact_bp)
     app.register_blueprint(investor_bp)
     app.register_blueprint(privacy_bp)
+    app.register_blueprint(talent_bp)
+    app.register_blueprint(industrial_bp)
     app.register_blueprint(tts_bp)
 
     register_error_handlers(app)
