@@ -18,6 +18,10 @@ from flask import Blueprint, Response, g, jsonify, request
 
 from app.application.services.audit_trail_service import AuditTrailService, MAX_SOURCE_DOC_BYTES
 from app.application.services.decision_intelligence_service import DecisionIntelligenceService
+from app.domain.financial.comfar_periodicity_engine import (
+    build_comfar_periodic_excel,
+    compute_comfar_periodic_schedule,
+)
 from app.infrastructure.security.input_sanitizers import read_upload_bounded
 from app.domain.decision.portfolio_rationing import optimize_portfolio_capital_rationing
 from app.domain.decision.screening_engine import run_quick_investment_screening
@@ -270,3 +274,52 @@ def delete_project_source_document(project_id: UUID, doc_id: UUID):
     """Remove documento de suporte do cofre do projecto."""
     data = _audit_service().delete_document(g.current_user.id, project_id, doc_id)
     return jsonify(data), 200
+
+
+@decision_bp.post("/<uuid:project_id>/comfar-schedule")
+@require_auth
+def post_project_comfar_schedule(project_id: UUID):
+    """Gera matriz periódica UNIDO COMFAR (Mensal/Trimestral/Anual/Híbrido + IDC + Sazonalidade) em JSON ou Excel."""
+    container: Container = decision_bp.container  # type: ignore[attr-defined]
+    ctx = container.project_context_resolver.resolve(g.current_user.id, project_id)
+    if not container.analysis_access_policy.can_view_analysis(
+        ctx.actor, ctx.project, is_shared=bool(getattr(ctx, "is_shared", False))
+    ):
+        return jsonify({"error": {"code": "forbidden", "message": "Sem permissão para este projecto."}}), 403
+
+    project = ctx.project
+    ccy = project.currency.value if hasattr(project.currency, "value") else str(project.currency or "AOA")
+    analyses = container.analysis_repository.find_by_project(project_id, limit=1)
+    assump = analyses[0].assumptions if analyses and isinstance(analyses[0].assumptions, dict) else {}
+
+    body = request.get_json(silent=True) or {}
+    schedule = compute_comfar_periodic_schedule(
+        project_name=project.name,
+        currency=ccy,
+        periodicity=str(body.get("periodicity") or "quarterly"),
+        horizon_years=int(body.get("horizon_years") or getattr(project, "horizon_years", 5) or 5),
+        initial_investment=float(body.get("initial_investment") or getattr(project, "investment_amount", 0) or assump.get("capex_total") or 1_000_000),
+        annual_revenue_year1=float(body.get("annual_revenue_year1") or assump.get("annual_revenue_year1") or 1_200_000),
+        annual_opex_year1=float(body.get("annual_opex_year1") or assump.get("annual_opex_year1") or 750_000),
+        revenue_growth_pct=float(body.get("revenue_growth_pct") if body.get("revenue_growth_pct") is not None else (assump.get("revenue_growth_rate") or 6.0)),
+        opex_growth_pct=float(body.get("opex_growth_pct") if body.get("opex_growth_pct") is not None else (assump.get("opex_growth_rate") or 4.5)),
+        discount_rate_pct=float(body.get("discount_rate_pct") if body.get("discount_rate_pct") is not None else (assump.get("discount_rate") or 14.0)),
+        tax_rate_pct=float(body.get("tax_rate_pct") if body.get("tax_rate_pct") is not None else (assump.get("tax_rate") or 25.0)),
+        debt_ratio_pct=float(body.get("debt_ratio_pct") if body.get("debt_ratio_pct") is not None else (assump.get("debt_ratio") or 40.0)),
+        interest_rate_pct=float(body.get("interest_rate_pct") if body.get("interest_rate_pct") is not None else (assump.get("interest_rate") or 12.0)),
+        construction_months=int(body.get("construction_months") or 0),
+        capitalize_idc=bool(body.get("capitalize_idc", True)),
+        seasonality_profile=str(body.get("seasonality_profile") or "uniform"),
+    )
+
+    fmt = (request.args.get("format") or "json").strip().lower()
+    if fmt == "xlsx":
+        xlsx_bytes = build_comfar_periodic_excel(schedule)
+        return Response(
+            xlsx_bytes,
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="Viabiliza_COMFAR_{schedule["periodicity"]}_{project_id}.xlsx"'
+            },
+        )
+    return jsonify(schedule), 200

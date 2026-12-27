@@ -10,6 +10,7 @@ import { tri } from "@/i18n/tri";
 import { ProjectScrollPanel } from "@/features/projects/components/project-scroll-panel";
 import { AnalysisAipexWowPanel } from "./analysis-aipex-wow-panel";
 import { AuditDrilldownDrawer, type AuditTarget } from "./audit-drilldown-drawer";
+import { ComfarPeriodicityPanel } from "./comfar-periodicity-panel";
 import type { BenchmarkComparison, FinancialAnalysis } from "@/lib/types/analysis";
 import type { Project } from "@/lib/types/project";
 import { formatIndicatorValue, formatNumber } from "@/lib/utils/format";
@@ -429,6 +430,7 @@ export function AnalysisDetailSection({
           />
         </Card>
       ) : null}
+      <ComfarPeriodicityPanel projectId={project.id} currency={project.currency} />
     </div>
   );
 }

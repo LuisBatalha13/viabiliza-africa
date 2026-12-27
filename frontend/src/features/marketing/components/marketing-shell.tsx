@@ -60,6 +60,11 @@ export function MarketingShell({
                     </Link>
                   </li>
                   <li>
+                    <Link href="/dados-api" className="transition hover:text-[#047857]">
+                      {t3("API de Dados (DaaS)", "Data API (DaaS)", "API Données (DaaS)")}
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/#funcionalidades" className="transition hover:text-[#047857]">
                       {t3("Funcionalidades", "Features", "Fonctionnalités")}
                     </Link>
