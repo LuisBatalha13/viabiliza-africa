@@ -254,6 +254,7 @@ class DecideProjectFinancingUseCase:
             metadata={"decision": code, "project_name": project.name},
         )
 
+        investcontrol_activated = False
         if workflow_status == "active" and self._activate_ic is not None:
             try:
                 self._activate_ic.execute(
@@ -262,15 +263,24 @@ class DecideProjectFinancingUseCase:
                     approval_source="financier_approval",
                     notes=notes,
                 )
-            except Exception:
-                pass
+                investcontrol_activated = True
+            except Exception as exc:
+                import logging
 
-        return _financing_output(
+                logging.getLogger(__name__).warning(
+                    "Auto-activação InvestControl 360 após aprovação bancária falhou (project=%s): %s",
+                    project.id,
+                    exc,
+                )
+
+        out = _financing_output(
             updated,
             project_name=project.name,
             company_name=project.company_name,
             sector=project.sector.value,
         )
+        out["investcontrol_activated"] = investcontrol_activated
+        return out
 
 
 class ListProjectFinancingsUseCase:

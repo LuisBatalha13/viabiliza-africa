@@ -8,6 +8,7 @@ class UserRole(str, Enum):
     FINANCIAL = "financial"
     USER = "user"
     BANK = "bank"
+    INVESTOR = "investor"
 
     @classmethod
     def values(cls) -> list[str]:

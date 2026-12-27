@@ -6,7 +6,9 @@ import {
   Building2,
   Eye,
   EyeOff,
+  FileDown,
   Handshake,
+  Mail,
   Paperclip,
   Plus,
   Trash2,
@@ -27,6 +29,7 @@ import {
   type PartnershipStatus,
   type PartnerType,
 } from "@/lib/api/partnerships-api";
+import { partnershipOutreachApi } from "@/lib/api/investor-outreach-api";
 import { PartnershipAttachmentsModal } from "@/features/partnerships/components/partnership-attachments-modal";
 
 const PARTNER_TYPE_LABELS: Array<{ id: PartnerType; pt: string; en: string; fr: string }> = [
@@ -84,6 +87,42 @@ export function PartnershipsManagerCard({
   const [notes, setNotes] = useState("");
 
   const [attTarget, setAttTarget] = useState<InstitutionalPartnership | null>(null);
+  const [outreachBusyId, setOutreachBusyId] = useState<string | null>(null);
+
+  async function handleDownloadOficio(item: InstitutionalPartnership) {
+    setOutreachBusyId(item.id);
+    try {
+      const fn = await partnershipOutreachApi.downloadOficioPdf(item.id);
+      toast.success(t3(`Ofício PDF gerado: ${fn}`, `Official PDF generated: ${fn}`, `Courrier PDF généré: ${fn}`));
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : t3("Erro ao gerar Ofício PDF", "Error generating PDF", "Erreur PDF"));
+    } finally {
+      setOutreachBusyId(null);
+    }
+  }
+
+  async function handleSendOutreachEmail(item: InstitutionalPartnership) {
+    if (!item.contact_email || !item.contact_email.includes("@")) {
+      toast.error(t3("Esta instituição não tem email de contacto válido.", "Missing valid contact email.", "Email de contact invalide."));
+      return;
+    }
+    setOutreachBusyId(item.id);
+    try {
+      const res = await partnershipOutreachApi.sendOutreachEmail(item.id);
+      toast.success(
+        t3(
+          `Ofício ${res.document_ref_code} enviado por email para ${res.recipient_email}!`,
+          `Letter ${res.document_ref_code} emailed to ${res.recipient_email}!`,
+          `Courrier ${res.document_ref_code} envoyé à ${res.recipient_email}!`
+        )
+      );
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t3("Erro ao enviar email institucional", "Error sending email", "Erreur d'envoi"));
+    } finally {
+      setOutreachBusyId(null);
+    }
+  }
 
   const loadList = useCallback(async () => {
     setLoading(true);
@@ -460,6 +499,32 @@ export function PartnershipsManagerCard({
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {mode === "admin" && canEdit ? (
+                          <>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={outreachBusyId === item.id}
+                              onClick={() => void handleDownloadOficio(item)}
+                              title={t3("Gerar Ofício PDF Timbrado com Políticas Institucionais", "Generate Official Letterhead PDF", "Générer Courrier PDF")}
+                            >
+                              <FileDown className="h-3 w-3 text-emerald-700" />
+                              {t3("Ofício PDF", "Letter PDF", "PDF")}
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={outreachBusyId === item.id || !item.contact_email}
+                              onClick={() => void handleSendOutreachEmail(item)}
+                              title={t3("Enviar Ofício PDF por Email SMTP", "Send Official Letter via Email", "Envoyer par Email")}
+                            >
+                              <Mail className="h-3 w-3 text-sky-700" />
+                              {t3("Enviar Email", "Send Email", "Email")}
+                            </Button>
+                          </>
+                        ) : null}
                         <Button type="button" size="sm" variant="outline" onClick={() => setAttTarget(item)}>
                           <Paperclip className="h-3 w-3" />
                           {t3("Anexos", "Docs", "Pièces")} ({item.attachments_count ?? 0})

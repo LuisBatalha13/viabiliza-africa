@@ -110,6 +110,46 @@ def _serialize_change(c) -> dict:
     }
 
 
+def _has_active_financing_access(
+    actor: Any,
+    project_id: UUID,
+    financing_repo: IProjectFinancingRepository | None = None,
+) -> bool:
+    """Verifica se o Banco ou Investidor financiou activamente o projecto (acesso automático ao InvestControl 360)."""
+    if not getattr(actor, "is_active", False):
+        return False
+    # 1. Banco comercial/fomento com financiamento activo
+    if actor.role == UserRole.BANK and financing_repo is not None and getattr(actor, "bank_code", None):
+        try:
+            rows = financing_repo.find_by_project(project_id, active_only=True)
+            for row in rows:
+                if row.is_portfolio_active() and row.bank_code.lower() == str(actor.bank_code).lower():
+                    return True
+        except Exception:
+            pass
+    # 2. Investidor (institucional ou individual) com compromisso/financiamento activo no Banco de Projectos (SQL 085)
+    try:
+        from app.infrastructure.supabase.client import get_supabase_client
+
+        sb = get_supabase_client()
+        if sb is not None:
+            res = (
+                sb.table("deal_room_interests")
+                .select("id")
+                .eq("project_id", str(project_id))
+                .eq("investor_user_id", str(actor.id))
+                .eq("investcontrol_granted", True)
+                .in_("status", ["committed", "funded"])
+                .limit(1)
+                .execute()
+            )
+            if res.data:
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def _can_write_investcontrol(
     ctx: Any,
     capability_policy: SharedProjectCapabilityPolicy | None,
@@ -189,9 +229,14 @@ class ApproveStudyAndActivateInvestControlUseCase:
         language: str = "pt",
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
-        if not _can_write_investcontrol(ctx, self._caps, ProjectCapability.EDIT_PROJECT.value):
-            raise AuthorizationError("Sem permissão para aprovar e activar InvestControl 360 neste projecto")
-        self._ensure_entitlement(ctx.actor, project_id)
+        is_financing_trigger = approval_source in ("financier_approval", "investor_approval")
+        if not is_financing_trigger:
+            if not _can_write_investcontrol(ctx, self._caps, ProjectCapability.EDIT_PROJECT.value):
+                raise AuthorizationError("Sem permissão para aprovar e activar InvestControl 360 neste projecto")
+            self._ensure_entitlement(ctx.actor, project_id)
+        elif ctx.actor.role not in (UserRole.ADMIN, UserRole.BANK, UserRole.INVESTOR) and ctx.project.owner_id != ctx.actor.id:
+            if not _has_active_financing_access(ctx.actor, project_id):
+                raise AuthorizationError("Sem permissão de financiamento para activar InvestControl 360 neste projecto")
 
         tasks = self._tasks.find_by_project(project_id)
         if seed_wbs_if_empty and not tasks:
@@ -299,7 +344,8 @@ class GetInvestControlDashboardUseCase:
 
     def execute(self, *, actor_id: UUID, project_id: UUID, language: str = "pt") -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
-        if not self._policy.can_view(ctx.actor, ctx.project, is_shared=ctx.is_shared):
+        has_financing_access = _has_active_financing_access(ctx.actor, project_id, self._financing)
+        if not self._policy.can_view(ctx.actor, ctx.project, is_shared=ctx.is_shared) and not has_financing_access:
             raise AuthorizationError("Sem acesso ao Terminal InvestControl 360 deste projecto")
         can_edit = _can_write_investcontrol(
             ctx,
@@ -486,7 +532,7 @@ class ListInvestControlPortfolioUseCase:
                 if (is_admin or proj.owner_id == actor_id)
                 else (self._shares.find_by_project_and_user(proj.id, actor_id) is not None)
             )
-            if not self._policy.can_view(actor, proj, is_shared=is_shared):
+            if not self._policy.can_view(actor, proj, is_shared=is_shared) and not _has_active_financing_access(actor, proj.id):
                 continue
             tasks = self._tasks.find_by_project(proj.id)
             logs = self._ic.list_progress_logs(proj.id, limit=100)
@@ -745,8 +791,12 @@ class DecideChangeRequestUseCase:
         decision_notes: str | None = None,
     ) -> dict:
         ctx = self._ctx.resolve(actor_id, project_id)
-        if not (ctx.actor.role in (UserRole.ADMIN, UserRole.BANK) or ctx.project.owner_id == ctx.actor.id):
-            raise AuthorizationError("Apenas o promotor responsável, banco ou administrador pode decidir Change Orders")
+        if not (
+            ctx.actor.role in (UserRole.ADMIN, UserRole.BANK, UserRole.INVESTOR)
+            or ctx.project.owner_id == ctx.actor.id
+            or _has_active_financing_access(ctx.actor, project_id)
+        ):
+            raise AuthorizationError("Apenas o promotor responsável, banco, investidor ou administrador pode decidir Change Orders")
         cr = self._ic.get_change_request(change_id)
         if cr is None or cr.project_id != project_id:
             raise EntityNotFoundError("ChangeRequest", str(change_id))

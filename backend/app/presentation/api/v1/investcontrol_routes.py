@@ -147,7 +147,7 @@ def create_investcontrol_change(project_id: UUID):
 
 
 @investcontrol_bp.patch("/api/v1/projects/<uuid:project_id>/investcontrol/change-requests/<uuid:change_id>")
-@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER, UserRole.BANK)
+@require_roles(UserRole.ADMIN, UserRole.FINANCIAL, UserRole.USER, UserRole.BANK, UserRole.INVESTOR)
 def decide_investcontrol_change(project_id: UUID, change_id: UUID):
     """Aprova ou rejeita pedido de alteração (Change Order)."""
     try:

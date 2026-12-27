@@ -550,7 +550,44 @@ export function InstitutionalDossierPage() {
                   </p>
                 </div>
 
-                <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-[11px] leading-relaxed text-amber-950">
+                <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 text-[11px] leading-relaxed text-emerald-950">
+                  <p className="font-bold">
+                    {t3(
+                      "Carta de Políticas Institucionais (2027–2028)",
+                      "Institutional Policy Charter (2027–2028)",
+                      "Charte des Politiques Institutionnelles (2027–2028)",
+                    )}
+                  </p>
+                  <ul className="mt-2 list-disc space-y-1 pl-4">
+                    <li>
+                      <strong>{t3("POL-01 · Independência VDI:", "POL-01 · VDI Independence:", "POL-01 · Indépendance VDI:")}</strong>{" "}
+                      {t3("Não fazemos os números justificar decisões; fazemos as evidências orientar decisões.", "Evidence drives decisions — never convenience.", "Les preuves guident les décisions.")}
+                    </li>
+                    <li>
+                      <strong>{t3("POL-02 · Viabiliza+ Investor & InvestControl 360:", "POL-02 · Viabiliza+ Investor & InvestControl 360:", "POL-02 · Viabiliza+ Investor & InvestControl 360:")}</strong>{" "}
+                      {t3("Investidores institucionais e individuais (nacionais/internacionais) recebem acesso automático ao InvestControl 360 após financiamento.", "Institutional and individual investors get automatic InvestControl 360 access upon funding.", "Accès automatique à InvestControl 360 dès le financement.")}
+                    </li>
+                    <li>
+                      <strong>{t3("POL-03 · Pacto Talento Nacional (80%–95%) & Ponte Prática:", "POL-03 · National Talent Pact (80%–95%):", "POL-03 · Pacte Talent National (80%–95%):")}</strong>{" "}
+                      {t3("Projectos financiados dotados com 80%–95% de engenheiros e quadros nacionais com prática prévia via Ordens (OEAng, OEA, OCPCA), Universidades e Centros Técnicos sob consentimento Opt-In (Lei 22/11 e 30 países).", "Funded projects staffed 80%–95% with qualified national engineers/managers via Professional Orders & Universities under strict Opt-In DPA compliance.", "80%–95% de talents nationaux qualifiés via Ordres Professionnels et Universités (Opt-In).")}
+                    </li>
+                    <li>
+                      <strong>{t3("POL-04 · Ponte Industrial & Leasing Tripartido (China → Angola/SADC):", "POL-04 · Industrial Bridge & Tripartite Leasing:", "POL-04 · Pont Industriel & Leasing Tripartite:")}</strong>{" "}
+                      {t3("Equipamentos OEM verificados (SGS/BV, kit peças 24 meses) para os 4 sectores produtivos, com cálculo aduaneiro VCI, formação local e Leasing Tripartido com bancos/DFIs.", "Verified OEM machinery (SGS/BV, 24-month spare parts) for all 4 productive sectors with VCI customs modeling and Tripartite Bank/DFI Leasing.", "Équipements OEM vérifiés (SGS/BV) avec calcul douanier VCI et Leasing Tripartite.")}
+                    </li>
+                  </ul>
+                  <div className="mt-3 print:hidden">
+                    <Link
+                      href="/investidor"
+                      className="inline-flex items-center gap-1.5 font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950"
+                    >
+                      {t3("Aceder ao Banco de Projectos (Viabiliza+ Investor)", "Open Deal Room (Viabiliza+ Investor)", "Ouvrir la Banque de Projets (Viabiliza+ Investor)")}
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-[11px] leading-relaxed text-amber-950">
                   <p className="font-bold">
                     {t3("Nota de Governança & Compliance", "Governance & Compliance Notice", "Note de Gouvernance & Conformité")}
                   </p>

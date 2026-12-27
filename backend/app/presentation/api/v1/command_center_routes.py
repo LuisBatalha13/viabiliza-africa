@@ -597,3 +597,222 @@ def delete_hr_staff(staff_id: UUID):
     )
     container.command_center_repository.delete_hr_staff(staff_id)
     return jsonify({"deleted": True}), 200
+
+
+# ── Políticas Institucionais, Ofícios PDF Timbrados & Emails Automatizados ────
+@command_center_bp.get("/policies")
+@require_admin_scope("partnerships", "viewer")
+def list_institutional_policies_and_templates():
+    """Devolve as 4 Políticas Institucionais oficiais e os 6 modelos de Ofício/Email."""
+    from app.domain.services.partnership_outreach_service import (
+        OUTREACH_TEMPLATES,
+        PLATFORM_INSTITUTIONAL_POLICIES,
+    )
+
+    return (
+        jsonify(
+            {
+                "policies": list(PLATFORM_INSTITUTIONAL_POLICIES),
+                "templates": [
+                    {"id": tid, "label_pt": t["label_pt"], "subject_pt": t["subject_pt"]}
+                    for tid, t in OUTREACH_TEMPLATES.items()
+                ],
+            }
+        ),
+        200,
+    )
+
+
+def _log_outreach_record(
+    *,
+    partnership_id: str | None,
+    acronym: str,
+    institution_name: str,
+    template_id: str,
+    channel: str,
+    recipient_email: str | None,
+    subject: str,
+    ref_code: str,
+    status: str,
+    sent_by: UUID,
+    metadata: dict | None = None,
+) -> None:
+    try:
+        from app.infrastructure.supabase.client import get_supabase_client
+
+        sb = get_supabase_client()
+        if sb is not None:
+            sb.table("partnership_outreach_logs").insert(
+                {
+                    "partnership_id": partnership_id,
+                    "institution_acronym": acronym,
+                    "institution_name": institution_name,
+                    "template_id": template_id,
+                    "channel": channel,
+                    "recipient_email": recipient_email,
+                    "subject": subject,
+                    "document_ref_code": ref_code,
+                    "status": status,
+                    "sent_by": str(sent_by),
+                    "metadata": metadata or {},
+                }
+            ).execute()
+    except Exception:
+        pass
+
+
+@command_center_bp.route("/partnerships/<uuid:partnership_id>/oficio-pdf", methods=["GET", "POST"])
+@require_admin_scope("partnerships", "operator")
+def generate_partnership_oficio_pdf(partnership_id: UUID):
+    """Gera e devolve Ofício Institucional PDF timbrado com as Políticas da Plataforma."""
+    from app.domain.services.partnership_outreach_service import (
+        build_oficio_pdf_bytes,
+        resolve_template_for_partner,
+    )
+
+    container: Container = command_center_bp.container  # type: ignore[attr-defined]
+    partners = container.partnerships_repository.list_partnerships(limit=300).get("items") or []
+    partner = next((p for p in partners if str(p.get("id")) == str(partnership_id)), None)
+    if partner is None:
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+
+    body = request.get_json(silent=True) or {}
+    tpl_id = body.get("template_id") or request.args.get("template_id")
+    custom_note = body.get("custom_note") or request.args.get("custom_note")
+    tpl = resolve_template_for_partner(
+        partner.get("partner_type"),
+        partner.get("acronym"),
+        explicit_template=tpl_id,
+    )
+    pdf_bytes, ref_code = build_oficio_pdf_bytes(
+        institution_name=str(partner.get("institution_name") or "Instituição Parceira"),
+        acronym=str(partner.get("acronym") or "INST"),
+        contact_name=partner.get("contact_name"),
+        country=str(partner.get("country") or "AO"),
+        template=tpl,
+        custom_note=custom_note,
+    )
+    _log_outreach_record(
+        partnership_id=str(partnership_id),
+        acronym=str(partner.get("acronym") or "INST"),
+        institution_name=str(partner.get("institution_name") or ""),
+        template_id=tpl["id"],
+        channel="pdf_oficio",
+        recipient_email=partner.get("contact_email"),
+        subject=tpl["subject_pt"],
+        ref_code=ref_code,
+        status="generated",
+        sent_by=g.current_user.id,
+    )
+    filename = f"{ref_code}.pdf"
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=filename,
+    )
+
+
+@command_center_bp.post("/partnerships/<uuid:partnership_id>/send-outreach")
+@require_admin_scope("partnerships", "operator")
+def send_partnership_outreach_email(partnership_id: UUID):
+    """Gera Ofício PDF timbrado, envia por email SMTP institucional e actualiza estado para proposal_sent."""
+    from app.domain.services.partnership_outreach_service import (
+        build_oficio_pdf_bytes,
+        build_outreach_email_content,
+        resolve_template_for_partner,
+    )
+
+    container: Container = command_center_bp.container  # type: ignore[attr-defined]
+    partners = container.partnerships_repository.list_partnerships(limit=300).get("items") or []
+    partner = next((p for p in partners if str(p.get("id")) == str(partnership_id)), None)
+    if partner is None:
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+
+    body = request.get_json(silent=True) or {}
+    recipient = str(body.get("recipient_email") or partner.get("contact_email") or "").strip()
+    if not recipient or "@" not in recipient:
+        raise ValidationError("Informe um endereço de email institucional válido para o destinatário.")
+
+    tpl = resolve_template_for_partner(
+        partner.get("partner_type"),
+        partner.get("acronym"),
+        explicit_template=body.get("template_id"),
+    )
+    pdf_bytes, ref_code = build_oficio_pdf_bytes(
+        institution_name=str(partner.get("institution_name") or "Instituição Parceira"),
+        acronym=str(partner.get("acronym") or "INST"),
+        contact_name=partner.get("contact_name"),
+        country=str(partner.get("country") or "AO"),
+        template=tpl,
+        custom_note=body.get("custom_note"),
+    )
+    subject, body_text, body_html = build_outreach_email_content(
+        institution_name=str(partner.get("institution_name") or "Instituição Parceira"),
+        acronym=str(partner.get("acronym") or "INST"),
+        contact_name=partner.get("contact_name"),
+        template=tpl,
+        ref_code=ref_code,
+        custom_note=body.get("custom_note"),
+    )
+    filename = f"{ref_code}.pdf"
+    delivery_status = "sent"
+    try:
+        container.email_service.send_report_email(
+            recipient,
+            subject=subject,
+            body_html=body_html,
+            body_text=body_text,
+            pdf_bytes=pdf_bytes,
+            filename=filename,
+        )
+    except Exception as exc:
+        delivery_status = "failed"
+        _log_outreach_record(
+            partnership_id=str(partnership_id),
+            acronym=str(partner.get("acronym") or "INST"),
+            institution_name=str(partner.get("institution_name") or ""),
+            template_id=tpl["id"],
+            channel="email_with_pdf",
+            recipient_email=recipient,
+            subject=subject,
+            ref_code=ref_code,
+            status="failed",
+            sent_by=g.current_user.id,
+            metadata={"error": str(exc)[:300]},
+        )
+        return jsonify({"error": {"code": "email_send_failed", "message": f"Falha ao enviar email SMTP: {exc}"}}), 502
+
+    _log_outreach_record(
+        partnership_id=str(partnership_id),
+        acronym=str(partner.get("acronym") or "INST"),
+        institution_name=str(partner.get("institution_name") or ""),
+        template_id=tpl["id"],
+        channel="email_with_pdf",
+        recipient_email=recipient,
+        subject=subject,
+        ref_code=ref_code,
+        status=delivery_status,
+        sent_by=g.current_user.id,
+        metadata={"filename": filename},
+    )
+    # Avança automaticamente estado da parceria para proposal_sent quando ainda está em prospect/contacted
+    if str(partner.get("status") or "") in ("prospect", "contacted"):
+        try:
+            container.partnerships_repository.update_partnership(partnership_id, {"status": "proposal_sent"})
+        except Exception:
+            pass
+
+    return (
+        jsonify(
+            {
+                "sent": True,
+                "status": delivery_status,
+                "recipient_email": recipient,
+                "document_ref_code": ref_code,
+                "template_id": tpl["id"],
+                "filename": filename,
+            }
+        ),
+        200,
+    )
