@@ -50,6 +50,16 @@ export function MarketingShell({
                 </p>
                 <ul className="mt-3 space-y-2 text-sm font-medium text-zinc-600">
                   <li>
+                    <Link href="/screening" className="transition hover:text-[#047857]">
+                      {t3("Triagem Gratuita (2 min)", "Free Screening (2 min)", "Tri Gratuit (2 min)")}
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/institucional" className="transition hover:text-[#047857]">
+                      {t3("Dossier Institucional", "Institutional Dossier", "Dossier Institutionnel")}
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/#funcionalidades" className="transition hover:text-[#047857]">
                       {t3("Funcionalidades", "Features", "Fonctionnalités")}
                     </Link>

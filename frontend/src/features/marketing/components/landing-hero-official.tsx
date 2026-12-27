@@ -20,58 +20,76 @@ const SLIDE_DEFS = [
     id: "investimento",
     image: BRAND_BANNER_INVESTIMENTO,
     focal: "32% 38%",
-    taglinePt: "Viabilidade de investimento",
-    taglineEn: "Investment feasibility",
-    taglineFr: "Faisabilité d'investissement",
-    titlePt: "Decisões de crédito com rigor bancário",
-    titleEn: "Bank-grade credit & investment decisions",
-    titleFr: "Décisions de crédit aux standards bancaires",
-    descPt: "Modelação VPL, TIR, DSCR e cenários alinhados a bancos comerciais, BDA e DFIs em Angola, SADC e África.",
-    descEn: "NPV, IRR, DSCR & scenario modelling aligned with commercial banks and DFIs across Angola, SADC & Africa.",
-    descFr: "Modélisation VAN, TRI, DSCR et scénarios conformes aux banques et IFI en Angola, SADC, OHADA et Afrique.",
-    ctaPt: "Ver planos",
-    ctaEn: "View pricing",
-    ctaFr: "Voir les tarifs",
-    href: "/planos",
-    secondaryHref: "/#funcionalidades",
+    taglinePt: "Viabiliza+Africa · Decisão Independente (VDI)",
+    taglineEn: "Viabiliza+Africa · Independent Decision (VDI)",
+    taglineFr: "Viabiliza+Africa · Décision Indépendante (VDI)",
+    titlePt: "Não fazemos os números justificar decisões.",
+    titleEn: "We don't make numbers justify decisions.",
+    titleFr: "Nous ne faisons pas les chiffres justifier des décisions.",
+    descPt:
+      "Fazemos as evidências orientar decisões. Motor determinístico PGC/IFRS, Parecer Independente VDI (GO a NO-GO), 6 testes de resistência cambial, 11.633 referências SADC e selo SHA-256.",
+    descEn:
+      "We let evidence guide decisions. Deterministic PGC/IFRS engine, VDI Independent Opinion (GO to NO-GO), 6 FX/operational stress tests, 11,633 SADC references & SHA-256 lineage.",
+    descFr:
+      "Nous laissons les preuves guider les décisions. Moteur déterministe PGC/IFRS, Avis Indépendant VDI (GO à NO-GO), 6 tests de résistance, 11 633 références SADC et traçabilité SHA-256.",
+    ctaPt: "Triagem gratuita (2 min)",
+    ctaEn: "Free 2-min screening",
+    ctaFr: "Tri gratuit (2 min)",
+    secondaryPt: "Dossier Institucional",
+    secondaryEn: "Institutional Dossier",
+    secondaryFr: "Dossier Institutionnel",
+    href: "/screening",
+    secondaryHref: "/institucional",
   },
   {
     id: "app",
     image: BRAND_BANNER_APP,
     focal: "26% 34%",
-    taglinePt: "Plataforma SaaS",
-    taglineEn: "SaaS Platform",
-    taglineFr: "Plateforme SaaS",
-    titlePt: "Do Excel ao relatório auditável",
-    titleEn: "From spreadsheets to auditable dossiers",
+    taglinePt: "Do Estudo à Importação & Execução",
+    taglineEn: "From Study to Customs & Execution",
+    taglineFr: "De l'Étude aux Douanes & Exécution",
+    titlePt: "Do Excel ao relatório auditável para bancos",
+    titleEn: "From spreadsheets to bankable auditable dossiers",
     titleFr: "D'Excel au rapport bancable auditable",
-    descPt: "Ingestão de custos, Geo-Intelligence, V-MICO e relatórios bancários PT/EN/FR num único fluxo digital.",
-    descEn: "Cost ingestion, Geo-Intelligence, V-MICO benchmarks & bankable reports in PT/EN/FR in one workflow.",
-    descFr: "Collecte de coûts, Géo-Intelligence, V-MICO et rapports bancables PT/EN/FR dans un flux unifié.",
+    descPt:
+      "Observatório de Preços SADC, Cálculo Aduaneiro VCI, Bankability Readiness, Data Room e InvestControl 360 num único fluxo digital.",
+    descEn:
+      "SADC Price Observatory, VCI Customs Engine, Bankability Readiness, Data Room & InvestControl 360 in one institutional workflow.",
+    descFr:
+      "Observatoire des Prix SADC, Moteur Douanier VCI, Bankability Readiness, Data Room & InvestControl 360 dans un flux unifié.",
     ctaPt: "Começar grátis",
     ctaEn: "Start free",
     ctaFr: "Commencer gratuitement",
+    secondaryPt: "Ver planos",
+    secondaryEn: "View pricing",
+    secondaryFr: "Voir les tarifs",
     href: "/signup",
-    secondaryHref: "/login",
+    secondaryHref: "/planos",
   },
   {
     id: "confianca",
     image: BRAND_BANNER_CONFIANCA,
     focal: "34% 44%",
-    taglinePt: "Confiança & integridade",
-    taglineEn: "Trust & integrity",
-    taglineFr: "Confiance & intégrité",
-    titlePt: "SHA-256, QR Code e trilha completa",
-    titleEn: "SHA-256 verification & full audit trail",
-    titleFr: "SHA-256, QR Code et piste d'audit complète",
-    descPt: "Cada orçamento e relatório verificável — transparência para promotores, bancos e auditores.",
-    descEn: "Every budget and study cryptographically verifiable — built for sponsors, lenders, and auditors.",
-    descFr: "Chaque budget et étude vérifiable par QR Code — transparence pour promoteurs, banques et auditeurs.",
-    ctaPt: "Criar conta",
-    ctaEn: "Create account",
-    ctaFr: "Créer un compte",
-    href: "/signup",
-    secondaryHref: "/planos",
+    taglinePt: "Confiança & Rastreabilidade",
+    taglineEn: "Trust & Traceability",
+    taglineFr: "Confiance & Traçabilité",
+    titlePt: "SHA-256, Calculation Lineage e trilha completa",
+    titleEn: "SHA-256, Calculation Lineage & full audit trail",
+    titleFr: "SHA-256, Calculation Lineage et piste d'audit complète",
+    descPt:
+      "Python determinístico calcula, regras auditáveis decidem e a IA explica sem alterar números — transparência para promotores, bancos e auditores.",
+    descEn:
+      "Deterministic Python computes, auditable rules decide, and AI explains without altering figures — built for sponsors, lenders, and auditors.",
+    descFr:
+      "Python déterministe calcule, des règles auditables décident et l'IA explique sans altérer les chiffres — pour promoteurs, banques et auditeurs.",
+    ctaPt: "Parcerias Institucionais",
+    ctaEn: "Institutional Partnerships",
+    ctaFr: "Partenariats Institutionnels",
+    secondaryPt: "Triagem 2 min",
+    secondaryEn: "2-min Screening",
+    secondaryFr: "Tri 2 min",
+    href: "/institucional",
+    secondaryHref: "/screening",
   },
 ] as const;
 
@@ -96,6 +114,7 @@ export function LandingHeroOfficial() {
     title: tri(locale, s.titlePt, s.titleEn, s.titleFr),
     description: tri(locale, s.descPt, s.descEn, s.descFr),
     cta: tri(locale, s.ctaPt, s.ctaEn, s.ctaFr),
+    secondaryCta: tri(locale, s.secondaryPt, s.secondaryEn, s.secondaryFr),
   }));
 
   const next = useCallback(() => setIndex((i) => (i + 1) % SLIDE_DEFS.length), []);
@@ -209,7 +228,7 @@ export function LandingHeroOfficial() {
                       href={slide.secondaryHref}
                       className="inline-flex items-center gap-2 rounded-md border border-white/30 bg-white/10 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm"
                     >
-                      {tri(locale, "Explorar", "Explore", "Explorer")}
+                      {slide.secondaryCta}
                     </Link>
                   </motion.div>
                 </motion.div>

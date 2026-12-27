@@ -566,7 +566,7 @@ export function AdminPartnershipsAgendaPanel({
                 </Button>
                 <Button size="sm" variant="outline" loading={seeding2027} onClick={() => void handleSeed2027()}>
                   <SlidersHorizontal className="mr-1 h-3.5 w-3.5 text-amber-600" />
-                  {t3("Sincronizar Lista 2027", "Sync 2027 List", "Sync Liste 2027")}
+                  {t3("Sincronizar 25 Alvos + Plano 90d", "Sync 25 Targets + 90d Plan", "Sync 25 Cibles + Plan 90j")}
                 </Button>
                 <Button size="sm" onClick={() => setCreateOpen(true)}>
                   <Plus className="mr-1 h-3.5 w-3.5" />

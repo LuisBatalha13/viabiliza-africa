@@ -15,9 +15,9 @@ import { cn } from "@/lib/utils/cn";
 
 const NAV_DEFS = [
   { href: "/markets", pt: "Markets Terminal", en: "Markets Terminal", fr: "Markets Terminal", routeMatch: "/markets" },
+  { href: "/institucional", pt: "Institucional", en: "Institutional", fr: "Institutionnel", routeMatch: "/institucional" },
   { href: "/summit", pt: "Summit 2028", en: "Summit 2028", fr: "Summit 2028", routeMatch: "/summit" },
   { href: "/#funcionalidades", pt: "Funcionalidades", en: "Features", fr: "Fonctionnalités" },
-  { href: "/#sectores", pt: "Parceiros", en: "Partners", fr: "Partenaires" },
   { href: "/planos", pt: "Planos", en: "Pricing", fr: "Tarifs", routeMatch: "/planos" },
 ] as const;
 

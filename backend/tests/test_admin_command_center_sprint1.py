@@ -193,9 +193,13 @@ class _MemPartnersRepo:
 class TestAdminCommandCenterSprint1(unittest.TestCase):
     def test_strategic_angola_catalog_and_idempotent_seeding(self):
         acronyms = {i["acronym"] for i in PRIORITY_ANGOLA_INSTITUTIONS}
-        self.assertEqual(
-            acronyms,
-            {"OCPCA", "OEA", "CCIA", "AIPEX", "CCIGPMA", "AIA", "ISPTEC", "UAN", "UCAN", "UMA", "UPRA"},
+        self.assertEqual(len(PRIORITY_ANGOLA_INSTITUTIONS), 25)
+        self.assertTrue(
+            {
+                "OCPCA", "OEA", "CCIA", "AIPEX", "CCIGPMA", "AIA", "ISPTEC", "UAN", "UCAN", "UMA", "UPRA",
+                "BNA", "BFA", "BAI", "BIC", "ATLANTICO", "SBA", "BDA", "FADA", "FACRA", "BODIVA", "INE",
+                "OEANG", "LUSIADA", "SADC-DFRC",
+            }.issubset(acronyms),
         )
         ocpca = next(i for i in PRIORITY_ANGOLA_INSTITUTIONS if i["acronym"] == "OCPCA")
         self.assertEqual(ocpca["contact_email"], "secretariado@ocpcangola.org")
@@ -215,7 +219,7 @@ class TestAdminCommandCenterSprint1(unittest.TestCase):
         cc_repo = _MemCommandRepo()
         p_repo = _MemPartnersRepo()
         first = cc_repo.seed_priority_institutions_and_agenda(p_repo, created_by=uuid4())
-        self.assertEqual(first["institutions_added"], 11)
+        self.assertEqual(first["institutions_added"], 25)
         self.assertEqual(first["events_added"], len(ANGOLA_2027_AGENDA_EVENTS))
 
         # Segunda execução é 100% idempotente (zero duplicados)

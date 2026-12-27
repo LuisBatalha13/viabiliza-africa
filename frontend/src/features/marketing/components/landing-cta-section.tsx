@@ -46,9 +46,9 @@ export function LandingCtaSection() {
           >
             {tri(
               locale,
-              "Pronto para o seu próximo projecto?",
-              "Ready for your next investment study?",
-              "Prêt pour votre prochain projet d'investissement ?",
+              "Não fazemos os números justificar decisões.",
+              "We don't make numbers justify decisions.",
+              "Nous ne faisons pas les chiffres justifier des décisions.",
             )}
           </motion.h2>
           <motion.p
@@ -60,9 +60,9 @@ export function LandingCtaSection() {
           >
             {tri(
               locale,
-              "Crie a conta, escolha o plano e comece a modelar investimentos com credibilidade.",
-              "Create your account, choose a plan, and build bankable investment models across Africa.",
-              "Créez votre compte, choisissez une offre et modélisez vos projets avec rigueur bancaire.",
+              "Fazemos as evidências orientar decisões. Teste a viabilidade do seu projecto em 2 minutos ou conheça o nosso programa de pilotos institucionais.",
+              "We let evidence guide decisions. Screen your project in 2 minutes or explore our institutional 60-day pilot program.",
+              "Nous laissons les preuves guider les décisions. Testez votre projet en 2 minutes ou découvrez notre programme pilote institutionnel.",
             )}
           </motion.p>
           <motion.div
@@ -74,16 +74,24 @@ export function LandingCtaSection() {
           >
             <motion.div whileHover={{ scale: 1.05, y: -2 }} whileTap={{ scale: 0.97 }}>
               <Link
-                href="/signup"
+                href="/screening"
                 className="landing-cta-shine inline-block rounded-full bg-white px-8 py-3.5 text-sm font-bold text-[#064e3b] shadow-lg transition hover:bg-emerald-50"
               >
-                {tri(locale, "Registar gratuitamente", "Register for free", "S'inscrire gratuitement")}
+                {tri(locale, "Triagem gratuita (2 min)", "Free 2-min screening", "Tri gratuit (2 min)")}
+              </Link>
+            </motion.div>
+            <motion.div whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.98 }}>
+              <Link
+                href="/institucional"
+                className="inline-block rounded-full border border-white/40 px-7 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"
+              >
+                {tri(locale, "Dossier Institucional", "Institutional Dossier", "Dossier Institutionnel")}
               </Link>
             </motion.div>
             <motion.div whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.98 }}>
               <Link
                 href="/planos"
-                className="inline-block rounded-full border border-white/40 px-8 py-3.5 text-sm font-semibold text-white transition hover:bg-white/10"
+                className="inline-block rounded-full border border-white/25 px-7 py-3.5 text-sm font-semibold text-emerald-50 transition hover:bg-white/10"
               >
                 {tri(locale, "Comparar planos", "Compare plans", "Comparer les offres")}
               </Link>
