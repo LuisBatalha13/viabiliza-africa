@@ -146,7 +146,7 @@ class CommercialPricingService:
             "subtotal": str(subtotal.quantize(Decimal("0.01"))),
             "vat": str(vat),
             "total": str(total.quantize(Decimal("0.01"))),
-            "vat_rate_pct": 25,
+            "vat_rate_pct": int(IVA_RATE * 100),
             "billing_period": period,
             "price_fixed_aoa": fixed,
             "price_reference_aoa": reference,
