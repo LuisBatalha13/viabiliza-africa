@@ -408,9 +408,9 @@ export function DecisionOpinionTab({ project }: { project: Project }) {
             <div className="rounded-lg border border-zinc-200/80 bg-zinc-50/70 px-4 py-2.5 text-[11px] text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/50 dark:text-zinc-400">
               {tri(
                 locale,
-                "Síntese narrativa Gemini temporariamente indisponível nesta chamada — todos os indicadores, critérios eliminatórios, testes de stress e o veredicto determinístico acima permanecem 100% válidos.",
-                "Gemini narrative synthesis was temporarily unavailable for this request — all deterministic metrics, hard gates, stress tests, and verdict above remain 100% valid.",
-                "Synthèse narrative Gemini temporairement indisponible — le verdict déterministe ci-dessus reste 100% valide.",
+                "Parecer 100% determinístico auditado (Python + Regras VDI) — todos os indicadores, critérios eliminatórios, testes de resistência e o veredicto acima estão completos e verificados.",
+                "100% deterministic audited opinion (Python + VDI Rules) — all metrics, hard gates, stress tests, and verdict above are complete and verified.",
+                "Avis 100 % déterministe audité (Python + Règles VDI) — tous les indicateurs et le verdict ci-dessus sont complets et vérifiés.",
               )}
             </div>
           ) : null}

@@ -3843,6 +3843,7 @@ html[data-theme-mode="dark"] .va-themed-shell > div > header .va-header-pill:hov
 
 /* Cartões, Fundos Brancos, Vidros Claros e Superfícies Neutras dentro do Conteúdo Principal, Modais e Drawer */
 html[data-theme-mode="dark"] .va-themed-shell .va-project-panel,
+html[data-theme-mode="dark"] .va-themed-shell .va-scroll-panel,
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel)[class*="bg-white"]:not([class*="bg-white/"]):not(.va-light-surface),
 html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-drawer-panel) :is(
   [class*="bg-white"]:not([class*="bg-white/"]):not(.va-light-surface):not(.va-light-surface *),
@@ -3856,10 +3857,15 @@ html[data-theme-mode="dark"] :is(.va-themed-shell main, .va-modal-surface, .va-d
   [class*="bg-white/70"]:not(.va-light-surface):not(.va-light-surface *),
   [class*="bg-white/60"]:not(.va-light-surface):not(.va-light-surface *),
   [class*="from-white"]:not(.va-light-surface):not(.va-light-surface *),
-  [class*="via-white"]:not(.va-light-surface):not(.va-light-surface *)
+  [class*="via-white"]:not(.va-light-surface):not(.va-light-surface *),
+  [class*="to-white"]:not(.va-light-surface):not(.va-light-surface *),
+  [class*="from-zinc-50"]:not(.va-light-surface):not(.va-light-surface *),
+  [class*="from-slate-50"]:not(.va-light-surface):not(.va-light-surface *),
+  [class*="from-teal-50"]:not(.va-light-surface):not(.va-light-surface *),
+  [class*="from-emerald-50"]:not(.va-light-surface):not(.va-light-surface *)
 ) {
-  background-color: var(--card);
-  background-image: none;
+  background-color: var(--card) !important;
+  background-image: none !important;
   border-color: var(--border);
   color: var(--foreground);
 }

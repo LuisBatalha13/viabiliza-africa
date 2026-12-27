@@ -519,7 +519,9 @@ function CheckoutContent() {
                 {t3("Pagamento seguro", "Secure checkout", "Paiement sécurisé")}
               </p>
               <p className="font-display tracking-[-0.02em] text-xl font-bold text-white md:text-2xl">
-                {t3("AppyPay · Ambiente TST", "AppyPay · TST Environment", "AppyPay · Environnement TST")}
+                {checkout.appypay?.sandbox
+                  ? t3("AppyPay · Ambiente TST", "AppyPay · TST Environment", "AppyPay · Environnement TST")
+                  : t3("Pagamento Institucional · Angola & SADC", "Institutional Payment · Angola & SADC", "Paiement Institutionnel · Angola & SADC")}
               </p>
               <p className="mt-1 text-sm text-white/70">
                 {t3("Multicaixa Express e Referência via gateway EMIS", "Multicaixa Express & Reference via EMIS gateway", "Multicaixa Express et Référence via passerelle EMIS")}
