@@ -197,7 +197,8 @@ class AuditTrailService:
             for ci in (cost_items_raw or [])
         ]
 
-        latest = self._container.financial_analysis_repository.find_latest_by_project(project_id)
+        analysis_repo = getattr(self._container, "analysis_repository", None)
+        latest = analysis_repo.find_latest_by_project(project_id) if analysis_repo is not None else None
         assumptions = latest.assumptions if latest and isinstance(latest.assumptions, dict) else {}
 
         source_docs = self._repo.list_by_project(project_id, include_signed_urls=True)
