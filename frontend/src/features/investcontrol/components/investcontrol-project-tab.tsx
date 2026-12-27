@@ -15,6 +15,7 @@ import { PageLoader } from "@/components/ui/spinner";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
 import { ApiError } from "@/lib/api/http-client";
+import { ContinuousRevaluationPanel } from "@/features/investcontrol/components/continuous-revaluation-panel";
 import { investControlApi } from "@/lib/api/investcontrol-api";
 import type {
   InvestControlChangeSimulation,
@@ -887,6 +888,14 @@ export function InvestControlProjectTab({
           </div>
         </form>
       </Modal>
+
+      {/* Sprint C3: Reavaliação Financeira Contínua & Forecast Accuracy (Previsto vs. Realizado) */}
+      <ContinuousRevaluationPanel
+        projectId={project.id}
+        currency={project.currency}
+        defaultEacCapex={data?.evm?.eac ?? null}
+        defaultCompletionPct={data?.evm?.weighted_physical_pct ?? null}
+      />
     </div>
   );
 }

@@ -16,6 +16,7 @@ from app.domain.decision.assumption_validator import (
 )
 from app.domain.decision.bankability_readiness import compute_bankability_readiness
 from app.domain.decision.calculation_lineage import build_calculation_lineage
+from app.domain.decision.continuous_revaluation import run_continuous_revaluation
 from app.domain.decision.decision_engine import (
     DECISION_ENGINE_VERSION,
     DecisionCode,

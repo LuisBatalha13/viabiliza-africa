@@ -2,6 +2,7 @@ import { apiRequest } from "@/lib/api/http-client";
 import type {
   BankabilityReadinessResponse,
   CalculationLineageResponse,
+  ContinuousRevaluationResponse,
   LicenseStatus,
   QuickScreeningResponse,
   RiskProfile,
@@ -59,4 +60,11 @@ export const decisionApi = {
 
   bankabilityReadiness: (projectId: string) =>
     apiRequest<BankabilityReadinessResponse>(`/projects/${projectId}/bankability-readiness`, "GET"),
+
+  continuousRevaluation: (projectId: string, payload: Record<string, unknown>) =>
+    apiRequest<ContinuousRevaluationResponse>(
+      `/projects/${projectId}/continuous-revaluation`,
+      "POST",
+      payload,
+    ),
 };

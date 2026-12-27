@@ -395,6 +395,30 @@ class TestViabilizaDecisionIntelligence(unittest.TestCase):
         self.assertEqual(res["missing_mandatory_docs"], [])
         self.assertEqual(len(res["document_checklist"]), 6)
 
+    def test_sprint_c3_continuous_revaluation_and_forecast_accuracy_mape(self) -> None:
+        from app.domain.decision.continuous_revaluation import run_continuous_revaluation
+
+        assump = _strong_assumptions()
+        reval = run_continuous_revaluation(
+            project_name="Fábrica Benguela Execução",
+            sector="industry",
+            country="AO",
+            currency="USD",
+            planned_assumptions=assump,
+            planned_investment=2_000_000.0,
+            horizon_years=5,
+            actual_capex_eac=2_500_000.0,         # +25% estouro CAPEX
+            actual_revenue_annualized=2_720_000.0, # -15% receita
+            actual_opex_annualized=2_145_000.0,    # +10% OPEX
+            schedule_delay_months=4,
+            completion_pct=45.0,
+            calculator=self.calc,
+        )
+        self.assertLess(reval["planned_vs_revaluated"]["vpl"]["delta"], 0)
+        self.assertGreater(reval["forecast_accuracy"]["overall_mape_pct"], 10.0)
+        self.assertGreaterEqual(len(reval["forecast_accuracy"]["deviation_drivers"]), 2)
+        self.assertIn(reval["updated_vdi"]["decision"], {c.value for c in DecisionCode})
+
 
 if __name__ == "__main__":
     unittest.main()

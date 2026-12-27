@@ -17,6 +17,7 @@ from app.domain.decision.alternatives_engine import compare_investment_alternati
 from app.domain.decision.assumption_validator import AssumptionStatus
 from app.domain.decision.bankability_readiness import compute_bankability_readiness
 from app.domain.decision.calculation_lineage import build_calculation_lineage
+from app.domain.decision.continuous_revaluation import run_continuous_revaluation
 from app.domain.decision.decision_engine import RISK_PROFILES, evaluate_investment_decision
 from app.domain.exceptions.domain_exceptions import ValidationError
 from app.domain.value_objects.financial_assumptions import FinancialAssumptions
@@ -413,4 +414,50 @@ class DecisionIntelligenceService:
             dscr_min=dscr_min,
             has_debt=has_debt,
             observatory_benchmarks_matched=obs_matched,
+        )
+
+    def revaluate_project_with_actuals(
+        self,
+        actor_id: UUID,
+        project_id: UUID,
+        payload: dict[str, Any],
+    ) -> dict[str, Any]:
+        _actor, project = self._resolve_project_and_access(actor_id, project_id)
+        analyses = self._container.analysis_repository.find_by_project(project_id, limit=1)
+        if not analyses:
+            raise ValidationError(
+                "Execute primeiro o estudo de viabilidade financeira antes de reavaliar com o realizado."
+            )
+        latest = analyses[0]
+        assump_dict = dict(getattr(latest, "assumptions", None) or {})
+        horizon = int(getattr(latest, "horizon_years", 5) or 5)
+        planned_inv = float(getattr(project, "investment_amount", 0.0) or 0.0)
+        if planned_inv <= 0 and assump_dict.get("capex_total"):
+            planned_inv = float(assump_dict["capex_total"])
+
+        assumptions = FinancialAssumptions.from_dict(assump_dict)
+        sector_val = getattr(project.sector, "value", str(project.sector)) if getattr(project, "sector", None) else "general"
+        country_val = getattr(project.country, "value", str(project.country)) if getattr(project, "country", None) else "AO"
+        currency_val = getattr(project.currency, "value", str(project.currency)) if getattr(project, "currency", None) else "AOA"
+
+        def _opt_float(k: str) -> float | None:
+            v = payload.get(k)
+            if v is None or v == "":
+                return None
+            return float(v)
+
+        return run_continuous_revaluation(
+            project_name=str(getattr(project, "name", "Projecto")),
+            sector=sector_val,
+            country=country_val,
+            currency=currency_val,
+            planned_assumptions=assumptions,
+            planned_investment=planned_inv,
+            horizon_years=horizon,
+            actual_capex_eac=_opt_float("actual_capex_eac"),
+            actual_revenue_annualized=_opt_float("actual_revenue_annualized"),
+            actual_opex_annualized=_opt_float("actual_opex_annualized"),
+            schedule_delay_months=int(payload.get("schedule_delay_months") or 0),
+            completion_pct=float(payload.get("completion_pct") or 0.0),
+            risk_profile=str(payload.get("risk_profile") or "dfi_balanced"),
         )

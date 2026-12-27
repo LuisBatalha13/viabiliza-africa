@@ -122,3 +122,12 @@ def get_project_bankability_readiness(project_id: UUID):
     """Calcula o Bankability Readiness Score (0–100) + Checklist Data Room (DealRoom-style)."""
     data = _service().get_bankability_readiness(g.current_user.id, project_id)
     return jsonify(data), 200
+
+
+@decision_bp.post("/<uuid:project_id>/continuous-revaluation")
+@require_auth
+def post_continuous_revaluation(project_id: UUID):
+    """Recalcula viabilidade com dados reais de execução + Forecast Accuracy MAPE (Sprint C3)."""
+    payload = request.get_json(silent=True) or {}
+    data = _service().revaluate_project_with_actuals(g.current_user.id, project_id, payload)
+    return jsonify(data), 200

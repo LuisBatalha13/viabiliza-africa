@@ -274,3 +274,30 @@ export interface BankabilityReadinessResponse {
   missing_mandatory_docs: string[];
   disclaimer: string;
 }
+
+export interface ContinuousRevaluationResponse {
+  project_name: string;
+  currency: string;
+  completion_pct: number;
+  schedule_delay_months: number;
+  planned_vs_revaluated: {
+    capex: { planned: number; actual_eac: number; variance_pct: number | null };
+    revenue_annual: { planned: number; actual: number; variance_pct: number | null };
+    opex_annual: { planned: number; actual: number; variance_pct: number | null };
+    vpl: { planned: number; revaluated: number; delta: number };
+    tir_pct: { planned: number | null; revaluated: number | null };
+    dscr_min: { planned: number | null; revaluated: number | null };
+  };
+  forecast_accuracy: {
+    overall_mape_pct: number;
+    accuracy_band: string;
+    deviation_drivers: string[];
+  };
+  updated_vdi: {
+    decision: DecisionCode;
+    decision_label: string;
+    viri_score: number;
+    hard_gates: VdiHardGate[];
+  };
+  governance_note: string;
+}
