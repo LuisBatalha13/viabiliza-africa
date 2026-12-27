@@ -39,6 +39,16 @@ export interface GovImpactSummaryResponse {
   audit_sha256: string;
 }
 
+export interface ForecastVintagePoint {
+  year: number;
+  predicted_p10: number;
+  predicted_p50: number;
+  predicted_p90: number;
+  actual_price: number;
+  error_pct: number;
+  within_band: boolean;
+}
+
 export interface PriceForecastResponse {
   country: string;
   normalized_key: string;
@@ -51,7 +61,11 @@ export interface PriceForecastResponse {
   historical_series: Array<{ year: number; price: number; kind: string }>;
   forecast_horizon?: string;
   forecast_series: Array<{ year: number; p10: number; p50: number; p90: number; kind: string }>;
+  vintage_comparison?: ForecastVintagePoint[];
   backtest_mape_pct: number | null;
+  bias_pct?: number | null;
+  coverage_p10_p90_pct?: number | null;
+  calibration_status?: string;
   disclaimer: string;
 }
 
@@ -112,6 +126,14 @@ export const institutionalFrontsApi = {
     return apiRequest<PriceForecastResponse>(
       `/prices/observatory/forecast${buildQuery(params)}`,
       "GET",
+    );
+  },
+
+  freezeForecastVintage(payload: { country: string; normalized_key?: string; horizon_years?: number }) {
+    return apiRequest<PriceForecastResponse & { frozen: boolean }>(
+      "/prices/observatory/forecast/freeze",
+      "POST",
+      payload,
     );
   },
 

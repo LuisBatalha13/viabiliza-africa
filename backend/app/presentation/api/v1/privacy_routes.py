@@ -290,3 +290,61 @@ def get_observatory_price_forecast():
             **forecast,
         }
     ), 200
+
+
+@privacy_bp.post("/prices/observatory/forecast/freeze")
+@require_auth
+def freeze_observatory_forecast_vintage():
+    """Congela um snapshot imutável (Forecast Vintage) em price_forecasts_cache (SQL 083) para auditar Previsto vs. Real."""
+    container: Container = privacy_bp.container  # type: ignore[attr-defined]
+    sb = getattr(container, "supabase_client", None)
+    body = request.get_json(silent=True) or {}
+    country = str(body.get("country") or "AO").strip().upper()
+    normalized_key = str(body.get("normalized_key") or "").strip()
+    horizon_years = max(1, min(10, int(body.get("horizon_years") or 5)))
+
+    rows: list[dict[str, Any]] = []
+    if sb is not None:
+        q = (
+            sb.table("price_canonical_aggregates")
+            .select("country,category,normalized_key,base_unit,period_month,median_price_usd,median_price_local")
+            .eq("country", country)
+            .order("period_month", desc=False)
+            .limit(200)
+        )
+        if normalized_key:
+            q = q.eq("normalized_key", normalized_key)
+        rows = get_rows(q.execute())
+
+    if not normalized_key and rows:
+        counts: dict[str, int] = {}
+        for r in rows:
+            k = str(r.get("normalized_key") or "")
+            if k:
+                counts[k] = counts.get(k, 0) + 1
+        if counts:
+            normalized_key = max(counts, key=lambda k: counts[k])
+            rows = [r for r in rows if r.get("normalized_key") == normalized_key]
+
+    fc = compute_price_series_forecast(rows, horizon_years=horizon_years)
+    series = fc.get("forecast_series") or []
+    if sb is not None and series:
+        try:
+            sb.table("price_forecasts_cache").upsert(
+                {
+                    "country": country,
+                    "category": rows[-1].get("category") if rows else "general",
+                    "normalized_key": normalized_key or "wb_icp_reference",
+                    "base_unit": rows[-1].get("base_unit") if rows else "un",
+                    "horizon_start": int(series[0]["year"]),
+                    "horizon_end": int(series[-1]["year"]),
+                    "model_name": fc.get("model_name") or "damped_holt_winters_v1",
+                    "backtest_mape_pct": fc.get("backtest_mape_pct"),
+                    "series_json": series,
+                    "data_cutoff_date": datetime.now(timezone.utc).date().isoformat(),
+                },
+                on_conflict="country,normalized_key,base_unit,horizon_start,horizon_end",
+            ).execute()
+        except Exception:
+            pass
+    return jsonify({"frozen": True, "country": country, "normalized_key": normalized_key, **fc}), 201

@@ -110,18 +110,57 @@ def compute_price_series_forecast(
         values.append(med)
         annual_series.append({"year": yr, "price": round(med, 4), "kind": "HISTORICAL_ACTUAL"})
 
-    # Walk-Forward Backtest (últimos até 2 anos, estritamente sem look-ahead)
+    # Walk-Forward Backtest (últimos até 4 anos, estritamente sem look-ahead):
+    # gera comparação ponto-a-ponto Previsto (P10/P50/P90) vs. Realizado + MAPE + Viés + Cobertura P10-P90
     backtest_mape: float | None = None
+    bias_pct: float | None = None
+    coverage_p10_p90_pct: float | None = None
+    calibration_status = "INSUFFICIENT_DATA"
+    vintage_comparison: list[dict[str, Any]] = []
+
     if len(values) >= 4:
-        errs: list[float] = []
-        for split in range(len(values) - 2, len(values)):
+        eval_count = min(4, len(values) - 2)
+        abs_errs: list[float] = []
+        signed_errs: list[float] = []
+        in_band_hits = 0
+
+        for split in range(len(values) - eval_count, len(values)):
             train = values[:split]
             actual = values[split]
-            preds, _ = _damped_holt_forecast(train, 1)
-            if actual > 0:
-                errs.append(abs(actual - preds[0]) / actual * 100.0)
-        if errs:
-            backtest_mape = round(sum(errs) / len(errs), 2)
+            yr_eval = years_sorted[split]
+            preds_1, sig_1 = _damped_holt_forecast(train, 1)
+            p50_1 = preds_1[0]
+            band_1 = 1.2816 * sig_1
+            p10_1 = round(max(0.01, p50_1 * (1.0 - band_1)), 4)
+            p90_1 = round(p50_1 * (1.0 + band_1), 4)
+            within = p10_1 <= actual <= p90_1
+            if within:
+                in_band_hits += 1
+            err_signed = ((actual - p50_1) / actual * 100.0) if actual > 0 else 0.0
+            abs_errs.append(abs(err_signed))
+            signed_errs.append(err_signed)
+            vintage_comparison.append(
+                {
+                    "year": yr_eval,
+                    "predicted_p10": p10_1,
+                    "predicted_p50": round(p50_1, 4),
+                    "predicted_p90": p90_1,
+                    "actual_price": round(actual, 4),
+                    "error_pct": round(err_signed, 2),
+                    "within_band": within,
+                }
+            )
+
+        if abs_errs:
+            backtest_mape = round(sum(abs_errs) / len(abs_errs), 2)
+            bias_pct = round(sum(signed_errs) / len(signed_errs), 2)
+            coverage_p10_p90_pct = round((in_band_hits / len(abs_errs)) * 100.0, 1)
+            if 65.0 <= coverage_p10_p90_pct <= 95.0:
+                calibration_status = "WELL_CALIBRATED"
+            elif coverage_p10_p90_pct < 65.0:
+                calibration_status = "UNDER_DISPERSED"
+            else:
+                calibration_status = "CONSERVATIVE_WIDE"
 
     preds, sigma = _damped_holt_forecast(values, horizon)
     last_year = years_sorted[-1]
@@ -158,9 +197,13 @@ def compute_price_series_forecast(
         "historical_series": annual_series,
         "forecast_horizon": f"{forecast_series[0]['year']}–{forecast_series[-1]['year']}",
         "forecast_series": forecast_series,
+        "vintage_comparison": vintage_comparison,
         "backtest_mape_pct": backtest_mape,
+        "bias_pct": bias_pct,
+        "coverage_p10_p90_pct": coverage_p10_p90_pct,
+        "calibration_status": calibration_status,
         "disclaimer": (
             "Série histórica real imutável (append-only) separada da previsão estatística (P10–P50–P90). "
-            "Previsões não garantem preços futuros de mercado."
+            "Avaliação Walk-Forward sem look-ahead bias; previsões não garantem preços futuros de mercado."
         ),
     }

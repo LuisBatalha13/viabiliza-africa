@@ -78,6 +78,9 @@ class TestThreeInstitutionalFronts(unittest.TestCase):
         self.assertEqual(res["forecast_series"][-1]["year"], 2030)
         self.assertIsNotNone(res["backtest_mape_pct"])
         self.assertLess(res["backtest_mape_pct"], 10.0)
+        self.assertIsNotNone(res["bias_pct"])
+        self.assertIsNotNone(res["coverage_p10_p90_pct"])
+        self.assertGreaterEqual(len(res["vintage_comparison"]), 3)
         for pt in res["forecast_series"]:
             self.assertLessEqual(pt["p10"], pt["p50"])
             self.assertLessEqual(pt["p50"], pt["p90"])
