@@ -13,7 +13,7 @@ export const auditTrailApi = {
     params: { line_key: string; year?: number | null; value?: number | null },
   ) {
     return apiRequest<CellAuditTrailResponse>(
-      `/projects/${projectId}/audit-trail${buildQuery({
+      `/projects/${projectId}/cell-audit-trail${buildQuery({
         line_key: params.line_key,
         year: params.year ?? undefined,
         value: params.value ?? undefined,

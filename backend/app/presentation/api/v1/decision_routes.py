@@ -162,7 +162,7 @@ def _audit_service() -> AuditTrailService:
     return AuditTrailService(container)
 
 
-@decision_bp.get("/<uuid:project_id>/audit-trail")
+@decision_bp.get("/<uuid:project_id>/cell-audit-trail")
 @require_auth
 def get_project_cell_audit_trail(project_id: UUID):
     """Rastreia uma célula do Balanço/DRE/Fluxo/KPIs até fórmula, parcelas e documentos na nuvem."""

@@ -237,7 +237,7 @@ export function AuditDrilldownDrawer({
               <p className="mt-0.5 font-mono text-xs font-bold text-emerald-800">
                 {fmtMoney(data.cell_value, data.currency)}
                 <span className="ml-2 font-normal text-zinc-500">
-                  · Cobertura Documental: {data.document_coverage_pct.toFixed(0)}%
+                  · Cobertura Documental: {Number(data.document_coverage_pct ?? 0).toFixed(0)}%
                 </span>
               </p>
             ) : null}
