@@ -41,6 +41,8 @@ from app.presentation.api.v1.ecosystem_routes import ecosystem_bp
 from app.presentation.api.v1.command_center_routes import command_center_bp
 from app.presentation.api.v1.customs_routes import customs_bp
 from app.presentation.api.v1.decision_routes import decision_bp
+from app.presentation.api.v1.gov_impact_routes import gov_impact_bp
+from app.presentation.api.v1.privacy_routes import privacy_bp
 from app.presentation.api.v1.tts_routes import tts_bp
 from app.presentation.middleware.auth_middleware import register_auth_middleware
 
@@ -108,6 +110,8 @@ def create_app(config: Config | None = None) -> Flask:
     command_center_bp.container = container  # type: ignore[attr-defined]
     customs_bp.container = container  # type: ignore[attr-defined]
     decision_bp.container = container  # type: ignore[attr-defined]
+    gov_impact_bp.container = container  # type: ignore[attr-defined]
+    privacy_bp.container = container  # type: ignore[attr-defined]
     app.register_blueprint(auth_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(projects_bp)
@@ -143,6 +147,8 @@ def create_app(config: Config | None = None) -> Flask:
     app.register_blueprint(command_center_bp)
     app.register_blueprint(customs_bp)
     app.register_blueprint(decision_bp)
+    app.register_blueprint(gov_impact_bp)
+    app.register_blueprint(privacy_bp)
     app.register_blueprint(tts_bp)
 
     register_error_handlers(app)

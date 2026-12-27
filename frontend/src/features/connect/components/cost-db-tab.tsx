@@ -8,6 +8,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
 import { CONNECT_COUNTRIES as COUNTRIES } from "@/features/connect/lib/connect-defaults";
 import { PanAfricanObservatoryBridge } from "@/features/connect/components/pan-african-observatory-bridge";
+import { PriceForecastCard } from "@/features/connect/components/price-forecast-card";
 import { tri } from "@/i18n/tri";
 import type { PriceHistoryResponse, PricesQueryResponse } from "@/lib/types/connect";
 import { safeLocale } from "@/lib/utils/number-format";
@@ -253,6 +254,7 @@ export function CostDbTab({
       </div>
 
       <PanAfricanObservatoryBridge />
+      <PriceForecastCard country={costCountry} />
     </div>
   );
 }

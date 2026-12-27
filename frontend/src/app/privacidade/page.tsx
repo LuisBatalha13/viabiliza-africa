@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { LegalDocumentPage } from "@/features/legal/components/legal-document-page";
+import { DataProtection30CountriesSection } from "@/features/legal/components/data-protection-30-countries-section";
 import { PRIVACY_EN, PRIVACY_PT, type LegalDocument } from "@/features/legal/legal-content";
 import type { AppLocale } from "@/i18n";
 
@@ -95,5 +96,10 @@ const PRIVACY_BY_LOCALE: Record<AppLocale, LegalDocument> = {
 export default function PrivacidadePage() {
   const { locale } = useI18n();
   const document = PRIVACY_BY_LOCALE[locale] ?? PRIVACY_PT;
-  return <LegalDocumentPage document={document} kind="privacy" />;
+  return (
+    <>
+      <LegalDocumentPage document={document} kind="privacy" />
+      <DataProtection30CountriesSection />
+    </>
+  );
 }
