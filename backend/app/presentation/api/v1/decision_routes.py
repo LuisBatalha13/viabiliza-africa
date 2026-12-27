@@ -109,9 +109,8 @@ def get_project_calculation_lineage(project_id: UUID):
 
 
 @decision_bp.post("/screening")
-@require_auth
 def post_quick_investment_screening():
-    """Triagem Rápida de Investimento em 2 minutos (Nível 1 PSAT · determinística)."""
+    """Triagem Rápida Pública de Investimento em 2 minutos (Nível 1 PSAT · determinística, stateless)."""
     payload = request.get_json(silent=True) or {}
     data = run_quick_investment_screening(payload)
     return jsonify(data), 200

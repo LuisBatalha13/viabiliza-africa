@@ -311,30 +311,36 @@ export function CollaborationTab({ project }: { project: Project }) {
             })}
           </div>
 
-          {dependencies.length > 0 ? (
-            <div className="mt-4 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3">
-              <p className="mb-2 flex items-center gap-1 text-xs font-bold uppercase text-zinc-500">
-                <Link2 className="h-3.5 w-3.5" />
-                {tri(locale, "Dependências entre tarefas", "Task dependencies", "Dépendances entre tâches")}
-              </p>
-              <ul className="space-y-1 text-xs text-zinc-600">
-                {dependencies.map((d) => {
-                  const pred = flatTasks.find((t) => t.id === d.predecessor_task_id);
-                  const succ = flatTasks.find((t) => t.id === d.successor_task_id);
-                  return (
+          {(() => {
+            const resolvedDeps = dependencies
+              .map((d) => ({
+                d,
+                pred: flatTasks.find((t) => t.id === d.predecessor_task_id),
+                succ: flatTasks.find((t) => t.id === d.successor_task_id),
+              }))
+              .filter(({ pred, succ }) => Boolean(pred && succ));
+            if (resolvedDeps.length === 0) return null;
+            return (
+              <div className="mt-4 rounded-xl border border-zinc-100 bg-zinc-50/80 p-3">
+                <p className="mb-2 flex items-center gap-1 text-xs font-bold uppercase text-zinc-500">
+                  <Link2 className="h-3.5 w-3.5" />
+                  {tri(locale, "Dependências entre tarefas", "Task dependencies", "Dépendances entre tâches")}
+                </p>
+                <ul className="space-y-1 text-xs text-zinc-600">
+                  {resolvedDeps.map(({ d, pred, succ }) => (
                     <li key={d.id} className="flex items-center justify-between gap-2 rounded-lg bg-white px-2 py-1.5">
                       <span>
-                        {pred?.title ?? "?"} → {succ?.title ?? "?"}
+                        {pred!.title} → {succ!.title}
                       </span>
                       <button type="button" onClick={() => void collaborationApi.deleteDependency(project.id, d.id).then(load)}>
                         <Trash2 className="h-3.5 w-3.5 text-rose-500" />
                       </button>
                     </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ) : null}
+                  ))}
+                </ul>
+              </div>
+            );
+          })()}
         </Card>
 
         <Card variant="panel" className="flex flex-col xl:col-span-4">

@@ -151,6 +151,7 @@ def generate_executive_interpretation(
             "temperature": 0.25,
             "maxOutputTokens": 1200,
             "responseMimeType": "application/json",
+            "thinkingConfig": {"thinkingBudget": 0},
         },
     }
 
@@ -264,6 +265,7 @@ def explain_vdi_decision(
             "temperature": 0.2,
             "maxOutputTokens": 1200,
             "responseMimeType": "application/json",
+            "thinkingConfig": {"thinkingBudget": 0},
         },
     }
     try:

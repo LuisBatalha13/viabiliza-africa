@@ -84,7 +84,7 @@ class GetVimAssessmentUseCase:
 
         cost_dicts = [
             {
-                "name": ci.name,
+                "name": getattr(ci, "description", None) or getattr(ci, "name", None) or "",
                 "item_type": ci.item_type.value if hasattr(ci.item_type, "value") else str(ci.item_type),
                 "total_amount": float(ci.total_amount or 0),
                 "currency": getattr(ci, "currency", None) or project.currency.value,

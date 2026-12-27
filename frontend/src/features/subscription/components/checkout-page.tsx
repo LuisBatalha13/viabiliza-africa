@@ -634,7 +634,9 @@ function CheckoutContent() {
                   <div className="rounded-2xl border border-orange-100 bg-gradient-to-br from-orange-50/80 to-white p-5">
                     <label className="flex items-center gap-2 text-sm font-semibold text-zinc-700">
                       <Smartphone className="h-4 w-4 text-[#E31E24]" />
-                      {t3("Número Multicaixa Express (teste)", "Multicaixa Express Number (test)", "Numéro Multicaixa Express (test)")}
+                      {checkout.appypay?.sandbox
+                        ? t3("Número Multicaixa Express (teste)", "Multicaixa Express Number (test)", "Numéro Multicaixa Express (test)")
+                        : t3("Número Multicaixa Express", "Multicaixa Express Number", "Numéro Multicaixa Express")}
                     </label>
                     <div className="mt-3 flex items-center gap-3">
                       <PaymentLogo
@@ -646,7 +648,7 @@ function CheckoutContent() {
                         type="tel"
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
-                        placeholder="244900000000"
+                        placeholder={checkout.appypay?.sandbox ? "244900000000" : "2449XXXXXXXX"}
                         className={`w-full rounded-xl border bg-white px-4 py-3 font-mono text-sm outline-none focus:ring-2 ${
                           checkout.appypay?.sandbox && phone && !isSandboxGpoPhone(phone)
                             ? "border-red-300 focus:border-red-400 focus:ring-red-100"
@@ -663,33 +665,35 @@ function CheckoutContent() {
                         )}
                       </p>
                     ) : null}
-                    <p className="mt-3 text-xs text-zinc-500">
-                      {t3("Números de teste AppyPay:", "AppyPay test numbers:", "Numéros de test AppyPay :")}{" "}
-                      {(checkout.appypay?.sandbox_gpo_phones ?? SANDBOX_PHONES).map((p) => {
-                        const phoneLabel =
-                          "pt" in p
-                            ? tri(locale, p.pt, p.en, p.fr)
-                            : p.label === "Sucesso"
-                              ? t3("Sucesso", "Success", "Succès")
-                              : p.label === "Saldo insuficiente"
-                                ? t3("Saldo insuficiente", "Insufficient balance", "Solde insuffisant")
-                                : p.label === "Rejeitado"
-                                  ? t3("Rejeitado", "Rejected", "Rejeté")
-                                  : p.label === "Timeout"
-                                    ? t3("Timeout", "Timeout", "Délai expiré")
-                                    : p.label;
-                        return (
-                          <button
-                            key={p.number}
-                            type="button"
-                            onClick={() => setPhone(p.number)}
-                            className="mr-2 mt-1 inline text-[#047857] underline"
-                          >
-                            {p.number} ({phoneLabel})
-                          </button>
-                        );
-                      })}
-                    </p>
+                    {checkout.appypay?.sandbox ? (
+                      <p className="mt-3 text-xs text-zinc-500">
+                        {t3("Números de teste AppyPay:", "AppyPay test numbers:", "Numéros de test AppyPay :")}{" "}
+                        {(checkout.appypay?.sandbox_gpo_phones ?? SANDBOX_PHONES).map((p) => {
+                          const phoneLabel =
+                            "pt" in p
+                              ? tri(locale, p.pt, p.en, p.fr)
+                              : p.label === "Sucesso"
+                                ? t3("Sucesso", "Success", "Succès")
+                                : p.label === "Saldo insuficiente"
+                                  ? t3("Saldo insuficiente", "Insufficient balance", "Solde insuffisant")
+                                  : p.label === "Rejeitado"
+                                    ? t3("Rejeitado", "Rejected", "Rejeté")
+                                    : p.label === "Timeout"
+                                      ? t3("Timeout", "Timeout", "Délai expiré")
+                                      : p.label;
+                          return (
+                            <button
+                              key={p.number}
+                              type="button"
+                              onClick={() => setPhone(p.number)}
+                              className="mr-2 mt-1 inline text-[#047857] underline"
+                            >
+                              {p.number} ({phoneLabel})
+                            </button>
+                          );
+                        })}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               ) : (
@@ -706,9 +710,9 @@ function CheckoutContent() {
                       </p>
                       <p className="mt-1 text-xs leading-relaxed text-zinc-500">
                         {t3(
-                          "Após confirmar, receberá entidade e referência para pagar no Multicaixa, ATM ou homebanking. No sandbox pode simular o pagamento automaticamente.",
-                          "After confirming, you will receive an entity & reference to pay via Multicaixa, ATM, or online banking. In sandbox you can simulate payment immediately.",
-                          "Après confirmation, vous recevrez l'entité et la référence pour payer sur Multicaixa, ATM ou banque en ligne.",
+                          "Após confirmar, receberá entidade e referência para pagar no Multicaixa, ATM ou homebanking. Para pagamento por Transferência Bancária / IBAN (Angola & SADC), contacte comercial@viabiliza.africa ou WhatsApp +244 944 199 133 para activação prioritária.",
+                          "After confirming, you will receive an entity & reference to pay via Multicaixa, ATM, or online banking. For Institutional Bank Transfer / IBAN (Angola & SADC), contact comercial@viabiliza.africa or WhatsApp +244 944 199 133 for priority activation.",
+                          "Après confirmation, vous recevrez l'entité et la référence pour payer sur Multicaixa, ATM ou banque en ligne. Pour Virement Bancaire / IBAN (Angola & SADC), contactez comercial@viabiliza.africa.",
                         )}
                       </p>
                     </div>

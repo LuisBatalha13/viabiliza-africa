@@ -341,10 +341,13 @@ export function ValidationLabPanel({
     }
   };
 
+  const resolveRowSection = (d: { section?: string; model_type?: string }) =>
+    d.section || ((LAB2_MODULES as readonly string[]).includes(d.model_type || "") ? "FEASIBILITY" : "VALUATION");
+
   const filteredDetails = useMemo(() => {
     const all = activeRun?.details || [];
-    if (tableFilter ==="ALL") return all;
-    return all.filter((d) => (d.section ||"VALUATION") === tableFilter);
+    if (tableFilter === "ALL") return all;
+    return all.filter((d) => resolveRowSection(d) === tableFilter);
   }, [activeRun, tableFilter]);
 
   const secA = activeRun?.section_scores?.VALUATION;
@@ -882,7 +885,7 @@ export function ValidationLabPanel({
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-xs">
+                  <table className="w-full min-w-[760px] border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-100 text-[11px] font-semibold uppercase text-slate-600">
                         <th className="p-2 text-left">Lab</th>
@@ -897,7 +900,7 @@ export function ValidationLabPanel({
                     </thead>
                     <tbody>
                       {filteredDetails.map((row, idx) => {
-                        const isFeas = (row.section ||"VALUATION") ==="FEASIBILITY";
+                        const isFeas = resolveRowSection(row) === "FEASIBILITY";
                         return (
                           <tr
                             key={`${row.model_type}-${row.metric_name}-${idx}`}

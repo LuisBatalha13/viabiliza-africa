@@ -38,7 +38,7 @@ PERIOD_LABELS_PT = {
     "yearly": "Anual",
 }
 
-IVA_RATE = Decimal("0.25")
+IVA_RATE = Decimal("0.14")
 VALID_BILLING_PERIODS = frozenset(ALL_CYCLE_DAYS.keys())
 
 
@@ -104,7 +104,7 @@ class CommercialPricingService:
             "promotion": promotion,
             "pricing_rules": {
                 "currency": "AOA",
-                "vat_rate_pct": 25,
+                "vat_rate_pct": 14,
                 "discount_basis": "reference_price",
                 "description_pt": (
                     "Com campanha activa, o checkout cobra 20% de desconto sobre o preço "

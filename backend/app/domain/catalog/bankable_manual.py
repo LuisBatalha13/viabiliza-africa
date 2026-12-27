@@ -350,8 +350,10 @@ def compute_bankable_diagnostic_metrics(
     sam = max(0.0, _f(comm.get("sam_aoa"), 0.0))
     som = max(0.0, _f(comm.get("som_aoa"), 0.0))
     mkt_sales = max(0.0, _f(comm.get("market_total_sales_aoa"), sam or tam))
-    market_share_pct = round((company_sales / mkt_sales) * 100.0, 2) if mkt_sales > 0 else 0.0
-    penetration_som_pct = round((company_sales / som) * 100.0, 2) if som > 0 else 0.0
+    raw_market_share = (company_sales / mkt_sales) * 100.0 if mkt_sales > 0 else 0.0
+    raw_penetration_som = (company_sales / som) * 100.0 if som > 0 else 0.0
+    market_share_pct = round(min(100.0, raw_market_share), 2)
+    penetration_som_pct = round(min(100.0, raw_penetration_som), 2)
 
     init_v = max(0.0, _f(comm.get("market_initial_value_aoa"), 0.0))
     final_v = max(0.0, _f(comm.get("market_final_value_aoa"), 0.0))

@@ -2986,7 +2986,17 @@ class IndicatorsExcelExporter:
                 ],
             )
             row += 1
-            for item in sens_items[:20]:
+            sens_list = (
+                list(sens_items)
+                if isinstance(sens_items, (list, tuple))
+                else [
+                    {"key": k, **(v if isinstance(v, dict) else {"description": str(v)})}
+                    for k, v in sens_items.items()
+                ]
+                if isinstance(sens_items, dict)
+                else []
+            )
+            for item in sens_list[:20]:
                 if isinstance(item, dict):
                     name = item.get("label") or item.get("key") or "—"
                     meaning = item.get("description") or self._financial_meaning("cenario") or self._t(

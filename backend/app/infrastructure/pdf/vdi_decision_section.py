@@ -154,7 +154,7 @@ def build_vdi_pdf_flowables(
         textColor=ink,
     )
 
-    flow: list[Any] = [PageBreak()]
+    flow: list[Any] = []
     flow.append(Paragraph(_esc(t("VIABILIZA+ DECISION INTELLIGENCE (VDI)", "VIABILIZA+ DECISION INTELLIGENCE (VDI)")), st_kicker))
     flow.append(
         Paragraph(

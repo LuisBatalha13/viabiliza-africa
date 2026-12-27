@@ -233,6 +233,12 @@ class PrepareCheckoutUseCase:
             "promotion": self._pricing.get_promotion_state(),
             "payment_methods": [
                 {
+                    "code": "bank_transfer",
+                    "label": "Transferência Bancária / IBAN Institucional",
+                    "provider": "bank_transfer",
+                    "description": "Transferência em AOA ou USD (BFA / BAI / IBAN) com activação prioritária via comprovativo ou WhatsApp Comercial",
+                },
+                {
                     "code": "gpo",
                     "label": "Multicaixa Express (AppyPay)",
                     "provider": "appypay",
@@ -246,9 +252,9 @@ class PrepareCheckoutUseCase:
                 },
             ],
             "payment_provider": "appypay",
-            "currency_note": "Pagamentos processados em AOA via AppyPay (IVA 25%)",
+            "currency_note": "Preços em AOA (IVA 14% · Lei do IVA Angola). Transferência Bancária / IBAN disponível para Angola e SADC.",
             "appypay": appypay_checkout_meta(
-                sandbox=os.getenv("APPYPAY_SANDBOX", "true").lower() == "true"
+                sandbox=os.getenv("APPYPAY_SANDBOX", "false").lower() == "true"
             ),
         }
 
