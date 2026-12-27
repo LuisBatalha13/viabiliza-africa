@@ -14,12 +14,14 @@ from app.domain.decision.assumption_validator import (
     AssumptionStatus,
     validate_project_assumptions,
 )
+from app.domain.decision.calculation_lineage import build_calculation_lineage
 from app.domain.decision.decision_engine import (
     DECISION_ENGINE_VERSION,
     DecisionCode,
     RISK_PROFILES,
     evaluate_investment_decision,
 )
+from app.domain.decision.screening_engine import run_quick_investment_screening
 from app.domain.decision.stress_matrix import run_standardized_stress_matrix
 
 __all__ = [
@@ -28,8 +30,10 @@ __all__ = [
     "DEFAULT_ALTERNATIVE_TEMPLATES",
     "DecisionCode",
     "RISK_PROFILES",
+    "build_calculation_lineage",
     "compare_investment_alternatives",
     "evaluate_investment_decision",
+    "run_quick_investment_screening",
     "run_standardized_stress_matrix",
     "validate_project_assumptions",
 ]

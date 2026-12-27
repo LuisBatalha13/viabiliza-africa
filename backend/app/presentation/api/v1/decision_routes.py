@@ -1,10 +1,13 @@
-"""Rotas REST do Viabiliza+ Decision Intelligence (VDI).
+"""Rotas REST do Viabiliza+ Decision Intelligence (VDI) & Sprint C1 (Lineage + Screening).
 
 Endpoints autenticados:
 - POST /api/v1/projects/<project_id>/decision-opinion
 - GET  /api/v1/projects/<project_id>/decision-opinion/history
 - GET  /api/v1/projects/<project_id>/assumption-evidences
 - PUT  /api/v1/projects/<project_id>/assumption-evidences
+- POST /api/v1/projects/<project_id>/decision-alternatives
+- GET  /api/v1/projects/<project_id>/calculation-lineage
+- POST /api/v1/projects/screening
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from uuid import UUID
 from flask import Blueprint, g, jsonify, request
 
 from app.application.services.decision_intelligence_service import DecisionIntelligenceService
+from app.domain.decision.screening_engine import run_quick_investment_screening
 from app.presentation.decorators.rbac import require_auth
 
 decision_bp = Blueprint("decision_intelligence", __name__, url_prefix="/api/v1/projects")
@@ -92,4 +96,21 @@ def post_decision_alternatives(project_id: UUID):
         risk_profile=risk_profile,
         custom_alternatives=custom_alts,
     )
+    return jsonify(data), 200
+
+
+@decision_bp.get("/<uuid:project_id>/calculation-lineage")
+@require_auth
+def get_project_calculation_lineage(project_id: UUID):
+    """Devolve a árvore auditável de fórmulas, inputs e hash SHA-256 dos KPIs financeiros."""
+    data = _service().get_calculation_lineage(g.current_user.id, project_id)
+    return jsonify(data), 200
+
+
+@decision_bp.post("/screening")
+@require_auth
+def post_quick_investment_screening():
+    """Triagem Rápida de Investimento em 2 minutos (Nível 1 PSAT · determinística)."""
+    payload = request.get_json(silent=True) or {}
+    data = run_quick_investment_screening(payload)
     return jsonify(data), 200

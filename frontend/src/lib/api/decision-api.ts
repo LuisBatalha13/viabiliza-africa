@@ -1,6 +1,8 @@
 import { apiRequest } from "@/lib/api/http-client";
 import type {
+  CalculationLineageResponse,
   LicenseStatus,
+  QuickScreeningResponse,
   RiskProfile,
   VdiAlternativeInput,
   VdiAlternativesComparisonResponse,
@@ -47,4 +49,10 @@ export const decisionApi = {
       "POST",
       payload,
     ),
+
+  calculationLineage: (projectId: string) =>
+    apiRequest<CalculationLineageResponse>(`/projects/${projectId}/calculation-lineage`, "GET"),
+
+  runScreening: (payload: Record<string, unknown>) =>
+    apiRequest<QuickScreeningResponse>("/projects/screening", "POST", payload),
 };

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useI18n } from "@/components/providers/locale-provider";
 import { tri } from "@/i18n/tri";
+import { CalculationLineagePanel } from "@/features/projects/components/project-tabs/calculation-lineage-panel";
 import { DecisionAlternativesPanel } from "@/features/projects/components/project-tabs/decision-alternatives-panel";
 import { decisionApi } from "@/lib/api/decision-api";
 import { ApiError } from "@/lib/api/http-client";
@@ -606,6 +607,9 @@ export function DecisionOpinionTab({ project }: { project: Project }) {
         currency={project.currency}
         riskProfile={riskProfile}
       />
+
+      {/* 7. Financial Calculation Lineage (Sprint C1 — Mosaic-style) */}
+      <CalculationLineagePanel projectId={project.id} />
 
       {/* Audit History (SQL 081) */}
       {history.length > 0 ? (

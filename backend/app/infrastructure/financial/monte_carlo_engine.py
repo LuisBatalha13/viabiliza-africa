@@ -67,6 +67,8 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
         rng = np.random.default_rng(resolved_seed)
 
         npv_values: list[float] = []
+        dscr_min_values: list[float] = []
+        has_debt = float(assumptions.debt_ratio) > 0.0
         base_capex = float(assumptions.capex_total) if assumptions.capex_total is not None else float(initial_investment)
         vary_capex = "capex_total" in stds and stds["capex_total"] > 0
 
@@ -83,16 +85,37 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
             sim_inv = float(sim.capex_total) if (vary_capex and sim.capex_total is not None) else initial_investment
             cf = self._calculator.build_cash_flows(sim, horizon_years, sim_inv)
             npv_values.append(fm.npv(sim_rate, cf.free_cash_flow))
+            if has_debt:
+                dscr_series = [float(x) for x in (getattr(cf, "dscr_annual", None) or []) if x is not None and float(x) > 0]
+                if not dscr_series:
+                    cfads_seq = getattr(cf, "cfads", None) or []
+                    ds_seq = getattr(cf, "debt_service", None) or []
+                    dscr_series = [
+                        float(c_val) / float(ds_val)
+                        for c_val, ds_val in zip(cfads_seq[1:], ds_seq[1:])
+                        if float(ds_val) > 1e-6
+                    ]
+                if dscr_series:
+                    dscr_min_values.append(min(dscr_series))
 
         arr = np.array(npv_values)
         positive = float(np.sum(arr > 0) / len(arr) * 100)
+        negative_pct = round(100.0 - positive, 2)
+        dscr_breach_pct: float | None = None
+        dscr_p10: float | None = None
+        if dscr_min_values:
+            dscr_arr = np.array(dscr_min_values)
+            dscr_breach_pct = round(float(np.sum(dscr_arr < 1.0) / len(dscr_arr) * 100), 2)
+            dscr_p10 = round(float(np.percentile(dscr_arr, 10)), 3)
         risk_metrics = fm.compute_var_cvar(arr)
 
         percentiles = {
             "p5": float(np.percentile(arr, 5)),
+            "p10": float(np.percentile(arr, 10)),
             "p25": float(np.percentile(arr, 25)),
             "p50": float(np.percentile(arr, 50)),
             "p75": float(np.percentile(arr, 75)),
+            "p90": float(np.percentile(arr, 90)),
             "p95": float(np.percentile(arr, 95)),
         }
 
@@ -105,6 +128,10 @@ class NumpyMonteCarloEngine(IMonteCarloEngine):
             "var_95": risk_metrics["var_95"],
             "cvar_95": risk_metrics["cvar_95"],
             "var_99": risk_metrics["var_99"],
+            "probability_npv_negative_pct": negative_pct,
+            "probability_dscr_breach_pct": dscr_breach_pct,
+            "dscr_min_p10": dscr_p10,
+            "distribution_mode": dist_mode,
         }
 
         dist_specs = {

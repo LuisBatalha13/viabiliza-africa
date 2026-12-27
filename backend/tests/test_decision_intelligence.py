@@ -329,6 +329,49 @@ class TestViabilizaDecisionIntelligence(unittest.TestCase):
         flowables = build_vdi_pdf_flowables(vdi_res, alts_res, lang="pt", currency="USD")
         self.assertGreaterEqual(len(flowables), 6)
 
+    def test_sprint_c1_monte_carlo_dscr_breach_lineage_and_2min_screening(self) -> None:
+        from app.domain.decision import build_calculation_lineage, run_quick_investment_screening
+        from app.infrastructure.financial.monte_carlo_engine import NumpyMonteCarloEngine
+
+        assump = _strong_assumptions()
+        mc = NumpyMonteCarloEngine(self.calc).simulate(
+            assump, 5, 2_000_000.0, 1000, seed=42, distribution="correlated_normal"
+        )
+        self.assertEqual(mc.seed, 42)
+        self.assertIn("p10", mc.percentiles)
+        self.assertIn("p90", mc.percentiles)
+        self.assertIn("probability_npv_negative_pct", mc.statistics)
+        self.assertIn("probability_dscr_breach_pct", mc.statistics)
+
+        summary = self._run_calc(assump, 2_000_000.0, 5)
+        lineage = build_calculation_lineage(
+            project_name="Huambo Industrial",
+            currency="USD",
+            assumptions=assump,
+            summary=summary,
+            initial_investment=2_000_000.0,
+            horizon_years=5,
+        )
+        self.assertEqual(len(lineage["indicators"]), 6)
+        self.assertEqual(len(lineage["audit_sha256"]), 64)
+
+        scr = run_quick_investment_screening(
+            {
+                "project_name": "Moagem Rápida",
+                "sector": "agroindustry",
+                "country": "AO",
+                "currency": "USD",
+                "initial_investment": 1_500_000,
+                "annual_revenue_year1": 1_800_000,
+                "annual_opex_year1": 1_150_000,
+                "debt_ratio": 40,
+                "discount_rate": 14,
+            }
+        )
+        self.assertEqual(scr["screening_level"], "LEVEL_1_SCREENING")
+        self.assertIn(scr["preliminary_decision"], {c.value for c in DecisionCode})
+        self.assertGreater(scr["key_metrics"]["vpl"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

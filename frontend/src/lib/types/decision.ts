@@ -200,3 +200,53 @@ export interface VdiAlternativesComparisonResponse {
   methodology_note: string;
   alternatives: VdiAlternativeResult[];
 }
+
+export interface CalculationLineageNode {
+  indicator_key: string;
+  label: string;
+  value: number | null;
+  unit: string;
+  formula_human: string;
+  accounting_standard: string;
+  inputs_used: Array<{
+    name: string;
+    value: string | number | null;
+    unit: string;
+    source: string;
+  }>;
+}
+
+export interface CalculationLineageResponse {
+  project_name: string;
+  currency: string;
+  horizon_years: number;
+  engine: string;
+  audit_sha256: string;
+  indicators: CalculationLineageNode[];
+}
+
+export interface QuickScreeningResponse {
+  screening_level: string;
+  project_name: string;
+  sector: string;
+  country: string;
+  currency: string;
+  horizon_years: number;
+  preliminary_decision: DecisionCode;
+  decision_label: string;
+  viri_score: number;
+  viri_band: string;
+  resilience_score: number;
+  assumption_quality_score: number;
+  key_metrics: {
+    vpl: number;
+    tir_pct: number | null;
+    dscr_min: number | null;
+    payback_years: number | null;
+    ebitda_margin_pct: number;
+  };
+  red_flags: string[];
+  next_stage_recommendation: string;
+  disclaimer: string;
+  prefill_project_payload: Record<string, unknown>;
+}
