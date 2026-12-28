@@ -88,6 +88,18 @@ export const investorApi = {
   signNda: (listingId: string) =>
     apiRequest<{ project_id: string; nda_signed: boolean }>(`/investor/deal-room/${listingId}/nda`, "POST", {}),
 
+  publishProject: (
+    projectId: string,
+    payload?: {
+      anonymized_title?: string;
+      target_funding_amount?: number;
+      national_talent_target_pct?: number;
+      vdi_decision?: string;
+      teaser_summary?: string;
+    },
+  ) =>
+    apiRequest<{ listing: DealRoomListing }>(`/investor/deal-room/publish/${projectId}`, "POST", payload || {}),
+
   fundProject: (
     listingId: string,
     payload: {

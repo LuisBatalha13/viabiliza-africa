@@ -8,12 +8,17 @@ import {
   Briefcase,
   Buildings,
   CalendarCheck,
+  ChartBar,
   ChartLineUp,
   CreditCard,
+  Database,
   EnvelopeSimple,
+  Factory,
   GearSix,
   GlobeHemisphereWest,
+  GraduationCap,
   Graph,
+  Handshake,
   MapPinArea,
   Megaphone,
   Pulse,
@@ -95,7 +100,31 @@ export default function ProtectedLayout({
     items.push({ href: "/mercados", label: t("nav.markets"), icon: ChartLineUp, group: "ecosystem" });
     items.push({ href: "/geo", label: "Geo-Intelligence", icon: MapPinArea, group: "ecosystem" });
     items.push({ href: "/investcontrol", label: "InvestControl 360", icon: Pulse, group: "ecosystem" });
+    items.push({
+      href: "/investidor",
+      label: tri(locale, "Viabiliza+ Investor", "Viabiliza+ Investor", "Viabiliza+ Investor"),
+      icon: Handshake,
+      group: "ecosystem",
+    });
+    items.push({
+      href: "/talento",
+      label: tri(locale, "Talento 80–95%", "Talent 80–95%", "Talents 80–95%"),
+      icon: GraduationCap,
+      group: "ecosystem",
+    });
+    items.push({
+      href: "/ponte-industrial",
+      label: tri(locale, "Ponte Industrial", "Industrial Bridge", "Pont Industriel"),
+      icon: Factory,
+      group: "ecosystem",
+    });
     items.push({ href: "/connect", label: t("nav.connect"), icon: Graph, group: "ecosystem" });
+    items.push({
+      href: "/dados-api",
+      label: tri(locale, "Dados API (DaaS)", "Data API (DaaS)", "API Données (DaaS)"),
+      icon: Database,
+      group: "ecosystem",
+    });
     if (isOfficeUser || user?.role === "user") {
       items.push({ href: "/ipo", label: "IPO & Valuation", icon: TrendUp, group: "ecosystem" });
     }
@@ -115,6 +144,12 @@ export default function ProtectedLayout({
         href: "/admin/parcerias-agenda",
         label: tri(locale, "Relações & Gantt", "Relations & Gantt", "Relations & Gantt"),
         icon: CalendarCheck,
+        dept: "partnerships",
+      },
+      {
+        href: "/admin/impacto-governamental",
+        label: tri(locale, "Impacto Governamental", "Gov Impact Report", "Impact Gouvernemental"),
+        icon: ChartBar,
         dept: "partnerships",
       },
       {

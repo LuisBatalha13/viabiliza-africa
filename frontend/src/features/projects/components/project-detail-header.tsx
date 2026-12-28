@@ -1,11 +1,16 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Building2, Trash2 } from "lucide-react";
+import { ArrowLeft, Briefcase, Building2, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { useI18n } from "@/components/providers/locale-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { tri } from "@/i18n/tri";
+import { ApiError } from "@/lib/api/http-client";
+import { investorApi } from "@/lib/api/investor-outreach-api";
 import {
   compactProjectLabel,
   projectNamesMatch,
@@ -45,7 +50,33 @@ export function ProjectDetailHeader({
   compact = false,
 }: ProjectDetailHeaderProps) {
   const { locale } = useI18n();
+  const [publishing, setPublishing] = useState(false);
   const displayName = compactProjectLabel(project.name, compact ? 56 : 72);
+
+  async function handlePublishToDealRoom() {
+    setPublishing(true);
+    try {
+      await investorApi.publishProject(project.id, {
+        national_talent_target_pct: 85,
+      });
+      toast.success(
+        tri(
+          locale,
+          "Projecto publicado (anonimizado pré-NDA) no Banco de Projectos · Viabiliza+ Investor!",
+          "Project published (anonymized pre-NDA) to Viabiliza+ Investor Deal Room!",
+          "Projet publié (anonymisé pré-NDA) dans Viabiliza+ Investor !",
+        ),
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : tri(locale, "Erro ao publicar no Banco de Projectos.", "Error publishing to Deal Room.", "Erreur de publication."),
+      );
+    } finally {
+      setPublishing(false);
+    }
+  }
   const showCompany =
     project.company_name?.trim() &&
     !projectNamesMatch(project.name, project.company_name);
@@ -119,6 +150,29 @@ export function ProjectDetailHeader({
             </p>
           ) : null}
         </div>
+
+        {project.is_owner || canDelete ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={publishing}
+            onClick={() => void handlePublishToDealRoom()}
+            className={cn("shrink-0 shadow-sm", compact && "h-8 px-2 text-xs")}
+            title={tri(
+              locale,
+              "Publicar estudo anonimizado (pré-NDA) no Banco de Projectos Viabiliza+ Investor",
+              "Publish anonymized teaser to Viabiliza+ Investor Deal Room",
+              "Publier dans la Banque de Projets Viabiliza+ Investor",
+            )}
+          >
+            <Briefcase className="h-3.5 w-3.5 text-emerald-700" />
+            <span className="hidden md:inline">
+              {publishing
+                ? tri(locale, "A publicar...", "Publishing...", "Publication...")
+                : tri(locale, "Banco de Projectos", "Deal Room", "Banque Projets")}
+            </span>
+          </Button>
+        ) : null}
 
         {canDelete ? (
           <Button
