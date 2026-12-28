@@ -815,3 +815,130 @@ def send_partnership_outreach_email(partnership_id: UUID):
         ),
         200,
     )
+
+
+@command_center_bp.post("/partnerships/<uuid:partnership_id>/schedule-outreach")
+@require_admin_scope("partnerships", "operator")
+def schedule_partnership_outreach(partnership_id: UUID):
+    """Agenda envio automático futuro (Cron) de Ofício PDF + Email institucional com follow-up opcional."""
+    from datetime import datetime, timezone
+    from app.domain.services.partnership_outreach_service import (
+        generate_oficio_ref_code,
+        resolve_template_for_partner,
+    )
+
+    container: Container = command_center_bp.container  # type: ignore[attr-defined]
+    sb = getattr(container, "supabase_client", None)
+    if sb is None:
+        return jsonify({"error": {"code": "service_unavailable", "message": "Supabase indisponível."}}), 503
+
+    partners = container.partnerships_repository.list_partnerships(limit=300).get("items") or []
+    partner = next((p for p in partners if str(p.get("id")) == str(partnership_id)), None)
+    if partner is None:
+        return jsonify({"error": {"code": "not_found", "message": "Parceria institucional não encontrada."}}), 404
+
+    body = request.get_json(silent=True) or {}
+    recipient = str(body.get("recipient_email") or partner.get("contact_email") or "").strip()
+    if not recipient or "@" not in recipient:
+        raise ValidationError("Informe um endereço de email institucional válido.")
+
+    raw_sched = str(body.get("scheduled_for") or "").strip()
+    if not raw_sched:
+        raise ValidationError("Informe a data e hora do agendamento (scheduled_for).")
+    try:
+        sched_dt = datetime.fromisoformat(raw_sched.replace("Z", "+00:00"))
+        if sched_dt.tzinfo is None:
+            sched_dt = sched_dt.replace(tzinfo=timezone.utc)
+    except ValueError as exc:
+        raise ValidationError("Formato de data/hora inválido. Use ISO-8601.") from exc
+
+    followup_days_raw = body.get("auto_followup_days")
+    followup_days = int(followup_days_raw) if followup_days_raw not in (None, "", 0, "0") else None
+    if followup_days is not None and (followup_days < 1 or followup_days > 60):
+        raise ValidationError("O follow-up automático deve situar-se entre 1 e 60 dias.")
+
+    tpl = resolve_template_for_partner(
+        partner.get("partner_type"),
+        partner.get("acronym"),
+        explicit_template=body.get("template_id"),
+    )
+    acronym = str(partner.get("acronym") or "INST")
+    ref_code = generate_oficio_ref_code(acronym)
+    payload = {
+        "partnership_id": str(partnership_id),
+        "institution_acronym": acronym,
+        "institution_name": str(partner.get("institution_name") or "Instituição Parceira"),
+        "template_id": tpl["id"],
+        "channel": "email_with_pdf",
+        "recipient_email": recipient,
+        "subject": f"[{ref_code}] {tpl['subject_pt']}",
+        "document_ref_code": ref_code,
+        "status": "scheduled",
+        "scheduled_for": sched_dt.astimezone(timezone.utc).isoformat(),
+        "custom_note": str(body.get("custom_note") or "").strip()[:500] or None,
+        "auto_followup_days": followup_days,
+        "sent_by": str(g.current_user.id),
+        "metadata": {
+            "contact_name": partner.get("contact_name"),
+            "country": partner.get("country") or "AO",
+        },
+    }
+    try:
+        res = sb.table("partnership_outreach_logs").insert(payload).execute()
+        row = res.data[0] if res.data else payload
+        return jsonify({"scheduled": True, "item": row}), 201
+    except Exception as exc:
+        if "scheduled_for" in str(exc):
+            return jsonify({"error": {"code": "migration_required", "message": "Execute a migração SQL 087 no Supabase para activar envios programáveis."}}), 400
+        return jsonify({"error": {"code": "schedule_error", "message": f"Erro ao agendar envio: {exc}"}}), 500
+
+
+@command_center_bp.get("/outreach-queue")
+@require_admin_scope("partnerships", "viewer")
+def list_outreach_queue():
+    """Lista a fila de emails institucionais programados, enviados, falhados ou cancelados."""
+    container: Container = command_center_bp.container  # type: ignore[attr-defined]
+    sb = getattr(container, "supabase_client", None)
+    if sb is None:
+        return jsonify({"items": [], "total": 0}), 200
+    try:
+        rows = (
+            sb.table("partnership_outreach_logs")
+            .select("*")
+            .order("created_at", desc=True)
+            .limit(100)
+            .execute()
+        ).data or []
+        return jsonify({"items": rows, "total": len(rows), "migration_required": False}), 200
+    except Exception as exc:
+        if "partnership_outreach_logs" in str(exc):
+            return jsonify({"items": [], "total": 0, "migration_required": True}), 200
+        return jsonify({"error": {"code": "queue_error", "message": "Erro ao carregar fila de envios."}}), 500
+
+
+@command_center_bp.delete("/outreach-queue/<uuid:log_id>")
+@require_admin_scope("partnerships", "operator")
+def cancel_scheduled_outreach(log_id: UUID):
+    """Cancela um email institucional agendado antes da sua data de disparo."""
+    from datetime import datetime, timezone
+
+    container: Container = command_center_bp.container  # type: ignore[attr-defined]
+    sb = getattr(container, "supabase_client", None)
+    if sb is None:
+        return jsonify({"error": {"code": "service_unavailable", "message": "Supabase indisponível."}}), 503
+    now_iso = datetime.now(timezone.utc).isoformat()
+    sb.table("partnership_outreach_logs").update(
+        {"status": "cancelled", "cancelled_at": now_iso}
+    ).eq("id", str(log_id)).eq("status", "scheduled").execute()
+    return jsonify({"cancelled": True, "id": str(log_id)}), 200
+
+
+@command_center_bp.post("/outreach-queue/run-due")
+@require_admin_scope("partnerships", "operator")
+def run_due_outreach_now():
+    """Executa manualmente agora todos os emails programados cuja data/hora já chegou."""
+    from app.domain.services.partnership_outreach_service import dispatch_due_scheduled_outreach
+
+    container: Container = command_center_bp.container  # type: ignore[attr-defined]
+    result = dispatch_due_scheduled_outreach(container, limit=25)
+    return jsonify(result), 200

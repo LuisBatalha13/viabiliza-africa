@@ -248,6 +248,16 @@ def _run_price_observatory_weekly_job(container: Container) -> dict[str, Any]:
     return {"price_observatory_weekly": out}
 
 
+def _run_scheduled_outreach_job(container: Container) -> dict[str, Any]:
+    try:
+        from app.domain.services.partnership_outreach_service import dispatch_due_scheduled_outreach
+
+        return {"partner_outreach": dispatch_due_scheduled_outreach(container, limit=25)}
+    except Exception as exc:
+        current_app.logger.warning("Cron scheduled partner outreach failed: %s", exc)
+        return {"partner_outreach": {"error": "partner_outreach_failed"}}
+
+
 _CRON_JOB_RUNNERS = {
     "fx": _run_fx_job,
     "markets": _run_markets_job,
@@ -255,6 +265,7 @@ _CRON_JOB_RUNNERS = {
     "alerts": _run_alerts_job,
     "payments": _run_payments_job,
     "agenda": _run_agenda_job,
+    "outreach": _run_scheduled_outreach_job,
     "sla": _run_sla_job,
     "prices": _run_prices_job,
     "prices_weekly": _run_price_observatory_weekly_job,
@@ -295,7 +306,12 @@ def cron_reconcile_payments():
 
 @cron_bp.route("/agenda-alerts", methods=["GET", "POST"])
 def cron_agenda_alerts():
-    return _dispatch_cron_jobs(["agenda"])
+    return _dispatch_cron_jobs(["agenda", "outreach"])
+
+
+@cron_bp.route("/partner-outreach", methods=["GET", "POST"])
+def cron_partner_outreach():
+    return _dispatch_cron_jobs(["outreach"])
 
 
 @cron_bp.route("/check-sla", methods=["GET", "POST"])

@@ -87,6 +87,24 @@ class TestInvestorAndOutreachG1G2(unittest.TestCase):
         self.assertIn("80%–95%", txt)
         self.assertIn("https://www.viabiliza-africa.com/institucional", html)
 
+    def test_sql_087_scheduled_outreach_and_cron_runner_registered(self):
+        sql_path = (
+            Path(__file__).resolve().parents[1]
+            / "migrations"
+            / "supabase"
+            / "087_scheduled_partner_outreach.sql"
+        )
+        self.assertTrue(sql_path.exists())
+        sql = sql_path.read_text(encoding="utf-8")
+        self.assertIn("scheduled_for", sql)
+        self.assertIn("auto_followup_days", sql)
+        self.assertIn("'scheduled'", sql)
+        self.assertIn("'cancelled'", sql)
+
+        from app.presentation.api.v1.cron_routes import _CRON_JOB_RUNNERS
+
+        self.assertIn("outreach", _CRON_JOB_RUNNERS)
+
 
 if __name__ == "__main__":
     unittest.main()

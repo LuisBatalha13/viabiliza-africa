@@ -334,3 +334,171 @@ def build_outreach_email_content(
     </div>
     """.strip()
     return subject, body_text, body_html
+
+
+def dispatch_due_scheduled_outreach(container: Any, *, limit: int = 25) -> dict[str, Any]:
+    """Processa emails institucionais agendados (scheduled_for <= now) e follow-ups automáticos."""
+    from datetime import timedelta
+
+    sb = getattr(container, "supabase_client", None)
+    if sb is None:
+        return {"skipped": True, "reason": "supabase_unavailable"}
+
+    now_utc = datetime.now(timezone.utc)
+    now_iso = now_utc.isoformat()
+    sent_count = 0
+    failed_count = 0
+    followup_count = 0
+
+    # 1. Envios agendados vencidos (status='scheduled' e scheduled_for <= now)
+    try:
+        due_rows = (
+            sb.table("partnership_outreach_logs")
+            .select("*")
+            .eq("status", "scheduled")
+            .lte("scheduled_for", now_iso)
+            .order("scheduled_for", desc=False)
+            .limit(limit)
+            .execute()
+        ).data or []
+    except Exception as exc:
+        if "scheduled_for" in str(exc) or "partnership_outreach_logs" in str(exc):
+            return {"migration_required": True, "sent": 0, "failed": 0, "followups": 0}
+        raise
+
+    for row in due_rows:
+        recipient = str(row.get("recipient_email") or "").strip()
+        if not recipient or "@" not in recipient:
+            sb.table("partnership_outreach_logs").update({"status": "failed"}).eq("id", row["id"]).execute()
+            failed_count += 1
+            continue
+
+        tpl = resolve_template_for_partner(
+            None,
+            row.get("institution_acronym"),
+            explicit_template=row.get("template_id"),
+        )
+        meta = row.get("metadata") or {}
+        ref_code = str(row.get("document_ref_code") or generate_oficio_ref_code(str(row.get("institution_acronym") or "INST")))
+        pdf_bytes, _ = build_oficio_pdf_bytes(
+            institution_name=str(row.get("institution_name") or "Instituição Parceira"),
+            acronym=str(row.get("institution_acronym") or "INST"),
+            contact_name=meta.get("contact_name"),
+            country=str(meta.get("country") or "AO"),
+            template=tpl,
+            custom_note=row.get("custom_note"),
+            ref_code=ref_code,
+        )
+        subject, body_text, body_html = build_outreach_email_content(
+            institution_name=str(row.get("institution_name") or "Instituição Parceira"),
+            acronym=str(row.get("institution_acronym") or "INST"),
+            contact_name=meta.get("contact_name"),
+            template=tpl,
+            ref_code=ref_code,
+            custom_note=row.get("custom_note"),
+        )
+        filename = f"{ref_code}.pdf"
+        try:
+            container.email_service.send_report_email(
+                recipient,
+                subject=subject,
+                body_html=body_html,
+                body_text=body_text,
+                pdf_bytes=pdf_bytes,
+                filename=filename,
+            )
+            sb.table("partnership_outreach_logs").update(
+                {"status": "sent", "sent_at": now_iso, "subject": subject}
+            ).eq("id", row["id"]).execute()
+            sent_count += 1
+            pid = row.get("partnership_id")
+            if pid:
+                try:
+                    from uuid import UUID
+
+                    container.partnerships_repository.update_partnership(UUID(str(pid)), {"status": "proposal_sent"})
+                except Exception:
+                    pass
+        except Exception as exc:
+            sb.table("partnership_outreach_logs").update(
+                {"status": "failed", "metadata": {**meta, "error": str(exc)[:300]}}
+            ).eq("id", row["id"]).execute()
+            failed_count += 1
+
+    # 2. Follow-ups automáticos (enviados há >= auto_followup_days sem resposta/avanço de estado)
+    try:
+        sent_rows = (
+            sb.table("partnership_outreach_logs")
+            .select("*")
+            .eq("status", "sent")
+            .is_("followup_sent_at", "null")
+            .not_.is_("auto_followup_days", "null")
+            .limit(limit)
+            .execute()
+        ).data or []
+        partners_list = container.partnerships_repository.list_partnerships(limit=300).get("items") or []
+        partner_status_map = {str(p.get("id")): str(p.get("status") or "") for p in partners_list}
+
+        for row in sent_rows:
+            sent_at_raw = row.get("sent_at") or row.get("created_at")
+            days = int(row.get("auto_followup_days") or 0)
+            if not sent_at_raw or days < 1:
+                continue
+            try:
+                sent_dt = datetime.fromisoformat(str(sent_at_raw).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if now_utc < sent_dt + timedelta(days=days):
+                continue
+            # Só envia follow-up se a parceria ainda estiver em proposal_sent (não avançou para negociação/piloto/activo)
+            pid = str(row.get("partnership_id") or "")
+            if pid and partner_status_map.get(pid) not in ("", "prospect", "contacted", "proposal_sent"):
+                sb.table("partnership_outreach_logs").update({"followup_sent_at": now_iso}).eq("id", row["id"]).execute()
+                continue
+
+            recipient = str(row.get("recipient_email") or "").strip()
+            if not recipient or "@" not in recipient:
+                continue
+            tpl = resolve_template_for_partner(None, row.get("institution_acronym"), explicit_template=row.get("template_id"))
+            meta = row.get("metadata") or {}
+            ref_code = str(row.get("document_ref_code") or "OF-VAF")
+            pdf_bytes, _ = build_oficio_pdf_bytes(
+                institution_name=str(row.get("institution_name") or "Instituição Parceira"),
+                acronym=str(row.get("institution_acronym") or "INST"),
+                contact_name=meta.get("contact_name"),
+                country=str(meta.get("country") or "AO"),
+                template=tpl,
+                custom_note=f"Seguimento institucional (Follow-up) ao Ofício {ref_code}.",
+                ref_code=ref_code,
+            )
+            subject = f"Seguimento [{ref_code}] — {tpl['subject_pt']}"
+            body_text = (
+                f"Exma. Direcção — {row.get('institution_name')},\n\n"
+                f"Retomamos respeitosamente o contacto referente ao nosso Ofício {ref_code} (novamente em anexo), "
+                f"colocando-nos à disposição para agendar uma breve demonstração executiva de 15 minutos.\n\n"
+                f"Viabiliza+Africa · https://www.viabiliza-africa.com/institucional"
+            )
+            body_html = f"<p>Exma. Direcção — <strong>{row.get('institution_name')}</strong>,</p><p>Retomamos respeitosamente o contacto referente ao nosso Ofício <strong>{ref_code}</strong> (novamente em anexo), colocando-nos à disposição para agendar uma demonstração executiva de 15 minutos.</p><p>Viabiliza+Africa · <a href='https://www.viabiliza-africa.com/institucional'>Dossier Institucional</a></p>"
+            try:
+                container.email_service.send_report_email(
+                    recipient,
+                    subject=subject,
+                    body_html=body_html,
+                    body_text=body_text,
+                    pdf_bytes=pdf_bytes,
+                    filename=f"{ref_code}.pdf",
+                )
+                sb.table("partnership_outreach_logs").update({"followup_sent_at": now_iso}).eq("id", row["id"]).execute()
+                followup_count += 1
+            except Exception:
+                pass
+    except Exception:
+        pass
+
+    return {
+        "checked_at": now_iso,
+        "due_found": len(due_rows),
+        "sent": sent_count,
+        "failed": failed_count,
+        "followups_sent": followup_count,
+    }

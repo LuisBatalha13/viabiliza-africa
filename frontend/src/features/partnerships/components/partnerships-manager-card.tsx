@@ -4,14 +4,17 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import {
   Building2,
+  Clock,
   Eye,
   EyeOff,
   FileDown,
   Handshake,
   Mail,
   Paperclip,
+  Play,
   Plus,
   Trash2,
+  XCircle,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -29,7 +32,7 @@ import {
   type PartnershipStatus,
   type PartnerType,
 } from "@/lib/api/partnerships-api";
-import { partnershipOutreachApi } from "@/lib/api/investor-outreach-api";
+import { partnershipOutreachApi, type OutreachQueueItem } from "@/lib/api/investor-outreach-api";
 import { PartnershipAttachmentsModal } from "@/features/partnerships/components/partnership-attachments-modal";
 
 const PARTNER_TYPE_LABELS: Array<{ id: PartnerType; pt: string; en: string; fr: string }> = [
@@ -88,6 +91,87 @@ export function PartnershipsManagerCard({
 
   const [attTarget, setAttTarget] = useState<InstitutionalPartnership | null>(null);
   const [outreachBusyId, setOutreachBusyId] = useState<string | null>(null);
+  const [scheduleTarget, setScheduleTarget] = useState<InstitutionalPartnership | null>(null);
+  const [scheduleDateTime, setScheduleDateTime] = useState("");
+  const [scheduleFollowupDays, setScheduleFollowupDays] = useState("5");
+  const [scheduleNote, setScheduleNote] = useState("");
+  const [queueItems, setQueueItems] = useState<OutreachQueueItem[]>([]);
+  const [showQueue, setShowQueue] = useState(false);
+  const [runningQueue, setRunningQueue] = useState(false);
+
+  const loadQueue = useCallback(async () => {
+    if (mode !== "admin") return;
+    try {
+      const res = await partnershipOutreachApi.listOutreachQueue();
+      setQueueItems(res.items ?? []);
+    } catch {
+      // Silencioso caso migração ainda não executada
+    }
+  }, [mode]);
+
+  useEffect(() => {
+    if (mode === "admin") void loadQueue();
+  }, [mode, loadQueue]);
+
+  async function handleScheduleSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!scheduleTarget || !scheduleDateTime) return;
+    setOutreachBusyId(scheduleTarget.id);
+    try {
+      const iso = new Date(scheduleDateTime).toISOString();
+      const res = await partnershipOutreachApi.scheduleOutreachEmail(scheduleTarget.id, {
+        scheduled_for: iso,
+        recipient_email: scheduleTarget.contact_email,
+        custom_note: scheduleNote || undefined,
+        auto_followup_days: scheduleFollowupDays ? Number(scheduleFollowupDays) : null,
+      });
+      toast.success(
+        t3(
+          `Ofício ${res.item.document_ref_code} agendado para ${new Date(iso).toLocaleString()}!`,
+          `Letter ${res.item.document_ref_code} scheduled for ${new Date(iso).toLocaleString()}!`,
+          `Courrier ${res.item.document_ref_code} programmé !`,
+        ),
+      );
+      setScheduleTarget(null);
+      setScheduleNote("");
+      setShowQueue(true);
+      await loadQueue();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : t3("Erro ao agendar email", "Error scheduling email", "Erreur"));
+    } finally {
+      setOutreachBusyId(null);
+    }
+  }
+
+  async function handleCancelScheduled(logId: string) {
+    try {
+      await partnershipOutreachApi.cancelScheduledOutreach(logId);
+      toast.success(t3("Agendamento cancelado.", "Scheduled email cancelled.", "Envoi annulé."));
+      await loadQueue();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao cancelar agendamento.");
+    }
+  }
+
+  async function handleRunDueNow() {
+    setRunningQueue(true);
+    try {
+      const res = await partnershipOutreachApi.runDueOutreachNow();
+      toast.success(
+        t3(
+          `Fila processada: ${res.sent} enviado(s), ${res.followups_sent} follow-up(s), ${res.failed} falha(s).`,
+          `Queue processed: ${res.sent} sent, ${res.followups_sent} follow-up(s), ${res.failed} failed.`,
+          `File traitée : ${res.sent} envoyé(s).`,
+        ),
+      );
+      await loadQueue();
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Erro ao processar fila agendada.");
+    } finally {
+      setRunningQueue(false);
+    }
+  }
 
   async function handleDownloadOficio(item: InstitutionalPartnership) {
     setOutreachBusyId(item.id);
@@ -523,6 +607,21 @@ export function PartnershipsManagerCard({
                               <Mail className="h-3 w-3 text-sky-700" />
                               {t3("Enviar Email", "Send Email", "Email")}
                             </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={outreachBusyId === item.id || !item.contact_email}
+                              onClick={() => {
+                                setScheduleTarget(item);
+                                const d = new Date(Date.now() + 24 * 3600 * 1000);
+                                setScheduleDateTime(d.toISOString().slice(0, 16));
+                              }}
+                              title={t3("Agendar envio automático por data/hora + follow-up", "Schedule automatic email dispatch", "Programmer l'envoi")}
+                            >
+                              <Clock className="h-3 w-3 text-amber-600" />
+                              {t3("Agendar", "Schedule", "Planifier")}
+                            </Button>
                           </>
                         ) : null}
                         <Button type="button" size="sm" variant="outline" onClick={() => setAttTarget(item)}>
@@ -543,6 +642,118 @@ export function PartnershipsManagerCard({
           </tbody>
         </table>
       </div>
+
+      {mode === "admin" && scheduleTarget ? (
+        <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50/70 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-xs font-bold text-amber-950">
+              <Clock className="mr-1.5 inline h-3.5 w-3.5" />
+              {t3("Agendar Envio Automático (Ofício PDF + Email) — ", "Schedule Automatic Outreach — ", "Programmer l'envoi — ")}
+              {scheduleTarget.institution_name} ({scheduleTarget.contact_email})
+            </p>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setScheduleTarget(null)}>
+              <XCircle className="h-4 w-4" />
+            </Button>
+          </div>
+          <form onSubmit={handleScheduleSubmit} className="grid gap-3 md:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-700">
+                {t3("Data e Hora do Disparo", "Dispatch Date & Time", "Date et heure")}
+              </label>
+              <Input
+                type="datetime-local"
+                required
+                value={scheduleDateTime}
+                onChange={(e) => setScheduleDateTime(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-700">
+                {t3("Follow-up Automático (dias, opcional)", "Auto Follow-Up (days)", "Relance auto (jours)")}
+              </label>
+              <Input
+                type="number"
+                min="0"
+                max="60"
+                placeholder="5"
+                value={scheduleFollowupDays}
+                onChange={(e) => setScheduleFollowupDays(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold text-zinc-700">
+                {t3("Nota específica da reunião", "Custom meeting note", "Note spécifique")}
+              </label>
+              <Input
+                placeholder="Ex.: Propomos terça-feira às 10h00 em Luanda"
+                value={scheduleNote}
+                onChange={(e) => setScheduleNote(e.target.value)}
+              />
+            </div>
+            <div className="flex items-center gap-2 md:col-span-3">
+              <Button type="submit" size="sm" variant="primary" disabled={outreachBusyId === scheduleTarget.id}>
+                <Clock className="mr-1.5 h-3.5 w-3.5" />
+                {t3("Confirmar Agendamento Automático", "Confirm Scheduled Send", "Confirmer")}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setScheduleTarget(null)}>
+                {t3("Cancelar", "Cancel", "Annuler")}
+              </Button>
+            </div>
+          </form>
+        </div>
+      ) : null}
+
+      {mode === "admin" ? (
+        <div className="mt-4 rounded-xl border border-zinc-200 bg-zinc-50/70 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowQueue((s) => !s)}
+              className="text-xs font-semibold text-zinc-800 hover:text-emerald-700"
+            >
+              <Clock className="mr-1.5 inline h-3.5 w-3.5 text-emerald-700" />
+              {t3("Fila de Emails Programados & Enviados", "Scheduled & Sent Outreach Queue", "File des Envois Programmés")} ({queueItems.length})
+            </button>
+            <Button type="button" size="sm" variant="outline" disabled={runningQueue} onClick={() => void handleRunDueNow()}>
+              <Play className="mr-1 h-3 w-3 text-emerald-700" />
+              {runningQueue ? t3("A processar...", "Running...", "En cours...") : t3("Processar Vencidos Agora", "Run Due Now", "Exécuter")}
+            </Button>
+          </div>
+          {showQueue && queueItems.length > 0 ? (
+            <div className="mt-3 space-y-1.5 text-xs">
+              {queueItems.slice(0, 15).map((q) => (
+                <div key={q.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                  <div>
+                    <span className="font-semibold text-zinc-900">{q.institution_acronym}</span> ·{" "}
+                    <span className="text-zinc-600">{q.recipient_email || "—"}</span> ·{" "}
+                    <span className="font-mono text-[11px] text-zinc-500">{q.document_ref_code}</span>
+                    {q.scheduled_for ? (
+                      <span className="ml-2 text-[11px] text-amber-700">
+                        Agendado: {new Date(q.scheduled_for).toLocaleString()}
+                      </span>
+                    ) : null}
+                    {q.auto_followup_days ? (
+                      <span className="ml-2 text-[11px] text-sky-700">
+                        Follow-up: +{q.auto_followup_days}d {q.followup_sent_at ? "(enviado)" : ""}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={q.status === "sent" ? "success" : q.status === "scheduled" ? "warning" : q.status === "failed" ? "danger" : "default"}>
+                      {q.status}
+                    </Badge>
+                    {q.status === "scheduled" && canEdit ? (
+                      <Button type="button" size="sm" variant="ghost" onClick={() => void handleCancelScheduled(q.id)}>
+                        <XCircle className="h-3.5 w-3.5 text-rose-600" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       <PartnershipAttachmentsModal
         open={Boolean(attTarget)}

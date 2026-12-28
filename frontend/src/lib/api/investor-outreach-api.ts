@@ -123,6 +123,24 @@ export const investorApi = {
     ),
 };
 
+export interface OutreachQueueItem {
+  id: string;
+  partnership_id?: string | null;
+  institution_acronym: string;
+  institution_name: string;
+  template_id: string;
+  channel: string;
+  recipient_email?: string | null;
+  subject: string;
+  document_ref_code: string;
+  status: "generated" | "scheduled" | "sent" | "simulated" | "failed" | "cancelled";
+  scheduled_for?: string | null;
+  auto_followup_days?: number | null;
+  followup_sent_at?: string | null;
+  sent_at?: string | null;
+  created_at: string;
+}
+
 export const partnershipOutreachApi = {
   downloadOficioPdf: async (partnershipId: string, payload?: { template_id?: string; custom_note?: string }) => {
     const qs = buildQuery({
@@ -154,4 +172,36 @@ export const partnershipOutreachApi = {
       template_id: string;
       filename: string;
     }>(`/admin/command/partnerships/${partnershipId}/send-outreach`, "POST", payload || {}),
+
+  scheduleOutreachEmail: (
+    partnershipId: string,
+    payload: {
+      scheduled_for: string;
+      recipient_email?: string;
+      template_id?: string;
+      custom_note?: string;
+      auto_followup_days?: number | null;
+    }
+  ) =>
+    apiRequest<{ scheduled: boolean; item: OutreachQueueItem }>(
+      `/admin/command/partnerships/${partnershipId}/schedule-outreach`,
+      "POST",
+      payload,
+    ),
+
+  listOutreachQueue: () =>
+    apiRequest<{ items: OutreachQueueItem[]; total: number; migration_required?: boolean }>(
+      "/admin/command/outreach-queue",
+      "GET",
+    ),
+
+  cancelScheduledOutreach: (logId: string) =>
+    apiRequest<{ cancelled: boolean; id: string }>(`/admin/command/outreach-queue/${logId}`, "DELETE"),
+
+  runDueOutreachNow: () =>
+    apiRequest<{ sent: number; failed: number; followups_sent: number; due_found?: number }>(
+      "/admin/command/outreach-queue/run-due",
+      "POST",
+      {},
+    ),
 };
